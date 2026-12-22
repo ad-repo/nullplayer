@@ -51,6 +51,20 @@ enum UIScaleLevel: String, Codable, CaseIterable {
         family.offersSmallUISizes ? allCases : standardLevels
     }
 
+    /// The scales `family`'s UI Size menu spans, from its smallest level to its largest: the bounds
+    /// of a free scale (`WindowManager.setFreeUIScale`).
+    static func scaleRange(for family: PlayerUIControllerFamily) -> ClosedRange<CGFloat> {
+        let factors = levels(for: family).map(\.scaleFactor)
+        return (factors.min() ?? 1)...(factors.max() ?? 1)
+    }
+
+    /// The level `family` offers within `tolerance` (a fraction of that level) of `factor`, if any:
+    /// where a free-scale drag snaps.
+    static func snapped(_ factor: CGFloat, in family: PlayerUIControllerFamily,
+                        tolerance: CGFloat = 0.02) -> UIScaleLevel? {
+        levels(for: family).first { abs($0.scaleFactor - factor) <= $0.scaleFactor * tolerance }
+    }
+
     /// This level if `family` offers it, else the nearest one that it does: AIMP's 25% carried into
     /// a family without the small steps becomes 50%.
     func offered(by family: PlayerUIControllerFamily) -> UIScaleLevel {

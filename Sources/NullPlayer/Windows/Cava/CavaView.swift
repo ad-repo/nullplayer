@@ -26,9 +26,9 @@ final class CavaView: NSView {
 
     /// Cached `SkinRenderer`, rebuilt only when the skin changes — not allocated per frame.
     private func currentRenderer() -> SkinRenderer {
-        if let cachedRenderer { return cachedRenderer }
-        let skin = WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault()
-        let renderer = SkinRenderer(skin: skin)
+        let renderer = cachedRenderer
+            ?? SkinRenderer(skin: WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault())
+        renderer.smoothPixelArt = PixelArtSmoothing.isActive
         cachedRenderer = renderer
         return renderer
     }

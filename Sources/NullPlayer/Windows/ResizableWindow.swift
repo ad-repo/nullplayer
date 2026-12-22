@@ -53,8 +53,9 @@ class ResizableWindow: NSWindow {
     private var defaultSize: NSSize?
 
     /// A window point the content keeps for its own press though it lies in a resize band — the
-    /// Winamp playlist editor's bar controls (`PlaylistView.isOverWinampControl`). Nil for every
-    /// other window, whose edges are unchanged.
+    /// Winamp playlist editor's bar controls (`PlaylistView.isOverWinampControl`), the classic main
+    /// window's free-scale grip (`MainWindowView.isOnResizeGrip`). Nil for every other window, whose
+    /// edges are unchanged.
     var excludesResize: ((NSPoint) -> Bool)?
     
     // MARK: - Initialization

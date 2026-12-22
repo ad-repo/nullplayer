@@ -314,6 +314,10 @@ class AppStateManager {
         // UI size mode (both modes)
         var uiScaleLevel: UIScaleLevel = .p100
 
+        /// A free scale dragged between the levels (`WindowManager.freeUIScale`), over `uiScaleLevel`;
+        /// nil when a level is in force. Only a family that `drawsPixelArt` has one.
+        var uiFreeScale: Double?
+
         // Legacy double size mode (both modes)
         var isDoubleSize: Bool = false
         
@@ -351,7 +355,7 @@ class AppStateManager {
             case customSkinPath
             case projectMPresetIndex
             // v2 fields
-            case uiScaleLevel, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
+            case uiScaleLevel, uiFreeScale, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
             case browserBrowseMode, uiMode, savedInModernMode
             case winampModernSkinName
             case stateVersion
@@ -464,6 +468,7 @@ class AppStateManager {
                 .flatMap(UIScaleLevel.init(storedRawValue:))
                 ?? (legacyDoubleSize ? .p150 : .p100)
             uiScaleLevel = decodedScaleLevel
+            uiFreeScale = try container.decodeIfPresent(Double.self, forKey: .uiFreeScale)
             isDoubleSize = decodedScaleLevel.legacyDoubleSizeFlag
             modernSkinName = try container.decodeIfPresent(String.self, forKey: .modernSkinName)
             metalSkinName = try container.decodeIfPresent(String.self, forKey: .metalSkinName)
@@ -513,6 +518,7 @@ class AppStateManager {
             customSkinPath: String? = nil,
             projectMPresetIndex: Int? = nil,
             uiScaleLevel: UIScaleLevel = .p100,
+            uiFreeScale: Double? = nil,
             isDoubleSize: Bool = false,
             modernSkinName: String? = nil,
             metalSkinName: String? = nil,
@@ -561,6 +567,7 @@ class AppStateManager {
             self.projectMPresetIndex = projectMPresetIndex
             let effectiveScaleLevel = uiScaleLevel == .p100 && isDoubleSize ? UIScaleLevel.p150 : uiScaleLevel
             self.uiScaleLevel = effectiveScaleLevel
+            self.uiFreeScale = uiFreeScale
             self.isDoubleSize = effectiveScaleLevel.legacyDoubleSizeFlag
             self.modernSkinName = modernSkinName
             self.metalSkinName = metalSkinName
@@ -713,6 +720,7 @@ class AppStateManager {
             // v2 fields
             // The user's level: one a `.wal` skin asked for is the skin's, and dies with it (B238).
             uiScaleLevel: wm.userUIScaleLevel,
+            uiFreeScale: wm.freeUIScale.map(Double.init),
             isDoubleSize: wm.userUIScaleLevel != .p100,
             modernSkinName: UserDefaults.standard.string(forKey: ModernSkinFamily.modern.skinNameKey),
             metalSkinName: UserDefaults.standard.string(forKey: ModernSkinFamily.metal.skinNameKey),
@@ -973,6 +981,7 @@ class AppStateManager {
         let projectMFullscreen = state.isProjectMFullscreen
         let savedBrowseMode = state.browserBrowseMode
         let savedScaleLevel = modeMatches ? state.uiScaleLevel : .p100
+        let savedFreeScale = modeMatches ? state.uiFreeScale : nil
         
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             // Restore UI size BEFORE showing sub-windows so applyDoubleSize
@@ -984,6 +993,12 @@ class AppStateManager {
             if scaleLevel != .p100 {
                 wm.uiScaleLevel = scaleLevel
                 NSLog("AppStateManager: Restored UI scale level: %@", scaleLevel.rawValue)
+            }
+            // A free scale goes on top of the level, before the sub-windows show, for the same
+            // reason; `setFreeUIScale` ignores it in a family without one. A mode switch during the
+            // delay drops it, as a switch drops a live one.
+            if let savedFreeScale, wm.uiMode == savedMode {
+                wm.setFreeUIScale(CGFloat(savedFreeScale), settle: true)
             }
             
             if state.isEqualizerVisible {

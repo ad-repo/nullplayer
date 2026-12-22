@@ -99,7 +99,7 @@ final class ArtWindowView: NSView, ArtWindowChrome {
                 )
         } else {
             let skin = WindowManager.shared.currentSkin ?? SkinLoader.shared.loadDefault()
-            SkinRenderer(skin: skin).drawSpectrumAnalyzerWindowChromeOverlay(
+            SkinRenderer(skin: skin, smoothPixelArt: PixelArtSmoothing.isActive).drawSpectrumAnalyzerWindowChromeOverlay(
                 in: context,
                 bounds: bounds,
                 isActive: window?.isKeyWindow ?? true,

@@ -168,7 +168,7 @@ final class ClassicCompactPlayerBarView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let skin = currentSkin()
-        let renderer = SkinRenderer(skin: skin)
+        let renderer = SkinRenderer(skin: skin, smoothPixelArt: PixelArtSmoothing.isActive)
         let scale = nativeScale
 
         // Flip to top-left origin, then scale into native units.

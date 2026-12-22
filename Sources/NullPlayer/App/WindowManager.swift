@@ -256,12 +256,15 @@ class WindowManager {
     }
     
     /// UI scale mode - not persisted here, restored by AppStateManager when Remember State is enabled.
+    /// Setting it replaces a free scale (`freeUIScale`), even with the level already selected.
     var uiScaleLevel: UIScaleLevel = .p100 {
         didSet {
             // Any level set except through `setUIScaleLevelForSkin` is the user's (or the app's own),
             // and replaces whatever a skin asked for.
             skinUIScaleOverride = nil
-            guard oldValue != uiScaleLevel else { return }
+            let replacedFreeScale = freeUIScale != nil
+            freeUIScale = nil
+            guard oldValue != uiScaleLevel || replacedFreeScale else { return }
             applyUIScaleLevelChangeIfNeeded()
         }
     }
@@ -290,7 +293,12 @@ class WindowManager {
     }
 
     private var appliedUIScaleLevel: UIScaleLevel = .p100
+    /// The free scale the windows are drawn at, over `appliedUIScaleLevel`; nil while they are drawn
+    /// at that level, as they always are in a family that does not `drawsPixelArt`.
+    private var appliedFreeUIScale: CGFloat?
     private var isApplyingUIScaleLevel = false
+    /// What a free-scale drag scales the windows from, so that its steps do not add up rounding.
+    private let unroundedWindowSizes = UnroundedWindowSizes()
     private var pendingUIScaleLevel: UIScaleLevel?
     /// A `.wal` UI Size change the player was hidden for (B244/B245): on its next show it re-fits, these
     /// windows take its width and the scene is re-tiled. Nil when nothing is owed.
@@ -301,10 +309,30 @@ class WindowManager {
         uiScaleLevel != .p100
     }
 
-    /// Classic UI size multiplier driven by the UI Size menu.
-    /// Stays discrete so free window stretching does not alter skin scale.
+    /// The UI size multiplier: the UI Size level's, or the free scale dragged in its place.
     var classicScaleMultiplier: CGFloat {
-        uiScaleLevel.scaleFactor
+        freeUIScale ?? uiScaleLevel.scaleFactor
+    }
+
+    /// The UI Size level in force; nil while a free scale is (the menu shows "Custom" then).
+    var selectedUIScaleLevel: UIScaleLevel? {
+        freeUIScale == nil ? uiScaleLevel : nil
+    }
+
+    /// A scale between the UI Size levels, dragged with the classic main window's resize grip or an
+    /// Audion face's (`FreeScaleDrag`). Nil while a UI Size level is in force; setting `uiScaleLevel`
+    /// clears it, so a mode switch drops it. Only a family that `drawsPixelArt` has one.
+    private(set) var freeUIScale: CGFloat?
+
+    /// Scales every window to `scale`, clamped to the family's UI Size range, anchored at the main
+    /// window's top-left, as a UI Size change does. `settle` also pulls windows back on screen, which
+    /// a live drag leaves until the drag ends.
+    func setFreeUIScale(_ scale: CGFloat, settle: Bool = false) {
+        let family = uiMode.controllerFamily
+        guard family.drawsPixelArt else { return }
+        let range = UIScaleLevel.scaleRange(for: family)
+        freeUIScale = min(max(scale, range.lowerBound), range.upperBound)
+        applyUIScaleLevelChangeIfNeeded(settle: settle)
     }
 
     /// Scale factor for playlist-style title-bar controls on NullPlayer's own secondary windows,
@@ -358,6 +386,7 @@ class WindowManager {
             }
             storedUIMode = newValue
             newValue.persist()
+            if !newValue.controllerFamily.drawsPixelArt { PixelArtSmoothing.releaseCopies() }
         }
     }
 
@@ -957,6 +986,18 @@ class WindowManager {
             name: .eqProfilesDidChange,
             object: nil
         )
+        // Smooth Pixel Art redraws the classic windows as a skin change does; an Audion face redraws itself.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSmoothPixelArtDidChange(_:)),
+            name: PixelArtSmoothing.didChangeNotification,
+            object: nil
+        )
+    }
+
+    @objc private func handleSmoothPixelArtDidChange(_ notification: Notification) {
+        guard uiMode.controllerFamily == .classic else { return }
+        notifySkinChanged()
     }
 
     @objc private func handleEQProfilesDidChange(_ notification: Notification) {
@@ -4425,7 +4466,7 @@ class WindowManager {
         guard let controller = self[keyPath: slot], let window = controller.window else { return nil }
         markModeDependentWindow(window)
         if !isRunningModernUI {
-            let scale = uiScaleLevel.scaleFactor
+            let scale = classicScaleMultiplier
             window.minSize = NSSize(width: classicMinSize.width * scale, height: classicMinSize.height * scale)
         }
         applyCenterStackSizingConstraints(window, kind: kind)
@@ -5111,7 +5152,9 @@ class WindowManager {
     
     // MARK: - UI Size
 
-    private func applyUIScaleLevelChangeIfNeeded() {
+    /// Applies the UI Size level, or the free scale over it, to the windows when they are drawn at another.
+    /// `settle` pulls them back on screen afterwards; a live free-scale drag leaves that to its end.
+    private func applyUIScaleLevelChangeIfNeeded(settle: Bool = true) {
         guard !isApplyingUIScaleLevel else {
             pendingUIScaleLevel = uiScaleLevel
             return
@@ -5144,13 +5187,24 @@ class WindowManager {
         repeat {
             pendingUIScaleLevel = nil
             let targetLevel = uiScaleLevel
-            guard targetLevel != appliedUIScaleLevel else { continue }
+            // Only a family that `drawsPixelArt` has a free scale: for every other one these are nil,
+            // and the levels alone decide.
+            let targetFreeScale = freeUIScale
+            guard targetLevel != appliedUIScaleLevel || targetFreeScale != appliedFreeUIScale else { continue }
 
-            applyDoubleSize(previousScale: appliedUIScaleLevel.scaleFactor, targetLevel: targetLevel)
+            let previousScale = appliedFreeUIScale ?? appliedUIScaleLevel.scaleFactor
+            let targetScale = targetFreeScale ?? targetLevel.scaleFactor
+            // A free scale taking over from the level it equals, or giving way to it (a drag snapped to
+            // that level), resizes nothing; `applyDoubleSize` would still re-dock detached windows.
+            let resizes = previousScale != targetScale || (appliedFreeUIScale == nil && targetFreeScale == nil)
+            if resizes { applyDoubleSize(previousScale: previousScale, targetScale: targetScale) }
             appliedUIScaleLevel = targetLevel
+            appliedFreeUIScale = targetFreeScale
+            guard resizes else { continue }
             resizedWindows = true
             NotificationCenter.default.post(name: .doubleSizeDidChange, object: nil)
-        } while pendingUIScaleLevel != nil && uiScaleLevel != appliedUIScaleLevel
+        } while pendingUIScaleLevel != nil
+            && (uiScaleLevel != appliedUIScaleLevel || freeUIScale != appliedFreeUIScale)
 
         // Winamp Modern has no centre stack, and every window just changed size, so the tiling the
         // launch sweep produced no longer holds; lay it out again around the player (B56a). Gated
@@ -5166,13 +5220,12 @@ class WindowManager {
         // Growing the UI is the most reliable way to push the bottom of a stack, or the right of a
         // wide skin, past the edge of the display — every window is re-sized around the main window
         // as an anchor and nothing was checking where they landed.
-        ensureAllWindowsOnScreen()
+        if settle { ensureAllWindowsOnScreen() }
     }
 
     /// Apply UI scaling to all windows.
-    private func applyDoubleSize(previousScale: CGFloat = 1.0, targetLevel: UIScaleLevel? = nil) {
+    private func applyDoubleSize(previousScale: CGFloat, targetScale: CGFloat) {
         let runningModernMode = isRunningModernUI
-        let targetScale = (targetLevel ?? uiScaleLevel).scaleFactor
         let ratio = targetScale / previousScale
 
         // For modern UI, set the sizeMultiplier so all ModernSkinElements computed
@@ -5258,6 +5311,26 @@ class WindowManager {
             }
         }
         
+        // A window's size at the new scale, never below `minimum`. A family that scales freely takes many
+        // steps in one drag, so it scales from the size the window had before the first of them.
+        let scalesFreely = uiMode.controllerFamily.drawsPixelArt
+        func scaledSize(of window: NSWindow, minimum: NSSize = .zero) -> NSSize {
+            let size = scalesFreely ? unroundedWindowSizes.size(of: window, from: previousScale, to: scale)
+                : NSSize(width: window.frame.width * ratio, height: window.frame.height * ratio)
+            return NSSize(width: max(minimum.width, size.width), height: max(minimum.height, size.height))
+        }
+        // Resizes a window of the column, below the previous one when it is visible.
+        func placeInColumn(_ window: NSWindow, size: NSSize) {
+            if window.isVisible {
+                let frame = NSRect(x: mainFrame.minX, y: nextY - size.height, width: size.width, height: size.height)
+                window.setFrame(frame, display: true, animate: false)
+                nextY = frame.minY
+            } else {
+                window.setContentSize(size)
+            }
+            if scalesFreely { unroundedWindowSizes.didResize(window) }
+        }
+
         // Playlist - position below EQ (or main if no EQ)
         if let playlistWindow = playlistWindowController?.window {
             let baseMinSize: NSSize = runningModernMode ? ModernSkinElements.playlistMinSize : Skin.playlistMinSize
@@ -5270,23 +5343,7 @@ class WindowManager {
             playlistWindow.minSize = NSSize(width: minWidth, height: minHeight)
             playlistWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            // Scale height proportionally
-            let currentFrame = playlistWindow.frame
-            let newHeight = max(minHeight, currentFrame.height * ratio)
-            let newWidth = max(minWidth, currentFrame.width * ratio)
-
-            if playlistWindow.isVisible {
-                let playlistFrame = NSRect(
-                    x: mainFrame.minX,
-                    y: nextY - newHeight,
-                    width: newWidth,
-                    height: newHeight
-                )
-                playlistWindow.setFrame(playlistFrame, display: true, animate: false)
-                nextY = playlistFrame.minY
-            } else {
-                playlistWindow.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(playlistWindow, size: scaledSize(of: playlistWindow, minimum: NSSize(width: minWidth, height: minHeight)))
         }
         
         // Spectrum window - position below playlist (or previous window)
@@ -5301,21 +5358,7 @@ class WindowManager {
             spectrumWindow.minSize = NSSize(width: minWidth, height: minHeight)
             spectrumWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            let currentFrame = spectrumWindow.frame
-            let newHeight = max(minHeight, currentFrame.height * ratio)
-            let newWidth = max(minWidth, currentFrame.width * ratio)
-            if spectrumWindow.isVisible {
-                let spectrumFrame = NSRect(
-                    x: mainFrame.minX,
-                    y: nextY - newHeight,
-                    width: newWidth,
-                    height: newHeight
-                )
-                spectrumWindow.setFrame(spectrumFrame, display: true, animate: false)
-                nextY = spectrumFrame.minY
-            } else {
-                spectrumWindow.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(spectrumWindow, size: scaledSize(of: spectrumWindow, minimum: NSSize(width: minWidth, height: minHeight)))
         }
 
         // Waveform window - position below spectrum (or previous window)
@@ -5331,24 +5374,9 @@ class WindowManager {
             waveformWindow.minSize = NSSize(width: skinMinWidth, height: minHeight)
             waveformWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            let currentFrame = waveformWindow.frame
-            let newHeight = max(minHeight, currentFrame.height * ratio)
             // Waveform width should transition with UI Size in both modes so toggling off
             // reliably returns to the prior 1x geometry.
-            let newWidth = max(skinMinWidth, currentFrame.width * ratio)
-
-            if waveformWindow.isVisible {
-                let waveformFrame = NSRect(
-                    x: mainFrame.minX,
-                    y: nextY - newHeight,
-                    width: newWidth,
-                    height: newHeight
-                )
-                waveformWindow.setFrame(waveformFrame, display: true, animate: false)
-                nextY = waveformFrame.minY
-            } else {
-                waveformWindow.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(waveformWindow, size: scaledSize(of: waveformWindow, minimum: NSSize(width: skinMinWidth, height: minHeight)))
         }
         
         // The spectrum-family windows, each below the previous stack window, in stack order.
@@ -5366,16 +5394,7 @@ class WindowManager {
             window.minSize = NSSize(width: minWidth, height: adjustedMinHeight)
             window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            let currentFrame = window.frame
-            let newHeight = max(adjustedMinHeight, currentFrame.height * ratio)
-            let newWidth = max(minWidth, currentFrame.width * ratio)
-            if window.isVisible {
-                let frame = NSRect(x: mainFrame.minX, y: nextY - newHeight, width: newWidth, height: newHeight)
-                window.setFrame(frame, display: true, animate: false)
-                nextY = frame.minY
-            } else {
-                window.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(window, size: scaledSize(of: window, minimum: NSSize(width: minWidth, height: adjustedMinHeight)))
         }
         // Spectrum and Waveform were restacked above, each by its own rules.
         for feature in CenterStackFeature.spectrumFamily {
@@ -5388,7 +5407,7 @@ class WindowManager {
         let stackHeight = stackTopY - nextY
         
         if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
-            let newWidth = plexWindow.frame.width * ratio
+            let newWidth = scaledSize(of: plexWindow).width
             let plexFrame = NSRect(
                 x: mainDockingFrame.maxX,
                 y: nextY,
@@ -5396,10 +5415,11 @@ class WindowManager {
                 height: stackHeight
             )
             plexWindow.setFrame(plexFrame, display: true, animate: false)
+            if scalesFreely { unroundedWindowSizes.didResize(plexWindow) }
         }
 
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {
-            let newWidth = projectMWindow.frame.width * ratio
+            let newWidth = scaledSize(of: projectMWindow).width
             let projectMFrame = NSRect(
                 x: mainDockingFrame.minX - newWidth,
                 y: nextY,
@@ -5407,6 +5427,7 @@ class WindowManager {
                 height: stackHeight
             )
             projectMWindow.setFrame(projectMFrame, display: true, animate: false)
+            if scalesFreely { unroundedWindowSizes.didResize(projectMWindow) }
         }
 
         isSnappingWindow = false
@@ -5829,7 +5850,7 @@ class WindowManager {
         if runningControllerFamily.hostsForeignSkin {
             // Classic's own strip, 145pt at 100% — the height `Skin.mainWindowSize` gives the
             // library and visualization windows their default size from.
-            baseline = Skin.mainWindowSize.height * uiScaleLevel.scaleFactor
+            baseline = Skin.mainWindowSize.height * classicScaleMultiplier
         } else if isRunningModernUI {
             baseline = expectedMainHeightForCurrentHT(mainWindowController?.window)
         } else {
@@ -5873,7 +5894,7 @@ class WindowManager {
         guard !isTighteningClassicCenterStack else { return false }
         guard let mainWindow = mainWindowController?.window else { return false }
 
-        let scale = uiScaleLevel.scaleFactor
+        let scale = classicScaleMultiplier
         let windows = visibleCenterStackColumn(routingFeatureWindows: false)
         let repaired = AppStateManager.repairClassicCenterStackFrames(
             mainFrame: mainWindow.frame,
@@ -7638,7 +7659,7 @@ class WindowManager {
         if compactModeEnabled {
             // Same-mode rebuild: UI Size is not collapsed/re-applied here, so restore the snapshot
             // frames as-is (no 1x collapse — they'd never be re-scaled).
-            let snapshot = modeDependentLayout(from: regularWindowSnapshot, collapsingScaleLevel: .p100)
+            let snapshot = modeDependentLayout(from: regularWindowSnapshot, collapsingScale: 1)
             let preSwitchSnapshot = regularWindowSnapshot
             exitCompactMode(restoreRegularWindows: false) { [weak self] in
                 guard let self else { return }
@@ -7735,14 +7756,16 @@ class WindowManager {
         // Compact Window also leaves the regular main hidden, so rebuild-time docking must not use
         // that inactive window as an anchor. Compact Mode hides every regular window, so derive its
         // frames from `regularWindowSnapshot`, which recorded detached state at entry.
-        // The windows are drawn at `uiScaleLevel`, which is what gets collapsed; the target mode gets
-        // the user's level, not one a `.wal` skin asked for (B238).
+        // The windows are drawn at `uiScaleLevel` (or, in a family that `drawsPixelArt`, a free scale),
+        // which is what gets collapsed; the target mode gets the user's level, not one a `.wal` skin
+        // asked for (B238), and never a free scale.
         let drawnScaleLevel = uiScaleLevel
+        let drawnScale = classicScaleMultiplier
         let restoreScaleLevel = userUIScaleLevel
         let preservedDetachedFrames = compactModeEnabled
             ? detachedWindowFrames(from: regularWindowSnapshot)
             : captureDetachedWindowFrames()
-        if drawnScaleLevel != .p100 { uiScaleLevel = .p100 }
+        if drawnScaleLevel != .p100 || freeUIScale != nil { uiScaleLevel = .p100 }
 
         // Compact Mode hides the underlying regular window layout and restores it *asynchronously*
         // on exit. When in Compact Mode, derive the layout to rebuild from the pre-compact capture
@@ -7751,7 +7774,7 @@ class WindowManager {
         // Defer the swap until the compact teardown completes so the re-enter sees
         // `compactModeState == .regular` instead of a no-op `.exiting` guard.
         if compactModeEnabled {
-            let snapshot = modeDependentLayout(from: regularWindowSnapshot, collapsingScaleLevel: drawnScaleLevel)
+            let snapshot = modeDependentLayout(from: regularWindowSnapshot, collapsingScale: drawnScale)
             // The hidden mode-independent windows (app panels) survive teardown but were
             // hidden on compact entry and are not re-shown here. enterCompactMode() will re-capture
             // the snapshot from the live (still-hidden) windows, losing their visibility — so carry
@@ -7911,7 +7934,7 @@ class WindowManager {
     /// can rebuild the regular windows without first re-showing them. Falls back to a live capture
     /// if no Compact snapshot exists.
     private func modeDependentLayout(from snapshot: CompactWindowSnapshot?,
-                                     collapsingScaleLevel: UIScaleLevel) -> ModeDependentLayoutSnapshot {
+                                     collapsingScale: CGFloat) -> ModeDependentLayoutSnapshot {
         guard let snapshot else { return captureModeDependentLayout() }
 
         // The regular windows were snapshotted at Compact-Mode *entry*, so their frames still carry
@@ -7920,7 +7943,7 @@ class WindowManager {
         // *current* frame. Collapse those frames back to 1x here so the re-apply lands once, matching the non-Compact path
         // (which captures its frames *after* the 1x collapse). Main and EQ use absolute target sizes
         // in applyDoubleSize, so they are left untouched.
-        let inverse: CGFloat = 1.0 / collapsingScaleLevel.scaleFactor
+        let inverse: CGFloat = 1.0 / collapsingScale
         func collapsed(_ rect: NSRect?) -> NSRect? {
             guard var rect else { return nil }
             rect.size.width *= inverse

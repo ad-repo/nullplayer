@@ -113,6 +113,12 @@ struct Skin {
     /// Get the gen window image from this skin instance (loaded from .wsz as gen.bmp/gen.png)
     /// Returns nil if not present in the skin package
     var genWindowImage: NSImage? { gen }
+
+    /// The sprite sheets above that the skin has: what `SkinRenderer` cuts sprites from.
+    var spriteSheets: [NSImage] {
+        [main, cbuttons, monoster, numbers, numsEx, playpaus, posbar, shufrep, text, titlebar,
+         volume, balance, eqmain, eqEx, pledit, gen].compactMap { $0 }
+    }
 }
 
 // MARK: - Playlist Colors

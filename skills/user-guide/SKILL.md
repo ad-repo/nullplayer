@@ -863,6 +863,8 @@ visual mode.
 - Persists across same-mode restarts; a saved session from a different UI mode starts at 100% with default window geometry
 - **Original/Original-Metal UI**: changes live instantly
 - **Classic UI**: changes live instantly (no restart)
+- **Classic UI and Audion faces, free resize**: drag the classic main window's bottom-right corner, or ⌥-drag an Audion face anywhere but on a button or time digit that takes the click (or drag its grip, the resize cursor at the face's bottom-right-most solid edge), to scale the player to any size within the family's UI Size range (classic and Audion: 50% to 300%), aspect kept; the docked windows follow. Within 2% of a UI Size step it snaps to the step. A size between steps shows in **UI Size** as a checked **Custom (N%)**; choosing a step leaves it. It is restored at launch with the UI Size level (Remember State) and dropped on a mode switch
+- **Classic UI and Audion faces, Smooth Pixel Art** (**UI Size** -> **Smooth Pixel Art**, off by default): draws the skin's or face's pixel art through xBR, so edges are smooth and sharp at large sizes instead of blocky; the classic marquee title too. Audion text labels are unchanged
 
 ### Hide Title Bars (Original/Original-Metal UI)
 - Toggle via context menu or HT button on the main window

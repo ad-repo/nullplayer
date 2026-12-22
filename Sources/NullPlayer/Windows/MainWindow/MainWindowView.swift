@@ -969,6 +969,14 @@ class MainWindowView: NSView {
         return Skin.baseMainSize
     }
 
+    /// Whether `windowPoint` (window coordinates) is on the free-scale grip where no control is:
+    /// `ResizableWindow` leaves a press there to this view (`excludesResize`), so the grip scales the
+    /// UI instead of stretching the window.
+    func isOnResizeGrip(windowPoint: NSPoint) -> Bool {
+        let point = convertToOriginalCoordinates(convert(windowPoint, from: nil))
+        return regionManager.hitTest(point: point, in: .main, windowSize: originalWindowSize) == .resizeGrip
+    }
+
     /// Convert a skin-coordinate rect (top-left origin) to view coordinates (bottom-left origin),
     /// accounting for scale factor and centering/title bar offset.
     private func skinRectToViewRect(_ skinRect: NSRect) -> NSRect {
@@ -1048,7 +1056,7 @@ class MainWindowView: NSView {
         }
         
         let skin = WindowManager.shared.currentSkin
-        let renderer = SkinRenderer(skin: skin ?? SkinLoader.shared.loadDefault())
+        let renderer = SkinRenderer(skin: skin ?? SkinLoader.shared.loadDefault(), smoothPixelArt: PixelArtSmoothing.isActive)
         
         // Determine if window is active
         let isActive = window?.isKeyWindow ?? true
@@ -1487,6 +1495,11 @@ class MainWindowView: NSView {
     /// Track if we're dragging the window
     private var isDraggingWindow = false
     private var isHighlighted = false
+    /// A drag on the free-scale grip (`PlayerAction.resizeGrip`) in progress.
+    private var resizeGripDrag: FreeScaleDrag?
+    /// The grip's own cursor-update area: the view-wide one updates the cursor only on entering the view.
+    private var resizeGripTrackingArea: NSTrackingArea?
+
     private var windowDragStartPoint: NSPoint = .zero
     
     /// Allow clicking even when window is not active
@@ -1506,6 +1519,13 @@ class MainWindowView: NSView {
             userInfo: nil
         )
         addTrackingArea(trackingArea!)
+
+        if let grip = resizeGripTrackingArea { removeTrackingArea(grip) }
+        resizeGripTrackingArea = regionManager.hitRect(for: .resizeGrip).map {
+            NSTrackingArea(rect: exactViewRect(forSkinRect: $0), options: [.activeAlways, .cursorUpdate],
+                           owner: self, userInfo: nil)
+        }
+        resizeGripTrackingArea.map(addTrackingArea)
     }
     
     override func cursorUpdate(with event: NSEvent) {
@@ -1623,7 +1643,11 @@ class MainWindowView: NSView {
         case .setBalance(let value):
             draggingSlider = .balance
             WindowManager.shared.audioEngine.balance = Float(value)
-            
+
+        // The free-scale grip: scale the whole classic UI freely.
+        case .resizeGrip:
+            resizeGripDrag = window.map(FreeScaleDrag.init(window:))
+
         default:
             break
         }
@@ -1635,6 +1659,11 @@ class MainWindowView: NSView {
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = convertToOriginalCoordinates(viewPoint)
         
+        if let resizeGripDrag {
+            resizeGripDrag.update()
+            return
+        }
+
         // Handle window dragging (moves docked windows too)
         if isDraggingWindow, let window = window {
             let currentPoint = event.locationInWindow
@@ -1685,6 +1714,16 @@ class MainWindowView: NSView {
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = convertToOriginalCoordinates(viewPoint)
         
+        if let drag = resizeGripDrag {
+            drag.finish()
+            resizeGripDrag = nil
+            // Ending on the level the drag snapped to leaves the size as it was, so nothing redraws
+            // the clutterbar's D, which is lit only while a level (not a free scale) is in force.
+            needsDisplay = true
+            cursorUpdate(with: event)
+            return
+        }
+
         // End window dragging
         if isDraggingWindow {
             isDraggingWindow = false
@@ -1766,6 +1805,13 @@ class MainWindowView: NSView {
         NSCursor.arrow.set()
     }
     
+    /// `ResizableWindow` sets the arrow before every move reaches the view; over the grip, where it
+    /// no longer edge-resizes, the cursor is the grip's.
+    override func mouseMoved(with event: NSEvent) {
+        guard isOnResizeGrip(windowPoint: event.locationInWindow) else { return super.mouseMoved(with: event) }
+        FreeScaleDrag.cursor.set()
+    }
+
     override func mouseEntered(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let cursor = regionManager.cursor(for: point, in: .main, windowSize: bounds.size)

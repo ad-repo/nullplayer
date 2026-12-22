@@ -99,6 +99,8 @@ class MarqueeLayer: CALayer {
     }
     
     private func setupLayer() {
+        NotificationCenter.default.addObserver(self, selector: #selector(smoothPixelArtDidChange),
+                                               name: PixelArtSmoothing.didChangeNotification, object: nil)
         masksToBounds = true
         backgroundColor = CGColor.clear
         
@@ -223,7 +225,7 @@ class MarqueeLayer: CALayer {
 
     /// The font a title draws in, carrying what that font needs to measure and draw it.
     private enum Face {
-        case skin(CGImage)
+        case skin(CGImage, smooth: Bool)
         case pixel(CGColor)
         case system(size: CGFloat, color: NSColor)
 
@@ -238,9 +240,9 @@ class MarqueeLayer: CALayer {
         /// Thread-safe: reads only what the case carries.
         func image(of text: String, width: CGFloat, scale: CGFloat, boundsHeight: CGFloat) -> CGImage? {
             switch self {
-            case .skin(let sheet):
+            case .skin(let sheet, let smooth):
                 return MarqueeLayer.renderBitmapFontToImageSync(text, width: width, skinCGImage: sheet, scale: scale,
-                                                                boundsHeight: boundsHeight)
+                                                                boundsHeight: boundsHeight, smooth: smooth)
             case .pixel(let color):
                 return SkinElements.TextFont.pixelFontImage(text, width: width, height: boundsHeight, color: color)
             case .system(let size, let color):
@@ -257,7 +259,7 @@ class MarqueeLayer: CALayer {
         guard !useSystemFont, let skinText = cachedSkinText else { return (system, text) }
         let choice = SkinElements.TextFont.titleFont(for: text)
         switch choice.font {
-        case .skin: return (.skin(skinText.sheet), choice.text)
+        case .skin: return (.skin(skinText.sheet, smooth: PixelArtSmoothing.isActive), choice.text)
         case .pixel: return (.pixel(skinText.glyphColor), choice.text)
         case .system: return (system, choice.text)
         }
@@ -267,7 +269,8 @@ class MarqueeLayer: CALayer {
     /// Uses NSBitmapImageRep for reliable rendering with proper coordinate handling
     /// The skinCGImage is converted to NSImage for drawing to ensure correct orientation
     private static func renderBitmapFontToImageSync(_ string: String, width: CGFloat, skinCGImage: CGImage,
-                                                    scale: CGFloat, boundsHeight: CGFloat) -> CGImage? {
+                                                    scale: CGFloat, boundsHeight: CGFloat,
+                                                    smooth: Bool) -> CGImage? {
         let charWidth = SkinElements.TextFont.charWidth, charHeight = SkinElements.TextFont.charHeight
         // Render at full bounds height so text is vertically centered without stretching
         let height = boundsHeight
@@ -303,7 +306,7 @@ class MarqueeLayer: CALayer {
         // Use thread-local graphics state
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
-        context.imageInterpolation = .none
+        context.imageInterpolation = smooth ? .high : .none
         
         // Center text vertically within the bounds height
         let yOffset = (boundsHeight - charHeight) / 2
@@ -322,13 +325,20 @@ class MarqueeLayer: CALayer {
             )
             
             let destRect = NSRect(x: xPos, y: yOffset, width: charWidth, height: charHeight)
-            
-            skinImage.draw(in: destRect,
-                          from: sourceRect,
+
+            // Smooth Pixel Art: the glyph xBR-magnified on its own, drawn smoothly; else the glyph
+            // straight from the sheet.
+            let smoothGlyph = smooth
+                ? PixelArtSmoothing.magnifiedNow(skinCGImage, rect: charRect, devicePixelsPerPixel: scale) : nil
+            let (image, source, interpolation): (NSImage, NSRect, NSImageInterpolation) = smoothGlyph.map {
+                (NSImage(cgImage: $0, size: charRect.size), .zero, .high)
+            } ?? (skinImage, sourceRect, .none)
+            image.draw(in: destRect,
+                          from: source,
                           operation: .sourceOver,
                           fraction: 1.0,
                           respectFlipped: false,
-                          hints: [.interpolation: NSNumber(value: NSImageInterpolation.none.rawValue)])
+                          hints: [.interpolation: NSNumber(value: interpolation.rawValue)])
             
             xPos += charWidth
         }
@@ -458,6 +468,10 @@ class MarqueeLayer: CALayer {
         scheduleRenderText()
     }
     
+    @objc private func smoothPixelArtDidChange() {
+        scheduleRenderText()
+    }
+
     /// Update the contents scale (call when moving between displays)
     func updateContentsScale(_ scale: CGFloat) {
         guard contentsScale != scale else { return }

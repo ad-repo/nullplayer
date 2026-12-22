@@ -172,6 +172,18 @@ final class AudionFaceLoaderTests: XCTestCase {
         XCTAssertEqual(face.findings.map(\.code), [.elementDropped])
     }
 
+    /// `artworkPixels` bounds what Smooth Pixel Art magnifies, so it counts only what the face draws:
+    /// the good frames of an animation dropped for a bad one are not drawn.
+    func testADroppedAnimationsFramesAreNotCountedAsArtwork() async throws {
+        let fixture = try AudionFaceFuzzTests.everyElementFixture()
+        let whole = try await fixture.load()
+        XCTAssertFalse(whole.animations.isEmpty)
+        try fixture.pngHeader("301.png", width: 1, height: 1)
+        let dropped = try await fixture.load()
+        XCTAssertTrue(dropped.animations.isEmpty)
+        XCTAssertEqual(whole.artworkPixels - dropped.artworkPixels, 3, "all three 1x1 frames")
+    }
+
     func testAnAnimationMissingAFrameIsDroppedWhole() async throws {
         let fixture = try AudionFaceFixture(json: [
             "streamingAnimRect": rect(0, 0, 4, 4), "streamingFirstPICTID": 300,
