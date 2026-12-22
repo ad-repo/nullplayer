@@ -34,6 +34,8 @@ final class LibraryBrowserActions: NSObject {
     var radioPlayTask: Task<Void, Never>?
     /// The `TrackVerb` play epoch `radioPlayTask` owns.
     private var radioPlayEpoch: Int?
+    /// The model's `loadCount` when the radio set its loading screen.
+    private var radioLoadCount = 0
     /// A picture override being looked up online or saved; a newer one replaces it.
     var pictureOverrideTask: Task<Void, Never>?
     /// Kept alive while their dialogs are open.
@@ -65,8 +67,9 @@ final class LibraryBrowserActions: NSObject {
         finishRadioPlay()
     }
 
+    /// Ends the loading screen only if no later load has started since the radio set it: that load owns the screen now.
     private func finishRadioPlay() {
-        model.endLoading()
+        if model.loadCount == radioLoadCount { model.endLoading() }
         radioPlayTask = nil
         radioPlayEpoch = nil
     }
@@ -309,12 +312,12 @@ final class LibraryBrowserActions: NSObject {
     }
 
     /// A server radio station: its tracks load behind the loading screen, then replace the queue.
-    private func playRadio(_ tracks: @escaping @MainActor () async -> [Track]) {
-        radioPlayTask?.cancel()
+    func playRadio(_ tracks: @escaping @MainActor () async -> [Track]) {
         // Superseding first ends the generation this one replaces (`playsSuperseded`).
         let epoch = TrackVerb.supersedePendingPlays()
         radioPlayEpoch = epoch
         model.loadState = .loading
+        radioLoadCount = model.loadCount
         radioPlayTask = Task { @MainActor [weak self] in
             let tracks = await tracks()
             // A track verb or a station started while this one generated supersedes it, as it would a verb's play.

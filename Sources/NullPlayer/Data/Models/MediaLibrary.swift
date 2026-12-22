@@ -70,11 +70,11 @@ class MediaLibrary {
 
     /// Incremented whenever a clear is requested; in-flight scans check this to discard stale results.
     /// Written on main and read from the scan's background closures, so it sits behind a lock.
-    var scanGeneration: Int {
-        get { scanGenerationLock.withLock { $0 } }
-        set { scanGenerationLock.withLock { $0 = newValue } }
-    }
+    var scanGeneration: Int { scanGenerationLock.withLock { $0 } }
     private let scanGenerationLock = OSAllocatedUnfairLock(initialState: 0)
+
+    /// Bumps the generation under the lock, so a read on a scan's background queue never sees a torn update.
+    func advanceScanGeneration() { scanGenerationLock.withLock { $0 += 1 } }
 
     /// Throttle scan progress notifications to avoid excessive UI churn.
     var lastScanProgressEmitTime: CFAbsoluteTime = 0
@@ -303,7 +303,7 @@ class MediaLibrary {
     /// Watch folders are preserved.
     func clearLibrary() {
         NSLog("MediaLibrary: Clearing entire library")
-        scanGeneration += 1
+        advanceScanGeneration()
         cancelScanIfActive()
         dataQueue.sync {
             tracks.removeAll()
@@ -328,7 +328,7 @@ class MediaLibrary {
     /// Movies, TV episodes, and watch folders are preserved.
     func clearMusicLibrary() {
         NSLog("MediaLibrary: Clearing music library")
-        scanGeneration += 1
+        advanceScanGeneration()
         cancelScanIfActive()
         dataQueue.sync {
             tracks.removeAll()
@@ -349,7 +349,7 @@ class MediaLibrary {
     /// Music tracks, TV episodes, and watch folders are preserved.
     func clearMovieLibrary() {
         NSLog("MediaLibrary: Clearing movie library")
-        scanGeneration += 1
+        advanceScanGeneration()
         cancelScanIfActive()
         dataQueue.sync {
             movies.removeAll()
@@ -366,7 +366,7 @@ class MediaLibrary {
     /// Music tracks, movies, and watch folders are preserved.
     func clearTVLibrary() {
         NSLog("MediaLibrary: Clearing TV library")
-        scanGeneration += 1
+        advanceScanGeneration()
         cancelScanIfActive()
         dataQueue.sync {
             episodes.removeAll()

@@ -520,7 +520,7 @@ it runs commits nothing for that folder (discovery, the split pass, the metadata
 before its scan starts, all check it). A video already being probed when its folder is removed
 is checked again once probed, just before its commit (`scanVideoFile`'s `mayCommit`), and the cue pre-pass checks each cue before
 splitting it. A changed video keeps its row (and its old signature) until its probe commits the replacement, in
-one `dataQueue` step (`scanVideoFile`'s `replacing`), so a folder removed mid-probe with its entries kept still
+one `dataQueue` step (`scanVideoFile`'s commit, which drops the file's other-kind row and replaces its own), so a folder removed mid-probe with its entries kept still
 has the row. An Add Folder scan is gated too, because
 it adds the folder as a watch folder first. The ungated case is AIMP's **Add files or folders**, which scans a folder
 the library never watched: its playlist files outside every watch root are not imported (a library scan keeps only

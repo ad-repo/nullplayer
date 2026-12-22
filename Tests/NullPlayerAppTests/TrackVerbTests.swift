@@ -51,4 +51,46 @@ final class TrackVerbTests: XCTestCase {
         TrackVerb.supersedePendingPlays()
         wait(for: [announced], timeout: 1)
     }
+
+    private func makeRadioActions() -> (LibraryBrowserModel, LibraryBrowserActions) {
+        let model = LibraryBrowserModel(keyPrefix: "TrackVerbSupersedeTests")
+        let actions = LibraryBrowserActions(
+            model: model,
+            host: .init(view: { NSView() }, presentLinkSheet: {}, ratingStarColor: { .yellow }, busyChanged: {}))
+        return (model, actions)
+    }
+
+    /// A superseded radio ends its own loading screen at once (M151). The generator never returns tracks,
+    /// so no station is started and nothing touches the radio stores.
+    func testASupersededRadioEndsItsLoadingScreen() {
+        let (model, actions) = makeRadioActions()
+        actions.playRadio { try? await Task.sleep(nanoseconds: 10_000_000_000); return [] }
+        XCTAssertTrue(model.isLoading)
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertFalse(model.isLoading)
+    }
+
+    /// A load that took the loading screen over after the radio began keeps it when the radio is superseded.
+    func testASupersededRadioLeavesALaterLoadingScreenAlone() {
+        let (model, actions) = makeRadioActions()
+        actions.playRadio { try? await Task.sleep(nanoseconds: 10_000_000_000); return [] }
+        model.loadState = .loading
+
+        TrackVerb.supersedePendingPlays()
+        XCTAssertTrue(model.isLoading)
+    }
+
+    /// Re-adding an indexed video file must not re-probe it or replace its row.
+    func testAddVideoFilesSkipsAnAlreadyIndexedFile() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("trackverb-\(UUID().uuidString).mp4")
+        try Data().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        MediaLibrary.shared.addVideoFiles(urls: [url])
+        let first = try XCTUnwrap(MediaLibrary.shared.moviesByPath[url.path])
+        MediaLibrary.shared.addVideoFiles(urls: [url])
+
+        XCTAssertEqual(MediaLibrary.shared.moviesByPath[url.path]?.id, first.id)
+    }
 }
