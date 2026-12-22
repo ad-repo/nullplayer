@@ -238,7 +238,8 @@ struct AIMPSkin: Sendable {
         // `texSeparatorVert` in `clrSeparatorMain` (light grey in its light scheme, in AIMP 5.40).
         // The one that allows it need not be the one that names the colour: the rule in Soot's settings
         // allows it on `texSeparatorHorz` and names `clrBackgroundTop` on the texture linked to that.
-        let named = [entry].compactMap { $0 } + resolved.chain.reversed()
+        // Reversed, `chain` is first-named first: the requested resource's colour wins.
+        let named = resolved.chain.reversed()
         if named.contains(where: \.allowsColoration), let id = named.lazy.compactMap(\.colorID).first,
            let argb = Self.color(id, in: resources, links: links) {
             return image.tinted(argb)

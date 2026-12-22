@@ -281,7 +281,7 @@ enum AIMPSkinProbe {
         let skins = files(at: path)
         emit("HARNESS \(skins.count) skin(s) from \(path)")
         if let out { try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true) }
-        var rendered = 0
+        var rendered = 0, companionsFailed = 0
         for file in skins {
             let stem = file.deletingPathExtension().lastPathComponent
             emit("SKIN \(file.lastPathComponent)")
@@ -472,10 +472,20 @@ enum AIMPSkinProbe {
                     let opened = AIMPSkinRenderer.initialSize(skin, form: companion.name, natural: natural) ?? natural
                     return AIMPSkinRenderer.scriptedNatural(skin, form: companion.name, natural: opened, state: settled)
                 }
-                emit("  COMPANION \(companion.name) \"\(companion.title)\" visible=\(companion.initiallyVisible) "
-                     + (size.map { "\(Int($0.width))x\(Int($0.height))" } ?? "NO_SIZE"))
+                let measured = size.map { "\(Int($0.width))x\(Int($0.height))" } ?? "NO_SIZE"
+                emit("  COMPANION \(companion.name) \"\(companion.title)\" visible=\(companion.initiallyVisible) \(measured)")
+                let companionURL = out.appendingPathComponent("\(stem)-\(file.pathExtension.lowercased())-\(companion.name).png")
                 guard let size, let companionFrame = AIMPSkinRenderer.frame(skin, size: size, form: companion.name, host: host,
-                                                                            state: settled, windowIsKey: likeAIMP) else { continue }
+                                                                            state: settled, windowIsKey: likeAIMP) else {
+                    // No capture, and no older one passed off as this run's. A form with a size that is not
+                    // drawn at it (past the renderer's limits) failed; an empty one (`NO_SIZE`) has none to draw.
+                    if size != nil {
+                        companionsFailed += 1
+                        emit("  COMPANION_FAILED \(companion.name) \(measured)")
+                    }
+                    try? FileManager.default.removeItem(at: companionURL)
+                    continue
+                }
                 let image = companionFrame.image
                 // A click on a companion's handler key: what its script did.
                 if let click = env["AIMP_RENDER_CLICK"], let target = companionFrame.targets.last(where: { $0.name == click }),
@@ -493,8 +503,7 @@ enum AIMPSkinProbe {
                          + (target.rightClick.map { " right=\($0)" } ?? ""))
                     }
                 }
-                let url = out.appendingPathComponent("\(stem)-\(file.pathExtension.lowercased())-\(companion.name).png")
-                if let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) {
+                if let destination = CGImageDestinationCreateWithURL(companionURL as CFURL, UTType.png.identifier as CFString, 1, nil) {
                     CGImageDestinationAddImage(destination, image, nil)
                     _ = CGImageDestinationFinalize(destination)
                 }
@@ -512,7 +521,7 @@ enum AIMPSkinProbe {
                 }
             }
         }
-        if out != nil { emit("RENDERED \(rendered) of \(skins.count)") }
+        if out != nil { emit("RENDERED \(rendered) of \(skins.count), COMPANIONS_FAILED \(companionsFailed)") }
     }
 
     /// `AIMP_DUMP_FILES`: every entry of the skin's archive under `directory`, a form (`.xml`) or a

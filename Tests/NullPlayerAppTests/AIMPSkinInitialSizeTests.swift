@@ -43,6 +43,13 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         XCTAssertEqual(try opened(scrolled(), initial: "0,710"), CGSize(width: 300, height: 445), "all it scrolls")
         XCTAssertEqual(try opened(scrolled("0,60"), initial: "0,710").height, 445)
         XCTAssertEqual(try opened(scrolled("0,500"), initial: "0,710").height, 545, "a minimum taller than its rows")
+        XCTAssertEqual(try opened(captioned(item("Scroll", ["Alignment": "laClient"], class: "LayoutScrollView")), initial: "0,710").height,
+                       45, "an empty scroll view holds nothing to scroll")
+    }
+
+    func testAnInitialSizeTheRendererCannotDrawOpensAtNatural() throws {
+        let loaded = try skin(captioned(item("Fill", ["Alignment": "laClient"])), initial: "500,40000")
+        XCTAssertNil(AIMPSkinRenderer.initialSize(loaded, form: "Window", natural: CGSize(width: 300, height: 45)))
     }
 
     func testAnInitialSizeIsHeldToWhatTheWindowCanFill() throws {
@@ -91,5 +98,20 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         XCTAssertEqual(try top(of: "Version", ["SizeMaximal": "0,130"]), 251)
         XCTAssertEqual(try top(of: "About", ["SizeMaximal": "0,130"]), 270)
         XCTAssertEqual(try top(of: "Version", [:]), 0, "the last one can grow")
+    }
+
+    /// A wrapping text sized to its lines is measured in the box it is painted in: its picture's
+    /// content margins narrow it, and their top and bottom add to its height.
+    func testWrappedTextIsMeasuredInsideItsContentMargins() throws {
+        let text = "one two three four five six seven eight nine ten"
+        let label = #"<controls><control class="TextDisplayEx" name="Text"><properties><property name="Layout" value="MultiLine"/><property name="AutoSize" value="csHeight"/><property name="Caption" value="\#(text)"/></properties></control></controls>"#
+        let loaded = try skin(item("Pane", ["Alignment": "laClient"]).replacingOccurrences(of: "<items></items></item>", with: "<items></items>\(label)</item>"))
+        let control = try XCTUnwrap(loaded.index.byName["Text"].flatMap { if case .control(let control) = $0 { control } else { nil } })
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: loaded, host: AIMPSkinHostState(), state: AIMPSkinState()))
+        func height(_ width: CGFloat, _ margins: AIMPSkinImage.Margins? = nil) -> CGFloat {
+            layout.autoSized(CGRect(x: 0, y: 0, width: width, height: 10), control, margins: margins).height
+        }
+        XCTAssertGreaterThan(height(100), height(1000))
+        XCTAssertEqual(height(200, .init(left: 60, top: 3, right: 40, bottom: 4)), height(100) + 7)
     }
 }

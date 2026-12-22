@@ -184,8 +184,12 @@ extension AIMPSkinLayout {
             sized.size.width = width
         }
         if text.sizesHeight {
-            let lines = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: font, width: sized.width, shelf: skin.fontShelf).count : lines.count
-            sized.size.height = CGFloat(lines) * AIMPSkinText.lineHeight(font, shelf: skin.fontShelf)
+            // A wrapping text is measured in the box the painter wraps it into: its picture's content margins
+            // off the width, and their top and bottom added to the height.
+            let box = text.wraps ? (margins.map { $0.inset(sized) } ?? sized) : sized
+            let count = shown.isEmpty ? 0 : text.wraps ? AIMPSkinText.lines(shown, font: font, width: box.width, shelf: skin.fontShelf).count : lines.count
+            let vertical = text.wraps ? CGFloat((margins?.top ?? 0) + (margins?.bottom ?? 0)) : 0
+            sized.size.height = CGFloat(count) * AIMPSkinText.lineHeight(font, shelf: skin.fontShelf) + vertical
         }
         return sized
     }

@@ -88,7 +88,7 @@ AIMP_RENDER_OUT=/tmp/aimp-render AIMP_RENDER_STATE=playing \
   swift test --filter AIMPRenderDumpTests/testSweepsSkinOrCorpus > /tmp/aimp-render.txt 2>&1
 ```
 
-Confirm it took: `grep '^RENDERED' /tmp/aimp-render.txt` prints `RENDERED <n> of <m>`. Redirect, do not
+Confirm it took: `grep '^RENDERED' /tmp/aimp-render.txt` prints `RENDERED <n> of <m>, COMPANIONS_FAILED <k>`. Redirect, do not
 pipe: a long `swift test` piped into a filter drops blocks.
 
 The cross-family instruments in `app-control` take AIMP too: `window-census.sh` takes `aimp`
@@ -131,7 +131,8 @@ SKIN <file>
   DOCKED <form>                                                     (held by a dock site in the main form)
   COMPANION <form> "<title>" visible=<initial> <w>x<h>|NO_SIZE   (each also renders to <skin>-<ext>-<form>.png)
   RENDER <w>x<h> <png path> | RENDER NO_SIZE | RENDER EMPTY
-RENDERED <n> of <m>
+  COMPANION_FAILED <form> <w>x<h>   (it has a size and was not drawn: no png)
+RENDERED <n> of <m>, COMPANIONS_FAILED <k>
 ```
 
 Without the last two flags the probe draws the default state: its sample player

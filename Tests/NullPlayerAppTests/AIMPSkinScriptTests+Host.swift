@@ -174,6 +174,9 @@ extension AIMPSkinScriptTests {
         for (pattern, number, text) in [("00.0", 5.25, "05.2"), ("0.0", 12.5, "12.5"), ("#,##0.0", 3, "3.0"), ("000", 7, "007"), ("00.0", -5, "-05.0")] {
             XCTAssertEqual(try AIMPSkinScript.Builtin.formatFloat.call([.string(pattern), .number(number)]).value.string, text, pattern)
         }
+        // Only the positive section is the pattern: a negative or zero one's zeros are not its decimals or digits.
+        XCTAssertEqual(try AIMPSkinScript.Builtin.formatFloat.call([.string("00;00.0"), .number(5.25)]).value.string, "05")
+        XCTAssertEqual(try AIMPSkinScript.Builtin.formatFloat.call([.string("0.0;-0.00"), .number(-2.5)]).value.string, "-2.5")
     }
 
     /// `HSLToColor` takes hue, saturation and lightness as 0–1: AIMP 5.40 saved a click on DEFIX

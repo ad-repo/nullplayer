@@ -160,14 +160,15 @@ extension AIMPSkinRenderer {
             }
             let own = CGSize(width: side(written.size?.width, written.sizeMaximal?.width),
                              height: side(written.size?.height, written.sizeMaximal?.height))
+            // A scroll view, whatever its content could grow to, as tall as what it scrolls (or its minimum),
+            // empty or not.
+            if item.isScrollView {
+                return CGSize(width: own.width, height: min(own.height, max(layout.scrolledHeight(item), written.sizeMinimal?.height ?? 0)))
+            }
             // Eight levels down the measure stops, as `AIMPSkinLayout`'s does: a script may have moved
             // an item into its own child.
             let children = depth < 8 ? layout.shownItems(of: item) : []
             guard !children.isEmpty else { return own }
-            // A scroll view, whatever its content could grow to, as tall as what it scrolls.
-            if item.isScrollView {
-                return CGSize(width: own.width, height: min(own.height, max(layout.scrolledHeight(item), written.sizeMinimal?.height ?? 0)))
-            }
             let held = AIMPSkinAlignment.most(children.map { child in
                 let laid = layout.layout(of: child)
                 var size = most(child, depth: depth + 1)
@@ -510,7 +511,9 @@ extension AIMPSkinRenderer {
     static func initialSize(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize) -> CGSize? {
         guard let initial = skin.index.initialSizes[formName ?? ""] else { return nil }
         let most = mostSize(skin, form: formName, state: AIMPSkinState())
-        return CGSize(width: max(natural.width, min(initial.width, most.width)),
-                      height: max(natural.height, min(initial.height, most.height)))
+        let size = CGSize(width: max(natural.width, min(initial.width, most.width)),
+                          height: max(natural.height, min(initial.height, most.height)))
+        // A size the renderer will not draw (`AIMPSkinPolicy.isDrawable`) is no opening size: the natural one opens instead.
+        return AIMPSkinPolicy.isDrawable(size) ? size : nil
     }
 }

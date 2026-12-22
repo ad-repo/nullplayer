@@ -167,7 +167,8 @@ extension AIMPSkinScript {
                 // `0.00`, `#,##0.0`: as many decimals as the pattern has after its point, and at least
                 // as many digits before it as it has zeros there (Dark's `00.0` seconds), each held
                 // to `formatWidthLimit` as `Format`'s precision is.
-                let parts = text(0).split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+                // The positive section only: a `;` starts a negative or zero one, which is not the pattern's.
+                let parts = text(0).prefix { $0 != ";" }.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
                 let limit = AIMPSkinScript.formatWidthLimit
                 let whole = Swift.min(parts[0].filter { $0 == "0" }.count, limit)
                 let decimals = parts.count > 1 ? Swift.min(parts[1].filter { $0 == "0" || $0 == "#" }.count, limit) : 0
