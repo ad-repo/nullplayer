@@ -24,7 +24,7 @@ struct AIMPSkinCanvas {
         let m = image.margins
         let sw = source.width, sh = source.height
         if let stretch = image.drawnStretch {
-            paint(source, stretching: stretch.spans, down: stretch.down, in: rect)
+            paint(source, stretching: stretch.spans, down: stretch.down, tiles: image.tilesSpans && !stretch.down, in: rect)
             return
         }
         let centred = image.fill == .center && rect.width >= CGFloat(sw) && rect.height >= CGFloat(sh)
@@ -55,7 +55,8 @@ struct AIMPSkinCanvas {
     /// `source` over `rect` by its two stretch spans, across it (columns) or `down` it (rows):
     /// fixed, stretched, fixed, stretched, fixed, each stretched span taking half the change (the
     /// near one the smaller half), or all of it where the other has no width (AIMP 5.40).
-    private func paint(_ source: CGImage, stretching spans: AIMPSkinImage.StretchColumns, down: Bool, in rect: CGRect) {
+    /// `tiles`: each span's pixels repeat across its room rather than stretch (`AIMPSkinImage.tilesSpans`).
+    private func paint(_ source: CGImage, stretching spans: AIMPSkinImage.StretchColumns, down: Bool, tiles: Bool = false, in rect: CGRect) {
         let (l, r) = (spans.left, spans.right)
         let length = down ? source.height : source.width, room = down ? rect.height : rect.width
         let extra = room - CGFloat(length)
@@ -91,12 +92,28 @@ struct AIMPSkinCanvas {
                 let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
                     : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
                 if let piece = source.cropping(to: cut) {
-                    drawUpright(piece, in: down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
-                                                : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height))
+                    let room = down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
+                                    : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height)
+                    if tiles, i == 1 || i == 3 { repeatAcross(piece, in: room) } else { drawUpright(piece, in: room) }
                 }
             }
             at = next
         }
+    }
+
+    /// `piece` repeated across `rect` from its left, each copy stretched to the rect's height: a span
+    /// that tiles along its own direction and stretches plainly down (Fantasy-2's 257-px column,
+    /// plain in AIMP 5.40; repeated both ways, its top edge drew a line every 45 px).
+    private func repeatAcross(_ piece: CGImage, in rect: CGRect) {
+        guard rect.width > 0, rect.height > 0, piece.width > 0 else { return }
+        context.saveGState()
+        context.clip(to: rect)
+        var x = rect.minX
+        while x < rect.maxX {
+            drawUpright(piece, in: CGRect(x: x, y: rect.minY, width: CGFloat(piece.width), height: rect.height))
+            x += CGFloat(piece.width)
+        }
+        context.restoreGState()
     }
 
     /// `source` repeated over `rect` from its top-left: one tiled draw (a 1-px tile over a window is

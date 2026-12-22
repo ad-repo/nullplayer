@@ -85,6 +85,8 @@ struct AIMPSkinImage: Sendable {
         var contentMargins = Margins()
         var fill = Fill.stretch
         var columns: StretchColumns?
+        /// `ACLIMG32` whose `layt` lays it out by its columns and whose `draw` tiles (`tilesSpans`).
+        var tilesSpans = false
     }
 
     let fill: Fill
@@ -107,6 +109,11 @@ struct AIMPSkinImage: Sendable {
     /// margins has rows; one that does is stretched whole (`margins`, read as none where spans are
     /// on), though AIMP 5.40 stretches a centred one only down its rect (backlog row 118).
     let stretchRows: StretchColumns?
+    /// Its columns repeat their pixels across their room rather than stretch: an `ACLIMG32` picture
+    /// whose `layt` fill stretches and whose `draw` fill tiles, as AIMP 5.40 draws a synthetic one
+    /// (row 115) and GPbasic's `MainClient.Texture` is written, or a tiled `.acs3` one (Trident 4's
+    /// dots). Rows down a tall bar still stretch (Fantasy-2's playlist column, plain in AIMP 5.40).
+    let tilesSpans: Bool
     /// The pixels; nil for a solid fill or AIMP 3.0's 0×0 placeholder (it keeps one for every object).
     private let pixels: AIMPSkinPixels?
     /// An ARGB colour the frames are multiplied by (`tinted`): a texture resource's coloration.
@@ -240,6 +247,7 @@ struct AIMPSkinImage: Sendable {
         stretchColumns = layout.columns.flatMap { $0.right.upperBound <= frameWidth ? $0 : nil }
         stretchRows = layout.margins == Margins()
             ? layout.columns.flatMap { $0.right.upperBound > frameWidth && $0.right.upperBound <= height ? $0 : nil } : nil
+        tilesSpans = layout.tilesSpans
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }
     }
 
@@ -329,9 +337,15 @@ struct AIMPSkinImage: Sendable {
             if layt.end >= 5 { layout.frames = max(1, try layt.u32(at: 1)) }
             if layt.end >= 21 { layout.margins = try margins(layt, at: 5) }
             if layt.end >= 37 { layout.contentMargins = try margins(layt, at: 21, signed: true) }
-            // Whatever the fill byte at 37 says, columns given are the ones that stretch (RealPlayer
-            // 11's bottom panel fills "as is" and names its two).
-            if layt.end >= 54 { layout.columns = try columns(layt, at: 38) }
+            // Columns given are the ones that stretch, the fill byte at 37 "as is" too (RealPlayer
+            // 11's bottom panel names its two), whatever it says unless `draw`'s tiles as well: AIMP
+            // 5.40 tiles a picture both name tiled whole, its columns and margins unused (a synthetic
+            // skin's, row 115); J.R Black on Black's scroll bar, tiled here and centred in `draw`,
+            // keeps its columns.
+            let tilesWhole = try layt.end >= 38 && layt.u8(at: 37) == Fill.tile.rawValue && layout.fill == .tile
+            if layt.end >= 54, !tilesWhole { layout.columns = try columns(layt, at: 38) }
+            if tilesWhole { layout.margins = .init() }
+            layout.tilesSpans = try layt.end >= 38 && layt.u8(at: 37) == Fill.stretch.rawValue && layout.fill == .tile
         }
         // Bit 1 of `draw`'s first word (2 or 3, in some `.acs4` skins) turns the columns off, and the
         // picture fills by its margins and fill alone: AIMP 5.40 frames Terran's windows with a
@@ -371,6 +385,8 @@ struct AIMPSkinImage: Sendable {
         // The conversion keeps the columns whatever the fill, and AIMP 5.40 draws them so.
         layout.fill = Fill(byte: try header.u8(at: 44), acs3: data.prefix(8) == Data("MySknImg".utf8) ? .mySknImg : .aseimg32)
         layout.columns = try columns(header, at: 45)
+        // One fill byte names both: a tiled picture's spans repeat (Trident 4's row of dots).
+        layout.tilesSpans = layout.fill == .tile
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
         // The header is 70 bytes (checked above), so the pixels are what follows it: added to 70, a

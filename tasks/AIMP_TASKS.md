@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 115, 132. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 27, 132. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -310,23 +310,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     (K17), `MaskFrame` as the click mask on A4-style skins (K23), caption sections (K33), and
     sizing bands larger than the form (K9); and pin names on a skin's own objects read without regard to case (K40: it
     turns Qodux purple where AIMP draws it green, so some skin relies on case today).
-115. **Span pictures in shorter rects, and tiled ones** (left by A83, 2026-12-13). On a synthetic skin
-    (`scripts/aimp_test_skin.py`, `draw` flags 0) AIMP 5.40 tiles a tile-filled picture with spans at
-    its own size, spans unused, and draws a span picture in a rect shorter than it at its own size
-    from the near edge, past the far one. NullPlayer matched it after a change, but the corpus sweep
-    went 36 renders farther from AIMP, 2 closer (CLN White, GPjuicysiyah and LUMINESCENCE from exact
-    matches; RealPlayer 15, pulsar), so it was not kept. Corpus pictures mostly carry `draw` flags 1:
-    the next step is the same synthetic pictures with flags 1. Done 2026-12-22 (`SpanTest115`, a
-    120x20 striped picture with spans at 40 and 70, `AIMPOracle/pairs/2026-12-22-shot-list/115`):
-    flags 1 draw exactly as flags 0 (a span picture in an 80-px rect at its own 120 px past the far
-    edge; a tiled one in 300 px tiled, spans unused; in a wider rect both stretch their spans as
-    NullPlayer does). Each rule tried alone against the corpus still moves it away from AIMP: tiling
-    a tile-filled picture with spans broke Andro AIO's transport bar, GPbasic's keys and Das Skin
-    AIO (73 renders); drawing a span picture at its own length in a shorter rect lost WZP
-    SilverchromeHD's display and WMP11's scroll grip (29 renders). Neither kept. So the flags are not
-    what tells the corpus's pictures from the synthetic ones. **Next:** take one corpus picture that
-    broke (GPbasic's key, WZP's display) into the synthetic skin as it is, and change one property
-    at a time (margins, frames, fill) until AIMP's drawing flips.
 118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
     12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
     panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's

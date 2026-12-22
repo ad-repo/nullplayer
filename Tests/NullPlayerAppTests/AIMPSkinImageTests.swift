@@ -501,6 +501,35 @@ final class AIMPSkinImageTests: XCTestCase {
     /// A picture whose draw byte says centred but which names stretch spans is drawn by them over the
     /// whole rect (`paint`), so that is where it is drawn (`drawnRect`): a blurred glass masked by it
     /// is clipped to the rect, not to a frame-sized middle the picture does not draw in.
+    /// `layt`'s fill byte and `draw`'s mean different things (row 115, AIMP 5.40 on a synthetic skin):
+    /// both tiling, the picture tiles whole, its columns and margins unused; `layt` stretching and
+    /// `draw` tiling, its columns stand and repeat their pixels (GPbasic's `MainClient.Texture`);
+    /// `layt` tiling with `draw` centring keeps its columns (J.R Black on Black's scroll bar).
+    func testLaytAndDrawFillsDecideColumnsAndTheirRepeat() throws {
+        func acl(layt laytFill: UInt8, draw drawFill: UInt8, margins: [Int] = [0, 0, 0, 0]) -> AIMPSkinImage {
+            let u32 = AIMPTestProject.u32
+            let pixels = Data(repeating: 0xFF, count: 120 * 20 * 4)
+            var data = Data("ACLIMG32".utf8) + Data(count: 8)
+            data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(120) + u32(20) + pixels
+            var layt = Data([0]) + u32(1) + margins.reduce(Data()) { $0 + u32($1) } + Data(count: 16) + Data([laytFill])
+            layt += [40, 10, 70, 10].reduce(Data()) { $0 + u32($1) }
+            data += Data("layt".utf8) + u32(layt.count) + layt
+            data += Data("draw".utf8) + u32(5) + u32(1) + Data([drawFill])
+            return try! AIMPSkinImage(data, name: "test.img", budget: AIMPSkinPixelBudget()) { data }
+        }
+        let whole = acl(layt: 1, draw: 1, margins: [20, 0, 20, 0])
+        XCTAssertNil(whole.stretchColumns, "tiled whole, its columns unused")
+        XCTAssertEqual(whole.margins, .init(), "and its margins")
+        XCTAssertFalse(whole.tilesSpans)
+        let spans = acl(layt: 0, draw: 1)
+        XCTAssertNotNil(spans.stretchColumns)
+        XCTAssertTrue(spans.tilesSpans, "its columns repeat their pixels")
+        let centred = acl(layt: 1, draw: 2)
+        XCTAssertNotNil(centred.stretchColumns, "a tiling `layt` alone keeps the columns")
+        XCTAssertFalse(centred.tilesSpans)
+        XCTAssertFalse(acl(layt: 0, draw: 0).tilesSpans, "a stretched picture stretches its columns")
+    }
+
     func testAStretchedCentredPictureIsDrawnOverTheWholeRect() throws {
         func acl(width: Int, height: Int, frames: Int, columns: [Int]?, flags: Int = 1) -> AIMPSkinImage {
             let u32 = AIMPTestProject.u32
