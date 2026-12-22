@@ -247,7 +247,7 @@ extension AIMPControlClass {
                                 peakLimits: props["PeakLimits"]?.reference,
                                 source: .init(props["Source"]?.reference))
         switch node["link"] {
-        case "PlaylistSearch"?: self = .search(.playlist); return
+        case "PlaylistSearch"?: self = .search(.playlist, textAlign: AIMPSkinTextAlign(props["TextAlign"]?.reference)); return
         case AIMPSkinList.playlist.rawValue?: self = .playlist(.init(props, resources: resources, dialect: dialect)); return
         case AIMPSkinList.libraryTree.rawValue?: self = .libraryTree(.init(props, dialect: dialect)); return
         case AIMPSkinList.libraryTable.rawValue?: self = .libraryTable(.init(props, dialect: dialect)); return
@@ -258,7 +258,7 @@ extension AIMPControlClass {
         case "Switch": self = key(.switch)
         case "SearchEdit":
             let list = bindings.links.first { $0.pin == "QuickSearch" }?.source.flatMap(AIMPSkinList.init(rawValue:))
-            self = list.map { .search($0, hint: AIMPSkinSearchHint(props)) } ?? key(.picture)
+            self = list.map { .search($0, hint: AIMPSkinSearchHint(props), textAlign: AIMPSkinTextAlign(props["TextAlign"]?.reference)) } ?? key(.picture)
         case "TabControl":
             let tabs = AIMPSkinControl.Tabs(node, bindings: bindings, resources: resources)
             self = tabs.source.map { .tabControl(tabs, manager: $0) } ?? key(.picture)

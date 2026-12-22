@@ -65,7 +65,7 @@ extension AIMPSkinPainter {
         }
         // A display sized to its text sets it past its picture's left content margin too (FLAT
         // DARK's track info: 8 px in from its box, as AIMP 5.40 draws it).
-        let indent = key.role == .textDisplay && text.sizesWidth ? CGFloat(max(0, image?.contentMargins.left ?? 0)) : 0
+        let indent = key.role == .textDisplay && text.sizesWidth ? image?.textIndent(minimum: 0) ?? 0 : 0
         // One sized to its lines draws each of them (SocueLyricSkin's and Chroma's lyrics), in the box
         // `AIMPSkinLayout.autoSized` measured them into: the widest line 4 px in from each side (past
         // the left content margin when left-aligned), one line's height a line.
