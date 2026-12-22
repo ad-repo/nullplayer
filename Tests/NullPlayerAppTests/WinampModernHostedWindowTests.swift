@@ -329,6 +329,7 @@ final class WinampModernHostedWindowTests: XCTestCase {
             scripts: scripts,
             componentHost: components,
             skinScale: { [unowned self] in self.skinScale },
+            playerWidth: { nil },
             classicFallback: fallback,
             windowDidSettle: windowDidSettle,
             testContentInstaller: { root, id in

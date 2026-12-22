@@ -38,7 +38,7 @@ extension WinampModernScriptRuntime {
             // Unhosted (the harness): no window origin, and the canvas is the screen at scale 1.
             let windowOrigin = runtime.enclosingWindowOrigin(of: call.object)
             let windowOffset = Double(windowOrigin.map { isX ? $0.x : $0.y } ?? 0)
-            let scale = windowOrigin == nil ? 1 : Double(runtime.hooks.uiScaleQuery?() ?? 1)
+            let scale = windowOrigin == nil ? 1 : Double(runtime.hooks.uiScaleQuery?(runtime.enclosingWindowID(of: call.object)) ?? 1)
             let value = Double(call.arguments[0].integerValue)
             let result = call.method.hasPrefix("client")
                 ? windowOffset + (value + parentOffset) * scale

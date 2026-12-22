@@ -15,7 +15,10 @@ final class WinampModernHostedWindowMaterializer: NSObject, NSWindowDelegate {
     private let host: WinampModernHost
     private let scripts: WinampModernScriptRuntime
     private weak var componentHost: WinampModernComponentHost?
+    /// The scale these windows are drawn at, which below 100% is not the player's.
     private let skinScale: () -> CGFloat
+    /// The player's width in skin pixels, which caps how wide a hosted frame may insist on being.
+    private let playerWidth: () -> CGFloat?
     private let classicFallback: (WinampModernHostedWindowID, Bool) -> Void
     private let instanceWillStartScripts: (MaterializedWindow) -> Void
     private let instanceWillTeardown: (MaterializedWindow) -> Void
@@ -40,6 +43,7 @@ final class WinampModernHostedWindowMaterializer: NSObject, NSWindowDelegate {
          scripts: WinampModernScriptRuntime,
          componentHost: WinampModernComponentHost,
          skinScale: @escaping () -> CGFloat,
+         playerWidth: @escaping () -> CGFloat?,
          classicFallback: @escaping (WinampModernHostedWindowID, Bool) -> Void,
          instanceWillStartScripts: @escaping (MaterializedWindow) -> Void = { _ in },
          instanceWillTeardown: @escaping (MaterializedWindow) -> Void = { _ in },
@@ -51,6 +55,7 @@ final class WinampModernHostedWindowMaterializer: NSObject, NSWindowDelegate {
         self.scripts = scripts
         self.componentHost = componentHost
         self.skinScale = skinScale
+        self.playerWidth = playerWidth
         self.classicFallback = classicFallback
         self.instanceWillStartScripts = instanceWillStartScripts
         self.instanceWillTeardown = instanceWillTeardown
@@ -221,7 +226,7 @@ final class WinampModernHostedWindowMaterializer: NSObject, NSWindowDelegate {
         var announced: MaterializedWindow?
         do {
             let createdRoot = try instantiate(.init(definition: definition, frame: frame,
-                                                    playerWidth: skinPlayerWidth()))
+                                                    playerWidth: playerWidth()))
             root = createdRoot
             let renderer = try WasabiSceneRenderer(loadedSkin: loadedSkin, host: host,
                                                    containerID: id.containerIdentifier)
@@ -348,14 +353,6 @@ final class WinampModernHostedWindowMaterializer: NSObject, NSWindowDelegate {
         applyResizeLimits(of: renderer, to: window, id: id, scale: max(skinScale(), 0.01))
         window.setContentSize(view.scaledCanvasSize)
         view.setFrameSize(view.scaledCanvasSize)
-    }
-
-    /// The player's width in skin pixels, which caps how wide a hosted frame may insist on being.
-    /// Measured live, so a skin the user has resized still governs its own windows' floor.
-    private func skinPlayerWidth() -> CGFloat? {
-        guard let width = WindowManager.shared.mainWindowController?.window?.frame.width,
-              width > 0 else { return nil }
-        return width / max(skinScale(), 0.01)
     }
 
     private func setVisible(_ visible: Bool, for instance: MaterializedWindow) {

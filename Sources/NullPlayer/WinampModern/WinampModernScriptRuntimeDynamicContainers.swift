@@ -54,6 +54,8 @@ extension WinampModernScriptRuntime {
             if let opening = WasabiSceneRenderer.primaryLayout(of: instance) {
                 markLayoutRealized(opening)
             }
+            // Before the host builds its window, which reads it for the scale.
+            if hostedCaller != nil { instance.setAttribute(WasabiSkinRuntime.hostedFrameAttribute, value: "1") }
             containerInstanceCreated?(instance)
             // A copy carrying its own `<script>` (a notifier, say) starts it exactly as a runtime
             // group's is started. Ebonite's frame is pure markup and adds none.

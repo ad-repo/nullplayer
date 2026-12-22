@@ -278,8 +278,8 @@ extension WinampModernMainWindowController {
         let visibleFrame = (container.window.screen ?? NSScreen.main)?.visibleFrame
         let visible = visibleFrame?.size ?? CGSize(width: 1_440, height: 900)
         let limits = renderer.userResizeLimits
-        let ceilingW = min(limits.maximum.width, visible.width / skinScale)
-        let ceilingH = min(limits.maximum.height, visible.height / skinScale)
+        let ceilingW = min(limits.maximum.width, visible.width / container.view.skinScale)
+        let ceilingH = min(limits.maximum.height, visible.height / container.view.skinScale)
         renderer.resize(to: CGSize(
             width: min(max(proposed.width, limits.minimum.width), ceilingW),
             height: min(max(proposed.height, limits.minimum.height), ceilingH)))

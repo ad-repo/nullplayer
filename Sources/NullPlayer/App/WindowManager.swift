@@ -309,9 +309,20 @@ class WindowManager {
         uiScaleLevel != .p100
     }
 
-    /// The UI size multiplier: the UI Size level's, or the free scale dragged in its place.
-    var classicScaleMultiplier: CGFloat {
+    /// The scale of the player, and of a skin's own windows: the UI Size level's, or the free scale
+    /// dragged in its place.
+    var playerScale: CGFloat {
         freeUIScale ?? uiScaleLevel.scaleFactor
+    }
+
+    /// The scale of NullPlayer's own windows beside the player: the player's, but never below 100% in a
+    /// family that `shrinksSkinOnly`.
+    var classicScaleMultiplier: CGFloat { uiMode.controllerFamily.nativeWindowScale(playerScale: playerScale) }
+
+    /// The width of `player`, drawn at `scale`, for a window that matches it: below 100% in a family that
+    /// `shrinksSkinOnly`, the width it has at 100%.
+    private func matchingWidth(_ player: NSWindow, drawnAt scale: CGFloat) -> CGFloat {
+        player.frame.width * (uiMode.controllerFamily.nativeWindowScale(playerScale: scale) / scale)
     }
 
     /// The UI Size level in force; nil while a free scale is (the menu shows "Custom" then).
@@ -1544,8 +1555,8 @@ class WindowManager {
         let family = uiMode.controllerFamily
         let matches = matchesMainWindowWidth && family.followsMatchWidthSetting
         if matches || !family.hostsForeignSkin,
-           let width = mainWindowController?.window?.frame.width, width > 0 {
-            return width
+           let player = mainWindowController?.window, player.frame.width > 0 {
+            return matchingWidth(player, drawnAt: playerScale)
         }
         return Skin.baseMainSize.width * Skin.scaleFactor * classicScaleMultiplier
     }
@@ -4828,7 +4839,7 @@ class WindowManager {
         isSnappingWindow = true
         for window in playerWide {
             var frame = window.frame
-            frame.size.width = max(window.minSize.width, player.frame.width)
+            frame.size.width = max(window.minSize.width, matchingWidth(player, drawnAt: playerScale))
             window.setFrame(frame, display: true, animate: false)
         }
         arrangeWinampModernScene(player: player)
@@ -5172,12 +5183,16 @@ class WindowManager {
         // would hang past the display (B245): the ones as wide as the player — within the playlist's
         // PLEDIT width step, which it still takes while a `.wal` skin is loading — come back to the
         // player's width. A window the user sized keeps it.
+        // Below 100% the player changes alone, and they keep the width they have.
         let playerMatched: [NSWindow]
-        if uiMode.controllerFamily == .winampModern, matchesMainWindowWidth,
+        let family = uiMode.controllerFamily, appliedScale = appliedFreeUIScale ?? appliedUIScaleLevel.scaleFactor
+        if family == .winampModern, matchesMainWindowWidth,
+           family.nativeWindowScale(playerScale: appliedScale) != classicScaleMultiplier,
            let player = mainWindowController?.window {
+            let width = matchingWidth(player, drawnAt: appliedScale)
             let tolerance = 25 * playlistChromeScale
             playerMatched = snapTargetWindows().filter {
-                $0 !== player && abs($0.frame.width - player.frame.width) < tolerance
+                $0 !== player && abs($0.frame.width - width) < tolerance
             }
         } else {
             playerMatched = []
@@ -5226,7 +5241,11 @@ class WindowManager {
     /// Apply UI scaling to all windows.
     private func applyDoubleSize(previousScale: CGFloat, targetScale: CGFloat) {
         let runningModernMode = isRunningModernUI
-        let ratio = targetScale / previousScale
+        // NullPlayer's own windows, which may not follow the player below 100%.
+        let family = uiMode.controllerFamily
+        let previousNativeScale = family.nativeWindowScale(playerScale: previousScale)
+        let scale = family.nativeWindowScale(playerScale: targetScale)
+        let ratio = scale / previousNativeScale
 
         // For modern UI, set the sizeMultiplier so all ModernSkinElements computed
         // sizes (window sizes, title bar heights, border widths, etc.) reflect the UI size.
@@ -5234,8 +5253,6 @@ class WindowManager {
         if runningModernMode {
             ModernSkinElements.applySizeMultiplier(targetScale)
         }
-        
-        let scale = targetScale
         
         // Get main window position as anchor point
         guard let mainWindow = mainWindowController?.window else { return }
@@ -5247,14 +5264,14 @@ class WindowManager {
             // A `.wal` layout, a `.wmz` view or an Audion face sizes the window, not
             // `Skin.mainWindowSize` — UI Size multiplies the skin's pixel grid. The controller is
             // told the scale here too, so the window and its contents change together.
-            controller.applyUIScale(scale)
-            mainTargetSize = controller.mainWindowSize(atScale: scale) ?? mainWindow.frame.size
+            controller.applyUIScale(targetScale)
+            mainTargetSize = controller.mainWindowSize(atScale: targetScale) ?? mainWindow.frame.size
         } else if runningModernMode {
             mainTargetSize = NSSize(width: ModernSkinElements.mainWindowSize.width,
                                     height: fullMainHeightForCurrentScale())
         } else {
-            mainTargetSize = NSSize(width: Skin.mainWindowSize.width * scale,
-                                    height: Skin.mainWindowSize.height * scale)
+            mainTargetSize = NSSize(width: Skin.mainWindowSize.width * targetScale,
+                                    height: Skin.mainWindowSize.height * targetScale)
         }
         
         let mainAdjustedSize = mainTargetSize
@@ -5284,6 +5301,8 @@ class WindowManager {
         // deck's transparent margin (`dockingFrame(of:)`; zero for every other family).
         let mainDockingFrame = dockingFrame(of: mainWindow)
         var nextY = mainDockingFrame.minY
+        // The right edge of the player and the visible windows stacked under it.
+        var columnMaxX = mainDockingFrame.maxX
         
         // EQ window - position below main window
         if let eqWindow = equalizerWindowController?.window {
@@ -5306,6 +5325,7 @@ class WindowManager {
                 )
                 eqWindow.setFrame(eqFrame, display: true, animate: false)
                 nextY = eqFrame.minY
+                columnMaxX = max(columnMaxX, eqFrame.maxX)
             } else {
                 eqWindow.setContentSize(eqAdjustedSize)
             }
@@ -5313,9 +5333,9 @@ class WindowManager {
         
         // A window's size at the new scale, never below `minimum`. A family that scales freely takes many
         // steps in one drag, so it scales from the size the window had before the first of them.
-        let scalesFreely = uiMode.controllerFamily.drawsPixelArt
+        let scalesFreely = family.drawsPixelArt
         func scaledSize(of window: NSWindow, minimum: NSSize = .zero) -> NSSize {
-            let size = scalesFreely ? unroundedWindowSizes.size(of: window, from: previousScale, to: scale)
+            let size = scalesFreely ? unroundedWindowSizes.size(of: window, from: previousNativeScale, to: scale)
                 : NSSize(width: window.frame.width * ratio, height: window.frame.height * ratio)
             return NSSize(width: max(minimum.width, size.width), height: max(minimum.height, size.height))
         }
@@ -5325,6 +5345,7 @@ class WindowManager {
                 let frame = NSRect(x: mainFrame.minX, y: nextY - size.height, width: size.width, height: size.height)
                 window.setFrame(frame, display: true, animate: false)
                 nextY = frame.minY
+                columnMaxX = max(columnMaxX, frame.maxX)
             } else {
                 window.setContentSize(size)
             }
@@ -5405,14 +5426,19 @@ class WindowManager {
         // window's visible edges (its docking frame; the full frame for every family but AIMP)
         let stackTopY = mainDockingFrame.maxY
         let stackHeight = stackTopY - nextY
+        // When the player alone changed size, a side window keeps its height, and stands clear of the
+        // windows under the player, which may now be wider than it.
+        let onlyPlayerChanged = family.shrinksSkinOnly && ratio == 1
+        func sideHeight(_ window: NSWindow) -> CGFloat { onlyPlayerChanged ? window.frame.height : stackHeight }
         
         if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
             let newWidth = scaledSize(of: plexWindow).width
+            let height = sideHeight(plexWindow)
             let plexFrame = NSRect(
-                x: mainDockingFrame.maxX,
-                y: nextY,
+                x: onlyPlayerChanged ? columnMaxX : mainDockingFrame.maxX,
+                y: stackTopY - height,
                 width: newWidth,
-                height: stackHeight
+                height: height
             )
             plexWindow.setFrame(plexFrame, display: true, animate: false)
             if scalesFreely { unroundedWindowSizes.didResize(plexWindow) }
@@ -5420,11 +5446,12 @@ class WindowManager {
 
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {
             let newWidth = scaledSize(of: projectMWindow).width
+            let height = sideHeight(projectMWindow)
             let projectMFrame = NSRect(
                 x: mainDockingFrame.minX - newWidth,
-                y: nextY,
+                y: stackTopY - height,
                 width: newWidth,
-                height: stackHeight
+                height: height
             )
             projectMWindow.setFrame(projectMFrame, display: true, animate: false)
             if scalesFreely { unroundedWindowSizes.didResize(projectMWindow) }

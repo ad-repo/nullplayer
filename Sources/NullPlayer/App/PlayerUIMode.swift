@@ -151,6 +151,16 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// Size levels (`WindowManager.setFreeUIScale`) and offers Smooth Pixel Art (`PixelArtSmoothing`).
     var drawsPixelArt: Bool { traits.drawsPixelArt }
 
+    /// UI Size below 100% shrinks the skin's own windows and leaves NullPlayer's (playlist, library,
+    /// visualizations) at 100%; above 100% it scales them all (`WindowManager.classicScaleMultiplier`). Not
+    /// Classic and Original, whose windows line up with the player, nor the cube, whose window is UI Size's.
+    var shrinksSkinOnly: Bool { hostsForeignSkin && self != .cube }
+
+    /// The scale of NullPlayer's own windows beside a player drawn at `playerScale`.
+    func nativeWindowScale(playerScale: CGFloat) -> CGFloat {
+        shrinksSkinOnly ? max(1, playerScale) : playerScale
+    }
+
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
     /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's
     /// own, or the cube's front face.

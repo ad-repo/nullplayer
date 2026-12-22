@@ -138,8 +138,14 @@ final class WinampModernPhase46Tests: XCTestCase {
         }
 
         XCTAssertEqual(try scale(), 1)
-        runtime.hooks.uiScaleQuery = { 1.35 }
+        runtime.hooks.uiScaleQuery = { _ in 1.35 }
         XCTAssertEqual(try XCTUnwrap(scale()), 1.35, accuracy: 0.0001)
+
+        // Asked per window: below 100% NullPlayer's windows in the skin's frame are not the player's scale.
+        var asked: [String?] = []
+        runtime.hooks.uiScaleQuery = { asked.append($0); return 1 }
+        _ = try scale()
+        XCTAssertEqual(asked, ["main"])
     }
 
     /// And the event half (B239): a UI Size change is announced to the layout as Wasabi's
