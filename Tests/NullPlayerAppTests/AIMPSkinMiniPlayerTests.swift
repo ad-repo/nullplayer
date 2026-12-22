@@ -156,6 +156,28 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertEqual(view.displaySize, CGSize(width: 250, height: 50), "and holds as the drag ends")
     }
 
+    /// The sizing band is at the visible edge of a short bar in a tall soft shadow, though the lowest
+    /// line it is looked for along passes under the bar (Analogue's Mini Player, #1161).
+    func testTheSizingBandOfAShortBarIsAtItsVisibleEdge() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        var frame = try XCTUnwrap(view.drawnFrame)
+        let width = frame.image.width, height = frame.image.height, scale = CGFloat(width) / 360
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        // From the top (CoreGraphics counts from the bottom): the bar is rows 20 to 60 of 96, 26 in from the right.
+        context.fill(CGRect(x: 26 * scale, y: 36 * scale, width: 308 * scale, height: 40 * scale))
+        frame.alpha = AIMPAlphaMask(context.makeImage())
+        view.drawnFrame = frame
+        view.refreshSizingBounds()
+        XCTAssertEqual(view.sizingBounds.size, NSSize(width: 334, height: 60))
+    }
+
     /// A skin that fails to load while the Mini Player shows leaves none to show: the deck comes back
     /// rather than staying hidden with no window of the player on screen.
     func testADeckHiddenForTheMiniPlayerComesBackWhenTheSkinGoes() throws {
