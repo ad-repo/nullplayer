@@ -316,7 +316,17 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     from the near edge, past the far one. NullPlayer matched it after a change, but the corpus sweep
     went 36 renders farther from AIMP, 2 closer (CLN White, GPjuicysiyah and LUMINESCENCE from exact
     matches; RealPlayer 15, pulsar), so it was not kept. Corpus pictures mostly carry `draw` flags 1:
-    the next step is the same synthetic pictures with flags 1.
+    the next step is the same synthetic pictures with flags 1. Done 2026-12-22 (`SpanTest115`, a
+    120x20 striped picture with spans at 40 and 70, `AIMPOracle/pairs/2026-12-22-shot-list/115`):
+    flags 1 draw exactly as flags 0 (a span picture in an 80-px rect at its own 120 px past the far
+    edge; a tiled one in 300 px tiled, spans unused; in a wider rect both stretch their spans as
+    NullPlayer does). Each rule tried alone against the corpus still moves it away from AIMP: tiling
+    a tile-filled picture with spans broke Andro AIO's transport bar, GPbasic's keys and Das Skin
+    AIO (73 renders); drawing a span picture at its own length in a shorter rect lost WZP
+    SilverchromeHD's display and WMP11's scroll grip (29 renders). Neither kept. So the flags are not
+    what tells the corpus's pictures from the synthetic ones. **Next:** take one corpus picture that
+    broke (GPbasic's key, WZP's display) into the synthetic skin as it is, and change one property
+    at a time (margins, frames, fill) until AIMP's drawing flips.
 118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
     12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
     panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's
