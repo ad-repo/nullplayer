@@ -18,7 +18,7 @@ final class ShrinksSkinOnlyTests: XCTestCase {
 
     func testTheFamiliesThatShrinkTheSkinOnly() {
         XCTAssertEqual(PlayerUIControllerFamily.allCases.filter(\.shrinksSkinOnly),
-                       PlayerUIControllerFamily.allCases.filter { $0.hostsForeignSkin && $0 != .cube })
+                       [.winampModern, .wmp, .audion, .sonique, .aimp])
     }
 
     func testBelow100PercentOnlyTheSkinShrinks() {

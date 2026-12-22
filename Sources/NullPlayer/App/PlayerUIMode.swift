@@ -48,8 +48,6 @@ enum PlayerUIControllerFamily: CaseIterable {
         var offersSmallUISizes: Bool = false
         /// The player is small pixel art, scaled freely and optionally smoothed (`drawsPixelArt`).
         var drawsPixelArt: Bool = false
-        /// Below 100%, UI Size shrinks the skin only (`shrinksSkinOnly`).
-        var shrinksSkinOnly: Bool = false
     }
 
     private static let walPlaceTrace = PlaceTrace(flag: "WINAMP_MODERN_PLACE_TRACE", tag: "wal")
@@ -71,25 +69,25 @@ enum PlayerUIControllerFamily: CaseIterable {
         case .winampModern:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: false, isSingleCanvas: false,
                           hasSkinOwnedWindows: true, offersMatchMainWindowWidth: true, runsWalEngine: true,
-                          sizesOwnMainWindow: true, placeTrace: Self.walPlaceTrace, shrinksSkinOnly: true)
+                          sizesOwnMainWindow: true, placeTrace: Self.walPlaceTrace)
         case .wmp:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: false,
                           hasSkinOwnedWindows: true, offersMatchMainWindowWidth: true, runsWalEngine: false,
-                          sizesOwnMainWindow: true, placeTrace: Self.wmpPlaceTrace, shrinksSkinOnly: true)
+                          sizesOwnMainWindow: true, placeTrace: Self.wmpPlaceTrace)
         case .audion:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: false, placeTrace: Self.audionPlaceTrace, drawsPixelArt: true, shrinksSkinOnly: true)
+                          sizesOwnMainWindow: false, placeTrace: Self.audionPlaceTrace, drawsPixelArt: true)
         case .sonique:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: false, placeTrace: Self.soniquePlaceTrace, shrinksSkinOnly: true)
+                          sizesOwnMainWindow: false, placeTrace: Self.soniquePlaceTrace)
         case .aimp:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: false,
                           hasSkinOwnedWindows: true, offersMatchMainWindowWidth: false, runsWalEngine: false,
                           sizesOwnMainWindow: true, placeTrace: Self.aimpPlaceTrace,
                           followsMatchWidthSetting: false, clampsEveryDockedWindow: true, hasRecordKey: true,
-                          hasDockingInsets: true, offersSmallUISizes: true, shrinksSkinOnly: true)
+                          hasDockingInsets: true, offersSmallUISizes: true)
         // The cube runs the `.wal` engine, which keeps NullPlayer's classic windows as its fallback:
         // it brings no runtime of its own.
         case .cube:
@@ -156,7 +154,12 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// UI Size below 100% shrinks the skin's own windows and leaves NullPlayer's (playlist, library,
     /// visualizations) at 100%; above 100% it scales them all (`WindowManager.classicScaleMultiplier`). Not
     /// Classic and Original, whose windows line up with the player, nor the cube, whose window is UI Size's.
-    var shrinksSkinOnly: Bool { traits.shrinksSkinOnly }
+    var shrinksSkinOnly: Bool { hostsForeignSkin && self != .cube }
+
+    /// The scale of NullPlayer's own windows beside a player drawn at `playerScale`.
+    func nativeWindowScale(playerScale: CGFloat) -> CGFloat {
+        shrinksSkinOnly ? max(1, playerScale) : playerScale
+    }
 
     /// Runs the `.wal` engine, so `WindowManager`'s skin-surface, palette and menu routing reach a
     /// `WinampModernMainWindowController` (`WindowManager.walEngineController`): the `.wal` mode's
