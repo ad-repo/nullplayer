@@ -544,12 +544,17 @@ class PlexServerClient {
     
     /// Fetch detailed metadata for a track (includes media info, genre, year, ratings)
     func fetchTrackDetails(trackID: String) async throws -> PlexTrack? {
-        guard let request = buildRequest(path: "/library/metadata/\(trackID)") else {
+        try await fetchTrackDetails(trackIDs: [trackID]).first
+    }
+
+    /// The same for several tracks in one request. A track the server no longer has is left out.
+    func fetchTrackDetails(trackIDs: [String]) async throws -> [PlexTrack] {
+        guard let request = buildRequest(path: "/library/metadata/\(trackIDs.joined(separator: ","))") else {
             throw PlexServerError.invalidURL
         }
-        
+
         let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
-        return response.mediaContainer.metadata?.first?.toTrack()
+        return response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
     }
     
     // MARK: - Search

@@ -294,6 +294,27 @@ extension AudioEngine {
         if changed { playlistDidChange(rowsOnly: true) }
     }
 
+    /// Puts each resolved track in the row of the placeholder whose ID it carries, wherever queue
+    /// edits have moved that row, and returns how many it filled. The queue is the same entries in the
+    /// same order, so the playlists repaint and keep their scroll position and selection. A
+    /// placeholder being resolved to play is left to that resolve, which loads it when it lands, and
+    /// so is the current one: playing it gives it a fresh ID, which is what has its artwork loaded.
+    @discardableResult
+    func fillPlaceholders(_ resolved: [Track]) -> Int {
+        let byID = Dictionary(resolved.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        var filled = 0
+        for (row, track) in playlist.enumerated() where track.isStreamingPlaceholder {
+            guard track.id != currentTrack?.id, placeholderResolutionTasks[track.id] == nil,
+                  let real = byID[track.id] else { continue }
+            playlist[row] = real
+            filled += 1
+        }
+        guard filled > 0 else { return 0 }
+        clearCrossfadeDeclineLatch()
+        playlistDidChange(rowsOnly: true)
+        return filled
+    }
+
     /// Append tracks to the playlist without starting playback
     /// Used for restoring streaming tracks from saved state
     func appendTracks(_ tracks: [Track]) {

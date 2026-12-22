@@ -1092,9 +1092,8 @@ class AppStateManager {
         // Build the complete track list in original order.
         // Local and radio tracks are fully resolved immediately.
         // Streaming tracks get placeholder Track objects carrying service IDs,
-        // then those placeholders are replaced as async fetches complete.
+        // then those placeholders are filled in as async fetches complete.
         var allTracks: [Track] = []
-        var placeholderIndicesToResolve: [Int] = []
         var skippedIndices: Set<Int> = []
         
         for (index, savedTrack) in state.playlistTracks.enumerated() {
@@ -1151,7 +1150,6 @@ class AppStateManager {
                     plexServerId: savedTrack.plexServerId,
                     contentType: savedTrack.contentType
                 )
-                placeholderIndicesToResolve.append(allTracks.count)
                 allTracks.append(placeholder)
             } else if savedTrack.isSubsonic {
                 let placeholder = Track(
@@ -1164,7 +1162,6 @@ class AppStateManager {
                     subsonicServerId: savedTrack.subsonicServerId,
                     contentType: savedTrack.contentType
                 )
-                placeholderIndicesToResolve.append(allTracks.count)
                 allTracks.append(placeholder)
             } else if savedTrack.isJellyfin {
                 let placeholder = Track(
@@ -1177,7 +1174,6 @@ class AppStateManager {
                     jellyfinServerId: savedTrack.jellyfinServerId,
                     contentType: savedTrack.contentType
                 )
-                placeholderIndicesToResolve.append(allTracks.count)
                 allTracks.append(placeholder)
             } else if savedTrack.isEmby {
                 let placeholder = Track(
@@ -1190,7 +1186,6 @@ class AppStateManager {
                     embyServerId: savedTrack.embyServerId,
                     contentType: savedTrack.contentType
                 )
-                placeholderIndicesToResolve.append(allTracks.count)
                 allTracks.append(placeholder)
             } else {
                 // Unknown type - skip
@@ -1206,27 +1201,13 @@ class AppStateManager {
         // audioEngine.currentTrack, which causes observers like the waveform window
         // to load that song on startup.
         
-        // Fetch streaming tracks asynchronously and replace placeholders
-        if !placeholderIndicesToResolve.isEmpty {
+        // Fetch streaming tracks asynchronously and fill in the placeholders
+        let placeholders = allTracks.filter(\.isStreamingPlaceholder)
+        if !placeholders.isEmpty {
             Task {
-                var replacements: [(UUID, Track)] = []  // (placeholder ID, realTrack)
-                for playlistIndex in placeholderIndicesToResolve {
-                    let placeholderTrack = allTracks[playlistIndex]
-                    if let resolvedTrack = await StreamingTrackResolver.resolve(placeholderTrack) {
-                        replacements.append((placeholderTrack.id, resolvedTrack))
-                    } else {
-                        NSLog("AppStateManager: Failed to resolve placeholder track '%@'", placeholderTrack.title)
-                    }
-                }
-                let resolvedReplacements = replacements
-
-                // Replace placeholder tracks with real ones on the main thread, wherever the
-                // queue edits made during the pass have moved them
-                await MainActor.run {
-                    for (placeholderID, realTrack) in resolvedReplacements {
-                        engine.replaceTrack(id: placeholderID, with: realTrack)
-                    }
-                    NSLog("AppStateManager: Replaced %d streaming track placeholders", resolvedReplacements.count)
+                await StreamingTrackResolver.resolveQueue(placeholders) { resolved in
+                    let filled = engine.fillPlaceholders(resolved)
+                    NSLog("AppStateManager: Filled %d of %d streaming track placeholders", filled, placeholders.count)
                 }
             }
         }

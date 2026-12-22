@@ -51,7 +51,8 @@ enum PlayHistorySource: String, CaseIterable, Sendable {
 
 /// Represents a single audio or video track
 struct Track: Identifiable, Equatable {
-    let id: UUID
+    /// Set once when the track is made, or taken over from the placeholder it resolves (`identified`).
+    private(set) var id: UUID
     let url: URL
     let title: String
     let artist: String?
@@ -393,6 +394,13 @@ struct Track: Identifiable, Equatable {
         filled.sampleRate = sampleRate ?? format.sampleRate
         filled.channels = channels ?? format.channels
         return filled
+    }
+
+    /// This track under `id`: a resolved placeholder that takes its place in the queue.
+    func identified(as id: UUID) -> Track {
+        var track = self
+        track.id = id
+        return track
     }
 
     /// The average bitrate a local file of this duration works out to, in kbps.
