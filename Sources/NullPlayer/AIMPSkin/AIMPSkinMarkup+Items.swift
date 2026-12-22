@@ -5,7 +5,7 @@ import Foundation
 
 extension AIMPSkinItem {
     /// `parentIsRow`: the direction of the item it sits in (a form's root sits in none: across).
-    convenience init(_ node: AIMPNode, parentIsRow: Bool = true, compile: (AIMPNode) -> AIMPSkinControl, names: AIMPSkinIndex.Names) {
+    convenience init(_ node: AIMPNode, parentIsRow: Bool, compile: (AIMPNode) -> AIMPSkinControl, names: AIMPSkinIndex.Names) {
         let props = node.properties
         let layout = Layout(node, parentIsRow: parentIsRow)
         let order = node.children.map(\.tag)
@@ -42,8 +42,9 @@ extension AIMPSkinItem.Layout {
         return isScripted(lower) || lower == "alignment" || lower == "autohideparentsizethreshold"
     }
 
-    /// `parentIsRow`: its parent's direction, which a `laClient` item with no `LayoutDirection` takes.
-    init(_ node: AIMPNode, parentIsRow: Bool = true) {
+    /// `parentIsRow`: its parent's direction, which a `laClient` item with no `LayoutDirection` takes. A site
+    /// that reads no direction (only `savedShown` or `isTabbedGroup`) passes `true`.
+    init(_ node: AIMPNode, parentIsRow: Bool) {
         let props = node.properties
         isTabbedGroup = node["class"] == "LayoutTabbedGroup"
         dock = props["Alignment"].map { AIMPSkinDock($0.reference) }

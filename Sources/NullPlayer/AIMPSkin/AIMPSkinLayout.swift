@@ -439,11 +439,7 @@ final class AIMPSkinLayout {
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop), unless each of
         // those stops at a size of its own: it then takes what they leave. Soot's side pane keeps its
         // version and credits (`SizeMaximal` 19 and 130 tall) at its foot by an empty client over them.
-        let unbounded = { (i: Int) in
-            let laid = self.layout(of: items[i])
-            return [laid.size, laid.sizeMaximal].allSatisfy { AIMPSkinItem.Layout.extent($0, vertical: !horizontal) == nil }
-        }
-        if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) && unbounded($0) }) {
+        if clients.count > 1, clients.contains(where: { !isHollow(items[$0]) && isUnbounded(items[$0], horizontal: horizontal) }) {
             for i in clients where isHollow(items[i]) {
                 shared[i] = horizontal ? CGRect(x: free.minX, y: free.minY, width: 0, height: free.height)
                     : CGRect(x: free.minX, y: free.minY, width: free.width, height: 0)
@@ -473,6 +469,13 @@ final class AIMPSkinLayout {
             let rect = layout(of: item).inset(shared[i] ?? free)
             return (item, CGRect(origin: rect.origin, size: CGSize(width: max(0, rect.size.width), height: max(0, rect.size.height))))
         }
+    }
+
+    /// Whether `item` stops at no size of its own along the row's direction: neither its `Size` nor its
+    /// `SizeMaximal` bounds it there.
+    private func isUnbounded(_ item: AIMPSkinItem, horizontal: Bool) -> Bool {
+        let laid = layout(of: item)
+        return [laid.size, laid.sizeMaximal].allSatisfy { AIMPSkinItem.Layout.extent($0, vertical: !horizontal) == nil }
     }
 
     /// Whether a panel in `item`'s tree has been turned on: a tabbed group with an empty "off" page,

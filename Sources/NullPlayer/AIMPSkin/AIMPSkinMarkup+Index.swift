@@ -54,7 +54,7 @@ extension AIMPSkinIndex {
         }
         for node in nodes + unopened.compactMap(\.form).flatMap({ $0.descendants() }) where node.tag == "item" {
             guard let name = node["name"] else { continue }
-            let layout = AIMPSkinItem.Layout(node)
+            let layout = AIMPSkinItem.Layout(node, parentIsRow: true)
             // Its saved visibility is the first item's of the name, the one lookups find: an unopened
             // form's hidden namesake does not hide the main form's.
             if names.items.insert(name).inserted, !layout.savedShown { hiddenItems.insert(name) }
@@ -65,7 +65,7 @@ extension AIMPSkinIndex {
             let tabs = pages.compactMap { $0["name"] }
             groups[name] = tabs
             for (i, tab) in tabs.enumerated() where tabOf[tab] == nil { tabOf[tab] = (name, i) }
-            initialPages[name] = pages.firstIndex { AIMPSkinItem.Layout($0).savedShown } ?? 0
+            initialPages[name] = pages.firstIndex { AIMPSkinItem.Layout($0, parentIsRow: true).savedShown } ?? 0
         }
         // A page shows while it is its group's active one, whatever it was saved as.
         hiddenItems.subtract(tabOf.keys)
@@ -87,11 +87,11 @@ extension AIMPSkinIndex {
         // form's before a later namesake, and an unopened form's only when no shown group came first.
         var shownGroups = Set<String>()
         for node in nodes where node.tag == "item" {
-            guard let name = node["name"], AIMPSkinItem.Layout(node).isTabbedGroup, shownGroups.insert(name).inserted else { continue }
+            guard let name = node["name"], AIMPSkinItem.Layout(node, parentIsRow: true).isTabbedGroup, shownGroups.insert(name).inserted else { continue }
             pageLinks[name] = Self.pageLink(node, names: names)
         }
         for node in unopened.compactMap(\.form).flatMap({ $0.descendants() }) where node.tag == "item" {
-            guard let name = node["name"], AIMPSkinItem.Layout(node).isTabbedGroup, shownGroups.insert(name).inserted else { continue }
+            guard let name = node["name"], AIMPSkinItem.Layout(node, parentIsRow: true).isTabbedGroup, shownGroups.insert(name).inserted else { continue }
             pageLinks[name] = Self.pageLink(node, names: names)
         }
         for node in providerNodes {
@@ -141,7 +141,7 @@ extension AIMPSkinIndex {
             return AIMPSkinControl(node, id: id, index: tables, controls: held)
         }
         func read(_ form: AIMPNode) -> AIMPSkinItem {
-            AIMPSkinItem(form, compile: compile, names: names)
+            AIMPSkinItem(form, parentIsRow: true, compile: compile, names: names)
         }
         let mainForm = read(main)
         var named = Set<String>()

@@ -103,7 +103,10 @@ struct AIMPSkinSizing {
         unmaximized = nil
         drag = nil
         fixedWidth = skin.flatMap { AIMPSkinRenderer.fixedWidth($0, form: formName, state: AIMPSkinState()) }
-        let initial = skin.flatMap { AIMPSkinRenderer.initialSize($0, form: formName, natural: minimum) }
+        // Read only where it opens: a fixed form, or a sized one with nothing saved. A form not yet open
+        // has no live script state, so `AIMPSkinState()` is its state, as `fixedWidth`'s is above.
+        let initial = edge == nil || saved == nil
+            ? skin.flatMap { AIMPSkinRenderer.initialSize($0, form: formName, natural: minimum) } : nil
         // One the user cannot size opens there, and is measured from there (Soot's settings window).
         if edge == nil, let initial {
             minimum = initial

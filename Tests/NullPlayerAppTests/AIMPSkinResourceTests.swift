@@ -145,7 +145,7 @@ final class AIMPSkinResourceTests: XCTestCase {
     func testAColourInANestedValueIsNotDeclared() throws {
         func item(_ color: String) throws -> AIMPSkinItem {
             AIMPSkinItem(try AIMPTestProject.node("<item name=\"Panel\"><properties>\(color)</properties></item>"),
-                         compile: { _ in XCTFail("no controls"); fatalError() }, names: AIMPSkinIndex.Names())
+                         parentIsRow: true, compile: { _ in XCTFail("no controls"); fatalError() }, names: AIMPSkinIndex.Names())
         }
         let nested = try item(#"<property name="Color"><property name="Value" value="4278190335"/></property>"#)
         XCTAssertEqual(nested.color, .argb(0xFF00_00FF))

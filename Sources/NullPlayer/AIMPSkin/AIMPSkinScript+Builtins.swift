@@ -172,7 +172,7 @@ extension AIMPSkinScript {
                 let whole = Swift.min(parts[0].filter { $0 == "0" }.count, limit)
                 let decimals = parts.count > 1 ? Swift.min(parts[1].filter { $0 == "0" || $0 == "#" }.count, limit) : 0
                 let width = whole + (decimals > 0 ? decimals + 1 : 0) + (number(1) < 0 ? 1 : 0)
-                return value(.string(String(format: "%0*.*f", width, decimals, number(1))))
+                return value(.string(String(format: "%0\(width).\(decimals)f", number(1))))
             case .null: return value(.none)
             case .hsvToColor: return value(.number(Self.argb(hue: number(0), saturation: number(1), value: number(2))))
             case .hsvToColorAlpha:
