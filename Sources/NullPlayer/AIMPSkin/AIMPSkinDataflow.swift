@@ -62,6 +62,10 @@ struct AIMPSkinDataflow {
     /// Whether a form or item is shown: its `Visible` pin.
     func isVisible(_ name: String, depth: Int = 0) -> Bool { value(name, "Visible", depth: depth) != 0 }
 
+    /// Whether the Mini Player holds a window of its own: one docked in the deck shows with the deck
+    /// and has none (row 163): the deck swap and the context menu ask this.
+    var miniPlayerIsWindowed: Bool { !isDocked(AIMPFormRole.miniPlayerForm) }
+
     /// Whether `form` is in its dock site now; a form no site holds never is.
     func isDocked(_ form: String) -> Bool {
         // A form with no site to dock into keeps its own window, whatever a script asked: AIMP Modern

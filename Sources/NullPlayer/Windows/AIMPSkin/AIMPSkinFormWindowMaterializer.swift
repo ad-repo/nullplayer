@@ -410,10 +410,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         }
         // A programmatic move: `windowDidMove` would otherwise snap the place just worked out (the
         // antenna Sharp GF-777 stands flush on its deck, pulled aside to line up with another edge).
-        manager.withProgrammaticWindowFrameChange {
-            window.setFrameOrigin(origin)
-            if let rescued = manager.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
-        }
+        setOrigin(window, origin)
         let trace = PlayerUIControllerFamily.aimp.placeTrace
         if trace.isOn { NSLog("[%@/place] %@ %@", trace.tag, form.name, NSStringFromRect(window.frame)) }
     }
@@ -426,8 +423,14 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         let deckFrame = manager.dockingFrame(of: deck)
         var frame = manager.dockingFrame(of: window)
         frame.origin = NSPoint(x: deckFrame.minX, y: deckFrame.maxY - frame.height)
+        setOrigin(window, DockingGeometry.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin)
+    }
+
+    /// Moves `window` to `origin` as a programmatic change, then onto a screen if it is out of reach.
+    private func setOrigin(_ window: NSWindow, _ origin: NSPoint) {
+        let manager = WindowManager.shared
         manager.withProgrammaticWindowFrameChange {
-            window.setFrameOrigin(DockingGeometry.windowFrame(forDockingFrame: frame, insets: manager.dockingInsets(of: window)).origin)
+            window.setFrameOrigin(origin)
             if let rescued = manager.rescuedOrigin(for: window) { window.setFrameOrigin(rescued) }
         }
     }
@@ -516,7 +519,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         // The Mini Player's children show with it, not by the menu; a Mini Player docked in the deck
         // shows with the deck, which it would hide (`syncDeckWithMiniPlayer`, row 163).
         flow.skin.companions.compactMap { form in
-            let miniPlayer = form.name == AIMPFormRole.miniPlayerForm && !flow.isDocked(form.name)
+            let miniPlayer = form.name == AIMPFormRole.miniPlayerForm && flow.miniPlayerIsWindowed
             guard miniPlayer || form.master == AIMPFormRole.mainForm, views[form.name]?.hasContent == true else { return nil }
             let visible = flow.isVisible(form.name)
             let item = ClosureMenuItem(title: form.title) { toggle(form.name, !visible) }
