@@ -213,7 +213,7 @@ final class AIMPSkinPainter {
             }
             guard let thumb, let share else { return }
             paint(thumb, in: CGRect(x: track.minX, y: track.minY + ((track.height - length) * share).rounded(), width: track.width, height: length))
-        case .search(let text, let font, let fill, let hint):
+        case .search(let text, let font, let fill, let hint, let indent):
             // The search typed so far over its box (while the window's field types over it, the field shows it).
             // A coloured box is filled first, over what the window drew there: AIMP 3.0 fills
             // `[QuickSearch]`'s `Bounds` with its `Color`, hiding Windows 7's own "Поиск…" in the
@@ -223,7 +223,7 @@ final class AIMPSkinPainter {
             guard let text else { return }
             // A `SearchEdit`'s hint: its `HintTextColor`, and its `TextAlign` (Urania centres it).
             var drawFont = self.font(font)
-            var anchor = CGPoint(x: rect.minX + 4, y: rect.midY)
+            var anchor = CGPoint(x: rect.minX + indent, y: rect.midY)
             var centredIn: CGRect?
             var rightAligned = false
             if let hint, let hintColour = flow.visibleColor(hint.color) {

@@ -46,7 +46,8 @@ struct AIMPSkinTarget: Equatable, Sendable {
         /// scrolls.
         case playlist(AIMPSkinLayout.Rows)
         /// A list's quick search box ("Playlist", "MLTable", "MLGroupingTree"): a click types into it.
-        case search(list: AIMPSkinList)
+        /// `indent`: where its text starts, in from the box's left edge (`AIMPSkinLayout.Look.search`).
+        case search(list: AIMPSkinList, indent: CGFloat)
         /// The library's group tree or table, in the skin's list colours: NullPlayer's library
         /// browser sits over it (`AIMPSkinLibraryHost`) and takes its clicks.
         case libraryArea(AIMPSkinControl.Library)

@@ -35,13 +35,15 @@ final class AIMPSkinSearchField: NSObject, NSTextFieldDelegate {
         return made.frame.contains(point)
     }
 
-    /// Types into `list`'s search over the box at `rect`, in skin pixels.
-    func begin(_ list: AIMPSkinList, in rect: CGRect) {
+    /// Types into `list`'s search over the box at `rect`, in skin pixels, its text `indent` in from the box's left edge.
+    func begin(_ list: AIMPSkinList, in rect: CGRect, indent: CGFloat) {
         self.list = list
         let bounds = view.bounds, content = view.shownRect
         let scaleX = bounds.width / max(1, content.width), scaleY = bounds.height / max(1, content.height)
-        let box = NSRect(x: (rect.minX - content.minX) * scaleX + 2, y: (rect.minY - content.minY) * scaleY,
-                         width: rect.width * scaleX - 4, height: rect.height * scaleY)
+        // Where the box's text starts, the field's own 2-px inset under the default indent.
+        let extra = (indent - AIMPSkinLayout.searchMinIndent) * scaleX
+        let box = NSRect(x: (rect.minX - content.minX) * scaleX + 2 + extra, y: (rect.minY - content.minY) * scaleY,
+                         width: max(0, rect.width * scaleX - 4 - extra), height: rect.height * scaleY)
         let font = view.drawnFrame?.searchFont ?? .standard
         // The face the skin's text is drawn in (a font it ships included), at the view's scale.
         let face = font.ctFont(on: view.runtime?.skin.fontShelf)

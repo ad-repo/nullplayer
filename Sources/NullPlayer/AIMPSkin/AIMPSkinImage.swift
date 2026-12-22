@@ -251,6 +251,9 @@ struct AIMPSkinImage: Sendable {
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }
     }
 
+    /// Where text starts in from the left: the picture's left content margin, at least `minimum`.
+    func textIndent(minimum: CGFloat) -> CGFloat { max(minimum, CGFloat(contentMargins.left)) }
+
     /// An `ACLIMG32` or `ASEIMG32` picture from its entry's bytes, read again from `source` when it
     /// is drawn.
     init(_ data: Data, name: String, budget: AIMPSkinPixelBudget, source: @escaping () throws -> Data) throws {

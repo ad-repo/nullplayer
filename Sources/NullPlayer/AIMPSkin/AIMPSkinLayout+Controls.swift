@@ -257,7 +257,7 @@ extension AIMPSkinLayout {
         // A list's quick search box: a click types into it; while the window's field types over
         // it, the field shows the text.
         // The library's search boxes have no stand-in: the library browser over the lists has its own.
-        case .search(let list, let fill, let declared):
+        case .search(let list, let fill, let declared, let textAlign):
             // None where the colour is transparent (Soot's, Liada's): AIMP draws none there.
             let hint = declared.flatMap { flow.visibleColor($0.color) == nil ? nil : $0 }
             // In the theme's font (the field that types over it takes it too): Soot's dark text in its light scheme.
@@ -279,8 +279,13 @@ extension AIMPSkinLayout {
             let shown = editing ? nil : search.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : search
             // Typing into it replaces the hint, and so does a caption.
             let hinted = search.isEmpty && !editing && caption.isEmpty ? hint : nil
-            return (.search(shown, font: font, fill: fill, hint: hinted),
-                    target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list)))
+            // Left-aligned text starts past its picture's left content margin, 4 px at least: AIMP 5.40
+            // starts A4 Negative's "Quick search" 26 px in, clear of the magnifier its `SearchEdit.Skin`
+            // draws there. A centred or right box keeps 4 px: no AIMP measurement puts its text elsewhere.
+            let minIndent = AIMPSkinLayout.searchMinIndent
+            let indent = textAlign == .center || textAlign == .right ? minIndent : image?.textIndent(minimum: minIndent) ?? minIndent
+            return (.search(shown, font: font, fill: fill, hint: hinted, indent: indent),
+                    target(name.isEmpty ? list.rawValue + "Search" : name, .search(list: list, indent: indent)))
         case .tabControl(let tabs, let manager):
             return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
         case .playlistTabs(let tabs):
