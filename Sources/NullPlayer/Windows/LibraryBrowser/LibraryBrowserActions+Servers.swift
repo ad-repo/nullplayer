@@ -332,7 +332,7 @@ extension InstantMixRadioType {
 }
 
 extension LocalRadioType {
-    @MainActor
+    /// Blocking: reads the library, which waits on a running scan. Call it off the main actor.
     func tracks() -> [Track] {
         switch self {
         case .libraryRadio: return MediaLibrary.shared.createLocalLibraryRadio()

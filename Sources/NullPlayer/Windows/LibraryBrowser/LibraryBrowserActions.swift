@@ -140,8 +140,8 @@ final class LibraryBrowserActions: NSObject {
         case .embyRadioStation(let radioType):
             playRadio { await radioType.tracks(from: EmbyManager.shared) }
         case .localRadioStation(let radioType):
-            let tracks = radioType.tracks()
-            if !tracks.isEmpty { WindowManager.shared.audioEngine.loadTracks(tracks) }
+            // Reading `tracksSnapshot` waits on a running scan; build the queue off main, as Track Radio does.
+            playRadio { await Task.detached(priority: .userInitiated) { radioType.tracks() }.value }
         }
     }
 

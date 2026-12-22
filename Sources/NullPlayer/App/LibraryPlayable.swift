@@ -307,7 +307,10 @@ enum LibraryPlayable {
     /// A playlist file's entries, with library metadata where the entry is in the library.
     /// Blocking: call it off the main actor.
     nonisolated static func tracks(inPlaylistFile url: URL) -> [Track] {
-        guard let playlist = Playlist.load(from: url) else { return [] }
+        guard let playlist = Playlist.load(from: url) else {
+            AudioFileValidator.notifyInvalidFiles([(url: url, reason: "The playlist file could not be read")])
+            return []
+        }
 
         // A relative entry is resolved against the playlist file's own directory, which is right only
         // while the playlist sits beside its music. Nothing used to check that guess, so a playlist
@@ -316,7 +319,7 @@ enum LibraryPlayable {
         let missing = playlist.missingFileEntries
         if !missing.isEmpty {
             AudioFileValidator.notifyInvalidFiles(
-                missing.map { (url: $0, reason: "Not found: the playlist entry '\(url.lastPathComponent)' resolves to '\(url.path)'") })
+                missing.map { (url: $0, reason: "Not found: an entry of '\(url.lastPathComponent)' resolves to '\($0.path)'") })
         }
 
         return playlist.trackURLs.map { trackURL in

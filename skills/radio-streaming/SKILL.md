@@ -396,7 +396,7 @@ Sources/NullPlayer/
 │   ├── EmbyManager.swift            # createXxxRadio functions
 │   └── EmbyRadioHistory.swift       # SQLite play history
 ├── Data/Models/
-│   ├── MediaLibrary.swift           # createLocalXxxRadio functions
+│   ├── MediaLibrary+LocalRadio.swift # createLocalXxxRadio functions
 │   └── LocalRadioHistory.swift      # SQLite play history for local files
 └── Windows/LibraryBrowser/
     ├── LibraryRadioTypes.swift      # The Plex/Subsonic/Jellyfin/Emby/Local RadioType enums
@@ -437,8 +437,10 @@ Sources/NullPlayer/
 | `.decadeRadio(s,e,name)` | `createLocalDecadeRadio(start:end:)` |
 
 `MediaLibrary` also has `createLocalArtistRadio(artist:limit:)` for artist-seeded radio (prefers `albumArtist` over `artist`).
+`LocalRadioType.tracks()` reads `tracksSnapshot`, which waits on a running scan, so a station row's activation
+builds its queue on a detached task through `playRadio`, as the server stations do.
 
-**Local Track Radio:** `createLocalTrackRadio(from:limit:)` builds a `LocalTrackSimilarity(seed:)` (`Radio/LocalTrackSimilarity.swift`; the seed is normalized once) and calls `ranked(_:)` on the library: tracks whose tag similarity (artist via `LibraryTrack.artistNames`, genre-token Jaccard, year, BPM incl. half/double time, key, grouping) is below `minimumScore = 2.0` are dropped, rating/playCount nudges only reorder the rest, and `jitter` shuffles near-ties. `MediaLibrary` then filters local radio history, caps per artist and puts the seed first. A CLI seed is resolved by `CLISourceResolver.resolveLocalSeed` (`TitleMatch`: exact title wins, ambiguous titles fail listing candidates, `--artist`/`--album` narrow, curly apostrophes folded). Entry points: the `.localTrack` context menu item "Start Track Radio" (`LibraryBrowserActions+Menus.swift`, built on a detached task) and `CLISourceResolver.resolveLocalRadio`. Tags only. **Tests must not touch `MediaLibrary.shared` or `LocalRadioHistory.shared`** (they open the real databases); test `LocalTrackSimilarity` directly.
+**Local Track Radio:** `createLocalTrackRadio(from:limit:)` builds a `LocalTrackSimilarity(seed:)` (`Radio/LocalTrackSimilarity.swift`; the seed is normalized once) and calls `ranked(_:)` on the library: tracks whose tag similarity (artist via `LibraryTrack.artistNames`, genre-token Jaccard, year, BPM incl. half/double time, key, grouping) is below `minimumScore = 2.0` are dropped, rating/playCount nudges only reorder the rest, and `jitter` shuffles near-ties. `MediaLibrary` then filters local radio history, caps per artist and puts the seed first. A CLI seed is resolved by `CLISourceResolver.resolveLocalSeed` (`TitleMatch`: exact title wins, ambiguous titles fail listing candidates, `--artist`/`--album` narrow, curly apostrophes folded). Entry points: the `.localTrack` context menu item "Start Track Radio" (`LibraryBrowserActions+Menus.swift`, built on a detached task) and `CLISourceResolver.resolveLocalRadio`. Tags only. **Tests must not touch `LocalRadioHistory.shared`** (it opens the real database; `MediaLibrary.shared` opens a per-process test library under `swift test`, see `local-library` § *Testing*); test `LocalTrackSimilarity` directly.
 
 ### RadioConfig
 

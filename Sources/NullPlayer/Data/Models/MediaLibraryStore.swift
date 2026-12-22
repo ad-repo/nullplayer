@@ -91,12 +91,29 @@ final class MediaLibraryStore {
 
     // MARK: - Lifecycle
 
+    /// The folder `library.db` and its backups live in: Application Support, or under `swift test` a
+    /// folder of the test process's own, so no test reads or writes the user's library (M145).
+    static let libraryDirectory: URL? = {
+        guard NSClassFromString("XCTestCase") != nil else {
+            return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("NullPlayer", isDirectory: true)
+        }
+        let temp = FileManager.default.temporaryDirectory
+        let prefix = "NullPlayerTestLibrary-"
+        // A finished run's folder goes: its process is gone (`kill` with signal 0 only asks).
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: temp.path)) ?? [] where name.hasPrefix(prefix) {
+            if let pid = Int32(name.dropFirst(prefix.count)), kill(pid, 0) != 0, errno == ESRCH {
+                try? FileManager.default.removeItem(at: temp.appendingPathComponent(name))
+            }
+        }
+        return temp.appendingPathComponent(prefix + String(ProcessInfo.processInfo.processIdentifier), isDirectory: true)
+    }()
+
     func open() {
-        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        guard let dir = Self.libraryDirectory else {
             NSLog("MediaLibraryStore: Cannot locate Application Support directory")
             return
         }
-        let dir = appSupport.appendingPathComponent("NullPlayer")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
         let dbPath = dir.appendingPathComponent("library.db").path
@@ -1119,35 +1136,29 @@ final class MediaLibraryStore {
 
     func tracksForAlbum(_ albumId: String) -> [LibraryTrack] {
         guard let db = db else { return [] }
-        // albumId = "albumArtist|albumName" — split on first | only; albumArtist may be empty
-        let pipeIdx = albumId.firstIndex(of: "|") ?? albumId.endIndex
-        let albumArtist = String(albumId[albumId.startIndex..<pipeIdx])
-        let albumName: String
-        if pipeIdx < albumId.endIndex {
-            albumName = String(albumId[albumId.index(after: pipeIdx)...])
-        } else {
-            albumName = albumId
+        // albumId = "albumArtist|albumName", and either half may itself hold a "|", so the key is
+        // matched at every "|" it has: those albums share the key, and so one row, in every album list.
+        // No "|" at all means an album with no album artist.
+        let pipes = albumId.indices.filter { albumId[$0] == "|" }
+        let splits = pipes.isEmpty
+            ? [(artist: "", album: albumId)]
+            : pipes.map { (artist: String(albumId[..<$0]), album: String(albumId[albumId.index(after: $0)...])) }
+        var clauses: [String] = []
+        var bindings: [Binding?] = []
+        for split in splits {
+            if split.artist.isEmpty {
+                clauses.append("((album_artist IS NULL OR album_artist = '') AND coalesce(album, 'Unknown Album') = ?)")
+                bindings.append(split.album)
+            } else {
+                clauses.append("(album_artist = ? AND coalesce(album, 'Unknown Album') = ?)")
+                bindings += [split.artist, split.album]
+            }
         }
-
-        let sql: String
-        let bindings: [Binding?]
-        if albumArtist.isEmpty {
-            sql = """
-                SELECT * FROM library_tracks
-                WHERE (album_artist IS NULL OR album_artist = '')
-                AND coalesce(album, 'Unknown Album') = ?
-                ORDER BY disc_number ASC NULLS LAST, track_number ASC NULLS LAST, title ASC
-                """
-            bindings = [albumName]
-        } else {
-            sql = """
-                SELECT * FROM library_tracks
-                WHERE album_artist = ?
-                AND coalesce(album, 'Unknown Album') = ?
-                ORDER BY disc_number ASC NULLS LAST, track_number ASC NULLS LAST, title ASC
-                """
-            bindings = [albumArtist, albumName]
-        }
+        let sql = """
+            SELECT * FROM library_tracks
+            WHERE \(clauses.joined(separator: " OR "))
+            ORDER BY disc_number ASC NULLS LAST, track_number ASC NULLS LAST, title ASC
+            """
         do {
             var result: [LibraryTrack] = []
             for row in try db.prepare(sql, bindings) {

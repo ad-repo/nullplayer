@@ -1468,12 +1468,8 @@ class RadioManager {
                     return
                 }
                 
-                guard let content = String(data: data, encoding: .utf8) else {
-                    NSLog("RadioManager: Could not decode playlist content")
-                    completion(nil)
-                    return
-                }
-                
+                let content = Playlist.text(decoding: data)
+
                 // Parse the playlist content
                 let streamURL = Self.parsePlaylistForStreamURL(content, sourceURL: url)
                 // Block SSRF: don't follow playlist redirects from public URLs to private IPs. An HLS master
