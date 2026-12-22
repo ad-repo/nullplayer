@@ -183,9 +183,12 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   `AIMPSlider9`'s picture when they have none.
 - **Panels.** An object's `[Parents]` value is its panel: `MAIN` is `MainClient` over `BottomDock`
   (two stacked states, the second docked to the playlist; the dock keeps its own width, even past
-  `MainClient`'s: Hameleon All-In-One's 348 px under a 338-px player), `EQ` is `MainEquaFrame` (version 2:
-  `Client`), `TOP`/`BTM` the playlist's `TopPanel`/`BottomPanel`, `ContainerN` a skin's own panel
-  (`[CustomObjects]` `ClassContainer;PlaylistFrame` or `;MainLayoutBox`). `TCCTRL`/`TCINFO` (tray),
+  `MainClient`'s: Hameleon All-In-One's 348 px under a 338-px player), `EQ` is `MainEquaFrame`
+  (version 2: `Client`), `TOP`/`BTM` the playlist's `TopPanel`/`BottomPanel`, `ContainerN` a skin's
+  own panel (`[CustomObjects]` `ClassContainer;PlaylistFrame` or `;MainLayoutBox`). `TCCTRL`
+  (picture `TrayCtrl`; version 2: `[TC_PARENTS]` empty) is the Mini Player (`TrayControl`) and
+  `TCINFO` (`TrayInfo`; version 2: `INFO`) the strip 2 px over it (`TrayControlFlow`), as AIMP
+  5.40's conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them (#1170).
   `QFIClient` (quick file info) and `PlaylistFrame` (the detached playlist's title bar, over
   `PlsTopDock`) are AIMP's windows. A panel clips what lies outside it.
 - **Layout.** Version 3: `MainLayout.xml` and `PlaylistLayout.xml`, sibling `<item Align Level
@@ -197,14 +200,16 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   its tabs over the top panel when `[SKIN_WIDTHS]` `TabCtrlIsUp`.
 - **Objects.** Version 3: a section per object, `Bounds` (left, top, right, bottom in the panel),
   `ParentBounds` (the panel as saved), `Align` (0 keeps the left edge, 1 the right, 2 both, 3 the
-  proportion), `Font`, `TextAlign`, `Digits`, `Orientation` (0 upright, 1 across); empty bounds
-  for unused objects. Version 2: `[SKIN_OBJS]` bounds, `[PARENTS]` (none for the equalizer's),
+  proportion), `Font`, `TextAlign`, `Digits`, `Orientation` (0 upright, 1 across); empty bounds for
+  unused objects. Version 2: `[SKIN_OBJS]` bounds, `[PARENTS]` (none for the equalizer's),
   `[SKIN_WIDTHS]` `<Object>_align`, `<Object>_HORIZONTAL`, `<Object>Digits` and the playlist's
   `Switch_*` colours, `[SKIN_FONTS]`, `[SKIN_TEXTALIGNS]`, `[SKIN_RECTS]` `<Panel>_TLC`/`_TRC`,
-  `[SKIN_VIRTUAL_OBJS]` (clones), `[TC_PARENTS]` (tray). Object names match AIMP 3's in any case;
-  AIMP 2's built-ins become AIMP 3.0's custom objects (`time`, `BRINFO`, `SRINFO`, `PlayerMode`,
-  `Spectrum`, `seekbar`, `iTitle`/`iArtist`/`iAlbum`/`iGenre`; `ClassTextLabel;N` shows title,
-  artist, album, year, genre for N 1–5, inferred from the labels' widths).
+  `[SKIN_VIRTUAL_OBJS]` (clones), `[TC_PARENTS]` (tray). The list's body is `Switch_BK`,
+  `Switch_SBK` the selected row; a `Switch_BK` of -1 gives the body to `Switch_SBK` (Yellow v1.1;
+  #1170). Object names match AIMP 3's in any case; AIMP 2's built-ins become AIMP 3.0's custom
+  objects (`time`, `BRINFO`, `SRINFO`, `PlayerMode`, `Spectrum`, `seekbar`,
+  `iTitle`/`iArtist`/`iAlbum`/`iGenre`; `ClassTextLabel;N` shows title, artist, album, year, genre
+  for N 1–5, inferred from the labels' widths).
 - **Stretching.** A panel's `TLC` and `TRC` (`x1,0,x2,0`) are the two columns that take a wider
   rect's width (`AIMPSkinImage.StretchColumns`).
 
