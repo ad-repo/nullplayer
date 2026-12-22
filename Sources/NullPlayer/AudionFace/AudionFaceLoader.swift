@@ -72,9 +72,7 @@ enum AudionFaceLoader {
         }
         // Planned again over what decoded: a header that decodes to nothing is a missing file, as
         // FaceKit's `loadImage` treats it.
-        let artwork = images.filter { $0.key != "about.png" && $0.key != "window.png" }.values
-        return Plan(document: document) { images[$0] }
-            .face(document: document, base: base, artworkPixels: artwork.reduce(0) { $0 + $1.width * $1.height })
+        return Plan(document: document) { images[$0] }.face(document: document, base: base)
     }
 
     // MARK: - Walk
@@ -235,16 +233,24 @@ private struct Plan<Asset> {
     }
 }
 
-extension Plan where Asset == PNGFile {
-    /// Every distinct file the planned elements decode, by name.
-    var files: [PNGFile] {
-        var all = [mask, inactiveMask, region, about].compactMap { $0 }
+extension Plan {
+    /// What the planned elements draw: neither `about` nor `region`. An image two elements share is there twice.
+    var artwork: [Asset] {
+        var all = [mask, inactiveMask].compactMap { $0 }
         for button in buttons.values {
             all += [button.normal] + [button.disabled, button.pressed, button.hover].compactMap { $0 }
         }
         for indicator in indicators.values { all += [indicator.off, indicator.on] }
         for digit in digits.values { all += digit.frames }
         for animation in animations.values { all += animation.frames }
+        return all
+    }
+}
+
+extension Plan where Asset == PNGFile {
+    /// Every distinct file the planned elements decode, by name.
+    var files: [PNGFile] {
+        let all = artwork + [region, about].compactMap { $0 }
         return Dictionary(all.map { ($0.name, $0) }) { first, _ in first }.values.sorted { $0.name < $1.name }
     }
 }
@@ -268,13 +274,14 @@ extension Plan where Asset == CGImage {
         return plate.makeImage()
     }
 
-    func face(document: AudionFaceDocument, base: CGImage, artworkPixels: Int) -> AudionFace {
+    func face(document: AudionFaceDocument, base: CGImage) -> AudionFace {
         var findings = document.findings + self.findings
         for (name, mask) in [("base-alpha.png", mask), ("inactive-alpha.png", inactiveMask)] {
             guard let mask, mask.width != base.width || mask.height != base.height else { continue }
             findings.append(AudionFaceFinding(.maskSizeMismatch,
                 "\(name) is \(mask.width)×\(mask.height) and base.png \(base.width)×\(base.height); anchored bottom-left."))
         }
+        let drawn = Dictionary((artwork + [base]).map { (ObjectIdentifier($0), $0) }) { first, _ in first }.values
         return AudionFace(
             base: base,
             mask: mask,
@@ -294,7 +301,7 @@ extension Plan where Asset == CGImage {
             },
             faceInfo: document.faceInfo,
             about: about,
-            artworkPixels: artworkPixels,
+            artworkPixels: drawn.reduce(0) { $0 + $1.width * $1.height },
             findings: findings)
     }
 }

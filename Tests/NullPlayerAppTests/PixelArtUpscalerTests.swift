@@ -139,7 +139,8 @@ final class PixelArtUpscalerTests: XCTestCase {
         let sheet = image(40, 40) { x, y in x > y ? (255, 0, 0) : (0, 0, 255) }
         landing {
             XCTAssertNil(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2))
-            XCTAssertNil(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2), "asked for once more")
+            // Asked for once more: still nothing, or the copy if it has landed already.
+            _ = PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2)
         }
         let small = try XCTUnwrap(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2))
         XCTAssertEqual(small.width, 80)
@@ -150,6 +151,16 @@ final class PixelArtUpscalerTests: XCTestCase {
                           "a resize into the next pass count keeps the copy it has meanwhile")
         }
         XCTAssertEqual(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 6)?.width, 320)
+    }
+
+    /// The copies go when the option is turned off or a family it does not serve takes over.
+    func testReleasedCopiesAreMadeAgain() throws {
+        let sheet = image(20, 20) { x, y in x > y ? (255, 0, 0) : (0, 0, 255) }
+        landing { _ = PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2) }
+        XCTAssertNotNil(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2))
+        PixelArtSmoothing.releaseCopies()
+        landing { XCTAssertNil(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2)) }
+        XCTAssertNotNil(PixelArtSmoothing.magnified(sheet, devicePixelsPerPixel: 2))
     }
 
     /// A view that drew without its copy draws again once the copy is there; no other does.

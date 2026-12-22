@@ -94,6 +94,50 @@ final class FreeScaleTests: XCTestCase {
         XCTAssertEqual(resizes, 2)
     }
 
+    /// AppKit rounds every frame to whole points. A drag out and back in hundreds of steps must not add
+    /// that up: the windows beside the player come back to the size they had.
+    func testManySmallStepsReturnAWindowToItsSize() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 613, height: 407), styleMask: .borderless,
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let sizes = UnroundedWindowSizes()
+        var scale: CGFloat = 1
+        func step(to target: CGFloat) {
+            let from = sizes.size(of: window), ratio = target / scale
+            let size = NSSize(width: from.width * ratio, height: from.height * ratio)
+            window.setFrame(NSRect(origin: .zero, size: size), display: false)
+            sizes.record(size, for: window)
+            scale = target
+        }
+        for _ in 0..<3 {
+            for tick in 1...200 { step(to: 1 + CGFloat(tick) / 100) }
+            for tick in 1...200 { step(to: 3 - CGFloat(tick) / 100) }
+        }
+        XCTAssertEqual(window.frame.width, 613, accuracy: 1)
+        XCTAssertEqual(window.frame.height, 407, accuracy: 1)
+    }
+
+    func testAWindowResizedSinceScalesFromItsNewSize() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: .borderless,
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let sizes = UnroundedWindowSizes()
+        sizes.record(NSSize(width: 299.6, height: 199.7), for: window)
+        XCTAssertEqual(sizes.size(of: window), NSSize(width: 299.6, height: 199.7))
+        window.setFrame(NSRect(x: 0, y: 0, width: 350, height: 200), display: false)
+        XCTAssertEqual(sizes.size(of: window), NSSize(width: 350, height: 200))
+    }
+
+    /// The library and Visualizations beside a face open at the dragged scale, not the last level's.
+    func testASideWindowOpensAtTheFreeScale() throws {
+        useMode(.audion)
+        let screen = try XCTUnwrap(NSScreen.main).visibleFrame
+        let face = NSRect(x: screen.minX, y: screen.maxY - 50, width: 100, height: 50)
+        manager.setFreeUIScale(1.13)
+        XCTAssertEqual(manager.defaultSideWindowHeight(mainFrame: face),
+                       min(Skin.mainWindowSize.height * 1.13 * 4, screen.height), accuracy: 0.5)
+    }
+
     func testOnlyAPixelArtFamilyScalesFreely() {
         useMode(.wmp)
         manager.setFreeUIScale(1.37)

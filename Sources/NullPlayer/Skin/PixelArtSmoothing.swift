@@ -21,6 +21,7 @@ enum PixelArtSmoothing {
         set {
             guard newValue != isEnabled else { return }
             UserDefaults.standard.set(newValue, forKey: defaultsKey)
+            if !newValue { releaseCopies() }
             NotificationCenter.default.post(name: didChangeNotification, object: nil)
         }
     }
@@ -131,6 +132,18 @@ enum PixelArtSmoothing {
         return result
     }
 
+    /// Drops every copy, and those still to be made: the option went off, or the mode changed to a
+    /// family it does not serve.
+    static func releaseCopies() {
+        lock.withLock {
+            cache.removeAll()
+            cachedBytes = 0
+            inFlight.removeAll()
+            hasLanded = false
+            waitingViews.removeAllObjects()
+        }
+    }
+
     private static func key(_ image: CGImage, _ rect: CGRect?, _ devicePixelsPerPixel: CGFloat,
                             _ setPixels: Int) -> Key? {
         let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
@@ -149,11 +162,12 @@ enum PixelArtSmoothing {
 
     /// On `queue`: magnifies one copy, and announces once nothing more is waited for.
     private static func land(_ key: Key, of image: CGImage) {
+        guard lock.withLock({ inFlight.contains(key) }) else { return }  // `releaseCopies`
         let result = upscale(key, of: image)
         lock.lock()
         defer { lock.unlock() }
+        guard inFlight.remove(key) != nil else { return }
         store(result, of: image, for: key)
-        inFlight.remove(key)
         hasLanded = hasLanded || result != nil
         guard inFlight.isEmpty, hasLanded else { return }
         hasLanded = false

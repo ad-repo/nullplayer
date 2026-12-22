@@ -297,6 +297,8 @@ class WindowManager {
     /// at that level, as they always are in a family that does not `drawsPixelArt`.
     private var appliedFreeUIScale: CGFloat?
     private var isApplyingUIScaleLevel = false
+    /// What a free-scale drag scales the windows from, so that its steps do not add up rounding.
+    private let unroundedWindowSizes = UnroundedWindowSizes()
     private var pendingUIScaleLevel: UIScaleLevel?
     /// A `.wal` UI Size change the player was hidden for (B244/B245): on its next show it re-fits, these
     /// windows take its width and the scene is re-tiled. Nil when nothing is owed.
@@ -384,6 +386,7 @@ class WindowManager {
             }
             storedUIMode = newValue
             newValue.persist()
+            if !newValue.controllerFamily.drawsPixelArt { PixelArtSmoothing.releaseCopies() }
         }
     }
 
@@ -5308,6 +5311,26 @@ class WindowManager {
             }
         }
         
+        // A window's size at the new scale, never below `minimum`. A family that scales freely takes many
+        // steps in one drag, so it scales from the unrounded size of the step before.
+        let scalesFreely = uiMode.controllerFamily.drawsPixelArt
+        func scaledSize(of window: NSWindow, minimum: NSSize = .zero) -> NSSize {
+            let size = scalesFreely ? unroundedWindowSizes.size(of: window) : window.frame.size
+            return NSSize(width: max(minimum.width, size.width * ratio),
+                          height: max(minimum.height, size.height * ratio))
+        }
+        // Resizes a window of the column, below the previous one when it is visible.
+        func placeInColumn(_ window: NSWindow, size: NSSize) {
+            if window.isVisible {
+                let frame = NSRect(x: mainFrame.minX, y: nextY - size.height, width: size.width, height: size.height)
+                window.setFrame(frame, display: true, animate: false)
+                nextY = frame.minY
+            } else {
+                window.setContentSize(size)
+            }
+            if scalesFreely { unroundedWindowSizes.record(size, for: window) }
+        }
+
         // Playlist - position below EQ (or main if no EQ)
         if let playlistWindow = playlistWindowController?.window {
             let baseMinSize: NSSize = runningModernMode ? ModernSkinElements.playlistMinSize : Skin.playlistMinSize
@@ -5320,23 +5343,7 @@ class WindowManager {
             playlistWindow.minSize = NSSize(width: minWidth, height: minHeight)
             playlistWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            // Scale height proportionally
-            let currentFrame = playlistWindow.frame
-            let newHeight = max(minHeight, currentFrame.height * ratio)
-            let newWidth = max(minWidth, currentFrame.width * ratio)
-
-            if playlistWindow.isVisible {
-                let playlistFrame = NSRect(
-                    x: mainFrame.minX,
-                    y: nextY - newHeight,
-                    width: newWidth,
-                    height: newHeight
-                )
-                playlistWindow.setFrame(playlistFrame, display: true, animate: false)
-                nextY = playlistFrame.minY
-            } else {
-                playlistWindow.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(playlistWindow, size: scaledSize(of: playlistWindow, minimum: NSSize(width: minWidth, height: minHeight)))
         }
         
         // Spectrum window - position below playlist (or previous window)
@@ -5351,21 +5358,7 @@ class WindowManager {
             spectrumWindow.minSize = NSSize(width: minWidth, height: minHeight)
             spectrumWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            let currentFrame = spectrumWindow.frame
-            let newHeight = max(minHeight, currentFrame.height * ratio)
-            let newWidth = max(minWidth, currentFrame.width * ratio)
-            if spectrumWindow.isVisible {
-                let spectrumFrame = NSRect(
-                    x: mainFrame.minX,
-                    y: nextY - newHeight,
-                    width: newWidth,
-                    height: newHeight
-                )
-                spectrumWindow.setFrame(spectrumFrame, display: true, animate: false)
-                nextY = spectrumFrame.minY
-            } else {
-                spectrumWindow.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(spectrumWindow, size: scaledSize(of: spectrumWindow, minimum: NSSize(width: minWidth, height: minHeight)))
         }
 
         // Waveform window - position below spectrum (or previous window)
@@ -5381,24 +5374,9 @@ class WindowManager {
             waveformWindow.minSize = NSSize(width: skinMinWidth, height: minHeight)
             waveformWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            let currentFrame = waveformWindow.frame
-            let newHeight = max(minHeight, currentFrame.height * ratio)
             // Waveform width should transition with UI Size in both modes so toggling off
             // reliably returns to the prior 1x geometry.
-            let newWidth = max(skinMinWidth, currentFrame.width * ratio)
-
-            if waveformWindow.isVisible {
-                let waveformFrame = NSRect(
-                    x: mainFrame.minX,
-                    y: nextY - newHeight,
-                    width: newWidth,
-                    height: newHeight
-                )
-                waveformWindow.setFrame(waveformFrame, display: true, animate: false)
-                nextY = waveformFrame.minY
-            } else {
-                waveformWindow.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(waveformWindow, size: scaledSize(of: waveformWindow, minimum: NSSize(width: skinMinWidth, height: minHeight)))
         }
         
         // The spectrum-family windows, each below the previous stack window, in stack order.
@@ -5416,16 +5394,7 @@ class WindowManager {
             window.minSize = NSSize(width: minWidth, height: adjustedMinHeight)
             window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            let currentFrame = window.frame
-            let newHeight = max(adjustedMinHeight, currentFrame.height * ratio)
-            let newWidth = max(minWidth, currentFrame.width * ratio)
-            if window.isVisible {
-                let frame = NSRect(x: mainFrame.minX, y: nextY - newHeight, width: newWidth, height: newHeight)
-                window.setFrame(frame, display: true, animate: false)
-                nextY = frame.minY
-            } else {
-                window.setContentSize(NSSize(width: newWidth, height: newHeight))
-            }
+            placeInColumn(window, size: scaledSize(of: window, minimum: NSSize(width: minWidth, height: adjustedMinHeight)))
         }
         // Spectrum and Waveform were restacked above, each by its own rules.
         for feature in CenterStackFeature.spectrumFamily {
@@ -5438,7 +5407,7 @@ class WindowManager {
         let stackHeight = stackTopY - nextY
         
         if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
-            let newWidth = plexWindow.frame.width * ratio
+            let newWidth = scaledSize(of: plexWindow).width
             let plexFrame = NSRect(
                 x: mainDockingFrame.maxX,
                 y: nextY,
@@ -5446,10 +5415,11 @@ class WindowManager {
                 height: stackHeight
             )
             plexWindow.setFrame(plexFrame, display: true, animate: false)
+            if scalesFreely { unroundedWindowSizes.record(plexFrame.size, for: plexWindow) }
         }
 
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {
-            let newWidth = projectMWindow.frame.width * ratio
+            let newWidth = scaledSize(of: projectMWindow).width
             let projectMFrame = NSRect(
                 x: mainDockingFrame.minX - newWidth,
                 y: nextY,
@@ -5457,6 +5427,7 @@ class WindowManager {
                 height: stackHeight
             )
             projectMWindow.setFrame(projectMFrame, display: true, animate: false)
+            if scalesFreely { unroundedWindowSizes.record(projectMFrame.size, for: projectMWindow) }
         }
 
         isSnappingWindow = false
@@ -5879,7 +5850,7 @@ class WindowManager {
         if runningControllerFamily.hostsForeignSkin {
             // Classic's own strip, 145pt at 100% — the height `Skin.mainWindowSize` gives the
             // library and visualization windows their default size from.
-            baseline = Skin.mainWindowSize.height * uiScaleLevel.scaleFactor
+            baseline = Skin.mainWindowSize.height * classicScaleMultiplier
         } else if isRunningModernUI {
             baseline = expectedMainHeightForCurrentHT(mainWindowController?.window)
         } else {
