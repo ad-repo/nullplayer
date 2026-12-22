@@ -531,14 +531,38 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         return NSSize(width: size.width * scale, height: size.height * scale)
     }
 
-    /// Sizes the window to the form at the current scale, holding its top-left corner. The windows
+    /// Sizes the window to the form at the current scale, holding its top-left corner, or its
+    /// canvas's where the window showed `oldShown` of it and the skin's visible corner has not moved on
+    /// it since: Analogue draws a wider soft shadow while its window is key, and holding the window's
+    /// corner moved the deck at each click on it and away from it (#1161). The windows
     /// docked under the deck move with its bottom edge (GX-F90's AMP key grows the deck over the
     /// playlist under it), and those docked to its right with its right edge (Himera's playlist key).
-    private func fitWindow(fromDockingFrame oldDocking: NSRect? = nil) {
+    private func fitWindow(fromDockingFrame oldDocking: NSRect? = nil, showing oldShown: CGRect? = nil) {
         guard let window else { return }
         let old = oldDocking ?? WindowManager.shared.dockingFrame(of: window)
-        AIMPSkinFormWindowMaterializer.fit(window, to: skinView)
+        let insets = WindowManager.shared.dockingInsets(of: window)
+        let corner = NSPoint(x: window.frame.minX, y: window.frame.maxY)
+        // A skin's first measure opens it at the corner its window has.
+        let onCanvas = skinView.windowTopLeft(forCanvasTopLeft: skinView.canvasTopLeft(forWindowTopLeft: corner, showing: skinView.hasMeasured ? oldShown : nil))
+        let topLeft = Self.refitTopLeft(corner, onCanvas: onCanvas, visibleFrom: old, insets: insets, scale: skinView.uiScale)
+        // AppKit carries child windows with a parent that moves; those docked to it stand by what stood
+        // still, and `carryWindowsDocked` moves the ones whose edge did move. Not its shadow, a child
+        // too, which goes with it.
+        let children = (window.childWindows ?? []).filter(WindowManager.shared.snapTargetWindows().contains).map { ($0, $0.frame.origin) }
+        WindowManager.shared.withProgrammaticWindowFrameChange {
+            AIMPSkinFormWindowMaterializer.fit(window, to: skinView, topLeft: topLeft)
+            for (child, origin) in children where child.frame.origin != origin { child.setFrameOrigin(origin) }
+        }
         WindowManager.shared.carryWindowsDocked(window, fromDockingFrame: old)
+    }
+
+    /// Where a refit puts the window's top-left corner: `onCanvas`, where its canvas stands still, if the
+    /// skin's visible corner then stays where `old` has it (only the shadow around it changed), else
+    /// `corner`, where it is (a panel opened beside or above the rest). Within two skin pixels: a
+    /// rounded corner's edge reads a pixel off as the shadow behind it changes.
+    static func refitTopLeft(_ corner: NSPoint, onCanvas: NSPoint, visibleFrom old: NSRect, insets: NSEdgeInsets, scale: CGFloat) -> NSPoint {
+        let near = 2 * scale
+        return abs(onCanvas.x + insets.left - old.minX) <= near && abs(onCanvas.y - insets.top - old.maxY) <= near ? onCanvas : corner
     }
 
     /// The skin's form windows made so far, which `WindowManager` docks, raises and re-places
@@ -757,7 +781,7 @@ extension AIMPSkinMainWindowController: AIMPSkinMainViewDelegate {
     /// The deck's window, or the form's, refits.
     func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
         if view === skinView {
-            fitWindow(fromDockingFrame: oldDocking)
+            fitWindow(fromDockingFrame: oldDocking, showing: oldShown)
             forms.recordPlaces()
         } else {
             forms.fitWindow(of: view, showing: oldShown)

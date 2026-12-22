@@ -294,7 +294,8 @@ extension AIMPSkinFont {
 
     /// `Name`, `Height`, `Style` and `Color` where `node` declares them, over `base`; a colour is
     /// ARGB, or, `clearIsDelphi` (a form's own fonts), with no alpha a Delphi colour (`66051`: near
-    /// black), opaque.
+    /// black), opaque. A colour of 0 is clear there too: AIMP 5.40 draws no text in it (Analogue's
+    /// About, whose 48-px links over its icons are 0).
     init(declared declaration: Declaration, over base: AIMPSkinFont, clearIsDelphi: Bool) {
         self = base
         let declared = declaration.values
@@ -313,7 +314,7 @@ extension AIMPSkinFont {
         if let id = declaration.colorID, !id.isEmpty { colorID = id }
         if let number = declared["Color"].flatMap({ Int64($0) }) {
             let argb = UInt32(truncatingIfNeeded: number)
-            color = clearIsDelphi && argb >> 24 == 0 ? AIMPSkinColor.argb(delphi: number) : argb
+            color = clearIsDelphi && argb != 0 && argb >> 24 == 0 ? AIMPSkinColor.argb(delphi: number) : argb
         }
     }
 }

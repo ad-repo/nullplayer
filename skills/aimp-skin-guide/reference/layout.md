@@ -144,6 +144,8 @@ bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475)
    (`LayoutTexture`), Sento Dark Elegance's equalizer panel (its "EQ DISABLED" frame while the
    equalizer is off), FLAT DARK's and Tascam Fireone's window borders (frame 1 while the window is
    active). An `.acs3` colour is a Delphi one, `$00BBGGRR` and opaque (`AIMPSkinDialect.delphiColors`).
+   So is a form's own font `Color` with no alpha, but for 0, which draws no text (AIMP 5.40, a synthetic
+   skin and Analogue's About links; `AIMPSkinFont.init(declared:over:clearIsDelphi:)`).
 6. A form opens at its `Schema.xml` `InitialSize`, held between the least and the most its contents
    take (`AIMPSkinRenderer.initialSize`; AIMP 5.40, same synthetic skins); a side of 0, or no
    `InitialSize`, is the least. A scroll view asks for its own `SizeMinimal` height and no more, and
@@ -474,7 +476,16 @@ unless that item says `AllowResizeByWidth` and `AllowResizeByHeight` False. It g
 maximum (a side 0: four times its natural size), a side its root item locks stays natural. A band
 alone is not enough: Gilly puts one on every form, tray and drop wheel included. Ground truth, AIMP
 5.40: Gilly Matt&Glossy's `VIS` (root `SizeMaximal=600,500`, no locks) sizes both ways and stops
-at 600 wide.
+at 600 wide. The Mini Player (`TrayControl`) is the exception: its band alone sizes it, along the
+sides neither its root item nor its start page locks. AIMP 5.40 drags Analogue's 239 to 539 wide and
+AimpModern's 596 to 746, their heights held by their start pages (#1161); the photo-real decks' trays
+lock both sides and stay fixed.
+
+A sizable window shows the part of its canvas that is drawn, so a skin whose soft shadow changes with
+its window's `Active` (Analogue's: 16 px wider a side while key) resizes its window at every focus change.
+The deck holds its canvas through that (`AIMPSkinMainWindowController.refitTopLeft`) as the forms do,
+a drag under way keeps its spot (`SkinnedWindowDrag.windowOriginMoved`), and the deck reads as key
+until its first measure, so a saved corner is always the one of the window in use.
 
 | Control | Drawn and done |
 |---|---|

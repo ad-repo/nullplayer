@@ -477,10 +477,11 @@ struct AIMPSkinSizing {
         // Held as it is maximized: restored, the user's height, which the hold keeps until let go.
         unmaximized = CGSize(width: canvas.width, height: heldHeight ?? canvas.height)
         unmaximizedTopLeft = topLeft
-        let filled = max(minimum.height, (screen.height / scale).rounded(.down))
+        // A side the skin locks keeps its natural size, as `maximum` gives it, whatever the screen is.
+        let filled = locksHeight ? minimum.height : max(minimum.height, (screen.height / scale).rounded(.down))
+        let width = locksWidth ? minimum.width : max(minimum.width, (screen.width / scale).rounded(.down))
         maximizedHeight = filled
-        canvas = CGSize(width: fixedWidth ?? max(minimum.width, (screen.width / scale).rounded(.down)),
-                        height: collapsedHeight ?? filled)
+        canvas = CGSize(width: fixedWidth ?? width, height: collapsedHeight ?? filled)
         // A form the skin bounds fills the screen only as far as the skin lets it grow.
         if skinMaximum != nil { canvas = clamped(canvas) }
         return NSPoint(x: screen.minX, y: screen.maxY)

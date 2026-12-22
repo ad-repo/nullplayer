@@ -37,6 +37,9 @@
   a skin's pages are drawn and turn its pages (Bliss_AIO's Now Playing,
   Playlist and Music Library tabs), DEFIX Hi-End's colour swatches show their colours,
   and search boxes with no picture of their own are filled with their colour.
+- **Analogue's window stays put.** AIMP skins whose shadow changes with focus no longer jump when
+  clicked or dragged, Analogue's About shows no stray black text, and a Mini Player can be resized
+  where its skin allows it (#1161).
 - **Fixed: AndroEvolution's side panes, lit keys and seek bar.** Its playlist and file-info panes
   sit on the sides their sidebar keys are on, the key of the pane showing lights blue, and its seek
   bar's fill meets the thumb with no gap. Every AIMP skin's key now draws its caption in the skin's

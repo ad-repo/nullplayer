@@ -443,7 +443,9 @@ final class AIMPSkinMainView: NSView {
             shownRect = shown
             contentRect = drawn
             refreshVisibleEdges()
+            let origin = window?.frame.origin
             delegate?.skinViewDidChangeDisplaySize(self, fromDockingFrame: oldDocking, shown: crop)
+            if let origin, let now = window?.frame.origin { drag.windowOriginMoved(from: origin, to: now) }
             // The pointer, still where it was in the window, is over another skin pixel now.
             repointAfterCropMove(from: crop, bounds: viewBounds)
             // The library browser follows the crop: a crop moved at the same size refits nothing
@@ -461,6 +463,9 @@ final class AIMPSkinMainView: NSView {
         }
         let firstMeasure = !hasMeasured
         hasMeasured = true
+        // The deck's first measure ran with the main form active (`AIMPSkinRuntime.keyForm`); the key
+        // form may now differ, and no window notification says so. Measure again with it.
+        if firstMeasure, formName == nil { runtime?.keyWindowChanged() }
         if hasContent != (output.drawnBounds != nil) || firstMeasure {
             hasContent = output.drawnBounds != nil
             // A form's window opened on this change is placed by its visible edges (`dockingInsets`).
@@ -579,17 +584,18 @@ final class AIMPSkinMainView: NSView {
 
     /// How far in from the right and bottom edges the skin's visible pixels start, looked for along
     /// three lines across each edge (a notch or a rounded corner on one does not move the band), at
-    /// most `farthest` view points in.
+    /// most `farthest` view points in. A line that meets none does not count: Analogue's Mini Player is
+    /// a bar in a tall soft shadow, which the lowest line passes under.
     /// Masks the blur to the pixels this frame draws, as it shows them (cropped as `draw` crops), or
     /// hides it when the frame draws nothing partly transparent. Run when the layout moves, as the
     /// window's shadow is (`followShadow`): reels and meters turning inside the outline move neither.
     func refreshSizingBounds() {
         let farthest = 40 * uiScale
         func inset(_ along: [CGFloat], _ point: (CGFloat, CGFloat) -> NSPoint) -> CGFloat {
-            along.map { line in
+            along.compactMap { line in
                 var step: CGFloat = 0
                 while step < farthest, !isSolid(point(line, step)) { step += 1 }
-                return step < farthest ? step : 0
+                return step < farthest ? step : nil
             }.min() ?? 0
         }
         let rows = [0.25, 0.5, 0.75].map { bounds.height * $0 }, columns = [0.25, 0.5, 0.75].map { bounds.width * $0 }

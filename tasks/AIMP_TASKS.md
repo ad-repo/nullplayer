@@ -255,6 +255,14 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
     on the live app.
 
+191. **The Mini Player sizes from its right edge only, and by its start page's locks** (left by
+    ad-repo/nullplayer#1161, 2026-12-22). AIMP 5.40 drags Analogue's and AimpModern's by the left edge
+    (239 to 539, 596 to 746 wide); NullPlayer's forms size from the right and bottom edges
+    (`AIMPSkinSizing.edges`). Its sides are locked as its start page says, whatever page shows:
+    Analogue's `tcCoverArt` page locks neither side and still sizes only across. The least and most
+    width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
+    locks, and both limits are measured in AIMP 5.40.
+
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
 190. **AndroEvolution's Mini Player restore key is titled "Main menu"** (ad-repo/nullplayer#1168,

@@ -45,6 +45,40 @@ final class AIMPSkinDockingTests: XCTestCase {
         XCTAssertEqual(DockingGeometry.dockingFrame(frame, insets: NSEdgeInsets()), frame, "no margin: the frame itself")
     }
 
+    /// A deck's shadow that widens as its window becomes key (Analogue's, 10 px of its 35-px margin to
+    /// 26) moves the window's corner, not the deck (#1161); a panel opened beside the deck leaves the
+    /// window's corner where it is.
+    @MainActor
+    func testARefitHoldsTheVisibleDeckAsItsShadowWidens() {
+        let corner = NSPoint(x: 426, y: 874), visible = NSRect(x: 435, y: 565, width: 1000, height: 300)
+        func topLeft(_ onCanvas: NSPoint, left: CGFloat, top: CGFloat) -> NSPoint {
+            AIMPSkinMainWindowController.refitTopLeft(corner, onCanvas: onCanvas, visibleFrom: visible,
+                                                      insets: NSEdgeInsets(top: top, left: left, bottom: 0, right: 0), scale: 1)
+        }
+        XCTAssertEqual(topLeft(NSPoint(x: 410, y: 876), left: 25, top: 11), NSPoint(x: 410, y: 876))
+        XCTAssertEqual(topLeft(NSPoint(x: 410, y: 876), left: 26, top: 11), NSPoint(x: 410, y: 876), "a pixel off is the same edge")
+        XCTAssertEqual(topLeft(NSPoint(x: 226, y: 874), left: 9, top: 9), corner, "a 200-px panel opened on the left")
+    }
+
+    /// A refit under a drag moves the window's origin: the pointer keeps the spot of the skin it holds.
+    @MainActor
+    func testADragKeepsItsSpotThroughARefit() throws {
+        let window = SkinnedBorderlessWindow(contentRect: NSRect(x: 600, y: 400, width: 100, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        func event(_ type: NSEvent.EventType, _ x: CGFloat) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 20), modifierFlags: [], timestamp: 0,
+                                             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        var drag = SkinnedWindowDrag()
+        drag.begin(try event(.leftMouseDown, 50))
+        window.setFrame(NSRect(x: 584, y: 400, width: 116, height: 40), display: false)
+        drag.windowOriginMoved(from: NSPoint(x: 600, y: 400), to: NSPoint(x: 584, y: 400))
+        // The pointer has not moved on screen: 50 from 600 is 66 from 584.
+        drag.move(try event(.leftMouseDragged, 66))
+        XCTAssertEqual(window.frame.minX, 584)
+        drag.end(try event(.leftMouseUp, 66))
+    }
+
     /// The visible edge is the frame line (alpha 200 and up), not the shadow's ramp before it, looked
     /// for along three lines a side; a side any line finds no such pixel on is not inset.
     func testTheVisibleEdgeIsTheFrameLinePastTheShadow() throws {
