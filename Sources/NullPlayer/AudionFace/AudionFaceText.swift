@@ -94,15 +94,9 @@ enum AudionFaceText {
         guard let context = CGContext.audionFaceBitmap(width: Int(size.width), height: Int(size.height)) else {
             return nil
         }
-        if line.shippedOutline {
-            // QuickDraw's TrueType line (#1155): the baseline one ascent below the box top, in whole
-            // pixels; unsmoothed up to 12 pt, as Panic's screenshots draw Display's 12 pt dots and
-            // smooth Been Hexxed? SE's 35 pt line.
-            context.setShouldAntialias(CTFontGetSize(line.font) > 12)
-            context.textMatrix = CGAffineTransform(translationX: 0, y: size.height.rounded(.down) - CTFontGetAscent(font).rounded())
-        } else {
-            context.textMatrix = CGAffineTransform(translationX: 0, y: (CTFontGetAscent(font) - CTFontGetDescent(font)) / 2)
-        }
+        let placement = baseline(for: line, font: font, height: size.height)
+        context.setShouldAntialias(placement.antialias)
+        context.textMatrix = CGAffineTransform(translationX: 0, y: placement.y)
 
         let boxWidth = CGFloat(line.rect.width * scale)
         guard reduceMotion, size.width > boxWidth else {
@@ -116,6 +110,20 @@ enum AudionFaceText {
             CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: cut.text, attributes: attributes)), context)
         }
         return context.makeImage()
+    }
+
+    /// Baseline and smoothing for a line in an image `height` pixels tall (`rendering.md` § *Text*, #1155).
+    /// `line.font` is the face's unscaled point size, so the 12 pt limit holds at every scale.
+    private static func baseline(for line: AudionFace.TextLine, font: CTFont, height: CGFloat)
+        -> (y: CGFloat, antialias: Bool) {
+        switch line.fontSource {
+        case .shipped:
+            let unsmoothedMaxPointSize: CGFloat = 12
+            let pointSize = CTFontGetSize(line.font)
+            return (height.rounded(.down) - CTFontGetAscent(font).rounded(), pointSize > unsmoothedMaxPointSize)
+        case .other:
+            return ((CTFontGetAscent(font) - CTFontGetDescent(font)) / 2, true)
+        }
     }
 
     /// QuickDraw `notSrcCopy` text: the glyphs in the port's background colour, white, on a box of
