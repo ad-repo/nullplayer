@@ -450,8 +450,10 @@ final class AIMPSkinImageTests: XCTestCase {
     /// A tiled span repeats its copies on whole device pixels too: a 3-px span at 1.5 is 4.5 device px a
     /// copy, and copies meeting mid-pixel left a 75%-opaque seam across a row of a tiled rect.
     func testTiledSpanCopiesLeaveNoSeamAtAFractionalScale() throws {
+        // The 3-px span (skin columns 5–7) is 20, 60, 100; the fixed columns around it are 200, so a span
+        // drawn once and stretched shows one 20-to-100 ramp, not three bright-dim cycles.
         let image = Self.ase(width: 20, height: 4, frames: 1, stacked: false, budget: AIMPSkinPixelBudget(),
-                             columns: [5, 3, 12, 3], fill: 1) { _, _ in 200 }
+                             columns: [5, 3, 12, 3], fill: 1) { x, _ in x >= 5 && x < 8 ? UInt8(20 + 40 * (x - 5)) : 200 }
         let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 6, bitsPerComponent: 8, bytesPerRow: 60 * 4,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
@@ -459,7 +461,11 @@ final class AIMPSkinImageTests: XCTestCase {
         context.scaleBy(x: 1.5, y: -1.5)
         AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: 40, height: 4))
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        let row = (0..<60).map { bytes[3 * 60 * 4 + $0 * 4 + 2] }
         XCTAssertEqual((0..<60).filter { bytes[3 * 60 * 4 + $0 * 4 + 3] != 255 }, [], "every device column of the tiled span is opaque")
+        // Runs of the span's darkest column (20): one per copy. A stretched span shows the ramp once.
+        let darkRuns = (0..<60).filter { row[$0] <= 25 && ($0 == 0 || row[$0 - 1] > 25) }.count
+        XCTAssertGreaterThanOrEqual(darkRuns, 3, "the span repeats: its darkest column recurs in each copy")
     }
 
     /// A boundary that would round past the rect's edge stays where it falls: a 10-row picture with
