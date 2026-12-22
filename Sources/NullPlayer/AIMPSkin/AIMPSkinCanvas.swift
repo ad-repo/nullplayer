@@ -108,12 +108,26 @@ struct AIMPSkinCanvas {
     /// plain in AIMP 5.40; repeated both ways, its top edge drew a line every 45 px).
     private func repeatAcross(_ piece: CGImage, in rect: CGRect) {
         guard rect.width > 0, rect.height > 0, piece.width > 0 else { return }
+        let width = CGFloat(piece.width)
+        // Only the copies that reach the clip are drawn, from the copy the rect's grid puts there (tile
+        // alignment is the rect's, not the clip's). Each copy runs to the next one's start, both snapped to
+        // device pixels, so copies meet on whole pixels at a fractional scale rather than leaving a seam.
+        let visible = rect.intersection(context.boundingBoxOfClipPath)
+        guard !visible.isNull else { return }
+        let device = context.userSpaceToDeviceSpaceTransform
+        func snapped(_ x: CGFloat) -> CGFloat {
+            guard device.a != 0 else { return x }
+            return ((x * device.a + device.tx).rounded() - device.tx) / device.a
+        }
         context.saveGState()
         context.clip(to: rect)
-        var x = rect.minX
-        while x < rect.maxX {
-            drawUpright(piece, in: CGRect(x: x, y: rect.minY, width: CGFloat(piece.width), height: rect.height))
-            x += CGFloat(piece.width)
+        var start = rect.minX + ((visible.minX - rect.minX) / width).rounded(.down) * width
+        while start < visible.maxX {
+            let left = snapped(start), right = snapped(start + width)
+            if right > left {
+                drawUpright(piece, in: CGRect(x: left, y: rect.minY, width: right - left, height: rect.height))
+            }
+            start += width
         }
         context.restoreGState()
     }

@@ -89,8 +89,8 @@ measuring budget applies unchanged: § *Do not over-measure*.
     the skin has been shown: its first show
     opens the deck centred on its screen, as AIMP opens a skin, before the load scripts read where
     it is (inferred from Flo 4K's script, not yet measured against AIMP under Wine); after that
-    the deck stays where it was left. When the deck grows in place,
-    `WindowManager.carryWindowsDockedBelow` moves what hangs under it. The controller presents skins
+    the deck stays where it was left. When the deck grows, shrinks, widens or narrows in place,
+    `WindowManager.carryWindowsDocked` moves what hangs under it and what is docked to its right. The controller presents skins
     and wires them. Popup menus are `AIMPSkinPopup`.
   - **The Mini Player** is the skin's `TrayControl` form (`AIMPFormRole.miniPlayerForm`), listed in
     `Schema.xml` with no `master` and loaded as a companion that starts hidden. It stands in the

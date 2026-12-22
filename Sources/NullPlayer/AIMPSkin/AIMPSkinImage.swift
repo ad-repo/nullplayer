@@ -341,9 +341,11 @@ struct AIMPSkinImage: Sendable {
             // 11's bottom panel names its two), whatever it says unless `draw`'s tiles as well: AIMP
             // 5.40 tiles a picture both name tiled whole, its columns and margins unused (a synthetic
             // skin's, row 115); J.R Black on Black's scroll bar, tiled here and centred in `draw`,
-            // keeps its columns.
+            // keeps its columns. Not where `draw`'s flags have bit 1 (2 or 3): AIMP keeps such a
+            // picture's margins and tiles only its middle (the same synthetic picture, flags 3).
             let laytFill: UInt8? = try layt.end >= 38 ? layt.u8(at: 37) : nil
-            let tilesWhole = laytFill == Fill.tile.rawValue && layout.fill == .tile
+            let columnsOff = try chunks["draw"].map { try $0.end >= 4 && $0.u32(at: 0) & 2 != 0 } ?? false
+            let tilesWhole = laytFill == Fill.tile.rawValue && layout.fill == .tile && !columnsOff
             if layt.end >= 54, !tilesWhole { layout.columns = try columns(layt, at: 38) }
             if tilesWhole { layout.margins = .init() }
             layout.tilesSpans = laytFill == Fill.stretch.rawValue && layout.fill == .tile
