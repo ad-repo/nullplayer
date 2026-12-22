@@ -96,6 +96,10 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
         case equalizerAuto
         /// The EQ preset's name (`prvEqualizer.Preset`): a text, 0 as a number (`AIMPSkinDataflow.formatted`).
         case equalizerPreset
+        /// `prvPlayerState`'s `Action` read as a value: on while a track is playing or paused, off when
+        /// stopped. AIMP shows Golden Lady's cover art and visualization displays, bound to it as
+        /// `Visibility`, playing and paused, and hides them stopped.
+        case trackLoaded
         /// `acPlayerPlayPause`'s `State`: on while playing (M5's simplified keys show pause then).
         case playing
         /// `acPlayerRadioCapture`'s `State`: on while `AudioRecorder` records.
@@ -123,6 +127,7 @@ indirect enum AIMPSkinSource: Sendable, Equatable {
             case ("prvPlayerState", "trackduration"), ("prvPlayerState", "positionmax"), ("prvPlayingFileInfo", "duration"): self = .duration
             case ("prvPlayerState", "trackposition"), ("prvPlayerState", "position"): self = .elapsed
             case ("prvPlayerState", "progress"): self = .progress
+            case ("prvPlayerState", "action"): self = .trackLoaded
             case ("prvPlayingFileInfo", "coverart"): self = .hasCoverArt
             case ("Playlist", "count"): self = .playlistCount
             case ("Playlist", "duration"): self = .playlistDuration

@@ -15,7 +15,7 @@ extension AIMPSkinScript {
         case round, trunc, frac, abs, sqr, sqrt, ln, exp, sin, cos, arctan, log10, pi, power, min, max, random
         case strToBool, boolToStr, validInt, validFloat, formatFloat, null
         // Colours: a `TColor` is $00BBGGRR, an ARGB number $AARRGGBB.
-        case hsvToColor, hsvToColorAlpha, colorToHSV, colorToString, stringToColor, argbToColor, colorToARGB
+        case hsvToColor, hsvToColorAlpha, hslToColor, colorToHSV, colorToString, stringToColor, argbToColor, colorToARGB
         // Dates and times, as Delphi's `TDateTime`: days since 30 December 1899, the time its fraction.
         case now, date, time, encodeDate, encodeTime, decodeTime, decodeDate, dayOfWeek, formatDateTime
         case dateTimeToStr, timeToStr, dateToStr
@@ -45,7 +45,7 @@ extension AIMPSkinScript {
             "power": .power, "min": .min, "max": .max, "random": .random,
             "strtobool": .strToBool, "booltostr": .boolToStr, "validint": .validInt, "validfloat": .validFloat,
             "formatfloat": .formatFloat, "null": .null,
-            "hsvtocolor": .hsvToColor, "hsvtocolora": .hsvToColorAlpha, "hsltocolor": .hsvToColorAlpha,
+            "hsvtocolor": .hsvToColor, "hsvtocolora": .hsvToColorAlpha, "hsltocolor": .hslToColor,
             "colortohsv": .colorToHSV, "colortohsva": .colorToHSV, "colortostring": .colorToString,
             "stringtocolor": .stringToColor, "argbtocolor": .argbToColor, "colortoargb": .colorToARGB,
             "now": .now, "date": .date, "time": .time, "encodedate": .encodeDate, "encodetime": .encodeTime,
@@ -173,6 +173,12 @@ extension AIMPSkinScript {
             case .hsvToColorAlpha:
                 let alpha = args.count > 3 ? Int(Swift.max(0, Swift.min(255, number(3)))) : 255
                 return value(.number(Self.argb(hue: number(0), saturation: number(1), value: number(2), alpha: alpha)))
+            case .hslToColor:
+                // `HSLToColor(H, S, L)`: hue, saturation and lightness each 0–1, as AIMP reads them:
+                // DEFIX Hi-End's picker, `HSLToColor(X / (ActualWidth - 1), 1, 1 - Y / …)`.
+                let l = Swift.min(1, Swift.max(0, number(2))), s = Swift.min(1, Swift.max(0, number(1)))
+                let v = l + s * Swift.min(l, 1 - l)
+                return value(.number(Self.argb(hue: number(0) * 360, saturation: v > 0 ? 2 * (1 - l / v) : 0, value: v)))
             case .colorToHSV:
                 // `ColorToHSV(Color, var H, S, V)`: hue 0–360, saturation and value 0–1, of an ARGB
                 // colour, as `HSVToColor` takes them back (DEFIX Hi-End puts its picker's cursor at
@@ -186,8 +192,11 @@ extension AIMPSkinScript {
                 return (.none, [1: .number(h.rounded()), 2: .number(high > 0 ? d / high : 0), 3: .number(high)])
             case .colorToString: return value(.string(String(format: "$%08X", UInt32(truncatingIfNeeded: integer(0)))))
             case .stringToColor:
+                // `$` then hex, or eight bare hex digits (DEFIX Hi-End's swatches, `'FF006464'`, teal);
+                // anything else is decimal, as `255` is 255.
                 let s = text(0)
                 if s.hasPrefix("$") { return value(.number(Double(UInt32(s.dropFirst(), radix: 16) ?? 0))) }
+                if s.count == 8, let hex = UInt32(s, radix: 16) { return value(.number(Double(hex))) }
                 return value(.number(Double(s) ?? 0))
             // `ARGBToColor(A, R, G, B)`: the colour of those four bytes (FLAT DARK's track-info
             // opacity scripts rebuild a font's colour so, at the alpha their counter holds).

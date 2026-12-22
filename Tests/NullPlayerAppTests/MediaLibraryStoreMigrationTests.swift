@@ -148,4 +148,13 @@ final class MediaLibraryStoreMigrationTests: XCTestCase {
         }
         return false
     }
+
+    /// Under `swift test` the library opens in the test process's own folder, never the user's
+    /// Application Support, so a test that plays a track adds no play event to the real library (M145).
+    func testTheLibraryUnderTestIsNotTheUsersLibrary() throws {
+        let dir = MediaLibraryStore.libraryDirectory
+        let appSupport = try XCTUnwrap(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        XCTAssertFalse(dir.path.hasPrefix(appSupport.path), dir.path)
+        XCTAssertTrue(dir.lastPathComponent.hasSuffix("-\(ProcessInfo.processInfo.processIdentifier)"))
+    }
 }

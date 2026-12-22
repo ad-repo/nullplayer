@@ -173,6 +173,37 @@ extension AIMPSkinScriptTests {
         XCTAssertTrue(formatted.value.string.hasPrefix("1.000"))
     }
 
+    /// `HSLToColor` takes hue, saturation and lightness as 0–1: AIMP 5.40 saved a click on DEFIX
+    /// Hi-End's picker (`HSLToColor(X / (ActualWidth - 1), 1, 1 - Y / (ActualHeight - 1))`) as
+    /// 7FFF06, a hue of 0.252 at lightness 0.512 (row 144). Read as `HSVToColorA` it was dark red.
+    func testHSLColoursAreFractionsOfAHueAndALightness() throws {
+        func hsl(_ h: Double, _ s: Double, _ l: Double) throws -> UInt32 {
+            UInt32(try AIMPSkinScript.Builtin.hslToColor.call([.number(h), .number(s), .number(l)]).value.number)
+        }
+        let picked = try hsl(0.25235, 1, 0.5118)
+        XCTAssertEqual(Double((picked >> 16) & 0xFF), 127, accuracy: 1)
+        XCTAssertEqual((picked >> 8) & 0xFF, 255)
+        XCTAssertEqual(Double(picked & 0xFF), 6, accuracy: 1)
+        XCTAssertEqual(try hsl(0, 1, 0.5), 0xFFFF_0000, "red")
+        XCTAssertEqual(try hsl(0.5, 1, 0.5), 0xFF00_FFFF, "cyan")
+        XCTAssertEqual(try hsl(0.3, 1, 1), 0xFFFF_FFFF, "the picker's top row, white")
+        XCTAssertEqual(try hsl(0.3, 1, 0), 0xFF00_0000, "its bottom row, black")
+        XCTAssertEqual(try hsl(0.7, 0, 0.5), 0xFF80_8080, "no saturation, grey")
+    }
+
+    /// `StringToColor` reads `$` hex, or eight bare hex digits (DEFIX Hi-End's swatches start from
+    /// `'FF006464'`, teal in AIMP 5.40); any other text is decimal, so `255` stays 255.
+    func testStringToColorReadsHexAndDecimal() throws {
+        func color(_ text: String) throws -> UInt32 {
+            UInt32(try AIMPSkinScript.Builtin.stringToColor.call([.string(text)]).value.number)
+        }
+        XCTAssertEqual(try color("FF006464"), 0xFF00_6464)
+        XCTAssertEqual(try color("$FF7FFF06"), 0xFF7F_FF06)
+        XCTAssertEqual(try color("255"), 255, "decimal, not 0x255")
+        XCTAssertEqual(try color("1234567"), 1_234_567, "decimal")
+        XCTAssertEqual(try color("nonsense"), 0)
+    }
+
     /// `HSVToColor` takes saturation and value as 0–1, as every corpus call passes them: the Onkyo
     /// M-504's backlight script asks `HSVToColor(140, 1, 0.99)` and AIMP 5.40 lights it green,
     /// `$FF00FC54`, the colour its form writes. `ColorToHSV` gives them back the same way, of the

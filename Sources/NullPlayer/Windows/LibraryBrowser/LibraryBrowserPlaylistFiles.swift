@@ -9,17 +9,21 @@ enum PlaylistFileClassifier {
         var streams: [RadioStation] = []
         /// Files that list entries but no streams: local playlists for `MediaLibrary`.
         var localFiles: [URL] = []
+        /// Files that could not be read at all.
+        var unreadable: [URL] = []
     }
 
-    /// Reads each file once. A file that cannot be read, or has no entries, is skipped and logged.
+    /// Reads each file once. A file that cannot be read, or has no entries, is skipped and logged;
+    /// an unreadable one is also listed in `unreadable`, for the caller to say so.
     nonisolated static func classify(_ urls: [URL]) -> Result {
         var result = Result()
         for url in urls {
             let content: String
             do {
-                content = try String(contentsOf: url, encoding: .utf8)
+                content = try Playlist.text(of: url)
             } catch {
                 NSLog("Failed to read playlist file %@: %@", url.path, error.localizedDescription.redactingSensitiveURLQueryItems)
+                result.unreadable.append(url)
                 continue
             }
             let stations = RadioStation.stations(inPlaylist: content, sourceURL: url)

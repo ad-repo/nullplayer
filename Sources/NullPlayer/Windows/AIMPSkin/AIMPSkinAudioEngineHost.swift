@@ -139,8 +139,10 @@ final class AIMPSkinAudioEngineHost {
 
     /// The player now, from what the engine and this host already hold. The one thing it changes is
     /// the mute's end: a volume moved off 0 elsewhere since the mute is noticed here, as the host
-    /// sees no other volume change.
-    func snapshot() -> AIMPSkinPlayerSnapshot {
+    /// sees no other volume change. `coverArt` and `waveform` are the playing track's; a stopped
+    /// player carries neither, nor the playing file's title, artist, album, bit rate or sample rate,
+    /// nor its elapsed time (AIMP 5.40 blanks A4 Negative's cover, title lines and waveform on Stop).
+    func snapshot(coverArt: CGImage? = nil, waveform: [UInt16] = []) -> AIMPSkinPlayerSnapshot {
         var player = AIMPSkinPlayerSnapshot()
         player.nightMode = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         switch engine.state {
@@ -148,8 +150,14 @@ final class AIMPSkinAudioEngineHost {
         case .playing: player.playState = .playing
         case .paused: player.playState = .paused
         }
-        let track = engine.currentTrack
-        player.playingEntry = track.map(identity)
+        let stopped = player.playState == .stopped
+        player.playingEntry = engine.currentTrack.map(identity)
+        // Stopped, AIMP shows no playing file, a track loaded or not.
+        let track = stopped ? nil : engine.currentTrack
+        player.coverArt = stopped ? nil : coverArt
+        player.waveform = stopped ? [] : waveform
+        // The library's details of the playing file, which a stopped player has none of either.
+        let library = stopped ? nil : self.details
         player.title = track?.title ?? ""
         player.artist = track?.artist ?? ""
         player.album = track?.album ?? ""
@@ -166,22 +174,22 @@ final class AIMPSkinAudioEngineHost {
                 player.fileDirectory = url.deletingLastPathComponent().path
             }
         }
-        player.year = details?.year ?? 0
-        player.fileSize = details?.size ?? 0
+        player.year = library?.year ?? 0
+        player.fileSize = library?.size ?? 0
         // A local file carries a mark, as in AIMP, which marks every file it plays, but only one the
         // library holds has somewhere to keep a rating: a file outside it is unavailable once the
         // lookup says so (`details`), and reads unrated until then. Not `TrackRatingService.isRateable`,
         // which is a library lookup on the main thread and also takes in server tracks, whose stars only
         // the server knows. The stars are the library's, once `details` has them.
-        player.mark = track?.url.isFileURL != true || details?.inLibrary == false ? .unavailable
-            : (details?.rating).map { $0 > 0 ? .stars($0) : .unrated } ?? .unrated
-        player.playCount = details?.playCount
-        player.lastPlayed = details?.lastPlayed
-        player.trackNumber = details?.trackNumber ?? 0
-        player.discNumber = details?.discNumber ?? 0
-        player.fileCreated = details?.created
-        player.fileModified = details?.modified
-        player.tags = details?.tags ?? .init()
+        player.mark = track?.url.isFileURL != true || library?.inLibrary == false ? .unavailable
+            : (library?.rating).map { $0 > 0 ? .stars($0) : .unrated } ?? .unrated
+        player.playCount = library?.playCount
+        player.lastPlayed = library?.lastPlayed
+        player.trackNumber = library?.trackNumber ?? 0
+        player.discNumber = library?.discNumber ?? 0
+        player.fileCreated = library?.created
+        player.fileModified = library?.modified
+        player.tags = library?.tags ?? .init()
         // A volume moved anywhere else ends the mute for good: back at 0 later is not still muted.
         if engine.volume != 0 { mutedVolume = nil }
         // Muted, the slider stays at the level the mute keeps, as AIMP's does.
@@ -190,7 +198,7 @@ final class AIMPSkinAudioEngineHost {
         let duration = engine.duration
         // Stopped is at the start in AIMP, whatever the engine last played to (Pioneer's tape
         // counter reads 000).
-        let elapsed = engine.state == .stopped ? 0 : engine.currentTime
+        let elapsed = stopped ? 0 : engine.currentTime
         player.position = duration.isFinite && duration > 0 ? min(1, max(0, elapsed / duration)) : 0
         player.elapsedSeconds = Self.seconds(elapsed)
         player.durationSeconds = Self.seconds(duration)

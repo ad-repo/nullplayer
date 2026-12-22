@@ -53,7 +53,12 @@ extension AIMPSkinPainter {
     /// Without artwork, frame 0 is the "no cover" picture, under the `CoverFrame` where the skin names
     /// one, even where frame 0 is also the mask (AIMP 5.40: FUi_Dark's triangle, WMP9's note under its
     /// gloss, Unminable's glyph).
+    /// An `.acs3` cover takes AIMP 3's frames (`Cover.aimp3Defaults`).
     func drawCoverArt(_ cover: AIMPControlClass.Cover, mask maskFrame: Int?, image: AIMPSkinImage?, in rect: CGRect) {
+        var cover = cover, maskFrame = maskFrame
+        if flow.skin.index.dialect.aimp3CoverFrames {
+            (cover, maskFrame) = cover.aimp3Defaults(frames: image?.frameCount ?? 0, mask: maskFrame)
+        }
         guard let artwork = host.player.coverArt else {
             paint(image, in: rect, frame: 0)
             if let coverFrame = cover.coverFrame { paint(image, in: rect, frame: coverFrame) }

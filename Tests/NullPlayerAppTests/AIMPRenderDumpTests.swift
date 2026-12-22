@@ -515,7 +515,7 @@ enum AIMPSkinProbe {
     }
 
     /// `AIMP_DUMP_FILES`: every entry of the skin's archive under `directory`, a form (`.xml`) or a
-    /// script (`.fsxml`) as indented XML text, its binary tree decoded; the rest as stored. A
+    /// script (`.fsxml` or `.script`) as indented XML text, its binary tree decoded; the rest as stored. A
     /// separator in an entry's name is flattened, so nothing is written outside `directory`.
     private static func dumpFiles(_ skin: AIMPSkin, to directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -531,7 +531,8 @@ enum AIMPSkinProbe {
                 continue
             }
             let lower = file.lowercased()
-            let tree = lower.hasSuffix(".fsxml") ? try? AIMPSkinScript.parse(data)
+            // A script under either name the app reads (`AIMPSkinScript`): DEFIX Hi-End's are `.script`.
+            let tree = lower.hasSuffix(".fsxml") || lower.hasSuffix(".script") ? try? AIMPSkinScript.parse(data)
                 : lower.hasSuffix(".xml") ? try? AIMPNode.parse(data, name: entry.name) : nil
             if (try? (tree.map { Data(xml($0).utf8) } ?? data).write(to: directory.appendingPathComponent(file))) != nil { written += 1 }
         }

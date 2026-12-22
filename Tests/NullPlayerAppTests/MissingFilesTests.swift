@@ -403,8 +403,23 @@ final class MissingFilesTests: XCTestCase {
                        URL(fileURLWithPath: "/Users/me/a b.flac"))
         XCTAssertEqual(Playlist.resolveEntry("http://radio.example/stream", relativeTo: directory)?.scheme, "http")
         XCTAssertTrue(Playlist.resolveEntry("C:\\Music\\a.mp3", relativeTo: directory)?.isFileURL ?? false)
+        XCTAssertEqual(Playlist.resolveEntry("sub\\track.m4a", relativeTo: directory),
+                       URL(fileURLWithPath: "/Music/Album/sub/track.m4a"))
         XCTAssertNil(Playlist.resolveEntry("#EXTINF:123,Title", relativeTo: directory))
         XCTAssertNil(Playlist.resolveEntry("   ", relativeTo: directory))
+    }
+
+    func testPlaylistEntryKeepsLiteralBackslashNameWhenTheFileExists() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ResolveEntry-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let literal = directory.appendingPathComponent("sub\\track.m4a")
+        try Data().write(to: literal)
+
+        XCTAssertEqual(Playlist.resolveEntry("sub\\track.m4a", relativeTo: directory), literal.standardizedFileURL)
+        XCTAssertEqual(Playlist.resolveEntry("missing\\track.m4a", relativeTo: directory),
+                       directory.appendingPathComponent("missing/track.m4a").standardizedFileURL)
     }
 
     func testM3UEntriesAreAllPlayableFileURLs() throws {

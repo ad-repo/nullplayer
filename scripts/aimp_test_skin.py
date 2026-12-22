@@ -11,7 +11,8 @@ form as indented text XML, every other entry as stored, and <dir>/meta.json (nam
 description, engine version, the entry order). pack reads the same back: a `.xml` entry that is text
 is written as BXML; `<entry>.png` beside an `.img` entry with no `.img` of its own, or replacing one,
 is written as an ACLIMG32 picture laid out by `<entry>.png.json` (frames, stacked, margins
-[l,t,r,b], content [l,t,r,b], fill 0/1/2, columns [x,w,x,w], draw flags; all optional). The archive
+[l,t,r,b], content [l,t,r,b], fill 0/1/2 (`layt_fill` sets `layt`'s apart from `draw`'s, as GPbasic's
+`MainClient.Texture` has them: 0 and 1), columns [x,w,x,w], draw flags; all optional). The archive
 is written unscrambled (a zero key) with no preview. Format: reference/format.md.
 
 Built from format.md alone. Checked (2026-12-13): all 3,327 BXML documents of the corpus's 193 .acs4
@@ -135,7 +136,7 @@ def aclimg32(png, spec):
     def chunk(tag, data): return tag.encode('ascii') + struct.pack('<I', len(data)) + data
     m, c, cols = spec.get('margins', [0] * 4), spec.get('content', [0] * 4), spec.get('columns', [0] * 4)
     layt = (bytes([1 if spec.get('stacked') else 0]) + struct.pack('<I', spec.get('frames', 1))
-            + struct.pack('<4i', *m) + struct.pack('<4i', *c) + bytes([spec.get('fill', 0)]) + struct.pack('<4I', *cols))
+            + struct.pack('<4i', *m) + struct.pack('<4i', *c) + bytes([spec.get('layt_fill', spec.get('fill', 0))]) + struct.pack('<4I', *cols))
     draw = struct.pack('<I', spec.get('draw', 0)) + bytes([spec.get('fill', 0)])
     chunks = [chunk('bits', struct.pack('<III', 3, w, h) + bytes(px)), chunk('layt', layt), chunk('draw', draw)]
     return b'ACLIMG32' + struct.pack('<II', 1, len(chunks)) + b''.join(chunks)

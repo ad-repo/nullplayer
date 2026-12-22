@@ -8,6 +8,17 @@ enum LibraryArtwork {
     /// A row's art cache key and loader, as `LibraryBrowserArt.itemArtwork` returns it.
     typealias ItemArtwork = (cacheKey: String?, load: () async -> NSImage?)
 
+    /// Every request this file makes goes through here, so a `--ui-testing` launch, which promises
+    /// no network, makes none (iTunes, TMDb, Deezer, server art).
+    private static func fetch(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        guard AppDelegate.networkAllowed() else { throw URLError(.notConnectedToInternet) }
+        return try await URLSession.shared.data(for: request)
+    }
+
+    private static func fetch(_ url: URL) async throws -> (Data, URLResponse) {
+        try await fetch(URLRequest(url: url))
+    }
+
     /// An http(s) image, cached under `cacheNamespace`. A favicon passes without an image MIME type.
     static func remote(urlString: String, cacheNamespace: String) async -> NSImage? {
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -22,7 +33,7 @@ enum LibraryArtwork {
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 8
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await fetch(request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return nil }
             let mime = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
             let looksLikeIcon = url.path.lowercased().hasSuffix(".ico") || mime.contains("icon")
@@ -150,7 +161,6 @@ enum LibraryArtwork {
     /// The cover of the song a radio stream names ("Artist - Title"). A song search, since a
     /// single's title rarely names its album. The caller checks the title names a song.
     static func song(streamTitle: String) async -> NSImage? {
-        guard AppDelegate.networkAllowed() else { return nil }
         return await itunesArtwork(term: streamTitle.replacingOccurrences(of: " - ", with: " "), entity: "song")
     }
 
@@ -161,7 +171,7 @@ enum LibraryArtwork {
         guard let url = itunesSearchURL(term: searchTerm, entity: entity) else { return nil }
 
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await fetch(url)
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let first = (json["results"] as? [[String: Any]])?.first,
                   let artworkURL = first["artworkUrl100"] as? String,
@@ -169,7 +179,7 @@ enum LibraryArtwork {
                   let highRes = URL(string: artworkURL.replacingOccurrences(of: "100x100", with: "600x600")) else {
                 return nil
             }
-            let (imageData, _) = try await URLSession.shared.data(from: highRes)
+            let (imageData, _) = try await fetch(highRes)
             guard let image = NSImage(data: imageData) else { return nil }
             cache.setObject(image, forKey: cacheKey)
             return image
@@ -197,7 +207,7 @@ enum LibraryArtwork {
         guard let url = components?.url else { return [] }
         let wanted = artistMatchKey(artist)
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let (data, _) = try await fetch(url)
             let results = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? []
             // The empty-hash silhouette is dropped by its URL here, before `prefix(6)`, so it takes no
             // slot and costs no download; only the real-hash silhouettes need the byte comparison.
@@ -211,12 +221,12 @@ enum LibraryArtwork {
             // The silhouette at the same size: a picture URL with its hash emptied.
             let hash = first.deletingLastPathComponent().lastPathComponent
             let silhouetteURL = URL(string: first.absoluteString.replacingOccurrences(of: "/\(hash)/", with: "//")) ?? first
-            async let placeholder = try? await URLSession.shared.data(from: silhouetteURL)
+            async let placeholder = try? await fetch(silhouetteURL)
             let pictures = await withTaskGroup(of: (Int, Data?).self) { group in
                 for (index, candidate) in candidates.enumerated() {
                     group.addTask {
                         guard let url = URL(string: candidate.picture) else { return (index, nil) }
-                        return (index, try? await URLSession.shared.data(from: url).0)
+                        return (index, try? await fetch(url).0)
                     }
                 }
                 return await group.reduce(into: [Int: Data]()) { $0[$1.0] = $1.1 }
@@ -240,6 +250,14 @@ enum LibraryArtwork {
             .unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
     }
 
+    /// TMDb's movie search for `title`, built from query items so a "&" stays inside the title.
+    static func tmdbMovieSearchURL(title: String, year: Int?) -> URL? {
+        var components = URLComponents(string: "https://api.themoviedb.org/3/search/movie")
+        components?.queryItems = [URLQueryItem(name: "query", value: title)]
+            + (year.map { [URLQueryItem(name: "year", value: String($0))] } ?? [])
+        return components?.url
+    }
+
     /// A movie poster from TMDb, for a movie with no art of its own.
     static func moviePoster(title: String, year: Int?) async -> NSImage? {
         // Build search query
@@ -254,20 +272,10 @@ enum LibraryArtwork {
             return cached
         }
         
-        // URL encode the search term
-        guard let encoded = title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
-            return nil
-        }
-        
         // Use TMDb Search API
         // Note: This uses the public search endpoint which works without authentication for basic queries
-        var urlString = "https://api.themoviedb.org/3/search/movie?query=\(encoded)"
-        if let year = year {
-            urlString += "&year=\(year)"
-        }
-        
-        guard let url = URL(string: urlString) else { return nil }
-        
+        guard let url = tmdbMovieSearchURL(title: title, year: year) else { return nil }
+
         do {
             var request = URLRequest(url: url)
             // TMDb requires an API key - use the read-only public key for search
@@ -275,7 +283,7 @@ enum LibraryArtwork {
             request.setValue("Bearer eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJlNjUyZmJjMjE3NTcxYTZjNzU4NmYwNzE1MWQ4ZmRjOCIsInN1YiI6IjY1YjUyYTc3MGYyZmJkMDE3YzQ0OGU1OSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.tWcXq_3A4N4gP4Jz5MJNqVWfHBNZdEbwLZZGpZU9hTw", forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             
-            let (data, _) = try await URLSession.shared.data(for: request)
+            let (data, _) = try await fetch(request)
             
             // Parse JSON response
             if let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -287,7 +295,7 @@ enum LibraryArtwork {
                 let posterUrlString = "https://image.tmdb.org/t/p/w500\(posterPath)"
                 
                 if let posterUrl = URL(string: posterUrlString) {
-                    let (imageData, _) = try await URLSession.shared.data(from: posterUrl)
+                    let (imageData, _) = try await fetch(posterUrl)
                     if let image = NSImage(data: imageData) {
                         // Cache the result
                         LibraryArtwork.cache.setObject(image, forKey: cacheKey)
@@ -309,7 +317,7 @@ enum LibraryArtwork {
 
     private static func serverImage(cacheKey: String, request: URLRequest?) async -> NSImage? {
         await cached(cacheKey) {
-            guard let request, let (data, response) = try? await URLSession.shared.data(for: request),
+            guard let request, let (data, response) = try? await fetch(request),
                   (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             return NSImage(data: data)
         }

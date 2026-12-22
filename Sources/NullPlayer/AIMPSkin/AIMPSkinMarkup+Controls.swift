@@ -195,16 +195,18 @@ extension AIMPSkinControl.Tabs {
 }
 
 extension AIMPSkinSearchHint {
-    /// Nil where the colour is transparent (Soot's, Liada's): AIMP draws none there. A colour that is a
-    /// resource rather than an ARGB value (Bliss_AIO's `Skin.pfeSearch.HintTextColor`) is not read here;
-    /// AIMP's behaviour for that form is unmeasured (backlog row A132), so no hint is drawn for it.
+    /// Nil where the skin declares no `HintTextColor`. A resource is resolved as it is drawn: AIMP
+    /// 5.40 draws Bliss_AIO's "Quick search" in its `Skin.pfeSearch.HintTextColor`.
     init?(_ props: [String: AIMPNode]) {
-        guard case .argb(let color)? = AIMPSkinColor(props["HintTextColor"]), color >> 24 != 0 else { return nil }
+        guard let color = AIMPSkinColor(props["HintTextColor"]) else { return nil }
         self.init(color: color, alignment: AIMPSkinTextAlign(props["TextAlign"]?.reference) ?? .left)
     }
 }
 
 extension AIMPControlClass {
+    /// The key classes whose `CoverFrame` is drawn over them (`AIMPSkinLayout.Control.cover`).
+    static let coveredClasses: Set<String> = ["Panel", "TextDisplay", "RunningLine", "Button"]
+
     /// A control's class, by its `link` to one of NullPlayer's lists, else by its `class`, a scroll
     /// bar or search box bound to a list being that list's.
     init(_ node: AIMPNode, bindings: AIMPSkinBindings, resources: [String: AIMPSkinResource], dialect: AIMPSkinDialect) {
@@ -220,8 +222,10 @@ extension AIMPControlClass {
             // info, a clear black box behind each line as AIMP 5.40 draws it.
             Key(role: role, fill: name == "Panel" || name == "TextDisplayEx" ? AIMPSkinColor(props["Color"]) : nil,
                 fixedFrame: integer("Frame") ?? 0, framesPerState: integer("FramesPerState"),
-                // A panel's 0 is none too: its cover is a frame past the one it rests on.
-                coverFrame: name == "Panel" ? coverFrame.flatMap { $0 > 0 ? $0 : nil } : nil)
+                // A panel's 0 is none too: its cover is a frame past the one it rests on. A text
+                // display's, running line's and button's lie over their text as a panel's does:
+                // AIMP fades Golden Lady's, Matto's and Protos's running lines at their ends.
+                coverFrame: Self.coveredClasses.contains(name) ? coverFrame.flatMap { $0 > 0 ? $0 : nil } : nil)
         }
         func key(_ role: Key.Role) -> AIMPControlClass { .key(keyed(role)) }
         func slider(seek: Bool) -> AIMPControlClass {

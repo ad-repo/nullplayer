@@ -181,13 +181,15 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         shownAgain.orderOut(nil)
     }
 
+    /// `MinimizedToTray` brings the deck back as `RestoreFromTray` does: AIMP 5.40 restores 7themes'
+    /// deck on its Mini Player's `TCButtonRestore`, bound to it (row 161).
     func testTheMiniPlayersKeysRestoreKeepOnTopAndMinimize() throws {
         let skin = try skin()
         let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 20), form: "TrayControl"))
         func kind(_ name: String) throws -> AIMPSkinTarget.Kind { try XCTUnwrap(frame.targets.first { $0.name == name }).kind }
         guard case .toggle(item: "TrayControl") = try kind("Main") else { return XCTFail("RestoreFromTray hides it: \(try kind("Main"))") }
         guard case .action(.mainStayOnTop) = try kind("Top") else { return XCTFail("StayOnTop: \(try kind("Top"))") }
-        guard case .action(.mainMinimize) = try kind("Tray") else { return XCTFail("MinimizedToTray: \(try kind("Tray"))") }
+        guard case .toggle(item: "TrayControl") = try kind("Tray") else { return XCTFail("MinimizedToTray restores the deck: \(try kind("Tray"))") }
     }
 
     /// AIMP reads pin names without regard to case (`AIMPSkinSource`), so a skin spelling the Mini
@@ -214,11 +216,23 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         func kind(_ name: String) throws -> AIMPSkinTarget.Kind { try XCTUnwrap(frame.targets.first { $0.name == name }).kind }
         guard case .toggle(item: "TrayControl") = try kind("Main") else { return XCTFail("restorefromtray hides it: \(try kind("Main"))") }
         guard case .action(.mainStayOnTop) = try kind("Top") else { return XCTFail("stayontop: \(try kind("Top"))") }
-        guard case .action(.mainMinimize) = try kind("Tray") else { return XCTFail("minimizedtotray: \(try kind("Tray"))") }
+        guard case .toggle(item: "TrayControl") = try kind("Tray") else { return XCTFail("minimizedtotray: \(try kind("Tray"))") }
         guard case .action(.miniPlayerPinChildren) = try kind("Pin") else { return XCTFail("pinchildren pins the bar: \(try kind("Pin"))") }
         let names = skin.index.names
         XCTAssertEqual(AIMPSkinSource("TrayControl", "pinchildren", names: names), .player(.miniPlayerPinned))
         XCTAssertEqual(AIMPSkinSource("TrayControl", "stayontop", names: names), .player(.stayOnTop))
         XCTAssertEqual(AIMPSkinSource("TrayControl", "active", names: names), .value(1))
+    }
+
+    /// Only a companion's key toggles it: a Mini Player source the skin does not list as a companion
+    /// must not turn on either restore key (the `where` guards each pattern of the case).
+    func testTheMiniPlayersRestoreKeysToggleOnlyACompanion() throws {
+        for pin in ["restorefromtray", "minimizedtotray"] {
+            let node = try AIMPTestProject.node(#"<control><properties><property name="Bindings"><link Source="TrayControl" SourcePin="\#(pin)" TargetPin="Action"/></property></properties></control>"#)
+            let bindings = AIMPSkinBindings(node, names: .init())
+            if case .toggle? = AIMPSkinControl.Input.press(bindings, handlers: .init(), index: AIMPSkinIndex(names: .init())) {
+                XCTFail("\(pin) toggles a source that is no companion")
+            }
+        }
     }
 }

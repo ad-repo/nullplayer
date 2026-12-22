@@ -7,12 +7,27 @@ Reference for local media library: scanning, persistence, NAS responsiveness, an
 | Area | File |
 |------|------|
 | DB layer | `Data/Models/MediaLibraryStore.swift` |
-| Library model + scan | `Data/Models/MediaLibrary.swift` |
+| Library model (state, accessors, ratings, queries) | `Data/Models/MediaLibrary.swift` |
+| Library value types (`LibraryTrack`, `LocalVideo`, `LocalPlaylist`, …) | `Data/Models/MediaLibraryModels.swift` |
+| Scan (`importMedia`, the video probe) | `Data/Models/MediaLibrary+Scanning.swift` |
+| Watch folders (add, remove, summaries, removal/orphan plans, scan commit and cleanup rules, the monitor's rescan) | `Data/Models/MediaLibrary+WatchFolders.swift` |
+| Relocation and Find Missing Files | `Data/Models/MediaLibrary+MissingFiles.swift` |
+| Backup and restore | `Data/Models/MediaLibrary+Backup.swift` |
+| Local radio queues | `Data/Models/MediaLibrary+LocalRadio.swift` |
 | Track model | `Data/Models/Track.swift` |
 | File discovery | `Utilities/LocalFileDiscovery.swift` |
 | Audio engine (NAS paths) | `Audio/AudioEngine+TrackLoading.swift`, `Audio/AudioEngine+TrackEnd.swift` |
 | Waveform (cue-sheet) | `Waveform/BaseWaveformView.swift` |
 | Play history (Data tab) | `Windows/ModernStats/PlayHistoryStore.swift`, `Windows/ModernStats/PlayHistoryAgent.swift`, `Windows/ModernStats/StatsContentView.swift` |
+
+The `MediaLibrary+*.swift` files are extensions of one class, so its state is internal rather than
+private. The media collections and path indexes (`tracks`, `movies`, `episodes`, `playlists`, their
+`…ByPath` maps, scan signatures) are read and written only on `dataQueue`. `albumRatings` and
+`artistRatings` are guarded by `ratingsQueue`, so a main-thread draw never waits on a scan. The scan
+progress fields (`isScanning`, `scanProgress`) are main-thread only. `scanGeneration` is written on main by
+the clear methods and read in the scan's background closures, so it sits behind its own
+`OSAllocatedUnfairLock`. Only the files
+that own the state touch it.
 
 The History tab is intentionally a recent, display-filtered view: its query has a `LIMIT 200`, while
 the default filter is the last 30 days and excludes skipped events. The **Download Play History**
@@ -78,6 +93,8 @@ active filter.
 `id`, `url` (UNIQUE), `title`, `show_title`, `season_number`, `episode_number`, `duration`, `file_size`, `date_added`, `scan_file_size`, `scan_mod_date`.
 Index: `idx_episodes_show (show_title, season_number)`.
 
+A file is one kind of video. `upsertMovie`/`upsertEpisode` store the row and delete the file's row of the other kind in one transaction, so a movie-to-episode (or reverse) reclassification never leaves both durable. The scanner only drops the in-memory row.
+
 #### `library_watch_folders`
 `url` (PK), `added_at`.
 
@@ -132,7 +149,7 @@ albums by name (`../mcp-server/reference/model-analysis-index.md`). Its own file
 
 ## Scan Pipeline
 
-### Flow: `importMedia(...)` in `MediaLibrary.swift`
+### Flow: `importMedia(...)` in `MediaLibrary+Scanning.swift`
 
 1. **Discover** — `LocalFileDiscovery.discoverMedia` (recursive + shallow, one-pass resource-key reads).
 2. **Diff**
@@ -248,7 +265,8 @@ of the library, the main thread included, for the whole pass on a slow network v
 `URL(string:)`, and requires a non-nil `scheme` from the latter. On current Foundation
 `URL(string:)` accepts a bare path and returns a **schemeless, non-file** URL instead of nil, which
 silently disabled the legacy plain-path repair branch. The same defect hit every playlist loader —
-see `Playlist.resolveEntry`.
+see `Playlist.resolveEntry`. A playlist entry's backslashes are read as path separators there, since Windows players write
+relative entries as `sub\track.m4a`, unless the literal path (with its `\`) exists; a "Not found" notice names the entry's resolved path.
 
 ## LocalFileDiscovery Utility
 
@@ -266,6 +284,8 @@ and sibling cues expanded, each sheet once, read on the main thread), then the m
 folders, searched off it. What a window does with the tracks (append and play, replace the queue)
 stays its own.
 - Deduplication by normalized path; one-pass `isRegularFile`, `fileSize`, `contentModificationDate` resource-key reads.
+- **A symbolic link to a file is not imported, by decision.** Its own resource values say it is not a regular file, so
+  every scan and the watcher skip it. A linked *folder* as the watch root is followed (`WatchFolderMonitor.realPath`).
 - `includePlaylists: Bool = false` (on both `discoverMedia` and `discoverMediaStreaming`) — when true, `.m3u`/`.pls`/`.m3u8` files are collected into `LocalFileDiscoveryResult.playlistFiles`. Only the library scan (`importMedia`) passes `true`. Playlists are a **third** classification: the early `guard isAudio || isVideo || isPlaylist` includes them, but they do **not** flow through the audio batch flush (`onAudioBatch`) and are **not** in the `allURLs` computed property (callers treat `allURLs` as importable audio/video — a `.m3u` must never be imported as a track).
 
 ## Local Artwork
@@ -279,6 +299,9 @@ they read.
 
 - `image(for: url)` — the file's embedded art (common, ID3 and iTunes metadata), else its album's,
   else a `cover` / `folder` / `front` / `album` `.jpg`/`.jpeg`/`.png` in its folder.
+- Every request `LibraryArtwork` makes (iTunes, TMDb, Deezer, server art) goes through its `fetch`, which makes none in a
+  `--ui-testing` launch (`AppDelegate.networkAllowed`). The TMDb poster query is built from `URLQueryItem`s
+  (`tmdbMovieSearchURL`), so "&" stays inside a title.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
   beside any of them, skipping tracks with no album tag: those share one key per album artist, so
   one file's art would show on every untagged file and the "Unknown Album" tile (#1033).
@@ -347,7 +370,7 @@ goes through the Library Browser:
   files with entries but no stream to `MediaLibrary.addPlaylistFiles(...)` (an `importMedia` of the
   files, so the Plists row is the scan's) and `model.showLocalPlaylists()`; an empty file is
   skipped with a log line. A playlist added outside a watch folder survives rescans, which only
-  clean inside the folders they scan. A file that is not UTF-8 is refused and added nowhere (M100). Each view still overrides `draggingEntered`, and both
+  clean inside the folders they scan. A file that is not UTF-8 is read as Windows-1252 (`Playlist.text(of:)`, which every playlist reader uses, the radio URL import and station resolution included); a file that cannot be read at all is named in a warning, and a play or Plists expand of one says so in the marquee. Each view still overrides `draggingEntered`, and both
   must allow video (`includeVideo: true`).
 - After `MediaLibrary.addVideoFiles`, from a drop or from `addVideoFiles()` (the `+ADD` menu),
   call `model.showLocalMovies()` to switch to local → Movies and reload, or the import succeeds
@@ -385,7 +408,17 @@ For non-local file volumes, direct local playback (`loadLocalTrackForImmediatePl
 ### Never call `normalizedPath(for:)` in a loop over library items
 `resolvingSymlinksInPath()` is a filesystem call — a network round-trip on NFS/SMB. Pre-compute folder paths once outside any loop, then compare against `url.path` directly (already resolved at scan time via `normalizedWatchFolderURL`). Violating this caused the Manage Folders window to hang permanently on 60k-track libraries (300k filesystem calls), and a ~20s delay before the remove-folder confirmation appeared (one `normalizedPath(for:)` per track in `removalPlanForWatchFolder`/`removeWatchFolder`).
 
-Reference pattern: `watchFolderSummaries()`, `removalPlanForWatchFolder()`, `removeWatchFolder()`, `orphanedEntryCounts()`, `removeOrphanedEntries()` in `MediaLibrary.swift` — all compare `url.path` against pre-normalized folder paths, never `normalizedPath(for: entry.url)`.
+Reference pattern: `watchFolderSummaries()`, `removalPlanForWatchFolder()`, `removeWatchFolder()`, `orphanedEntryCounts()`, `removeOrphanedEntries()` in `MediaLibrary+WatchFolders.swift` — all compare `url.path` against pre-normalized folder paths, never `normalizedPath(for: entry.url)`.
+
+Those folder paths are each folder's **two spellings**, `watchFolderForms(_:)`: `normalizedPath` (which strips `/private`,
+so `/private/tmp/x` reads `/tmp/x`) and its real path, which discovery stores in rows. With the normalized form alone a
+watch folder under `/private/tmp` or `/private/var` showed "0 items", and its rows read as orphans. Orphan cleanup and
+watch-folder removal both build a `WatchFolderRemovalPlan` (`orphans(…)` / `make(…)`) and drop it through
+`removeEntriesLocked`, so the four kinds are written once.
+
+The forms are resolved **outside** `dataQueue` (`realpath` blocks on an offline share): `withWatchFolderForms` takes the
+folder list, resolves each folder once, and runs the locked body only if the list is unchanged, retrying otherwise.
+Plan builders take the resolved folders as an argument; they never call `watchFolderForms` under the lock.
 
 ### Never call `dataQueue.sync` library methods from the main thread
 `MediaLibrary` serializes all mutable state on a private `dataQueue`, and an import scan holds that queue for *many seconds* (it does `dataQueue.sync` per 500-file batch). Any main-thread call into a `dataQueue.sync` method therefore blocks the UI with a beachball whenever a scan is running — and scans run exactly when the user has just added/rescanned a folder. The expensive offenders: `watchFolderSummaries()` (four full-array snapshots), `removalPlanForWatchFolder()`, `removeWatchFolder()`, and the bare `tracksSnapshot`/`moviesSnapshot`/`episodesSnapshot` copies. Dispatch these to `DispatchQueue.global(qos: .userInitiated)` (or compute them inside an existing `Task.detached`) and hop back to main only for UI updates. Reference: `WatchFolderManagerWindow.removeSelected()` / `.reload()` and `LibraryBrowserModel.buildLocalFolderItems()`. **Still on the main thread (lower-frequency paths, not yet hardened — tracked in #271):** `LibraryBrowserModel.loadLocalData()` and `confirmAndRestoreLibrary()` in `ContextMenuBuilder`.
@@ -395,6 +428,11 @@ Reference pattern: `watchFolderSummaries()`, `removalPlanForWatchFolder()`, `rem
 
 ### Removing a watch folder must delete from the store, not just memory
 The browser reads from the SQLite store (`MediaLibraryStore`), not `MediaLibrary`'s in-memory arrays. `removeWatchFolder(removeEntries:)` must call `store.deleteTracks/Movies/Episodes(byURLs:)` and `store.deletePlaylistsByPath` for the removed entries (and `store.deleteWatchFolder`), and `removalPlanForWatchFolder` lists the same four kinds; `removeWatchFolder(expecting:)` deletes only when the plan recomputed under the lock still equals the one confirmed, otherwise the sheet asks again, so the confirmation matches what is deleted — updating only memory leaves removed tracks visible and "removed" folders reappearing on next launch. `deleteWatchFolder` matches the stored URL via `URL(fileURLWithPath:isDirectory:true/false)` **and** the raw path: stored watch-folder URLs are directory URLs with a trailing slash, and on an offline volume `URL(fileURLWithPath:)` can't stat the path to infer the slash, so a single-form match silently deletes nothing. Orphans not under any current folder (from older buggy removals) are cleaned via `removeOrphanedEntries()` (Library → Clear… → Remove Orphaned Entries…).
+
+### An album key may hold more than one "|"
+An album is keyed `"albumArtist|album"`, and either half may itself hold a "|". `tracksForAlbum` matches the key at every
+"|" it has (one `OR` term per split, each on the indexed `album_artist`), so `Some|Artist` / `X` lists its tracks;
+albums whose keys collide already share one row in every album list.
 
 ### Use `albumsForArtistsBatch` not per-artist queries in the display layer
 `albumsForArtist(_:)` does one SQL query per artist. In `buildLocalArtistItems()` on a 200-artist page this means 200 queries, each a full table scan without the expression index (before v2 schema). Always use `albumsForArtistsBatch(_:)`.
@@ -460,7 +498,7 @@ returns the scanned row, or imports the file with its tags. Acting on the placeh
 a Finder copy of an album is one burst). `MediaLibrary` re-arms it wherever the folder list changes:
 `loadLibrary` (launch, restore, relocation), `addWatchFolder`, `removeWatchFolder`; `watch` runs the stream's
 start synchronously, so events after it returns are seen. The rescan callback is
-`MediaLibrary.rescanChangedFolders` (`MediaLibrary+WatchFolderRescan.swift`). Each burst
+`MediaLibrary.rescanChangedFolders` (`MediaLibrary+WatchFolders.swift`). Each burst
 rescans the deepest existing directory of each change, recursively, through `importMedia` with that
 directory as its cleanup path: a deleted folder is cleaned by rescanning its parent. A root that is not present is
 skipped (the volume-mount rescan owns that). A scan already running defers the burst 5 s. A batch is checked against the roots at each attempt (on
@@ -481,8 +519,14 @@ use Rescan after restoring a file, or remove the folder.
 
 **Commits during a scan** (`MediaLibrary.mayCommit`): a library scan of a watch folder that is removed while
 it runs commits nothing for that folder (discovery, the split pass, the metadata commits, and each queued video
-before its scan starts, all check it). The one window left: a video already being probed when its folder is removed
-still stores its row, since `scanVideoFile` does not re-check at its commit. An Add Folder scan is gated too, because
+before its scan starts, all check it). A video already being probed when its folder is removed
+is checked again under `dataQueue` at its commit (`scanVideoFile` → `commitIfMayCommit`, which holds the same
+watch-folder list the removal changes), and the cue pre-pass checks each cue before
+splitting it. A changed video keeps its row (and its old signature) until its probe commits the replacement, in
+one `dataQueue` step (`scanVideoFile`'s commit, which drops the file's other-kind row and replaces its own), so a folder removed mid-probe with its entries kept still
+has the row. The commit stores only while the library still holds the rows the scan selected at decision time
+(`VideoRowsSelected`: both nil for an add, as `addVideoFiles` does); a row another probe committed or a tag save
+edited since then stays, and the store is written before memory changes, so a failed write leaves the old row. An Add Folder scan is gated too, because
 it adds the folder as a watch folder first. The ungated case is AIMP's **Add files or folders**, which scans a folder
 the library never watched: its playlist files outside every watch root are not imported (a library scan keeps only
 playlists inside a watch root).
@@ -578,6 +622,13 @@ The Library Browser's Data tab is the `.history` case (displayed as "Data"), bac
 - `fetchGenreBreakdown` — excludes radio
 
 ## Testing
+
+Under `swift test`, `MediaLibraryStore.libraryDirectory` is a folder of the test process's own
+(`$TMPDIR/NullPlayerTestLibrary-<pid>`, removed by a later run once that process is gone), so a test that plays a
+track or touches `MediaLibrary.shared` never reads or writes the user's `library.db`, play history or backups. `LocalRadioHistory` opens its
+`local_radio_history.db` in the same folder, so a test that plays a local track to completion does not write the
+user's radio history either. The other stores in Application Support (the radio station folders and ratings, the
+server radio histories, EQ profiles) are not redirected: a test must not touch `RadioManager.shared` or those stores.
 
 When touching local-library scanning/import or NAS performance, run these checks in addition to normal suites:
 

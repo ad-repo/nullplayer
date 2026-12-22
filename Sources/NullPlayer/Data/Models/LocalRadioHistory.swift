@@ -68,11 +68,9 @@ class LocalRadioHistory {
     // MARK: - Setup
 
     private func setupDatabase() {
-        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            NSLog("LocalRadioHistory: Cannot locate Application Support directory")
-            return
-        }
-        let dir = appSupport.appendingPathComponent("NullPlayer")
+        // The library's folder: Application Support, or under `swift test` the test process's own, so a test that
+        // plays a track to completion does not write into the user's radio history.
+        let dir = MediaLibraryStore.libraryDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let dbPath = dir.appendingPathComponent("local_radio_history.db").path
 

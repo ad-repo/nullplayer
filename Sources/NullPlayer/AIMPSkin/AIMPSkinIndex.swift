@@ -119,6 +119,8 @@ struct AIMPSkinIndex: Sendable {
     /// each sizable form's sizing by name ("" the main form), the items and controls bindings read
     /// `IsActive` of (the window redraws as the pointer crosses them).
     var sizing: [String: Sizing] = [:]
+    /// The main form's sizing (its key in `sizing` is "").
+    var mainFormSizing: Sizing? { sizing[""] }
     var hoverSources: Set<String> = []
     /// The event handler each item runs as its laid-out size changes (`OnResize`), by item: Soot's
     /// tree pane works out the room for its large cover from its height (`OnResizeAIOTreePane`).

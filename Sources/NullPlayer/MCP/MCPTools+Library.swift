@@ -459,10 +459,13 @@ extension MCPTools {
             await settle { engine.state == .playing }
             return "Playing station \(station.name)\n" + statusLine()
         }
+        // Claimed before the tracks resolve, as `TrackVerb.run` does: a later play supersedes this one, and this
+        // one, resolving late, cannot supersede a play that started after it.
+        let epoch = verb.startsPlayback ? TrackVerb.supersedePendingPlays() : nil
         let tracks = try await self.tracks(of: target, label: label)
+        if let epoch, !TrackVerb.isCurrentPlay(epoch) { throw MCPToolError("\(label) was superseded by a later play.") }
         guard !tracks.isEmpty else { throw MCPToolError("\(label) has no tracks.") }
         let before = engine.currentTrack?.id
-        if verb.startsPlayback { TrackVerb.supersedePendingPlays() }
         verb.perform(tracks)
         if verb.startsPlayback { await settle { engine.state == .playing && engine.currentTrack?.id != before } }
         let count = tracks.count == 1 ? "" : " (\(tracks.count) tracks)"

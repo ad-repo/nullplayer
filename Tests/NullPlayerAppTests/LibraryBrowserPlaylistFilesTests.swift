@@ -58,6 +58,40 @@ final class LibraryBrowserPlaylistFilesTests: XCTestCase {
         let result = PlaylistFileClassifier.classify([missing])
         XCTAssertTrue(result.streams.isEmpty)
         XCTAssertTrue(result.localFiles.isEmpty)
+        XCTAssertEqual(result.unreadable, [missing])
+    }
+
+    // MARK: Playlists from Windows players (M100, M101)
+
+    func testABackslashEntryResolvesBesideThePlaylist() {
+        XCTAssertEqual(Playlist.resolveEntry("sub\\audio-short.m4a", relativeTo: directory),
+                       directory.appendingPathComponent("sub/audio-short.m4a").standardizedFileURL)
+        XCTAssertEqual(Playlist.resolveEntry("..\\Other\\b.mp3", relativeTo: directory),
+                       directory.deletingLastPathComponent().appendingPathComponent("Other/b.mp3").standardizedFileURL)
+    }
+
+    func testAWindows1252PlaylistLoadsEveryEntry() throws {
+        let url = directory.appendingPathComponent("latin.m3u")
+        try Data("#EXTM3U\nCaf".utf8 + [0xE9] + Data(".m4a\nsub\\audio-short.m4a\n".utf8)).write(to: url)
+
+        let entries = try Playlist.fromM3U(url: url).trackURLs.map(\.lastPathComponent)
+
+        XCTAssertEqual(entries, ["Café.m4a", "audio-short.m4a"])
+        XCTAssertEqual(PlaylistFileClassifier.classify([url]).localFiles, [url])
+    }
+
+    func testAWindows1252PlsLoadsItsEntry() throws {
+        let url = directory.appendingPathComponent("latin.pls")
+        try Data("[playlist]\nFile1=Caf".utf8 + [0xE9] + Data(".m4a\nNumberOfEntries=1\n".utf8)).write(to: url)
+
+        XCTAssertEqual(try Playlist.fromPLS(url: url).trackURLs.map(\.lastPathComponent), ["Café.m4a"])
+    }
+
+    func testAUTF8ByteOrderMarkIsNotPartOfTheFirstEntry() throws {
+        let url = directory.appendingPathComponent("bom.m3u")
+        try Data([0xEF, 0xBB, 0xBF] + Array("a.m4a\n".utf8)).write(to: url)
+
+        XCTAssertEqual(try Playlist.fromM3U(url: url).trackURLs.map(\.lastPathComponent), ["a.m4a"])
     }
 
     @MainActor

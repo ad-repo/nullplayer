@@ -533,12 +533,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
 
     /// Sizes the window to the form at the current scale, holding its top-left corner. The windows
     /// docked under the deck move with its bottom edge (GX-F90's AMP key grows the deck over the
-    /// playlist under it).
+    /// playlist under it), and those docked to its right with its right edge (Himera's playlist key).
     private func fitWindow(fromDockingFrame oldDocking: NSRect? = nil) {
         guard let window else { return }
         let old = oldDocking ?? WindowManager.shared.dockingFrame(of: window)
         AIMPSkinFormWindowMaterializer.fit(window, to: skinView)
-        WindowManager.shared.carryWindowsDockedBelow(window, fromDockingFrame: old)
+        WindowManager.shared.carryWindowsDocked(window, fromDockingFrame: old)
     }
 
     /// The skin's form windows made so far, which `WindowManager` docks, raises and re-places
@@ -555,10 +555,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// The player now, with the playing track's artwork.
     private func currentPlayer() -> AIMPSkinPlayerSnapshot {
         engineHost.refreshPlaylist()
-        var player = engineHost.snapshot()
+        var player = engineHost.snapshot(coverArt: coverArt, waveform: waveform)
         player.miniPlayerPinsChildren = store.miniPlayerPinsChildren
-        player.coverArt = coverArt
-        player.waveform = waveform
         if let lyrics {
             let line = lyrics.lyrics.lineIndex(at: WindowManager.shared.audioEngine.currentTime).map { lyrics.lyrics.texts[$0] } ?? ""
             player.lyrics = lyrics.text

@@ -284,3 +284,9 @@ extension AIMPNode {
         return AIMPNode(tag: tag, attributes: attributes, children: children, text: text)
     }
 }
+
+extension AIMPNode {
+    /// AIMP 5's own conversion of an older skin: its main form an `<item class="Item">`, a schema no
+    /// published skin uses (backlog row 124).
+    var isAIMPConversion: Bool { tag == "item" && self["class"] == "Item" }
+}
