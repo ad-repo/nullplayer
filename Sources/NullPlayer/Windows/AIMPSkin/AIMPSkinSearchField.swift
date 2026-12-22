@@ -40,11 +40,12 @@ final class AIMPSkinSearchField: NSObject, NSTextFieldDelegate {
         self.list = list
         let bounds = view.bounds, content = view.shownRect
         let scaleX = bounds.width / max(1, content.width), scaleY = bounds.height / max(1, content.height)
-        // Where the box's hint starts, the field's own 2-px inset under the default 4.
-        let extra = ((view.drawnFrame?.searchIndent ?? 4) - 4) * scaleX
+        // Where the box's text starts, the field's own 2-px inset under the default indent.
+        let style = view.drawnFrame?.searchStyle
+        let extra = ((style?.indent ?? AIMPSkinSearchStyle.minIndent) - AIMPSkinSearchStyle.minIndent) * scaleX
         let box = NSRect(x: (rect.minX - content.minX) * scaleX + 2 + extra, y: (rect.minY - content.minY) * scaleY,
                          width: max(0, rect.width * scaleX - 4 - extra), height: rect.height * scaleY)
-        let font = view.drawnFrame?.searchFont ?? .standard
+        let font = style?.font ?? .standard
         // The face the skin's text is drawn in (a font it ships included), at the view's scale.
         let face = font.ctFont(on: view.runtime?.skin.fontShelf)
         field.font = CTFontCreateCopyWithAttributes(face, CTFontGetSize(face) * view.uiScale, nil, nil) as NSFont

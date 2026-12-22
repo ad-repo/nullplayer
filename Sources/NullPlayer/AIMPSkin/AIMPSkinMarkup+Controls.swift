@@ -258,7 +258,7 @@ extension AIMPControlClass {
         case "Switch": self = key(.switch)
         case "SearchEdit":
             let list = bindings.links.first { $0.pin == "QuickSearch" }?.source.flatMap(AIMPSkinList.init(rawValue:))
-            self = list.map { .search($0, hint: AIMPSkinSearchHint(props)) } ?? key(.picture)
+            self = list.map { .search($0, hint: AIMPSkinSearchHint(props), textAlign: AIMPSkinTextAlign(props["TextAlign"]?.reference)) } ?? key(.picture)
         case "TabControl":
             let tabs = AIMPSkinControl.Tabs(node, bindings: bindings, resources: resources)
             self = tabs.source.map { .tabControl(tabs, manager: $0) } ?? key(.picture)

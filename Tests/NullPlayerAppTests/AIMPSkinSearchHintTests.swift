@@ -4,7 +4,7 @@ import XCTest
 /// An empty `SearchEdit` shows AIMP's "Quick search" hint in its `HintTextColor`, aligned as its
 /// `TextAlign` says (Urania, centred), and shows none where that colour is transparent (Soot, Liada).
 final class AIMPSkinSearchHintTests: XCTestCase {
-    private func look(hintColour: String, align: String = "taCenter", picture: Data? = nil) throws -> AIMPSkinLayout.Look? {
+    private func look(hintColour: String, align: String = "taCenter", picture: Data? = nil, typed: String = "") throws -> AIMPSkinLayout.Look? {
         let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
             ("AIMPMainForm.xml", Data("""
             <layout><items><item class="LayoutContainer" name="Main">
@@ -22,7 +22,9 @@ final class AIMPSkinSearchHintTests: XCTestCase {
             </item></items></layout>
             """.utf8)),
         ] + (picture.map { [("Box.img", $0)] } ?? [])))
-        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()))
+        var state = AIMPSkinState()
+        state.lists.setSearch(.playlist, typed, shown: [])
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state))
         let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 300, height: 300)))
         func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
             item.controls.first { $0.control.name == "Find" } ?? item.items.lazy.compactMap(find).first
@@ -38,20 +40,31 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         XCTAssertEqual(hint.alignment, .center)
     }
 
+    /// The indent of a search box whose picture has `contentLeft` as its left content margin.
+    private func searchIndent(contentLeft: Int, align: String, typed: String = "") throws -> CGFloat? {
+        // A `layt` chunk: stacked, one frame, no margins, then the content margins (left first).
+        var layt = Data([1]) + AIMPTestProject.u32(1) + Data(count: 16)
+        layt += [contentLeft, 0, 0, 0].reduce(Data()) { $0 + AIMPTestProject.u32($1) }
+        let picture = AIMPTestProject.picture(60, 20) + Data("layt".utf8) + AIMPTestProject.u32(layt.count) + layt
+        let look = try look(hintColour: #"<property name="HintTextColor" value="-9080473"/>"#, align: align, picture: picture, typed: typed)
+        guard case .search(_, _, _, _, let indent)? = look else { return nil }
+        return indent
+    }
+
     /// A left-aligned hint starts past its picture's left content margin, and never nearer than 4
     /// px: AIMP 5.40 starts A4 Negative's "Quick search" 26 px in, clear of its magnifier.
     func testTheHintStartsPastThePicturesLeftContentMargin() throws {
-        func indent(contentLeft: Int) throws -> CGFloat? {
-            // A `layt` chunk: stacked, one frame, no margins, then the content margins (left first).
-            var layt = Data([1]) + AIMPTestProject.u32(1) + Data(count: 16)
-            layt += [contentLeft, 0, 0, 0].reduce(Data()) { $0 + AIMPTestProject.u32($1) }
-            let picture = AIMPTestProject.picture(60, 20) + Data("layt".utf8) + AIMPTestProject.u32(layt.count) + layt
-            let look = try look(hintColour: #"<property name="HintTextColor" value="-9080473"/>"#, align: "taLeftJustify", picture: picture)
-            guard case .search(_, _, _, _, let indent)? = look else { return nil }
-            return indent
-        }
-        XCTAssertEqual(try indent(contentLeft: 26), 26)
-        XCTAssertEqual(try indent(contentLeft: 2), 4)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taLeftJustify"), 26)
+        XCTAssertEqual(try searchIndent(contentLeft: 2, align: "taLeftJustify"), 4)
+    }
+
+    /// Typed text in a left-aligned box starts past the margin too (the field typed into moves with it),
+    /// but a centred or right box's typed text keeps 4 px: AIMP has no measurement for it there.
+    func testTypedTextStartsPastTheMarginOnlyInALeftAlignedBox() throws {
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taLeftJustify", typed: "abc"), 26)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taCenter", typed: "abc"), 4)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taRightJustify", typed: "abc"), 4)
+        XCTAssertEqual(try searchIndent(contentLeft: 26, align: "taCenter"), 4)
     }
 
     func testATransparentHintColourShowsNoHint() throws {
@@ -64,7 +77,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
     /// "Quick search" in `Skin.pfeSearch.HintTextColor`'s Light value (row 177).
     func testAResourceHintColourIsTheResourcesColour() throws {
         let skin = try AIMPCorpusSkin.load("Bliss_AIO.acs4")
-        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, _, let declared?) = box.kind else {
+        guard case .control(let box)? = skin.index.byName["pfeSearch"], case .search(_, _, let declared?, _) = box.kind else {
             return XCTFail("no pfeSearch box with a hint")
         }
         XCTAssertEqual(declared.color, .resource("Skin.pfeSearch.HintTextColor"))
