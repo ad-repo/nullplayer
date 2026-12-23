@@ -9,9 +9,21 @@ import AppKit
 final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     private static var controllers: [SoundEffect: SoundEffectWindowController] = [:]
 
-    /// The windows open now and where: what Save State on Quit keeps (`AppStateManager`).
-    static var openFrames: [SoundEffect: NSRect] {
-        controllers.compactMapValues { $0.isOpen ? $0.window?.frame : nil }
+    /// The windows open now and where, by `SoundEffect.rawValue`: what Save State on Quit keeps.
+    static var savedFrames: [String: String] {
+        var frames: [String: String] = [:]
+        for (effect, controller) in controllers where controller.isOpen {
+            if let window = controller.window { frames[effect.rawValue] = NSStringFromRect(window.frame) }
+        }
+        return frames
+    }
+
+    /// Reopens the windows `savedFrames` recorded, in a fixed order.
+    static func restore(_ frames: [String: String]) {
+        for (name, frame) in frames.sorted(by: { $0.key < $1.key }) {
+            guard let effect = SoundEffect(rawValue: name) else { continue }
+            show(effect, at: NSRectFromString(frame))
+        }
     }
 
     /// Opens `effect`'s window, at `frame`'s origin when it is restored there and that is on a screen.
@@ -22,6 +34,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
            NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) }) {
             window.setFrameOrigin(frame.origin)
         }
+        if !controller.isOpen { controller.observeModel() }
         controller.isOpen = true
         controller.refresh()
         controller.showWindow(nil)
@@ -60,17 +73,28 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         // Four windows opened in a row step down and across instead of stacking exactly.
         let offset = CGFloat(SoundEffect.allCases.firstIndex(of: effect) ?? 0) * 24
         window.setFrameOrigin(NSPoint(x: window.frame.minX + offset, y: window.frame.minY - offset))
-        for name in [Notification.Name.soundEffectsDidChange, CastManager.sessionDidChangeNotification,
-                     CastManager.playbackStateDidChangeNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(modelDidChange), name: name, object: nil)
-        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    deinit { NotificationCenter.default.removeObserver(self) }
+    /// What the window re-reads on: the model, and a cast starting or ending.
+    private static let modelNotifications = [Notification.Name.soundEffectsDidChange, CastManager.sessionDidChangeNotification,
+                                             CastManager.playbackStateDidChangeNotification]
 
-    func windowWillClose(_ notification: Notification) { isOpen = false }
+    /// Re-reads the model only while open: a closed window is not refreshed on every save or drag.
+    private func observeModel() {
+        for name in Self.modelNotifications {
+            NotificationCenter.default.addObserver(self, selector: #selector(modelDidChange), name: name, object: nil)
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        isOpen = false
+        // Only its own: `removeObserver(self)` would also drop any NSWindowController registered.
+        for name in Self.modelNotifications {
+            NotificationCenter.default.removeObserver(self, name: name, object: nil)
+        }
+    }
 
     // MARK: - Content
 
@@ -115,7 +139,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         grid.columnSpacing = 6
         grid.column(at: 0).xPlacement = .trailing
         if roomPopup != nil { // the room's popup spans the value, stepper and slider columns
-            grid.mergeCells(inHorizontalRange: NSRange(location: 1, length: 4),
+            grid.mergeCells(inHorizontalRange: NSRange(location: 1, length: grid.numberOfColumns - 1),
                             verticalRange: NSRange(location: grid.numberOfRows - 1, length: 1))
         }
         for index in 0..<grid.numberOfRows { grid.row(at: index).yPlacement = .center }
@@ -212,17 +236,23 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         roomPopup?.selectItem(at: ReverbRoom.allCases.firstIndex(of: settings.reverbRoom) ?? 0)
         rebuildPresetPopup()
 
-        // The menu's rule: the effects process local audio only.
-        let casting = WindowManager.shared.audioEngine.isAnyCastingActive
+        let casting = WindowManager.shared.audioEngine.soundEffectsUnavailable
         var controls: [NSControl] = [onButton, presetPopup, saveButton]
         controls += rows.flatMap { [$0.field, $0.stepper, $0.slider] as [NSControl] }
         if let roomPopup { controls.append(roomPopup) }
         for control in controls { control.isEnabled = !casting }
-        deleteButton.isEnabled = !casting && effects.currentPreset(of: effect).map { effects.isUserPreset($0.name, of: effect) } == true
+        deleteButton.isEnabled = !casting && userPresetNow() != nil
         if castingNote.isHidden == casting {
             castingNote.isHidden = !casting
             fitWindow()
         }
+    }
+
+    /// The preset the values match, when it is one the user saved.
+    private func userPresetNow() -> SoundEffectPreset? {
+        guard let current = effects.currentPreset(of: effect),
+              effects.presetStore.isUserPreset(current.name, of: effect) else { return nil }
+        return current
     }
 
     /// The built-in presets, a line, the user's own; "Custom" on top while the values match none.
@@ -231,7 +261,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         let current = effects.currentPreset(of: effect)
         if current == nil { menu.addItem(withTitle: "Custom", action: nil, keyEquivalent: "") }
         for preset in effect.factoryPresets { menu.addItem(presetItem(preset.name)) }
-        let user = effects.presets(for: effect).dropFirst(effect.factoryPresets.count)
+        let user = effects.presetStore.presets(for: effect).dropFirst(effect.factoryPresets.count)
         if !user.isEmpty {
             menu.addItem(.separator())
             for preset in user { menu.addItem(presetItem(preset.name)) }
@@ -285,7 +315,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func presetPicked() {
         guard let name = presetPopup.selectedItem?.representedObject as? String,
-              let preset = effects.presets(for: effect).first(where: { $0.name == name }) else { return }
+              let preset = effects.presetStore.presets(for: effect).first(where: { $0.name == name }) else { return }
         effects.applyPreset(preset, to: effect)
     }
 
@@ -296,16 +326,15 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         alert.informativeText = "Saves the values shown now under a name of your own."
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
         field.placeholderString = "Preset name"
-        if let current = effects.currentPreset(of: effect), effects.isUserPreset(current.name, of: effect) {
-            field.stringValue = current.name
-        }
+        if let current = userPresetNow() { field.stringValue = current.name }
         alert.accessoryView = field
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
-            if !self.effects.savePreset(named: field.stringValue, for: self.effect) {
+            if !self.effects.presetStore.savePreset(named: field.stringValue, for: self.effect,
+                                                    values: self.effects.settings) {
                 let refusal = NSAlert()
                 refusal.messageText = "Choose another name"
                 refusal.informativeText = "A preset needs a name, and the built-in presets cannot be replaced."
@@ -315,8 +344,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func deletePreset() {
-        guard let window, let current = effects.currentPreset(of: effect),
-              effects.isUserPreset(current.name, of: effect) else { return }
+        guard let window, let current = userPresetNow() else { return }
         let alert = NSAlert()
         alert.messageText = "Delete the preset “\(current.name)”?"
         alert.informativeText = "The effect keeps its values; only the saved preset goes."
@@ -324,7 +352,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         alert.addButton(withTitle: "Cancel")
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
-            self.effects.deletePreset(named: current.name, for: self.effect)
+            self.effects.presetStore.deletePreset(named: current.name, for: self.effect)
         }
     }
 }

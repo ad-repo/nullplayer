@@ -4,8 +4,8 @@ import NullPlayerCore
 /// `effects`: the EQ and the four sound effects in one tool, which was `eq` (`MCPProtocol.call` still
 /// runs that name). One tool, not two, to stay within the 15 (`MCPServerTests`).
 extension MCPTools {
-    /// The sound effects' settings a call can name; which effect has which is its `parameters` table.
-    private static let effectSettings = ["mix", "delay", "feedback", "speed", "depth", "room"]
+    /// Every setting the tool names; a call may use only the ones its target takes (`stray`).
+    private static let settingNames = ["mix", "delay", "feedback", "speed", "depth", "room", "on", "enabled", "preamp"]
 
     static let effects = MCPTool(
         name: "effects",
@@ -25,10 +25,15 @@ extension MCPTools {
         ]
     ) { args in
         if let name = args.string("effect") { return try soundEffect(name, args) }
-        if let stray = effectSettings.first(where: { args.raw[$0] != nil }) ?? (args.raw["on"] != nil ? "on" : nil) {
+        if let stray = firstStray(args, allowed: ["enabled", "preamp"]) {
             throw MCPToolError("\(stray) belongs to a sound effect: pass effect too (echo, reverb, flanger or chorus).")
         }
         return try equalizer(args)
+    }
+
+    /// The first setting the call names that its target does not take: the one rule for both halves.
+    private static func firstStray(_ args: MCPArgs, allowed: [String]) -> String? {
+        settingNames.first { args.raw[$0] != nil && !allowed.contains($0) }
     }
 
     /// The tool's old `eq` half, unchanged.
@@ -36,11 +41,11 @@ extension MCPTools {
     private static func equalizer(_ args: MCPArgs) throws -> String {
         let e = engine
         let presets = EQPreset.allPresets
+        let names = presets.map(\.name)
         var done: [String] = []
         if let name = args.string("preset") {
-            let index = row(name, count: presets.count) ?? MCPMatch.best(name, in: presets.map(\.name))
-            guard let index else {
-                let near = MCPMatch.suggestions(name, in: presets.map(\.name))
+            guard let index = presetIndex(name, in: names) else {
+                let near = MCPMatch.suggestions(name, in: names)
                 throw MCPToolError("No EQ preset \"\(name)\"." + (near.isEmpty ? " Call effects {} for the list." : " Did you mean: \(near.joined(separator: ", "))?"))
             }
             presets[index].apply(to: e)
@@ -53,9 +58,8 @@ extension MCPTools {
         guard args.raw.isEmpty else {
             return ([state] + done).joined(separator: " · ")
         }
-        let effects = engine.soundEffectsController
-        return state + "\nPresets: " + presets.enumerated().map { "#\($0.offset + 1) \($0.element.name)" }.joined(separator: ", ")
-            + "\n" + SoundEffect.allCases.map { summary($0, effects) }.joined(separator: "\n")
+        let controller = e.soundEffectsController
+        return state + "\n" + presetListing(names) + "\n" + SoundEffect.allCases.map { summary($0, controller) }.joined(separator: "\n")
     }
 
     /// One sound effect: reads it, or sets what the call names. A change switches it on unless `on`
@@ -64,9 +68,8 @@ extension MCPTools {
     private static func soundEffect(_ name: String, _ args: MCPArgs) throws -> String {
         let controller = engine.soundEffectsController
         let names = SoundEffect.allCases.map(\.rawValue)
-        let writes = args.raw.keys.contains { effectSettings.contains($0) || $0 == "preset" || $0 == "on" }
         if ["off", "none", "all off"].contains(name.lowercased()) {
-            guard !engine.isAnyCastingActive else { throw castingRefusal }
+            guard !engine.soundEffectsUnavailable else { throw castingRefusal }
             controller.allOff()
             return "Sound effects off"
         }
@@ -76,14 +79,13 @@ extension MCPTools {
         let effect = SoundEffect.allCases[index]
         // Every check before any change: a call that fails changes nothing.
         let own = effect.parameters.map(\.id) + (effect == .reverb ? ["room"] : [])
-        if let stray = effectSettings.first(where: { args.raw[$0] != nil && !own.contains($0) }) {
+        if let stray = firstStray(args, allowed: own + ["on"]) {
             throw MCPToolError("\(effect.title) has no \(stray). Its settings: \(own.joined(separator: ", ")).")
         }
-        if writes, engine.isAnyCastingActive { throw castingRefusal }
-        let presets = controller.presets(for: effect)
+        let presets = controller.presetStore.presets(for: effect)
         var preset: SoundEffectPreset?
         if let presetName = args.string("preset") {
-            guard let index = row(presetName, count: presets.count) ?? MCPMatch.best(presetName, in: presets.map(\.name)) else {
+            guard let index = presetIndex(presetName, in: presets.map(\.name)) else {
                 throw MCPToolError("No \(effect.rawValue) preset \"\(presetName)\". Presets: \(presets.map(\.name).joined(separator: ", ")).")
             }
             preset = presets[index]
@@ -102,15 +104,18 @@ extension MCPTools {
         }
         let on = try args.bool("on")
 
-        if let preset { controller.applyPreset(preset, to: effect) }
-        if !values.isEmpty || room != nil {
+        let writes = preset != nil || !values.isEmpty || room != nil || on != nil
+        if writes {
+            guard !engine.soundEffectsUnavailable else { throw castingRefusal }
+            // One change, so the windows and the save see the whole call or none of it.
             controller.update { settings in
+                if let preset { settings.take(effect, from: preset.settings) }
                 for (parameter, value) in values { parameter.set(value, in: &settings) }
                 if let room { settings.reverbRoom = room }
+                if on ?? true { settings.on.insert(effect) } else { settings.on.remove(effect) }
             }
         }
-        if writes { controller.setOn(effect, on ?? true) }
-        let list = writes ? "" : "\nPresets: " + presets.enumerated().map { "#\($0.offset + 1) \($0.element.name)" }.joined(separator: ", ")
+        let list = writes ? "" : "\n" + presetListing(presets.map(\.name))
         return summary(effect, controller) + list
     }
 
@@ -127,9 +132,16 @@ extension MCPTools {
 
     private static let castingRefusal = MCPToolError("Sound effects are not available while casting: they process local audio only.")
 
-    /// A `#N` or bare N row inside 1...count; "-9223372036854775808" must not reach `- 1`.
-    private static func row(_ text: String, count: Int) -> Int? {
-        Int(text.trimmingCharacters(in: CharacterSet(charactersIn: "#"))).flatMap { (1...count).contains($0) ? $0 - 1 : nil }
+    /// "Presets: #1 Default, #2 Slapback, …", the numbers `presetIndex` reads back.
+    private static func presetListing(_ names: [String]) -> String {
+        "Presets: " + names.enumerated().map { "#\($0.offset + 1) \($0.element)" }.joined(separator: ", ")
+    }
+
+    /// A preset by its `#N` or bare N row, or by its name (fuzzy). A number is a row only inside
+    /// 1...count; "-9223372036854775808" must not reach `- 1`.
+    private static func presetIndex(_ text: String, in names: [String]) -> Int? {
+        Int(text.trimmingCharacters(in: CharacterSet(charactersIn: "#"))).flatMap { (1...names.count).contains($0) ? $0 - 1 : nil }
+            ?? MCPMatch.best(text, in: names)
     }
 
     /// A setting's range for its parameter description, from the effects' table: "Echo 10-1000 ms".

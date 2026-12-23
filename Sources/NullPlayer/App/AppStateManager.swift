@@ -751,9 +751,7 @@ class AppStateManager {
         state.isEqualizerStudioVisible = wm.isEqualizerStudioVisible
         state.isVizCubeVisible = VizCubeWindowController.isWantedOpen
         state.equalizerStudioWindowFrame = wm.equalizerStudioWindowFrame.map { NSStringFromRect($0) }
-        state.soundEffectWindowFrames = Dictionary(uniqueKeysWithValues: SoundEffectWindowController.openFrames.map {
-            ($0.key.rawValue, NSStringFromRect($0.value))
-        })
+        state.soundEffectWindowFrames = SoundEffectWindowController.savedFrames
 
         saveQueue.async { [self, state] in
             var state = state
@@ -986,7 +984,6 @@ class AppStateManager {
         let visualizationEngineType = UserDefaults.standard.string(forKey: "visualizationEngineType")
             .flatMap(VisualizationType.init(rawValue:)) ?? .projectM
         let projectMFullscreen = state.isProjectMFullscreen
-        let soundEffectWindowFrames = state.soundEffectWindowFrames ?? [:]
         let savedBrowseMode = state.browserBrowseMode
         let savedScaleLevel = modeMatches ? state.uiScaleLevel : .p100
         let savedFreeScale = modeMatches ? state.uiFreeScale : nil
@@ -1041,10 +1038,7 @@ class AppStateManager {
             if state.isEqualizerStudioVisible {
                 wm.showEqualizerStudio(at: restoredFrames["equalizerStudio"])
             }
-            for (name, frame) in soundEffectWindowFrames.sorted(by: { $0.key < $1.key }) {
-                guard let effect = SoundEffect(rawValue: name) else { continue }
-                SoundEffectWindowController.show(effect, at: NSRectFromString(frame))
-            }
+            SoundEffectWindowController.restore(state.soundEffectWindowFrames ?? [:])
             if state.isProjectMVisible {
                 wm.showProjectM(at: projectMFrame)
                 wm.switchVisualizationEngine(to: visualizationEngineType)

@@ -117,6 +117,11 @@ final class MCPServerTests: XCTestCase {
             (text, isError) = await MCPProtocol.call("effects", arguments: ["mix": 40])
             XCTAssertTrue(isError)
             XCTAssertTrue(text.contains("pass effect"), text)
+            // An EQ setting beside an effect is refused too, not silently dropped.
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "reverb", "preamp": 3])
+            XCTAssertTrue(isError)
+            XCTAssertTrue(text.contains("Reverb has no preamp"), text)
+            XCTAssertEqual(controller.settings, before)
         }
     }
 

@@ -78,8 +78,8 @@ are not heard until it is closed. The reset path for a profile is the Studio's D
 its assignments too.
 
 The sound effect windows (#1167) are in `AppState` as `soundEffectWindowFrames` (effect raw value →
-frame, `decodeIfPresent`), written from `SoundEffectWindowController.openFrames` — the windows not
-closed by their close button, so a hidden app's still count. They are plain macOS windows, not the
+frame, `decodeIfPresent`), written from `SoundEffectWindowController.savedFrames` (the windows not
+closed by their close button, so a hidden app's still count) and reopened by `SoundEffectWindowController.restore(_:)`. They are plain macOS windows, not the
 skin's, so unlike every skinned window they reopen at their saved origin whatever the UI mode,
 unless the frame is on no screen, when they open at their default place. Compact Mode, the Mini
 Player and skin switches leave them alone. Their settings and presets are UserDefaults

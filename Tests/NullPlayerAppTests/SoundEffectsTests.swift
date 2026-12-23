@@ -172,19 +172,19 @@ final class SoundEffectsTests: XCTestCase {
 
         let controller = SoundEffectsController(defaults: defaults)
         controller.update { $0.reverbRoom = .cathedral; $0.mix[.reverb] = 0.9 }
-        XCTAssertTrue(controller.savePreset(named: " Big Church ", for: .reverb))
-        XCTAssertFalse(controller.savePreset(named: "default", for: .reverb), "a built-in name is not overwritten")
-        XCTAssertFalse(controller.savePreset(named: "  ", for: .reverb))
+        XCTAssertTrue(controller.presetStore.savePreset(named: " Big Church ", for: .reverb, values: controller.settings))
+        XCTAssertFalse(controller.presetStore.savePreset(named: "default", for: .reverb, values: controller.settings), "a built-in name is not overwritten")
+        XCTAssertFalse(controller.presetStore.savePreset(named: "  ", for: .reverb, values: controller.settings))
 
         let restored = SoundEffectsController(defaults: defaults)
-        XCTAssertEqual(restored.presets(for: .reverb).last?.name, "Big Church")
+        XCTAssertEqual(restored.presetStore.presets(for: .reverb).last?.name, "Big Church")
         XCTAssertEqual(restored.currentPreset(of: .reverb)?.name, "Big Church")
-        XCTAssertTrue(restored.presets(for: .echo).allSatisfy { !restored.isUserPreset($0.name, of: .echo) })
+        XCTAssertTrue(restored.presetStore.presets(for: .echo).allSatisfy { !restored.presetStore.isUserPreset($0.name, of: .echo) })
 
-        restored.deletePreset(named: "Default", for: .reverb)
-        XCTAssertEqual(restored.presets(for: .reverb).first?.name, "Default", "a built-in preset is not deleted")
-        restored.deletePreset(named: "Big Church", for: .reverb)
-        XCTAssertFalse(SoundEffectsController(defaults: defaults).isUserPreset("Big Church", of: .reverb))
+        restored.presetStore.deletePreset(named: "Default", for: .reverb)
+        XCTAssertEqual(restored.presetStore.presets(for: .reverb).first?.name, "Default", "a built-in preset is not deleted")
+        restored.presetStore.deletePreset(named: "Big Church", for: .reverb)
+        XCTAssertFalse(SoundEffectsController(defaults: defaults).presetStore.isUserPreset("Big Church", of: .reverb))
     }
 
     /// The effect windows open at quit come back at launch; a state from before them has none.

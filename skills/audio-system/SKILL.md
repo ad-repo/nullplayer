@@ -559,9 +559,12 @@ Delay. Ranges stay inside the kernel's 40 ms line and 0.9 feedback. A click writ
 announced 0.5 s after the last value, or by `savePending` at quit). Mix through the table writes
 `mix[effect]` (`settings[mixOf:]`) and never switches the effect on; `setMix` (a skin's knob) still
 does. Presets (`Audio/SoundEffectPresets.swift`) carry only their effect's fields
-(`SoundEffectSettings.take`), never `on`: built-in ones per effect, Default first, and the user's in
-UserDefaults `soundEffectPresets`; a built-in name cannot be saved over. Saving or deleting a preset
-posts `.soundEffectsDidChange`, which every open effect window re-reads.
+(`SoundEffectSettings.take`), never `on`: built-in ones per effect, Default first. The user's are
+`SoundEffectPresetStore` (`controller.presetStore`), which owns their naming, dedupe and UserDefaults
+`soundEffectPresets`; the graph never reads it, and a built-in name cannot be saved over. Saving or
+deleting a preset posts `.soundEffectsDidChange`, which every open effect window re-reads. An open
+window observes the model only while it is open. Sound effects are unavailable while casting
+(`AudioEngine.soundEffectsUnavailable`), the one rule the Effects menu, the windows and `effects` share.
 
 ## Spectrum Analyzer
 

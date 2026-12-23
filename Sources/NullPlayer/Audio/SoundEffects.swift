@@ -93,11 +93,10 @@ struct SoundEffectSettings: Codable, Equatable {
 /// off until the user turns one on, and only its own setting turns it off again.
 final class SoundEffectsController {
     private static let key = "soundEffects"
-    private static let presetsKey = "soundEffectPresets"
 
     private(set) var settings = SoundEffectSettings()
-    /// The presets the user saved, per effect, in the order saved.
-    private(set) var userPresets: [SoundEffect: [SoundEffectPreset]] = [:]
+    /// The built-in and the user's saved presets; the audio graph never reads them.
+    let presetStore: SoundEffectPresetStore
     private let defaults: UserDefaults?
     /// A knob's drag is saved and announced once it settles, not on every tick.
     private var pendingAnnounce: DispatchWorkItem?
@@ -132,18 +131,12 @@ final class SoundEffectsController {
 
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
+        presetStore = SoundEffectPresetStore(defaults: defaults)
         if let data = defaults?.data(forKey: Self.key) {
             do {
                 settings = try JSONDecoder().decode(SoundEffectSettings.self, from: data)
             } catch {
                 NSLog("SoundEffects: saved settings not read, using defaults: %@", String(describing: error))
-            }
-        }
-        if let data = defaults?.data(forKey: Self.presetsKey) {
-            do {
-                userPresets = try JSONDecoder().decode([SoundEffect: [SoundEffectPreset]].self, from: data)
-            } catch {
-                NSLog("SoundEffects: saved presets not read: %@", String(describing: error))
             }
         }
     }
@@ -228,18 +221,9 @@ final class SoundEffectsController {
 
     // MARK: - Presets
 
-    /// The built-in presets, then the user's own.
-    func presets(for effect: SoundEffect) -> [SoundEffectPreset] {
-        effect.factoryPresets + userPresets[effect, default: []]
-    }
-
     /// The preset `effect` is set to now, a built-in one first; nil when its values are the user's own.
     func currentPreset(of effect: SoundEffect) -> SoundEffectPreset? {
-        presets(for: effect).first { settings.matches(effect, $0.settings) }
-    }
-
-    func isUserPreset(_ name: String, of effect: SoundEffect) -> Bool {
-        userPresets[effect, default: []].contains { $0.name == name }
+        presetStore.presets(for: effect).first { settings.matches(effect, $0.settings) }
     }
 
     /// Reshapes `effect` to the preset; it stays on or off as it was.
@@ -247,38 +231,15 @@ final class SoundEffectsController {
         update { $0.take(effect, from: preset.settings) }
     }
 
-    /// Saves `effect`'s values now as the user's preset `name`, replacing one of the same name. False
-    /// for an empty name or a built-in one's, which the user cannot overwrite.
-    @discardableResult
-    func savePreset(named name: String, for effect: SoundEffect) -> Bool {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, !effect.factoryPresets.contains(where: { Self.sameName($0.name, name) }) else { return false }
-        var snapshot = SoundEffectSettings()
-        snapshot.take(effect, from: settings)
-        userPresets[effect, default: []].removeAll { Self.sameName($0.name, name) }
-        userPresets[effect, default: []].append(SoundEffectPreset(name: name, settings: snapshot))
-        savePresets()
-        return true
-    }
-
-    func deletePreset(named name: String, for effect: SoundEffect) {
-        guard isUserPreset(name, of: effect) else { return }
-        userPresets[effect]?.removeAll { $0.name == name }
-        if userPresets[effect]?.isEmpty == true { userPresets[effect] = nil }
-        savePresets()
-    }
-
-    private static func sameName(_ a: String, _ b: String) -> Bool { a.caseInsensitiveCompare(b) == .orderedSame }
-
-    /// Saves the user's presets and tells the windows that list them.
-    private func savePresets() {
-        if let data = try? JSONEncoder().encode(userPresets) { defaults?.set(data, forKey: Self.presetsKey) }
-        NotificationCenter.default.post(name: .soundEffectsDidChange, object: self)
-    }
-
     private func shape(_ effect: SoundEffect, _ sweep: SoundEffectSettings.Sweep, base: Double,
                        spread: Float) -> ModulatedDelayKernel.Shape {
         ModulatedDelayKernel.Shape(mix: Float(settings.level(of: effect)), base: Float(base), depth: Float(sweep.depth),
                                    rate: Float(sweep.rate), feedback: Float(sweep.feedback), spread: spread)
     }
+}
+
+extension AudioEngine {
+    /// Sound effects process local audio only, so they are unavailable while anything casts: the one
+    /// rule the Effects menu, an effect's window and the `effects` tool share.
+    var soundEffectsUnavailable: Bool { isAnyCastingActive }
 }

@@ -53,7 +53,7 @@ extension ContextMenuBuilder {
     /// Greyed out with its reason while casting: the one rule for the Effects menu's local-audio rows.
     /// Every row beneath a greyed submenu greys too, since MCP's menu walk reads each leaf on its own.
     private static func greyedWhileCasting(_ item: NSMenuItem) -> NSMenuItem {
-        guard WindowManager.shared.audioEngine.isAnyCastingActive else { return item }
+        guard WindowManager.shared.audioEngine.soundEffectsUnavailable else { return item }
         func grey(_ item: NSMenuItem) {
             item.isEnabled = false
             item.toolTip = "Not available while casting"
