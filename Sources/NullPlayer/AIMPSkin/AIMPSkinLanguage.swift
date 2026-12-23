@@ -25,8 +25,8 @@ enum AIMPSkinLanguage {
             return ["HK", "MO"].contains(region) ? ["hongkongese", "traditional_chinese"] : ["traditional_chinese", "hongkongese"]
         case "es":
             let byRegion = ["AR": "espanol-ar", "CO": "espanol-col", "ES": "espanol-es"]
-            let first = region.flatMap { byRegion[$0] }
-            return [first ?? "espanol-es"] + ["espanol-es", "espanol-ar", "espanol-col"].filter { $0 != first ?? "espanol-es" }
+            let first = region.flatMap { byRegion[$0] } ?? "espanol-es"
+            return [first] + ["espanol-es", "espanol-ar", "espanol-col"].filter { $0 != first }
         case "pt": return region == "BR" ? ["brazilian", "portuguese"] : ["portuguese", "brazilian"]
         case "sr": return script == "Latn" ? ["serbian_latin", "serbian"] : ["serbian_cyrillic", "serbian"]
         case "et": return ["eesti", "estonian"]

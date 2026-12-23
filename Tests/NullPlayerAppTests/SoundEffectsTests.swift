@@ -107,14 +107,157 @@ final class SoundEffectsTests: XCTestCase {
         XCTAssertEqual(SoundEffectsController(defaults: defaults).settings.level(of: .echo), 0.6, accuracy: 0.0001)
     }
 
-    /// A model finds a row by its path, so the Effects menu's rows must not share one: Flanger's Depth
-    /// and Feedback each have a Low, and their titles say which.
+    /// A model finds a row by its path, so the Effects menu's rows must not share one. An effect's
+    /// row opens a window for a person, which the menu walk leaves out: a model shapes the effects
+    /// with the `effects` tool.
     @MainActor func testEffectsMenuPathsAreDistinct() {
         let paths = MCPMenu.entries(ContextMenuBuilder.buildEffectsMenu(), includeDisabled: true).map(\.path)
         XCTAssertEqual(Set(paths).count, paths.count)
-        XCTAssertTrue(paths.contains { $0.hasSuffix("Depth Low") })
-        XCTAssertTrue(paths.contains("DSP › Reverb › On"))
+        XCTAssertFalse(paths.contains { $0.hasPrefix("DSP › Reverb") })
         XCTAssertTrue(paths.contains("DSP › Sound Effects Off"))
+    }
+
+    // MARK: - Parameters and presets (#1167)
+
+    /// A seconds/ms or 0–1/% slip in the table puts a default, or a built-in preset, off its slider.
+    func testDefaultsAndBuiltInPresetsLieInsideEveryRange() {
+        for effect in SoundEffect.allCases {
+            XCTAssertEqual(effect.factoryPresets.first?.name, "Default")
+            for preset in effect.factoryPresets {
+                for parameter in effect.parameters {
+                    XCTAssertTrue(parameter.range.contains(parameter.value(in: preset.settings)),
+                                  "\(effect) \(preset.name) \(parameter.id)")
+                }
+            }
+        }
+    }
+
+    func testAParameterClampsToItsRangeAndStoresInItsOwnUnits() throws {
+        let delay = try XCTUnwrap(SoundEffect.echo.parameters.first { $0.id == "delay" })
+        var settings = SoundEffectSettings()
+        delay.set(300, in: &settings)
+        XCTAssertEqual(settings.echoDelay, 0.3, accuracy: 1e-9)
+        delay.set(5000, in: &settings)
+        XCTAssertEqual(settings.echoDelay, 1, accuracy: 1e-9)
+        let speed = try XCTUnwrap(SoundEffect.flanger.parameters.first { $0.id == "speed" })
+        XCTAssertEqual(speed.value(atSliderPosition: speed.sliderPosition(0.4)), 0.4, accuracy: 1e-9)
+    }
+
+    /// The window's Mix reshapes the effect; only its switch turns it on.
+    func testMixFromItsWindowDoesNotSwitchTheEffectOn() throws {
+        let controller = SoundEffectsController()
+        let mix = try XCTUnwrap(SoundEffect.chorus.parameters.first { $0.id == "mix" })
+        controller.adjust { mix.set(80, in: &$0) }
+        XCTAssertFalse(controller.settings.on.contains(.chorus))
+        XCTAssertEqual(controller.settings.mix(of: .chorus), 0.8, accuracy: 1e-9)
+    }
+
+    func testAPresetReshapesTheEffectAndLeavesItsSwitchAlone() throws {
+        let controller = SoundEffectsController()
+        XCTAssertEqual(controller.currentPreset(of: .flanger)?.name, "Default")
+        let jet = try XCTUnwrap(SoundEffect.flanger.factoryPresets.first { $0.name == "Jet" })
+        controller.update { $0.echoDelay = 0.09 }
+        controller.applyPreset(jet, to: .flanger)
+        XCTAssertFalse(controller.settings.on.contains(.flanger))
+        XCTAssertEqual(controller.currentPreset(of: .flanger)?.name, "Jet")
+        XCTAssertEqual(controller.settings.echoDelay, 0.09, accuracy: 1e-9, "another effect's values stay")
+        controller.update { $0.flanger.rate = 2.2 }
+        XCTAssertNil(controller.currentPreset(of: .flanger))
+    }
+
+    func testAUserPresetIsSavedRememberedAndDeleted() throws {
+        let suite = "SoundEffectsTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let controller = SoundEffectsController(defaults: defaults)
+        controller.update { $0.reverbRoom = .cathedral; $0.mix[.reverb] = 0.9 }
+        XCTAssertTrue(controller.presetStore.savePreset(named: " Big Church ", for: .reverb, values: controller.settings))
+        XCTAssertFalse(controller.presetStore.savePreset(named: "default", for: .reverb, values: controller.settings), "a built-in name is not overwritten")
+        XCTAssertFalse(controller.presetStore.savePreset(named: "  ", for: .reverb, values: controller.settings))
+
+        let restored = SoundEffectsController(defaults: defaults)
+        XCTAssertEqual(restored.presetStore.presets(for: .reverb).last?.name, "Big Church")
+        XCTAssertEqual(restored.currentPreset(of: .reverb)?.name, "Big Church")
+        XCTAssertTrue(restored.presetStore.presets(for: .echo).allSatisfy { !restored.presetStore.isUserPreset($0.name, of: .echo) })
+
+        restored.presetStore.deletePreset(named: "Default", for: .reverb)
+        XCTAssertEqual(restored.presetStore.presets(for: .reverb).first?.name, "Default", "a built-in preset is not deleted")
+        restored.presetStore.deletePreset(named: "Big Church", for: .reverb)
+        XCTAssertFalse(SoundEffectsController(defaults: defaults).presetStore.isUserPreset("Big Church", of: .reverb))
+    }
+
+    /// The effect windows open at quit come back at launch; a state from before them has none.
+    func testSoundEffectWindowFramesSurviveEncodeAndDecode() throws {
+        var state = AppStateManager.AppState.fixture()
+        state.soundEffectWindowFrames = ["flanger": NSStringFromRect(NSRect(x: 10, y: 20, width: 300, height: 200))]
+        let decoded = try JSONDecoder().decode(AppStateManager.AppState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(decoded.soundEffectWindowFrames, state.soundEffectWindowFrames)
+        XCTAssertNil(try JSONDecoder().decode(AppStateManager.AppState.self,
+                                              from: JSONEncoder().encode(AppStateManager.AppState.fixture())).soundEffectWindowFrames)
+    }
+
+    /// Tab, leaving the field, Save… and closing the window each enter a typed value, clamped; a field left
+    /// untouched writes nothing, though it shows a rounded value.
+    @MainActor func testAValueTypedInAWindowIsEnteredHoweverTheFieldIsLeft() throws {
+        let effects = WindowManager.shared.audioEngine.soundEffectsController
+        let saved = effects.settings
+        defer { effects.update { $0 = saved } }
+        effects.update { $0.flanger.depth = 0.00312; $0.flanger.rate = 0.4 }
+        SoundEffectWindowController.show(.flanger)
+        let window = try XCTUnwrap(NSApp.windows.first { $0.accessibilityIdentifier() == "SoundEffectWindow.flanger" })
+        defer { window.close() }
+        func find(_ part: String, in view: NSView?) -> NSView? {
+            if view?.accessibilityIdentifier() == "SoundEffectWindow.flanger.\(part)" { return view }
+            return view?.subviews.lazy.compactMap { find(part, in: $0) }.first
+        }
+        let field = try XCTUnwrap(find("depth.field", in: window.contentView) as? NSTextField)
+        let presets = try XCTUnwrap(find("preset", in: window.contentView) as? NSPopUpButton)
+        let save = try XCTUnwrap(find("savePreset", in: window.contentView) as? NSButton)
+        func type(_ text: String?) throws -> NSTextView {
+            window.makeFirstResponder(field)
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            if let text { editor.insertText(text, replacementRange: editor.selectedRange()) }
+            return editor
+        }
+
+        try type(nil).insertTab(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.00312, accuracy: 1e-9, "an untouched field writes nothing")
+        try type("4.5").insertTab(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.0045, accuracy: 1e-9)
+        try type("99").insertTab(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.01, accuracy: 1e-9)
+        XCTAssertEqual(field.doubleValue, 10, accuracy: 1e-9, "the field shows the clamped value")
+        try type("6").insertNewline(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.006, accuracy: 1e-9)
+        _ = try type("7")
+        window.makeFirstResponder(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.007, accuracy: 1e-9)
+        _ = try type("5")
+        presets.selectItem(withTitle: "Jet")
+        presets.sendAction(presets.action, to: presets.target)
+        XCTAssertEqual(effects.currentPreset(of: .flanger)?.name, "Jet", "a preset picked mid-edit wins")
+        XCTAssertEqual(field.doubleValue, 9, accuracy: 1e-9)
+        _ = try type("6.5")
+        save.performClick(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.0065, accuracy: 1e-9, "Save… keeps the value being typed")
+        window.endSheet(try XCTUnwrap(window.attachedSheet), returnCode: .alertSecondButtonReturn)
+        _ = try type("8")
+        window.close()
+        XCTAssertEqual(effects.settings.flanger.depth, 0.008, accuracy: 1e-9)
+    }
+
+    func testAWindowsDragIsSavedOnceItSettles() throws {
+        let suite = "SoundEffectsTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let controller = SoundEffectsController(defaults: defaults)
+        controller.adjust { $0.echoDelay = 0.7 }
+        XCTAssertEqual(SoundEffectsController(defaults: defaults).settings.echoDelay, 0.25, accuracy: 1e-9)
+        controller.savePending()
+        XCTAssertEqual(SoundEffectsController(defaults: defaults).settings.echoDelay, 0.7, accuracy: 1e-9)
     }
 
     /// The flanger at its slowest and shallowest, 48 kHz: its read wraps past the line's start within

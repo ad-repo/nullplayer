@@ -76,10 +76,9 @@ final class PeppyMeterConfigTests: XCTestCase {
         XCTAssertEqual(meters.map { $0.name }, ["bar", "blue", "big-bang", "chillout"])
     }
 
-    func testLinearStereoMeter() {
+    func testLinearStereoMeter() throws {
         let bar = PeppyMeterConfig.parse(sample).first { $0.name == "bar" }
-        let t = try? XCTUnwrap(bar)
-        guard let t else { return }
+        let t = try XCTUnwrap(bar)
         XCTAssertEqual(t.type, .linear)
         XCTAssertEqual(t.channels, 2)
         XCTAssertNil(t.fgrFilename)
@@ -90,10 +89,9 @@ final class PeppyMeterConfigTests: XCTestCase {
         XCTAssertEqual(t.stepWidthOverload, 25)
     }
 
-    func testCircularMonoMeterUsesSharedAngles() {
+    func testCircularMonoMeterUsesSharedAngles() throws {
         let blue = PeppyMeterConfig.parse(sample).first { $0.name == "blue" }
-        let t = try? XCTUnwrap(blue)
-        guard let t else { return }
+        let t = try XCTUnwrap(blue)
         XCTAssertEqual(t.type, .circular)
         XCTAssertEqual(t.channels, 1)
         XCTAssertEqual(t.fgrFilename, "blue-fgr.png")
@@ -104,10 +102,9 @@ final class PeppyMeterConfigTests: XCTestCase {
         XCTAssertEqual(t.leftStopAngle, -45)
     }
 
-    func testCircularPerChannelAngles() {
+    func testCircularPerChannelAngles() throws {
         let bb = PeppyMeterConfig.parse(sample).first { $0.name == "big-bang" }
-        let t = try? XCTUnwrap(bb)
-        guard let t else { return }
+        let t = try XCTUnwrap(bb)
         XCTAssertNil(t.fgrFilename)  // empty fgr.filename → nil
         XCTAssertEqual(t.leftStartAngle, 135)
         XCTAssertEqual(t.leftStopAngle, 44)
@@ -115,18 +112,17 @@ final class PeppyMeterConfigTests: XCTestCase {
         XCTAssertEqual(t.rightStopAngle, -45)
     }
 
-    func testSingleIndicatorFlag() {
+    func testSingleIndicatorFlag() throws {
         let chillout = PeppyMeterConfig.parse(sample).first { $0.name == "chillout" }
-        let t = try? XCTUnwrap(chillout)
-        guard let t else { return }
+        let t = try XCTUnwrap(chillout)
         XCTAssertTrue(t.indicatorSingle)
         XCTAssertEqual(t.direction, .leftRight)
     }
 
     // MARK: Linear mask table (ported from MaskFactory)
 
-    func testLinearMaskTable() {
-        let bar = PeppyMeterConfig.parse(sample).first { $0.name == "bar" }!
+    func testLinearMaskTable() throws {
+        let bar = try XCTUnwrap(PeppyMeterConfig.parse(sample).first { $0.name == "bar" })
         let masks = bar.linearMasks
         // 1 (zero) + 11 regular + 3 overload = 15 entries.
         XCTAssertEqual(masks.count, 15)
@@ -172,7 +168,7 @@ final class PeppyMeterConfigTests: XCTestCase {
         XCTAssertLessThan(SkinElements.PeppyMeterWindow.heightMultiplier, 2)
     }
 
-    func testClassicRepairCollapsesLegacyDoubleHeightPeppyMeterFrame() {
+    func testClassicRepairCollapsesLegacyDoubleHeightPeppyMeterFrame() throws {
         let mainFrame = NSRect(x: 100, y: 500, width: 275, height: Skin.mainWindowSize.height)
         let legacyPeppyFrame = NSRect(
             x: mainFrame.minX,
@@ -187,8 +183,7 @@ final class PeppyMeterConfigTests: XCTestCase {
             scale: 1
         )
 
-        let peppyFrame = try? XCTUnwrap(repaired.frames[.peppyMeter])
-        guard let peppyFrame else { return }
+        let peppyFrame = try XCTUnwrap(repaired.frames[.peppyMeter])
         XCTAssertEqual(peppyFrame.height, SkinElements.PeppyMeterWindow.windowSize.height, accuracy: 0.001)
         XCTAssertEqual(peppyFrame.maxY, mainFrame.minY, accuracy: 0.001)
         XCTAssertTrue(repaired.repaired)

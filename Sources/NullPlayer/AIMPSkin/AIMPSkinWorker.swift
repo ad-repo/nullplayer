@@ -20,7 +20,9 @@ final class AIMPSkinWorker: @unchecked Sendable {
     private var suspensions = 0
 
     /// A serial worker: what is handed to `async` runs one at a time, in order, on its own thread.
-    /// The thread runs for the worker's life and holds it: a worker is never let go.
+    /// The thread runs for the worker's life and holds it: a worker is never let go. Its closure retains
+    /// the worker for that life, so a worker is kept by its thread, not by its owner. Its `work` stays short
+    /// (what the schedulers have waiting), so `removeFirst` is not worth a deque.
     init(name: String, qos: QualityOfService) {
         let thread = Thread { self.run() }
         thread.name = name
@@ -63,7 +65,7 @@ final class AIMPSkinWorker: @unchecked Sendable {
     }
 
     /// `body` on a thread of its own with the deep stack, its result handed back to the caller.
-    static func run<T: Sendable>(qos: QualityOfService = .userInitiated, _ body: @escaping @Sendable () throws -> T) async throws -> T {
+    static func runOnDeepStack<T: Sendable>(qos: QualityOfService = .userInitiated, _ body: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             let thread = Thread { continuation.resume(with: Result(catching: body)) }
             thread.qualityOfService = qos

@@ -16,12 +16,13 @@ while [ $# -gt 0 ]; do
     --feature) FEATURES+=("$2"); shift 2;; *) echo "unknown arg $1"; exit 2;;
   esac
 done
+[[ "$SIZE" =~ ^[0-9]+$ ]] || { echo "invalid --size $SIZE (want a whole number of pixels)" >&2; exit 2; }
 [ -z "$DEST" ] && DEST="$IN/nullplayer-skins.gif"
 cd "$IN" || exit 1
 if [ "$ORDER" = "system" ]; then
-  list=$(for p in classic original original-metal modern wmp audion sonique aimp; do ls ${p}_*.png 2>/dev/null | sort; done)
+  list=$(for p in classic original original-metal modern wmp audion sonique aimp; do ls -- ${p}_*.png 2>/dev/null | sort; done)
 else
-  list=$(ls *.png 2>/dev/null | sort -R)
+  list=$(ls -- *.png 2>/dev/null | sort -R)
 fi
 for feat in ${FEATURES[@]+"${FEATURES[@]}"}; do
   ff="${feat%:*}"; times="${feat##*:}"
@@ -54,6 +55,8 @@ base=$(( total / n )); rem=$(( total - base * n ))
 args=(); i=0
 while IFS= read -r f; do
   [ -z "$f" ] && continue
+  # A bare name is read from $IN (the cd above); "./" keeps a name that starts with "-" an argument.
+  case "$f" in /*|./*|../*) ;; *) f="./$f" ;; esac
   d=$base; [ $i -lt $rem ] && d=$((base+1))
   args+=( -delay "$d" "$f" ); i=$((i+1))
 done <<< "$list"

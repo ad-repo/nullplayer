@@ -21,7 +21,6 @@ extension AIMPSkinAIMP3.Shape {
         var spec = Spec(name: name, placement: Self.place(anchors: object.anchors, margins: object.margins, size: object.size))
         if picture(name) != nil { spec.picture = name }
         let thumb = picture(name + "_thumb") != nil
-        func bind(_ source: String, _ pin: String, _ target: String) { spec.links.append(.init(source: source, pin: pin, target: target)) }
         func align() { spec.alignment = [1: "taRightJustify", 2: "taCenter"][object.textAlign ?? 0] }
         // Its picture with nothing playing, the display over it.
         func backed(_ front: Spec) -> [Spec] {
@@ -36,7 +35,7 @@ extension AIMPSkinAIMP3.Shape {
             spec.type = .textDisplay
             if template.contains("%") {
                 spec.template = template
-                bind("prvPlayingFileInfo", "FileInfo", "DisplayValue")
+                spec.bind("prvPlayingFileInfo", "FileInfo", "DisplayValue")
             } else {
                 spec.caption = template
             }
@@ -46,22 +45,22 @@ extension AIMPSkinAIMP3.Shape {
             spec.type = .timeDisplay
             (spec.digits, spec.indent) = (digits, indent)
             switch time {
-            case .duration: bind("prvPlayerState", "TrackDuration", "DisplayValue")
-            case .remaining: bind("prvPlayerState", "TrackPositionRemaining", "DisplayValue")
-            case .position: bind("prvPlayerState", "TrackPosition", "DisplayValue")
-            case .sleepTimer: bind("prvSleepTime", "Time", "DisplayValue")
+            case .duration: spec.bind("prvPlayerState", "TrackDuration", "DisplayValue")
+            case .remaining: spec.bind("prvPlayerState", "TrackPositionRemaining", "DisplayValue")
+            case .position: spec.bind("prvPlayerState", "TrackPosition", "DisplayValue")
+            case .sleepTimer: spec.bind("prvSleepTime", "Time", "DisplayValue")
             }
         case .bitrate:
             spec.type = .digitsDisplay
-            bind("prvPlayingFileInfo", "Bitrate", "DisplayValue")
+            spec.bind("prvPlayingFileInfo", "Bitrate", "DisplayValue")
         case .sampleRate:
             spec.type = .digitsDisplay
-            bind("prvPlayingFileInfo", "SampleRate", "DisplayValue")
+            spec.bind("prvPlayingFileInfo", "SampleRate", "DisplayValue")
         case .status(let showsState):
             // A picture per state: stopped, playing, paused.
             spec.type = .digitsDisplay
             spec.digits = "1"
-            if showsState { bind("prvPlayerState", "State", "DisplayValue") }
+            if showsState { spec.bind("prvPlayerState", "State", "DisplayValue") }
         case .seekBar:
             spec.type = .seekBar
             if thumb { spec.thumb = name + "_thumb" }
@@ -70,7 +69,7 @@ extension AIMPSkinAIMP3.Shape {
             // it while playing).
             spec.type = .animator
             spec.interval = interval
-            bind(AIMPFormRole.mainForm, "Visible", "Accessibility")
+            spec.bind(AIMPFormRole.mainForm, "Visible", "Accessibility")
         case .spectrum(let peaks, let indent, let colour, let hangs, let masked, let peakColour):
             var bars = Spec(name: name, placement: spec.placement)
             bars.type = .spectrum
@@ -105,8 +104,8 @@ extension AIMPSkinAIMP3.Shape {
             // Bound as AIMP's conversion binds it: the playing file's mark, shown while the file can carry one.
             spec.type = .rating
             spec.indent = indent
-            bind("prvPlayingFileInfo", "Mark", "DisplayValue")
-            bind("prvPlayingFileInfo", "MarkAvailable", "Visibility")
+            spec.bind("prvPlayingFileInfo", "Mark", "DisplayValue")
+            spec.bind("prvPlayingFileInfo", "MarkAvailable", "Visibility")
         case .equalizerDisplay(let curve, let preamp):
             // Its picture is the grid; the curve is `EQVISE`, the preamp line `EQVISL`.
             spec.type = .equalizer
@@ -141,45 +140,44 @@ extension AIMPSkinAIMP3.Shape {
     /// AIMP's own object `key` as `spec`'s class and bindings; false for an object NullPlayer has no
     /// counterpart for and that draws nothing.
     private func aimpObject(_ key: String, thumb: Bool, orientation: Int?, into spec: inout AIMPSkinAIMP3.Spec) -> Bool {
-        func bind(_ source: String, _ pin: String, _ target: String) { spec.links.append(.init(source: source, pin: pin, target: target)) }
         if let window = equalizerWindow, key == "eqbtn" || key == "hidebtn" {
             // AIMP 2's equalizer is a window beside the player: its key and the window's own hide key
             // show and hide it. So is an AIMP 3.0 skin's `EqFrame` that no dock site names (AIMP's
             // conversion binds both keys to `EqualizerFrame.Visible`).
-            bind(window, "Visible", "Action")
+            spec.bind(window, "Visible", "Action")
         } else if let site = playlistSite, key == "plsbtn" {
             // An AIMP 3.0 deck's playlist key shows and hides its docked playlist, the deck growing
             // and shrinking with it (Crysis 2 Nanosuite: 415x558, 415x288 hidden, in AIMP 5.40), never
             // a second playlist beside it. Its `Visibility`: the site is an item of the deck, not a
             // window (a key bound to a form named for the playlist opens NullPlayer's).
-            bind(site, "Visibility", "Action")
+            spec.bind(site, "Visibility", "Action")
         } else if let action = Self.actions[key] {
-            bind(action, "Action", "Action")
+            spec.bind(action, "Action", "Action")
         } else if key == "playpausebtn" {
             // Play's four frames, then pause's, shown while playing.
             spec.framesPerState = 4
-            bind("acPlayerPlayPause", "Action", "Action")
-            bind("prvPlayerState", "State", "State")
+            spec.bind("acPlayerPlayPause", "Action", "Action")
+            spec.bind("prvPlayerState", "State", "State")
         } else if let action = Self.switches[key] {
             spec.type = .toggle
             spec.framesPerState = 3
-            bind(action, "Action", "Action")
+            spec.bind(action, "Action", "Action")
         } else if let part = Self.miniPlayer[key] {
             switch part {
             case .toggle(let pin):
                 // The Mini Player's own switch, lit by what it turns.
                 spec.type = .toggle
                 spec.framesPerState = 3
-                bind(AIMPFormRole.miniPlayerForm, pin, "Action")
-                bind(AIMPFormRole.miniPlayerForm, pin, "State")
+                spec.bind(AIMPFormRole.miniPlayerForm, pin, "Action")
+                spec.bind(AIMPFormRole.miniPlayerForm, pin, "State")
             case .restore:
                 // The Mini Player's key back to the deck.
-                bind(AIMPFormRole.miniPlayerForm, "RestoreFromTray", "Action")
+                spec.bind(AIMPFormRole.miniPlayerForm, "RestoreFromTray", "Action")
             case .level(let pin):
                 // A level meter, the visualization menu on a right click.
                 spec.type = .gauge
                 spec.popupMenu = Self.visualizationMenu
-                bind("prvVisual", pin, "DisplayValue")
+                spec.bind("prvVisual", pin, "DisplayValue")
             case .runningLine:
                 // The playing file's line, as the player's `Infobar` shows, with no action of its own.
                 spec.type = .runningLine
@@ -190,13 +188,13 @@ extension AIMPSkinAIMP3.Shape {
             // `Orientation` 0 upright, 1 across, 2 a knob turned through its frames.
             spec.type = orientation == 2 ? .sliderMasked : orientation == 1 ? .slider : .sliderVertical
             if thumb, spec.type != .sliderMasked { spec.thumb = spec.name + "_thumb" }
-            bind(provider, key == "preamp" ? "Preamp" : key.hasPrefix("aimpslider") ? "Band" + key.dropFirst(10) : "Action", "Action")
+            spec.bind(provider, key == "preamp" ? "Preamp" : key.hasPrefix("aimpslider") ? "Band" + key.dropFirst(10) : "Action", "Action")
         } else if let provider = Self.effects[key] {
             // AIMP's sound effects (Experience's FLANGER, REVERB, CHORUS, ECHO): NullPlayer has none,
             // so they rest at off (`AIMPSkinHostState`).
             spec.type = orientation == 0 ? .sliderVertical : .slider
             if thumb { spec.thumb = spec.name + "_thumb" }
-            bind(provider, "Action", "Action")
+            spec.bind(provider, "Action", "Action")
         } else if key == "quicksearch" {
             // The playlist's quick search box. AIMP 5.40 shows "Quick search" in it until it is
             // typed into (Vega AIO; its `QuickSearchBtn` arrow starts typing, `acSearchQuick`).
@@ -205,15 +203,15 @@ extension AIMPSkinAIMP3.Shape {
         } else if key == "dspbox" {
             // The equalizer's preset box: the preset's name in its `Font` (AIMP 5.40 writes "General"
             // in Crysis 2 Nanosuite's, its flat default), the presets on a click.
-            bind("prvEqualizer", "Preset", "DisplayValue")
-            bind("prvEqualizer", "Preset", "Action")
+            spec.bind("prvEqualizer", "Preset", "DisplayValue")
+            spec.bind("prvEqualizer", "Preset", "Action")
         } else if key == "infobar" {
             // A click on the running line opens File Info, as AIMP does.
             spec.type = .runningLine
-            bind("acPlayableFileShowFileInfoAtCursor", "Action", "Action")
+            spec.bind("acPlayableFileShowFileInfoAtCursor", "Action", "Action")
         } else if key == "countlabel" || key == "lengthlabel" {
             spec.type = .textDisplay
-            bind("Playlist", key == "countlabel" ? "Count" : "Duration", "DisplayValue")
+            spec.bind("Playlist", key == "countlabel" ? "Count" : "Duration", "DisplayValue")
             if key == "lengthlabel" { spec.template = "%time(HMS;:;)" }
         } else if spec.picture == nil {
             return false
@@ -379,7 +377,7 @@ extension AIMPSkinAIMP3.Shape {
                     let tint = [(argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF].map(Double.init)
                     rgb = zip(rgb, tint).map { $0 * (1 - a) + $1 * a }
                 }
-                return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 < 0.5
+                return Self.luminance(red: rgb[0], green: rgb[1], blue: rgb[2]) < 0.5
             }
         }
         return Self.isDark(playlist["BK"]) ?? true
@@ -390,11 +388,12 @@ extension AIMPSkinAIMP3.Shape {
     private static func isDark(_ value: String?) -> Bool? {
         guard let number = value.flatMap({ Int64($0) }) else { return nil }
         let argb = AIMPSkinColor.argb(delphi: number)
-        return luminance(red: UInt8((argb >> 16) & 0xFF), green: UInt8((argb >> 8) & 0xFF), blue: UInt8(argb & 0xFF)) < 0.5
+        return luminance(red: Double((argb >> 16) & 0xFF), green: Double((argb >> 8) & 0xFF), blue: Double(argb & 0xFF)) < 0.5
     }
 
-    private static func luminance(red: UInt8, green: UInt8, blue: UInt8) -> Double {
-        (0.299 * Double(red) + 0.587 * Double(green) + 0.114 * Double(blue)) / 255
+    /// A colour's luminance in 0...1, Rec. 601 weights.
+    private static func luminance(red: Double, green: Double, blue: Double) -> Double {
+        (0.299 * red + 0.587 * green + 0.114 * blue) / 255
     }
 
     /// An AIMP font (`name,colour,height,style`) with a colour of 0, AIMP's automatic one, made

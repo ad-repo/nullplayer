@@ -1,7 +1,8 @@
 import AVFoundation
 
 extension Notification.Name {
-    /// A sound effect turned on, off or reshaped, from the Effects menu or a skin's knob.
+    /// A sound effect turned on, off or reshaped, or a preset saved or deleted: from the Effects menu,
+    /// an effect's window, a skin's knob or MCP.
     static let soundEffectsDidChange = Notification.Name("soundEffectsDidChange")
 }
 
@@ -77,6 +78,12 @@ struct SoundEffectSettings: Codable, Equatable {
 
     func mix(of effect: SoundEffect) -> Double { mix[effect] ?? Self.defaultMix }
 
+    /// An effect's mix as a key path (`SoundEffectParameter`): setting it never switches the effect on.
+    subscript(mixOf effect: SoundEffect) -> Double {
+        get { mix(of: effect) }
+        set { mix[effect] = newValue }
+    }
+
     /// What is heard of it: its mix while on, otherwise 0. A skin's knob shows this.
     func level(of effect: SoundEffect) -> Double { on.contains(effect) ? mix(of: effect) : 0 }
 }
@@ -88,6 +95,8 @@ final class SoundEffectsController {
     private static let key = "soundEffects"
 
     private(set) var settings = SoundEffectSettings()
+    /// The built-in and the user's saved presets; the audio graph never reads them.
+    let presetStore: SoundEffectPresetStore
     private let defaults: UserDefaults?
     /// A knob's drag is saved and announced once it settles, not on every tick.
     private var pendingAnnounce: DispatchWorkItem?
@@ -122,6 +131,7 @@ final class SoundEffectsController {
 
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
+        presetStore = SoundEffectPresetStore(defaults: defaults)
         if let data = defaults?.data(forKey: Self.key) {
             do {
                 settings = try JSONDecoder().decode(SoundEffectSettings.self, from: data)
@@ -157,10 +167,7 @@ final class SoundEffectsController {
     func setMix(_ effect: SoundEffect, _ value: Double) {
         guard value.isFinite else { return }
         let mix = min(1, max(0, value))
-        // A drag sets many values: the audio follows each one, the save and announcement wait for the last.
-        if apply({ if mix > 0 { $0.mix[effect] = mix; $0.on.insert(effect) } else { $0.on.remove(effect) } }) {
-            announceSoon()
-        }
+        adjust { if mix > 0 { $0.mix[effect] = mix; $0.on.insert(effect) } else { $0.on.remove(effect) } }
     }
 
     func setOn(_ effect: SoundEffect, _ on: Bool) {
@@ -169,9 +176,15 @@ final class SoundEffectsController {
 
     func allOff() { update { $0.on.removeAll() } }
 
-    /// Any other setting, by the menu: it does not switch the effect on or off.
+    /// Any other setting, by a click: it does not switch the effect on or off.
     func update(_ change: (inout SoundEffectSettings) -> Void) {
         if apply(change) { announce() }
+    }
+
+    /// A slider's or knob's setting. A drag sets many values: the audio follows each one, the save
+    /// and announcement wait for the last.
+    func adjust(_ change: (inout SoundEffectSettings) -> Void) {
+        if apply(change) { announceSoon() }
     }
 
     /// Changes the settings and the audio that plays them. False when nothing changed.
@@ -206,9 +219,27 @@ final class SoundEffectsController {
         NotificationCenter.default.post(name: .soundEffectsDidChange, object: self)
     }
 
+    // MARK: - Presets
+
+    /// The preset `effect` is set to now, a built-in one first; nil when its values are the user's own.
+    func currentPreset(of effect: SoundEffect) -> SoundEffectPreset? {
+        presetStore.presets(for: effect).first { settings.matches(effect, $0.settings) }
+    }
+
+    /// Reshapes `effect` to the preset; it stays on or off as it was.
+    func applyPreset(_ preset: SoundEffectPreset, to effect: SoundEffect) {
+        update { $0.take(effect, from: preset.settings) }
+    }
+
     private func shape(_ effect: SoundEffect, _ sweep: SoundEffectSettings.Sweep, base: Double,
                        spread: Float) -> ModulatedDelayKernel.Shape {
         ModulatedDelayKernel.Shape(mix: Float(settings.level(of: effect)), base: Float(base), depth: Float(sweep.depth),
                                    rate: Float(sweep.rate), feedback: Float(sweep.feedback), spread: spread)
     }
+}
+
+extension AudioEngine {
+    /// Sound effects process local audio only, so they are unavailable while anything casts: the one
+    /// rule the Effects menu, an effect's window and the `effects` tool share.
+    var soundEffectsUnavailable: Bool { isAnyCastingActive }
 }

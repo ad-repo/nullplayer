@@ -52,40 +52,7 @@ extension AIMPSkinIndex {
         for node in providerNodes {
             if let name = node["name"], names.providers[name] == nil { names.providers[name] = AIMPProviderClass(node["class"]) }
         }
-        for node in nodes + unopened.compactMap(\.form).flatMap({ $0.descendants() }) where node.tag == "item" {
-            guard let name = node["name"] else { continue }
-            let layout = AIMPSkinItem.Layout(node, parentIsRow: true)
-            // Its saved visibility is the first item's of the name, the one lookups find: an unopened
-            // form's hidden namesake does not hide the main form's.
-            if names.items.insert(name).inserted, !layout.savedShown { hiddenItems.insert(name) }
-            // The forms shown first: a name an unopened form repeats is theirs.
-            guard layout.isTabbedGroup, groups[name] == nil else { continue }
-            // Only named pages are tabs: an unnamed one counts in neither `tabOf` nor the first shown.
-            let pages = (node.child("items")?.children("item") ?? []).filter { $0["name"] != nil }
-            let tabs = pages.compactMap { $0["name"] }
-            groups[name] = tabs
-            for (i, tab) in tabs.enumerated() where tabOf[tab] == nil { tabOf[tab] = (name, i) }
-            for page in pages {
-                guard let tab = page["name"], tabOf[tab]?.group == name, pageCaptions[tab] == nil, let caption = page.properties["DisplayName"]?["value"] else { continue }
-                pageCaptions[tab] = AIMPSkinLanguage.expanded(caption, strings: strings)
-            }
-            initialPages[name] = pages.firstIndex { AIMPSkinItem.Layout($0, parentIsRow: true).savedShown } ?? 0
-        }
-        // A page shows while it is its group's active one, whatever it was saved as.
-        hiddenItems.subtract(tabOf.keys)
-        var shownWith: [String: Set<String>] = [:]
-        for node in nodes where node.tag == "item" {
-            guard let name = node["name"], let tab = tabOf[name] else { continue }
-            for link in node.properties["Bindings"]?.children("link") ?? []
-            where link["TargetPin"] == "Visibility" && link["SourcePin"] == "Visibility" {
-                if let source = link["Source"], let other = tabOf[source], other.group != tab.group {
-                    shownWith[name, default: []].insert(source)
-                }
-            }
-        }
-        for (page, sources) in shownWith {
-            for source in sources where shownWith[source]?.contains(page) == true { mirrors[page] = source }
-        }
+        readGroups(nodes: nodes, unopened: unopened, strings: strings)
         names.groups = Set(groups.keys)
         // The first group of a name owns its `ActivePage` link, as `groups` reads them: a shown
         // form's before a later namesake, and an unopened form's only when no shown group came first.
@@ -109,21 +76,7 @@ extension AIMPSkinIndex {
             guard let name = variable["name"]?.lowercased() else { continue }
             variables[name] = Variable(value: variable["value"] ?? "", isText: variable["valueType"] == "String")
         }
-        for node in nodes where node.tag == "control" {
-            for link in node.properties["Bindings"]?.children("link") ?? []
-            where link["TargetPin"] == "Action" && link["SourcePin"] == "Position" {
-                if let source = link["Source"], counterModule(source) != nil { selectorCounters.insert(source) }
-            }
-        }
-        var fired = Set<String>(), readers = Set<String>()
-        for node in nodes + schemaNodes where node.tag == "link" {
-            guard let source = node["Source"] else { continue }
-            let fires = node["TargetPin"] == "Action" || node["TargetPin"] == "ActionOnHold"
-            if node["SourcePin"] == "Position", fires, node["Expression"] == nil { fired.insert(source) } else { readers.insert(source) }
-        }
-        // A tabbed group's `ActivePage` reads its counter, an unopened form's group as well.
-        readers.formUnion(pageLinks.values.compactMap(\.source))
-        commandCounters = fired.subtracting(readers)
+        readCounters(nodes: nodes, schemaNodes: schemaNodes)
         let menuNodes = providerNodes.filter { $0["class"] == "CustomContextMenu" && $0["name"] != nil }
         menuNames = Set(menuNodes.compactMap { $0["name"] })
         for entry in schema?.child("forms")?.children("form") ?? [] {
@@ -174,6 +127,65 @@ extension AIMPSkinIndex {
         }
         // A name a shown form holds is the shown one, as lookups find it.
         elsewhere.subtract(nodes.compactMap { $0["name"] })
+    }
+
+    /// The tabbed groups the shown forms and the unopened ones declare, their pages, and the pages each
+    /// shows as another group's mirror (`groups`, `tabOf`, `pageCaptions`, `initialPages`, `mirrors`).
+    private mutating func readGroups(nodes: [AIMPNode], unopened: [(name: String, form: AIMPNode?)], strings: [String: String]) {
+        for node in nodes + unopened.compactMap(\.form).flatMap({ $0.descendants() }) where node.tag == "item" {
+            guard let name = node["name"] else { continue }
+            let layout = AIMPSkinItem.Layout(node, parentIsRow: true)
+            // Its saved visibility is the first item's of the name, the one lookups find: an unopened
+            // form's hidden namesake does not hide the main form's.
+            if names.items.insert(name).inserted, !layout.savedShown { hiddenItems.insert(name) }
+            // The forms shown first: a name an unopened form repeats is theirs.
+            guard layout.isTabbedGroup, groups[name] == nil else { continue }
+            // Only named pages are tabs: an unnamed one counts in neither `tabOf` nor the first shown.
+            let pages = (node.child("items")?.children("item") ?? []).filter { $0["name"] != nil }
+            let tabs = pages.compactMap { $0["name"] }
+            groups[name] = tabs
+            for (i, tab) in tabs.enumerated() where tabOf[tab] == nil { tabOf[tab] = (name, i) }
+            for page in pages {
+                guard let tab = page["name"], tabOf[tab]?.group == name, pageCaptions[tab] == nil, let caption = page.properties["DisplayName"]?["value"] else { continue }
+                pageCaptions[tab] = AIMPSkinLanguage.expanded(caption, strings: strings)
+            }
+            initialPages[name] = pages.firstIndex { AIMPSkinItem.Layout($0, parentIsRow: true).savedShown } ?? 0
+        }
+        // A page shows while it is its group's active one, whatever it was saved as.
+        hiddenItems.subtract(tabOf.keys)
+        var shownWith: [String: Set<String>] = [:]
+        for node in nodes where node.tag == "item" {
+            guard let name = node["name"], let tab = tabOf[name] else { continue }
+            for link in node.properties["Bindings"]?.children("link") ?? []
+            where link["TargetPin"] == "Visibility" && link["SourcePin"] == "Visibility" {
+                if let source = link["Source"], let other = tabOf[source], other.group != tab.group {
+                    shownWith[name, default: []].insert(source)
+                }
+            }
+        }
+        for (page, sources) in shownWith {
+            for source in sources where shownWith[source]?.contains(page) == true { mirrors[page] = source }
+        }
+    }
+
+    /// The counters the forms' links drive (`selectorCounters`), and the commands that fire without a
+    /// reader (`commandCounters`): the links are read over the tables `readGroups` and the page links filled.
+    private mutating func readCounters(nodes: [AIMPNode], schemaNodes: [AIMPNode]) {
+        for node in nodes where node.tag == "control" {
+            for link in node.properties["Bindings"]?.children("link") ?? []
+            where link["TargetPin"] == "Action" && link["SourcePin"] == "Position" {
+                if let source = link["Source"], counterModule(source) != nil { selectorCounters.insert(source) }
+            }
+        }
+        var fired = Set<String>(), readers = Set<String>()
+        for node in nodes + schemaNodes where node.tag == "link" {
+            guard let source = node["Source"] else { continue }
+            let fires = node["TargetPin"] == "Action" || node["TargetPin"] == "ActionOnHold"
+            if node["SourcePin"] == "Position", fires, node["Expression"] == nil { fired.insert(source) } else { readers.insert(source) }
+        }
+        // A tabbed group's `ActivePage` reads its counter, an unopened form's group as well.
+        readers.formUnion(pageLinks.values.compactMap(\.source))
+        commandCounters = fired.subtracting(readers)
     }
 
     /// A tabbed group's `ActivePage` link.
@@ -278,7 +290,7 @@ extension AIMPSkinIndex {
 }
 
 extension AIMPSkinIndex.Provider {
-init(_ node: AIMPNode, names: AIMPSkinIndex.Names) {
+    init(_ node: AIMPNode, names: AIMPSkinIndex.Names) {
         let props = node.properties
         kind = AIMPProviderClass(node["class"])
         bindings = AIMPSkinBindings(node, names: names)
