@@ -26,7 +26,7 @@ class SkinRenderer {
     /// `PixelArtSmoothing.isActive`, and so does `current`; off for a renderer that does not ask.
     var smoothPixelArt: Bool
 
-    /// The skin's sprite sheets, and the white and list text sheets once drawn (`textSheet`): the only
+    /// The skin's sprite sheets, and the white and unboxed text sheets once drawn (`textSheet`): the only
     /// images `smoothPixelArt` magnifies, since an image built during a draw would be magnified anew
     /// every frame.
     private lazy var spriteSheets = Set(skin.spriteSheets.map(ObjectIdentifier.init))
@@ -472,8 +472,8 @@ class SkinRenderer {
         return NSColor(hex: "#00FF00") ?? .green
     }
     
-    /// The sheet text is cut from: the skin's own or its white one, or on the list background the same
-    /// without the font's own background, where that would show as a box.
+    /// The sheet text is cut from: the skin's own or its white one, or on a ground of another colour
+    /// the same without the font's own background, where that would show as a box.
     private func textSheet(white: Bool, on ground: SkinElements.TextFont.Ground) -> NSImage? {
         guard let sheets = UnboxedTextSheets.sheets(for: skin, on: ground) else {
             return white ? whiteTextImage : skin.text
@@ -484,7 +484,7 @@ class SkinRenderer {
     }
 
     /// Draw text using the skin's text.bmp font at any position, in its own colour or in white, on the
-    /// marquee's display or on the skin's list background.
+    /// marquee's display or on another ground.
     /// Returns the width of the drawn text
     @discardableResult
     func drawSkinText(_ text: String, at position: NSPoint, white: Bool = false,
@@ -2007,7 +2007,8 @@ class SkinRenderer {
         let padding: CGFloat = 10
         let capWidth: CGFloat = 4  // Width of rounded end caps
         let gapWidth = totalWidth + padding * 2 + capWidth * 2
-        let gapHeight: CGFloat = 14
+        // At the largest UI sizes the letters are taller than the plate they are coloured for.
+        let gapHeight = max(14, charHeight)
         
         // Center the gap in the title bar
         let gapX = (bounds.width - gapWidth) / 2

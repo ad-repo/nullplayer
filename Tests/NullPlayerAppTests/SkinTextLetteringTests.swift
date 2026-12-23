@@ -35,10 +35,10 @@ final class SkinTextLetteringTests: XCTestCase {
         SkinElements.TextFont.lettering(of: sheet, on: color(background), colors: colors(on: background, text: text))?.plain
     }
 
-    private func skin(_ sheet: CGImage, _ colors: PlaylistColors) -> Skin {
+    private func skin(_ sheet: CGImage, _ colors: PlaylistColors, pledit: NSImage? = nil) -> Skin {
         Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
              shufrep: nil, text: NSImage(cgImage: sheet, size: .zero), titlebar: nil,
-             volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil, gen: nil, libraryWindow: nil,
+             volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: pledit, gen: nil, libraryWindow: nil,
              nullPlayerLogo: nil, playlistColors: colors, visColors: [], regions: nil, cursors: [:])
     }
 
@@ -91,6 +91,15 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertEqual(try pixel(drawn, 1, 1), light + [255])
     }
 
+    /// Some skins' sheets stop before the last row of cells.
+    func testAShortSheetIsConverted() throws {
+        for height in [6, 9, 12] {
+            let image = lettering(sheet(background: gray, letter: light, height: height), on: olive)
+            XCTAssertEqual(try pixel(image, 0, 0), [0, 0, 0, 0], "height \(height)")
+            XCTAssertEqual(try pixel(image, 1, 1), light + [255], "height \(height)")
+        }
+    }
+
     /// A patterned space cell can't be told from the lettering, so nothing is removed.
     func testAPatternedFontBackgroundIsLeftAsAuthored() {
         XCTAssertNil(lettering(sheet(background: gray, letter: light, extra: [(147, 3, [60, 60, 60])]), on: olive))
@@ -135,14 +144,20 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertNil(UnboxedTextSheets.sheets(for: plain, on: .list), "and not made again")
     }
 
-    /// Santamp: white, salmon and green letters on red, over a white list. White has to be recoloured there, and
-    /// every letter colour takes the new one solid.
+    /// Santamp's font: white letters, salmon ones, and green ones with white on top, on red.
+    private var santamp: CGImage {
+        let salmon: RGB = [249, 110, 91], green: RGB = [51, 215, 1]
+        let letters = (1...4).flatMap { y in [(x: 6, y: y, rgb: salmon), (x: 11, y: y, rgb: green)] }
+        return sheet(background: [178, 16, 4], letter: [255, 255, 255],
+                     extra: letters + [(11, 0, [255, 255, 255]), (1, 2, [216, 135, 129])])
+    }
+
+    /// Over a white list white has to be recoloured, and every letter colour takes the new one solid.
     func testEveryLetterColourIsSolidWhereTheLettersAreRecoloured() throws {
-        let salmon: RGB = [249, 110, 91], green: RGB = [51, 215, 1], white: RGB = [255, 255, 255]
-        let font = sheet(background: [178, 16, 4], letter: white, extra: [(2, 1, salmon), (3, 1, green), (1, 2, [216, 135, 129])])
+        let white: RGB = [255, 255, 255]
         let playlist = colors(on: white, text: [255, 0, 0], current: [0, 119, 0])
-        let made = SkinElements.TextFont.lettering(of: font, on: color(white), colors: playlist)
-        for x in 1...3 {
+        let made = SkinElements.TextFont.lettering(of: santamp, on: color(white), colors: playlist)
+        for x in [1, 6, 11] {
             XCTAssertEqual(try pixel(made?.plain, x, 1), [255, 0, 0, 255], "x \(x)")
             XCTAssertEqual(try pixel(made?.white, x, 1), [0, 119, 0, 255], "x \(x)")
         }
@@ -151,10 +166,26 @@ final class SkinTextLetteringTests: XCTestCase {
 
     /// Where white can stay, so do the others, in their own colours and solid.
     func testEveryLetterColourIsKeptWhereItCanBeRead() throws {
-        let salmon: RGB = [249, 110, 91]
-        let image = lettering(sheet(background: [178, 16, 4], letter: [255, 255, 255], extra: [(2, 1, salmon)]), on: [0, 0, 0])
+        let image = lettering(santamp, on: [0, 0, 0])
         XCTAssertEqual(try pixel(image, 1, 1), [255, 255, 255, 255])
-        XCTAssertEqual(try pixel(image, 2, 1), salmon + [255])
+        XCTAssertEqual(try pixel(image, 6, 1), [249, 110, 91, 255])
+        XCTAssertEqual(try pixel(image, 11, 1), [51, 215, 1, 255])
+    }
+
+    /// Modern Stereo Amplifier: the soft corners of navy letters are a blue no mix gives, but never a letter's main
+    /// colour. Solid, they turned "LIBRARY" into "LIBAAAY".
+    func testASoftCornerInAnotherHueStaysSoft() throws {
+        let navy: RGB = [0, 0, 128], corner: RGB = [0, 96, 192]
+        let strokes = (0..<5).map { (x: $0, y: 3, rgb: navy) }
+        let corners = [(x: 0, y: 0, rgb: corner), (x: 4, y: 0, rgb: corner), (x: 0, y: 5, rgb: corner), (x: 4, y: 5, rgb: corner)]
+        let image = lettering(sheet(background: [96, 128, 192], letter: navy, extra: strokes + corners), on: [250, 250, 250])
+        XCTAssertEqual(try pixel(image, 1, 3), navy + [255])
+        XCTAssertLessThan(try pixel(image, 0, 0)[3], 140)
+    }
+
+    /// Letters nobody can see on their own background are left as they are, not removed with it.
+    func testAFontThatCannotBeSeenIsLeftAsAuthored() {
+        XCTAssertNil(lettering(sheet(background: gray, letter: [50, 50, 50]), on: olive))
     }
 
     /// Pip Boy 2000 shades its light green letters in a dark green, Sony Esprit puts a navy glow round its own.
@@ -189,6 +220,24 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertTrue(UnboxedTextSheets.sheets(for: boxed, on: .titlePlate) === plate)
         XCTAssertNil(UnboxedTextSheets.sheets(for: boxed, on: .marquee))
         XCTAssertEqual(try pixel(try drawnA(boxed, white: false, on: .titlePlate), 0, 0), [0, 0, 0, 0])
+    }
+
+    /// At 300% a visualizer's title is taller than the plate used to be, and its colour is chosen for the plate.
+    func testTheTitlePlateIsAsTallAsItsLetters() throws {
+        let clear = NSImage(cgImage: sheet(background: gray, letter: light, alpha: 0, width: 280, height: 186), size: .zero)
+        let skin = skin(sheet(background: gray, letter: light), colors(on: olive), pledit: clear)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 400, height: 60, bitsPerComponent: 8, bytesPerRow: 1600,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        SkinRenderer(skin: skin, smoothPixelArt: false).drawSpectrumAnalyzerWindowChromeOverlay(
+            in: context, bounds: NSRect(x: 0, y: 0, width: 400, height: 60), isActive: true, pressedButton: nil,
+            controlScale: 3.75, title: "A")
+        XCTAssertEqual(try pixel(context.makeImage(), 185, 1)[3], 255, "the plate is behind the letter's top row")
     }
 
     /// A shaded edge halfway to the background becomes half coverage, not a dark fringe.

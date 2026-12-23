@@ -92,8 +92,8 @@ extension SkinElements.TextFont {
 
         let letter = Array((glyphColor(in: sheet).components ?? [0, 1, 0]).prefix(3))
         let ink = letter.map { Int(($0 * 255).rounded()) }
+        guard differs(ink, own) else { return nil }
         let span = distance(ink, own)
-        guard span > 0 else { return nil }
         /// How far `pixel` is, in its furthest channel, from the nearest mix of the background and `shade`.
         func distance(of pixel: [Int], fromMixesWith shade: [Double]) -> Double {
             let line = (0..<3).map { shade[$0] - Double(own[$0]) }, offset = (0..<3).map { Double(pixel[$0] - own[$0]) }
@@ -102,13 +102,32 @@ extension SkinElements.TextFont {
         }
         let shades = stride(from: 0.0, through: 1, by: 0.125).map { shade in ink.map { Double($0) * shade } }
 
+        func share(_ pixel: [Int]) -> Double { min(1, Double(distance(pixel, own)) / Double(span)) }
+        func isAnotherColour(_ pixel: [Int]) -> Bool {
+            pixel[3] > 0 && differs(pixel, own) && share(pixel) >= minimumShareOfAColour
+                && shades.allSatisfy { distance(of: pixel, fromMixesWith: $0) >= anotherColour }
+        }
+        // A colour of its own makes up most of some letter. One that only ever trims the letters' colour is a
+        // soft corner, however far off: Modern Stereo Amplifier's tell its R from its A.
+        var otherColours: Set<[Int]> = []
+        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        // A short sheet lacks the last cells, or part of them.
+        for cell in Set(cells.keys.map { character($0).intersection(bounds) }) where !cell.isEmpty {
+            let inCell = (Int(cell.minY)..<Int(cell.maxY)).flatMap { y in
+                (Int(cell.minX)..<Int(cell.maxX)).map { rgba(y * width + $0) }
+            }
+            let main = inCell.filter { !differs($0, ink) }.count
+            for (colour, count) in Dictionary(grouping: inCell, by: { $0 }).mapValues(\.count)
+            where count > main && count >= smallestLetter && isAnotherColour(colour) {
+                otherColours.insert(colour)
+            }
+        }
+
         /// How much of the pixel is lettering. A soft edge is a mix of the background and the letters' colour,
-        /// or a darker shade of it; a pixel far from all of those is a letter in another colour, and solid.
+        /// or a darker shade of it; a letter in another colour is solid.
         func coverage(_ pixel: [Int]) -> Double {
             guard pixel[3] > 0, differs(pixel, own) else { return 0 }
-            let share = min(1, Double(distance(pixel, own)) / Double(span))
-            guard share >= minimumShareOfAColour else { return share }
-            return shades.allSatisfy { distance(of: pixel, fromMixesWith: $0) >= anotherColour } ? 1 : share
+            return otherColours.contains(pixel) ? 1 : share(pixel)
         }
         // Device RGB, as the sheet is drawn: `glyphColor`'s own space would shift the contrast.
         let letterColor = NSColor(deviceRed: letter[0], green: letter[1], blue: letter[2], alpha: 1)
@@ -165,6 +184,8 @@ extension SkinElements.TextFont {
     /// Fainter than this it is a glow round the letters, whatever its colour: Sony Esprit's navy is 0.26 of
     /// the way to the letters' colour, Santamp's salmon 0.44.
     private static let minimumShareOfAColour = 1.0 / 3
+    /// The fewest pixels that make a letter; fewer are a dot, or noise.
+    private static let smallestLetter = 4
 
     /// Below `SkinnedSurfaceStyle.minimumContrast`: skins write their own playlist text at 2.6:1.
     private static let minimumContrast: CGFloat = 2.5

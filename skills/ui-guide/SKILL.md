@@ -578,8 +578,8 @@ another colour that shows as a box behind the text. Text drawn there passes the 
 (`SkinRenderer.drawSkinText`, `ClassicLibraryTab`): `.list`, the playlist's `normalBackground`, or
 `.titlePlate`, the dark plate behind the title of the windows a skin has no artwork for. It is then drawn from
 `UnboxedTextSheets`: the same sheet with its background transparent, in the skin's playlist colours if the
-font's own can't be read without the box. A font's second letter colour (Santamp) stays solid; soft edges, darker
-shades and glows stay soft. A sheet whose background already matches, is transparent or is visibly patterned
+font's own can't be read without the box. A second colour that makes up most of some letter (Santamp) stays solid; soft edges,
+darker shades and glows stay soft. A sheet whose background already matches, is transparent or is visibly patterned
 (judged by the space cell) is used as authored, so Refurbished Hitachi Stereo's title keeps its box. The classic
 library, Compact Mode's footer and those titles pass a ground; the marquee, the playlist's counters, the mini
 player and the Equalizer Studio don't. A title drawn from GEN.BMP's font isn't touched either.
