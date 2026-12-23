@@ -98,6 +98,45 @@ final class LibraryUISizeTests: XCTestCase {
         XCTAssertEqual(library.frame.width, library.minSize.width, accuracy: 1)
     }
 
+    /// Undocked, a saved frame can still have the height of the two short windows it once stood beside.
+    func testAnUndockedSavedFrameShorterThanTheMinimumOpensAtTheMinimum() throws {
+        for mode in [PlayerUIMode.classic, .modern, .sonique] {
+            for restored in [true, false] {
+                let shown = try openLibrary(mode)
+                let frame = NSRect(x: shown.frame.minX + 60, y: shown.frame.maxY - 232, width: 500, height: 232)
+                manager.teardownModeDependentWindows()
+                manager.showMainWindow()
+                manager.seedPlexBrowserFrame(frame)
+                manager.showPlexBrowser(at: restored ? frame : nil)
+                let library = try XCTUnwrap(manager.nativeWindow(for: .library))
+                XCTAssertEqual(library.frame.height, library.minSize.height, accuracy: 1, mode.displayName)
+                XCTAssertEqual(library.frame.maxY, frame.maxY, accuracy: 1, mode.displayName)
+            }
+        }
+    }
+
+    /// Beside the player and one more window the stack is shorter than the minimum, and the height is the stack's.
+    func testALibraryDockedToAShortStackOpensAtItsHeight() throws {
+        for mode in [PlayerUIMode.classic, .modern] {
+            _ = try openLibrary(mode)
+            manager.teardownModeDependentWindows()
+            manager.showMainWindow()
+            manager.showEqualizer()
+            let stack = manager.verticalStackBounds()
+            manager.showPlexBrowser()
+            let library = try XCTUnwrap(manager.nativeWindow(for: .library))
+            XCTAssertLessThan(stack.height, library.minSize.height, mode.displayName)
+            XCTAssertEqual(library.frame.height, stack.height, accuracy: 1, "first open, \(mode.displayName)")
+            let docked = library.frame
+            library.orderOut(nil)
+            manager.showPlexBrowser(at: docked)
+            XCTAssertEqual(library.frame, docked, "restored, \(mode.displayName)")
+            manager.togglePlexBrowser()
+            manager.showPlexBrowser()
+            XCTAssertEqual(library.frame, docked, "remembered, \(mode.displayName)")
+        }
+    }
+
     func testTheClassicMinimumBelow100PercentKeepsRoomForTheTabNames() throws {
         let library = try openLibrary(.classic)
         XCTAssertEqual(library.minSize.width, 344, accuracy: 0.5)

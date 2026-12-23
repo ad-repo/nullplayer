@@ -2609,10 +2609,13 @@ class WindowManager {
         // reported on 2026-09-20. None of it needs the window to be visible: the docked helpers
         // take the window as a parameter and exclude it from the cluster they measure.
         if let window = plexBrowserWindowController?.window {
+            // In Classic and Original a docked library has the stack's height, which can be below its minimum.
+            var takesStackHeight = !runningControllerFamily.hostsForeignSkin
             // Priority: explicit restored frame (launch / mode-rebuild) → remembered session
             // frame (reopen after hide/close) → default right-of-stack layout (first-ever open).
             if let frame = restoredFrame, frame != .zero {
                 window.setFrame(frame, display: true)
+                takesStackHeight = takesStackHeight && sideFrameIsRightDockedToCurrentStack(frame)
             } else if let frame = lastPlexBrowserFrame, frame != .zero {
                 if lastPlexBrowserFrameWasDocked,
                    let dockedFrame = rightDockedSideFrame(for: window, width: frame.width) {
@@ -2623,6 +2626,7 @@ class WindowManager {
                     ), display: true)
                 } else {
                     window.setFrame(frame, display: true)
+                    takesStackHeight = false
                 }
             } else {
                 // Scale width for double-size mode
@@ -2631,11 +2635,13 @@ class WindowManager {
                     window.setFrame(newFrame, display: true)
                 }
             }
-            // A frame saved at another UI Size, or the default one, can be too narrow for this one.
+            // A frame saved at another UI Size, or the default one, can be too small for this one.
             MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: window) }
-            if window.frame.width < window.minSize.width {
-                var frame = window.frame
-                frame.size.width = window.minSize.width
+            var frame = window.frame
+            frame.size.width = max(frame.width, window.minSize.width)
+            if !takesStackHeight { frame.size.height = max(frame.height, window.minSize.height) }
+            if frame.size != window.frame.size {
+                frame.origin.y = window.frame.maxY - frame.height
                 window.setFrame(frame, display: true)
             }
         }
