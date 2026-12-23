@@ -35,14 +35,18 @@ fresh_size() {  # fresh_size <menu skin name>
 }
 LOGDIR=$(mktemp -d -t np-switch-test); LOG="$LOGDIR/np.log"
 BASE="$LOGDIR/defaults.plist"   # removed with LOGDIR
-PID=""; ROW=""; FAILS=0; CUR_SKIN=""; CUR_SUB=""
+PID=""; ROW=""; FAILS=0; CUR_SKIN=""; CUR_SUB=""; SAVED=""
 OWN=""   # lines of <skin>|<size>: the size each skin was last left at (bash 3.2 has no maps)
 own_get() { echo "$OWN" | awk -F'|' -v s="$1" '$1==s{v=$2} END{print v}'; }
 
-skills/app-control/scripts/build.sh >/dev/null || { echo "SWITCH-TEST FAIL: winhelper did not build"; exit 1; }
+# Installed before anything can fail, so every exit removes LOGDIR. The defaults go back only once
+# they are saved, so a failed export never restores from a missing or partial backup.
 . skills/app-control/scripts/lib/debug_build.sh
+trap 'stop_pids "$PID"; [ -n "$SAVED" ] && restore_debug_defaults "$BASE"; rm -rf "$LOGDIR"' EXIT
+
+skills/app-control/scripts/build.sh >/dev/null || { echo "SWITCH-TEST FAIL: winhelper did not build"; exit 1; }
 save_debug_defaults "$BASE" || { echo "SWITCH-TEST FAIL: could not save the NullPlayer defaults"; exit 1; }
-trap 'stop_pids "$PID"; restore_debug_defaults "$BASE"; rm -rf "$LOGDIR"' EXIT
+SAVED=1
 die() { echo "ABORT: $*" >&2; echo "SWITCH-TEST FAIL (aborted)"; exit 1; }
 
 # The app is driven through its MCP server; `mcp` refuses unless PID is the server's process.
