@@ -386,7 +386,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     translator's synthetic `SizeMinimal` and the list-growth loop still apart from the one measure.
     PR #1027's review (2026-12-16, verified) found four of these again: `load#3` (B1: controls built
     before `hold()` fills `byName`, so a control's name is never a declared one; a restyle now reads
-    it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`; split out in A178), `layout#12` (the
+    it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`; split out in A178), `layout#3` (the `opening` flag
+    still threaded through `framedSize` after the `measure` split), `layout#12` (the
     natural-size ladder) and `paint#9` (the painter's 20-case dispatcher); text in
     `docs/aimp/pr-1027-review/findings/`.
 12. **Script leftovers from review round 2:** a script's `ExecuteAction` on a link
