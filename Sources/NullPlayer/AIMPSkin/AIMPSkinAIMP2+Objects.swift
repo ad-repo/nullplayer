@@ -159,11 +159,6 @@ extension AIMPSkinAIMP2 {
         }
     }
 
-    /// The skin's objects but the playlist's own parts.
-    func placedObjects() -> [Placed] {
-        (isVersion2 ? version2Objects() : version3Objects()).filter { !Self.playlistParts.contains($0.name.lowercased()) }
-    }
-
     /// Version 3: a section per object, in file order, its panel in `[Parents]`.
     func version3Objects() -> [Placed] {
         ini.sections.compactMap { section -> Placed? in
@@ -194,7 +189,7 @@ extension AIMPSkinAIMP2 {
         return (ini["SKIN_OBJS"]?.lines ?? []).compactMap { name, value in
             let key = name.lowercased()
             let bounds = AIMPNode.numbers(value)
-            guard bounds.count == 4, !key.hasPrefix("qfi"),
+            guard bounds.count == 4, !Self.playlistParts.contains(key), !key.hasPrefix("qfi"),
                   let item = itemName(of: key) else { return nil }
             var settings: [String: String] = [:]
             settings["font"] = ini["SKIN_FONTS", key]
@@ -257,9 +252,10 @@ extension AIMPSkinAIMP2 {
     }
 
     /// The objects as AIMP 3.0 places them, stacked in the order found: `PlaceAnchors` and
-    /// `PlaceMargins` from the bounds and `Align`.
+    /// `PlaceMargins` from the bounds and `Align`. The playlist's own parts are left out only here, once
+    /// `layOut` has cut their pictures by their `SkinFrames`.
     func objects(_ placed: [Placed]) -> [Object] {
-        placed.enumerated().compactMap { z, object in
+        placed.filter { !Self.playlistParts.contains($0.name.lowercased()) }.enumerated().compactMap { z, object in
             guard let kind = AIMPSkinAIMP3.Kind(custom: object.custom, base: object.base, setting: object.setting) else { return nil }
             let b = object.bounds
             let right = Int(panelSize(object).width) - b[2]

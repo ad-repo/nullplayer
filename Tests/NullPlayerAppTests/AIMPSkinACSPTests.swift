@@ -382,6 +382,7 @@ final class AIMPSkinACSPTests: XCTestCase {
         PlsClose=MAIN
         AddBtn=BTM
         PlsMenu=BTM
+        PlaylistScroll=BTM
         [CloseBtn]
         Bounds=0,0,10,10
         [PlsClose]
@@ -390,6 +391,9 @@ final class AIMPSkinACSPTests: XCTestCase {
         Bounds=0,0,10,10
         [PlsMenu]
         Bounds=10,0,20,10
+        [PlaylistScroll]
+        Bounds=20,0,32,10
+        SkinFrames=4
         """)
         let key = Self.solid(width: 40, height: 10)
         let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
@@ -397,7 +401,7 @@ final class AIMPSkinACSPTests: XCTestCase {
             ("PlaylistLayout.xml", Data("<item Align=\"bottom\" Level=\"0\" Control=\"BottomPanel\"/><item Align=\"client\" Level=\"0\" Control=\"Container\"/>".utf8)),
             ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("BottomPanel.bmp", Self.solid(width: 40, height: 20)),
             ("CloseBtn.bmp", key), ("PlsClose.bmp", key), ("AddBtn.bmp", key), ("PlsMenu.bmp", key),
-            ("PlaylistRating.bmp", Self.solid(width: 48, height: 12)),
+            ("PlaylistRating.bmp", Self.solid(width: 48, height: 12)), ("PlaylistScroll.bmp", Self.solid(width: 32, height: 10)),
         ]))
         let controls = Self.controls(skin)
         XCTAssertNotNil(controls["CloseBtn"])
@@ -405,6 +409,7 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertNil(controls["PlsClose"])
         XCTAssertNil(controls["PlsMenu"])
         XCTAssertEqual(skin.images["playlistrating.img"]?.frameSize, CGSize(width: 12, height: 12), "one star of four")
+        XCTAssertEqual(skin.images["playlistscroll.img"]?.frameSize.width, 8, "the list's bar is still cut by its `SkinFrames`")
     }
 
     /// Aorn AIO v1.0's tab row (#1169), which AIMP 5.40's conversion writes as `TabsOffset` 8,0,0,0,

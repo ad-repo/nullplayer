@@ -113,7 +113,7 @@ struct AIMPSkinAIMP2 {
     /// pictures as the forms lay them out.
     func read(dialect: AIMPSkinDialect) throws -> (index: AIMPSkinIndex, companions: [AIMPSkin.Companion], images: [String: AIMPSkinImage]) {
         var images = self.images
-        let placed = classified(placedObjects())
+        let placed = classified(isVersion2 ? version2Objects() : version3Objects())
         let main = try mainLayout()
         func holds(_ name: String, _ items: [Layout]) -> Bool { items.contains { $0.name == name || holds(name, $0.items) } }
         layOut(&images, objects: placed, playlistDocked: holds("PlaylistFrame", main))
