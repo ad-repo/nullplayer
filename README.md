@@ -49,7 +49,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - [EQ Cast](#quick-start-eq-cast) — casts to Sonos and Chromecast with the track's EQ profile applied, by rendering the track with its profile first
 - Gapless + Sweet Fades (configurable crossfade, or fade out only), fade on pause/resume, volume normalization, play speed (0.25×–4×), and Reference Tuning (432/440 Hz/custom)
 - Audio effects in **Playback ▸ Effects**:
-  - Echo, Reverb, Flanger and Chorus
+  - Echo, Reverb, Flanger and Chorus, each with its own window of sliders and saveable presets
   - SRS inspired enhancements: WOW stereo widening and TruBass low-frequency enhancement plus a Headphones profile for TruBass
 - Stream Ripper — a window that rips stream URLs in the background to original Opus/AAC, FLAC, MP3, or MP4 video, with history, cover art, `.cue` sheets from chapters, tag editing, and one-click add to the library (requires `yt-dlp` + `ffmpeg`)
 - Recording — in skins that support recording (such as AIMP skins), the Record key records whatever NullPlayer plays, with the EQ and effects, to MP3, AAC, FLAC or Apple Lossless, with an optional cassette effect; set it up from the player menu's **Recording** submenu (requires macOS 14.2+ and `ffmpeg`)

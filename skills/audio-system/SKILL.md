@@ -551,6 +551,18 @@ Mix: off, Apple's two are bypassed and the kernel skips its line, so the chain i
 sample for sample (`SoundEffectsTests`). A reverb's preset is reloaded only when its room changes,
 not on every turn of a knob. VLC's video audio bypasses both engines, as for the EQ.
 
+Each effect's window (`Windows/SoundEffects/SoundEffectWindowController.swift`, #1167) and the MCP
+`effects` tool read one table of settings, `SoundEffect.parameters` (`Audio/SoundEffectParameters.swift`):
+id, range in display units, `scale` to the stored value, step, and a logarithmic slider for Speed and
+Delay. Ranges stay inside the kernel's 40 ms line and 0.9 feedback. A click writes with `update`
+(saved and announced at once); a slider or knob writes with `adjust` (heard at once, saved and
+announced 0.5 s after the last value, or by `savePending` at quit). Mix through the table writes
+`mix[effect]` (`settings[mixOf:]`) and never switches the effect on; `setMix` (a skin's knob) still
+does. Presets (`Audio/SoundEffectPresets.swift`) carry only their effect's fields
+(`SoundEffectSettings.take`), never `on`: built-in ones per effect, Default first, and the user's in
+UserDefaults `soundEffectPresets`; a built-in name cannot be saved over. Saving or deleting a preset
+posts `.soundEffectsDidChange`, which every open effect window re-reads.
+
 ## Spectrum Analyzer
 
 Both pipelines feed spectrum data to the UI for visualization.

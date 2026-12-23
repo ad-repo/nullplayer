@@ -16,6 +16,7 @@ enum MCPProtocol {
         The queue is the Playlist window. A named playlist: queue {action:"save", name:"…", ref:"all"} saves the last list on its server.
         Speakers and TVs: devices, then route {to:"name"}; route {to:"this mac"} carries on here from the same point.
         Look and feel: skin, window, visualization and option list choices with no arguments; filter:"current" shows what is on.
+        Sound: effects {preset:"Rock"} for the EQ; effects {effect:"reverb", mix:40} for echo, reverb, flanger or chorus.
         Recommendations: one browse {kind:"taste"}, suggest from your own knowledge, then play {query} directly (no search needed).
         Artists they'd like but lack: browse {kind:"taste"}, pick 20+ artists from your knowledge, then one browse {kind:"missing", names:"A, B, …"}.
         From their own shelves: browse {kind:"unplayed", genre:"…", decade:"1970s"} lists owned albums never played.
@@ -71,9 +72,13 @@ enum MCPProtocol {
         }
     }
 
+    /// A tool's old name, for clients that learned it: `eq` became `effects` when the sound effects joined it.
+    private static let renamed = ["eq": "effects"]
+
     /// Runs a tool. Every failure becomes readable text for the model, never a protocol error.
     static func call(_ name: String, arguments: [String: Any]) async -> (text: String, isError: Bool) {
         let all = tools
+        let name = renamed[name] ?? name
         guard let tool = all.first(where: { $0.name == name })
             ?? MCPMatch.best(name, in: all.map(\.name), threshold: 0.8).map({ all[$0] }) else {
             return ("Unknown tool \"\(name)\". Tools: \(all.map(\.name).joined(separator: ", "))", true)

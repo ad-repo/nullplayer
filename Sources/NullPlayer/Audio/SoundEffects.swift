@@ -1,7 +1,8 @@
 import AVFoundation
 
 extension Notification.Name {
-    /// A sound effect turned on, off or reshaped, from the Effects menu or a skin's knob.
+    /// A sound effect turned on, off or reshaped, or a preset saved or deleted: from the Effects menu,
+    /// an effect's window, a skin's knob or MCP.
     static let soundEffectsDidChange = Notification.Name("soundEffectsDidChange")
 }
 
@@ -77,6 +78,12 @@ struct SoundEffectSettings: Codable, Equatable {
 
     func mix(of effect: SoundEffect) -> Double { mix[effect] ?? Self.defaultMix }
 
+    /// An effect's mix as a key path (`SoundEffectParameter`): setting it never switches the effect on.
+    subscript(mixOf effect: SoundEffect) -> Double {
+        get { mix(of: effect) }
+        set { mix[effect] = newValue }
+    }
+
     /// What is heard of it: its mix while on, otherwise 0. A skin's knob shows this.
     func level(of effect: SoundEffect) -> Double { on.contains(effect) ? mix(of: effect) : 0 }
 }
@@ -86,8 +93,11 @@ struct SoundEffectSettings: Codable, Equatable {
 /// off until the user turns one on, and only its own setting turns it off again.
 final class SoundEffectsController {
     private static let key = "soundEffects"
+    private static let presetsKey = "soundEffectPresets"
 
     private(set) var settings = SoundEffectSettings()
+    /// The presets the user saved, per effect, in the order saved.
+    private(set) var userPresets: [SoundEffect: [SoundEffectPreset]] = [:]
     private let defaults: UserDefaults?
     /// A knob's drag is saved and announced once it settles, not on every tick.
     private var pendingAnnounce: DispatchWorkItem?
@@ -129,6 +139,13 @@ final class SoundEffectsController {
                 NSLog("SoundEffects: saved settings not read, using defaults: %@", String(describing: error))
             }
         }
+        if let data = defaults?.data(forKey: Self.presetsKey) {
+            do {
+                userPresets = try JSONDecoder().decode([SoundEffect: [SoundEffectPreset]].self, from: data)
+            } catch {
+                NSLog("SoundEffects: saved presets not read: %@", String(describing: error))
+            }
+        }
     }
 
     /// Fresh local nodes, for a replacement graph that reuses none of the failed one's units.
@@ -157,10 +174,7 @@ final class SoundEffectsController {
     func setMix(_ effect: SoundEffect, _ value: Double) {
         guard value.isFinite else { return }
         let mix = min(1, max(0, value))
-        // A drag sets many values: the audio follows each one, the save and announcement wait for the last.
-        if apply({ if mix > 0 { $0.mix[effect] = mix; $0.on.insert(effect) } else { $0.on.remove(effect) } }) {
-            announceSoon()
-        }
+        adjust { if mix > 0 { $0.mix[effect] = mix; $0.on.insert(effect) } else { $0.on.remove(effect) } }
     }
 
     func setOn(_ effect: SoundEffect, _ on: Bool) {
@@ -169,9 +183,15 @@ final class SoundEffectsController {
 
     func allOff() { update { $0.on.removeAll() } }
 
-    /// Any other setting, by the menu: it does not switch the effect on or off.
+    /// Any other setting, by a click: it does not switch the effect on or off.
     func update(_ change: (inout SoundEffectSettings) -> Void) {
         if apply(change) { announce() }
+    }
+
+    /// A slider's or knob's setting. A drag sets many values: the audio follows each one, the save
+    /// and announcement wait for the last.
+    func adjust(_ change: (inout SoundEffectSettings) -> Void) {
+        if apply(change) { announceSoon() }
     }
 
     /// Changes the settings and the audio that plays them. False when nothing changed.
@@ -203,6 +223,56 @@ final class SoundEffectsController {
         pendingAnnounce?.cancel()
         pendingAnnounce = nil
         if let data = try? JSONEncoder().encode(settings) { defaults?.set(data, forKey: Self.key) }
+        NotificationCenter.default.post(name: .soundEffectsDidChange, object: self)
+    }
+
+    // MARK: - Presets
+
+    /// The built-in presets, then the user's own.
+    func presets(for effect: SoundEffect) -> [SoundEffectPreset] {
+        effect.factoryPresets + userPresets[effect, default: []]
+    }
+
+    /// The preset `effect` is set to now, a built-in one first; nil when its values are the user's own.
+    func currentPreset(of effect: SoundEffect) -> SoundEffectPreset? {
+        presets(for: effect).first { settings.matches(effect, $0.settings) }
+    }
+
+    func isUserPreset(_ name: String, of effect: SoundEffect) -> Bool {
+        userPresets[effect, default: []].contains { $0.name == name }
+    }
+
+    /// Reshapes `effect` to the preset; it stays on or off as it was.
+    func applyPreset(_ preset: SoundEffectPreset, to effect: SoundEffect) {
+        update { $0.take(effect, from: preset.settings) }
+    }
+
+    /// Saves `effect`'s values now as the user's preset `name`, replacing one of the same name. False
+    /// for an empty name or a built-in one's, which the user cannot overwrite.
+    @discardableResult
+    func savePreset(named name: String, for effect: SoundEffect) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !effect.factoryPresets.contains(where: { Self.sameName($0.name, name) }) else { return false }
+        var snapshot = SoundEffectSettings()
+        snapshot.take(effect, from: settings)
+        userPresets[effect, default: []].removeAll { Self.sameName($0.name, name) }
+        userPresets[effect, default: []].append(SoundEffectPreset(name: name, settings: snapshot))
+        savePresets()
+        return true
+    }
+
+    func deletePreset(named name: String, for effect: SoundEffect) {
+        guard isUserPreset(name, of: effect) else { return }
+        userPresets[effect]?.removeAll { $0.name == name }
+        if userPresets[effect]?.isEmpty == true { userPresets[effect] = nil }
+        savePresets()
+    }
+
+    private static func sameName(_ a: String, _ b: String) -> Bool { a.caseInsensitiveCompare(b) == .orderedSame }
+
+    /// Saves the user's presets and tells the windows that list them.
+    private func savePresets() {
+        if let data = try? JSONEncoder().encode(userPresets) { defaults?.set(data, forKey: Self.presetsKey) }
         NotificationCenter.default.post(name: .soundEffectsDidChange, object: self)
     }
 
