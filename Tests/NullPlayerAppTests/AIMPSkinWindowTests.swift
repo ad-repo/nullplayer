@@ -304,9 +304,16 @@ final class AIMPSkinWindowTests: XCTestCase {
         let press = AIMPSkinPress()
         press.begin(AIMPSkinTarget(control: .init(value: 1), name: "Next", kind: .action(.playerNextTrack), rect: .zero), under: nil)
         var fired = 0
-        press.hold(repeats: true) { fired += 1 }
+        var firstAt: Date?
+        let begun = Date()
+        press.hold(repeats: true) {
+            if fired == 0 { firstAt = Date() }
+            fired += 1
+        }
         runMainLoop(until: { fired >= 1 })
         XCTAssertEqual(fired, 1, "the first fire comes after the pause, once")
+        // The pause is 0.4 s; timers fire late, never early, so 0.35 s is a safe floor.
+        XCTAssertGreaterThanOrEqual(firstAt?.timeIntervalSince(begun) ?? 0, 0.35, "held before it acts")
         runMainLoop(until: { fired >= 3 }, timeout: 10)
         XCTAssertEqual(press.end()?.holdFired, true)
         let after = fired

@@ -363,9 +363,12 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     /// `PreventExceedScreenEdges="0"`: the form opens where the skin puts it, past the screen's edge
     /// (AIMP 5.40 opens Sharp GF-777's 2132-px antenna flush on its deck, a 1920-px screen or not).
     func testAFormAllowedPastTheScreensEdgeOpensWhereTheSkinPutsIt() throws {
-        let screen = Self.screen
+        // The real screen, not the fixed one: rescue (`WindowManager.rescuedOrigin`) reads the real screens, so a
+        // fixed screen narrower than the machine's puts the antenna past them and rescue moves it.
+        let screen = NSScreen.main?.visibleFrame ?? Self.screen
         deck.setFrameOrigin(NSPoint(x: screen.maxX - 70, y: screen.midY))
         let (materializer, runtime) = try make(store(), antenna: .fixed)
+        materializer.visibleScreen = { _ in screen }
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Antenna"].visible = true

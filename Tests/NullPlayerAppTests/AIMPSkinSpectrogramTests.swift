@@ -25,13 +25,13 @@ final class AIMPSkinSpectrogramTests: XCTestCase {
             let rows = litRows(hertz: hertz, height: 384)
             guard let first = rows.first, let last = rows.last else { XCTFail("\(hertz) Hz lit no row"); continue }
             let centre = Double(383 - (first + last) / 2)
+            // The 8-px bound holds for every tone; the 2-px check is expected to fail only at 10 kHz, which NullPlayer
+            // draws 4 px above AIMP's line: an open drift, not a tolerance to widen.
+            XCTAssertEqual(centre, Double(fromBottom), accuracy: hertz == 10_000 ? 8 : 2, "\(hertz) Hz")
             if hertz == 10_000 {
-                // NullPlayer draws 10 kHz 4 px above AIMP's line: an open drift, not a tolerance to widen.
                 XCTExpectFailure("10 kHz is drawn 4 px high of AIMP's line (open)") {
                     XCTAssertEqual(centre, Double(fromBottom), accuracy: 2, "\(hertz) Hz")
                 }
-            } else {
-                XCTAssertEqual(centre, Double(fromBottom), accuracy: 2, "\(hertz) Hz")
             }
         }
     }

@@ -178,31 +178,43 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         XCTAssertEqual(runtime.flow.value("Operation", "Position"), 0, "grey 63")
     }
 
-    /// A counter's change lands later, off the main thread: dragged to 1 and back to 0 before 1
-    /// lands, it ends at 0, where the pointer is.
+    /// A counter's change lands later, off the main thread: a change made in the background reaches
+    /// the counter once its outcome lands on the main actor.
+    func testACountersChangeLandsOffTheMainThread() throws {
+        let (_, runtime) = try Self.open(Self.counterSkin())
+        defer { runtime.stop() }
+        runtime.scripts.timing = .background
+        runtime.setCounter("Operation", to: 1)
+        runMainLoop(until: { runtime.flow.value("Operation", "Position") == 1 })
+        XCTAssertEqual(runtime.flow.value("Operation", "Position"), 1)
+    }
+
+    /// A counter's change lands later, off the main thread: dragged to 1 and back to 0 before 1 lands,
+    /// it ends at 0, where the pointer is. Starts at 0, so a change that never lands would pass; the
+    /// delivery test above is what rules that out.
     func testADragBackBeforeACountersChangeLandsEndsWhereThePointerIs() throws {
         let (view, runtime) = try Self.open(Self.counterSkin())
         defer { runtime.stop() }
-        // Starts at 1, so a change that never lands is seen: the counter would stay at 1.
-        runtime.scripts.timing = .inline
-        runtime.setCounter("Operation", to: 1)
-        XCTAssertEqual(runtime.flow.value("Operation", "Position"), 1)
+        // Each request is drained off the AIMP queue, then the main turn that takes its outcome, so the
+        // outcomes land in order without a timed wait.
+        func landOutcomes(_ count: Int) {
+            for _ in 0..<count {
+                let drained = DispatchSemaphore(value: 0)
+                AIMPSkinFrameScheduler.queue.async { drained.signal() }
+                drained.wait()
+                let landed = expectation(description: "the outcome lands on the main actor")
+                DispatchQueue.main.async { landed.fulfill() }
+                wait(for: [landed], timeout: 5)
+            }
+            runtime.tick()
+        }
         runtime.scripts.timing = .background
         let lever = try XCTUnwrap(Self.lever(view))
         view.press.begin(lever, under: nil)
         view.pick(lever, at: CGPoint(x: 12.5, y: 4.5))
         view.pick(lever, at: CGPoint(x: 6.5, y: 4.5))
-        // Two requests (one out, one waiting): each is drained off the AIMP queue, then the main turn
-        // that takes its outcome, so the outcomes land in order without a timed wait.
-        for _ in 0..<2 {
-            let drained = DispatchSemaphore(value: 0)
-            AIMPSkinFrameScheduler.queue.async { drained.signal() }
-            drained.wait()
-            let landed = expectation(description: "the outcome lands on the main actor")
-            DispatchQueue.main.async { landed.fulfill() }
-            wait(for: [landed], timeout: 5)
-        }
-        runtime.tick()
+        // Two requests: one out, one waiting.
+        landOutcomes(2)
         XCTAssertEqual(runtime.flow.value("Operation", "Position"), 0)
     }
 

@@ -651,8 +651,12 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// defect: the expected failure turns into a failure once that is fixed, so the test is updated then.
     func testA4AutoHidePartSetsTheLeastSizeToAIMPsHeight() throws {
         let a4 = try AIMPCorpusSkin.load("A4.acs5")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(a4))
+        // The size NullPlayer holds now, outside the expected failure: a regression to any other size fails here.
+        XCTAssertEqual(size.width, 428, "width")
+        XCTAssertEqual(size.height, 514, "height NullPlayer holds")
         XCTExpectFailure("A4 opens 2 px shorter than AIMP's 428x516 (open AIMP sizing defect)") {
-            XCTAssertEqual(AIMPSkinRenderer.naturalSize(a4), CGSize(width: 428, height: 516))
+            XCTAssertEqual(size, CGSize(width: 428, height: 516))
         }
     }
 
