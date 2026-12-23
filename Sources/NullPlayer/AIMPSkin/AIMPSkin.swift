@@ -32,18 +32,21 @@ struct AIMPSkin: Sendable {
         /// The form it opens beside: the deck's, or the Mini Player's for its children
         /// (`TrayControlFlow`), which show with it (`AIMPSkinFormWindowMaterializer.update`). Nil for the
         /// Mini Player itself, which has no master: it opens in the deck's place.
-        var master: String? = AIMPFormRole.mainForm
+        var master: String?
         /// Where it opens beside the deck when `Schema.xml` does not say: where the skin's layout puts
         /// it (AIMP 2's equalizer, right of the player), else from its name (`LSpeaker`,
         /// `SpeakerRightWindow`).
         let placement: Placement
 
-        init(name: String, title: String, initiallyVisible: Bool, role: Role, placement: Placement? = nil) {
+        init(name: String, title: String, initiallyVisible: Bool, role: Role, placement: Placement? = nil,
+             master: String? = AIMPFormRole.mainForm, declaredPlacement: DeclaredPlacement? = nil) {
             self.name = name
             self.title = title
             self.initiallyVisible = initiallyVisible
             self.role = role
             self.placement = placement ?? AIMPFormRole.side(ofForm: name)
+            self.master = master
+            self.declaredPlacement = declaredPlacement
         }
         /// A window of its own that `Schema.xml` opens on the deck's left or right (`AIMPSkinRenderer.naturalSize`).
         var opensBesideDeck: Bool {

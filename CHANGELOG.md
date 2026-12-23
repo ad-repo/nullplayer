@@ -39,11 +39,18 @@
   and search boxes with no picture of their own are filled with their colour. AimpModern's Mini
   Player opens at its own size, no longer stretched, and every Mini Player opens where the player
   stood (#1157, #1163).
+- **Analogue's window stays put.** AIMP skins whose shadow changes with focus no longer jump when
+  clicked or dragged, Analogue's About shows no stray black text, and a Mini Player can be resized
+  where its skin allows it (#1161).
 - **Fixed: AndroEvolution's side panes, lit keys and seek bar.** Its playlist and file-info panes
   sit on the sides their sidebar keys are on, the key of the pane showing lights blue, and its seek
   bar's fill meets the thumb with no gap. Every AIMP skin's key now draws its caption in the skin's
   font for that state (hovered, pressed, turned off: 7themes' open tab is cyan), and M5's top row
   leaves no empty space between its title and volume (#1168).
+- **Fixed: AIMP 2 skins' playlist colours and Mini Player.** An AIMP 2 skin's list is drawn in its own
+  background colour, the selection colour only on the selected row (Azenis 2's dark grey list), and its
+  tray control is its Mini Player: Minimize shows it in the deck's place, its info strip opens over it
+  under the pointer, and its restore key brings the deck back (#1170).
 
 ### Local Library
 

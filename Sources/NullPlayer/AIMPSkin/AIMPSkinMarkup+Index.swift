@@ -222,6 +222,10 @@ extension AIMPSkinIndex {
     /// `SizeMaximal=600,500`) both ways and stops its width at 600. A side the root item locks keeps
     /// its natural size. Without a maximum it keeps its size: the photo-real decks' speakers and
     /// amplifiers, one picture each.
+    ///
+    /// The Mini Player is sizable by its band alone, less the sides its root item or its start page
+    /// locks: AIMP 5.40 sizes Analogue's and AimpModern's across (239 to 539, 596 to 746) and not
+    /// down, which their start pages lock; the photo-real decks' trays lock both sides (#1161).
     private static func sizing(main: AIMPNode, companions: [AIMPSkin.Companion], forms: [String: AIMPNode],
                                schema: AIMPNode?) -> [String: Sizing] {
         let entries = schema?.child("forms")?.children("form") ?? []
@@ -230,19 +234,32 @@ extension AIMPSkinIndex {
             node?.number(name).flatMap(Self.sizingEdge)
         }
         func made(_ edge: Double?) -> Sizing? { edge.map { Sizing(edge: CGFloat($0)) } }
+        /// A window's sizing: its band, its maximum, and the sides `lockItems` lock (`AllowResizeByWidth`
+        /// and `AllowResizeByHeight` "False"); nil where both sides are locked.
+        func sized(_ name: String, lockItems: [AIMPNode], maximum: CGSize?) -> Sizing? {
+            func locks(_ side: String) -> Bool { lockItems.contains { $0.properties[side]?.reference == "False" } }
+            var sizing = made(number(entry(name), "SizingHitTestAreaWidth"))
+            sizing?.maximum = maximum
+            sizing?.locksWidth = locks("AllowResizeByWidth")
+            sizing?.locksHeight = locks("AllowResizeByHeight")
+            return sizing.flatMap { $0.locksWidth && $0.locksHeight ? nil : $0 }
+        }
         /// A deck window's own sizing, from its root item: nil where the skin does not say it grows.
         func declared(_ name: String) -> Sizing? {
-            let root = forms[name]?.descendants().first { $0.tag == "item" }
-            let props = root?.properties
-            guard let maximum = AIMPNode.size(props?["SizeMaximal"]?.reference),
+            guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }),
+                  let maximum = AIMPNode.size(root.properties["SizeMaximal"]?.reference),
                   maximum.width > 0 || maximum.height > 0 else { return nil }
-            let locksWidth = props?["AllowResizeByWidth"]?.reference == "False"
-            let locksHeight = props?["AllowResizeByHeight"]?.reference == "False"
-            guard !(locksWidth && locksHeight), var sizing = made(number(entry(name), "SizingHitTestAreaWidth")) else { return nil }
-            sizing.maximum = maximum
-            sizing.locksWidth = locksWidth
-            sizing.locksHeight = locksHeight
-            return sizing
+            return sized(name, lockItems: [root], maximum: maximum)
+        }
+        func miniPlayer(_ name: String) -> Sizing? {
+            guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }) else { return nil }
+            var items = [root]
+            if AIMPSkinItem.Layout(root, parentIsRow: true).isTabbedGroup {
+                // Only named pages are tabs, as the tab index counts them (`initialPages`).
+                let pages = (root.child("items")?.children("item") ?? []).filter { $0["name"] != nil }
+                items += [pages.first { AIMPSkinItem.Layout($0, parentIsRow: true).savedShown } ?? pages.first].compactMap { $0 }
+            }
+            return sized(name, lockItems: items, maximum: AIMPNode.size(root.properties["SizeMaximal"]?.reference))
         }
         var sizing: [String: Sizing] = [:]
         let root = main.descendants().first { $0.tag == "item" }
@@ -251,9 +268,10 @@ extension AIMPSkinIndex {
         let rootEdge = root?.properties["SizingHitTestAreaWidth"]?.reference ?? mainEntry?.properties["SizingHitTestAreaWidth"]?.reference
         sizing[""] = made(rootEdge.flatMap(Double.init).flatMap(Self.sizingEdge))
         for companion in companions {
-            sizing[companion.name] = companion.role == .other
-                ? declared(companion.name)
-                : made(number(entry(companion.name), "SizingHitTestAreaWidth"))
+            switch AIMPFormRole(companion.name) {
+            case .miniPlayer: sizing[companion.name] = miniPlayer(companion.name)
+            default: sizing[companion.name] = companion.role == .other ? declared(companion.name) : made(number(entry(companion.name), "SizingHitTestAreaWidth"))
+            }
         }
         return sizing
     }

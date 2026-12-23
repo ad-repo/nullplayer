@@ -61,6 +61,62 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertNil(sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1))
     }
 
+    /// The Mini Player is sized by its band alone, less the side its start page locks (Analogue's and
+    /// AimpModern's, across only in AIMP 5.40; #1161); one locking both sides is fixed.
+    func testTheMiniPlayerSizesByItsBandAlongTheSidesItsStartPageLeavesFree() throws {
+        let page = { (locks: String) in
+            #"<items><item class="LayoutContainer" name="Page"><properties><property name="Alignment" value="laClient"/>\#(locks)</properties></item></items>"#
+        }
+        func tray(_ locks: String) throws -> AIMPSkinSizing {
+            let form = #"<layout><items><item class="LayoutTabbedGroup" name="Views"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/></properties>\#(page(locks))</item></items></layout>"#
+            let schema = #"<schema><forms><form name="TrayControl"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+            return loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([
+                ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#), ("Schema.xml", schema), ("TrayControl.xml", form)])), "TrayControl")
+        }
+        let height = #"<property name="AllowResizeByHeight" value="False"/>"#, width = #"<property name="AllowResizeByWidth" value="False"/>"#
+        let across = try tray(height)
+        XCTAssertEqual(across.edge, 5)
+        XCTAssertFalse(across.sizesHeight)
+        XCTAssertEqual(across.clamped(CGSize(width: 300, height: 300)), CGSize(width: 300, height: across.minimum.height))
+        XCTAssertNil(try tray(width + height).edge)
+    }
+
+    /// The start page's first named page decides the lock: an unnamed page that locks both sides, ahead
+    /// of a named one that locks neither, leaves the Mini Player sizable (the tab index's filter, #1161).
+    func testAnUnnamedPageDoesNotChooseTheMiniPlayersStartPage() throws {
+        let both = #"<property name="AllowResizeByHeight" value="False"/><property name="AllowResizeByWidth" value="False"/>"#
+        let form = #"<layout><items><item class="LayoutTabbedGroup" name="Views"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/></properties><items>"#
+            + #"<item class="LayoutContainer"><properties><property name="Alignment" value="laClient"/>\#(both)</properties></item>"#
+            + #"<item class="LayoutContainer" name="Page"><properties><property name="Alignment" value="laClient"/></properties></item>"#
+            + #"</items></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+        let sizing = loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#), ("Schema.xml", schema), ("TrayControl.xml", form)])), "TrayControl")
+        XCTAssertEqual(sizing.edge, 5, "the named page leaves both sides free")
+    }
+
+    /// A Mini Player whose skin locks its height, with no maximum: Maximize fills the width and keeps the
+    /// natural height, as a locked side does everywhere else.
+    func testMaximizeKeepsTheLockedHeightOfAMiniPlayer() throws {
+        let form = #"<layout><items><item class="LayoutContainer" name="Bar"><properties><property name="Alignment" value="laClient"/><property name="AllowResizeByHeight" value="False"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/></properties></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+        var sizing = loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#), ("Schema.xml", schema), ("TrayControl.xml", form)])), "TrayControl")
+        let natural = sizing.minimum
+        _ = sizing.toggleMaximized(screen: CGRect(x: 0, y: 0, width: 1000, height: 800), scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1000, height: natural.height))
+    }
+
+    /// A form font's `Color` of 0 is clear, as AIMP 5.40 draws it (Analogue's About links); another
+    /// with no alpha is a Delphi colour, opaque.
+    func testAFormFontsZeroColourIsClear() {
+        func colour(_ value: String) -> UInt32 {
+            AIMPSkinFont(declared: .init(values: ["Color": value], colorID: nil), over: .standard, clearIsDelphi: true).color
+        }
+        XCTAssertEqual(colour("0"), 0)
+        XCTAssertEqual(colour("66051") >> 24, 0xFF)
+    }
+
     /// A script sizes a fixed form (Flo 4K's bar, widened to the screen): at least its natural size,
     /// at most the screen with no `SizeMaximal`; a refit grows from that size, never below it, and the
     /// next load starts at the size kept.

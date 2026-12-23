@@ -80,6 +80,20 @@ final class AIMPSkinFormActiveTests: XCTestCase {
         XCTAssertFalse(behind.outcomes.allSatisfy { $0.commands.isEmpty }, "the main window going behind another app asks")
     }
 
+    /// The deck is first measured as if its window were key, wherever the key window is, so it is measured
+    /// again with the one that is: loaded behind another app, it kept the active look's crop (#1161).
+    func testTheDeckMeasuresAgainAfterItsFirstMeasure() throws {
+        let view = AIMPSkinMainView()
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try Self.skin(), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        XCTAssertTrue(view.hasMeasured)
+        XCTAssertTrue(view.contentDirty, "the next frame measures")
+        view.render(clock: 0)
+        XCTAssertFalse(view.contentDirty, "once")
+    }
+
     /// A main form with an item `Panel`, a companion `TrayForm`, and two scripted counters each
     /// bound to one form's `Active` and writing where it put the list.
     private static func skin() throws -> AIMPSkin {

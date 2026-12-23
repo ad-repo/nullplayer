@@ -27,6 +27,12 @@ struct SkinnedWindowDrag {
         window.setFrameOrigin(WindowManager.shared.windowWillMove(window, to: origin))
     }
 
+    /// The window's origin moved from `before` to `after` under a drag for a reason of its own (a refit):
+    /// the pointer keeps the spot of the skin it holds.
+    mutating func windowOriginMoved(from before: NSPoint, to after: NSPoint) {
+        start = start.map { NSPoint(x: $0.x - (after.x - before.x), y: $0.y - (after.y - before.y)) }
+    }
+
     mutating func end(_ event: NSEvent) {
         guard start != nil, let window = event.window else { return }
         start = nil
