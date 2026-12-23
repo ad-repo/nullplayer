@@ -173,7 +173,7 @@ Wrapper around [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) li
 
 AudioStreaming renders offline and plays through its own `kAudioUnitSubType_DefaultOutput` unit
 (the internal `AudioPlayer.player`), which `AudioEngine.setOutputDevice` never reaches and which
-follows the macOS default. `StreamOutputRouting` reaches that unit by reflection and sets
+follows the macOS default. `StreamOutputRouting` reaches that unit through `AudioPlayer.outputUnit` (reflection) and sets
 `kAudioOutputUnitProperty_CurrentDevice`. `AudioEngine.routeStreamingPlayers()` pushes the selected
 device — or the current macOS default under System Default — to both stream players whenever
 `currentOutputDeviceID` changes, a stream player is created, or `AudioOutputManager` posts
@@ -182,12 +182,13 @@ no longer in `outputDevices` (unplugged) routes streams to the macOS default ins
 `StreamingAudioPlayer` re-applies it before every `play(url:)` and on `.playing`; AudioStreaming
 creates the unit through a completion handler that currently runs synchronously inside
 `AudioPlayer.init`, and the `.playing` pass covers it turning asynchronous. `StreamOutputRoutingTests` fails if an AudioStreaming
-upgrade moves the unit; the app then logs `AudioPlayer.player not found` and streams fall back to
+upgrade moves the unit; the app then logs `output unit not found` and streams fall back to
 the macOS default.
 
 **Render headroom:** `StreamRenderHeadroom` wraps the same unit's `outputProvider`. When the speed is not
 1×, AudioStreaming (1.4.4 to 1.5.1) writes more input frames than the hardware buffer holds, damaging
-the heap; it gets a larger buffer and only the output is copied back. `StreamRenderHeadroomTests` fails
+the heap; it gets a larger buffer and only the output is copied back. It is installed once, right after
+`AudioPlayer.init`, so unlike routing it needs the unit created synchronously. `StreamRenderHeadroomTests` fails
 if an upgrade moves the callback, or once the library no longer needs this.
 
 #### A seek while paused is held until resume

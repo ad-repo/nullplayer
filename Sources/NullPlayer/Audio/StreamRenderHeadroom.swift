@@ -10,21 +10,24 @@ import AudioStreaming
 /// is handed a larger buffer here, and only the output is copied back.
 enum StreamRenderHeadroom {
     /// Call once per player, before it plays: the output unit reads its provider on the audio thread.
+    /// This relies on `AudioPlayer.init` creating the unit synchronously; nothing installs it later.
     static func install(on player: AudioPlayer) {
-        guard let unit = StreamOutputRouting.outputUnit(of: player)?.auAudioUnit,
+        guard let unit = player.outputUnit?.auAudioUnit,
               let provider = unit.outputProvider else {
-            NSLog("StreamRenderHeadroom: AudioStreaming's render callback not found; not installed")
+            NSLog("StreamRenderHeadroom: AudioStreaming's render callback not found; "
+                + "streams can crash when the speed is not 1x")
             return
         }
-        let scratch = Scratch(byteCount: Int(unit.maximumFramesToRender) * bytesPerFrame
-            * Int(PitchTuningController.maxRate.rounded(.up)))
+        let maxOutputSize = Int(unit.maximumFramesToRender) * bytesPerFrame
+        // Room for the fastest speed's input. The engine has only been measured asking for up to half
+        // of maximumFramesToRender at once, but Apple documents no such limit.
+        let scratch = Scratch(byteCount: maxOutputSize * Int(PitchTuningController.maxRate.rounded(.up)))
 
         unit.outputProvider = { flags, timestamp, frames, bus, output in
             let buffer = output.pointee.mBuffers
-            guard let destination = buffer.mData, Int(buffer.mDataByteSize) <= scratch.byteCount else {
-                return provider(flags, timestamp, frames, bus, output)
-            }
+            guard let destination = buffer.mData else { return kAudio_ParamError }
             let size = Int(buffer.mDataByteSize)
+            guard size <= maxOutputSize else { return kAudioUnitErr_TooManyFramesToProcess }
             memset(scratch.memory, 0, size)
             var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(
                 mNumberChannels: buffer.mNumberChannels,
@@ -42,10 +45,8 @@ enum StreamRenderHeadroom {
     /// Owned by the provider closure, so it lives as long as the unit can call it.
     private final class Scratch {
         let memory: UnsafeMutableRawPointer
-        let byteCount: Int
 
         init(byteCount: Int) {
-            self.byteCount = byteCount
             memory = .allocate(byteCount: byteCount, alignment: 16)
         }
 
