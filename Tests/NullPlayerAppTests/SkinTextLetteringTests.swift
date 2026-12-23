@@ -8,13 +8,14 @@ final class SkinTextLetteringTests: XCTestCase {
     private let olive: RGB = [110, 108, 87], gray: RGB = [42, 42, 42], light: RGB = [181, 181, 181]
 
     /// A TEXT.BMP-sized sheet filled with `background`: `letter` at (1, 1) of the `A` cell, `extra` elsewhere.
-    private func sheet(background: RGB, letter: RGB, alpha: UInt8 = 255, extra: [(x: Int, y: Int, rgb: RGB)] = []) -> CGImage {
-        var bytes = [UInt8](repeating: 0, count: 155 * 18 * 4)
-        for i in 0..<155 * 18 { bytes.replaceSubrange(i * 4..<i * 4 + 4, with: alpha == 0 ? [0, 0, 0, 0] : background + [alpha]) }
+    private func sheet(background: RGB, letter: RGB, alpha: UInt8 = 255, width: Int = 155, height: Int = 18,
+                       extra: [(x: Int, y: Int, rgb: RGB)] = []) -> CGImage {
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        for i in 0..<width * height { bytes.replaceSubrange(i * 4..<i * 4 + 4, with: alpha == 0 ? [0, 0, 0, 0] : background + [alpha]) }
         for p in [(x: 1, y: 1, rgb: letter)] + extra {
-            bytes.replaceSubrange((p.y * 155 + p.x) * 4..<(p.y * 155 + p.x) * 4 + 4, with: p.rgb + [255])
+            bytes.replaceSubrange((p.y * width + p.x) * 4..<(p.y * width + p.x) * 4 + 4, with: p.rgb + [255])
         }
-        return CGImage(width: 155, height: 18, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 155 * 4,
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
                        space: CGColorSpaceCreateDeviceRGB(),
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                        provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil, shouldInterpolate: false,
@@ -36,7 +37,7 @@ final class SkinTextLetteringTests: XCTestCase {
 
     private func skin(_ sheet: CGImage, _ colors: PlaylistColors) -> Skin {
         Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
-             shufrep: nil, text: NSImage(cgImage: sheet, size: NSSize(width: 155, height: 18)), titlebar: nil,
+             shufrep: nil, text: NSImage(cgImage: sheet, size: .zero), titlebar: nil,
              volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil, gen: nil, libraryWindow: nil,
              nullPlayerLogo: nil, playlistColors: colors, visColors: [], regions: nil, cursors: [:])
     }
@@ -77,6 +78,17 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertNil(lettering(sheet(background: olive, letter: light), on: olive))
         XCTAssertNil(lettering(sheet(background: [100, 100, 80], letter: light), on: olive), "too close to see")
         XCTAssertNil(lettering(sheet(background: gray, letter: light, alpha: 0), on: olive), "already transparent")
+    }
+
+    /// Classic Marantz's sheet is 155×74, and a skin's can be any size: only the cells are converted.
+    func testOnlyTheCellsOfALargerSheetAreConverted() throws {
+        let large = sheet(background: gray, letter: light, width: 400, height: 300)
+        let image = lettering(large, on: olive)
+        XCTAssertEqual(image?.width, 155)
+        XCTAssertEqual(image?.height, 18)
+        let drawn = try drawnA(skin(large, colors(on: olive)), white: false, on: .list)
+        XCTAssertEqual(try pixel(drawn, 0, 0), [0, 0, 0, 0])
+        XCTAssertEqual(try pixel(drawn, 1, 1), light + [255])
     }
 
     /// A patterned space cell can't be told from the lettering, so nothing is removed.

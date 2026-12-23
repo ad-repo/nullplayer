@@ -32,19 +32,21 @@ final class ListTextSheets {
     private init?(text: NSImage, colors: PlaylistColors) {
         guard let sheet = text.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let lettering = SkinElements.TextFont.lettering(of: sheet, on: colors) else { return nil }
-        plain = NSImage(cgImage: lettering.plain, size: text.size)
-        white = NSImage(cgImage: lettering.white, size: text.size)
+        plain = NSImage(cgImage: lettering.plain, size: .zero)
+        white = NSImage(cgImage: lettering.white, size: .zero)
         color = lettering.color
     }
 }
 
 extension SkinElements.TextFont {
-    /// `sheet` with the font's own background made transparent, for text on `colors.normalBackground`:
+    /// The cells of `sheet` with the font's own background made transparent, for text on `colors.normalBackground`:
     /// in the font's own colours (`color` is their main one) and in white, each replaced by a playlist
     /// text colour if it can't be read there without the box. Nil when there is nothing to remove: the
     /// font's background looks like the list's, is already transparent, or isn't one flat colour, and so
     /// can't be told from the lettering.
     static func lettering(of sheet: CGImage, on colors: PlaylistColors) -> (plain: CGImage, white: CGImage, color: NSColor)? {
+        // Only the cells: a skin's sheet can be any size, and this runs during a draw.
+        guard let sheet = sheet.cropping(to: cellBounds) else { return nil }
         let width = sheet.width, height = sheet.height
         let space = CGColorSpaceCreateDeviceRGB(), layout = CGImageAlphaInfo.premultipliedLast.rawValue
         guard let list = colors.normalBackground.usingColorSpace(.deviceRGB),
@@ -103,6 +105,9 @@ extension SkinElements.TextFont {
               let white = drawn(in: legible(.white, colors.currentText, colors.normalText)) else { return nil }
         return (plain, white, color)
     }
+
+    /// Every character's cell, from the sheet's top left.
+    private static let cellBounds = cells.keys.reduce(CGRect.null) { $0.union(character($1)) }
 
     /// How far apart, in one channel of 255, two backgrounds must be for the box to be seen.
     private static let visibleDifference = 16
