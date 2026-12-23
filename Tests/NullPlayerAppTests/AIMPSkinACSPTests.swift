@@ -510,6 +510,16 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
     }
 
+    /// Version 2 has no `FormDisableResizing`, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170).
+    func testVersion2WindowsSizeByHeight() throws {
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 2, entries: [
+            ("main.ini", Self.ini("[SKIN_OBJS]\nPLAYBTN=0,0,10,10\n[PARENTS]\nPLAYBTN=Main\n")),
+            ("MainClient_skin.bmp", Self.solid(width: 40, height: 20)), ("PLAYBTN_skin.bmp", Self.solid(width: 10, height: 10)),
+        ]))
+        XCTAssertNotNil(skin.index.sizing[""], "it sizes from its edges")
+        XCTAssertTrue(skin.index.dialect.windowWidthFixed, "by height alone")
+    }
+
     /// A docked `BottomDock` keeps its own width past `MainClient`'s (Hameleon's 348 px under a 338-px
     /// player), and an AIMP 2 playlist opens at 54 px, which AIMP 3.0 and AIMP 5 skins do not take.
     func testAIMP2DockKeepsItsWidthAndPlaylistTakesItsMinimum() throws {
