@@ -165,7 +165,8 @@ extension StudioFaceplate {
 
     /// The profile name as the main window's display draws its title: an Original skin's marquee —
     /// its font, capitals and colour (where legible in the well) — or the classic text sheet at twice
-    /// its size, in its own colour; in a `.wal` or `.wmz` session, that style's matched face.
+    /// its size, as `UnboxedTextSheets` has it for the well (a sheet used as authored is not checked for
+    /// legibility there); in a `.wal` or `.wmz` session, that style's matched face, in `wellText`.
     func drawDisplayText(_ text: String, in rect: CGRect) {
         switch tab {
         case .original(let skin):
@@ -177,7 +178,7 @@ extension StudioFaceplate {
             context.saveGState()
             context.clip(to: rect)
             ClassicLibraryTab.drawSkinText(text, at: CGPoint(x: rect.minX, y: rect.midY - SkinElements.TextFont.charHeight * scale / 2),
-                                           scale: scale, color: wellText, renderer: renderer, style: style, context: context)
+                                           scale: scale, on: .display(well), color: wellText, renderer: renderer, style: style, context: context)
             context.restoreGState()
         }
     }
