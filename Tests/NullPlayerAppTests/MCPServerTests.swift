@@ -125,6 +125,47 @@ final class MCPServerTests: XCTestCase {
         }
     }
 
+    func testTheOldEqNameIgnoresCaseAndSpaceAround() async {
+        for name in ["EQ", " eq "] {
+            let (text, isError) = await MCPProtocol.call(name, arguments: [:])
+            XCTAssertFalse(isError, "\(name): \(text)")
+            XCTAssertTrue(text.contains("Flanger"), "\(name) runs effects")
+        }
+    }
+
+    @MainActor
+    func testEffectsOffTakesNoOtherSettingAndEndsWithTheStatusLine() async throws {
+        try await keepingSoundEffects {
+            let controller = WindowManager.shared.audioEngine.soundEffectsController
+            controller.setOn(.echo, true)
+            let before = controller.settings
+            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "off", "preamp": 3])
+            XCTAssertTrue(isError, text)
+            XCTAssertEqual(controller.settings, before, "a refused off changes nothing")
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "off", "preset": "Jet"])
+            XCTAssertTrue(isError, text)
+            XCTAssertEqual(controller.settings, before)
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "off"])
+            XCTAssertFalse(isError, text)
+            XCTAssertFalse(controller.settings.on.contains(.echo))
+            XCTAssertTrue(text.hasPrefix("Sound effects off"), text)
+            XCTAssertTrue(text.contains("shuffle"), "a change ends with the status line: \(text)")
+        }
+    }
+
+    @MainActor
+    func testAnEffectWriteEndsWithTheStatusLineAndAStaleRowIsRefused() async throws {
+        try await keepingSoundEffects {
+            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "chorus", "mix": 30])
+            XCTAssertFalse(isError, text)
+            XCTAssertTrue(text.contains("shuffle"), "a change ends with the status line: \(text)")
+            // Presets are named: a row from an earlier list is not a preset, so it is refused.
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "flanger", "preset": "2"])
+            XCTAssertTrue(isError, text)
+            XCTAssertTrue(text.contains("Presets: Default, Subtle, Jet, Fast"), text)
+        }
+    }
+
     // MARK: - The cheap-model rules
 
     func testToolSurfaceStaysSmallFlatAndExplained() async throws {

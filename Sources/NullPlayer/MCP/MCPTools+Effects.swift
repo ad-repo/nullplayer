@@ -11,7 +11,7 @@ extension MCPTools {
         name: "effects",
         description: "EQ: preset, enabled, preamp. Sound effects: effect (echo/reverb/flanger/chorus) with on, mix, preset… No args lists. Example: effects {effect:\"reverb\", mix:40}",
         params: [
-            .init(name: "preset", kind: .string, description: "EQ preset (fuzzy) or ref; with effect, that effect's preset"),
+            .init(name: "preset", kind: .string, description: "EQ preset (fuzzy) or ref; with effect, that effect's preset by name"),
             .init(name: "enabled", kind: .boolean, description: "EQ on or off"),
             .init(name: "preamp", kind: .number, description: "EQ preamp dB, -12 to 12"),
             .init(name: "effect", kind: .string, description: "echo, reverb, flanger or chorus; \"off\" turns all four off"),
@@ -36,7 +36,7 @@ extension MCPTools {
         settingNames.first { args.raw[$0] != nil && !allowed.contains($0) }
     }
 
-    /// The tool's old `eq` half, unchanged.
+    /// The tool's old `eq` half; a write now ends with the status line.
     @MainActor
     private static func equalizer(_ args: MCPArgs) throws -> String {
         let e = engine
@@ -56,7 +56,8 @@ extension MCPTools {
         if let preamp = try args.double("preamp") { e.setPreamp(Float(preamp)) }
         let state = String(format: "EQ %@ · preamp %+.1f dB", e.isEQEnabled() ? "on" : "off", e.getPreamp())
         guard args.raw.isEmpty else {
-            return ([state] + done).joined(separator: " · ")
+            // A write ends with the player's state, as the sound effects' do.
+            return ([state] + done).joined(separator: " · ") + "\n" + statusLine()
         }
         let controller = e.soundEffectsController
         return state + "\n" + presetListing(names) + "\n" + SoundEffect.allCases.map { summary($0, controller) }.joined(separator: "\n")
@@ -69,9 +70,13 @@ extension MCPTools {
         let controller = engine.soundEffectsController
         let names = SoundEffect.allCases.map(\.rawValue)
         if ["off", "none", "all off"].contains(name.lowercased()) {
+            // Checked before any change: "off" takes no setting, and none is silently dropped.
+            if let stray = (settingNames + ["preset"]).first(where: { args.raw[$0] != nil }) {
+                throw MCPToolError("\"off\" turns every effect off and takes no \(stray).")
+            }
             guard !engine.soundEffectsUnavailable else { throw castingRefusal }
             controller.allOff()
-            return "Sound effects off"
+            return "Sound effects off\n" + statusLine()
         }
         guard let index = MCPMatch.best(name, in: names) else {
             throw MCPToolError("No sound effect \"\(name)\". Effects: \(names.joined(separator: ", ")), or \"off\".")
@@ -85,7 +90,9 @@ extension MCPTools {
         let presets = controller.presetStore.presets(for: effect)
         var preset: SoundEffectPreset?
         if let presetName = args.string("preset") {
-            guard let index = presetIndex(presetName, in: presets.map(\.name)) else {
+            // By name, never by row: the user's presets come and go, so a row from an earlier list may
+            // now be another preset. A name that no longer exists is refused.
+            guard let index = MCPMatch.best(presetName, in: presets.map(\.name)) else {
                 throw MCPToolError("No \(effect.rawValue) preset \"\(presetName)\". Presets: \(presets.map(\.name).joined(separator: ", ")).")
             }
             preset = presets[index]
@@ -105,18 +112,18 @@ extension MCPTools {
         let on = try args.bool("on")
 
         let writes = preset != nil || !values.isEmpty || room != nil || on != nil
-        if writes {
-            guard !engine.soundEffectsUnavailable else { throw castingRefusal }
-            // One change, so the windows and the save see the whole call or none of it.
-            controller.update { settings in
-                if let preset { settings.take(effect, from: preset.settings) }
-                for (parameter, value) in values { parameter.set(value, in: &settings) }
-                if let room { settings.reverbRoom = room }
-                if on ?? true { settings.on.insert(effect) } else { settings.on.remove(effect) }
-            }
+        guard writes else {
+            return summary(effect, controller) + "\nPresets: " + presets.map(\.name).joined(separator: ", ")
         }
-        let list = writes ? "" : "\n" + presetListing(presets.map(\.name))
-        return summary(effect, controller) + list
+        guard !engine.soundEffectsUnavailable else { throw castingRefusal }
+        // One change, so the windows and the save see the whole call or none of it.
+        controller.update { settings in
+            if let preset { settings.take(effect, from: preset.settings) }
+            for (parameter, value) in values { parameter.set(value, in: &settings) }
+            if let room { settings.reverbRoom = room }
+            if on ?? true { settings.on.insert(effect) } else { settings.on.remove(effect) }
+        }
+        return summary(effect, controller) + "\n" + statusLine()
     }
 
     /// "Flanger on · Mix 50% · Speed 0.40 Hz · … · preset Default".

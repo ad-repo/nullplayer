@@ -63,6 +63,9 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     private let saveButton = NSButton(title: "Save…", target: nil, action: nil)
     private let deleteButton = NSButton(title: "Delete", target: nil, action: nil)
     private var roomPopup: NSPopUpButton?
+    /// The user's preset last picked or saved here, by name: which one Delete means when two saved
+    /// presets hold the same values. `userPresetNow` still checks the values are the preset's.
+    private var selectedPreset: String?
     private let castingNote = NSTextField(labelWithString: "Not available while casting")
 
     private init(effect: SoundEffect) {
@@ -248,7 +251,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         roomPopup?.selectItem(at: ReverbRoom.allCases.firstIndex(of: settings.reverbRoom) ?? 0)
         rebuildPresetPopup()
 
-        let casting = WindowManager.shared.audioEngine.soundEffectsUnavailable
+        let casting = isCasting
         var controls: [NSControl] = [onButton, presetPopup, saveButton]
         controls += rows.flatMap { [$0.field, $0.stepper, $0.slider] as [NSControl] }
         if let roomPopup { controls.append(roomPopup) }
@@ -260,14 +263,19 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// The preset the values match, when it is one the user saved.
+    private var isCasting: Bool { WindowManager.shared.audioEngine.soundEffectsUnavailable }
+
+    /// The user's preset this window is on: the one last picked or saved, while the values still
+    /// match it. Found by name, so a saved preset whose values equal another's is still its own.
     private func userPresetNow() -> SoundEffectPreset? {
-        guard let current = effects.currentPreset(of: effect),
-              effects.presetStore.isUserPreset(current.name, of: effect) else { return nil }
-        return current
+        guard let selectedPreset,
+              let preset = effects.presetStore.userPresets[effect, default: []].first(where: { $0.name == selectedPreset }),
+              effects.settings.matches(effect, preset.settings) else { return nil }
+        return preset
     }
 
     /// The built-in presets, a line, the user's own; "Custom" on top while the values match none.
+    /// The one shown is the user's preset when it is the one on, else the first that matches.
     private func rebuildPresetPopup() {
         let menu = NSMenu()
         let current = effects.currentPreset(of: effect)
@@ -279,7 +287,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
             for preset in user { menu.addItem(presetItem(preset.name)) }
         }
         presetPopup.menu = menu
-        if let current, let item = menu.items.first(where: { $0.representedObject as? String == current.name }) {
+        if let shown = userPresetNow() ?? current, let item = menu.items.first(where: { $0.representedObject as? String == shown.name }) {
             presetPopup.select(item)
         } else {
             presetPopup.selectItem(at: 0)
@@ -328,6 +336,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     @objc private func presetPicked() {
         guard let name = presetPopup.selectedItem?.representedObject as? String,
               let preset = effects.presetStore.presets(for: effect).first(where: { $0.name == name }) else { return }
+        selectedPreset = preset.name
         effects.applyPreset(preset, to: effect)
     }
 
@@ -343,10 +352,18 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
+        // The values the user agreed to save, not whatever is live when they confirm: a client can
+        // change the effect while the sheet is up.
+        let agreed = effects.settings
         alert.beginSheetModal(for: window) { [weak self] response in
-            guard let self, response == .alertFirstButtonReturn else { return }
-            if !self.effects.presetStore.savePreset(named: field.stringValue, for: self.effect,
-                                                    values: self.effects.settings) {
+            // Checked again at commit: a cast that started while the sheet was up stops the save.
+            guard let self, response == .alertFirstButtonReturn, !self.isCasting else { return }
+            let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if self.effects.presetStore.savePreset(named: name, for: self.effect, values: agreed) {
+                // The store announced the save before this preset was the selected one.
+                self.selectedPreset = name
+                self.refresh()
+            } else {
                 let refusal = NSAlert()
                 refusal.messageText = "Choose another name"
                 refusal.informativeText = "A preset needs a name, and the built-in presets cannot be replaced."
@@ -363,7 +380,8 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         alert.addButton(withTitle: "Delete")
         alert.addButton(withTitle: "Cancel")
         alert.beginSheetModal(for: window) { [weak self] response in
-            guard let self, response == .alertFirstButtonReturn else { return }
+            // Checked again at commit: a cast that started while the sheet was up stops the delete.
+            guard let self, response == .alertFirstButtonReturn, !self.isCasting else { return }
             self.effects.presetStore.deletePreset(named: current.name, for: self.effect)
         }
     }

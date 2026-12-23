@@ -78,8 +78,8 @@ enum MCPProtocol {
     /// Runs a tool. Every failure becomes readable text for the model, never a protocol error.
     static func call(_ name: String, arguments: [String: Any]) async -> (text: String, isError: Bool) {
         let all = tools
-        let name = renamed[name] ?? name
-        guard let tool = all.first(where: { $0.name == name })
+        let target = renamed[MCPMatch.normalize(name)] ?? name
+        guard let tool = all.first(where: { $0.name == target })
             ?? MCPMatch.best(name, in: all.map(\.name), threshold: 0.8).map({ all[$0] }) else {
             return ("Unknown tool \"\(name)\". Tools: \(all.map(\.name).joined(separator: ", "))", true)
         }
