@@ -37,7 +37,7 @@ extension AIMPSkinControl {
         /// The value a slider, knob or key moves: a player value, or an equalizer band found on
         /// the player's scale as each frame draws (`AIMPSkinHostState.eqBand`).
         enum Moves: Sendable {
-            case provider(AIMPSkinProvider?)
+            case provider(AIMPSkinProvider)
             case equalizerBand(aimp: Int)
         }
 
@@ -70,7 +70,9 @@ extension AIMPSkinControl {
             var hint: String?
         }
 
-        /// `className`: a `SliderMasked` with press handlers is a key the wheel turns.
+        /// `className`: a `SliderMasked` with press handlers is a key the wheel turns. The class is read as
+        /// written, not the control's kind: a `Button` bound to a list is a list, yet its press still reads
+        /// its class (`press`), so the class strings stay here.
         init(className: String?, handlers: Handlers, bindings: AIMPSkinBindings, index: AIMPSkinIndex) {
             let pressed = Self.press(bindings, handlers: handlers, index: index)
             var displacedMenu: AIMPSkinTarget.Kind?
@@ -95,7 +97,7 @@ extension AIMPSkinControl {
             }
             // A control that acts on a left click and names a `PopupMenu` opens the menu on a right
             // click (Sony TC-RX80's EQUALIZER: on/off on the left, the skin's EQ menu on the right).
-            let popup = handlers.popupMenu.map { AIMPSkinTarget.Kind.menu(index.menuNames.contains($0) ? .custom($0) : AIMPSkinPopup($0)) }
+            let popup = handlers.popupMenu.map { AIMPSkinTarget.Kind.menu(Self.popupMenu($0, index: index)) }
             let pressOpensMenu: Bool = if case .menu = press { true } else { false }
             rightClick = Self.rightClick(bindings, index: index) ?? (pressOpensMenu ? nil : popup) ?? displacedMenu
             holdAction = bindings.all("ActionOnHold").first { $0.pin == "Action" && $0.expression == nil }?.source.flatMap(AIMPAction.init)
@@ -113,8 +115,9 @@ extension AIMPSkinControl {
             if let action, let source = action.source {
                 if source == "prvEqualizer", let pin = action.pin {
                     // AIMP 4 has 18 bands (`Band1`–`Band18`), AIMP 5 has 20 (`Band0`–`Band19`).
+                    // Neither a preamp nor a band: no value moves (nil, as a control with no `Action` source).
                     moves = pin == "Preamp" ? .provider(.preamp)
-                        : pin.hasPrefix("Band") ? Int(pin.dropFirst(4)).map { .equalizerBand(aimp: $0) } ?? .provider(nil) : .provider(nil)
+                        : pin.hasPrefix("Band") ? Int(pin.dropFirst(4)).map { .equalizerBand(aimp: $0) } : nil
                 } else {
                     // A declared counter is the skin's own value, even under a `prv…` name: its drag moves
                     // the counter (`counter(of:)` takes only `.named`), not the player's effect.
@@ -204,7 +207,12 @@ extension AIMPSkinControl {
             }
             if let handler = handlers.onClick { return .handler(handler) }
             if let down = handlers.onMouseDown { return .hold(down: down, up: handlers.onMouseUp) }
-            return handlers.popupMenu.map { .menu(index.menuNames.contains($0) ? .custom($0) : AIMPSkinPopup($0)) }
+            return handlers.popupMenu.map { .menu(Self.popupMenu($0, index: index)) }
+        }
+
+        /// The menu a `PopupMenu` names: one the skin builds (`AIMPSkinCustomMenu`), else AIMP's own.
+        static func popupMenu(_ name: String, index: AIMPSkinIndex) -> AIMPSkinPopup? {
+            index.menuNames.contains(name) ? .custom(name) : AIMPSkinPopup(name)
         }
 
         /// A link's fixed `Expression` for a player value, AIMP's 0–100 as 0–1: nil for none or one
@@ -312,5 +320,17 @@ extension AIMPSkinControl {
             }
             return text.map { .text(AIMPSkinLanguage.expanded($0, strings: strings)) }
         }
+    }
+}
+
+extension AIMPSkinControl {
+    /// A key that scrolls a playlist tab row (`PlaylistTabs.ScrollUp`, `ScrollDown`): NullPlayer has
+    /// one playlist, its tab always fits, and AIMP 5.40 turns such keys off while nothing is hidden:
+    /// MediaTower's ◂ ▸ either side of its "Default" tab show their disabled frame, nothing.
+    func scrollsFittingTabs(index: AIMPSkinIndex) -> Bool {
+        guard let link = bindings["Action"], link.pin == "ScrollUp" || link.pin == "ScrollDown",
+              let source = link.source, case .control(let tabs)? = index.byName[source], case .playlistTabs = tabs.kind
+        else { return false }
+        return true
     }
 }

@@ -121,10 +121,10 @@ struct AIMPSkinState: Equatable, Sendable {
         /// When a `LogicalOperatorTimer` last fired, on the window's clock.
         var timerFired: Double?
         /// The inputs a script last ran on (`AIMPSkinScript.Engine.settle`, `AIMPSkinDataflow.inputs`).
-        var scriptInputs: [Double]?
+        var scriptInputs: [AIMPSkinDataflow.Trigger]?
         /// The inputs a `CurrentValue`-bound counter's push was first seen on as the skin loaded, before any run of it:
         /// a baseline, not a run, so the first run still sets the counter up (`AIMPSkinScript.Engine.settle`).
-        var setupBaseline: [Double]?
+        var setupBaseline: [AIMPSkinDataflow.Trigger]?
         /// An animator that keeps its own frame: one a script set (`Set('FrameIndex', 0)`: a speaker's
         /// visualization handler kicks its cone) or one that stops itself (`Accessibility` on its own
         /// `AnimationFrameIndex`), and when it last stepped; a `StateDisplay`'s `State` a script set.

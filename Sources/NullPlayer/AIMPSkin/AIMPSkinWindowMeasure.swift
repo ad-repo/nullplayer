@@ -76,37 +76,46 @@ extension AIMPSkinRenderer {
         if formName == nil, let width = fixedWidth(of: root, holdsWindow: false, docking: docking), width >= pictured { size.width = width }
         let ceiling = max(AIMPSkinPolicy.listGrowthCeiling, size.height * AIMPSkinPolicy.listGrowthFactor)
         guard let formName else {
-            // A main form gives each form docked in it at least its site's `SizeMinimal`, as AIMP holds
-            // the window to it: Trident 3's 299-px playlist site under its 242-px deck, which the deck
-            // and the site's minimum alone (260 px) left an 18-px strip of. A list the main form holds
-            // itself gets room for some rows, as a playlist window's does (Bento's all-in-one view).
-            return grown(size, form: nil, flow: docking.flow, ceiling: ceiling) { tree in
-                let offers = tree.offers
-                let sites = skin.index.sites.keys.compactMap { name -> CGFloat? in
-                    guard let rect = offers.namedRects[name], case .item(let site)? = skin.index.byName[name],
-                          let minimal = site.layout.sizeMinimal else { return nil }
-                    return minimal.height - rect.height
-                }.max() ?? 0
-                // Only a list the main form holds itself: one in a form docked in a site gets the
-                // site's `SizeMinimal` and no more, as AIMP opens it (Euphoria Lux's 100-px
-                // playlist in its 216-px site, Kriterya's, W8 Vanilla's).
-                // Not in every format (`AIMPSkinDialect.listKeepsRoom`).
-                guard skin.index.dialect.listKeepsRoom else { return sites }
-                let siteRects = skin.index.sites.keys.compactMap { offers.namedRects[$0] }
-                let list = offers.targets.first { target in
-                    target.name == AIMPSkinList.playlist.rawValue && !siteRects.contains { $0.contains(target.rect) }
-                }.map { AIMPSkinPolicy.listRoom - $0.rect.height } ?? 0
-                return max(sites, list)
-            }
+            return grown(size, form: nil, flow: docking.flow, ceiling: ceiling) { mainFormShortfall($0, skin: skin) }
         }
         // A playlist or library window leaves its list room for some rows (TASCAM CD-RW750's
         // playlist under its cover-art panel), its parts sized by their pictures alone: laid out
         // empty, it grows by what the list lacks. On the pages `state` shows, as it was measured.
         let lists = [AIMPSkinList.playlist.rawValue, AIMPSkinList.libraryTable.rawValue]
-        let natural = grown(size, form: formName, flow: docking.flow, ceiling: ceiling) { tree in
-            tree.offers.targets.first { lists.contains($0.name) }.map { AIMPSkinPolicy.listRoom - $0.rect.height } ?? 0
-        }
+        let natural = grown(size, form: formName, flow: docking.flow, ceiling: ceiling) { listShortfall($0, names: lists) }
         return placedSize(skin, form: formName, natural: natural, docking: docking)
+    }
+
+    /// How far a main form's docked parts fall short of what it needs: each dock site its `SizeMinimal`
+    /// past what it shows (`site`), and the playlist's room for some rows where the main form holds the
+    /// list itself, not one in a site (`listKeepsRoom`), the larger of the two.
+    /// A main form gives each form docked in it at least its site's `SizeMinimal`, as AIMP holds
+    /// the window to it: Trident 3's 299-px playlist site under its 242-px deck, which the deck
+    /// and the site's minimum alone (260 px) left an 18-px strip of. A list the main form holds
+    /// itself gets room for some rows, as a playlist window's does (Bento's all-in-one view).
+    private static func mainFormShortfall(_ tree: AIMPSkinLayout.Tree, skin: AIMPSkin) -> CGFloat {
+        let offers = tree.offers
+        let sites = skin.index.sites.keys.compactMap { name -> CGFloat? in
+            guard let rect = offers.namedRects[name], case .item(let site)? = skin.index.byName[name],
+                  let minimal = site.layout.sizeMinimal else { return nil }
+            return minimal.height - rect.height
+        }.max() ?? 0
+        // Only a list the main form holds itself: one in a form docked in a site gets the
+        // site's `SizeMinimal` and no more, as AIMP opens it (Euphoria Lux's 100-px
+        // playlist in its 216-px site, Kriterya's, W8 Vanilla's).
+        // Not in every format (`AIMPSkinDialect.listKeepsRoom`).
+        guard skin.index.dialect.listKeepsRoom else { return sites }
+        let siteRects = skin.index.sites.keys.compactMap { offers.namedRects[$0] }
+        let list = offers.targets.first { target in
+            target.name == AIMPSkinList.playlist.rawValue && !siteRects.contains { $0.contains(target.rect) }
+        }.map { AIMPSkinPolicy.listRoom - $0.rect.height } ?? 0
+        return max(sites, list)
+    }
+
+    /// The room a playlist or library list (`names`) leaves for some rows: the list room less the
+    /// height it is laid out at, nil-free (0 where no such list is shown).
+    private static func listShortfall(_ tree: AIMPSkinLayout.Tree, names: [String]) -> CGFloat {
+        tree.offers.targets.first { names.contains($0.name) }.map { AIMPSkinPolicy.listRoom - $0.rect.height } ?? 0
     }
 
     /// The size form `formName`, when `Schema.xml` opens its window beside the deck (`Placement` left
@@ -285,6 +294,9 @@ extension AIMPSkinRenderer {
         let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
         // An item it gives up its room for, hidden: the window loses its height, as AIMP 5.40 shrinks
         // Crysis 2 Nanosuite's deck to 415x288 when its playlist key hides its docked playlist.
+        // The height given back is the item's shown height as the skin starts (`.init()`, where the
+        // window's `natural` size was measured too), not as `state` shows it: kept as measured, since a
+        // change here moves the window's height.
         if let hidden = skin.index.collapsibleItems.first(where: { form.item(named: $0) != nil && flow.value($0, "Visibility") == 0 }),
            let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()))
                .tree(size: natural, form: formName)?.offers.namedRects[hidden] {

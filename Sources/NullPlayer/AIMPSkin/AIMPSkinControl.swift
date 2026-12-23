@@ -125,32 +125,3 @@ final class AIMPSkinControl: AIMPSkinElement, Sendable {
         }
     }
 }
-
-extension AIMPPlacement {
-    /// A control's `PlaceInfo`: `anchors` and `margins` (left, top, right, bottom) and a `Size`.
-    struct Info: Sendable {
-        let anchors: [Int]
-        let margins: [Int]
-        /// Nil when it is not two numbers: the control then has no room.
-        let size: CGSize?
-
-        /// Where it sits in `parent`, with the margins a script `moved` (0 left … 3 bottom) and the
-        /// size it `sized` (0 width, 1 height; Delphi keeps none below 0).
-        func rect(in parent: CGRect, moved: [Int: Double] = [:], sized: [Int: Double] = [:]) -> CGRect {
-            var margins = margins
-            for (side, value) in moved where margins.indices.contains(side) {
-                // One no layout holds (NaN, infinity, past a million, as `AIMPNode.numbers` has it)
-                // leaves the margin the skin gave.
-                guard let whole = Int(exactly: value.rounded()), (-1_000_000...1_000_000).contains(whole) else { continue }
-                margins[side] = whole
-            }
-            guard var size else { return .zero }
-            func given(_ axis: Int) -> CGFloat? {
-                sized[axis].flatMap { $0.isFinite && abs($0) <= 1_000_000 ? CGFloat(max(0, $0.rounded())) : nil }
-            }
-            size.width = given(0) ?? size.width
-            size.height = given(1) ?? size.height
-            return AIMPPlacement.rect(anchors: anchors, margins: margins, size: size, in: parent) ?? .zero
-        }
-    }
-}

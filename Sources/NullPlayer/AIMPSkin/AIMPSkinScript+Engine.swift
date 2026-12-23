@@ -256,7 +256,7 @@ extension AIMPSkinScript {
                         guard state.animation[name].scriptInputs == nil, !skin.index.commandCounters.contains(name) else { continue }
                         let position = Double(state.script[name].counter ?? provider.positionDefault)
                         runningKeysScriptAtLoad = skin.index.selectorCounters.contains(name)
-                        moved = runIfMoved(name, inputs: [position]) { _ in
+                        moved = runIfMoved(name, inputs: [.value(position)]) { _ in
                             guard let program = program(script) else { return false }
                             return stopsOnLimit { try runCounter(name, program, at: position) }
                         }
@@ -296,7 +296,7 @@ extension AIMPSkinScript {
         /// whether a limit stopped it, in which case the input is put back unseen, to run again on a
         /// later tick; stopped as the skin loads, it is put back as never run, so that run still
         /// only sets things up.
-        private func runIfMoved(_ name: String, inputs: [Double], _ run: (_ firstRun: Bool) -> Bool) -> Moved {
+        private func runIfMoved(_ name: String, inputs: [AIMPSkinDataflow.Trigger], _ run: (_ firstRun: Bool) -> Bool) -> Moved {
             let previous = state.animation[name].scriptInputs
             // A push the load only took a baseline for has seen that baseline: it waits for its source to move.
             guard (previous ?? state.animation[name].setupBaseline) != inputs else { return .still }

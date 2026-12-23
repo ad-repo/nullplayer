@@ -16,8 +16,6 @@ enum AIMPSkinAlignment {
 
     /// Which of a tabbed group's pages take part.
     enum Pages {
-        /// Every shown one, as alternatives: the group is as big as its biggest page.
-        case every
         /// Every shown one, else its first: a group none of whose pages counts still measures one.
         case everyElseFirst
         /// The one at the place among its tabs (`AIMPSkinIndex.tabOf`) a group, by name, shows; a
@@ -32,7 +30,6 @@ enum AIMPSkinAlignment {
         let shown = items.filter(isShown)
         guard item.isTabbedGroup else { return shown }
         switch pages {
-        case .every: return shown
         case .everyElseFirst: return shown.isEmpty ? Array(items.prefix(1)) : shown
         case .active(let page):
             guard let group = item.name else { return shown }
@@ -96,7 +93,7 @@ enum AIMPSkinAlignment {
                 guard let shared = client, sharing else { client = s; continue }
                 client = row ? CGSize(width: shared.width + s.width, height: min(shared.height, s.height))
                     : CGSize(width: min(shared.width, s.width), height: shared.height + s.height)
-            case .none?:
+            case .floating?:
                 continue
             default:
                 stacked = stacked.map { CGSize(width: min($0.width, s.width), height: $0.height + s.height) } ?? s
@@ -140,7 +137,7 @@ enum AIMPSkinAlignment {
             case .top?, nil: return 0
             case .bottom?: return 1
             case .left?, .right?: return 2
-            case .client?, .none?: return 3
+            case .client?, .floating?: return 3
             }
         }
         func key(_ i: Int) -> (Int, Int, Int) { (phase(items[i].dock), items[i].level, i) }
