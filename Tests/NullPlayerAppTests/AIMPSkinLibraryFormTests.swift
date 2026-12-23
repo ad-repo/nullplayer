@@ -357,4 +357,18 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         XCTAssertFalse(source.isShown(runtime.flow))
         XCTAssertEqual(runtime.flow.activePage("Pages"), 1, "hidden, the page stays on")
     }
+
+    /// A deck playlist with no site (a `Playlist` in `Plain`, the first holder) stays as it was: the first holder
+    /// wins, though a `PlaylistFrame` site with a playlist sits further on. Only the library's lookup prefers a site.
+    @MainActor
+    func testADeckPlaylistWithNoSiteKeepsTheFirstHolder() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Plain"><controls><control name="List" link="Playlist"/></controls></item>
+          <item class="LayoutContainer" name="PlaylistFrame"><controls><control name="Other" link="Playlist"/></controls></item></items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.playlist, flow: runtime.flow) else { return XCTFail("the deck's playlist") }
+        XCTAssertNil(site)
+        XCTAssertEqual(pages, [])
+    }
 }
