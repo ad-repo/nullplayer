@@ -314,6 +314,8 @@ final class AIMPSkinWindowTests: XCTestCase {
         XCTAssertEqual(fired, 1, "the first fire comes after the pause, once")
         // The pause is 0.4 s; timers fire late, never early, so 0.35 s is a safe floor.
         XCTAssertGreaterThanOrEqual(firstAt?.timeIntervalSince(begun) ?? 0, 0.35, "held before it acts")
+        // The repeat cadence is the timer's interval, checked on the timer itself, not by counting fires on a machine's clock.
+        XCTAssertEqual(press.holdTimer?.timeInterval, 0.1, "then every 0.1 s")
         runMainLoop(until: { fired >= 3 }, timeout: 10)
         XCTAssertEqual(press.end()?.holdFired, true)
         let after = fired

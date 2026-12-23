@@ -56,6 +56,8 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     var onFormHidden: ((AIMPSkinMainView) -> Void)?
     /// The visible frame of the screen a form is kept on: the deck's screen, else the main one. Tests set it.
     var visibleScreen: (NSWindow) -> NSRect? = { ($0.screen ?? NSScreen.main)?.visibleFrame }
+    /// Whether a form's window is minimized to the Dock. Tests stub it; minimizing for real is not theirs to do.
+    var isMinimized: (NSWindow) -> Bool = { $0.isMiniaturized }
 
     /// The form windows made so far, shown or not, for `WindowManager`'s AIMP branches.
     var materializedAuxiliaryWindows: [NSWindow] { windows.values.map(\.window) }
@@ -145,9 +147,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             windows[name]?.wasWanted = wanted
             // Minimized by the user, it reads as not visible: a state change (a timer, an animator)
             // must not bring it back while nothing asked for it again.
-            if wanted, wasWanted, windows[name]?.window.isMiniaturized == true { continue }
+            if wanted, wasWanted, let window = windows[name]?.window, isMinimized(window) { continue }
             // One no longer wanted goes, minimized or not: out of the Dock too.
-            let shown = windows[name].map { $0.window.isVisible || ($0.window.isMiniaturized && wasWanted) } ?? false
+            let shown = windows[name].map { $0.window.isVisible || (isMinimized($0.window) && wasWanted) } ?? false
             guard wanted != shown else { continue }
             guard wanted else {
                 if docked == nil { docked = dockedToDeck(deck) }

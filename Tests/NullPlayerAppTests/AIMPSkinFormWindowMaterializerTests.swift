@@ -52,6 +52,33 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     }
 
     /// A form the user minimized stays so while it is wanted; hidden meanwhile, it goes, minimized or not.
+    /// Minimized is stubbed, not done: a minimized window reads not visible, so the stub orders it out too.
+    func testAMinimizedFormGoesWhenItIsHidden() throws {
+        let (materializer, runtime) = try make(store())
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script["Speaker"].visible = true
+        update(materializer, runtime)
+        let window = try XCTUnwrap(materializer.window(for: "Speaker"))
+        XCTAssertTrue(window.isVisible)
+        var hidden = 0
+        materializer.onFormHidden = { _ in hidden += 1 }
+        var minimized = false
+        materializer.isMinimized = { $0 === window && minimized }
+        minimized = true
+        window.orderOut(nil)
+
+        update(materializer, runtime)
+        XCTAssertFalse(window.isVisible, "still wanted: left minimized, not shown")
+        XCTAssertEqual(hidden, 0)
+        runtime.state.script["Speaker"].visible = false
+        update(materializer, runtime)
+        XCTAssertEqual(hidden, 1, "hidden while minimized: it goes")
+        update(materializer, runtime)
+        XCTAssertEqual(hidden, 1, "once")
+    }
+
+    /// A form hidden and not minimized goes, and is not hidden again.
     func testAFormGoesWhenItIsHidden() throws {
         let (materializer, runtime) = try make(store())
         defer { materializer.teardown() }

@@ -19,7 +19,7 @@ final class AIMPSkinPress {
     /// sets it once, though a counter's change lands later, off the main thread
     /// (`AIMPSkinMainView.pick`).
     var picked: Int?
-    private var holdTimer: Timer?
+    private(set) var holdTimer: Timer?
     /// Set once a hold has acted: letting go then does not click.
     private(set) var holdFired = false
     /// Which press this is, counted from the first: an answer that lands after its press ended (a
