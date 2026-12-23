@@ -800,6 +800,20 @@ visual mode.
   **Remove** appears only while the current skin is one the user installed; it moves the file to the
   Trash (WMP deletes its installed copy) and falls back to the family's built-in skin, which has no
   menu entry of its own.
+- **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
+  searches every family's installed skins by name. Clicking a card applies that skin exactly as its
+  family's menu row does, switching family first. The card of the skin on screen is outlined. Its
+  preview is a snapshot of the main window, saved to
+  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>.png` (family-qualified,
+  so an Original and a Metal skin of one name stay apart) whenever the window comes to the
+  front, else the nullplayer.fyi thumbnail, else an icon. A thumbnail is downloaded only once
+  that tab has loaded the catalog, then kept in `SkinPreviews/server/<site host>/<slug>.webp` (per host,
+  so a `NULLPLAYER_SITE_URL` test build never fills the real cache) and shown from
+  there on later launches with no request; a snapshot still wins over it.
+  The **nullplayer.fyi** tab lists the site's certified skins (`/app/skins.json`) with their
+  thumbnails; one installed here reads **Installed** and applies on click, the rest only show.
+  A slug is the site's: family prefix plus the name lowercased, other characters as `-`
+  (`SkinCatalog.slug`). `NULLPLAYER_SITE_URL` points it at a local build of the site.
 
 ### Original UI Mode
 - **Skins > <family> > Switch to…** changes UI mode, returning to that family's last skin

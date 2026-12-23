@@ -1,10 +1,12 @@
 # Privacy Policy
 
-**Effective date: July 29, 2026**
+**Effective date: December 23, 2026**
 
 NullPlayer does not collect, transmit, sell, rent, or share your personal data
-with the NullPlayer developer. NullPlayer has no developer-operated analytics,
-telemetry, crash-reporting, advertising, or tracking service.
+with the NullPlayer developer. NullPlayer has no developer-operated telemetry,
+crash-reporting, advertising, or tracking service. The only analytics is a rough
+count of users on the nullplayer.fyi side, from Skin Search's skin list request,
+described under *Network features* below.
 
 ## Data stored on your device
 
@@ -66,6 +68,16 @@ NullPlayer's local playback-history database, which is not uploaded.
 The macOS Now Playing integration may also make current playback information
 available to compatible software on your Mac, such as optional Discord Music
 Presence software.
+
+Skin Search's **nullplayer.fyi** tab downloads the list of certified skins from
+nullplayer.fyi, only when you open that tab. After that, Skin Search downloads
+the thumbnail of a listed skin when its card is shown, on either tab, and keeps
+it on your Mac. These requests carry the app version and nothing that identifies
+you or your Mac. To count
+roughly how many people use NullPlayer, the site records, for the skin list
+request only, a one-way hash of the requesting IP address mixed with a secret
+value and the current month, plus the app version. It does not store IP
+addresses, and the same address gives an unrelated hash each month.
 
 Third-party services and devices receive only the information required for the
 feature you requested and handle that information under their own privacy

@@ -1,0 +1,98 @@
+import AppKit
+
+/// Skin Search's data: every skin installed on this Mac and nullplayer.fyi's catalog of certified
+/// skins. It knows nothing of any one family: a local skin is its family's own Skins-menu row
+/// (`ContextMenuBuilder.allSkinRows`), applied by sending that row's action, which switches to the
+/// family first when another is on screen. Preview pictures live in `SkinPreviewStore`.
+@MainActor
+enum SkinCatalog {
+    struct LocalSkin {
+        let mode: PlayerUIMode
+        let row: NSMenuItem
+        var name: String { row.title }
+        var slug: String { SkinCatalog.slug(mode: mode, name: name) }
+        /// Names this skin's snapshot. Family-qualified, so Original and Metal skins with one name stay apart,
+        /// and prefixed, so it never equals a site slug.
+        var previewKey: String { "local-\(mode.rawValue)-\(slug)" }
+        /// On screen now: a `.wal` row stays ticked while another family is shown.
+        var isShown: Bool { row.state == .on && mode == WindowManager.shared.uiMode }
+
+        @MainActor func apply() {
+            if let action = row.action { NSApp.sendAction(action, to: row.target, from: row) }
+        }
+    }
+
+    /// One row of the site's `/app/skins.json`: `[slug, name, family, …]`; columns past the third are ignored.
+    struct ServerSkin: Decodable, Equatable {
+        let slug: String
+        let name: String
+        let family: String
+
+        init(slug: String, name: String, family: String) {
+            self.slug = slug
+            self.name = name
+            self.family = family
+        }
+
+        init(from decoder: Decoder) throws {
+            var row = try decoder.unkeyedContainer()
+            slug = try row.decode(String.self)
+            name = try row.decode(String.self)
+            family = try row.decode(String.self)
+        }
+    }
+
+    /// `NULLPLAYER_SITE_URL` points it at a local build of the site (`npx @11ty/eleventy --serve`).
+    static let siteURL = resolveSiteURL(ProcessInfo.processInfo.environment["NULLPLAYER_SITE_URL"])
+
+    /// The override when it is an absolute http(s) URL with a host; `localhost:8000` parses as a URL too,
+    /// with `localhost` as its scheme, so it falls back to the production site like any other bad value.
+    nonisolated static func resolveSiteURL(_ override: String?) -> URL {
+        let production = URL(string: "https://nullplayer.fyi")!
+        guard let override, let url = URL(string: override), let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme), url.host != nil else { return production }
+        return url
+    }
+
+    static func localSkins() -> [LocalSkin] {
+        ContextMenuBuilder.allSkinRows().map { LocalSkin(mode: $0.mode, row: $0.row) }
+    }
+
+    /// The family's slug prefix on nullplayer.fyi (`/img/thumb/<prefix>-<name>.webp`).
+    nonisolated static func sitePrefix(_ mode: PlayerUIMode) -> String {
+        switch mode {
+        case .classic: return "classic"
+        case .winampModern, .cube: return "modern"
+        case .modern, .metal: return "original"
+        case .wmp: return "wmp"
+        case .audion: return "audion"
+        case .sonique: return "sonique"
+        case .aimp: return "aimp"
+        }
+    }
+
+    /// The site's slug: the family prefix, then the name lowercased with every run of other
+    /// characters as one `-` ("Base 2.91" → `classic-base-2-91`).
+    nonisolated static func slug(mode: PlayerUIMode, name: String) -> String {
+        let words = name.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
+        return ([sitePrefix(mode)] + words.map(String.init)).joined(separator: "-")
+    }
+
+    /// A slug names a thumbnail file on disk, so only the characters `slug(mode:name:)` produces pass.
+    /// Rows with any other slug are skipped; the rest of the catalog still loads.
+    nonisolated static func decodeCatalog(_ data: Data) throws -> [ServerSkin] {
+        try JSONDecoder().decode([ServerSkin].self, from: data).filter { row in
+            !row.slug.isEmpty && row.slug.allSatisfy { ($0.isASCII && ($0.isLowercase || $0.isNumber)) || $0 == "-" }
+        }
+    }
+
+    /// The only request Skin Search makes that is counted on the server: it carries no identifier
+    /// beyond the app version in its User-Agent (see PRIVACY.md).
+    static func fetchServerCatalog() async throws -> [ServerSkin] {
+        var request = URLRequest(url: siteURL.appending(path: "app/skins.json"), timeoutInterval: 15)
+        request.setValue("NullPlayer/\(BundleHelper.appVersion)", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try decodeCatalog(data)
+    }
+}
