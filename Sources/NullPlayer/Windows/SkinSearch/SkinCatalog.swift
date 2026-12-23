@@ -11,6 +11,9 @@ enum SkinCatalog {
         let row: NSMenuItem
         var name: String { row.title }
         var slug: String { SkinCatalog.slug(mode: mode, name: name) }
+        /// Names this skin's snapshot. Family-qualified, so Original and Metal skins with one name stay apart,
+        /// and prefixed, so it never equals a site slug.
+        var previewKey: String { "local-\(mode.rawValue)-\(slug)" }
         /// On screen now: a `.wal` row stays ticked while another family is shown.
         var isShown: Bool { row.state == .on && mode == WindowManager.shared.uiMode }
 
@@ -40,8 +43,10 @@ enum SkinCatalog {
     }
 
     /// `NULLPLAYER_SITE_URL` points it at a local build of the site (`npx @11ty/eleventy --serve`).
-    static let siteURL = URL(string: ProcessInfo.processInfo.environment["NULLPLAYER_SITE_URL"]
-                             ?? "https://nullplayer.fyi")!
+    static let siteURL: URL = {
+        let override = ProcessInfo.processInfo.environment["NULLPLAYER_SITE_URL"].flatMap(URL.init(string:))
+        return override ?? URL(string: "https://nullplayer.fyi")!
+    }()
 
     static func localSkins() -> [LocalSkin] {
         ContextMenuBuilder.allSkinRows().map { LocalSkin(mode: $0.mode, row: $0.row) }
@@ -67,8 +72,12 @@ enum SkinCatalog {
         return ([sitePrefix(mode)] + words.map(String.init)).joined(separator: "-")
     }
 
+    /// A slug names a thumbnail file on disk, so only the characters `slug(mode:name:)` produces pass.
+    /// Rows with any other slug are skipped; the rest of the catalog still loads.
     nonisolated static func decodeCatalog(_ data: Data) throws -> [ServerSkin] {
-        try JSONDecoder().decode([ServerSkin].self, from: data)
+        try JSONDecoder().decode([ServerSkin].self, from: data).filter { row in
+            !row.slug.isEmpty && row.slug.allSatisfy { ($0.isASCII && ($0.isLowercase || $0.isNumber)) || $0 == "-" }
+        }
     }
 
     /// The only request Skin Search makes that is counted on the server: it carries no identifier

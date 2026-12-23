@@ -17,20 +17,23 @@ enum SkinPreviewStore {
 
     /// A snapshot taken here first, else the site's thumbnail: the copy saved by an earlier download,
     /// else downloaded and saved when `onServer` (the slug is in the fetched catalog), else nil.
-    /// Nothing is fetched for a skin the catalog does not list.
+    /// Nothing is fetched for a skin the catalog does not list. `key` names the snapshot; `slug` names
+    /// the site's thumbnail.
     /// ponytail: a saved thumbnail is never refreshed; delete `SkinPreviews/server/` to pick up a
     /// changed one, or compare ETags if the site starts replacing thumbnails.
-    static func preview(slug: String, onServer: Bool) async -> NSImage? {
-        if let hit = cache.object(forKey: slug as NSString) { return hit }
+    static func preview(key: String, slug: String, onServer: Bool) async -> NSImage? {
+        if let hit = cache.object(forKey: key as NSString) { return hit }
         let download = onServer && !misses.contains(slug)
-        guard let picture = await loadPicture(slug: slug,
-                                              download: download ? SkinCatalog.siteURL.appending(path: "img/thumb/\(slug).webp") : nil)
-        else {
+        let picture = await loadPicture(key: key, slug: slug,
+                                        download: download ? SkinCatalog.siteURL.appending(path: "img/thumb/\(slug).webp") : nil)
+        // A snapshot saved while a download waited is the preview, not the thumbnail that came back.
+        if let saved = cache.object(forKey: key as NSString) { return saved }
+        guard let picture else {
             if download { misses.insert(slug) }
             return nil
         }
         let image = NSImage(cgImage: picture, size: .zero)
-        cache.setObject(image, forKey: slug as NSString)
+        cache.setObject(image, forKey: key as NSString)
         return image
     }
 
@@ -43,17 +46,17 @@ enum SkinPreviewStore {
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let source = rep.cgImage else { return }
-        let slug = skin.slug
+        let key = skin.previewKey
         let folder = previewsFolder
-        let saved = await Task.detached { writeSnapshot(source, slug: slug, folder: folder) }.value
-        if let saved { cache.setObject(NSImage(cgImage: saved, size: .zero), forKey: slug as NSString) }
+        let saved = await Task.detached { writeSnapshot(source, key: key, folder: folder) }.value
+        if let saved { cache.setObject(NSImage(cgImage: saved, size: .zero), forKey: key as NSString) }
     }
 
     /// Disk first (the snapshot, then the saved thumbnail), then the site when `download` is set.
-    private nonisolated static func loadPicture(slug: String, download: URL?) async -> CGImage? {
+    private nonisolated static func loadPicture(key: String, slug: String, download: URL?) async -> CGImage? {
         let folder = previewsFolder
         let saved = folder.appendingPathComponent("server/\(slug).webp")
-        if let picture = decode(url: folder.appendingPathComponent("\(slug).png")) ?? decode(url: saved) {
+        if let picture = decode(url: folder.appendingPathComponent("\(key).png")) ?? decode(url: saved) {
             return picture
         }
         guard let download, let fetched = try? await URLSession.shared.data(from: download),
@@ -71,8 +74,8 @@ enum SkinPreviewStore {
         CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }
 
-    /// Scales the render to 480 px wide, writes it as `<slug>.png`, and returns the scaled picture.
-    private nonisolated static func writeSnapshot(_ source: CGImage, slug: String, folder: URL) -> CGImage? {
+    /// Scales the render to 480 px wide, writes it as `<key>.png`, and returns the scaled picture.
+    private nonisolated static func writeSnapshot(_ source: CGImage, key: String, folder: URL) -> CGImage? {
         let scale = min(1, 480 / CGFloat(max(source.width, 1)))
         let width = Int(CGFloat(source.width) * scale), height = Int(CGFloat(source.height) * scale)
         guard width > 0, height > 0,
@@ -84,7 +87,7 @@ enum SkinPreviewStore {
         guard let picture = context.makeImage(),
               let png = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:]) else { return nil }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? png.write(to: folder.appendingPathComponent("\(slug).png"))
+        try? png.write(to: folder.appendingPathComponent("\(key).png"))
         return picture
     }
 }

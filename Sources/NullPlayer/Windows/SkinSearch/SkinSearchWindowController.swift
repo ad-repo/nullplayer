@@ -25,6 +25,8 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         let local: SkinCatalog.LocalSkin?
         let onServer: Bool
         var installed: Bool { local != nil }
+        /// The installed skin's snapshot when there is one, else the site's thumbnail under `slug`.
+        var previewKey: String { local?.previewKey ?? slug }
     }
 
     private let searchField = NSSearchField()
@@ -37,6 +39,8 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     private var installed: [SkinCatalog.LocalSkin] = []
     private var serverSkins: [SkinCatalog.ServerSkin]?
     private var serverFetch: Task<Void, Never>?
+    /// Why the last catalog request failed; shown on the site tab only.
+    private var catalogError: String?
     private var showsServer: Bool { sourcePicker.selectedSegment == 1 }
 
     private init() {
@@ -110,10 +114,15 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
             ? Self.serverCards(serverSkins ?? [], installed: installed, matching: query)
             : Self.localCards(installed, serverSlugs: Set((serverSkins ?? []).map(\.slug)), matching: query)
         grid.reloadData()
-        if showsServer, serverSkins == nil { return } // the fetch sets the status
-        status.stringValue = "\(cards.count) skin\(cards.count == 1 ? "" : "s")"
+        if showsServer, serverSkins == nil {
+            status.stringValue = catalogError ?? "Loading nullplayer.fyi…"
+        } else {
+            status.stringValue = "\(cards.count) skin\(cards.count == 1 ? "" : "s")"
+        }
     }
 
+    /// A skin the fetched catalog lists can show the site's thumbnail here too (PRIVACY.md): nothing
+    /// is downloaded before the nullplayer.fyi tab has loaded the catalog.
     static func localCards(_ installed: [SkinCatalog.LocalSkin], serverSlugs: Set<String>, matching query: String) -> [Card] {
         installed.filter { matches($0.name, query) }.map {
             Card(name: $0.name, family: $0.mode.displayName, slug: $0.slug, local: $0,
@@ -139,15 +148,15 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     }
 
     private func fetchServerCatalog() {
-        status.stringValue = "Loading nullplayer.fyi…"
+        catalogError = nil
         serverFetch = Task { @MainActor in
             defer { serverFetch = nil }
             do {
                 serverSkins = try await SkinCatalog.fetchServerCatalog()
-                refresh()
             } catch {
-                status.stringValue = "Couldn't reach nullplayer.fyi: \(error.localizedDescription)"
+                catalogError = "Couldn't reach nullplayer.fyi: \(error.localizedDescription)"
             }
+            refresh()
         }
     }
 
@@ -176,7 +185,11 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
         collectionView.deselectItems(at: indexPaths)
         guard let index = indexPaths.first?.item, cards.indices.contains(index) else { return }
-        cards[index].local?.apply()
+        guard let local = cards[index].local else { return }
+        local.apply()
+        // The skin applies in place, with no key-window event: re-read what is installed and shown.
+        reloadInstalled()
+        refresh()
     }
 }
 
@@ -234,7 +247,7 @@ private final class SkinCardItem: NSCollectionViewItem {
         picture.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 32, weight: .light))
         Task { @MainActor in
-            let image = await SkinPreviewStore.preview(slug: card.slug, onServer: card.onServer)
+            let image = await SkinPreviewStore.preview(key: card.previewKey, slug: card.slug, onServer: card.onServer)
             if let image, slug == card.slug { picture.image = image }
         }
     }

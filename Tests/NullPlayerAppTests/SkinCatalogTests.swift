@@ -21,6 +21,12 @@ final class SkinCatalogTests: XCTestCase {
         ])
     }
 
+    /// A slug becomes a file name under SkinPreviews, so anything but lowercase ASCII, digits and hyphens is dropped.
+    func testCatalogSkipsRowsWhoseSlugIsNotAFileNameSafeSlug() throws {
+        let json = #"[["classic-ok", "Ok", "Winamp Classic"], ["../../victim", "X", "Winamp Classic"], ["Classic-Up", "Y", "Winamp Classic"], ["", "Z", "Winamp Classic"]]"#
+        XCTAssertEqual(try SkinCatalog.decodeCatalog(Data(json.utf8)).map(\.slug), ["classic-ok"])
+    }
+
     @MainActor
     func testSearchCardsMergeInstalledAndListedSkinsAndFilterByName() {
         let installed = [SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Base 2.91", action: nil, keyEquivalent: ""))]
@@ -29,7 +35,9 @@ final class SkinCatalogTests: XCTestCase {
 
         let local = SkinSearchWindowController.localCards(installed, serverSlugs: ["classic-base-2-91"], matching: "")
         XCTAssertEqual(local.map(\.installed), [true])
-        XCTAssertEqual(local.map(\.onServer), [true])
+        XCTAssertEqual(local.map(\.onServer), [true], "a listed skin can show the site's thumbnail on This Mac")
+        XCTAssertEqual(SkinSearchWindowController.localCards(installed, serverSlugs: [], matching: "").map(\.onServer),
+                       [false], "nothing is downloaded before the catalog has loaded")
 
         let server = SkinSearchWindowController.serverCards(listed, installed: installed, matching: "")
         XCTAssertEqual(server.map(\.installed), [true, false])

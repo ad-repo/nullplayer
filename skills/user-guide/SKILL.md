@@ -804,7 +804,8 @@ visual mode.
   searches every family's installed skins by name. Clicking a card applies that skin exactly as its
   family's menu row does, switching family first. The card of the skin on screen is outlined. Its
   preview is a snapshot of the main window, saved to
-  `~/Library/Application Support/NullPlayer/SkinPreviews/<slug>.png` whenever the window comes to the
+  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>.png` (family-qualified,
+  so an Original and a Metal skin of one name stay apart) whenever the window comes to the
   front, else the nullplayer.fyi thumbnail, else an icon. A thumbnail is downloaded only once
   that tab has loaded the catalog, then kept in `SkinPreviews/server/<slug>.webp` and shown from
   there on later launches with no request; a snapshot still wins over it.

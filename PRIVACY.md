@@ -69,9 +69,11 @@ The macOS Now Playing integration may also make current playback information
 available to compatible software on your Mac, such as optional Discord Music
 Presence software.
 
-Skin Search's **nullplayer.fyi** tab downloads the list of certified skins and
-their thumbnails from nullplayer.fyi, only when you open that tab. The request
-carries the app version and nothing that identifies you or your Mac. To count
+Skin Search's **nullplayer.fyi** tab downloads the list of certified skins from
+nullplayer.fyi, only when you open that tab. After that, Skin Search downloads
+the thumbnail of a listed skin when its card is shown, on either tab, and keeps
+it on your Mac. These requests carry the app version and nothing that identifies
+you or your Mac. To count
 roughly how many people use NullPlayer, the site records, for the skin list
 request only, a one-way hash of the requesting IP address mixed with a secret
 value and the current month, plus the app version. It does not store IP

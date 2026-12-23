@@ -8,8 +8,8 @@
   Mac** lists every installed skin, searchable by name, each with a preview; clicking one applies it,
   switching family first if another is on screen. **nullplayer.fyi** lists the site's certified skins
   with their thumbnails, and one installed here is marked **Installed** and applies on click. A
-  preview is a snapshot of the player taken the first time the skin is shown, else the site's
-  thumbnail (#1198).
+  preview is a snapshot of the player taken when the Search window comes to the front while the skin
+  is on screen, else the site's thumbnail (#1198).
 
 ### Playback
 
