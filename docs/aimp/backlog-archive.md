@@ -1788,6 +1788,16 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   Eternity v2.6, Cloud, Zoom AIO, Hysteria and ViOLET v2.2. The report's Aorn AIO v1.1 was not found to test (the
   catalogue has v1.0 only). Test: `testVersion3PlaylistPartsStayOffThePanelsAndTheRatingIsCut`.
 
+- **A175. Row 137, the AIMP painting follow-ups from PR #1027's review** (2026-12-22). Each finding re-checked against `origin/main` (b33d1544) first: `paint#1`, `#2`, `#4` and `#7` were already fixed (the budget admits before decoding, masks and waveforms are gated by `AIMPSkinPolicy.isDrawable`, the mask cache has a byte limit, the thrash is detected; `#7`'s left-over question, pictures drawing nothing for the session once over budget, is policy). Fixed: the spectrogram draws into one bitmap context, no array or `Data` copy (`paint#3`, bounded at `widest`², `testSpectrogramIsBoundedByWidest`); a stream reserves one chunk, not its declared size (`#6`, `testAStreamDeclaringAGigabyteInflatesWithoutReservingIt`); a face is made no larger than `AIMPSkinFont.largestSize`, 1,024 (`#12`, `testAFontIsMadeNoLargerThanLargestSize`); one band splitter per axis for nine-slices and strips (`#8`, `bands()`, `drawGrid()`, `span()`; nine-slices keep their unsnapped edges, since snapping them moved 249 of 2,665 corpus renders in 214 skins with no AIMP 5.40 evidence either way); the painter's dispatcher hands each multi-statement case to its own function (`#9`, row 16's painter boilerplate); `drawSpectrumBandWaves` (`#10`); text, fonts, image parsers and the VU meter in files of their own (`#11`); `strip()`, `paintCells()`, `litFrame(_:)` (`#13`); one `layered` flag and `traceControl()` (`#14`); `trackLane()` (`#15`); a static face gradient (`#16`); a type-checked strikeout (`#17`); docs (`#18`); `runOnDeepStack` (`#20`). Closed with a reason: `#5` (the markup already holds `BlurLevel` to 0–100, `testABlurLevelIsHeldToItsRange`), `#19` (the whole-file copy is what the decoder indexes, bounded by the file limit; the opacity pass stops at the first non-zero alpha), `#21` (no profile shows the cost the conditional cache is for), and the sub-parts of `#3` (the row map, O(height) a draw) and `#16` (faces are cached by `AIMPSkinFont.drawn`). The corpus render (793 of 797 skins, 2,665 images) is byte-identical to `origin/main`'s.
+
+  Verbatim:
+
+  137. **Painting follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `3-painting.md`).
+      S3: `paint#3` (a 4096-px spectrogram allocates 64 MB twice per frame), `paint#6` (a `bitz`
+      stream reserves its declared 1 GB before inflating), `paint#12` (a font's size scales up to
+      65535× from its tables, with only a floor). S4: `paint#8`, `#10`, `#11`, `#13` to `#21`.
+      `paint#9` is row 16's painter boilerplate. **Done when** each is fixed or closed with a reason.
+
 - **A173. The playlist's one-line rows** (2026-12-22, ad-repo/nullplayer#1175; reported there, never a row).
   Skins' preview pictures show two playlist looks because AIMP has options for them, not the skins: "Show
   track number", "Show second line with info" and "Show rating". The playlist's right-click menu now has

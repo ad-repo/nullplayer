@@ -137,7 +137,8 @@ enum AIMPSkinZlib {
         let source = UnsafeMutablePointer<UInt8>.allocate(capacity: chunk)
         defer { source.deallocate() }
         var output = Data()
-        output.reserveCapacity(expected.map { min($0, limit) } ?? chunk)
+        // One chunk up front: a stream may declare far more than it inflates, and `output` grows as it does.
+        output.reserveCapacity(chunk)
         try input.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             var fed = 0
             stream.pointee.src_ptr = UnsafePointer(source)

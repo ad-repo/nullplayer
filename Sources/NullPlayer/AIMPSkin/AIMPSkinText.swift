@@ -120,6 +120,7 @@ enum AIMPSkinText {
         append(rest)
         return out
     }
+
     /// Marks a run AIMP strikes out: Core Text draws no strikethrough, so the canvas rules it
     /// (`AIMPSkinCanvas.strike`).
     static let strikeout = NSAttributedString.Key("AIMPStrikeout")
