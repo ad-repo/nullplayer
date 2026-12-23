@@ -83,7 +83,7 @@ enum AIMPSkinSurfaceSource {
     /// the item named `PlaylistFrame` that holds it where there is one, `.some(nil)` where the list
     /// has no such item around it; nil where the deck draws none.
     private static func deckPlaylist(_ flow: AIMPSkinDataflow) -> DeckSite? {
-        deckSite(flow, isSite: { $0.caseInsensitiveCompare("PlaylistFrame") == .orderedSame }) {
+        deckSite(flow, sitedFirst: false, isSite: { $0.caseInsensitiveCompare("PlaylistFrame") == .orderedSame }) {
             if case .playlist = $0 { true } else { false }
         }
     }
@@ -94,7 +94,7 @@ enum AIMPSkinSurfaceSource {
     /// starts hidden (Office2016's `Library_TAB`); `.some(nil)` where they are always there; nil where
     /// the deck draws none.
     private static func deckLibrary(_ flow: AIMPSkinDataflow) -> DeckSite? {
-        deckSite(flow, isSite: { isTurnedPage($0, flow) || startsHidden($0, flow) }) {
+        deckSite(flow, sitedFirst: true, isSite: { isTurnedPage($0, flow) || startsHidden($0, flow) }) {
             switch $0 {
             case .libraryTree, .libraryTable: true
             default: false
@@ -119,10 +119,12 @@ enum AIMPSkinSurfaceSource {
         let pages: [String]
     }
 
-    /// The first control the main form holds now (`AIMPSkinDataflow.items(in:)`) that `holds` passes and that has
-    /// a site around it, with that site (`DeckSite`); else one with none (Luminescence AIO's library tree, in a side
-    /// panel that follows the page its table is on), or nil where the deck has none.
-    private static func deckSite(_ flow: AIMPSkinDataflow, isSite: (String) -> Bool,
+    /// The first control the main form holds now (`AIMPSkinDataflow.items(in:)`) that `holds` passes, with its
+    /// site (`DeckSite`), or nil where the deck has none. With `sitedFirst` (the library), a control with no site
+    /// around it is kept only as a fallback: a site-bearing one further on wins (Luminescence AIO's library tree,
+    /// in a side panel that follows the page its table is on, gives way to a table with a site). Without it (the
+    /// playlist), the first holder wins, sited or not, as it always has.
+    private static func deckSite(_ flow: AIMPSkinDataflow, sitedFirst: Bool, isSite: (String) -> Bool,
                                  holds: (AIMPControlClass) -> Bool) -> DeckSite? {
         // `route`: the turned pages above `item`, outermost first.
         func find(_ item: AIMPSkinItem, route: [String], site: DeckSite?) -> DeckSite? {
@@ -134,7 +136,7 @@ enum AIMPSkinSurfaceSource {
             var siteless: DeckSite?
             for child in flow.items(in: item) {
                 guard let found = find(child, route: below, site: site) else { continue }
-                if found.site != nil { return found }
+                if found.site != nil || !sitedFirst { return found }
                 siteless = siteless ?? found
             }
             return siteless
