@@ -188,7 +188,7 @@ final class HostedWindowBorderLayout {
     private func openingInterior(for window: NSWindow, fallback: SkinnedSurfaceChrome.Metrics,
                                  border: SkinnedSurfaceChrome.Metrics?) -> CGSize? {
         let stored = border.flatMap { Self.storedInterior(forIdentifier: window.accessibilityIdentifier(), border: $0) }
-        guard let size = stored ?? Self.defaultInterior(for: window, fallback: fallback) else { return nil }
+        guard let size = stored ?? Self.defaultInterior(for: window, fallback: fallback, border: border) else { return nil }
         guard let least = Self.minimumFollowingUISize(of: window, fallback: fallback) else { return size }
         return CGSize(width: max(least.width, size.width), height: max(least.height, size.height))
     }
@@ -309,12 +309,15 @@ final class HostedWindowBorderLayout {
 
     private static func storedInterior(forIdentifier id: String, border: SkinnedSurfaceChrome.Metrics) -> CGSize? {
         defaultsKey(forIdentifier: id).flatMap { UserDefaults.standard.dictionary(forKey: $0) }
-            .flatMap { interior(stored: $0, border: border, scale: WindowManager.shared.classicScaleMultiplier) }
+            .flatMap { interior(stored: $0, border: border, scale: WindowManager.shared.classicScaleMultiplier,
+                                heightLimit: WindowManager.shared.libraryHeightLimit) }
     }
 
     /// The interior `persist` stored, at `scale`. One stored with the UI Size it was read at has changed
-    /// since as an open window does, border and all; one without is the same at every UI Size.
-    static func interior(stored: [String: Any], border: SkinnedSurfaceChrome.Metrics, scale: CGFloat) -> CGSize? {
+    /// since as an open window does, border and all, up to `heightLimit`; one without is the same at every
+    /// UI Size.
+    static func interior(stored: [String: Any], border: SkinnedSurfaceChrome.Metrics, scale: CGFloat,
+                         heightLimit: CGFloat) -> CGSize? {
         guard let width = (stored["w"] as? Double).map({ CGFloat($0) }),
               let height = (stored["h"] as? Double).map({ CGFloat($0) }),
               width > 0, height > 0
@@ -324,7 +327,8 @@ final class HostedWindowBorderLayout {
         else { return size }
         let ratio = scale / CGFloat(storedScale)
         let outer = outerSize(interior: size, border: border)
-        return interiorSize(outer: CGSize(width: outer.width * ratio, height: outer.height * ratio), border: border)
+        return interiorSize(outer: CGSize(width: outer.width * ratio, height: min(outer.height * ratio, heightLimit)),
+                            border: border)
     }
 
     /// **The same rule, for one window, before it is ordered front (W248).**
@@ -606,11 +610,13 @@ final class HostedWindowBorderLayout {
     }
 
     /// The interior of a window's default size: the size it opens at with nothing saved, less the
-    /// chrome it draws for itself there.
-    private static func defaultInterior(for window: NSWindow,
-                                        fallback: SkinnedSurfaceChrome.Metrics) -> CGSize? {
-        WindowManager.shared.nativeWindowDefaultSize(for: window).map {
-            interiorSize(outer: $0, border: SkinnedSurfaceChrome.paletteMetrics(fallback))
+    /// chrome it draws for itself there. A lent `border` counts toward the height the screen has room for.
+    private static func defaultInterior(for window: NSWindow, fallback: SkinnedSurfaceChrome.Metrics,
+                                        border: SkinnedSurfaceChrome.Metrics?) -> CGSize? {
+        let own = SkinnedSurfaceChrome.paletteMetrics(fallback)
+        let added = border.map { $0.titleHeight + $0.bottomBorder - own.titleHeight - own.bottomBorder } ?? 0
+        return WindowManager.shared.nativeWindowDefaultSize(for: window, addedHeight: added).map {
+            interiorSize(outer: $0, border: own)
         }
     }
 

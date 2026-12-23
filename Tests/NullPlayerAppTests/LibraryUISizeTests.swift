@@ -264,15 +264,32 @@ final class LibraryUISizeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(library.frame.height, library.minSize.height)
     }
 
+    /// The lent border is part of the height the screen has room for, which the default at 200% fills.
+    func testUnderALentFrameAReopenedLibraryIsNoTallerThanTheScreen() async throws {
+        let library = try openLibrary(.wmp)
+        let player = try XCTUnwrap(manager.mainWindowController?.window)
+        let screen = try XCTUnwrap(player.screen ?? NSScreen.main).visibleFrame
+        player.setFrameTopLeftPoint(NSPoint(x: screen.minX + 20, y: screen.maxY))
+        manager.togglePlexBrowser()
+        try await lendFrame()
+        // Tall enough for the screen to be the limit on any display.
+        manager.uiScaleLevel = .p300
+        manager.togglePlexBrowser()
+        XCTAssertEqual(library.frame.height, max(library.minSize.height, screen.height), accuracy: 2)
+    }
+
     /// The stored size carries the UI Size it was read at, whether or not there was a window to resize.
     func testAStoredInteriorFollowsUISize() {
         let border = SkinnedSurfaceChrome.Metrics(titleHeight: 40, leftBorder: 40, rightBorder: 40, bottomBorder: 40)
         func interior(_ stored: [String: Any], _ scale: CGFloat) -> CGSize? {
-            HostedWindowBorderLayout.interior(stored: stored, border: border, scale: scale)
+            HostedWindowBorderLayout.interior(stored: stored, border: border, scale: scale, heightLimit: 1000)
         }
         let stored: [String: Any] = ["w": 820.0, "h": 420.0, "scale": 1.0]
         XCTAssertEqual(interior(stored, 1), CGSize(width: 820, height: 420))
         XCTAssertEqual(interior(stored, 2), CGSize(width: 1720, height: 920), "900x500 with its border, doubled")
+        XCTAssertEqual(interior(stored, 3), CGSize(width: 2620, height: 920), "1500 high, held at the limit")
+        XCTAssertEqual(interior(["w": 820.0, "h": 1420.0, "scale": 1.0], 1), CGSize(width: 820, height: 1420),
+                       "the size the user gave it at this UI Size")
         XCTAssertEqual(interior(["w": 820.0, "h": 420.0], 2), CGSize(width: 820, height: 420), "another window's, or an older version's")
     }
 }

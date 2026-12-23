@@ -1564,8 +1564,8 @@ class WindowManager {
     /// **The size a NullPlayer-native window opens at in every mode**, where nothing is saved for
     /// it: `nativeWindowDefaultWidth` by the window's classic default height. The one table the
     /// classic `resetToDefaultFrame()`s and a hosted window's reseed on a skin switch both read.
-    /// Nil for a window that is not one of them.
-    func nativeWindowDefaultSize(for window: NSWindow) -> CGSize? {
+    /// Nil for a window that is not one of them. `addedHeight` is what a lent border adds to the window.
+    func nativeWindowDefaultSize(for window: NSWindow, addedHeight: CGFloat = 0) -> CGSize? {
         let scale = classicScaleMultiplier
         let width = nativeWindowDefaultWidth
         switch window {
@@ -1583,9 +1583,7 @@ class WindowManager {
         case plexBrowserWindowController?.window:
             // The height it has at 100%, or more where the screen has the room.
             let size = ClassicLibraryBrowserWindowController.defaultSize
-            let height = mainWindowController?.window.map {
-                libraryHeight(size.height * scale, besidePlayer: dockingFrame(of: $0))
-            } ?? size.height
+            let height = min(size.height * scale, libraryHeightLimit - addedHeight)
             return CGSize(width: size.width * scale, height: max(size.height, height))
         case sonosWindowController?.window, lyricsWindowController?.window:
             return CGSize(width: width, height: 270 * scale)
@@ -2652,9 +2650,10 @@ class WindowManager {
         postLayoutChangeNotification()
     }
 
-    /// `height`, or what the screen has room for beside the player.
-    private func libraryHeight(_ height: CGFloat, besidePlayer mainFrame: NSRect) -> CGFloat {
-        min(height, clampToScreen(sideWindowHeight: height, mainFrame: mainFrame))
+    /// The tallest a UI Size change makes the Library: what the screen has room for beside the player.
+    var libraryHeightLimit: CGFloat {
+        guard let player = mainWindowController?.window else { return .greatestFiniteMagnitude }
+        return clampToScreen(sideWindowHeight: .greatestFiniteMagnitude, mainFrame: dockingFrame(of: player))
     }
 
     private func createPlexBrowserWindowController() {
@@ -5474,7 +5473,7 @@ class WindowManager {
             } else {
                 // The player alone, or a skin's: no stack for the Library to span (W237). A closed one
                 // that docks to a stack takes its height when it opens.
-                size.height = max(plexWindow.minSize.height, libraryHeight(size.height, besidePlayer: mainDockingFrame))
+                size.height = max(plexWindow.minSize.height, min(size.height, libraryHeightLimit))
             }
             // A closed one is resized where it is, for the next time it opens.
             let topLeft = plexWindow.isVisible
