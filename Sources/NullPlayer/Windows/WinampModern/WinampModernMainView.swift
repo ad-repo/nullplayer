@@ -659,8 +659,23 @@ final class WinampModernMainView: NSView {
     /// when the palette they draw with actually changed.
     func paletteDidChange() {
         applySurfacePalette()
+        readMetalFinish()
         NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         needsDisplay = true
+    }
+
+    /// The metal this window's face is drawn in, for NullPlayer's own windows: read when the skin loads
+    /// and when its palette moves, since a draw of the whole scene is too much for each style read.
+    private(set) var metalFinish: MetalFinish?
+
+    func readMetalFinish() {
+        let size = renderer.canvasSize
+        guard size.width >= 1, size.height >= 1,
+              let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        renderer.draw(in: context)
+        metalFinish = context.makeImage().flatMap { MetalFinish.match(face: $0) }
     }
 
     private var appliedSurfacePalette: WasabiPalette?

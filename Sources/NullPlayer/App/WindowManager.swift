@@ -1270,7 +1270,14 @@ class WindowManager {
     /// us. `.hostedSurfaceStyleDidChange` prompts consumers to re-read this accessor; its broader
     /// layout and border-growth semantics are documented at the notification declaration.
     var winampModernSurfaceStyle: WinampModernSurfaceStyle? {
-        winampModernPalette.map { WinampModernSurfaceStyle(palette: $0) }
+        guard let controller = walEngineController, let palette = controller.currentPalette else { return nil }
+        return controller.fallbackStyle(for: palette)
+    }
+
+    /// The style of a surface mounted in the hosting skin's own frame: a `.wal` skin's flat palette, as
+    /// everything else in that frame wears; `hostedSurfaceStyle` in every other family.
+    var mountedSurfaceStyle: SkinnedSurfaceStyle? {
+        winampModernPalette.map { WinampModernSurfaceStyle(palette: $0) } ?? hostedSurfaceStyle
     }
 
     var winampModernPalette: WasabiPalette? {

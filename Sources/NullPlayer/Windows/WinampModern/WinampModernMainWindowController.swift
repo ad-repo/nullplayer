@@ -562,6 +562,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         // style is re-derived on the next draw, so a repaint is the whole job. Without this the only
         // thing that reskinned them was closing and reopening, which rebuilt the view.
         //
+        skinView?.readMetalFinish()
         // Posted on the failure path too: the placeholder has no palette, so those windows must fall
         // back to their classic drawing rather than keep painting a skin that is gone.
         NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
@@ -734,6 +735,11 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// (Phase 16). Nil before a skin loads and while the placeholder is showing, which is exactly
     /// when a fallback window should keep its own defaults rather than guess at a theme.
     var currentPalette: WasabiPalette? { skinView?.renderer.palette }
+
+    /// How a NullPlayer window of its own wears `palette`: on the skin's metal where its player is metal.
+    func fallbackStyle(for palette: WasabiPalette) -> WinampModernSurfaceStyle {
+        WinampModernSurfaceStyle(palette: palette, on: skinView?.metalFinish)
+    }
     /// The loaded `.wal` archive — the skin's identity for once-per-skin defaults.
     var loadedSkinURL: URL? { loadedSkin?.archive.sourceURL }
     /// The loaded skin's filename stem — the name the importer selects by and the skin scopes its own

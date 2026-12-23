@@ -184,6 +184,15 @@ posts when the style or the skin it was read for (`surfaceStyleIdentity`) change
 Spectrum default is keyed on that identity (`WindowManager.hostedStyleSkinIdentity`), so it never pairs
 a skin with the previous skin's colours.
 
+A metal deck's windows wear that metal (`AIMPSkinPalette.metalFinish`, `App/Skinning/MetalFinish.swift`):
+the Original-Metal finish nearest the face, painted by `SkinnedSurfaceChrome.drawGlossFrame`, rows in
+black or white. Metal is read from the frame's pixels: grey or warm, and shaded. The deck must show no
+playlist: glossy grey player skins shade the same but hold their list, and stereo components keep it in a
+window of its own (163 of 797 installed skins at their natural size, 2026-12-23, most of them
+components). Known misses: a few plain dark or grey skins with no playlist on the deck (VOLET, Infinite,
+iEMS) read as metal, and a deck read while a playlist is docked in it reads flat until the skin is read
+again. The other families' rule: `skin-subsystem-blueprint` § the style seam.
+
 What an AIMP palette change writes, per `.hostedSurfaceStyleDidChange` consumer (audited, not gated):
 - `AuxiliarySurfaceView`: relayout and repaint, AIMP is in its family list;
 - `WindowManager.handleHostedSurfaceStyleDidChange`: the Spectrum window's vis_classic default, once per

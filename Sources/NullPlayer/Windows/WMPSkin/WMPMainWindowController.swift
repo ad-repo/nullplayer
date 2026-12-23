@@ -1455,6 +1455,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         if palette.background == nil {
             palette.sampledBackground = WMPSurfacePalette.dominantColor(of: rendered)
         }
+        palette.metalFinish = MetalFinish.match(face: rendered)
         // The frame is adopted whether or not the palette moved: they answer different questions
         // and a view switch can leave the colours identical while the ring changes.
         hostedFrames.configure(skin: skin, playerViewID: viewID)

@@ -97,7 +97,7 @@ final class AudionFaceMainWindowController: NSWindowController, MainWindowProvid
                   shown.skin.base.width, shown.skin.base.height, shown.skin.findings.count)
         }
         self.shown = shown
-        let style = shown.map { AudionFacePalette.surfaceStyle(for: $0.skin) } ?? Self.unskinnedSurfaceStyle
+        let style = shown.map { AudionFacePalette.windowStyle(for: $0.skin) } ?? Self.unskinnedSurfaceStyle
         if style != surfaceStyle {
             surfaceStyle = style
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)

@@ -164,6 +164,14 @@ exist because `.wal` paid for them:
 - **Run every foreground through `SkinnedSurfaceStyle.legible`.** A skin format that declares colour
   per element hands you pairings the skin itself never shows, and a palette sampled from artwork was
   never chosen against any text colour. Guard each role against the ground it is *actually* drawn on.
+- **A metal skin's windows wear metal** (`App/Skinning/MetalFinish.swift`; Classic and Original never).
+  The family draws its player and calls `MetalFinish.match`, then `style.wearing`: AIMP, Audion and
+  Sonique in their palettes, `.wmz` in `publishSurfacePalette`, `.wal`/Cube in
+  `WinampModernMainView.readMetalFinish` (on load and palette change, never per style read). Paint a
+  ground with `style.fillGround`, not `background`. A surface mounted in a skin's own frame reads
+  `mountedSurfaceStyle`, which stays flat, and a `.wal` colour set by hand turns the metal off. AIMP
+  passes `.component` (its deck shows no playlist); the rest need a quarter of the face in neutral
+  shaded grey, not near-white. It reads pixels, so grey artwork can pass and gold does not.
 
 **And ask what the skin provides before opening a window of your own.** This is the half `.wmz`
 missed on the first pass: 171 of its 180 corpus skins declare a playlist and 164 an equaliser, so an

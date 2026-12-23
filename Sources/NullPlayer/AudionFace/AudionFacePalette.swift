@@ -19,6 +19,13 @@ enum AudionFacePalette {
         SkinnedSurfaceStyle(roles: roles(for: face))
     }
 
+    /// The style NullPlayer's windows wear: the face's colours, on its metal where the stopped face is metal.
+    static func windowStyle(for face: AudionFace) -> SkinnedSurfaceStyle {
+        let style = surfaceStyle(for: face)
+        return AudionFaceRenderer.render(AudionFaceScene(face: face, host: AudionFaceHostState()))
+            .flatMap { MetalFinish.match(face: $0) }.map(style.wearing) ?? style
+    }
+
     /// What the face authored, before `SkinnedSurfaceStyle` runs its foregrounds through `legible`.
     static func roles(for face: AudionFace) -> SkinnedSurfaceRoles {
         // The face as it stands stopped, mask applied: a pixel the mask cuts away is not the face.

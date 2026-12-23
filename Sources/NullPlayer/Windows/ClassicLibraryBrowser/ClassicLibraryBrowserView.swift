@@ -532,8 +532,7 @@ class ClassicLibraryBrowserView: NSView {
         // a slab painted over the whole window would square off everything the skin cut away.
         if let artwork = hostedFrame {
             let content = artwork.scaled(to: bounds.size).contentRect
-            context.setFillColor(style.background.cgColor)
-            context.fill(content)
+            style.fillGround(content, in: context)
             context.saveGState()
             // Solid interior fill has already been erased when paintsOverContent is true, so
             // preserve the whole bezel, including pixels intruding into the client rectangle.
@@ -927,9 +926,11 @@ class ClassicLibraryBrowserView: NSView {
                             width: drawBounds.width - Layout.leftBorder - Layout.rightBorder,
                             height: Layout.serverBarHeight)
         
-        // Background - always fully opaque in classic UI
-        colors.normalBackground.setFill()
-        context.fill(barRect)
+        // Background - always fully opaque in classic UI; a metal ground is the chrome's, already drawn
+        if isEmbeddedInSkin || winampModernStyle?.metalFinish == nil {
+            colors.normalBackground.setFill()
+            context.fill(barRect)
+        }
         
         let charWidth = SkinElements.TextFont.charWidth
         let charHeight = SkinElements.TextFont.charHeight

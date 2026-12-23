@@ -11,6 +11,11 @@
   preview is a snapshot of the player taken when the Search window comes to the front while the skin
   is on screen, else the site's thumbnail (#1198).
 
+- **New: NullPlayer's windows match metal skins.** Beside a metal Winamp Modern, Windows Media Player,
+  Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer
+  windows wear brushed metal like its face:
+  steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
+
 ### Playback
 
 - **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app

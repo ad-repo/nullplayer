@@ -107,6 +107,9 @@ struct SkinnedSurfaceStyle: Equatable {
     /// A button's fill while it is held down.
     let pressedFill: NSColor
 
+    /// The metal the ground is painted in, where the skin's face is metal (`wearing`); nil: the flat `background`.
+    var metalFinish: MetalFinish?
+
     // MARK: - Derivation
 
     init(roles: SkinnedSurfaceRoles) {
@@ -376,8 +379,9 @@ struct SkinnedSurfaceStyle: Equatable {
 extension SkinnedSurfaceStyle {
     /// The low and high ends of a skin-following visualization gradient: `dimText` → `currentText`.
     /// The low end is the dim text rather than the background so short, quiet bars stay visible.
-    var visualizationLow: NSColor { dimText }
-    var visualizationHigh: NSColor { currentText }
+    /// On metal, the finish's own ramp: its text is dark on light metal, and the wells are black.
+    var visualizationLow: NSColor { metalFinish?.material.spectrumLow ?? dimText }
+    var visualizationHigh: NSColor { metalFinish?.material.spectrumHigh ?? currentText }
 
     /// A `count`-step `visualizationLow` → `visualizationHigh` ramp for the spectrum analyzer's
     /// `spectrumColors` override — the hosted counterpart of `ModernSkin.spectrumColors()`, which

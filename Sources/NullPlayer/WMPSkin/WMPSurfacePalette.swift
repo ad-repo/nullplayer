@@ -42,6 +42,9 @@ struct WMPSurfacePalette: Equatable, Sendable {
     /// the view has been rendered. Only ever consulted when `background` is nil.
     var sampledBackground: WMPColor?
 
+    /// The metal of the player the skin drew, filled in by the controller from the same bitmap.
+    var metalFinish: MetalFinish?
+
     /// The app-authored WMP-neutral ground and lettering — `WMPUnskinnedMainView`'s own near-black
     /// and white. Nothing here is taken from a `.wsz`, a `.wal`, or `skin.json`.
     static let neutralBackground = WMPColor(red: 23, green: 23, blue: 23)
@@ -188,7 +191,7 @@ struct WMPSurfacePalette: Equatable, Sendable {
         let playingCandidates = [playingText, text].compactMap { $0?.nsColor } + [lettering]
         let playing = SkinnedSurfaceStyle.legible(preferring: playingCandidates, on: ground)
         let highlightText = SkinnedSurfaceStyle.legible(preferring: playingCandidates, on: highlight)
-        return SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
+        let style = SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
             background: ground,
             text: lettering,
             currentText: playing,
@@ -197,6 +200,7 @@ struct WMPSurfacePalette: Equatable, Sendable {
             treeText: lettering,
             treeSelection: highlight
         ))
+        return metalFinish.map(style.wearing) ?? style
     }
 }
 
