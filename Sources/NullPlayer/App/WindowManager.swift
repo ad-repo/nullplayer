@@ -7484,7 +7484,7 @@ class WindowManager {
         var projectMPresetIndex: Int?
         /// The family the frames were taken in. A frame's size belongs to it (rule 1 of the
         /// size-isolation plan), so a rebuild in another family keeps only the position.
-        var family: PlayerUIControllerFamily?
+        var family: PlayerUIControllerFamily
     }
 
     /// Visibility comes from the canonical getters — the ones the session save uses — because a
@@ -7579,7 +7579,7 @@ class WindowManager {
         // back out into `.wmz` (measured 2026-09-27). A window that was not docked gets its position
         // back from `restoreDetachedWindowFrames`. Within one family — Recreate Windows, the Compact
         // Window round trip — the frame is the user's and is kept.
-        let crossesFamily = snapshot.family.map { $0 != uiMode.controllerFamily } ?? false
+        let crossesFamily = snapshot.family != uiMode.controllerFamily
         func carried(_ frame: NSRect?) -> NSRect? { crossesFamily ? nil : frame }
 
         // Classic stacks main, EQ, playlist. A Classic skin's art often runs across all three as one
@@ -7930,9 +7930,8 @@ class WindowManager {
 
     /// `crossesFamily`: the frames were taken in another family. A window then keeps only its
     /// position — its size belongs to the family that drew it, and the rebuild has already opened
-    /// it at this family's default. A `.wmz`-grown analyser is never docked, so without this its
-    /// 498x278 came back in Classic (measured 2026-09-27), and an `Aqua_x1` 275x116 Playlist came back
-    /// at Classic's 344x145 (M96).
+    /// it at this family's default. Without this, a detached window grown in `.wmz` (a `.wmz`-grown
+    /// analyser is never docked) comes back at its grown size in the new family.
     private func restoreDetachedWindowFrames(_ frames: DetachedWindowFrames, crossesFamily: Bool = false) {
         let playlistWindow = playlistWindowController?.window
         let restorations: [(NSRect?, NSWindow?)] = [
@@ -8042,8 +8041,8 @@ class WindowManager {
         }
         // Entering `.wal` from another family: the skin opened its own windows while it loaded, against
         // a player not yet at its frame, so they sat at the screen's left edge. Lay them out now, as
-        // launch does once it has settled. A no-op outside `.wal`.
-        if crossesFamily { arrangeWinampModernWindows() }
+        // launch does once it has settled.
+        if crossesFamily && targetMode.controllerFamily == .winampModern { arrangeWinampModernWindows() }
         // A detached Equalizer was opened into the Classic column's slot under main; the restore moves it
         // away, so the slot it vacated is closed and the docked windows beneath it move up. The slot closes
         // first: it selects windows by their geometry, and a restored detached window must not be shifted.
