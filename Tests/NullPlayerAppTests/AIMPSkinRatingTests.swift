@@ -32,7 +32,7 @@ final class AIMPSkinRatingTests: XCTestCase {
     /// An AIMP 4/5 `Rating` reads its `IndentBetweenFrames`, as the AIMP 3.0 reader reads
     /// `IndentBetweenDigits` into it.
     @MainActor func testAMarkupRatingReadsItsIndent() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="150,27"/></properties>
           <controls><control class="Rating" name="Stars"><properties>

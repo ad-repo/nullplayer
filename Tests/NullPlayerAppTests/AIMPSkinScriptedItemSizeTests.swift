@@ -80,7 +80,7 @@ final class AIMPSkinScriptedItemSizeTests: XCTestCase {
         let skin = try deck()
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
-        <program><procedure><name text="Execute"/><compoundstmt>\(AIMPSkinScriptTests.set("Slip", "SizeMinimal.Width", "376"))</compoundstmt></procedure></program>
+        <program><procedure><name text="Execute"/><compoundstmt>\(AIMPScriptFixtures.set("Slip", "SizeMinimal.Width", "376"))</compoundstmt></procedure></program>
         """)))
         let frame = AIMPSkinRenderer.frame(skin, size: CGSize(width: 400, height: 22), host: AIMPSkinHostState(), state: engine.state)
         XCTAssertEqual(frame?.namedRects["Slip"]?.width, 376)
@@ -92,10 +92,10 @@ final class AIMPSkinScriptedItemSizeTests: XCTestCase {
     /// opening it (282).
     func testASizeSetAsTheSkinLoadsIsNotKept() throws {
         let program = { (width: String) in
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPSkinScriptTests.set("Menu", "SizeMinimal.Width", width))"
-                + "\(AIMPSkinScriptTests.set("Menu", "Tag", "7"))</compoundstmt></procedure></program>"
+            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPScriptFixtures.set("Menu", "SizeMinimal.Width", width))"
+                + "\(AIMPScriptFixtures.set("Menu", "Tag", "7"))</compoundstmt></procedure></program>"
         }
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Menu"><properties><property name="Alignment" value="laLeft"/>
           <property name="SizeMinimal" value="48,22"/></properties></item></items></layout>
         """, scripts: ["Open": program("282")], schema: """
@@ -114,7 +114,7 @@ final class AIMPSkinScriptedItemSizeTests: XCTestCase {
     /// one, as a key bound so does, while its gate lets it; with one, it sets what the expression
     /// gives (Pioneer CT-F1000's tape counter).
     func testATimerStepsACounterItIsBoundTo() throws {
-        let skin = try AIMPSkinScriptTests.skin(schema: """
+        let skin = try AIMPScriptFixtures.skin(schema: """
         <providers><provider name="Slide" class="LogicalOperatorCounter"><properties><property name="Module" value="40"/></properties></provider>
           <provider name="Shaped" class="LogicalOperatorCounter"><properties><property name="Module" value="40"/></properties></provider>
           <provider name="Step" class="LogicalOperatorTimer"><properties><property name="Interval" value="10"/><property name="Bindings">

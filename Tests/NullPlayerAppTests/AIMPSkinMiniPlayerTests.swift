@@ -160,7 +160,7 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
     func testTheSizingBandOfAShortBarIsAtItsVisibleEdge() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.scheduler.timing = .probe(clock: nil)
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         runtime.scripts.timing = .inline
         view.runtime = runtime
         var frame = try XCTUnwrap(view.drawnFrame)

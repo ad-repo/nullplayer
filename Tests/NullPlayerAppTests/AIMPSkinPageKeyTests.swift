@@ -19,21 +19,33 @@ final class AIMPSkinPageKeyTests: XCTestCase {
         runtime.start()
         defer { runtime.stop() }
         runtime.tick()
-        // Each key's lamp, left of its key's middle.
-        let lamps = [("Btn_VU", 209), ("Btn_PM1", 263), ("Btn_PM2", 319)]
-        func lit(_ x: Int) throws -> Bool {
+        // Each key's lamp is drawn inside the key's own rect, found by its control name.
+        let names = ["Btn_VU", "Btn_PM1", "Btn_PM2"]
+        let rects = try Dictionary(uniqueKeysWithValues: names.map { name -> (String, CGRect) in
+            (name, try XCTUnwrap(view.drawnFrame?.targets.first { $0.name == name }).rect)
+        })
+        /// The lit pixels inside `rect`: a lamp draws green where the key's other lamps stay dark.
+        func litCount(in rect: CGRect) throws -> Int {
             let image = try XCTUnwrap(view.drawnFrame?.image)
-            let color = try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: x * image.width / Int(size.width),
-                                                                                  y: 155 * image.height / Int(size.height)))
-            return color.greenComponent - color.redComponent > 0.5
+            let rep = NSBitmapImageRep(cgImage: image)
+            var count = 0
+            for y in Int(rect.minY)..<Int(rect.maxY) {
+                for x in Int(rect.minX)..<Int(rect.maxX) {
+                    let color = try XCTUnwrap(rep.colorAt(x: x * image.width / Int(size.width), y: y * image.height / Int(size.height)))
+                    if color.greenComponent - color.redComponent > 0.5 { count += 1 }
+                }
+            }
+            return count
         }
-        for (page, (name, lamp)) in lamps.enumerated().reversed() {
+        for (page, name) in names.enumerated().reversed() {
             let key = try XCTUnwrap(view.drawnFrame?.targets.first { $0.name == name })
             view.activate(key, at: .zero)
             runtime.tick()
             XCTAssertEqual(runtime.flow.activePage("Indicator"), page, name)
-            XCTAssertTrue(try lit(lamp), "\(name) lamp")
-            for (other, otherLamp) in lamps where other != name { XCTAssertFalse(try lit(otherLamp), "\(other) lamp, \(name) chosen") }
+            XCTAssertGreaterThan(try litCount(in: try XCTUnwrap(rects[name])), 0, "\(name) lamp")
+            for other in names where other != name {
+                XCTAssertEqual(try litCount(in: try XCTUnwrap(rects[other])), 0, "\(other) lamp, \(name) chosen")
+            }
         }
     }
 }

@@ -29,7 +29,7 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
               <controls><control link="MLTable"><properties><property name="PlaceInfo" anchors="1,1,1,1" margins="0,0,0,0" Size="10,10"/></properties></control></controls>
             </item>
             """#)
-        let skin = try AIMPSkinScriptTests.skin(form: main, entries: [("MusicLibraryFrame.xml", library)],
+        let skin = try AIMPScriptFixtures.skin(form: main, entries: [("MusicLibraryFrame.xml", library)],
                                                 schema: #"<forms><form name="MusicLibraryFrame" master="AIMPMainForm"/></forms>"#)
         let size = CGSize(width: 300, height: 200)
         XCTAssertNil(AIMPSkinRenderer.frame(skin, size: size, host: AIMPSkinHostState(), state: AIMPSkinState())?.namedRects["Tree"])
@@ -51,11 +51,11 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
                 <property name="Color" value="-1"/></properties></control></controls>
             </item>
             """#)
-        let skin = try AIMPSkinScriptTests.skin(form: main)
+        let skin = try AIMPScriptFixtures.skin(form: main)
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
-        try engine.run(Self.program(AIMPSkinScriptTests.assign("Seen", #"<dsgn><node text="FindObject"/><expr><string text="'Panel'"/></expr><node text="Get"/><expr><string text="'PlaceInfo.Size.Height'"/></expr></dsgn>"#)
-                                    + AIMPSkinScriptTests.set("Panel", "PlaceInfo.Size.Height", "50")
-                                    + AIMPSkinScriptTests.set("Panel", "PlaceInfo.Margins.Bottom", "0")))
+        try engine.run(Self.program(AIMPScriptFixtures.assign("Seen", #"<dsgn><node text="FindObject"/><expr><string text="'Panel'"/></expr><node text="Get"/><expr><string text="'PlaceInfo.Size.Height'"/></expr></dsgn>"#)
+                                    + AIMPScriptFixtures.set("Panel", "PlaceInfo.Size.Height", "50")
+                                    + AIMPScriptFixtures.set("Panel", "PlaceInfo.Margins.Bottom", "0")))
         XCTAssertEqual(engine.state.script.variables["seen"], "110", "as written")
         let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 300, height: 200), host: AIMPSkinHostState(), state: engine.state))
         XCTAssertEqual(frame.namedRects["Foot"]?.height, 0)
@@ -72,7 +72,7 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
             }
             let main = Self.layout(#"<item class="LayoutContainer" name="Lists"><properties><property name="Alignment" value="laClient"/></properties><controls>"#
                                    + control("MLGroupingTree", tree) + control("MLTable", table) + "</controls></item>")
-            let skin = try AIMPSkinScriptTests.skin(form: main)
+            let skin = try AIMPScriptFixtures.skin(form: main)
             let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 300, height: 200), host: AIMPSkinHostState(), state: AIMPSkinState()))
             return AIMPSkinFrameScheduler.Feedback(frame, index: skin.index).libraryArea?.rect
         }
@@ -108,7 +108,7 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
     /// A file's text read as a value is the number it spells, else 1 while there is any: Soot's
     /// two-line title shows while the track has an artist, its one-line title on `Value = ''`.
     func testAFilesTextReadAsAValue() throws {
-        let skin = try AIMPSkinScriptTests.skin()
+        let skin = try AIMPScriptFixtures.skin()
         var player = AIMPSkinPlayerSnapshot.probe
         let flow = { AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: player), state: AIMPSkinState()) }
         let names = AIMPSkinIndex.Names()
@@ -124,10 +124,10 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
 
     /// AIMP's album-art colours are none to a script: AIMP 5.40 has no `AlbumArt.Colors`.
     func testFindResourceOfTheAlbumArtColoursIsNil() throws {
-        let engine = AIMPSkinScript.Engine(skin: try AIMPSkinScriptTests.skin(), host: AIMPSkinHostState(), state: AIMPSkinState())
+        let engine = AIMPSkinScript.Engine(skin: try AIMPScriptFixtures.skin(), host: AIMPSkinHostState(), state: AIMPSkinState())
         try engine.run(Self.program(#"""
             <ifstmt><expr>\#(Self.find("AlbumArt.Colors.Background", from: "FindResource"))<op text="="/><dsgn><node text="nil"/></dsgn></expr>
-              <thenstmt>\#(AIMPSkinScriptTests.assign("Seen", #"<number text="1"/>"#))</thenstmt></ifstmt>
+              <thenstmt>\#(AIMPScriptFixtures.assign("Seen", #"<number text="1"/>"#))</thenstmt></ifstmt>
             """#))
         XCTAssertEqual(engine.state.script.variables["seen"], "1")
     }

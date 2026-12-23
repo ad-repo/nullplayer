@@ -171,7 +171,7 @@ final class AIMPSkinIndexTests: XCTestCase {
         """
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 330)
-        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), try XCTUnwrap(skin.naturalSize(form: nil)?.width))
     }
 
     /// A fixed page's lock takes its side margins and its group's, as its slot in the window does.
@@ -186,7 +186,7 @@ final class AIMPSkinIndexTests: XCTestCase {
         """
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8))])
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), 120)
-        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
+        XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), try XCTUnwrap(skin.naturalSize(form: nil)?.width))
     }
 
     /// A side panel saved hidden that a script shows makes the fixed page beside it the middle of

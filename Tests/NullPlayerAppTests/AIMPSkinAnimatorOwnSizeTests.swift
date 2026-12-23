@@ -21,10 +21,7 @@ final class AIMPSkinAnimatorOwnSizeTests: XCTestCase {
                                              ("Cone.img", AIMPTestProject.picture(frame.0, frame.1 * 4, frames: 4))])
         let tree = try XCTUnwrap(AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()))
             .tree(size: CGSize(width: 200, height: 200)))
-        func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-            item.controls.first { $0.control.name == "Cone" } ?? item.items.lazy.compactMap(find).first
-        }
-        let cone = try XCTUnwrap(find(tree.root))
+        let cone = try XCTUnwrap(layoutControl(named: "Cone", in: tree.root))
         XCTAssertEqual(cone.placed, cone.rect, "masked and mirrored where it is drawn")
         return cone.rect
     }

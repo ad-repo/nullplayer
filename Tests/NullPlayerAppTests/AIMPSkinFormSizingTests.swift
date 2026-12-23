@@ -46,7 +46,8 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertEqual(sizing.dragged(to: NSPoint(x: 150, y: -100), scale: 1), CGSize(width: natural.width + 150, height: natural.height + 100))
     }
 
-    /// A maximum of 0 on a side leaves that side to the usual four times the natural size.
+    /// A maximum of 0 on a side leaves that side to NullPlayer's usual four times the natural size (its
+    /// policy, not AIMP's, which is not measured here).
     func testAZeroSideOfTheMaximumIsUnbounded() throws {
         let sizing = loaded(try skin("VIS", root: #"<property name="SizeMaximal" value="600,0"/>"#), "VIS")
         XCTAssertEqual(sizing.maximum, CGSize(width: 600, height: sizing.minimum.height * 4))

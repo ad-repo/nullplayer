@@ -175,7 +175,7 @@ final class AIMPSkinPlaylistFocusFollowTests: XCTestCase {
         var player = AIMPSkinPlayerSnapshot.probe
         player.playlist = .init(rows: (1...40).map { .init(title: "Track \($0)", seconds: 120) })
         player.play(index)
-        return (AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: [:]), player: player), player)
+        return (AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: [:]), player: player), player)
     }
 
     func testThePlayingRowIsSelectedAndFocusedAtLoad() throws {

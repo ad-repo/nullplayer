@@ -435,15 +435,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     computed on main). S4: `win#5`, `#8`, `#9`, `#12`, `#13`, `#16`, `#18`, `#19`, `#21` to `#23`,
     `#25` to `#27`; `pr#8`, `#9`, `#11`, `#12`, `#14` to `#20`.
     `win#20` is row 12. `win#30` was wrong (the library lookup is synchronised). **Done when** each
-    is fixed or closed with a reason.
-139. **AIMP test-suite follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `6-tests-a.md`,
-    `7-tests-b-scripts.md`). S3: `testA#1`, `#2` (tests use the process's shared `AudioEngine`;
-    verified **not** the running app's, so no user queue or audio is touched, but state couples
-    tests), `testA#3` (a visible form window is minimized to the Dock on every run), `#5`, `#10`
-    to `#17`, `#22`, `#28`, `#29`; `testB#6` to `#10`, `#12`, `#31`. S4: `testA#9`, `#18` to `#21`,
-    `#23` to `#27`, `#30` to `#37`; `testB#13`, `#29`, `#30`, `#32`, `#36` to `#38`. The four tests
-    that can pass when they should not are S2 (`docs/aimp/pr-1027-review/S2-high.md`). **Done when**
-    each is fixed or closed with a reason.
+    is fixed or closed with a reason. From row 139 (A174), needing shared code: `testA#1` (`PlaylistMenuBuilder`'s removal helpers read `WindowManager.shared.audioEngine`, so the AIMP playlist-menu tests share the process engine; the fix is an engine parameter there) and part of `testA#2` (`MenuActions.setSRSTruBassLevel` and `EQView` read that engine, so two host tests stay on it).
 116. **`scripts/aimp_test_skin.py` robustness** (PR #1011 review, 2026-12-13). The test-skin tool
     writes a payload shared by several entries once per entry (an archive can pass the 1 GiB limit), unpacks
     into a folder that isn't empty (a stale `<entry>.png` then wins at `pack`), converts a `.png`

@@ -10,7 +10,7 @@ final class AIMPSkinPlaylistFollowTests: XCTestCase {
         player.playlist = .init(rows: (1...40).map { .init(title: "Track \($0)", seconds: 120) })
         player.play(index)
         player.shuffle = shuffle
-        return (AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: [:]), player: player), player)
+        return (AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: [:]), player: player), player)
     }
 
     /// Before a frame says how many rows show, the follow waits; the first frame scrolls to the
@@ -52,8 +52,8 @@ final class AIMPSkinPlaylistFollowTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistTop, 30, "clamped at the bottom")
     }
 
-    /// A scroll the user made stays until the track changes.
-    func testUserScrollStaysUntilTheTrackChanges() throws {
+    /// A scroll the user made stays through a volume change and a viewport resize.
+    func testUserScrollStaysThroughAVolumeChangeAndAResize() throws {
         var (runtime, player) = try runtime(playing: 2)
         runtime.notePlaylistViewport(.rows(10))
         runtime.state.lists.playlistTop = 20
@@ -71,7 +71,7 @@ final class AIMPSkinPlaylistFollowTests: XCTestCase {
         var player = AIMPSkinPlayerSnapshot.probe
         let groups = Array(repeating: "a", count: 9) + ["b", "c", "d"] + Array(repeating: "e", count: 28)
         player.playlist = .init(rows: groups.enumerated().map { .init(title: "Track \($0.offset)", seconds: 120, group: $0.element) })
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: [:]), player: player)
+        let runtime = AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: [:]), player: player)
         runtime.notePlaylistViewport(.init(rows: 4, room: 170, metrics: .init(item: 34, header: 26)))
         player.play(12)
         runtime.update(player: player)

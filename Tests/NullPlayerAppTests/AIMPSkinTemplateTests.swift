@@ -2,7 +2,7 @@ import XCTest
 @testable import NullPlayer
 
 /// `AIMPSkinTemplate`: a text control's template (`%time`, `%IF`, the track's fields, the string
-/// functions) as AIMP formats it.
+/// functions). Lines marked NullPlayer's are its own decisions where AIMP's are not measured here.
 final class AIMPSkinTemplateTests: XCTestCase {
     /// As AIMP 5.40 writes them (a test skin, Lumin's two time displays given each template, at
     /// 11 s and 12 s into a 7,500 s track): every field two digits or more unless `Z` is asked.
@@ -143,12 +143,14 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "t", isCall: false)))
         XCTAssertFalse(AIMPSkinTemplate.knows(Field(name: "Value", isCall: false)))
         let host = AIMPSkinHostState()
-        XCTAssertEqual(AIMPSkinTemplate.format("[%Chapter][%Nope(x,y)]", host: host), "[][x]", "unknown fields read empty, unknown calls their first argument")
+        // NullPlayer's decision, not measured in AIMP: unknown fields read empty, unknown calls their first argument.
+        XCTAssertEqual(AIMPSkinTemplate.format("[%Chapter][%Nope(x,y)]", host: host), "[][x]")
     }
 
     func testTextTemplatesSplitAndMeasureAsAIMPCounts() {
         let host = AIMPSkinHostState()
-        // Soot's off and on labels, split from one language string.
+        // Soot's off and on labels, split from one language string. The string functions below
+        // (`StrLeft`, `StrRight`, `StrPos`, `Copy`, `Inc`) are NullPlayer's reading, not measured in AIMP.
         XCTAssertEqual(AIMPSkinTemplate.format("%StrLeft(Off|On,%Dec(%StrPos(|,Off|On),1))", host: host), "Off")
         XCTAssertEqual(AIMPSkinTemplate.format("%StrRight(Off|On,%Dec(%Length(Off|On),%StrPos(|,Off|On)))", host: host), "On")
         XCTAssertEqual(AIMPSkinTemplate.format("%StrPos(x,abc)", host: host), "0")

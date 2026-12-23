@@ -19,7 +19,7 @@ final class AIMPSkinMultiplexerTests: XCTestCase {
         <layout><items><item name="Body"><properties><property name="Size" value="120,60"/>
           <property name="Color" value="-1"/></properties></item></items></layout>
         """
-        let skin = try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project([("AIMPMainForm.xml", main), ("Schema.xml", schema)]))
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema)]))
         XCTAssertEqual(skin.index.providers["Pick"]?.kind, .multiplexer)
         var host = AIMPSkinHostState()
         host.player.durationSeconds = 200

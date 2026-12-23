@@ -39,7 +39,7 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
         var host = AIMPSkinHostState()
         XCTAssertEqual(host.player.playlistName, "Default")
         host.player.playlistName = "Road trip"
-        let flow = AIMPSkinDataflow(skin: try AIMPSkinScriptTests.skin(), host: host, state: .init())
+        let flow = AIMPSkinDataflow(skin: try AIMPScriptFixtures.skin(), host: host, state: .init())
         XCTAssertEqual(flow.hostText(of: 0, read: AIMPSkinSource("prvPlaylistManager", "ActivePlaylistName", names: .init())),
                        "Road trip", "a script's ActivePlaylistName and a text binding to it")
         XCTAssertEqual(AIMPSkinTemplate.format("%PlaylistName", host: host), "Road trip", "AIMP 3.0's TabCtrl caption")
@@ -47,7 +47,7 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
 
     /// A trigger on the queue's name moves with the name: its number is 0 whatever the name is.
     func testAPlaylistNameTriggerMovesWithTheName() throws {
-        let skin = try AIMPSkinScriptTests.skin()
+        let skin = try AIMPScriptFixtures.skin()
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvPlaylistManager" SourcePin="ActivePlaylistName" TargetPin="Handler"/>"#),
                                 names: skin.index.names)
         func inputs(_ name: String) -> [Double] {

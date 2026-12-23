@@ -35,7 +35,7 @@ final class AIMPSkinWindowCounterTests: XCTestCase {
           <provider name="PL_Counter" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider>
         </providers></schema>
         """
-        return try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project(
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data(
             [("AIMPMainForm.xml", main), ("Schema.xml", schema), ("PlaylistForm.xml", window), ("EQForm.xml", window)]))
     }
 

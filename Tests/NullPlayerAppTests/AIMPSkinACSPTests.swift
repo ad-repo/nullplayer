@@ -409,7 +409,7 @@ final class AIMPSkinACSPTests: XCTestCase {
             ("main.ini", ini), ("MainLayout.xml", layout), ("MainClient.bmp", Self.solid(width: 40, height: 20)),
             ("PlayBtn.bmp", Self.solid(width: wide, height: 2)), ("MainEquaFrame.bmp", Self.solid(width: 30, height: 30)),
         ]))
-        XCTAssertEqual(skin.naturalSize(form: nil).map { $0.width >= 200 && $0.height >= 150 }, true, "the main window's least size")
+        XCTAssertEqual(skin.naturalSize(form: nil), CGSize(width: 200, height: 150), "the main window's least size")
         XCTAssertEqual(skin.naturalSize(form: "EquaForm"), CGSize(width: 30, height: 30), "the equalizer at what it holds")
         XCTAssertNotNil(skin.images["mainclient.img"]?.stretchColumns, "`tlc` and `trc` as `TLC` and `TRC`")
         XCTAssertEqual(skin.images["playbtn.img"]?.frameCount, 4)
@@ -451,11 +451,11 @@ final class AIMPSkinACSPTests: XCTestCase {
                                 declaredSizes: [String: Int] = [:]) -> Data {
         var header = Data("ACSP".utf8) + [version]
         header += padded(name, to: 32) + padded(author, to: 35)
-        header += le32(entries.count)
+        header += AIMPTestProject.u32(entries.count)
         var body = Data()
         for (entryName, data) in entries {
             body += version == 2 ? padded(entryName, to: 32) : Data([UInt8(entryName.utf8.count)]) + Data(entryName.utf8)
-            body += le32(declaredSizes[entryName] ?? data.count) + data
+            body += AIMPTestProject.u32(declaredSizes[entryName] ?? data.count) + data
         }
         // `NSData`'s zlib is raw DEFLATE: the package's 2-byte zlib header goes before it.
         let deflated = (try? (body as NSData).compressed(using: .zlib)) as Data? ?? Data()
@@ -466,8 +466,6 @@ final class AIMPSkinACSPTests: XCTestCase {
         Data(text.utf8.prefix(length)) + Data(repeating: 0, count: max(0, length - text.utf8.count))
     }
 
-    private static func le32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).littleEndian) { Data($0) } }
-
     /// `main.ini` as AIMP 2 writes it: UTF-16 with a byte-order mark.
     static func ini(_ text: String) -> Data { text.data(using: .utf16)! }
 
@@ -476,9 +474,9 @@ final class AIMPSkinACSPTests: XCTestCase {
         let colours: [UInt8] = palette.flatMap { $0 + [0] }
         let pixels: [UInt8] = rows.flatMap { $0 }
         let offset = 54 + colours.count
-        var data = Data("BM".utf8) + le32(offset + pixels.count) + le32(0) + le32(offset)
-        data += le32(40) + le32(width) + le32(height)
-        data += Data([1, 0, UInt8(depth), 0]) + le32(0) + le32(pixels.count) + le32(0) + le32(0) + le32(palette.count) + le32(0)
+        var data = Data("BM".utf8) + AIMPTestProject.u32(offset + pixels.count) + AIMPTestProject.u32(0) + AIMPTestProject.u32(offset)
+        data += AIMPTestProject.u32(40) + AIMPTestProject.u32(width) + AIMPTestProject.u32(height)
+        data += Data([1, 0, UInt8(depth), 0]) + AIMPTestProject.u32(0) + AIMPTestProject.u32(pixels.count) + AIMPTestProject.u32(0) + AIMPTestProject.u32(0) + AIMPTestProject.u32(palette.count) + AIMPTestProject.u32(0)
         return data + colours + pixels
     }
 

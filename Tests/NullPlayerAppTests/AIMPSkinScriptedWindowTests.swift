@@ -33,7 +33,7 @@ final class AIMPSkinScriptedWindowTests: XCTestCase {
         </items></item></items></layout>
         """
         let schema = #"<forms><form name="Settings" master="AIMPMainForm"><properties><property name="InitialVisible" value="False"/></properties></form></forms>"#
-        return try AIMPSkinScriptTests.skin(entries: [("Settings.xml", form)], scripts: scripts, schema: schema)
+        return try AIMPScriptFixtures.skin(entries: [("Settings.xml", form)], scripts: scripts, schema: schema)
     }
 
     private func setting(_ properties: [String: [String: String]]) -> AIMPSkinState {
@@ -92,9 +92,9 @@ final class AIMPSkinScriptedWindowTests: XCTestCase {
     func testAScriptReadsWhatIsLaidOutAndAnItemsMargins() throws {
         let program = """
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(AIMPSkinScriptTests.assign("Given", get("Side", "ActualWidth")))
-          \(AIMPSkinScriptTests.assign("Seen", get("Rows", "AlignmentMargins.Left") + "<op text=\"+\"/>" + get("Rows", "AlignmentMargins.Right")))
-          \(AIMPSkinScriptTests.assign("Defaulted", get("Layer", "alignmentmargins.left")))
+          \(AIMPScriptFixtures.assign("Given", get("Side", "ActualWidth")))
+          \(AIMPScriptFixtures.assign("Seen", get("Rows", "AlignmentMargins.Left") + "<op text=\"+\"/>" + get("Rows", "AlignmentMargins.Right")))
+          \(AIMPScriptFixtures.assign("Defaulted", get("Layer", "alignmentmargins.left")))
         </compoundstmt></procedure></program>
         """
         let engine = AIMPSkinScript.Engine(skin: try settings(), host: AIMPSkinHostState(), state: AIMPSkinState())
@@ -103,8 +103,8 @@ final class AIMPSkinScriptedWindowTests: XCTestCase {
         XCTAssertEqual(engine.state.script.variables["seen"], "43", "25 and 18, as written")
         XCTAssertEqual(engine.state.script.variables["defaulted"], "-736", "any case")
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
-        <program><procedure><name text="Execute"/><compoundstmt>\(AIMPSkinScriptTests.set("Layer", "AlignmentMargins.Left", "-610"))
-          \(AIMPSkinScriptTests.assign("Defaulted", get("Layer", "AlignmentMargins.Left")))</compoundstmt></procedure></program>
+        <program><procedure><name text="Execute"/><compoundstmt>\(AIMPScriptFixtures.set("Layer", "AlignmentMargins.Left", "-610"))
+          \(AIMPScriptFixtures.assign("Defaulted", get("Layer", "AlignmentMargins.Left")))</compoundstmt></procedure></program>
         """)))
         XCTAssertEqual(engine.state.script.variables["defaulted"], "-610", "as the script set it")
     }

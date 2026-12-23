@@ -82,10 +82,10 @@ final class AIMPSkinNameTests: XCTestCase {
     /// A knob's pins are the player's unless the skin declares the name: its own `prvSpeed` counter
     /// is read as its counter (`.counter`), and an undeclared one as the player's speed.
     @MainActor func testADeclaredKnobProviderIsTheSkinsOwnNotThePlayers() throws {
-        let declared = try AIMPSkinScriptTests.skin(
+        let declared = try AIMPScriptFixtures.skin(
             schema: #"<providers><provider name="prvSpeed" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider></providers>"#)
         XCTAssertEqual(AIMPSkinSource("prvSpeed", "Position", names: declared.index.names), .counter("prvSpeed"))
-        let undeclared = try AIMPSkinScriptTests.skin()
+        let undeclared = try AIMPScriptFixtures.skin()
         XCTAssertEqual(AIMPSkinSource("prvSpeed", "Position", names: undeclared.index.names), .player(.levelPosition(.speed)))
     }
 

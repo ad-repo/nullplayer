@@ -1,3 +1,5 @@
+import AppKit
+import Compression
 import Foundation
 import XCTest
 @testable import NullPlayer
@@ -38,11 +40,67 @@ enum AIMPTestProject {
                                        with: Data(count: 4))
             } }
         }
+        return aclImage(width: width, height: height, pixels: pixels, frames: frames)
+    }
+
+    /// An `ACLIMG32` picture of `width`×`height` over `pixels` (BGRA): its 16-byte header, a raw `bits`
+    /// chunk, and, given `frames`, a `layt` chunk stacking that many frames.
+    static func aclImage(width: Int, height: Int, pixels: Data, frames: Int? = nil) -> Data {
         var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bits".utf8) + u32(12 + pixels.count)
-        data += u32(0) + u32(width) + u32(height) + pixels
+        data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(width) + u32(height) + pixels
         if let frames { data += Data("layt".utf8) + u32(5) + Data([1]) + u32(frames) }
         return data
+    }
+
+    /// The BGRA-to-RGBA colour of the picture's pixel at `x`, `y` (in its own pixels, scaled from the
+    /// image's), as bytes; nil where the colour has no sRGB form.
+    static func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8]? {
+        let rep = NSBitmapImageRep(cgImage: image)
+        guard let color = rep.colorAt(x: x * rep.pixelsWide / image.width, y: y * rep.pixelsHigh / image.height)?
+            .usingColorSpace(.sRGB) else { return nil }
+        return [color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent].map { UInt8(($0 * 255).rounded()) }
+    }
+
+    /// A Windows bitmap of `width`×`height` at `bits` a pixel, its rows bottom-up as given (each already
+    /// padded to four bytes).
+    static func bitmap(width: Int, height: Int, bits: Int, rows: [[UInt8]]) -> [UInt8] {
+        func le32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }
+        let pixels = rows.flatMap { $0 }
+        return Array("BM".utf8) + le32(54 + pixels.count) + le32(0) + le32(54)
+            + le32(40) + le32(width) + le32(height) + [1, 0, UInt8(bits), 0] + le32(0) + le32(pixels.count)
+            + le32(0) + le32(0) + le32(0) + le32(0) + pixels
+    }
+
+    /// An `.acs4` body: a u32 count, `{ name, u32 offset, u32 size }` for each entry sorted by name, then the blob.
+    static func toc(_ entries: [String: Data]) -> Data {
+        var table = u32(entries.count), blob = Data()
+        for (name, bytes) in entries.sorted(by: { $0.key < $1.key }) {
+            table += utf16LE(name) + u32(blob.count) + u32(bytes.count)
+            blob += bytes
+        }
+        return table + blob
+    }
+
+    /// A zlib stream: a 2-byte header and raw DEFLATE (the checksum is never read).
+    static func zlib(_ data: Data) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: data.count + 1_024)
+        let count = data.withUnsafeBytes { source in
+            compression_encode_buffer(&out, out.count, source.bindMemory(to: UInt8.self).baseAddress!, data.count, nil, COMPRESSION_ZLIB)
+        }
+        return [0x78, 0x9C] + out.prefix(count)
+    }
+
+    /// A project file (`ACSJ`): an empty main form, and a playlist window of the skin's own;
+    /// `docked` puts the playlist in a dock site on the main form instead.
+    static func skinWithOwnPlaylist(docked: Bool = false) -> Data {
+        let entries = [
+            ("AIMPMainForm.xml", docked
+                ? #"<layout><items><item class="LayoutDockSite" name="Site"><properties><property name="Alignment" value="laClient"/><property name="ControlName" value="PlaylistWindow"/></properties></item></items></layout>"#
+                : #"<form name="AIMPMainForm"/>"#),
+            ("Schema.xml", #"<schema><forms><form name="PlaylistWindow" master="AIMPMainForm"/></forms></schema>"#),
+            ("PlaylistWindow.xml", #"<form name="PlaylistWindow"><control name="List" class="Playlist" link="Playlist"/></form>"#),
+        ]
+        return AIMPTestProject.data(entries)
     }
 
     /// A project file of `entries`, loaded.

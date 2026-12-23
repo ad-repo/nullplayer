@@ -8,7 +8,6 @@ import XCTest
 final class AIMPSkinScriptTests: XCTestCase {
     // MARK: - Declarations
 
-    /// `var X: T = value` starts at its value, and a parameter left out takes its default.
     /// A bare `&` stays as written, and an entity after it still reads.
     func testABareAmpersandLeavesTheNextEntityDecoded() {
         XCTAssertEqual(AIMPSkinScript.decodeEntities("A & B &lt; C"), "A & B < C")
@@ -21,8 +20,9 @@ final class AIMPSkinScriptTests: XCTestCase {
                        String(repeating: "&", count: run - 1) + "<")
     }
 
+    /// `var X: T = value` starts at its value, and a parameter left out takes its default.
     func testInitializersAndParameterDefaults() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program>
           <function><name text="Tries"/>
             <parameters><var><ident text="Name"/><type text="String"/></var>
@@ -50,7 +50,7 @@ final class AIMPSkinScriptTests: XCTestCase {
 
     /// Operators bind as Pascal's do, left to right within a level, a unary one to the operand after it.
     func testExpressionsCompileByPrecedence() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Seen"/></dsgn>
             <expr><number text="10"/><op text="-"/><number text="2"/><op text="*"/><number text="3"/><op text="-"/>
@@ -86,7 +86,7 @@ final class AIMPSkinScriptTests: XCTestCase {
             <expr><dsgn><node text="ALayout"/></dsgn><op text="+"/><number text="1"/></expr></assignstmt></compoundstmt>
         </procedure></program>
         """))
-        XCTAssertEqual(try Self.engine().run(program, statePosition: 2), 3)
+        XCTAssertEqual(try AIMPScriptFixtures.engine().run(program, statePosition: 2), 3)
     }
 
     /// The counter's position binds its `State` parameter even where the schema declares a variable
@@ -99,13 +99,13 @@ final class AIMPSkinScriptTests: XCTestCase {
             <expr><dsgn><node text="Seen"/></dsgn><op text="+"/><number text="1"/></expr></assignstmt></compoundstmt>
         </procedure></program>
         """))
-        XCTAssertEqual(try Self.engine().run(program, statePosition: 4), 5)
+        XCTAssertEqual(try AIMPScriptFixtures.engine().run(program, statePosition: 4), 5)
     }
 
     /// A routine's `var` parameter writes its last value back to the variable passed for it; a value
     /// parameter does not.
     func testAVarParameterWritesBack() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program>
           <procedure><name text="Bump"/>
             <parameters><varparams/><var><ident text="N"/><type text="Integer"/></var></parameters>
@@ -130,7 +130,7 @@ final class AIMPSkinScriptTests: XCTestCase {
 
     /// A `var` parameter's write survives a routine that then raises: the caller's `except` sees it.
     func testAVarParameterWriteSurvivesARaise() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program>
           <procedure><name text="Change"/>
             <parameters><varparams/><var><ident text="N"/><type text="Integer"/></var></parameters>
@@ -169,7 +169,7 @@ final class AIMPSkinScriptTests: XCTestCase {
 
     /// A unit with no `Execute` runs its own `begin … end.` block and finishes.
     func testAProgramWithoutExecuteRunsItsBlock() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><compoundstmt>
           <assignstmt><dsgn><node text="Seen"/></dsgn><expr><number text="1"/></expr></assignstmt>
         </compoundstmt><types/></program>
@@ -179,7 +179,7 @@ final class AIMPSkinScriptTests: XCTestCase {
 
     /// A program's own `var Data` is its own, initializer and all, not the event's visual object.
     func testAProgramLevelVarNamedDataIsTheProgramsOwn() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program>
           <var><ident text="Data"/><type text="Integer"/><init><expr><number text="5"/></expr></init></var>
           <compoundstmt>
@@ -202,7 +202,7 @@ final class AIMPSkinScriptTests: XCTestCase {
           </trystmt>
         </compoundstmt></procedure></program>
         """))
-        let engine = try Self.engine()
+        let engine = try AIMPScriptFixtures.engine()
         XCTAssertThrowsError(try engine.run(program)) { XCTAssertTrue($0 is AIMPSkinScript.Unsupported) }
         XCTAssertEqual(engine.state.script.variables["seen"], "1", "the cleanup ran")
         XCTAssertNil(engine.state.script.variables["given"], "the handler did not")
@@ -219,7 +219,7 @@ final class AIMPSkinScriptTests: XCTestCase {
             (-7, "mod", 3), (7, "/", 2), (1, "shl", 3), (16, "shr", 2), (2, "=", 2), (2, "<>", 3), (2, "<=", 1),
         ]
         for (left, op, right) in cases {
-            let engine = try Self.run("""
+            let engine = try AIMPScriptFixtures.run("""
             <program><procedure><name text="Execute"/><compoundstmt>
               <assignstmt><dsgn><node text="Seen"/></dsgn>
                 <expr><number text="\(left)"/><op text="\(op.replacingOccurrences(of: "<", with: "&lt;"))"/><number text="\(right)"/></expr></assignstmt>
@@ -235,7 +235,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// assignment it stopped does not happen. Uncaught, it ends the run, keeping what ran before it.
     /// A binding's expression gives nil (`AIMPSkinModelTests`).
     func testDivisionByZeroRaisesWhatExceptCatches() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <trystmt>
             <assignstmt><dsgn><node text="Seen"/></dsgn><expr><number text="1"/><op text="div"/><number text="0"/></expr></assignstmt>
@@ -255,7 +255,7 @@ final class AIMPSkinScriptTests: XCTestCase {
     /// Comparisons are numeric when a number meets a number, or text that reads as one; text
     /// against text compares as text, as Delphi's variants do.
     func testComparisonsMeetNumbersAsNumbers() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Seen"/></dsgn><expr><string text="'1.0'"/><op text="="/><number text="1"/></expr></assignstmt>
           <assignstmt><dsgn><node text="Given"/></dsgn><expr><string text="'10'"/><op text="&lt;"/><string text="'9'"/></expr></assignstmt>

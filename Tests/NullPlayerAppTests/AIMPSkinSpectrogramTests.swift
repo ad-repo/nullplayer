@@ -24,7 +24,15 @@ final class AIMPSkinSpectrogramTests: XCTestCase {
         for (hertz, fromBottom) in [(100.0, 7), (1_000, 67), (10_000, 290)] {
             let rows = litRows(hertz: hertz, height: 384)
             guard let first = rows.first, let last = rows.last else { XCTFail("\(hertz) Hz lit no row"); continue }
-            XCTAssertEqual(Double(383 - (first + last) / 2), Double(fromBottom), accuracy: 8, "\(hertz) Hz")
+            let centre = Double(383 - (first + last) / 2)
+            if hertz == 10_000 {
+                // NullPlayer draws 10 kHz 4 px above AIMP's line: an open drift, not a tolerance to widen.
+                XCTExpectFailure("10 kHz is drawn 4 px high of AIMP's line (open)") {
+                    XCTAssertEqual(centre, Double(fromBottom), accuracy: 2, "\(hertz) Hz")
+                }
+            } else {
+                XCTAssertEqual(centre, Double(fromBottom), accuracy: 2, "\(hertz) Hz")
+            }
         }
     }
 
@@ -39,7 +47,7 @@ final class AIMPSkinSpectrogramTests: XCTestCase {
         host.feedback.spectrogram.record((0..<bands).map { $0 == tone ? 1 : 0 }, at: 1)
         // The lit pixels' mean column and row, top-left origin.
         func litCentre(_ flips: String) throws -> (x: Double, y: Double) {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,100"/></properties>
               <controls><control class="SpectrogramDisplay" name="Gram"><properties>

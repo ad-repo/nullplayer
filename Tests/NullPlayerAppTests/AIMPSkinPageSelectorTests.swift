@@ -7,7 +7,7 @@ import XCTest
 final class AIMPSkinPageSelectorTests: XCTestCase {
     @MainActor func testACellForEachPageTheShownOneLitAndEachClickable() throws {
         let page = { (name: String) in #"<item class="LayoutContainer" name="\#(name)"/>"# }
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <items><item class="LayoutTabbedGroup" name="Info"><properties><property name="Alignment" value="laClient"/></properties>

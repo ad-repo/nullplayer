@@ -5,6 +5,7 @@ import XCTest
 /// BLACK ONIX): AIMP 5.40 opens its 899-px middle between 51-px `BaseLeft` and `BaseRight` at
 /// 1001 px. A client framed by strips holds them as it shares a row, as it holds them when the
 /// window opens.
+@MainActor
 final class AIMPSkinEdgeStripTests: XCTestCase {
     /// BLACK ONIX's shape: a `Middle` holding a 70-px `Panel` beside a 130-px `Screen` (pictures, each
     /// its `SizeMinimal` too), framed by 5-px tile strips: left and right docked, the top with no
@@ -30,17 +31,12 @@ final class AIMPSkinEdgeStripTests: XCTestCase {
                                          ("Panel.img", AIMPTestProject.picture(70, 100)), ("Screen.img", AIMPTestProject.picture(130, 100))])
     }
 
-    private func rects(_ skin: AIMPSkin, _ size: CGSize) throws -> [String: CGRect] {
-        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init())
-        return try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: size, form: nil)).offers.namedRects
-    }
-
     /// It opens with room for the middle and every strip around it, and lays the middle out whole.
     /// Without the strips it opened 200×100 and squeezed the screen by 10 px, as BLACK ONIX's by 102.
     func testItOpensWithRoomForTheStripsAroundTheMiddle() throws {
-        let skin = try skin()
-        XCTAssertEqual(skin.naturalSize(form: nil), CGSize(width: 210, height: 110))
-        let rects = try rects(skin, CGSize(width: 210, height: 110))
+        let built = try skin()
+        XCTAssertEqual(built.naturalSize(form: nil), CGSize(width: 210, height: 110))
+        let rects = try layoutRects(built, CGSize(width: 210, height: 110))
         XCTAssertEqual(rects["Middle"], CGRect(x: 5, y: 5, width: 200, height: 100))
         XCTAssertEqual(rects["Screen"]?.width, 130)
         XCTAssertEqual(rects["Left"]?.minX, 0)
@@ -97,7 +93,7 @@ final class AIMPSkinEdgeStripTests: XCTestCase {
         let schema = #"<schema><forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="4"/></properties></form></forms></schema>"#
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8)), ("Schema.xml", Data(schema.utf8)),
                                              ("Vertical.img", AIMPTestProject.picture(5, 40))])
-        let rects = try rects(skin, CGSize(width: 160, height: 40))
+        let rects = try layoutRects(skin, CGSize(width: 160, height: 40))
         XCTAssertEqual(rects["A"]?.width, 60)
         XCTAssertEqual(rects["AInner"]?.width, 50)
         XCTAssertEqual(rects["B"]?.width, 100)

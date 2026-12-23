@@ -21,7 +21,7 @@ final class AIMPSkinLiveLyricsTests: XCTestCase {
     """
 
     func testDisplaysShowTheLyricsAndThePanelHidesWithThem() throws {
-        let skin = try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project([("AIMPMainForm.xml", Self.main)]))
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", Self.main)]))
         XCTAssertTrue(skin.index.showsLiveLyrics)
         guard case .control(let all)? = skin.index.byName["All"], case .control(let line)? = skin.index.byName["Line"],
               case .control(let panel)? = skin.index.byName["NoLyrics"] else {
@@ -41,7 +41,7 @@ final class AIMPSkinLiveLyricsTests: XCTestCase {
     }
 
     func testALyricsDisplayShowsAllTheTextPastATemplateLimit() throws {
-        let skin = try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project([("AIMPMainForm.xml", Self.main)]))
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", Self.main)]))
         guard case .control(let all)? = skin.index.byName["All"] else { return XCTFail("no display") }
         var host = AIMPSkinHostState()
         let long = String(repeating: "a", count: AIMPSkinTemplate.textLimit + 1)
@@ -51,14 +51,14 @@ final class AIMPSkinLiveLyricsTests: XCTestCase {
     }
 
     func testAnItemsVisibilityReadingTheLyricsAlsoLooksThemUp() throws {
-        let skin = try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project([
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
             ("AIMPMainForm.xml", #"<layout><items><item name="Body"><properties><property name="Size" value="120,60"/></properties><items><item name="Gate"><properties><property name="Size" value="10,10"/><property name="Bindings"><link Source="prvPlayingFileInfo" SourcePin="LiveLyrics" TargetPin="Visibility"/></property></properties></item></items></item></items></layout>"#),
         ]))
         XCTAssertTrue(skin.index.showsLiveLyrics)
     }
 
     func testASkinWithNoLyricsDisplayHasNoneLookedUp() throws {
-        let skin = try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project([
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
             ("AIMPMainForm.xml", #"<layout><items><item name="Body"><properties><property name="Size" value="120,60"/></properties></item></items></layout>"#),
         ]))
         XCTAssertFalse(skin.index.showsLiveLyrics)

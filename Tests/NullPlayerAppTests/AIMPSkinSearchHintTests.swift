@@ -29,10 +29,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
         state.lists.setSearch(.playlist, typed, shown: [])
         let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state))
         let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 300, height: 300)))
-        func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-            item.controls.first { $0.control.name == "Find" } ?? item.items.lazy.compactMap(find).first
-        }
-        return find(tree.root)?.look
+        return layoutControl(named: "Find", in: tree.root)?.look
     }
 
     func testAnEmptySearchEditShowsItsHintInItsColourAndAlignment() throws {
@@ -127,7 +124,7 @@ final class AIMPSkinSearchHintTests: XCTestCase {
     @MainActor
     func testTheEditorStartsAtTheActivatedBoxsIndent() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
-        view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         let rect = CGRect(x: 0, y: 0, width: 100, height: 20)
         func editorMinX(indent: CGFloat) -> CGFloat? {
             view.search.begin(.playlist, in: rect, indent: indent)

@@ -29,7 +29,7 @@ final class AIMPSkinScriptSchedulerTests: XCTestCase {
     """
 
     private static func skin() throws -> AIMPSkin {
-        try AIMPSkinScriptTests.skin(scripts: ["Bump": bump, "Runaway": runaway, "Quit": quit])
+        try AIMPScriptFixtures.skin(scripts: ["Bump": bump, "Runaway": runaway, "Quit": quit])
     }
 
     /// A window action a script asks for (`acVisualNext`) is done by the deck's view, as a click on
@@ -40,7 +40,7 @@ final class AIMPSkinScriptSchedulerTests: XCTestCase {
           <callstmt><dsgn><node text="FindObject"/><expr><string text="'acVisualNext'"/></expr><node text="Execute"/></dsgn></callstmt>
         </compoundstmt></procedure></program>
         """
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: ["Visual": visual]), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: ["Visual": visual]), player: .probe)
         runtime.scripts.timing = .inline
         let deck = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
         deck.scheduler.timing = .probe(clock: nil)

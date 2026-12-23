@@ -164,10 +164,7 @@ final class AIMPCorpusLoadTests: XCTestCase {
     /// asserted.
     static func installedSkins() throws -> [URL] {
         let fileManager = FileManager.default
-        let root = ProcessInfo.processInfo.environment["AIMP_CORPUS_PATH"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-                .appendingPathComponent("NullPlayer/AIMPSkins", isDirectory: true)
-        guard let root, fileManager.fileExists(atPath: root.path) else {
+        guard let root = AIMPCorpusSkin.root(), fileManager.fileExists(atPath: root.path) else {
             throw XCTSkip("No installed AIMP corpus. Install .acs/.acs3/.acs4/.acs5 skins, or set AIMP_CORPUS_PATH.")
         }
         let skins = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isRegularFileKey],
@@ -179,13 +176,5 @@ final class AIMPCorpusLoadTests: XCTestCase {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         guard !skins.isEmpty else { throw XCTSkip("No AIMP skins under \(root.path).") }
         return skins
-    }
-}
-
-extension AIMPSkin {
-    /// The main form and every companion's, read again from the archive.
-    var allForms: [AIMPNode] {
-        let documents = AIMPSkinDocuments(archive)
-        return (["AIMPMainForm"] + companions.map(\.name)).compactMap { documents.node($0 + ".xml") }
     }
 }

@@ -6,6 +6,8 @@ import XCTest
 /// without the deck, and their shown or hidden kept per skin. Skins are synthesized.
 @MainActor
 final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
+    /// The screen every form is kept on in these tests: fixed, so no test depends on the machine's displays.
+    private static let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
     private var deck: SkinnedBorderlessWindow!
     private var deckView: AIMPSkinMainView!
     /// The form views' delegate, refitting their windows as the controller does.
@@ -50,26 +52,19 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     }
 
     /// A form the user minimized stays so while it is wanted; hidden meanwhile, it goes, minimized or not.
-    func testAMinimizedFormGoesWhenItIsHidden() throws {
+    func testAFormGoesWhenItIsHidden() throws {
         let (materializer, runtime) = try make(store())
         defer { materializer.teardown() }
         try waitForContent(materializer, runtime)
         runtime.state.script["Speaker"].visible = true
         update(materializer, runtime)
         let window = try XCTUnwrap(materializer.window(for: "Speaker"))
+        XCTAssertTrue(window.isVisible)
         var hidden = 0
         materializer.onFormHidden = { _ in hidden += 1 }
-        window.miniaturize(nil)
-        let deadline = Date().addingTimeInterval(3)
-        while !window.isMiniaturized, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
-        try XCTSkipUnless(window.isMiniaturized, "this host cannot minimize a window")
-
-        update(materializer, runtime)
-        XCTAssertTrue(window.isMiniaturized, "still wanted: left minimized")
-        XCTAssertEqual(hidden, 0)
         runtime.state.script["Speaker"].visible = false
         update(materializer, runtime)
-        XCTAssertEqual(hidden, 1, "hidden while minimized: it goes")
+        XCTAssertEqual(hidden, 1, "hidden: it goes")
         update(materializer, runtime)
         XCTAssertEqual(hidden, 1, "once")
     }
@@ -112,13 +107,13 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.state.script["Speaker"].visible = true
         update(materializer, runtime)
         window = try XCTUnwrap(materializer.window(for: "Speaker"))
-        XCTAssertTrue(NSScreen.screens.contains { $0.visibleFrame.intersects(window.frame) }, "rescued onto a screen")
+        XCTAssertTrue(Self.screen.intersects(window.frame), "rescued onto the screen")
     }
 
     /// Two forms the skin opens below a deck at the foot of the screen (Tascam Fireone's playlist and
     /// library): each wholly on the screen, neither over the other nor over the deck.
     func testFormsOpenedBelowTheDeckStayOnScreenAndApart() throws {
-        let screen = try XCTUnwrap(NSScreen.main?.visibleFrame)
+        let screen = Self.screen
         deck.setFrameOrigin(NSPoint(x: screen.midX - 50, y: screen.minY + 10))
         let (materializer, runtime) = try make(store(), below: ["Playlist", "Library"])
         defer { materializer.teardown() }
@@ -178,7 +173,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     /// snapped. Within snapping reach of the screen's left edge, the window grown up from the deck
     /// was pulled onto that edge, its drawing moved with it, and the snapped place kept as the user's.
     func testARefitMovingTheWindowWithItsCropIsNotSnapped() throws {
-        let screen = try XCTUnwrap((deck.screen ?? NSScreen.main)?.visibleFrame)
+        let screen = Self.screen
         // The 60-wide form is centred on the 100-wide deck: its left edge 8 pt in from the screen's.
         deck.setFrameOrigin(NSPoint(x: screen.minX - 12, y: screen.midY))
         let (materializer, runtime) = try make(store(), antenna: .sizable)
@@ -368,7 +363,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
     /// `PreventExceedScreenEdges="0"`: the form opens where the skin puts it, past the screen's edge
     /// (AIMP 5.40 opens Sharp GF-777's 2132-px antenna flush on its deck, a 1920-px screen or not).
     func testAFormAllowedPastTheScreensEdgeOpensWhereTheSkinPutsIt() throws {
-        let screen = try XCTUnwrap(NSScreen.main?.visibleFrame)
+        let screen = Self.screen
         deck.setFrameOrigin(NSPoint(x: screen.maxX - 70, y: screen.midY))
         let (materializer, runtime) = try make(store(), antenna: .fixed)
         defer { materializer.teardown() }
@@ -496,7 +491,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         let top = window.frame.maxY
         // The window's canvas top-left, in skin pixels on the deck's screen: where the script placed it.
         let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
-        let screen = try XCTUnwrap((deck.screen ?? NSScreen.main)?.visibleFrame)
+        let screen = Self.screen
         func canvasPlace() -> CGPoint {
             let canvas = view.canvasTopLeft(forWindowTopLeft: NSPoint(x: window.frame.minX, y: window.frame.maxY))
             return AIMPSkinMainView.skinPixels(of: canvas, on: screen, scale: view.uiScale)
@@ -527,6 +522,7 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         runtime.scripts.timing = .inline
         deckView.runtime = runtime
         let materializer = AIMPSkinFormWindowMaterializer()
+        materializer.visibleScreen = { _ in Self.screen }
         forms = FormsDelegate(materializer)
         materializer.rebuild(runtime: runtime, scale: deckView.uiScale, delegate: forms)
         return (materializer, runtime)
@@ -603,27 +599,19 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         <layout><items><item name="Unit"><properties><property name="Size" value="120,60"/>
           <property name="Color" value="-1"/></properties></item></items></layout>
         """
-        return try AIMPSkinLoader.load(data: project([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("Speaker.xml", speaker)]
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("Speaker.xml", speaker)]
                                                      + below.map { ("\($0).xml", unit) } + (antenna == .none ? [] : [("Antenna.xml", rods)]) + (panel ? [("Panel.xml", face)] : [])))
     }
 
     /// Refits a form's window when its view's display size changes, as `AIMPSkinMainWindowController`
     /// does; asks nothing else.
-    private final class FormsDelegate: AIMPSkinMainViewDelegate {
+    private final class FormsDelegate: SilentSkinViewDelegate {
         weak var materializer: AIMPSkinFormWindowMaterializer?
-        let playlistCommands = AIMPSkinPlaylistMenuTarget()
         init(_ materializer: AIMPSkinFormWindowMaterializer) { self.materializer = materializer }
 
-        func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
-        func skinMenuItems() -> [NSMenuItem] { [] }
-        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }
-        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
+        override func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {
             materializer?.fitWindow(of: view, showing: oldShown)
         }
-        func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
-        func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool) {}
     }
 
-    /// A project file (`ACSJ`) of `entries`.
-    nonisolated static func project(_ entries: [(String, String)]) -> Data { AIMPTestProject.data(entries) }
 }

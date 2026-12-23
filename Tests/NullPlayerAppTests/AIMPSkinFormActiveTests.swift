@@ -107,11 +107,9 @@ final class AIMPSkinFormActiveTests: XCTestCase {
         // The main form's also asks the player to play, as a skin's script may.
         func program(_ value: String, plays: Bool = false) -> String {
             let play = #"<callstmt><dsgn><node text="FindObject"/><expr><string text="'acPlayerPlay'"/></expr><node text="Execute"/></dsgn></callstmt>"#
-            return "<program><procedure><name text=\"Execute\"/><compoundstmt>"
-                + AIMPSkinScriptTests.assign("Where", "<string text=\"'\(value)'\"/>") + (plays ? play : "")
-                + "</compoundstmt></procedure></program>"
+            return AIMPScriptFixtures.execute(AIMPScriptFixtures.assign("Where", "<string text=\"'\(value)'\"/>") + (plays ? play : ""))
         }
-        return try AIMPSkinScriptTests.skin(
+        return try AIMPScriptFixtures.skin(
             form: #"<layout><items><item name="Panel"/></items></layout>"#,
             entries: [("TrayForm.xml", #"<form name="TrayForm"/>"#)],
             scripts: ["PlaceOnMain": program("main", plays: true), "PlaceOnTray": program("tray")],
