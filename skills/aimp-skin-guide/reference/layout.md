@@ -378,7 +378,9 @@ carries out, never the player: the deck's view moves the deck (brought back with
 screen) or sizes it (`AIMPSkinSizing.scripted`: at least its natural size, at most the skin's
 `SizeMaximal`, else the screen, since a canvas is a bitmap; a fixed form keeps the size through
 refits and the store keeps it), and a companion's move is kept as its place from the deck
-(`AIMPSkinFormWindowMaterializer.place`), so a form not shown yet opens there. Of anything that is no
+(`AIMPSkinFormWindowMaterializer.place`), so a form not shown yet opens there. The Mini Player is the
+exception: it keeps no place, so its script `Set` moves a shown one only and a hidden one opens in the
+deck's place (#1163; `placeMiniPlayer`), not where the script put it. Of anything that is no
 form, these four are properties as any other. Flo 4K widens its 24-px bar to the screen this way
 (`(Left + Width / 2) * 2` of the bar its first show centres, kept with `ConfigSet`); Pioneer RT-707
 and its family set their playlist over the deck at load (the deck's corner +423, +87); the size

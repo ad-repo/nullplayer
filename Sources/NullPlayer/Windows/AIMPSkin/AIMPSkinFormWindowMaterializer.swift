@@ -285,8 +285,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         let placed = windows[name]?.hasBeenPlaced == true
         let deckCanvas = Self.canvasTopLeft(of: deck)
         let deckPlace = AIMPSkinMainView.skinPixels(of: deckCanvas, on: screen, scale: view.uiScale)
-        // The axis the script leaves stays where a placed form stands now (read live: the Mini Player keeps no offset).
-        var offset = (placed ? placeOffset(of: name, from: deck) : nil) ?? records?.offset(window: name) ?? .zero
+        // The axis the script leaves stays where a placed Mini Player stands now (read live: it keeps no offset);
+        // any other form keeps its kept place, as it always has.
+        var offset = (placed && name == AIMPFormRole.miniPlayerForm ? placeOffset(of: name, from: deck) : nil) ?? records?.offset(window: name) ?? .zero
         if side == .left { offset.x = value - deckPlace.x } else { offset.y = deckPlace.y - value }
         if name != AIMPFormRole.miniPlayerForm { records?.setOffset(offset, window: name) }
         // A form hidden while docked shows where it was docked (`update`), unless a script moved it.
