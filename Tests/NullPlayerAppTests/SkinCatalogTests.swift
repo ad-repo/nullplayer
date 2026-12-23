@@ -39,21 +39,44 @@ final class SkinCatalogTests: XCTestCase {
 
     @MainActor
     func testSearchCardsMergeInstalledAndListedSkinsAndFilterByName() {
-        let installed = [SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Base 2.91", action: nil, keyEquivalent: ""))]
-        let listed = [SkinCatalog.ServerSkin(slug: "classic-base-2-91", name: "Base 2.91", family: "Winamp Classic"),
+        let installed = [SkinCatalog.LocalSkin(mode: .wmp, row: NSMenuItem(title: "Base 2.91", action: nil, keyEquivalent: ""), classicFile: nil)]
+        let listed = [SkinCatalog.ServerSkin(slug: "wmp-base-2-91", name: "Base 2.91", family: "Windows Media Player"),
                       SkinCatalog.ServerSkin(slug: "wmp-x", name: "X", family: "Windows Media Player")]
 
-        let local = SkinSearchWindowController.localCards(installed, serverSlugs: ["classic-base-2-91"], matching: "")
+        let local = SkinSearchWindowController.localCards(installed, serverSlugs: ["wmp-base-2-91"], matching: "")
         XCTAssertEqual(local.map(\.installed), [true])
-        XCTAssertEqual(local.map(\.onServer), [true], "a listed skin can show the site's thumbnail on This Mac")
-        XCTAssertEqual(SkinSearchWindowController.localCards(installed, serverSlugs: [], matching: "").map(\.onServer),
-                       [false], "nothing is downloaded before the catalog has loaded")
+        XCTAssertEqual(local.map(\.thumbnail?.lastPathComponent), ["wmp-base-2-91.webp"],
+                       "a listed skin can show the site's thumbnail on This Mac")
+        XCTAssertEqual(SkinSearchWindowController.localCards(installed, serverSlugs: [], matching: "").map(\.thumbnail),
+                       [nil], "nothing is downloaded before the catalog has loaded")
 
         let server = SkinSearchWindowController.serverCards(listed, installed: installed, matching: "")
         XCTAssertEqual(server.map(\.installed), [true, false])
-        XCTAssertEqual(SkinSearchWindowController.serverCards(listed, installed: installed, matching: "BASE").map(\.slug),
-                       ["classic-base-2-91"])
+        XCTAssertEqual(SkinSearchWindowController.serverCards(listed, installed: installed, matching: "BASE").map(\.name),
+                       ["Base 2.91"])
         XCTAssertEqual(SkinSearchWindowController.serverCards(listed, installed: [], matching: "").map(\.installed),
                        [false, false])
+    }
+
+    /// Classic skins come from the Webamp museum, so the nullplayer.fyi tab leaves them out.
+    @MainActor
+    func testSiteTabLeavesOutClassicSkins() {
+        let listed = [SkinCatalog.ServerSkin(slug: "classic-aj", name: "Aj", family: "Winamp Classic"),
+                      SkinCatalog.ServerSkin(slug: "wmp-x", name: "X", family: "Windows Media Player")]
+        XCTAssertEqual(SkinSearchWindowController.serverCards(listed, installed: [], matching: "").map(\.name), ["X"])
+    }
+
+    /// A museum skin is matched to an installed one by the MD5 of its file, and its picture is the museum's.
+    @MainActor
+    func testMuseumCardsMatchInstalledSkinsByMD5() {
+        let file = URL(fileURLWithPath: "/Skins/Mine.wsz")
+        let local = SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Mine", action: nil, keyEquivalent: ""), classicFile: file)
+        let a = WebampMuseum.Skin(name: "A", md5: String(repeating: "a", count: 32))
+        let b = WebampMuseum.Skin(name: "B", md5: String(repeating: "b", count: 32))
+        let cards = SkinSearchWindowController.museumCards([a, b], installedByMD5: [a.md5: file], installed: [local])
+        XCTAssertEqual(cards.map(\.installed), [true, false])
+        XCTAssertEqual(cards[0].local?.classicFile, file)
+        XCTAssertEqual(cards[1].thumbnail?.absoluteString, "https://r2.webampskins.org/screenshots/\(b.md5).png")
+        XCTAssertEqual(cards[1].museum, b)
     }
 }

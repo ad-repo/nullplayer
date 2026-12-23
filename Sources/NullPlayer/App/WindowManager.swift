@@ -2260,7 +2260,11 @@ class WindowManager {
                 if isNewWindow {
                     applyDefaultCenterStackFrameForCurrentHT(eqWindow, kind: .equalizer)
                 }
-                positionSubWindow(eqWindow)
+                if uiMode.controllerFamily == .classic, let mainWindow = mainWindowController?.window {
+                    insertClassicEqualizerBelowMain(eqWindow, mainWindow: mainWindow)
+                } else {
+                    positionSubWindow(eqWindow)
+                }
             }
         }
         
@@ -7578,11 +7582,20 @@ class WindowManager {
         let crossesFamily = snapshot.family.map { $0 != uiMode.controllerFamily } ?? false
         func carried(_ frame: NSRect?) -> NSRect? { crossesFamily ? nil : frame }
 
-        if let playlist = snapshot.playlist, playlist.visible {
-            showPlaylist(at: playlist.frame)  // whole frame even across families: M96
-        }
-        if let equalizer = snapshot.equalizer, equalizer.visible {
-            showEqualizer(at: carried(equalizer.frame))
+        // Classic stacks main, EQ, playlist. A Classic skin's art often runs across all three as one
+        // picture, so entering Classic from another family opens the EQ first and the playlist fresh
+        // beneath it. Left to the carried frames, the playlist kept its frame under the main window and
+        // the EQ opened under the playlist, splitting the art.
+        if crossesFamily && uiMode.controllerFamily == .classic {
+            if let equalizer = snapshot.equalizer, equalizer.visible { showEqualizer(at: nil) }
+            if let playlist = snapshot.playlist, playlist.visible { showPlaylist(at: nil) }
+        } else {
+            if let playlist = snapshot.playlist, playlist.visible {
+                showPlaylist(at: playlist.frame)  // whole frame even across families: M96
+            }
+            if let equalizer = snapshot.equalizer, equalizer.visible {
+                showEqualizer(at: carried(equalizer.frame))
+            }
         }
         if let library = snapshot.library, library.visible {
             let normalFrame = library.normalFrame ?? library.frame
@@ -8026,6 +8039,14 @@ class WindowManager {
         // the active main-window cluster; this also covers Compact Window, where main is hidden.
         if restoreScaleLevel != .p100, targetMode.controllerFamily != .wmp {
             uiScaleLevel = restoreScaleLevel.offered(by: targetMode.controllerFamily)
+        }
+        // A detached Equalizer was opened into the Classic column's slot under main; the restore moves it
+        // away, so the slot it vacated is closed and the docked windows beneath it move up. The slot closes
+        // first: it selects windows by their geometry, and a restored detached window must not be shifted.
+        let vacatedEqualizerSlot = crossesFamily && uiMode.controllerFamily == .classic
+            && preservedDetachedFrames.equalizer != nil ? equalizerWindow?.frame : nil
+        if let vacatedEqualizerSlot, let equalizer = equalizerWindow {
+            closeClassicEqualizerSlot(vacatedEqualizerSlot, equalizer: equalizer)
         }
         restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
 

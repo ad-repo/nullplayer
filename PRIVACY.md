@@ -79,6 +79,14 @@ request only, a one-way hash of the requesting IP address mixed with a secret
 value and the current month, plus the app version. It does not store IP
 addresses, and the same address gives an unrelated hash each month.
 
+Skin Search's **Webamp Classic** tab searches the Webamp Skin Museum
+(skins.webamp.org), a third-party service, only when you open that tab. It sends
+what you type in the search field, and the app version, to api.webamp.org, and
+downloads skin screenshots, and any skin you click to install, from
+r2.webampskins.org; screenshots are kept on your Mac. Like any web request,
+these reach the museum from your IP address. They do not go to nullplayer.fyi
+and are not part of its user count.
+
 Third-party services and devices receive only the information required for the
 feature you requested and handle that information under their own privacy
 practices. NullPlayer does not control those services.

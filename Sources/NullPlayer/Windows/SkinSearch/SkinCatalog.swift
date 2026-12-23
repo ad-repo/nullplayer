@@ -16,6 +16,8 @@ enum SkinCatalog {
         var previewKey: String { "local-\(mode.rawValue)-\(slug)" }
         /// On screen now: a `.wal` row stays ticked while another family is shown.
         var isShown: Bool { row.state == .on && mode == WindowManager.shared.uiMode }
+        /// The skin's file when it is a Classic `.wsz` in the Skins folder, read once from the row in `localSkins()`.
+        let classicFile: URL?
 
         @MainActor func apply() {
             if let action = row.action { NSApp.sendAction(action, to: row.target, from: row) }
@@ -54,8 +56,16 @@ enum SkinCatalog {
         return url
     }
 
+    /// The site's thumbnail of a catalog skin; `slug` passed `decodeCatalog`, so it is a safe file name.
+    static func thumbnailURL(slug: String) -> URL { siteURL.appending(path: "img/thumb/\(slug).webp") }
+
+    /// A Classic row's `representedObject` is the skin's file URL (`ContextMenuBuilder.skinRows`); the
+    /// one place that reads it.
     static func localSkins() -> [LocalSkin] {
-        ContextMenuBuilder.allSkinRows().map { LocalSkin(mode: $0.mode, row: $0.row) }
+        ContextMenuBuilder.allSkinRows().map { skin in
+            let file = skin.mode == .classic ? (skin.row.representedObject as? URL)?.standardizedFileURL : nil
+            return LocalSkin(mode: skin.mode, row: skin.row, classicFile: file)
+        }
     }
 
     /// The family's slug prefix on nullplayer.fyi (`/img/thumb/<prefix>-<name>.webp`).
@@ -77,6 +87,9 @@ enum SkinCatalog {
         let words = name.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
         return ([sitePrefix(mode)] + words.map(String.init)).joined(separator: "-")
     }
+
+    /// Classic skins on nullplayer.fyi carry the Classic prefix; the Webamp Classic tab lists them instead.
+    nonisolated static func isClassicSlug(_ slug: String) -> Bool { slug.hasPrefix(sitePrefix(.classic) + "-") }
 
     /// A slug names a thumbnail file on disk, so only the characters `slug(mode:name:)` produces pass.
     /// Rows with any other slug are skipped; the rest of the catalog still loads.

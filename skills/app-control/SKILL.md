@@ -170,6 +170,11 @@ Launch rules that still apply to anything `launch.sh` does not cover:
 - **The front door un-throttles for you** (`taskpolicy -B`). A hand-rolled `nohup` does not: the
   app inherits background QoS, timers defer and animation stalls. Confirm with `ps -o nice= -p <pid>`.
 - **The domain is `NullPlayer`.** Never `com.nullplayer.app`.
+- **A launch argument can stick.** `launch.sh <skin> -- -<key> <value>` overrides a default for the
+  run, but a setting the app writes back when it loads it keeps the value: `-isWindowLayoutLocked NO`
+  (Window Layout Lock forces every drag to move the group, so detaching a window needs it off) left the
+  user's lock off after the run (2026-12-23). Read the key before the launch and write it back after
+  quitting.
 - Servers / radio / casting: don't launch the GUI — `"$BIN" --cli …` (Route A).
 
 ### Change state in a running session: the MCP server
