@@ -5589,14 +5589,14 @@ class WindowManager {
         ModernSkinElements.baseMainSize.height * ModernSkinElements.scaleFactor
     }
 
-    /// W237: the frame a remembered, right-docked library reopens at.
+    /// W237: the frame a remembered, docked library reopens at, and Visualizations on the other side.
     ///
     /// Classic and Original take the re-derived docked frame whole — its height is the centre
     /// stack's, and following the stack is their rule. A `.wmz` session takes only the dock edge
     /// and keeps the height the user left it at, anchored at the top, because the library wears
     /// the skin's borrowed frame and the centre stack has no claim on its size. A `.wal` session
     /// keeps it for the same reason (B147): the stack there is not the library's to follow.
-    static func dockedLibraryReopenFrame(reDerived: NSRect,
+    static func dockedSideWindowReopenFrame(reDerived: NSRect,
                                          remembered: NSRect,
                                          preservingRememberedHeight: Bool) -> NSRect {
         guard preservingRememberedHeight else { return reDerived }
@@ -5631,6 +5631,8 @@ class WindowManager {
     }
 
     private func refitDockedProjectMToVerticalStack() {
+        // Beside a skin's player Visualizations keeps the height UI Size gave it (W237), as the Library does.
+        guard !runningControllerFamily.hostsForeignSkin else { return }
         guard let window = projectMWindowController?.window, window.isVisible else { return }
         guard sideFrameIsLeftDockedToCurrentStack(window.frame) else { return }
         guard let frame = leftDockedSideFrame(for: window, width: window.frame.width),

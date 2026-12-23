@@ -28,8 +28,7 @@ extension WindowManager {
             takesStackHeight = takesStackHeight && isDocked
         } else if let frame = remembered, frame != .zero {
             if rememberedDocked, let dockedFrame = dockedSideFrame(for: window, width: frame.width, edge: edge) {
-                // The Library alone keeps a remembered height beside a skin's player.
-                window.setFrame(edge == .left ? dockedFrame : Self.dockedLibraryReopenFrame(
+                window.setFrame(Self.dockedSideWindowReopenFrame(
                     reDerived: dockedFrame,
                     remembered: frame,
                     preservingRememberedHeight: runningControllerFamily.hostsForeignSkin

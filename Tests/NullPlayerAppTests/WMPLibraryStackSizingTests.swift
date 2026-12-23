@@ -22,7 +22,7 @@ final class WMPLibraryStackSizingTests: XCTestCase {
     private let remembered = NSRect(x: 1276, y: 336, width: 547, height: 890)
 
     func testWMPReopenKeepsTheRememberedHeightOnTheReDerivedDockEdge() {
-        let frame = WindowManager.dockedLibraryReopenFrame(
+        let frame = WindowManager.dockedSideWindowReopenFrame(
             reDerived: reDerived,
             remembered: remembered,
             preservingRememberedHeight: true
@@ -38,7 +38,7 @@ final class WMPLibraryStackSizingTests: XCTestCase {
 
     /// Classic and Original are unchanged — they take the re-derived frame whole, height included.
     func testClassicAndOriginalReopenTakeTheReDerivedFrameWhole() {
-        let frame = WindowManager.dockedLibraryReopenFrame(
+        let frame = WindowManager.dockedSideWindowReopenFrame(
             reDerived: reDerived,
             remembered: remembered,
             preservingRememberedHeight: false
@@ -52,7 +52,7 @@ final class WMPLibraryStackSizingTests: XCTestCase {
     func testWMPReopenKeepsAShorterRememberedHeight() {
         let short = NSRect(x: 1276, y: 800, width: 547, height: 300)
 
-        let frame = WindowManager.dockedLibraryReopenFrame(
+        let frame = WindowManager.dockedSideWindowReopenFrame(
             reDerived: reDerived,
             remembered: short,
             preservingRememberedHeight: true

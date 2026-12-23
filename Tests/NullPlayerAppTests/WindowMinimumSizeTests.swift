@@ -89,6 +89,34 @@ final class WindowMinimumSizeTests: XCTestCase {
         }
     }
 
+    /// Beside a skin's player, Visualizations keeps the height it was scaled to when the docked windows are
+    /// fitted again (opening the Library runs that fit too).
+    func testVisualizationsBesideASkinKeepsItsHeightWhenDockedWindowsAreFitted() throws {
+        openPlayer(.sonique)
+        manager.showProjectM()
+        let window = try visualizations()
+        let player = try XCTUnwrap(manager.mainWindowController?.window)
+        let size = NSSize(width: 460, height: 500)
+        window.setFrame(NSRect(x: player.frame.minX - size.width, y: player.frame.maxY - size.height,
+                               width: size.width, height: size.height), display: false)
+        XCTAssertTrue(manager.sideFrameIsLeftDockedToCurrentStack(window.frame), "docked to the player's left")
+        manager.updateDockedChildWindows()
+        XCTAssertEqual(window.frame.size, size, "fitted again beside a skin")
+    }
+
+    /// Closed and reopened while docked, it comes back at the height it had, as the Library does.
+    func testVisualizationsDockedBesideASkinReopenAtTheirHeight() throws {
+        let window = try openVisualizations(.sonique)
+        let player = try XCTUnwrap(manager.mainWindowController?.window)
+        let size = NSSize(width: 460, height: 500)
+        window.setFrame(NSRect(x: player.frame.minX - size.width, y: player.frame.maxY - size.height, width: size.width, height: size.height),
+                        display: false)
+        XCTAssertTrue(manager.sideFrameIsLeftDockedToCurrentStack(window.frame))
+        manager.toggleProjectM()
+        manager.toggleProjectM()
+        XCTAssertEqual(window.frame.size, size)
+    }
+
     /// Never opened before: the default width is the one for the UI Size it opens at.
     func testAFirstOpenOfVisualizationsTakesTheDefaultWidthOfTheUISize() throws {
         for mode in [PlayerUIMode.classic, .modern, .sonique] {
