@@ -1762,7 +1762,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   All 65 AIMP 5.40 conversions read (24 version 3, 41 version 2; three version 2 ones have no tab row) agree:
   `TabsOffset` is `Offset`, the lit caption's offsets are `ActiveTabMargineOffset` + 2 at each side and
   `ActiveTabTextOffset` down, `TextAlignment` `taCenter`. Version 2 keeps the keys in `[SKIN_WIDTHS]`.
-  `AIMPSkinAIMP2.settings` now gives them in AIMP 3.0's keys, so one `Shape.tabs()` draws both, and its plain tab is
+  Both generations now give a typed `AIMPSkinAIMP3.TabRow`, so one `Shape.tabs()` draws both, and its plain tab is
   gone (all 194 AIMP 3.0 skins with a `main.ini` have a `[TabCtrl]` key). In the probe, beside AIMP's captures: Aorn AIO,
   Eternity v2.6, Cloud, Zoom AIO, Hysteria, ViOLET v2.2, Azenis 2, Big Bento and Red_MMC.
   Test: `testTheTabRowTakesItsOffsetsAndCentresItsCaption`.

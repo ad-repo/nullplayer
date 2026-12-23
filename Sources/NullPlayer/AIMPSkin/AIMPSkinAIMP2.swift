@@ -113,7 +113,7 @@ struct AIMPSkinAIMP2 {
     /// pictures as the forms lay them out.
     func read(dialect: AIMPSkinDialect) throws -> (index: AIMPSkinIndex, companions: [AIMPSkin.Companion], images: [String: AIMPSkinImage]) {
         var images = self.images
-        let placed = classified(isVersion2 ? version2Objects() : version3Objects())
+        let placed = classified(placedObjects())
         let main = try mainLayout()
         func holds(_ name: String, _ items: [Layout]) -> Bool { items.contains { $0.name == name || holds(name, $0.items) } }
         layOut(&images, objects: placed, playlistDocked: holds("PlaylistFrame", main))
@@ -121,7 +121,7 @@ struct AIMPSkinAIMP2 {
         let settings = settings()
         var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: images, objects: objects(placed),
                                         playlist: settings.playlist)
-        shape.tabSettings = settings.tabs
+        shape.tabRow = settings.tabs
         shape.equalizerWindow = ownsEqualizer ? Self.equalizerWindow : nil
         shape.playlistMinimum = dialect.playlistMinimum
         // The main window's least size is its own: the equalizer window opens at what it holds.

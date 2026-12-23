@@ -27,9 +27,7 @@ enum AIMPSkinAIMP3 {
         // if it had none.
         var shape = Shape(frame: { documents.node($0).map(Layout.items) }, images: images, objects: objects(ini),
                           playlist: playlistSettings(ini))
-        for key in ["TabsOffset", "VerticalLayout", "ActiveTab", "PlayingActiveTab", "ActiveTabTextOffset", "TextAlignment"] {
-            shape.tabSettings[key] = ini["TabCtrl", key]
-        }
+        shape.tabRow = TabRow.aimp3(ini["TabCtrl"])
         let main = Layout.items(of: layout)
         func site(_ name: String, in items: [Layout]) -> Bool {
             items.contains { ($0.isDockSite && $0.name?.caseInsensitiveCompare(name) == .orderedSame) || site(name, in: $0.items) }
