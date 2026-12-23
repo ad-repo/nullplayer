@@ -234,7 +234,7 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
     /// Soot's wide deck in small: `Lists`, written in the library form, goes to `Host` on the `Browse` page
     /// of `Screens`, which follows the counter `Playing` (`not Value`), inside `Mode`, which follows the
     /// counter `Wide` that `Trigger` drives.
-    private static func movedListsSkin() throws -> AIMPSkin {
+    static func movedListsSkin() throws -> AIMPSkin {
         let group = { (name: String, link: String, pages: String) in
             #"<item class="LayoutTabbedGroup" name="\#(name)"><properties><property name="Alignment" value="laClient"/><property name="Bindings">\#(link)</property></properties><items>\#(pages)</items></item>"#
         }
@@ -370,5 +370,22 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.playlist, flow: runtime.flow) else { return XCTFail("the deck's playlist") }
         XCTAssertNil(site)
         XCTAssertEqual(pages, [])
+    }
+
+    /// Two holders named `C`, one inside `B`, and a script moving `B` under the outer `C`: the moved item reaches
+    /// both, so the walk ran `C → B → C → B` with no control to stop it. It ends where the item comes round again.
+    @MainActor
+    func testAnItemMovedUnderASameNamedHolderEndsTheWalk() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><items>
+          <item class="LayoutContainer" name="C"/>
+          <item class="LayoutContainer" name="B"><items><item class="LayoutContainer" name="C"/></items></item>
+        </items></item></items></layout>
+        """
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
+        var state = AIMPSkinState()
+        state.script["B"].parent = "C"
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state)
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: flow) else { return XCTFail("no library in the skin") }
     }
 }

@@ -781,6 +781,29 @@ final class AIMPSkinRuntime {
             }
         }
         self.state = state
-        for turn in counters { setCounter(turn.counter, to: turn.position) }
+        for turn in counters {
+            counterTurnsOut += 1
+            run(.setCounter(turn.counter, to: turn.position)) { [weak self] _ in self?.counterTurnLanded() }
+        }
+    }
+
+    /// Counter turns `setVisible` sent that have not landed: the page they move shows only then.
+    private var counterTurnsOut = 0
+    private var countersLanded: [() -> Void] = []
+
+    /// Whether a counter turn is still out (`setVisible`).
+    var countersTurning: Bool { counterTurnsOut > 0 }
+
+    /// Runs `body` once the counter turns out have landed, now if none is out.
+    func whenCountersLand(_ body: @escaping () -> Void) {
+        if countersTurning { countersLanded.append(body) } else { body() }
+    }
+
+    private func counterTurnLanded() {
+        counterTurnsOut -= 1
+        guard counterTurnsOut == 0 else { return }
+        let waiting = countersLanded
+        countersLanded = []
+        waiting.forEach { $0() }
     }
 }

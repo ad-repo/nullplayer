@@ -122,6 +122,29 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
     // MARK: - Helpers
 
     /// A fresh folder for this test's skins, removed when it ends.
+    /// A library the user opened in the deck, its lists just moved out by a script: what a restored session asks of
+    /// the library waits until it has settled (narrow Soot's saved browse mode was lost, with no browser to take it).
+    func testALibraryLeavingTheDeckHoldsWhatIsAskedOfIt() throws {
+        let folder = try temporaryFolder()
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+        defer { controller.prepareForUITeardown() }
+        controller.present((try AIMPSkinLibraryFormTests.movedListsSkin(), folder.appendingPathComponent("Moved.acs5")), error: nil)
+        let runtime = try XCTUnwrap(controller.runtime)
+        let presented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !controller.deferUntilSkinLoads(.library, {}) }, object: nil)
+        wait(for: [presented], timeout: 10)
+        runtime.state.script["Lists"].parent = "Host"
+        controller.revealSurface(.library, toggle: false, restoredFrame: nil)
+        XCTAssertTrue(controller.drawsSurface(.library))
+        var ran = false
+        runtime.state.script["Lists"].parent = "Home"
+        XCTAssertTrue(controller.deferUntilSkinLoads(.library) { ran = true }, "on its way to NullPlayer's window")
+        XCTAssertFalse(controller.deferUntilSkinLoads(.playlist) {}, "the playlist is not")
+        XCTAssertFalse(ran)
+        runtime.state.script["Lists"].parent = "Host"
+        XCTAssertTrue(ran, "back in the deck before the move: asked of the deck's")
+        XCTAssertFalse(controller.deferUntilSkinLoads(.library) {})
+    }
+
     private func temporaryFolder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-own-windows-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

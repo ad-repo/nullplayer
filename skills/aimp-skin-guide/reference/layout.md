@@ -528,6 +528,9 @@ deck's lists are the library the menu ticks and turns, and the narrow deck has n
   frame): in the deck NullPlayer's window closes, out of it the window opens again, as Soot's `AIOMLRestore`
   puts back its own, at the frame it had (kept across a skin switch and a move). One the deck showed unasked opens
   nothing. The lists must stay half a second: Soot's go in and out four times as it loads.
+  A menu close cancels a move still pending. A library the user opened in the deck carries across a skin switch
+  while its page shows, and comes out with the browse mode the native window had (`nativeLibraryBrowseMode`).
+  A toggle made while a counter turn is out waits for it (`whenCountersLand`), as the page it reads moves with it.
 
 List colours come from `Style` (`.acs4`, a nested `Value`) or `StyleContent` (`.acs5`, the value
 itself), ARGB: `RowColor1`/`2`, `RowColorSelected`, `RowColorSelectedText`, `RowColorText`,
