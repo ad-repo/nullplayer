@@ -51,6 +51,7 @@
 
 **Fixed: windows and Mini Player**
 
+- Soot's player can be made narrow again once it is wide (#1205).
 - Soot's wide player: **Library Browser** is ticked while the player shows the library, and turns it on and
   off instead of opening a second library window. Office2016, Toloka and Luminescence AIO: it now shows and hides
   theirs (#1201).

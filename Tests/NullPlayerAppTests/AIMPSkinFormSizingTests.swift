@@ -157,6 +157,22 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertEqual(sizing.canvas.width, 500)
     }
 
+    /// A page the window's own width picks (Soot's wide view, shown from 550 px) never sizes the window: the deck
+    /// stays as wide as the user made it, and can be made narrow again.
+    func testAPageTheWindowsWidthPicksNeverBecomesItsLeastWidth() throws {
+        let skin = try AIMPCorpusSkin.load("Soot.acs5")
+        XCTAssertTrue(skin.index.pageFollowsWindowSize("MainTabbed"))
+        XCTAssertFalse(skin.index.pageFollowsWindowSize("liAioContent"), "the Now Playing keys' page")
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil, saved: CGSize(width: 800, height: 900))
+        let least = sizing.minimum
+        XCTAssertLessThan(least.width, 550)
+        _ = sizing.apply(.pages(natural: least, shownWidth: 752, startWidth: 410, fixedWidth: nil, collapsed: nil))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 800, height: 900))
+        XCTAssertEqual(sizing.minimum, least)
+        XCTAssertEqual(sizing.clamped(CGSize(width: 460, height: 900)).width, 460)
+    }
+
     /// A maximized form whose least width changes (a layout key widened the pages, nothing shown moved)
     /// keeps its screen-sized canvas and the size to restore.
     func testAMaximizedFormKeepsItsCanvasThroughALeastWidthChange() {
