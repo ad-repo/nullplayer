@@ -74,7 +74,7 @@ extension WindowManager {
     }
 
     /// `minimum`, no taller than the player's screen has room for with a skin's border around it.
-    func sideWindowMinimum(_ minimum: NSSize, addedHeight: CGFloat) -> NSSize {
+    func minimumFittingScreen(_ minimum: NSSize, addedHeight: CGFloat) -> NSSize {
         guard let screen = mainWindowController?.window?.screen ?? NSScreen.main else { return minimum }
         return NSSize(width: minimum.width, height: min(minimum.height, screen.visibleFrame.height - addedHeight))
     }

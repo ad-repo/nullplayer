@@ -291,7 +291,9 @@ final class LibraryUISizeTests: XCTestCase {
         manager.togglePlexBrowser()
         // The default with the lent border, where the screen has room for it.
         let own = SkinnedSurfaceChrome.paletteMetrics(.plexBrowser)
-        let wanted = ClassicLibraryBrowserWindowController.defaultSize.height * 3 + 80 - own.titleHeight - own.bottomBorder
+        let lentTitleAndBottom: CGFloat = 2 * 40  // the lent corners' title and bottom edges, 40 points each (lendFrame)
+        let addedHeight = lentTitleAndBottom - own.titleHeight - own.bottomBorder  // what the lent border adds over the window's own
+        let wanted = ClassicLibraryBrowserWindowController.defaultSize.height * 3 + addedHeight
         XCTAssertEqual(library.frame.height, min(wanted, screen.height), accuracy: 2)
     }
 

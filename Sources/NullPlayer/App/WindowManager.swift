@@ -1605,13 +1605,13 @@ class WindowManager {
     /// `addedHeight` is what a lent border adds to the window.
     func nativeWindowMinimumSize(for window: NSWindow, addedHeight: CGFloat = 0) -> CGSize? {
         if let library = plexBrowserWindowController, library.window === window {
-            return sideWindowMinimum(library.minimumSize, addedHeight: addedHeight)
+            return minimumFittingScreen(library.minimumSize, addedHeight: addedHeight)
         }
         if let visualizations = projectMWindowController, visualizations.window === window {
-            return sideWindowMinimum(visualizations.minimumSize, addedHeight: addedHeight)
+            return minimumFittingScreen(visualizations.minimumSize, addedHeight: addedHeight)
         }
         return CenterStackFeature.allCases.first { centerStackFeatureWindow($0).controller?.window === window }
-            .map { centerStackMinimumSize(for: $0.kind) }
+            .map { centerStackMinimumSize(for: $0.kind, addedHeight: addedHeight) }
     }
 
     /// Whether `window` is the Library or Visualizations, which are resized while closed.
@@ -4475,7 +4475,7 @@ class WindowManager {
         if created { self[keyPath: slot] = make() }
         guard let controller = self[keyPath: slot], let window = controller.window else { return nil }
         markModeDependentWindow(window)
-        if !isRunningModernUI { window.minSize = centerStackMinimumSize(for: kind) }
+        if !isRunningModernUI { applyCenterStackMinimumSize(window, kind: kind) }
         applyCenterStackSizingConstraints(window, kind: kind)
         let keepsLeftFrame = reopensWhereLeft(window)
         if let restoredFrame, restoredFrame != .zero {
@@ -5365,40 +5365,29 @@ class WindowManager {
         
         // Spectrum window - position below playlist (or previous window)
         if let spectrumWindow = spectrumWindowController?.window {
-            let minimum = centerStackMinimumSize(for: .spectrum)
-            spectrumWindow.minSize = minimum
+            applyCenterStackMinimumSize(spectrumWindow, kind: .spectrum)
             spectrumWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            placeInColumn(spectrumWindow, size: scaledSize(of: spectrumWindow, minimum: minimum))
+            placeInColumn(spectrumWindow, size: scaledSize(of: spectrumWindow, minimum: spectrumWindow.minSize))
         }
 
         // Waveform window - position below spectrum (or previous window)
         if let waveformWindow = waveformWindowController?.window {
-            let minimum = centerStackMinimumSize(for: .waveform)
-            waveformWindow.minSize = minimum
+            applyCenterStackMinimumSize(waveformWindow, kind: .waveform)
             waveformWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
             // Waveform width should transition with UI Size in both modes so toggling off
             // reliably returns to the prior 1x geometry.
-            placeInColumn(waveformWindow, size: scaledSize(of: waveformWindow, minimum: minimum))
+            placeInColumn(waveformWindow, size: scaledSize(of: waveformWindow, minimum: waveformWindow.minSize))
         }
         
         // The spectrum-family windows, each below the previous stack window, in stack order.
         func restackSpectrumFamilyWindow(_ window: NSWindow?, kind: CenterStackWindowKind) {
             guard let window else { return }
-            let baseMinSize: NSSize = runningModernMode
-                ? ModernSkinElements.spectrumMinSize
-                : SkinElements.SpectrumWindow.minSize
-            let adjustedMinHeight = centerStackHeight(for: kind, base: runningModernMode
-                ? expectedMainHeightForCurrentHT(mainWindowController?.window)
-                : baseMinSize.height * scale)
-            let minWidth = runningModernMode
-                ? ModernSkinElements.spectrumMinSize.width
-                : baseMinSize.width * scale
-            window.minSize = NSSize(width: minWidth, height: adjustedMinHeight)
+            applyCenterStackMinimumSize(window, kind: kind)
             window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            placeInColumn(window, size: scaledSize(of: window, minimum: NSSize(width: minWidth, height: adjustedMinHeight)))
+            placeInColumn(window, size: scaledSize(of: window, minimum: window.minSize))
         }
         // Spectrum and Waveform were restacked above, each by its own rules.
         for feature in CenterStackFeature.spectrumFamily {
@@ -5682,19 +5671,30 @@ class WindowManager {
         return max(target, adjusted)
     }
 
-    /// The least size of a center-stack window, in its own chrome, at the current UI Size.
-    private func centerStackMinimumSize(for kind: CenterStackWindowKind) -> NSSize {
-        guard !isRunningModernUI else {
-            return NSSize(width: modernMinimumWidth(for: kind),
+    /// The least size of a center-stack window, in its own chrome, at the current UI Size, no taller than
+    /// the screen has room for with `addedHeight` (a lent border) around it.
+    private func centerStackMinimumSize(for kind: CenterStackWindowKind, addedHeight: CGFloat = 0) -> NSSize {
+        let size: NSSize
+        if isRunningModernUI {
+            size = NSSize(width: modernMinimumWidth(for: kind),
                           height: centerStackHeight(for: kind, base: expectedMainHeightForCurrentHT(mainWindowController?.window)))
+        } else {
+            let classic = kind.classicMinimumSize
+            size = NSSize(width: classic.width * classicScaleMultiplier, height: classic.height * classicScaleMultiplier)
         }
-        let size = kind.classicMinimumSize
-        return NSSize(width: size.width * classicScaleMultiplier, height: size.height * classicScaleMultiplier)
+        return minimumFittingScreen(size, addedHeight: addedHeight)
+    }
+
+    /// Sets a center-stack window's least size from the table. A window with a lent border gets the border
+    /// added by `HostedWindowBorderLayout`, the one owner of `minSize` for a hosted window.
+    func applyCenterStackMinimumSize(_ window: NSWindow, kind: CenterStackWindowKind) {
+        window.minSize = centerStackMinimumSize(for: kind)
+        MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: window) }
     }
 
     private func applyCenterStackSizingConstraints(_ window: NSWindow, kind: CenterStackWindowKind) {
         guard isRunningModernUI, mainWindowController?.window != nil else { return }
-        window.minSize = centerStackMinimumSize(for: kind)
+        applyCenterStackMinimumSize(window, kind: kind)
         // The equalizer is pinned to the player's size; every other stack window stretches.
         window.maxSize = kind == .equalizer
             ? window.minSize

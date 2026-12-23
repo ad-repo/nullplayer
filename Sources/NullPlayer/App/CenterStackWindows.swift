@@ -29,7 +29,8 @@ extension WindowManager {
             }
         }
 
-        /// The window's least size at 100% wherever it isn't Original's.
+        /// The least size at 100% in every family but Original, whose sizes are `ModernSkinElements`'s. The
+        /// equalizer and the playlist set their own minimum; they are here for the switch to be exhaustive.
         var classicMinimumSize: NSSize {
             switch self {
             case .equalizer: Skin.eqWindowSize
