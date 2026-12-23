@@ -848,7 +848,7 @@ class ClassicLibraryBrowserView: NSView {
     /// Always in an RGB space: several callers dim it by reading `redComponent` and friends, which
     /// *raise* on a greyscale or catalog colour rather than returning anything.
     private func accentTextColor(_ renderer: SkinRenderer) -> NSColor {
-        let color = winampModernStyle?.text ?? ListTextSheets.sheets(for: renderer.skin)?.color ?? renderer.skinTextColor()
+        let color = winampModernStyle?.text ?? UnboxedTextSheets.sheets(for: renderer.skin, on: .list)?.color ?? renderer.skinTextColor()
         return color.usingColorSpace(.deviceRGB) ?? WasabiPalette.listTextFallback
     }
 

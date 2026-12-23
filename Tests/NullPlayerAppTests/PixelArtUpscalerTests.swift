@@ -268,7 +268,7 @@ final class PixelArtUpscalerTests: XCTestCase {
             XCTAssertGreaterThan(try changed(white: false, on: ground), 0, "green text is smoothed on the \(ground)")
             XCTAssertGreaterThan(try changed(white: true, on: ground), 0, "and so is white")
         }
-        XCTAssertNotNil(ListTextSheets.sheets(for: skin), "the list's sheets were the ones drawn")
+        XCTAssertNotNil(UnboxedTextSheets.sheets(for: skin, on: .list), "the list's sheets were the ones drawn")
     }
 
     func testARectPastTheImageIsNotMagnified() {

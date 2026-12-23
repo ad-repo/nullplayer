@@ -571,16 +571,18 @@ Previous approaches using CGContext blend modes (`.color`, `.saturation`) caused
 
 The offscreen buffer approach processes pixels at native resolution before scaling, eliminating these issues.
 
-## Text on the List Background
+## TEXT.BMP Off the Marquee
 
-TEXT.BMP is authored for the marquee's display, so its cells carry their own background. On the skin's
-playlist background (`normalBackground`) that shows as a box behind every label when the two differ. Text
-drawn there passes `on: .list` (`SkinRenderer.drawSkinText`, `ClassicLibraryTab`), which draws from
-`ListTextSheets`: the same sheet with its background transparent, in the skin's playlist colours if the
-font's own can't be read without the box. A sheet whose background already matches, is transparent or
-is patterned (judged by the space cell) is used as authored, so Marantz Tuner, whose font background is
-mottled, keeps its box. The classic library and Compact Mode's footer pass it; the marquee, the playlist's
-counters, the mini player and the Equalizer Studio don't.
+TEXT.BMP is authored for the marquee's display, so its cells carry their own background. On a ground of
+another colour that shows as a box behind the text. Text drawn there passes the ground
+(`SkinRenderer.drawSkinText`, `ClassicLibraryTab`): `.list`, the playlist's `normalBackground`, or
+`.titlePlate`, the dark plate behind the title of the windows a skin has no artwork for. It is then drawn from
+`UnboxedTextSheets`: the same sheet with its background transparent, in the skin's playlist colours if the
+font's own can't be read without the box. A font's second letter colour (Santamp) stays solid; soft edges, darker
+shades and glows stay soft. A sheet whose background already matches, is transparent or is visibly patterned
+(judged by the space cell) is used as authored, so Refurbished Hitachi Stereo's title keeps its box. The classic
+library, Compact Mode's footer and those titles pass a ground; the marquee, the playlist's counters, the mini
+player and the Equalizer Studio don't. A title drawn from GEN.BMP's font isn't touched either.
 
 ## Common Pitfalls
 

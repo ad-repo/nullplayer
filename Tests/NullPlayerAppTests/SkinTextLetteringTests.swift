@@ -32,7 +32,7 @@ final class SkinTextLetteringTests: XCTestCase {
     }
 
     private func lettering(_ sheet: CGImage, on background: RGB, text: RGB = [255, 0, 0]) -> CGImage? {
-        SkinElements.TextFont.lettering(of: sheet, on: colors(on: background, text: text))?.plain
+        SkinElements.TextFont.lettering(of: sheet, on: color(background), colors: colors(on: background, text: text))?.plain
     }
 
     private func skin(_ sheet: CGImage, _ colors: PlaylistColors) -> Skin {
@@ -105,9 +105,10 @@ final class SkinTextLetteringTests: XCTestCase {
 
     func testTheWhiteSheetIsWhiteOrTheCurrentTextWhereWhiteCannotBeRead() throws {
         let font = sheet(background: gray, letter: light)
-        XCTAssertEqual(try pixel(SkinElements.TextFont.lettering(of: font, on: colors(on: olive))?.white, 1, 1),
+        XCTAssertEqual(try pixel(SkinElements.TextFont.lettering(of: font, on: color(olive), colors: colors(on: olive))?.white, 1, 1),
                        [255, 255, 255, 255])
-        let onPale = SkinElements.TextFont.lettering(of: font, on: colors(on: [250, 250, 250], current: [0, 0, 90]))
+        let pale: RGB = [250, 250, 250]
+        let onPale = SkinElements.TextFont.lettering(of: font, on: color(pale), colors: colors(on: pale, current: [0, 0, 90]))
         XCTAssertEqual(try pixel(onPale?.white, 1, 1), [0, 0, 90, 255])
     }
 
@@ -126,12 +127,68 @@ final class SkinTextLetteringTests: XCTestCase {
     /// Every renderer of a skin shares its sheets, and the colour is the one the letters are drawn in.
     func testASkinsSheetsAreMadeOnce() throws {
         let boxed = skin(sheet(background: [191, 191, 0], letter: [0, 0, 0]), colors(on: [0, 0, 0], text: [200, 180, 0]))
-        let sheets = try XCTUnwrap(ListTextSheets.sheets(for: boxed))
-        XCTAssertTrue(ListTextSheets.sheets(for: boxed) === sheets)
+        let sheets = try XCTUnwrap(UnboxedTextSheets.sheets(for: boxed, on: .list))
+        XCTAssertTrue(UnboxedTextSheets.sheets(for: boxed, on: .list) === sheets)
         XCTAssertEqual(sheets.color, color([200, 180, 0]))
         let plain = skin(sheet(background: olive, letter: light), colors(on: olive))
-        XCTAssertNil(ListTextSheets.sheets(for: plain))
-        XCTAssertNil(ListTextSheets.sheets(for: plain), "and not made again")
+        XCTAssertNil(UnboxedTextSheets.sheets(for: plain, on: .list))
+        XCTAssertNil(UnboxedTextSheets.sheets(for: plain, on: .list), "and not made again")
+    }
+
+    /// Santamp: white, salmon and green letters on red, over a white list. White has to be recoloured there, and
+    /// every letter colour takes the new one solid.
+    func testEveryLetterColourIsSolidWhereTheLettersAreRecoloured() throws {
+        let salmon: RGB = [249, 110, 91], green: RGB = [51, 215, 1], white: RGB = [255, 255, 255]
+        let font = sheet(background: [178, 16, 4], letter: white, extra: [(2, 1, salmon), (3, 1, green), (1, 2, [216, 135, 129])])
+        let playlist = colors(on: white, text: [255, 0, 0], current: [0, 119, 0])
+        let made = SkinElements.TextFont.lettering(of: font, on: color(white), colors: playlist)
+        for x in 1...3 {
+            XCTAssertEqual(try pixel(made?.plain, x, 1), [255, 0, 0, 255], "x \(x)")
+            XCTAssertEqual(try pixel(made?.white, x, 1), [0, 119, 0, 255], "x \(x)")
+        }
+        XCTAssertEqual(Double(try pixel(made?.plain, 1, 2)[3]), 128, accuracy: 3, "white's soft edge stays soft")
+    }
+
+    /// Where white can stay, so do the others, in their own colours and solid.
+    func testEveryLetterColourIsKeptWhereItCanBeRead() throws {
+        let salmon: RGB = [249, 110, 91]
+        let image = lettering(sheet(background: [178, 16, 4], letter: [255, 255, 255], extra: [(2, 1, salmon)]), on: [0, 0, 0])
+        XCTAssertEqual(try pixel(image, 1, 1), [255, 255, 255, 255])
+        XCTAssertEqual(try pixel(image, 2, 1), salmon + [255])
+    }
+
+    /// Pip Boy 2000 shades its light green letters in a dark green, Sony Esprit puts a navy glow round its own.
+    func testAShadeOfTheLettersAndAGlowStaySoft() throws {
+        let shaded = lettering(sheet(background: [25, 25, 25], letter: [60, 248, 0], extra: [(2, 1, [0, 108, 0])]), on: olive)
+        XCTAssertLessThan(try pixel(shaded, 2, 1)[3], 140)
+        let glowing = lettering(sheet(background: [30, 0, 0], letter: [172, 182, 218], extra: [(2, 1, [0, 30, 79])]), on: olive)
+        XCTAssertLessThan(try pixel(glowing, 2, 1)[3], 80)
+    }
+
+    /// Onkyo's black background has pixels of (1, 1, 1): no pattern anyone can see, and none is left behind.
+    func testABackgroundThatVariesInvisiblyIsFlat() throws {
+        let image = lettering(sheet(background: [0, 0, 0], letter: light, extra: [(147, 3, [1, 1, 1]), (3, 3, [4, 0, 5])]), on: olive)
+        XCTAssertEqual(try pixel(image, 1, 1), light + [255])
+        XCTAssertEqual(try pixel(image, 3, 3), [0, 0, 0, 0])
+    }
+
+    /// Kenwood Silver's letters are soft all over: at half strength the playlist's gray can't be read, white can.
+    func testASoftFontIsJudgedByWhatItsStrokesShow() throws {
+        let strokes = (0..<5).flatMap { x in (6..<12).map { (x: x, y: $0, rgb: [128, 102, 0] as RGB) } }
+        let font = sheet(background: [255, 204, 0], letter: [0, 0, 0], extra: strokes)
+        let gray = colors(on: [255, 204, 0], text: [99, 99, 99], current: [36, 36, 36])
+        let made = SkinElements.TextFont.lettering(of: font, on: SkinElements.TextFont.Ground.titlePlateColor, colors: gray)
+        XCTAssertEqual(try pixel(made?.plain, 1, 1), [255, 255, 255, 255])
+    }
+
+    /// The title's plate and the list each have their own sheets; the marquee has none.
+    func testTheTitlePlateHasItsOwnSheets() throws {
+        let boxed = skin(sheet(background: olive, letter: light), colors(on: olive))
+        XCTAssertNil(UnboxedTextSheets.sheets(for: boxed, on: .list), "the font's background is the list's")
+        let plate = try XCTUnwrap(UnboxedTextSheets.sheets(for: boxed, on: .titlePlate))
+        XCTAssertTrue(UnboxedTextSheets.sheets(for: boxed, on: .titlePlate) === plate)
+        XCTAssertNil(UnboxedTextSheets.sheets(for: boxed, on: .marquee))
+        XCTAssertEqual(try pixel(try drawnA(boxed, white: false, on: .titlePlate), 0, 0), [0, 0, 0, 0])
     }
 
     /// A shaded edge halfway to the background becomes half coverage, not a dark fringe.

@@ -475,7 +475,7 @@ class SkinRenderer {
     /// The sheet text is cut from: the skin's own or its white one, or on the list background the same
     /// without the font's own background, where that would show as a box.
     private func textSheet(white: Bool, on ground: SkinElements.TextFont.Ground) -> NSImage? {
-        guard ground == .list, let sheets = ListTextSheets.sheets(for: skin) else {
+        guard let sheets = UnboxedTextSheets.sheets(for: skin, on: ground) else {
             return white ? whiteTextImage : skin.text
         }
         let sheet = white ? sheets.white : sheets.plain
@@ -2014,8 +2014,7 @@ class SkinRenderer {
         let gapY = (titleHeight - gapHeight) / 2
         
         // Draw solid dark background (the "gap" in decorative lines)
-        let gapColor = NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.18, alpha: 1.0)
-        gapColor.setFill()
+        SkinElements.TextFont.Ground.titlePlateColor.setFill()
         context.fill(NSRect(x: gapX + capWidth, y: gapY, width: gapWidth - capWidth * 2, height: gapHeight))
         
         // Draw rounded end caps (tapered edges)
@@ -2041,7 +2040,7 @@ class SkinRenderer {
         var xPos = gapX + capWidth + padding
         let textY = gapY + (gapHeight - charHeight) / 2
         
-        guard let textImage = skin.text else {
+        guard let textImage = textSheet(white: false, on: .titlePlate) else {
             // Final fallback: use system font
             drawTitleBarTextFallback(text, centeredIn: NSRect(x: gapX, y: gapY, width: gapWidth, height: gapHeight), in: context)
             return
