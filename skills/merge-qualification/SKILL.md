@@ -145,6 +145,9 @@ a library row double-click, and a drag of the main window. Each step prints one 
 read from the app (`playback-snapshot.sh`, the MCP server, `winhelper windows`, captures, the
 `LIBRARY ROWS` trace), never judged by eye.
 
+The script waits up to 2 minutes for the Mac to be idle, and stops with exit 3 when the user moves
+the mouse or holds Escape. An exit 3 is neither a pass nor a fail: ask before running it again.
+
 | Row | Step | Pass means |
 |---|---|---|
 | 1 | launch | `LAUNCH PASS` for that family and skin |
@@ -259,9 +262,16 @@ These take every core, so they run once § 3 is done. **Ask before any whole-cor
   That run fills the file. Hundreds of changed rows that turn out to be noise are the sign this
   step was skipped. Fix the plan for next time and classify what you have; don't re-run the sweep.
 
-  For AIMP, run `AIMP_SKIN=<file or small folder> swift test --filter AIMPRenderDumpTests` on the
-  named skins only, never the whole corpus. Until AIMP is on `origin/main` there is no before side:
-  record it as a dump, checked by looking, not as a comparison.
+  For AIMP, `scripts/aimp_render_check.sh` runs the full suite and the corpus render together from
+  one build, then compares every image (~5 min; it covers § 2's suite, so don't run that twice):
+
+  ```bash
+  (cd "$B" && scripts/aimp_render_check.sh <o>/aimp-base)          # before: renders only
+  scripts/aimp_render_check.sh <o>/aimp-head <o>/aimp-base         # after: suite, renders, comparison
+  ```
+
+  Renders repeat byte for byte, so every listed image is a real change: explain it by the skins it
+  is in, or it is a defect. Exit 2 means the run proves nothing.
 
   A diff in `.wal` or `.wmz` is unclassified until someone classifies it. In Classic, Original,
   Audion and Sonique a diff is a defect (`skin-subsystem-blueprint`).

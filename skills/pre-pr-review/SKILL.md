@@ -157,3 +157,18 @@ author agent merges the PR itself once all of these hold.
 Merge with a merge commit, as the repo's history does: `gh pr merge <N> --merge`. Leave the branch in
 place; deleting remote branches is the user's call. Report the merge commit. A human review that
 asks for changes, or an unresolved disagreement with the user, stops the merge until the user says.
+
+### Several PRs at once
+
+When a batch of PRs from one base has to land together:
+
+- **Read each head's `CodeRabbit` check, not the PR's description.** Two descriptions in the
+  2026-12-23 batch said "no new comments" where the check said `Review rate limited`.
+- **Settle the order first**: what the others need (scripts, tooling) goes first, and what moves
+  shared test helpers last.
+- **Resolve the whole chain before merging any**: in a spare worktree, merge each branch in order onto
+  the result of the one before. Conflicts, and merges that are clean but don't build, all show up at
+  once, and a later PR's tests can run while an earlier one lands.
+- **Merge only what was tested**: `gh pr merge <N> --merge --match-head-commit <sha>` with
+  `origin/main` already in the branch, then `git fetch` and check that `origin/main^{tree}` equals the
+  tested commit's tree. If it doesn't, stop. Add `--admin` only if the user allowed it.

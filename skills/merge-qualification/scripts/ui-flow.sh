@@ -8,7 +8,8 @@
 #   STEP <id> <name> PASS|FAIL|INFO <evidence>
 # State is read from the app (playback-snapshot.sh, the MCP server, `winhelper windows`, captures and
 # the LIBRARY ROWS trace), never judged by eye. It plays music aloud and takes the mouse for the
-# library double-click. Exit 1 if any step failed.
+# library double-click, so it first waits for the Mac to be idle, and stops if the user takes the
+# mouse. Exit 1 if any step failed, 3 if it gave way to the user: that run proves nothing.
 set -u
 R=$(cd "$(dirname "$0")/../../.." && pwd)
 APP=${QUAL_APP_TREE:-$R}   # the tree whose debug build is tested; a baseline worktree replays a step on origin/main
@@ -28,6 +29,16 @@ ids() { rows | cut -f1 | sort; }
 mark() { wc -l < "$LOG" | tr -d ' '; }
 show() { mcp window "$(python3 -c 'import json,sys; print(json.dumps({"name":sys.argv[1],"show":sys.argv[2]=="1"}))' "$1" "$2")" >/dev/null 2>&1; }
 . "$R/skills/app-control/scripts/lib/mcp.sh"
+yield() { step 0 user INFO "$1; the run is incomplete"; exit 3; }
+# mouse <verb> <x> <y> …: winhelper's, unless the pointer has left the last point this script put it at
+mouse() {
+  local why; [ -n "${AT:-}" ] && why=$("$WH" stopped $AT) && yield "$why"
+  "$WH" "$@" >/dev/null && AT="${*: -2}"   # a refused click leaves the pointer where it was
+}
+for i in $(seq 13); do   # nobody at the Mac for 15 s, waiting 2 minutes at most
+  IDLE=$(ioreg -c IOHIDSystem -d 4 | awk '/"HIDIdleTime"/ {printf "%d", $NF / 1e9; exit}')
+  [ "${IDLE:-0}" -ge 15 ] && break; [ "$i" = 13 ] && yield "the Mac is in use"; sleep 10
+done
 
 if [ "$MODE" = restore ]; then
   # Quit through the app's own Quit (⌘Q to the pid) with Save State on, relaunch, compare.
@@ -80,7 +91,7 @@ python3 -c "import re,sys; m=re.search(r'mainMixerPeak=([0-9.]+)', sys.argv[1]);
 # Accessibility move does not carry docked windows), the windows that touch it follow
 show "Playlist Editor" 1; show Equalizer 1; sleep 1.5
 rows > "$OUT/dock-before.tsv"; read -r MX MY MW MH <<< "$(byid "$MAIN")"
-"$WH" raise "$PID" >/dev/null; "$WH" drag $((MX+MW/2)) $((MY+5)) $((MX+MW/2+30)) $((MY+25)) $((MX+MW/2+60)) $((MY+45)) >/dev/null 2>&1
+"$WH" raise "$PID" >/dev/null; mouse drag $((MX+MW/2)) $((MY+5)) $((MX+MW/2+30)) $((MY+25)) $((MX+MW/2+60)) $((MY+45)) 2>/dev/null
 sleep 1; rows > "$OUT/dock-after.tsv"
 python3 -I - "$OUT/dock-before.tsv" "$OUT/dock-after.tsv" "$MAIN" <<'EOF' > "$OUT/dock.txt"
 import sys
@@ -105,7 +116,7 @@ if [ -z "$LR" ]; then step 7a library-tab INFO "no LIBRARY ROWS line: this famil
 elif [ -z "$TAB" ]; then step 7a library-tab INFO "trace has no tabs: $LR"
 else
   read -r TN TX TY <<< "$TAB"; M=$(mark); "$WH" raise "$PID" >/dev/null
-  CR=$("$WH" click "$TX" "$TY" 2>&1 >/dev/null) || { step 7a library-tab FAIL "tab '$TN' at $TX,$TY not clickable: ${CR##*winhelper: } (screens: $("$WH" screens | cut -f1-4 | tr '\t\n' ' ;'))"; TAB=; }
+  mouse click "$TX" "$TY" 2>"$OUT/click.err" || { CR=$(cat "$OUT/click.err"); step 7a library-tab FAIL "tab '$TN' at $TX,$TY not clickable: ${CR##*winhelper: } (screens: $("$WH" screens | cut -f1-4 | tr '\t\n' ' ;'))"; TAB=; }
   sleep 2
   if [ -n "$TAB" ]; then
     if tail -n +"$M" "$LOG" | grep -o 'LIBRARY ROWS.*' | tail -1 | grep -q "|$TN\*@\|\[$TN\*@"; then
@@ -117,7 +128,7 @@ ROW=$(tail -n +"$M" "$LOG" | grep 'LIBRARY ROWS' | tail -1 | sed -n 's/.*rows=\[
 if [ -z "$ROW" ]; then step 7b library-row INFO "no list rows on screen ($(echo "$LR" | grep -o 'lens=[a-z]*'))"
 else
   XY=${ROW##*@}; X=${XY%%,*}; Y=${XY##*,}; T0=$(engine)
-  "$WH" raise "$PID" >/dev/null; "$WH" dblclick "$X" "$Y" >/dev/null 2>&1; sleep 3; T1=$(engine)
+  "$WH" raise "$PID" >/dev/null; mouse dblclick "$X" "$Y" 2>/dev/null; sleep 3; T1=$(engine)
   [ "$(echo "$T0" | val track)" != "$(echo "$T1" | val track)" ] && step 7b library-row PASS "double-click '${ROW%@*}' -> $(echo "$T1" | val track)" \
     || step 7b library-row FAIL "double-click '${ROW%@*}' at $X,$Y; track still $(echo "$T1" | val track)"
 fi
