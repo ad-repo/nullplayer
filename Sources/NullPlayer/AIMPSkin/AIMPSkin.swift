@@ -298,7 +298,7 @@ enum AIMPSkinLoader {
     /// The production entry point: leaves the caller's executor before the file is touched, for a
     /// thread with the stack a skin's layout needs (`AIMPSkinWorker`).
     static func load(file: URL) async throws -> AIMPSkin {
-        try await AIMPSkinWorker.run { try load(contentsOf: file) }
+        try await AIMPSkinWorker.runOnDeepStack { try load(contentsOf: file) }
     }
 
     static func load(contentsOf file: URL) throws -> AIMPSkin {

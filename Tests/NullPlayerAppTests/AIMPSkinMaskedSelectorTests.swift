@@ -111,7 +111,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
             runtime.tick()
             XCTAssertEqual(runtime.flow.activePage("Function"), page)
             let (skin, state) = (runtime.skin, runtime.state)
-            drawn.append(try await AIMPSkinWorker.run {
+            drawn.append(try await AIMPSkinWorker.runOnDeepStack {
                 let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state)
                 let root = try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: CGSize(width: 40, height: 20))).root
                 func frame(_ item: AIMPSkinLayout.Item) -> Int? {

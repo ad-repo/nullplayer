@@ -13,6 +13,15 @@ struct AIMPSkinCanvas {
     /// The fonts the skin being drawn ships, for every text drawn or measured here.
     var fonts: AIMPSkinFonts.Shelf? = nil
 
+    /// One piece of a picture along one axis: the source pixels it cuts, the span of the room it is
+    /// drawn over, and whether it stretches (`paint`).
+    struct Band {
+        let source: Range<Int>
+        let at: CGFloat
+        let length: CGFloat
+        let stretched: Bool
+    }
+
     // MARK: Pictures
 
     /// A frame filling `rect` as its picture says (`AIMPSkinImage.Fill`): centred at its own size, or
@@ -61,45 +70,24 @@ struct AIMPSkinCanvas {
         let length = down ? source.height : source.width, room = down ? rect.height : rect.width
         let extra = room - CGFloat(length)
         let toLeft = l.isEmpty ? 0 : r.isEmpty ? extra : (extra / 2).rounded(.down)
-        let sizes = [CGFloat(l.lowerBound), CGFloat(l.count) + toLeft, CGFloat(r.lowerBound - l.upperBound),
-                     CGFloat(r.count) + extra - toLeft, CGFloat(length - r.upperBound)]
-        let starts = [0, l.lowerBound, l.upperBound, r.lowerBound, r.upperBound]
-        let lengths = [l.lowerBound, l.count, r.lowerBound - l.upperBound, r.count, length - r.upperBound]
+        let pieces: [(source: Range<Int>, size: CGFloat, stretched: Bool)] = [
+            (Self.span(0, l.lowerBound), CGFloat(l.lowerBound), false),
+            (l, CGFloat(l.count) + toLeft, true),
+            (Self.span(l.upperBound, r.lowerBound), CGFloat(r.lowerBound - l.upperBound), false),
+            (r, CGFloat(r.count) + extra - toLeft, true),
+            (Self.span(r.upperBound, length), CGFloat(length - r.upperBound), false),
+        ]
         // Pieces longer than the rect are cut at its edge, not drawn over what is beside it: the
         // fixed ones, or a stretched span shrunk below nothing while the other still draws.
-        let overflows = sizes.reduce(0) { $0 + max($1, 0) } > room
-        if overflows { context.saveGState(); context.clip(to: rect) }
-        defer { if overflows { context.restoreGState() } }
-        // Pieces meet on whole device pixels: a rect of fractional length (Windows Media Player 8's
-        // 95.67-px thumb), or a whole skin pixel at a fractional scale (1.5), otherwise puts a
-        // boundary mid-pixel, two antialiased edges leaving a 1-px seam. One that would round past
-        // the rect's edge stays where it falls. The last piece drawn ends where the rect does, though
-        // a span running to the picture's edge leaves the far fixed piece empty.
-        let start = down ? rect.minY : rect.minX
-        let last = (0..<5).last { sizes[$0] > 0 && lengths[$0] > 0 }
+        let overflows = pieces.reduce(0) { $0 + max($1.size, 0) } > room
         let device = context.userSpaceToDeviceSpaceTransform
-        let (scale, offset) = down ? (device.d, device.ty) : (device.a, device.tx)
-        func snapped(_ v: CGFloat) -> CGFloat {
-            guard scale != 0 else { return v.rounded() }
-            let whole = ((v * scale + offset).rounded() - offset) / scale
-            return whole > start + room ? v : whole
-        }
-        let stretchedPieces = [1, 3]
-        var at = start, end = start
-        for i in 0..<5 where sizes[i] > 0 {
-            end += sizes[i]
-            let next = i == last ? end : snapped(end)
-            if lengths[i] > 0, next > at {
-                let cut = down ? CGRect(x: 0, y: starts[i], width: source.width, height: lengths[i])
-                    : CGRect(x: starts[i], y: 0, width: lengths[i], height: source.height)
-                if let piece = source.cropping(to: cut) {
-                    let slot = down ? CGRect(x: rect.minX, y: at, width: rect.width, height: next - at)
-                                    : CGRect(x: at, y: rect.minY, width: next - at, height: rect.height)
-                    // Only the stretched spans (pieces 1 and 3) repeat, and only across the columns: down the rows they stretch.
-                    if tiles, !down, stretchedPieces.contains(i) { repeatAcross(piece, in: slot) } else { drawUpright(piece, in: slot) }
-                }
-            }
-            at = next
+        let along = down ? bands(pieces, from: rect.minY, room: room, device: (device.d, device.ty))
+                         : bands(pieces, from: rect.minX, room: room, device: (device.a, device.tx))
+        let across = [Band(source: 0..<(down ? source.width : source.height), at: down ? rect.minX : rect.minY,
+                           length: down ? rect.width : rect.height, stretched: false)]
+        drawGrid(source, down ? across : along, down ? along : across, clip: overflows ? rect : nil) { piece, slot, x, _ in
+            // Only the stretched spans repeat, and only across the columns: down the rows they stretch.
+            if tiles, !down, x.stretched { repeatAcross(piece, in: slot) } else { drawUpright(piece, in: slot) }
         }
     }
 
@@ -192,35 +180,89 @@ struct AIMPSkinCanvas {
     private func nineSlice(_ source: CGImage, margins m: AIMPSkinImage.Margins, tiled: Bool = false, insideOut: Bool = false,
                            in rect: CGRect) {
         let sw = source.width, sh = source.height
+        /// How far the near and far margins reach into `extent`.
+        func reach(_ near: Int, _ far: Int, of size: Int, in extent: CGFloat) -> (CGFloat, CGFloat) {
+            guard insideOut, near + far > 0 else { return (CGFloat(near), CGFloat(far)) }
+            let rest = extent - CGFloat(size - near - far)
+            let margin = (rest * CGFloat(near) / CGFloat(near + far)).rounded()
+            return (margin, rest - margin)
+        }
+        let (left, right) = reach(m.left, m.right, of: sw, in: rect.width)
+        let (top, bottom) = reach(m.top, m.bottom, of: sh, in: rect.height)
+        let xs = bands([(Self.span(0, m.left), left, false), (Self.span(m.left, sw - m.right), rect.width - left - right, false),
+                        (Self.span(sw - m.right, sw), right, false)], from: rect.minX, room: rect.width, device: deviceX, anchoredEnd: true, snapping: false)
+        let ys = bands([(Self.span(0, m.top), top, false), (Self.span(m.top, sh - m.bottom), rect.height - top - bottom, false),
+                        (Self.span(sh - m.bottom, sh), bottom, false)], from: rect.minY, room: rect.height, device: deviceY, anchoredEnd: true, snapping: false)
         // Margins wider or taller than the rect keep their corners unscaled, cut at its edge (as a
         // large picture's pre-sliced raster is at its bounds), not drawn over what is beside it.
         let overflows = CGFloat(m.left + m.right) > rect.width || CGFloat(m.top + m.bottom) > rect.height
-        if overflows { context.saveGState(); context.clip(to: rect) }
-        defer { if overflows { context.restoreGState() } }
-        /// How far the near and far margins reach into `extent`.
-        func bands(_ near: Int, _ far: Int, of size: Int, in extent: CGFloat) -> (CGFloat, CGFloat) {
-            guard insideOut, near + far > 0 else { return (CGFloat(near), CGFloat(far)) }
-            let rest = extent - CGFloat(size - near - far)
-            let reach = (rest * CGFloat(near) / CGFloat(near + far)).rounded()
-            return (reach, rest - reach)
+        drawGrid(source, xs, ys, clip: overflows ? rect : nil) { piece, slot, _, _ in
+            if tiled { tile(piece, in: slot) } else { drawStretched(piece, in: slot) }
         }
-        let (left, right) = bands(m.left, m.right, of: sw, in: rect.width)
-        let (top, bottom) = bands(m.top, m.bottom, of: sh, in: rect.height)
-        let xs = [(0, m.left, rect.minX, rect.minX + left),
-                  (m.left, sw - m.right, rect.minX + left, rect.maxX - right),
-                  (sw - m.right, sw, rect.maxX - right, rect.maxX)]
-        let ys = [(0, m.top, rect.minY, rect.minY + top),
-                  (m.top, sh - m.bottom, rect.minY + top, rect.maxY - bottom),
-                  (sh - m.bottom, sh, rect.maxY - bottom, rect.maxY)]
-        for (sx0, sx1, dx0, dx1) in xs where sx1 > sx0 && dx1 > dx0 {
-            for (sy0, sy1, dy0, dy1) in ys where sy1 > sy0 && dy1 > dy0 {
-                if let piece = source.cropping(to: CGRect(x: sx0, y: sy0, width: sx1 - sx0, height: sy1 - sy0)) {
-                    let into = CGRect(x: dx0, y: dy0, width: dx1 - dx0, height: dy1 - dy0)
-                    if tiled { tile(piece, in: into) } else { drawStretched(piece, in: into) }
-                }
+    }
+
+    /// `pieces` laid along one axis from `start` over `room`, each piece's source the range it cuts
+    /// and its size the room it takes (a non-positive size takes none). Each edge falls on a whole
+    /// device pixel (`device`: the axis's scale and offset in device pixels); one that would round
+    /// past the room's end stays where it falls, and the last piece ends where the room does. Pieces
+    /// with nothing to draw are left out. `anchoredEnd`: the last piece sits against the room's end
+    /// even where the pieces before it overrun the room (a nine-slice's right margin over its left).
+    /// `snapping: false` leaves every edge where it falls: a nine-slice keeps the edges it has always drawn, since snapping them moved 249 corpus renders with no AIMP 5.40 evidence either way.
+    private func bands(_ pieces: [(source: Range<Int>, size: CGFloat, stretched: Bool)], from start: CGFloat, room: CGFloat,
+                       device: (scale: CGFloat, offset: CGFloat), anchoredEnd: Bool = false, snapping: Bool = true) -> [Band] {
+        let last = pieces.lastIndex { $0.size > 0 && !$0.source.isEmpty }
+        func snapped(_ v: CGFloat) -> CGFloat {
+            guard snapping else { return v }
+            guard device.scale != 0 else { return v.rounded() }
+            let whole = ((v * device.scale + device.offset).rounded() - device.offset) / device.scale
+            return whole > start + room ? v : whole
+        }
+        // Where the anchored piece starts, and the piece before it ends: the room's end less its size, as a
+        // nine-slice's margin is placed from the far edge (`maxX - right`), not summed from the start.
+        let anchorStart = anchoredEnd ? snapped(start + room - (pieces.last?.size ?? 0)) : start + room
+        var at = start, end = start
+        var bands: [Band] = []
+        for (i, piece) in pieces.enumerated() where piece.size > 0 {
+            end += piece.size
+            let anchored = anchoredEnd && i == pieces.count - 1
+            let from = anchored ? anchorStart : at
+            let next: CGFloat
+            if anchored {
+                next = start + room
+            } else if anchoredEnd && i == pieces.count - 2 {
+                next = anchorStart
+            } else {
+                next = i == last ? end : snapped(end)
+            }
+            if !piece.source.isEmpty, next > from {
+                bands.append(Band(source: piece.source, at: from, length: next - from, stretched: piece.stretched))
+            }
+            at = next
+        }
+        return bands
+    }
+
+    /// `source` cut into the pieces on the grid `xs` by `ys` and drawn by `body` into each one's slot,
+    /// with the two bands it came from; `clip` cuts the drawing at a rect (the room, when the pieces overflow it).
+    private func drawGrid(_ source: CGImage, _ xs: [Band], _ ys: [Band], clip: CGRect?,
+                          _ body: (CGImage, CGRect, Band, Band) -> Void) {
+        if let clip { context.saveGState(); context.clip(to: clip) }
+        defer { if clip != nil { context.restoreGState() } }
+        for x in xs {
+            for y in ys {
+                guard let piece = source.cropping(to: CGRect(x: x.source.lowerBound, y: y.source.lowerBound,
+                                                             width: x.source.count, height: y.source.count)) else { continue }
+                body(piece, CGRect(x: x.at, y: y.at, width: x.length, height: y.length), x, y)
             }
         }
     }
+
+    /// The device scale and offset of each axis: `context`'s transform, across (x) and down (y).
+    private var deviceX: (scale: CGFloat, offset: CGFloat) { let t = context.userSpaceToDeviceSpaceTransform; return (t.a, t.tx) }
+    private var deviceY: (scale: CGFloat, offset: CGFloat) { let t = context.userSpaceToDeviceSpaceTransform; return (t.d, t.ty) }
+
+    /// `lower..<upper`, empty where `upper` is not past `lower` (a span that a picture's margins leave none of).
+    private static func span(_ lower: Int, _ upper: Int) -> Range<Int> { lower..<max(lower, upper) }
 
     /// Where `paint` puts `image` in `rect`: the middle at its own size for a centred picture with no
     /// margins, the whole rect for one with margins or drawn by its stretch spans.
@@ -380,125 +422,4 @@ struct AIMPSkinCanvas {
 
     /// One Core Image context for every blur (making one is costly; it is safe across threads).
     static let blurContext = CIContext(options: [.cacheIntermediates: false])
-
-    // MARK: Text
-
-    /// How wide `text` draws in `font` (`AIMPSkinText.width`).
-    func width(_ text: String, font: AIMPSkinFont) -> CGFloat { AIMPSkinText.width(text, font: font, shelf: fonts) }
-
-    /// `text` in lines no wider than `width` (`AIMPSkinText.lines`).
-    func lines(_ text: String, font: AIMPSkinFont, width: CGFloat) -> [CTLine] {
-        AIMPSkinText.lines(text, font: font, width: width, shelf: fonts)
-    }
-
-    /// Wrapped `lines` down from the top of `rect`, each placed by `alignment` (none: left), clipped to it.
-    func draw(_ lines: [CTLine], font: AIMPSkinFont, in rect: CGRect, alignment: AIMPSkinTextAlign?) {
-        let ascent = CTFontGetAscent(font.ctFont(on: fonts)), height = AIMPSkinText.lineHeight(font, shelf: fonts)
-        context.saveGState()
-        context.clip(to: rect)
-        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        for (i, line) in lines.enumerated() {
-            let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-            let x = alignment == .center ? rect.midX - width / 2 : alignment == .right ? rect.maxX - width : rect.minX
-            context.textPosition = CGPoint(x: x, y: rect.minY + CGFloat(i) * height + ascent)
-            CTLineDraw(line, context)
-            strike(line, from: x, baseline: rect.minY + CGFloat(i) * height + ascent)
-        }
-        context.restoreGState()
-    }
-
-    /// What a line too long for its room does: the clip cuts it, it scrolls leftward at 30 px a
-    /// second with the next pass a gap behind (a running line), or it ends in "..." and fits, as
-    /// AIMP 5.40 draws a display's text (Dark v1.7's track count of 15315 in 34 px: "1...").
-    /// A running line scrolls whether it fits or not, its next pass a box's width behind where it
-    /// does: AIMP 5.40 loops Web Player's 630-px line through its 1017-px box, 387 px apart.
-    enum Overflow { case clip, scroll, ellipsize }
-
-    /// One line, vertically centred on `at.y`; `Segoe UI` and other Windows faces fall back to the
-    /// system font. Placed as `placement` says; `overflow` says what it does past its room.
-    func draw(_ text: String, font: AIMPSkinFont, at point: CGPoint, centeredIn box: CGRect?, clippedTo clip: CGRect? = nil,
-              overflow: Overflow = .clip, rightAligned: Bool = false, alignedIn alignBox: CGRect? = nil) {
-        let ctFont = font.ctFont(on: fonts)
-        var line = CTLineCreateWithAttributedString(AIMPSkinText.styled(text, font: font, shelf: fonts))
-        var width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-        // Right-aligned against `alignBox` where given (a button's caption, drawn unclipped), else the clip.
-        let edge = rightAligned ? alignBox ?? clip : nil
-        var place = Self.placement(width: width, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
-        if overflow == .ellipsize, let room = place.room {
-            // Fitted on its ink: a trailing space (SocueLyricSkin's `%time(MS;:;) `) draws nothing.
-            let ink = width - CGFloat(CTLineGetTrailingWhitespaceWidth(line))
-            if ink <= room, width > room, box != nil || edge != nil {
-                // Centred or right-aligned on the ink where only the trailing space overflows: placed by
-                // its padded width, its first letters fell outside the clip.
-                place = Self.placement(width: ink, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
-            }
-            if ink > room, box == nil, edge == nil, let clip, ink <= clip.width {
-                // Ink that fits its box but not past the text's inset moves left into the inset rather
-                // than losing letters: SocueLyricSkin's elapsed time, 32 px in a 35-px box, read "00:..."
-                // (AIMP 5.40 sets it about 3.5 px further left than the inset does, the 2026-12-11 pairing).
-                place.x = clip.maxX - ink
-            } else if ink > room {
-                let token = CTLineCreateWithAttributedString(AIMPSkinText.styled("...", font: font, shelf: fonts))
-                // Where not even the dots fit, the dots, cut by the clip: AIMP 5.40 draws Chroma's
-                // narrowest display as ". .".
-                line = CTLineCreateTruncatedLine(line, Double(max(0, room)), .end, token) ?? token
-                width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-                place = Self.placement(width: width, from: point.x, centeredIn: box, rightOf: edge, clip: clip)
-            }
-        }
-        var x = place.x
-        let baseline = point.y + (CTFontGetAscent(ctFont) - CTFontGetDescent(ctFont)) / 2
-        context.saveGState()
-        if let clip { context.clip(to: clip) }
-        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        var passes = [x]
-        if overflow == .scroll, let clip, let lap = Self.lap(width: width, room: clip.width) {
-            x -= CGFloat((clock * 30).truncatingRemainder(dividingBy: Double(lap)))
-            passes = [x, x + lap]
-        }
-        for start in passes {
-            context.textPosition = CGPoint(x: start, y: baseline)
-            CTLineDraw(line, context)
-            strike(line, from: start, baseline: baseline)
-        }
-        context.restoreGState()
-    }
-
-    /// A rule through each struck-out run of `line` (`AIMPSkinText.strikeout`), drawn from `x` on
-    /// `baseline`: half the x-height up, the underline's thickness, in the run's colour (AIMP 5.40
-    /// strikes a flat font's style bit 8 through, a test skin's `Tahoma,…,17,8`).
-    private func strike(_ line: CTLine, from x: CGFloat, baseline: CGFloat) {
-        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
-            let attributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
-            guard attributes[AIMPSkinText.strikeout] != nil,
-                  let fontValue = attributes[NSAttributedString.Key(kCTFontAttributeName as String)] else { continue }
-            let font = fontValue as! CTFont
-            var origin = CGPoint.zero
-            CTRunGetPositions(run, CFRange(location: 0, length: 1), &origin)
-            let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(), nil, nil, nil))
-            let thickness = max(1, CTFontGetUnderlineThickness(font).rounded())
-            let y = (baseline - CTFontGetXHeight(font) / 2 - thickness / 2).rounded()
-            let colour = attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)].map { $0 as! CGColor } ?? CGColor(gray: 0, alpha: 1)
-            context.setFillColor(colour)
-            context.fill(CGRect(x: x + origin.x, y: y, width: width, height: thickness))
-        }
-    }
-
-    /// How far a running line's passes are apart: its width and a gap where it does not fit its
-    /// room, else the room; nil where there is nothing to scroll.
-    static func lap(width: CGFloat, room: CGFloat) -> CGFloat? {
-        guard width > 0, room > 0 else { return nil }
-        return width > room ? width + 40 : room
-    }
-
-    /// Where a line `width` wide starts and the room it has before it runs out of its box:
-    /// right-aligned 4 px inside `edge`, no further left than its left edge (AIMP Modern v3.63's
-    /// "Search :", 40 px in a 40-px label, kept its S); else centred in `box`; else at `x`, with the
-    /// room to the clip's edge, none when nothing bounds it.
-    static func placement(width: CGFloat, from x: CGFloat, centeredIn box: CGRect?, rightOf edge: CGRect?,
-                          clip: CGRect?) -> (x: CGFloat, room: CGFloat?) {
-        if let edge { return (max(edge.minX, edge.maxX - 4 - width), edge.width - 4) }
-        if let box { return (box.midX - width / 2, box.width) }
-        return (x, clip.map { $0.maxX - x })
-    }
 }
