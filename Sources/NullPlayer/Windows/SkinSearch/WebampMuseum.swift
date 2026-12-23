@@ -79,14 +79,9 @@ enum WebampMuseum {
     static func download(_ skin: Skin, as fileName: String, into folder: URL) async throws -> URL {
         var request = URLRequest(url: skin.downloadURL, timeoutInterval: 30)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        guard response.expectedContentLength <= maxDownloadBytes else { throw Failure.tooLarge }
-        var data = Data()
-        for try await byte in bytes {
-            data.append(byte)
-            if data.count > maxDownloadBytes { throw Failure.tooLarge }
-        }
+        guard response.expectedContentLength <= maxDownloadBytes, data.count <= maxDownloadBytes else { throw Failure.tooLarge }
         guard md5(of: data) == skin.md5 else { throw Failure.wrongFile }
         let file = folder.appendingPathComponent(fileName)
         try data.write(to: file)

@@ -2274,20 +2274,6 @@ class WindowManager {
         postLayoutChangeNotification()
     }
 
-    /// Classic's column is main, EQ, playlist (`ui-guide`): a skin's art often runs across all three.
-    /// An EQ opened while windows hang under the main window goes directly under it, and they move
-    /// down by its height, as closing it slides them back up (`slideUpWindowsBelow`).
-    private func insertClassicEqualizerBelowMain(_ eqWindow: NSWindow, mainWindow: NSWindow) {
-        let mainFrame = mainWindow.frame
-        let size = eqWindow.frame.size
-        shiftWindowsDocked(below: mainFrame, among: centerStackSubWindows.filter { $0 !== eqWindow }, by: -size.height)
-        isSnappingWindow = true
-        eqWindow.setFrame(NSRect(x: mainFrame.minX, y: mainFrame.minY - size.height, width: size.width, height: size.height),
-                          display: true)
-        isSnappingWindow = false
-        postLayoutChangeNotification()
-    }
-
     var isEqualizerVisible: Bool {
         if let shown = skinSurfaceVisibility(.equalizer) { return shown }
         if winampModernHostedController?.handlesHostedWindow(.equalizer) == true {
@@ -7596,19 +7582,20 @@ class WindowManager {
         let crossesFamily = snapshot.family.map { $0 != uiMode.controllerFamily } ?? false
         func carried(_ frame: NSRect?) -> NSRect? { crossesFamily ? nil : frame }
 
-        // **Classic stacks main, EQ, playlist.** A Classic skin's art often runs across all three as
-        // one picture, so entering Classic from another family opens the EQ first and the playlist
-        // fresh beneath it. Left to the order below, the playlist kept its carried frame under the
-        // main window and the EQ opened under the playlist, splitting the art.
-        let stacksClassicColumn = crossesFamily && uiMode.controllerFamily == .classic
-        if stacksClassicColumn, let equalizer = snapshot.equalizer, equalizer.visible {
-            showEqualizer(at: nil)
-        }
-        if let playlist = snapshot.playlist, playlist.visible {
-            showPlaylist(at: stacksClassicColumn ? nil : playlist.frame)  // whole frame even across families: M96
-        }
-        if !stacksClassicColumn, let equalizer = snapshot.equalizer, equalizer.visible {
-            showEqualizer(at: carried(equalizer.frame))
+        // Classic stacks main, EQ, playlist. A Classic skin's art often runs across all three as one
+        // picture, so entering Classic from another family opens the EQ first and the playlist fresh
+        // beneath it. Left to the carried frames, the playlist kept its frame under the main window and
+        // the EQ opened under the playlist, splitting the art.
+        if crossesFamily && uiMode.controllerFamily == .classic {
+            if let equalizer = snapshot.equalizer, equalizer.visible { showEqualizer(at: nil) }
+            if let playlist = snapshot.playlist, playlist.visible { showPlaylist(at: nil) }
+        } else {
+            if let playlist = snapshot.playlist, playlist.visible {
+                showPlaylist(at: playlist.frame)  // whole frame even across families: M96
+            }
+            if let equalizer = snapshot.equalizer, equalizer.visible {
+                showEqualizer(at: carried(equalizer.frame))
+            }
         }
         if let library = snapshot.library, library.visible {
             let normalFrame = library.normalFrame ?? library.frame

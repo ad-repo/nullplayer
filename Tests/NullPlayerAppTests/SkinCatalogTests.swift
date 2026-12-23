@@ -39,7 +39,7 @@ final class SkinCatalogTests: XCTestCase {
 
     @MainActor
     func testSearchCardsMergeInstalledAndListedSkinsAndFilterByName() {
-        let installed = [SkinCatalog.LocalSkin(mode: .wmp, row: NSMenuItem(title: "Base 2.91", action: nil, keyEquivalent: ""))]
+        let installed = [SkinCatalog.LocalSkin(mode: .wmp, row: NSMenuItem(title: "Base 2.91", action: nil, keyEquivalent: ""), classicFile: nil)]
         let listed = [SkinCatalog.ServerSkin(slug: "wmp-base-2-91", name: "Base 2.91", family: "Windows Media Player"),
                       SkinCatalog.ServerSkin(slug: "wmp-x", name: "X", family: "Windows Media Player")]
 
@@ -69,7 +69,7 @@ final class SkinCatalogTests: XCTestCase {
     /// A museum skin is matched to an installed one by the MD5 of its file, and its picture is the museum's.
     @MainActor
     func testMuseumCardsMatchInstalledSkinsByMD5() {
-        let local = SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Mine", action: nil, keyEquivalent: ""))
+        let local = SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Mine", action: nil, keyEquivalent: ""), classicFile: nil)
         let a = WebampMuseum.Skin(name: "A", md5: String(repeating: "a", count: 32))
         let b = WebampMuseum.Skin(name: "B", md5: String(repeating: "b", count: 32))
         let cards = SkinSearchWindowController.museumCards([a, b], installedByMD5: [a.md5: local])
