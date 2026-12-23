@@ -50,7 +50,7 @@ extension AIMPSkinAIMP2 {
 
     /// What `main.ini` says of the windows rather than their objects.
     struct Settings {
-        /// The window sizes from its edges (`FormDisableResizing` 0).
+        /// The window sizes from its edges: version 3's `FormDisableResizing` 0, every version 2 skin.
         var sizingEdge: String?
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`, `SBK`, `SABK`).
         var playlist: [String: String] = [:]
@@ -289,7 +289,10 @@ extension AIMPSkinAIMP2 {
                              ("BK", body), ("ABK", switchOf("ABK")), ("SBK", switchOf("SBK"))] {
             playlist[key] = value
         }
-        return Settings(playlist: playlist, activeTab: ini["SKIN_FONTS", "activetab"])
+        // Version 2 has no resizing key, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170: 275 to
+        // 475 px from its bottom edge, its width locked, as `windowWidthFixed` holds it). AIMP's floor is
+        // 275; NullPlayer does not enforce it yet (A134).
+        return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, activeTab: ini["SKIN_FONTS", "activetab"])
     }
 
     /// The panel's size as the skin was saved: version 3's `ParentBounds`, else its picture's

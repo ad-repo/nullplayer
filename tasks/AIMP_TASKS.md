@@ -13,20 +13,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 192. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
 ## P1 — users see it: many skins or a flagship skin
-
-192. **An AIMP 2 deck cannot be sized: does AIMP 5.40 size it?** (ad-repo/nullplayer#1170, Azenis 2:
-    "Playlist doesn't appear to have any resize arrows"). NullPlayer sizes an AIMP 2 window only for a
-    version 3 `[File] FormDisableResizing=0` (20 of 124 version 3 skins; 98 leave it out, 6 set 1); the 41
-    version 2 skins never size (`AIMPSkinAIMP2.settings`). AIMP 5.40's own conversion of Azenis 2
-    (`AIMPOracle/prefix/.../Skins/Azenis 2 v1.3.acs5`) declares no `SizingHitTestAreaWidth` and locks only the
-    player panel's width (`Main` `AllowResizeByWidth=0`), so the files do not settle it. **Done when** AIMP
-    5.40 under Wine is seen sizing (or not) Azenis 2's window from its bottom edge, and NullPlayer does the
-    same. On the Wine shot list.
 
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
@@ -78,7 +69,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
-193. **A playlist row's height is up to 2 px off AIMP's in some skins** (found closing A172, 2026-12-22). Lit row, AIMP
+193. **A playlist row's height is up to 2 px off AIMP's in some skins** (found closing A173, 2026-12-22). Lit row, AIMP
     5.40 against NullPlayer (`Flags` 2047, then 983): Analogue 42 against 40 with two
     lines, 25 against 25 with one; 4X 30 against 32, and 17 against 19; Soot's one line 33 against 33. So the
     difference is in the lines' own heights (`AIMPSkinPlaylistMetrics` takes the font's declared height), not in
