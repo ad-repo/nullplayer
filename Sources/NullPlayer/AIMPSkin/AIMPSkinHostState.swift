@@ -224,6 +224,9 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var stayOnTop = false
     /// The Mini Player's children pinned shown (`AIMPAction.miniPlayerPinChildren`).
     var miniPlayerPinsChildren = false
+    /// The skin playlist's rows show their number, second line and rating, as AIMP's do by default
+    /// (`AIMPSkinStore.playlistShowsDetails`); without, each is its title and length on one line.
+    var playlistShowsDetails = true
     var muted = false
     var eqEnabled = false
     var recording = false

@@ -20,6 +20,13 @@ struct AIMPSkinStore {
         nonmutating set { defaults.set(newValue, forKey: Keys.miniPlayerPinned) }
     }
 
+    /// Whether the skins' own playlists show each track's number, second line and rating, for every
+    /// skin: AIMP keeps its "Show second line with info" and the rest with the player, not the skin.
+    var playlistShowsDetails: Bool {
+        get { (defaults.object(forKey: Keys.playlistShowsDetails) as? Bool) ?? true }
+        nonmutating set { defaults.set(newValue, forKey: Keys.playlistShowsDetails) }
+    }
+
     struct Skin {
         let defaults: UserDefaults
         let name: String
@@ -111,6 +118,7 @@ struct AIMPSkinStore {
         static let pages = "aimpLayoutPages"
         static let shown = "aimpSkinsShown"
         static let miniPlayerPinned = "aimpMiniPlayerPinsChildren"
+        static let playlistShowsDetails = "aimpPlaylistShowsDetails"
     }
 }
 

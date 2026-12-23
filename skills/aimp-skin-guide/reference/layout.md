@@ -553,6 +553,16 @@ lights a row whole, its switch inside it (Soot); one that does not, from its tex
 `HeaderExpandButtonPosition` `ebpRight` draws the expand button at the header's right, its totals
 ending clear of it, and takes no room before the switch (AIMPify in AIMP 5.40: "1 / 1:00" then the
 button; 105 installed skins ask for it, counted in the load gate's run 2026-12-20).
+**Show Track Details** in its right-click menu (on by default, for every skin,
+`AIMPSkinStore.playlistShowsDetails`) hides each row's number, second line and rating marks when off:
+the two looks skins' preview pictures show (ad-repo/nullplayer#1175). AIMP keeps them as three
+options (Preferences ▸ Playlist ▸ Appearance, or per playlist), not in the skin. A one-line row is its
+two-line height less the second line and the gap above it, its title and length where they were: AIMP
+5.40 draws Analogue's 42 px as 25, Soot's 49 as 33 and 4X's 30 as 17. Every one-line row is as tall as the
+tallest title font of any row state asks, its own title centred (a test copy of Analogue: 41 px). To capture either look, write
+`Flags` under `[Playlist.Manager]` in the oracle's `Profile/AIMP.ini` before launch: 2047 is AIMP's
+default, less 8 (track number), 32 (second line) and 1024 (rating) is 983. Also measured there: 2
+groups, 4 durations, 16 switches, 512 expand buttons.
 A `TabControl` on the library's `DataSources` captions its one tab "Local files", as AIMP 5.40
 names Soot's first source.
 

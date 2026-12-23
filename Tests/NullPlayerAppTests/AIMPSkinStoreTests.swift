@@ -32,6 +32,16 @@ final class AIMPSkinStoreTests: XCTestCase {
         XCTAssertNil(store.skin("").size(form: nil), "a skin's records are its installed name's alone")
     }
 
+    /// AIMP shows a playlist's details by default; the choice is the player's, not a skin's.
+    func testPlaylistDetailsShowUntilTurnedOff() {
+        let defaults = scopedDefaults()
+        XCTAssertTrue(AIMPSkinStore(defaults: defaults).playlistShowsDetails)
+        AIMPSkinStore(defaults: defaults).playlistShowsDetails = false
+        XCTAssertFalse(AIMPSkinStore(defaults: defaults).playlistShowsDetails)
+        AIMPSkinStore(defaults: defaults).playlistShowsDetails = true
+        XCTAssertTrue(AIMPSkinStore(defaults: defaults).playlistShowsDetails)
+    }
+
     func testTheVisualizationModeIsKeptPerSkin() {
         let store = AIMPSkinStore(defaults: scopedDefaults())
         XCTAssertNil(store.skin("A").visualMode)

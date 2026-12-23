@@ -115,6 +115,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             self?.loadLyrics(for: WindowManager.shared.audioEngine.currentTrack)
         }
         playlistMenu.noteReplacements = { [weak self] in self?.engineHost.noteReplacements($0) }
+        playlistMenu.toggleDetails = { [weak self] in
+            self?.store.playlistShowsDetails.toggle()
+            self?.refreshHostState()
+        }
         // A hidden form, or a view whose lists went away, gives the library browser up, and the
         // windows still showing lists take it back.
         forms.onFormHidden = { [weak self] view in self?.libraryHost.release(from: view) }
@@ -581,6 +585,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         engineHost.refreshPlaylist()
         var player = engineHost.snapshot(coverArt: coverArt, waveform: waveform)
         player.miniPlayerPinsChildren = store.miniPlayerPinsChildren
+        player.playlistShowsDetails = store.playlistShowsDetails
         if let lyrics {
             let line = lyrics.lyrics.lineIndex(at: WindowManager.shared.audioEngine.currentTime).map { lyrics.lyrics.texts[$0] } ?? ""
             player.lyrics = lyrics.text

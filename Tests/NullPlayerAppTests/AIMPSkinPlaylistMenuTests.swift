@@ -61,6 +61,23 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         XCTAssertEqual(engine.playlist.map(\.title), ["Track 3"])
     }
 
+    /// Show Track Details is ticked by what the rows show, and choosing it asks for the other.
+    func testTheMenuShowsAndTogglesTheTrackDetails() throws {
+        let (target, runtime) = try make(tracks: 1)
+        var toggles = 0
+        target.toggleDetails = { toggles += 1 }
+        let shown = target.menu(clickedRow: nil)
+        let index = shown.indexOfItem(withTitle: "Show Track Details")
+        XCTAssertEqual(try XCTUnwrap(shown.item(at: index)).state, .on)
+        shown.performActionForItem(at: index)
+        XCTAssertEqual(toggles, 1)
+
+        var player = runtime.player
+        player.playlistShowsDetails = false
+        runtime.update(player: player)
+        XCTAssertEqual(target.menu(clickedRow: nil).item(withTitle: "Show Track Details")?.state, .off)
+    }
+
     /// With a quick search, Select All and Invert Selection reach only the rows it shows, so Remove
     /// Selected cannot take a hidden track: here the search shows none of them.
     func testSelectionCommandsStayInsideTheQuickSearch() throws {

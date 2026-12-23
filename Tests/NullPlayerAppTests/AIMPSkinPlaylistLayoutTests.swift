@@ -65,6 +65,112 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
         XCTAssertEqual(style.switches, "Playlist.Resources.SkinSwitches")
     }
 
+    /// Without its details a row is its title's line and its padding, the header band as it was: AIMP 5.40
+    /// with "Show second line with info" off (ad-repo/nullplayer#1175).
+    @MainActor func testARowWithoutDetailsLosesItsSecondLine() throws {
+        func item(indents: String) throws -> (with: AIMPSkinPlaylistMetrics, without: AIMPSkinPlaylistMetrics) {
+            let resources = try AIMPTestProject.node("""
+            <property name="Resources">
+              <property name="ItemLine1Font" value="Tahoma,0,15,0"/>
+              <property name="ItemLine2Font" value="Tahoma,0,11,0"/>\(indents)
+            </property>
+            """)
+            let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
+            return (.init(style, details: true), .init(style, details: false))
+        }
+        let plain = try item(indents: ""), indented = try item(indents: #"<property name="ItemIndents" value="22,10,22,10"/>"#)
+        XCTAssertEqual(plain.with.item, 4 + 15 + 2 + 11 + 2)
+        XCTAssertEqual(plain.without.item, 4 + 15 + 2)
+        XCTAssertEqual(indented.with.item, 10 + 15 + 2 + 11 + 10)
+        XCTAssertEqual(indented.without.item, 10 + 15 + 10)
+        XCTAssertEqual(plain.with.header, plain.without.header)
+    }
+
+    /// A one-line row is tall enough for a selected or playing title in a taller font than the normal one's, or its
+    /// glyphs are clipped at the row's bottom (the row is 4 px above, 2 px below the title's line).
+    @MainActor func testOneLineRowsHoldTheTallestTitleFont() throws {
+        let resources = try AIMPTestProject.node("""
+        <property name="Resources">
+          <property name="ItemLine1Font" value="Tahoma,0,15,0"/>
+          <property name="ItemLine1FontSelectedPlaying" value="Tahoma,0,21,0"/>
+          <property name="ItemLine2Font" value="Tahoma,0,11,0"/>
+        </property>
+        """)
+        let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
+        let metrics = AIMPSkinPlaylistMetrics(style, details: false)
+        XCTAssertEqual(metrics.item, 4 + 21 + 2, "the selected-playing title's 21-px line, not the normal 15")
+        XCTAssertEqual(AIMPSkinPlaylistMetrics(style, details: true).item, 4 + 15 + 2 + 11 + 2, "two-line rows keep their layout")
+    }
+
+    /// A frame without details draws no second line, and its lit row is the shorter one.
+    @MainActor func testAFrameWithoutDetailsDrawsOneLineARow() throws {
+        func drawn(details: Bool) throws -> (green: Int, blueRows: Int) {
+            let lines = try frameLines(details: details)
+            return (lines.joined().filter { $0.g > 100 && $0.r < 40 && $0.b < 40 }.count, lines.filter { $0.contains(where: Self.isBlue) }.count)
+        }
+        let with = try drawn(details: true), without = try drawn(details: false)
+        XCTAssertGreaterThan(with.green, 0, "the second line, in its own colour")
+        XCTAssertEqual(without.green, 0)
+        XCTAssertGreaterThan(with.blueRows, without.blueRows, "details add a second line to each row")
+    }
+
+    /// One-line rows with a taller selected title: it is drawn whole, and the next row, as tall, centres its
+    /// own smaller title (AIMP 5.40 on a test copy of Analogue).
+    @MainActor func testATallSelectedTitleFitsAndTheOthersAreCentred() throws {
+        let lines = try frameLines(details: false, extra: #"<property name="ItemLine1FontSelected" value="Tahoma,255,30,0"/>"#)
+        let scale = lines.count / 200
+        let band = lines.indices.filter { lines[$0].contains(where: Self.isBlue) }
+        let top = try XCTUnwrap(band.first), bottom = try XCTUnwrap(band.last) + 1
+        XCTAssertEqual((bottom - top) / scale, 4 + 30 + 2)
+        let red = lines.indices.filter { lines[$0].contains { $0.r > 200 && $0.g < 60 && $0.b < 60 } }
+        XCTAssertGreaterThan(try XCTUnwrap(red.first), top)
+        XCTAssertLessThan(try XCTUnwrap(red.last), bottom - 1, "the tall title is not cut off")
+        let white = (bottom..<bottom + bottom - top).filter { lines[$0].contains { $0.r > 150 && $0.g > 150 && $0.b > 150 } }
+        let middle = Double(try XCTUnwrap(white.first) + XCTUnwrap(white.last) + 1) / 2 - Double(bottom)
+        XCTAssertEqual(middle / Double(scale), 4 + 15, accuracy: 3, "the 15-px title, in the middle of the 30-px line")
+    }
+
+    private typealias Pixel = (r: Int, g: Int, b: Int)
+    private static func isBlue(_ pixel: Pixel) -> Bool { pixel == (0, 0, 255) }
+
+    /// The pixel lines of a 200 x 200 playlist: five tracks, the second selected on blue, white titles, green details.
+    @MainActor private func frameLines(details: Bool, extra: String = "") throws -> [[Pixel]] {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="200,200"/></properties>
+              <controls><control class="Playlist" name="List" link="Playlist"><properties>
+                <property name="PlaceInfo" margins="0,0,0,0" Size="200,200"/>
+                <property name="Resources">
+                  <property name="BackgroundColor" value="-16777216"/>
+                  <property name="ItemLine1Font" value="Tahoma,16777215,15,0"/>
+                  <property name="ItemLine2Font" value="Tahoma,65280,11,0"/>\(extra)
+                  <property name="ItemBackgroundColors"><property name="SelectedInactive" value="-16776961"/></property>
+                </property>
+              </properties></control></controls>
+            </item></items></layout>
+            """)]))
+        var state = AIMPSkinState()
+        state.lists.select(1)
+        var player = AIMPSkinPlayerSnapshot.probe
+        player.playlist = .init(rows: (1...5).map { .init(title: "Track \($0)", seconds: 120, codec: "MP3", sampleRate: 44100, bitrate: 320) })
+        player.playlistIndex = -1
+        player.playlistShowsDetails = details
+        let image = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 200), host: AIMPSkinHostState(player: player),
+                                                         state: state, windowIsKey: false)).image
+        let width = image.width, height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return (0..<height).map { y in
+            (0..<width).map { x in
+                let at = (y * width + x) * 4
+                return (Int(bytes[at]), Int(bytes[at + 1]), Int(bytes[at + 2]))
+            }
+        }
+    }
+
     /// A flat playing and selected row's fonts are `ItemLine1FontSelectedPlaying` and
     /// `ItemLine2FontSelectedPlaying`, in the order of `ItemHighlightColorSelectedPlaying`: 4X's orange
     /// title, as AIMP 5.40 draws it (ad-repo/nullplayer#1057), not the normal font.

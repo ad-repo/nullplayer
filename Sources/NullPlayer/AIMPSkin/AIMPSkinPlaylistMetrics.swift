@@ -12,16 +12,30 @@ struct AIMPSkinPlaylistMetrics: Equatable {
     /// A track's row and a header's band, at the list's normal fonts.
     let item: CGFloat
     let header: CGFloat
+    /// Whether they are for rows with their second line (`AIMPSkinPlayerSnapshot.playlistShowsDetails`).
+    let details: Bool
 
-    init(item: CGFloat, header: CGFloat) { (self.item, self.header) = (item, header) }
+    init(item: CGFloat, header: CGFloat, details: Bool = true) { (self.item, self.header, self.details) = (item, header, details) }
 
     /// `headerPicture`: the height of the header's own picture, which the band is at least (Soot's
     /// 41-px `texPlaylistHeaderBackground`, its rule 40 px down in AIMP 5.40).
-    init(_ style: AIMPSkinControl.Playlist, headerPicture: CGFloat = 0) {
-        let line = CGFloat(style.look(.normal, .inactive).font?.height ?? 13)
+    init(_ style: AIMPSkinControl.Playlist, headerPicture: CGFloat = 0, details: Bool) {
         let (above, below) = Self.padding(style)
-        self.init(item: above + line + Self.between + CGFloat(style.look(.normal, .inactive).detailFont?.height ?? 11) + below,
-                  header: max(CGFloat(style.headerFont.height) + Self.headerPadding, headerPicture))
+        let item: CGFloat
+        if details {
+            let line = CGFloat(style.look(.normal, .inactive).font?.height ?? 13)
+            item = above + line + Self.between + CGFloat(style.look(.normal, .inactive).detailFont?.height ?? 11) + below
+        } else {
+            // One line clips at the row's bottom, so it holds the tallest title font any row state uses (a selected
+            // or playing row's may be taller than the normal one's).
+            let tallest = AIMPSkinControl.Playlist.Row.allCases.flatMap { row in
+                AIMPSkinControl.Playlist.Focus.allCases.map { CGFloat(style.look(row, $0).font?.height ?? 13) }
+            }.max() ?? 13
+            item = above + tallest + below
+        }
+        self.init(item: item,
+                  header: max(CGFloat(style.headerFont.height) + Self.headerPadding, headerPicture),
+                  details: details)
     }
 
     /// Above and below a row's lines: the skin's `ItemIndents` top and bottom where it gives them
