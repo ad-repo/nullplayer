@@ -307,9 +307,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// Until then it is transparent, so the dark unskinned panel never shows during a load.
     private var windowRevealed = false
 
-    /// At most 10 s: a main form that draws no frame (hidden by its scripts) must not leave it up.
+    /// The longest the loader holds for a skin's first frame: a main form that draws no frame (hidden by
+    /// its scripts) must not leave it up.
+    private static let firstFrameHoldLimit: TimeInterval = 10
+
     private func holdLoaderUntilFirstFrame(_ hold: Bool) {
-        let claim = hold ? loader?.hold(atMost: 10) : nil
+        let claim = hold ? loader?.hold(atMost: Self.firstFrameHoldLimit) : nil
         firstFrameHold?.release()
         firstFrameHold = claim
     }
@@ -639,7 +642,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         waveformTask = Task { [weak self] in
             let snapshot = await WaveformCacheService.shared.loadSnapshot(for: track)
             guard !Task.isCancelled, let self, self.mediaTrackID == track.id, snapshot.state == .ready, !snapshot.samples.isEmpty else { return }
-            self.waveform = WaveformDrawing.makeColumnAmplitudes(samples: snapshot.samples, pixelWidth: 512)
+            // The columns are reduced off the main thread (a task here would inherit main), then shown.
+            let samples = snapshot.samples
+            let columns = await Task.detached { WaveformDrawing.makeColumnAmplitudes(samples: samples, pixelWidth: 512) }.value
+            guard !Task.isCancelled, self.mediaTrackID == track.id else { return }
+            self.waveform = columns
             self.refreshHostState()
         }
     }
