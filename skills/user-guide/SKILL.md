@@ -814,6 +814,15 @@ visual mode.
   thumbnails; one installed here reads **Installed** and applies on click, the rest only show.
   A slug is the site's: family prefix plus the name lowercased, other characters as `-`
   (`SkinCatalog.slug`). `NULLPLAYER_SITE_URL` points it at a local build of the site.
+  The nullplayer.fyi tab leaves out Classic skins: the **Webamp Classic** tab searches the Webamp
+  Skin Museum's Classic skins instead (`WebampMuseum`: `search_classic_skins` on
+  `api.webamp.org/graphql`, 60 a page with **Load More**, NSFW left out, typing waits 0.4 s; an
+  empty search shows the museum's popular skins). A skin is named by its file's MD5: its screenshot
+  (`r2.webampskins.org/screenshots/<md5>.png`, kept in `SkinPreviews/server/r2.webampskins.org/`) and its
+  download are built from that, never taken from the reply. One whose MD5 matches an installed
+  `.wsz` reads **Installed** and applies on click. Clicking any other one downloads it, checks the
+  bytes' MD5, test-loads it, imports it into the Skins folder as `<name>.wsz` (`<name> (<md5 start>).wsz`
+  when a different skin already has that name) and applies it, switching to Classic.
 
 ### Original UI Mode
 - **Skins > <family> > Switch to…** changes UI mode, returning to that family's last skin

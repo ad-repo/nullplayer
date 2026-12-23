@@ -1,13 +1,14 @@
 import AppKit
 import ImageIO
 
-/// Skin Search's preview pictures: a snapshot of a skin taken here, else the site's thumbnail. Each
-/// is kept in memory, on disk, and, when the site has none, remembered as a miss for the session.
+/// Skin Search's preview pictures: a snapshot of a skin taken here, else a server's picture of it
+/// (nullplayer.fyi's thumbnail or the Webamp museum's screenshot). Each is kept in memory, on disk,
+/// and, when the server has none, remembered as a miss for the session.
 /// Disk reads, downloads and PNG encodes run off the main thread; only the decoded picture comes back.
 @MainActor
 enum SkinPreviewStore {
     private static let cache = NSCache<NSString, NSImage>()
-    /// Slugs whose thumbnail download failed this session; not requested again.
+    /// Pictures whose download failed this session; not requested again.
     private static var misses = Set<String>()
 
     private nonisolated static var previewsFolder: URL {
@@ -15,24 +16,25 @@ enum SkinPreviewStore {
             .appendingPathComponent("NullPlayer/SkinPreviews", isDirectory: true)
     }
 
-    /// A snapshot taken here first, else the site's thumbnail: the copy saved by an earlier download,
-    /// else downloaded and saved when `onServer` (the slug is in the fetched catalog), else nil.
-    /// Nothing is fetched for a skin the catalog does not list. `key` names the snapshot; `slug` names
-    /// the site's thumbnail.
-    /// Saved thumbnails are kept per site host, so a `NULLPLAYER_SITE_URL` test build never fills the production cache.
-    /// ponytail: a saved thumbnail is never refreshed; delete `SkinPreviews/server/` to pick up a
-    /// changed one, or compare ETags if the site starts replacing thumbnails.
-    static func preview(key: String, slug: String, onServer: Bool) async -> NSImage? {
+    /// A snapshot taken here first, else the server's picture: the copy saved by an earlier download,
+    /// else downloaded from `thumbnail` and saved, else nil. `key` names the snapshot; `thumbnail` is nil
+    /// for a skin no server lists, and nothing is fetched for it. Callers build `thumbnail` from a
+    /// checked slug or MD5, so its last path component is a safe file name.
+    /// Saved pictures are kept per host (`server/<host>/<file>`), so a `NULLPLAYER_SITE_URL` test build
+    /// never fills the production cache.
+    /// ponytail: a saved picture is never refreshed; delete `SkinPreviews/server/` to pick up a
+    /// changed one, or compare ETags if a server starts replacing pictures.
+    static func preview(key: String, thumbnail: URL?) async -> NSImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
-        let download = onServer && !misses.contains(slug)
-        let site = SkinCatalog.siteURL
-        let thumbnail = previewsFolder.appendingPathComponent("server/\(site.host ?? "site")/\(slug).webp")
-        let picture = await loadPicture(key: key, saved: thumbnail,
-                                        download: download ? site.appending(path: "img/thumb/\(slug).webp") : nil)
-        // A snapshot saved while a download waited is the preview, not the thumbnail that came back.
-        if let saved = cache.object(forKey: key as NSString) { return saved }
+        let download = thumbnail.flatMap { misses.contains($0.absoluteString) ? nil : $0 }
+        let saved = thumbnail.map {
+            previewsFolder.appendingPathComponent("server/\($0.host ?? "site")/\($0.lastPathComponent)")
+        }
+        let picture = await loadPicture(key: key, saved: saved, download: download)
+        // A snapshot saved while a download waited is the preview, not the picture that came back.
+        if let hit = cache.object(forKey: key as NSString) { return hit }
         guard let picture else {
-            if download { misses.insert(slug) }
+            if let download { misses.insert(download.absoluteString) }
             return nil
         }
         let image = NSImage(cgImage: picture, size: .zero)
@@ -56,11 +58,11 @@ enum SkinPreviewStore {
     }
 
     /// Disk first (the snapshot, then the saved thumbnail), then the site when `download` is set.
-    private nonisolated static func loadPicture(key: String, saved: URL, download: URL?) async -> CGImage? {
-        if let picture = decode(url: previewsFolder.appendingPathComponent("\(key).png")) ?? decode(url: saved) {
+    private nonisolated static func loadPicture(key: String, saved: URL?, download: URL?) async -> CGImage? {
+        if let picture = decode(url: previewsFolder.appendingPathComponent("\(key).png")) ?? saved.flatMap(decode(url:)) {
             return picture
         }
-        guard let download, let fetched = try? await URLSession.shared.data(from: download),
+        guard let saved, let download, let fetched = try? await URLSession.shared.data(from: download),
               (fetched.1 as? HTTPURLResponse)?.statusCode == 200, let picture = decode(data: fetched.0) else { return nil }
         try? FileManager.default.createDirectory(at: saved.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? fetched.0.write(to: saved)

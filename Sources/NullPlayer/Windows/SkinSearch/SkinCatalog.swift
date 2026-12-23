@@ -16,6 +16,8 @@ enum SkinCatalog {
         var previewKey: String { "local-\(mode.rawValue)-\(slug)" }
         /// On screen now: a `.wal` row stays ticked while another family is shown.
         var isShown: Bool { row.state == .on && mode == WindowManager.shared.uiMode }
+        /// The skin's file when it is a Classic `.wsz` in the Skins folder.
+        var classicFile: URL? { mode == .classic ? (row.representedObject as? URL)?.standardizedFileURL : nil }
 
         @MainActor func apply() {
             if let action = row.action { NSApp.sendAction(action, to: row.target, from: row) }
@@ -53,6 +55,9 @@ enum SkinCatalog {
               ["http", "https"].contains(scheme), url.host != nil else { return production }
         return url
     }
+
+    /// The site's thumbnail of a catalog skin; `slug` passed `decodeCatalog`, so it is a safe file name.
+    static func thumbnailURL(slug: String) -> URL { siteURL.appending(path: "img/thumb/\(slug).webp") }
 
     static func localSkins() -> [LocalSkin] {
         ContextMenuBuilder.allSkinRows().map { LocalSkin(mode: $0.mode, row: $0.row) }

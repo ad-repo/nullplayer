@@ -2,9 +2,12 @@ import AppKit
 
 /// Skins ▸ Search Skins…: one window over every skin family. **This Mac** lists the skins installed
 /// here, each with a preview, and a click applies one whatever family is on screen. **nullplayer.fyi**
-/// lists the site's certified skins with its thumbnails; a card for a skin installed here applies
-/// it, and any other card only shows the picture. A plain macOS window in every family, like the
-/// sound effect windows: not skinned and not docked, so a skin switch leaves it open.
+/// lists the site's certified skins of every family but Classic, with its thumbnails. **Webamp
+/// Classic** searches the Webamp Skin Museum's Classic skins; a click on one not installed here
+/// downloads it into the Skins folder and applies it. On either server tab a card for a skin
+/// installed here applies it, and on nullplayer.fyi any other card only shows the picture. A plain
+/// macOS window in every family, like the sound effect windows: not skinned and not docked, so a
+/// skin switch leaves it open.
 final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NSSearchFieldDelegate,
     NSCollectionViewDataSource, NSCollectionViewDelegate {
     private static var shared: SkinSearchWindowController?
@@ -16,23 +19,33 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         controller.window?.makeKeyAndOrderFront(nil)
     }
 
-    struct Card {
-        let name: String
-        /// The family's name: this Mac's family, or the site's family column.
-        let family: String
-        let slug: String
-        /// The installed skin a click applies; nil when it is only listed on the site.
-        let local: SkinCatalog.LocalSkin?
-        let onServer: Bool
-        var installed: Bool { local != nil }
-        /// The installed skin's snapshot when there is one, else the site's thumbnail under `slug`.
-        var previewKey: String { local?.previewKey ?? slug }
+    enum Source: Int {
+        case mac, site, webamp
     }
 
+    struct Card {
+        let name: String
+        /// The family's name: this Mac's family, or the server's.
+        let family: String
+        /// The installed skin a click applies.
+        let local: SkinCatalog.LocalSkin?
+        /// A server's picture of the skin; nil when no server lists it.
+        let thumbnail: URL?
+        /// A Webamp museum skin, which a click installs when it is not installed here.
+        var museum: WebampMuseum.Skin?
+        var installed: Bool { local != nil }
+        /// The installed skin's snapshot when there is one, else the server's picture.
+        var previewKey: String { local?.previewKey ?? thumbnail?.absoluteString ?? name }
+    }
+
+    /// nullplayer.fyi's family name for Classic skins, which the Webamp Classic tab lists instead.
+    static let siteClassicFamily = "Winamp Classic"
+
     private let searchField = NSSearchField()
-    private let sourcePicker = NSSegmentedControl(labels: ["This Mac", "nullplayer.fyi"], trackingMode: .selectOne,
-                                                  target: nil, action: nil)
+    private let sourcePicker = NSSegmentedControl(labels: ["This Mac", "nullplayer.fyi", "Webamp Classic"],
+                                                  trackingMode: .selectOne, target: nil, action: nil)
     private let status = NSTextField(labelWithString: "")
+    private let loadMore = NSButton(title: "Load More", target: nil, action: nil)
     private let grid = NSCollectionView()
     private var cards: [Card] = []
     /// The skins installed here, read from disk when the window gains focus; typing only filters it.
@@ -41,14 +54,27 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     private var serverFetch: Task<Void, Never>?
     /// Why the last catalog request failed; shown on the site tab only.
     private var catalogError: String?
-    private var showsServer: Bool { sourcePicker.selectedSegment == 1 }
+
+    /// The museum's results for `museumQuery`, one page or more.
+    private var museumSkins: [WebampMuseum.Skin] = []
+    private var museumQuery: String?
+    private var museumHasMore = false
+    private var museumSearch: Task<Void, Never>?
+    /// What the Webamp tab's status line says instead of the count: a search, a download, or why one failed.
+    private var museumNote: String?
+    /// The installed Classic skins by the MD5 of their file, so a museum skin installed here is matched exactly.
+    private var installedByMD5: [String: SkinCatalog.LocalSkin] = [:]
+    private var installing = false
+
+    private var source: Source { Source(rawValue: sourcePicker.selectedSegment) ?? .mac }
+    private var query: String { searchField.stringValue.trimmingCharacters(in: .whitespaces) }
 
     private init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
                               styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "Search Skins"
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 420, height: 300)
+        window.minSize = NSSize(width: 480, height: 300)
         window.setAccessibilityIdentifier("SkinSearchWindow")
         super.init(window: window)
         window.delegate = self
@@ -62,10 +88,16 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         guard let content = window?.contentView else { return }
         searchField.placeholderString = "Skin name"
         searchField.delegate = self
-        sourcePicker.selectedSegment = 0
+        sourcePicker.selectedSegment = Source.mac.rawValue
         sourcePicker.target = self
         sourcePicker.action = #selector(sourceChanged)
         status.textColor = .secondaryLabelColor
+        status.lineBreakMode = .byTruncatingTail
+        loadMore.bezelStyle = .inline
+        loadMore.controlSize = .small
+        loadMore.target = self
+        loadMore.action = #selector(loadMoreMuseumSkins)
+        loadMore.isHidden = true
 
         let layout = NSCollectionViewFlowLayout()
         layout.itemSize = NSSize(width: 180, height: 150)
@@ -81,7 +113,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         scroll.documentView = grid
         scroll.hasVerticalScroller = true
 
-        for view in [searchField, sourcePicker, status, scroll] as [NSView] {
+        for view in [searchField, sourcePicker, status, loadMore, scroll] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
@@ -96,8 +128,10 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             status.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 6),
             status.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
-            status.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            status.trailingAnchor.constraint(lessThanOrEqualTo: loadMore.leadingAnchor, constant: -8),
             status.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -8),
+            loadMore.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            loadMore.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
         ])
     }
 
@@ -107,34 +141,49 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     /// have been applied or imported since; typing never scans.
     private func reloadInstalled() { installed = SkinCatalog.localSkins() }
 
-    /// Rebuilds the cards from the in-memory lists, filtered by the search field.
+    /// Rebuilds the cards from the in-memory lists, filtered by the search field on the local and
+    /// nullplayer.fyi tabs; the museum filters its own results.
     private func refresh() {
-        let query = searchField.stringValue.trimmingCharacters(in: .whitespaces)
-        cards = showsServer
-            ? Self.serverCards(serverSkins ?? [], installed: installed, matching: query)
-            : Self.localCards(installed, serverSlugs: Set((serverSkins ?? []).map(\.slug)), matching: query)
-        grid.reloadData()
-        if showsServer, serverSkins == nil {
-            status.stringValue = catalogError ?? "Loading nullplayer.fyi…"
-        } else {
-            status.stringValue = "\(cards.count) skin\(cards.count == 1 ? "" : "s")"
+        let catalog = serverSkins ?? []
+        switch source {
+        case .mac:
+            cards = Self.localCards(installed, serverSlugs: Set(catalog.map(\.slug)), matching: query)
+            status.stringValue = Self.count(cards.count)
+        case .site:
+            cards = Self.serverCards(catalog, installed: installed, matching: query)
+            status.stringValue = serverSkins == nil ? catalogError ?? "Loading nullplayer.fyi…" : Self.count(cards.count)
+        case .webamp:
+            cards = Self.museumCards(museumSkins, installedByMD5: installedByMD5)
+            status.stringValue = museumNote ?? Self.count(cards.count)
         }
+        loadMore.isHidden = source != .webamp || !museumHasMore || museumNote != nil
+        grid.reloadData()
     }
+
+    private static func count(_ n: Int) -> String { "\(n) skin\(n == 1 ? "" : "s")" }
 
     /// A skin the fetched catalog lists can show the site's thumbnail here too (PRIVACY.md): nothing
     /// is downloaded before the nullplayer.fyi tab has loaded the catalog.
     static func localCards(_ installed: [SkinCatalog.LocalSkin], serverSlugs: Set<String>, matching query: String) -> [Card] {
         installed.filter { matches($0.name, query) }.map {
-            Card(name: $0.name, family: $0.mode.displayName, slug: $0.slug, local: $0,
-                 onServer: serverSlugs.contains($0.slug))
+            Card(name: $0.name, family: $0.mode.displayName, local: $0,
+                 thumbnail: serverSlugs.contains($0.slug) ? SkinCatalog.thumbnailURL(slug: $0.slug) : nil)
         }
     }
 
+    /// Every family but Classic: Classic skins come from the Webamp museum.
     static func serverCards(_ listed: [SkinCatalog.ServerSkin], installed: [SkinCatalog.LocalSkin],
                             matching query: String) -> [Card] {
         let bySlug = Dictionary(installed.map { ($0.slug, $0) }, uniquingKeysWith: { first, _ in first })
-        return listed.filter { matches($0.name, query) }.map {
-            Card(name: $0.name, family: $0.family, slug: $0.slug, local: bySlug[$0.slug], onServer: true)
+        return listed.filter { $0.family != siteClassicFamily && matches($0.name, query) }.map {
+            Card(name: $0.name, family: $0.family, local: bySlug[$0.slug], thumbnail: SkinCatalog.thumbnailURL(slug: $0.slug))
+        }
+    }
+
+    static func museumCards(_ found: [WebampMuseum.Skin], installedByMD5: [String: SkinCatalog.LocalSkin]) -> [Card] {
+        found.map {
+            Card(name: $0.name, family: PlayerUIMode.classic.displayName, local: installedByMD5[$0.md5],
+                 thumbnail: $0.screenshotURL, museum: $0)
         }
     }
 
@@ -143,7 +192,13 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     }
 
     @objc private func sourceChanged() {
-        if showsServer, serverSkins == nil, serverFetch == nil { fetchServerCatalog() }
+        switch source {
+        case .mac: break
+        case .site: if serverSkins == nil, serverFetch == nil { fetchServerCatalog() }
+        case .webamp:
+            refreshInstalledHashes()
+            if museumQuery != query { searchMuseum(delay: false) }
+        }
         refresh()
     }
 
@@ -160,11 +215,103 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         }
     }
 
-    func controlTextDidChange(_ notification: Notification) { refresh() }
+    // MARK: - Webamp museum
+
+    /// Replaces the results with the first page for the search field's text. Typing waits for a
+    /// pause first; a newer search cancels the one before it.
+    private func searchMuseum(delay: Bool) {
+        let text = query
+        museumSearch?.cancel()
+        museumNote = "Searching the Webamp museum…"
+        refresh()
+        museumSearch = Task { @MainActor in
+            if delay { try? await Task.sleep(for: .milliseconds(400)) }
+            guard !Task.isCancelled else { return }
+            do {
+                let found = try await WebampMuseum.search(text, offset: 0)
+                guard !Task.isCancelled else { return }
+                museumSkins = found
+                museumQuery = text
+                museumHasMore = found.count == WebampMuseum.pageSize
+                museumNote = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                museumQuery = nil
+                museumNote = "Couldn't reach the Webamp museum: \(error.localizedDescription)"
+            }
+            refresh()
+        }
+    }
+
+    @objc private func loadMoreMuseumSkins() {
+        guard let text = museumQuery else { return }
+        let offset = museumSkins.count
+        museumNote = "Searching the Webamp museum…"
+        refresh()
+        museumSearch = Task { @MainActor in
+            do {
+                let found = try await WebampMuseum.search(text, offset: offset)
+                museumSkins += found.filter { skin in !museumSkins.contains { $0.md5 == skin.md5 } }
+                museumHasMore = found.count == WebampMuseum.pageSize
+                museumNote = nil
+            } catch {
+                museumNote = "Couldn't reach the Webamp museum: \(error.localizedDescription)"
+            }
+            refresh()
+        }
+    }
+
+    /// Hashes the installed Classic skins off the main thread; a file is re-read only when it changed.
+    private func refreshInstalledHashes() {
+        let classic = installed.compactMap { skin in skin.classicFile.map { ($0, skin) } }
+        let files = classic.map(\.0)
+        Task { @MainActor in
+            let hashes = await Task.detached { WebampMuseum.md5s(of: files) }.value
+            installedByMD5 = Dictionary(classic.compactMap { file, skin in hashes[file].map { ($0, skin) } },
+                                        uniquingKeysWith: { first, _ in first })
+            if source == .webamp { refresh() }
+        }
+    }
+
+    /// Downloads a museum skin, checks it loads, imports it into the Skins folder and applies it,
+    /// which switches to Classic from any family. A skin that fails anywhere leaves nothing behind.
+    private func install(_ skin: WebampMuseum.Skin) {
+        guard !installing else { return }
+        installing = true
+        museumNote = "Downloading \(skin.name)…"
+        refresh()
+        Task { @MainActor in
+            defer { installing = false }
+            let wm = WindowManager.shared
+            let staging = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: staging) }
+            do {
+                try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+                let name = WebampMuseum.installFileName(for: skin, in: wm.skinsDirectoryURL)
+                let file = try await WebampMuseum.download(skin, as: name, into: staging)
+                _ = try SkinLoader.shared.load(from: file)
+                let imported = try wm.importClassicSkin(from: file).standardizedFileURL
+                reloadInstalled()
+                guard let local = installed.first(where: { $0.classicFile == imported }) else { throw CocoaError(.fileNoSuchFile) }
+                installedByMD5[skin.md5] = local
+                museumNote = nil
+                local.apply()
+                reloadInstalled()
+            } catch {
+                museumNote = "Couldn't install \(skin.name): \(error.localizedDescription)"
+            }
+            refresh()
+        }
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        if source == .webamp { searchMuseum(delay: true) } else { refresh() }
+    }
 
     /// Coming back to the window after picking a skin photographs that skin, so its card is current.
     func windowDidBecomeKey(_ notification: Notification) {
         reloadInstalled()
+        if source == .webamp { refreshInstalledHashes() }
         Task { @MainActor in
             await SkinPreviewStore.saveShownSkin(of: installed.first(where: \.isShown))
             refresh()
@@ -178,18 +325,22 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     func collectionView(_ collectionView: NSCollectionView,
                         itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: SkinCardItem.identifier, for: indexPath)
-        (item as? SkinCardItem)?.show(cards[indexPath.item], notesInstalled: showsServer)
+        (item as? SkinCardItem)?.show(cards[indexPath.item], notesInstalled: source != .mac)
         return item
     }
 
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
         collectionView.deselectItems(at: indexPaths)
         guard let index = indexPaths.first?.item, cards.indices.contains(index) else { return }
-        guard let local = cards[index].local else { return }
-        local.apply()
-        // The skin applies in place, with no key-window event: re-read what is installed and shown.
-        reloadInstalled()
-        refresh()
+        let card = cards[index]
+        if let local = card.local {
+            local.apply()
+            // The skin applies in place, with no key-window event: re-read what is installed and shown.
+            reloadInstalled()
+            refresh()
+        } else if let skin = card.museum {
+            install(skin)
+        }
     }
 }
 
@@ -237,18 +388,19 @@ private final class SkinCardItem: NSCollectionViewItem {
     }
 
     @MainActor
-    /// `notesInstalled`: the site's tab, where a skin installed here says so; every card on This Mac is.
+    /// `notesInstalled`: a server's tab, where a skin installed here says so; every card on This Mac is.
     func show(_ card: SkinSearchWindowController.Card, notesInstalled: Bool) {
         previewKey = card.previewKey
         name.stringValue = card.name
         detail.stringValue = notesInstalled && card.installed ? "\(card.family) · Installed" : card.family
-        view.toolTip = card.installed ? "\(card.name) — click to apply" : card.name
+        view.toolTip = card.installed ? "\(card.name) — click to apply"
+            : card.museum != nil ? "\(card.name) — click to download and apply" : card.name
         view.layer?.borderWidth = card.local?.isShown == true ? 2 : 0
         view.layer?.borderColor = NSColor.controlAccentColor.cgColor
         picture.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 32, weight: .light))
         Task { @MainActor in
-            let image = await SkinPreviewStore.preview(key: card.previewKey, slug: card.slug, onServer: card.onServer)
+            let image = await SkinPreviewStore.preview(key: card.previewKey, thumbnail: card.thumbnail)
             if let image, previewKey == card.previewKey { picture.image = image }
         }
     }

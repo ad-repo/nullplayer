@@ -10,6 +10,14 @@
   with their thumbnails, and one installed here is marked **Installed** and applies on click. A
   preview is a snapshot of the player taken when the Search window comes to the front while the skin
   is on screen, else the site's thumbnail (#1198).
+- **New: Search Skins' Webamp Classic tab.** It searches the Webamp Skin Museum's Classic skins (about
+  106,000) and shows each one's screenshot. Clicking a skin applies it from any family; one not
+  installed is downloaded into the Skins folder first, after checking it is the file the museum lists.
+  The nullplayer.fyi tab now lists every family but Classic (#1207).
+- **Fixed: Classic always stacks main window, EQ, playlist.** Switching to Classic from another family
+  left the playlist under the main window with the EQ below it, and an EQ turned on while the playlist
+  was open opened under the playlist, splitting skins whose art runs across all three windows. The EQ
+  now opens directly under the main window and moves the playlist down (#1207).
 
 ### Playback
 

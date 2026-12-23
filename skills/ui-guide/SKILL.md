@@ -792,7 +792,18 @@ passes a sub-window's snapshot frame through `carried(_:)`, which is nil when th
 families, so the window opens at the incoming family's own default size and placement; a detached
 one gets its top-left back from `restoreDetachedWindowFrames`. The Equalizer
 follows this rule (M94: Classic and Audion kept a Sonique-era 320-wide Equalizer). The Playlist
-still carries its whole frame (M96, `tasks/MISC_TASKS.md`).
+still carries its whole frame (M96, `tasks/MISC_TASKS.md`), except into Classic, below.
+
+**Classic's column is always main, EQ, playlist, top to bottom.** A Classic skin's art often runs
+across all three windows as one picture (`kakarin_christmas_by_rika24` is one face over main, EQ and
+playlist), so any other order splits it. Launch opens the EQ before the playlist; a switch into
+Classic from another family does the same and opens both fresh beneath the main window
+(`recreateModeDependentLayout`, `stacksClassicColumn`); an EQ opened later goes directly under the
+main window and pushes the windows docked there down by its height (`insertClassicEqualizerBelowMain`;
+closing it slides them back up); Snap To Default stacks EQ then playlist
+(`centerStackWindowsBelowMain`). A change to any of those paths keeps that order. To check it, apply a
+Classic skin from another family (Skins ▸ Search Skins…, or `osascript menu.applescript skin`) and read
+`winhelper windows`: NullPlayer, Equalizer, Playlist by rising `y`.
 
 **Audio-consumer ordering safety**: consumer sets in `AudioEngine` (spectrum/waveform/
 stereo/magnitudes) are **ref-counted** (`[String: Int]`), so a late `remove` from an old
