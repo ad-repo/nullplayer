@@ -11,7 +11,7 @@ final class StreamOutputRoutingTests: XCTestCase {
     func testAudioStreamingOutputUnitIsReachable() {
         let player = AudioPlayer()
         XCTAssertNotNil(waitForOutputUnit(of: player),
-                        "AudioPlayer.player is gone or renamed; update StreamOutputRouting")
+                        "AudioPlayer.player is gone or renamed; update AudioPlayer.outputUnit")
     }
 
     func testRouteMovesTheOutputUnitToTheDevice() throws {
@@ -41,11 +41,11 @@ final class StreamOutputRoutingTests: XCTestCase {
         XCTAssertEqual(current, aggregate)
     }
 
-    /// AudioStreaming instantiates its output unit asynchronously after `init`.
+    /// Waits, in case a later AudioStreaming creates its output unit after `init` returns.
     private func waitForOutputUnit(of player: AudioPlayer) -> AVAudioUnit? {
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
-            if let unit = StreamOutputRouting.outputUnit(of: player) { return unit }
+            if let unit = player.outputUnit { return unit }
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         }
         return nil

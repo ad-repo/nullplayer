@@ -3,7 +3,14 @@
 // winhelper filters to NullPlayer's windows; Wine's are owned by the preloader, so they need this.
 import CoreGraphics
 
-let pids = Set(CommandLine.arguments.dropFirst().compactMap { Int($0) })
+// A pid that does not parse must not be dropped: with none left the filter would list every Wine window.
+let pids = Set(CommandLine.arguments.dropFirst().map { arg -> Int in
+    guard let pid = Int(arg) else {
+        fputs("usage: sonique_winewins [pid…]: not a pid: \(arg)\n", stderr)
+        exit(2)
+    }
+    return pid
+})
 let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
 for w in windows where (w["kCGWindowOwnerName"] as? String ?? "").lowercased().contains("wine")
     && (pids.isEmpty || pids.contains(w["kCGWindowOwnerPID"] as? Int ?? -1)) {

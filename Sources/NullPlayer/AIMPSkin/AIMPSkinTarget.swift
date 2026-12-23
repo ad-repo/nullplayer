@@ -171,7 +171,9 @@ struct AIMPSkinTarget: Equatable, Sendable {
         return under.last(where: { !$0.isClear(at: point) }) ?? under.last ?? top
     }
 
-    /// A scroll view's whole area (its wheel), not its bar.
+    /// A scroll view's whole area (its wheel), not its bar. Read from a zero thumb, which a bar in a
+    /// zero-height item gets too (its thumb is at most the track): such a bar takes no clicks, as it always
+    /// did. A separate kind would let it take them, a change to what a zero-height bar does, so it stays.
     var isScrollArea: Bool { if case .viewScroll(_, _, let thumb) = kind { thumb == 0 } else { false } }
 
     /// Whether its picture is clear at `point`, a hit on it (`pixels`).

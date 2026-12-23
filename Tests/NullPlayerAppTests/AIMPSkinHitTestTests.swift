@@ -177,6 +177,29 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(display.rightClick, .menu(.visualization), "the visualization menu stays on the right button")
     }
 
+    /// A rating drawn with its picture keeps its right click when its `Accessibility` is 0: a rating is
+    /// no key, so the disabled flag (a key's alone) stays off and its face still takes the click.
+    @MainActor func testARatingKeepsItsRightClickWhenAccessibilityIsZero() throws {
+        let skin = try AIMPSkinScriptTests.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,50"/></properties>
+          <controls>
+            <control class="Rating" name="Stars"><properties>
+              <property name="Skin" value="Stars"/>
+              <property name="Bindings">
+                <link Source="Given" SourcePin="Value" TargetPin="Accessibility" Expression="0"/>
+                <link Source="prvVisual" SourcePin="ContextMenu" TargetPin="Action"/></property>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="50,10"/></properties></control>
+          </controls>
+        </item></items></layout>
+        """, files: [("Stars.img", AIMPTestProject.picture(50, 10, frames: 1))])
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 50), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        let stars = try XCTUnwrap(frame.target(at: CGPoint(x: 10, y: 5)))
+        XCTAssertEqual(stars.name, "Stars")
+        XCTAssertEqual(stars.rightClick, .menu(.visualization), "a rating is no key: its Accessibility leaves its right click")
+    }
+
     /// A skin's own counter named like a player provider (`prvBookmarks`) keeps its reset on the right
     /// click: the player's menu applies only to a name the skin does not declare.
     @MainActor func testADeclaredCounterKeepsItsContextMenuReset() throws {

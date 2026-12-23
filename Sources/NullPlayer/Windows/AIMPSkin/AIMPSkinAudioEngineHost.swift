@@ -181,8 +181,7 @@ final class AIMPSkinAudioEngineHost {
         // lookup says so (`details`), and reads unrated until then. Not `TrackRatingService.isRateable`,
         // which is a library lookup on the main thread and also takes in server tracks, whose stars only
         // the server knows. The stars are the library's, once `details` has them.
-        player.mark = track?.url.isFileURL != true || library?.inLibrary == false ? .unavailable
-            : (library?.rating).map { $0 > 0 ? .stars($0) : .unrated } ?? .unrated
+        player.mark = Self.mark(for: track, library: library)
         player.playCount = library?.playCount
         player.lastPlayed = library?.lastPlayed
         player.trackNumber = library?.trackNumber ?? 0
@@ -303,6 +302,15 @@ final class AIMPSkinAudioEngineHost {
     /// The level the AIMP mute keeps, while it holds: the engine still at the 0 the mute set. A
     /// volume moved anywhere else (the arrow keys, `MainWindowKeys.stepVolume`) ends it.
     private var heldMute: Float? { engine.volume == 0 ? mutedVolume : nil }
+
+    /// The mark a playing file shows. A local file the library holds has somewhere to keep a rating: it
+    /// reads unrated until `details` has the stars. Any other file (a stream, a server track, a file
+    /// outside the library) is unavailable. Not `TrackRatingService.isRateable`, a library lookup on main.
+    static func mark(for track: Track?, library: Details?) -> AIMPSkinPlayerSnapshot.Mark {
+        guard track?.url.isFileURL == true, library?.inLibrary != false else { return .unavailable }
+        guard let rating = library?.rating, rating > 0 else { return .unrated }
+        return .stars(rating)
+    }
 
     /// File-system reads and library lookups, in order, off the main thread.
     static let background = DispatchQueue(label: "com.nullplayer.aimp-host", qos: .utility)

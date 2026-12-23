@@ -86,6 +86,26 @@ extension AIMPSkinMainView {
         default: return nil
         }
     }
+
+    /// Where a key moves the selection in the skin's own playlist, as in AIMP 5.40's playlist and
+    /// NullPlayer's: Up and Down a row, Page Up and Page Down the `visible` whole rows, Home and End to
+    /// the first and last row; Shift extends. Up and Down move it only while a row is selected, and
+    /// are otherwise the volume (`MainWindowKeys`); with Command, Option or Control none of them is a
+    /// playlist key (⌘-arrows are the visualization keys).
+    static func playlistMove(keyCode: Int, modifiers: NSEvent.ModifierFlags, selected: Bool,
+                             visible: Int) -> AIMPSkinState.Lists.Move? {
+        guard modifiers.intersection([.command, .option, .control]).isEmpty else { return nil }
+        let page = max(1, visible)
+        switch keyCode {
+        case kVK_UpArrow where selected: return .by(-1)
+        case kVK_DownArrow where selected: return .by(1)
+        case kVK_PageUp: return .by(-page)
+        case kVK_PageDown: return .by(page)
+        case kVK_Home: return .first
+        case kVK_End: return .last
+        default: return nil
+        }
+    }
 }
 
 /// A key's modifiers as `AIMP_KEY_TRACE` prints them: `cmd+opt+ctrl+shift`, or `-` for none.

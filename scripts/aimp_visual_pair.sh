@@ -33,7 +33,8 @@ PID=""  # only the process of the current NullPlayer launch, never one inherited
 trap '[ -n "$PID" ] && kill "$PID" 2>/dev/null' EXIT  # the last skin's NullPlayer, however the run ends
 mkdir -p "$out/aimp" "$out/np" "$ORACLE/sources" || exit 1
 [ -f "$out/results.tsv" ] || printf 'skin\tformat\tstatus\tsize\tdiffering\tbbox\n' > "$out/results.tsv"
-row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" >> "$out/results.tsv"; echo "$1: $3 ${4:-} ${5:-}"; }
+BAD=0   # rows that are not ok: the run exits non-zero for them
+row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" "${6:-}" >> "$out/results.tsv"; echo "$1: $3 ${4:-} ${5:-}"; [ "$3" = ok ] || BAD=$((BAD + 1)); }
 
 for file in "$@"; do
   # The last skin's NullPlayer goes first: left open, it plays on beside AIMP's next skin.
@@ -85,4 +86,5 @@ for file in "$@"; do
   esac
 done
 "$HERE/aimp_oracle.sh" --quit >/dev/null 2>&1
+if [ "$BAD" -gt 0 ]; then echo "$BAD row(s) not ok in $out/results.tsv" >&2; exit 1; fi
 exit 0

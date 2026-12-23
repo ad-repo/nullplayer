@@ -81,7 +81,14 @@ enum AIMPSkinSpectrogram {
         }
         let alpha = Double(content >> 24) / 255
         let red = Double((content >> 16) & 0xFF), green = Double((content >> 8) & 0xFF), blue = Double(content & 0xFF)
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        // Written straight into the bitmap that becomes the image (one allocation, no copy), cleared first.
+        let bytesPerRow = width * 4
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: bytesPerRow,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return nil }
+        memset(data, 0, bytesPerRow * height)
+        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
         for column in 0..<width {
             let fromNewest = width - 1 - column
             guard let bands = history.bands(at: clock - Double(fromNewest) / pixelsPerSecond), bands.count == bandCount else { continue }
@@ -98,9 +105,6 @@ enum AIMPSkinSpectrogram {
                 pixels[at + 3] = UInt8(255 * level)
             }
         }
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        return context.makeImage()
     }
 }

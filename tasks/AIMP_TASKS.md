@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **194**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **195**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -386,51 +386,37 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     translator's synthetic `SizeMinimal` and the list-growth loop still apart from the one measure.
     PR #1027's review (2026-12-16, verified) found four of these again: `load#3` (B1: controls built
     before `hold()` fills `byName`, so a control's name is never a declared one; a restyle now reads
-    it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`), `layout#12` (the
-    natural-size ladder) and `paint#9` (the painter's 20-case dispatcher); text in
+    it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`; split out in A178), `layout#3` (the `opening` flag
+    still threaded through `framedSize` after the `measure` split), `layout#12` (the
+    natural-size ladder) and `paint#9` (the painter's 20-case dispatcher, done in A175); text in
     `docs/aimp/pr-1027-review/findings/`.
 12. **Script leftovers from review round 2:** a script's `ExecuteAction` on a link
     (`AIMPSkinScript+Bindings.swift`, `perform`) is a second "what a link press does" beside
     `AIMPSkinControl+Input`'s `press`; a lamp's `Value = N` (`AIMPSkinControl.selectedPosition`)
     still reads the expression's text, where it could match the compiled tree as `AIMPSkinStep` does;
     animators that keep their own frame are stepped by the script engine (`Engine.visualize`)
-    although no script owns them. PR #1027's review (verified, `win#20`): AIMP actions are dispatched
-    in four places (`AIMPSkinAudioEngineHost.perform`, `+Assigned`, `AIMPSkinMainView+Mouse`,
-    `AIMPSkinRuntime`); one dispatch keyed by performer would hold them.
+    although no script owns them. (PR #1027's review's `win#20`, AIMP actions dispatched in four places, is still
+    open: `AIMPSkinRuntime.perform` sends a window's action to the deck, and the deck's switch,
+    `AIMPSkinAudioEngineHost.perform(_:window:)` and the menu closure in the window controller
+    each still dispatch. A179 only cut the re-entry loop.)
 8. **Code-quality follow-ups** (thermo-nuclear review, 2026-11-02; none blocks merge):
    - form names classified once: `AIMPFormRole` is case-sensitive AIMP names, while
      `AIMPSkinLoader.title(ofForm:)` and `Companion.placement` read skin-chosen names (`EQForm`);
    - round 2 left: a non-optional runtime for the skinned view.
-135. **Loading and format-reader follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
-    `4-loading.md`). S3: `load#2` (a 64-frame AIMP 3.0 dock chain nests about 16K `item()` calls
-    on the worker stack), `load#4` (`AIMPNode.descendants` copies at every level, called about six
-    times a load), `load#6` (the reader chosen by a missing `AIMPMainForm.xml`, the decision
-    repeated). S4: `load#5`, `#7`, `#9` to `#14`, `#16` to `#18`, and `load#15`'s smaller points
-    (the non-zip import skips the extension check; `.inflatesPastDeclaredSize` maps to AM0002).
-    `load#3` is row 16's B1. **Done when** each is fixed or closed with a reason.
-136. **Layout, dataflow and state follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
-    `2-layout.md`). S3: `layout#3` (`opening` shared by two measure cases), `#5` (scattered depth
-    guards, a literal `depth < 8` three times), `#7`, `#8` (the page-gate rule in three places, with
-    different empty-gate answers), `#9`, `#10` (control ids made from `Int.min` and negatives),
-    `#13` (`fittedSize` reads the current state, then lays out the start state, unexplained). S4:
-    `layout#2`, `#4`, `#11`, `#14` to `#27`. `layout#1` and `#12` are row 16's key-frame rules and
-    natural-size search. **Done when** each is fixed or closed with a reason.
-137. **Painting follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `3-painting.md`).
-    S3: `paint#3` (a 4096-px spectrogram allocates 64 MB twice per frame), `paint#6` (a `bitz`
-    stream reserves its declared 1 GB before inflating), `paint#12` (a font's size scales up to
-    65535× from its tables, with only a floor). S4: `paint#8`, `#10`, `#11`, `#13` to `#21`.
-    `paint#9` is row 16's painter boilerplate. **Done when** each is fixed or closed with a reason.
-138. **AIMP windows and the shared seams they use, follow-ups from PR #1027's review** (2026-12-16,
-    verified; `docs/aimp/pr-1027-review/findings/` `5-windows.md`, `0-pr-wide.md`). S3: `win#3` (a 30-line state `didSet`), `win#4`
-    (action dispatch's `default` re-enters `perform`; no live loop today), `win#6`, `win#7`,
-    `win#10`, `win#14` (refit state across two files), `win#15`, `win#17` (getters that refresh rows),
-    `win#28` (`AIMPSkinSizing` loads `fixedWidth` from an empty state; intent unknown), `pr#7` (the
-    playing file's tags re-parsed per track start; `LibraryTrack.publisher` read only by AIMP),
-    `pr#10` (`dockingFrame(of:)` threaded through `WindowManager`), `pr#13` (waveform columns
-    computed on main). S4: `win#5`, `#8`, `#9`, `#12`, `#13`, `#16`, `#18`, `#19`, `#21` to `#23`,
-    `#25` to `#27`; `pr#8`, `#9`, `#11`, `#12`, `#14` to `#20`.
-    `win#20` is row 12. `win#30` was wrong (the library lookup is synchronised). **Done when** each
-    is fixed or closed with a reason.
+138. **AIMP windows and the shared seams they use, follow-ups from PR #1027's review: the shared half** (2026-12-16,
+    verified; `docs/aimp/pr-1027-review/findings/` `5-windows.md`, `0-pr-wide.md`; re-verified 2026-12-23, the AIMP-only
+    findings closed as A179). Each fix left here changes code other skin families run, so it waits on the maintainer:
+    `win#5` (`dismissFallbackSurfacesTheSkinProvides`' special cases), `win#6` (`SkinLibraryBrowseProviding` casts in
+    `WindowManager`), `win#7` (defer-or-run repeated in `WindowManager` and `AppStateManager`), `win#8` (two overhangs,
+    WMP's by a cast), `win#9` (AIMP docking reaches `WindowManager` members directly), `win#10` (`.aimp` arms across the
+    family switches), `win#12` (`reloadSelectedSkin(switching:)`'s flag), `win#18` (the app menus built in the AIMP window
+    controller, not `ContextMenuBuilder`), `win#23` (the Effects menu's pass-through and three SRS posts); `pr#7` (tags
+    re-parsed per track start; `LibraryTrack.publisher` read only by AIMP), `pr#10` (`dockingFrame(of:)` through
+    `WindowManager`), `pr#11` (AIMP's row padding and fill in the shared library browser), `pr#12` (allocation in
+    `ModulationAudioUnit`'s render block), `pr#14` (`WaveformCacheService.cacheDescriptor` not reusable), `pr#16`
+    (`MCPSkinLoad.isSkinRow` in the shared MCP menu scanner), `pr#17` (the recording types read `UserDefaults.standard`),
+    `pr#20` (a third `submenuItem` in `LibraryBrowserActions`). **Done when** each is fixed or closed with a reason, with
+    the maintainer's go-ahead for the families it touches.
 139. **AIMP test-suite follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `6-tests-a.md`,
     `7-tests-b-scripts.md`). S3: `testA#1`, `#2` (tests use the process's shared `AudioEngine`;
     verified **not** the running app's, so no user queue or audio is touched, but state couples

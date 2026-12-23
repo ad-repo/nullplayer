@@ -76,7 +76,7 @@ final class AIMPSkinPageTurnSizeTests: XCTestCase {
                        CGSize(width: 110, height: 45), "panels and a client side by side, under a bar")
         XCTAssertEqual(AIMPSkinAlignment.most([(.client, CGSize(width: 100, height: 40)), (.client, CGSize(width: 50, height: 60))], row: false),
                        CGSize(width: 50, height: 100), "clients shared down a vertical item")
-        XCTAssertEqual(AIMPSkinAlignment.most([(AIMPSkinDock.none, CGSize(width: 10, height: 10))], row: true), CGSize(width: open, height: open),
+        XCTAssertEqual(AIMPSkinAlignment.most([(AIMPSkinDock.floating, CGSize(width: 10, height: 10))], row: true), CGSize(width: open, height: open),
                        "a laNone item bounds nothing")
     }
 

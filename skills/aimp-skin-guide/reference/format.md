@@ -180,7 +180,8 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   sit side by side: `SkinFrames` of them, else as many as the object's width fits. A slider's lit
   track is `<Object>_sel`, its thumb `<Object>_thumb` (one frame). Digit strips (`time`, `BRINFO`;
   `SRINFO` borrows `BRINFO`'s) are 13 glyphs as AIMP 3's. The equalizer's bands share
-  `AIMPSlider9`'s picture when they have none.
+  `AIMPSlider9`'s picture when they have none. `PlaylistRating` is four states of one star, the first
+  an unrated track's.
 - **Panels.** An object's `[Parents]` value is its panel: `MAIN` is `MainClient` over `BottomDock`
   (two stacked states, the second docked to the playlist; the dock keeps its own width, even past
   `MainClient`'s: Hameleon All-In-One's 348 px under a 338-px player), `EQ` is `MainEquaFrame`
@@ -190,7 +191,8 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   `TCINFO` (`TrayInfo`; version 2: `INFO`) the strip 2 px over it (`TrayControlFlow`), as AIMP
   5.40's conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them (#1170).
   `QFIClient` (quick file info) and `PlaylistFrame` (the detached playlist's title bar, over
-  `PlsTopDock`) are AIMP's windows. A panel clips what lies outside it.
+  `PlsTopDock`) are AIMP's windows; `PlsMenu` and `PlsClose` are that title bar's keys even where `[Parents]` names
+  `MAIN` or `BTM` (AIMP 5.40's conversions of 24 skins, #1169). A panel clips what lies outside it.
 - **Layout.** Version 3: `MainLayout.xml` and `PlaylistLayout.xml`, sibling `<item Align Level
   Control>` elements with no root (`Control` a panel, `MainFrame`, `EqualizerFrame` or
   `PlaylistFrame`). The playlist frame is `PlsLeftBar`, `PlsRightBar` and `PlsBottomBar` round the
@@ -198,6 +200,11 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   leaves out (`AllInOneMode=0`) is a window right of the player (`[EquaForm]`) that `EQBtn` and the
   equalizer's `HideBtn` show and hide. Version 2 has no layout files: the player over the playlist,
   its tabs over the top panel when `[SKIN_WIDTHS]` `TabCtrlIsUp`.
+- **Tab row.** `[TabCtrl]` (version 2: `[SKIN_WIDTHS]`, the font in `[SKIN_FONTS]`): the lit tab starts
+  `Offset` px in, its caption centred between `ActiveTabMargineOffset` + 2 px at each side and
+  `ActiveTabTextOffset` down, as AIMP 5.40's conversions write it (#1169). An AIMP 3.0 skin
+  with no `[TabCtrl]` keys gets `TabRow`'s defaults (no offsets, left-aligned, the standard font);
+  AIMP's own are not measured, as no corpus skin lacks them.
 - **Sizing.** Version 3 sizes when `[File] FormDisableResizing=0`. Version 2 has no such key and
   sizes by height: AIMP 5.40 drags Azenis 2's deck from its bottom edge, 275 to 475 px, its width
   locked (`windowWidthFixed`); its equalizer window does not size (#1170,

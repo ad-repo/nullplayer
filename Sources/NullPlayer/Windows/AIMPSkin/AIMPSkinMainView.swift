@@ -582,15 +582,15 @@ final class AIMPSkinMainView: NSView {
                        y: shownRect.minY + point.y * shownRect.height / bounds.height)
     }
 
-    /// How far in from the right and bottom edges the skin's visible pixels start, looked for along
-    /// three lines across each edge (a notch or a rounded corner on one does not move the band), at
-    /// most `farthest` view points in. A line that meets none does not count: Analogue's Mini Player is
-    /// a bar in a tall soft shadow, which the lowest line passes under.
     /// Masks the blur to the pixels this frame draws, as it shows them (cropped as `draw` crops), or
     /// hides it when the frame draws nothing partly transparent. Run when the layout moves, as the
     /// window's shadow is (`followShadow`): reels and meters turning inside the outline move neither.
     func refreshSizingBounds() {
         let farthest = 40 * uiScale
+        // How far in from the right and bottom edges the skin's visible pixels start, looked for along
+        // three lines across each edge (a notch or a rounded corner on one does not move the band), at
+        // most `farthest` view points in. A line that meets none does not count: Analogue's Mini Player is
+        // a bar in a tall soft shadow, which the lowest line passes under.
         func inset(_ along: [CGFloat], _ point: (CGFloat, CGFloat) -> NSPoint) -> CGFloat {
             along.compactMap { line in
                 var step: CGFloat = 0

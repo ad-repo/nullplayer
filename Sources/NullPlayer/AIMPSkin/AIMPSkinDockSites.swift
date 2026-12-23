@@ -43,10 +43,13 @@ enum AIMPSkinDockSites {
         for item in main.descendants() {
             // A name an earlier site took keeps that site; checked before `reading` registers the form.
             // A site naming the main form itself would hold the form that holds it, without end.
+            // The two folds stay as they are: `lowercased()` for the forms taken, `caseInsensitiveCompare`
+            // for the main form. Folding both one way would change which site wins for non-ASCII names.
             guard let site = item["name"], sites[site] == nil, let named = form(ofSite: item), !placed.contains(named.name.lowercased()),
                   named.name.caseInsensitiveCompare(main["name"] ?? AIMPFormRole.mainForm) != .orderedSame,
                   named.name.caseInsensitiveCompare(AIMPFormRole.mainForm) != .orderedSame,
                   let read = reading(named.name) else { continue }
+            // `reading` (the caller's registration of the form) is last: it runs only once every check above holds.
             placed.insert(named.name.lowercased())
             sites[site] = Marked(site: Site(form: read.name, initiallyDocked: named.docked),
                                  holder: holder(read.name, of: read.form, extends: AIMPNode.numbers(item.properties["ContentExtends"]?["value"])))

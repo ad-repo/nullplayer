@@ -28,8 +28,14 @@ extension AIMPSkinLayout {
     func hiddenAtLeastWindow(_ item: AIMPSkinItem) -> Bool {
         let laid = layout(of: item)
         guard let window = leastWindow, yieldsWhenSmall(item), let threshold = laid.autoHideThreshold else { return false }
-        let across = laid.room == .across || (laid.room == .shares && parentRows(item))
+        let across = Self.lies(across: laid.room, row: parentRows(item))
         return Double(across ? window.width : window.height) < threshold
+    }
+
+    /// Whether an item of `room` runs across its parent: a side panel always, a client when its parent
+    /// shares its clients along the row (`row`). `autoHides` and `hiddenAtLeastWindow` judge by it.
+    static func lies(across room: AIMPSkinDockRoom, row: Bool) -> Bool {
+        room == .across || (room == .shares && row)
     }
 
     /// Whether `item`'s parent shares its clients along its row (`isRow`). An item with no recorded

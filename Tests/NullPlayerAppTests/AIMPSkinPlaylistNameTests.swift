@@ -50,7 +50,7 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
         let skin = try AIMPSkinScriptTests.skin()
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvPlaylistManager" SourcePin="ActivePlaylistName" TargetPin="Handler"/>"#),
                                 names: skin.index.names)
-        func inputs(_ name: String) -> [Double] {
+        func inputs(_ name: String) -> [AIMPSkinDataflow.Trigger] {
             var host = AIMPSkinHostState()
             host.player.playlistName = name
             return AIMPSkinDataflow(skin: skin, host: host, state: .init()).inputs(of: link)

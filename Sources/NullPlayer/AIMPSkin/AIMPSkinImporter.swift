@@ -10,6 +10,9 @@ enum AIMPSkinImportError: LocalizedError {
     case symbolicLink(String)
     /// The skins of a zip need more room than the skins folder's volume has.
     case noRoom(needed: Int64, available: Int64)
+    /// A file whose name is not a skin's extension: the catalogue lists skins by it, so a file of another
+    /// name is not installed, whatever it holds.
+    case notASkin(String)
 
     var errorDescription: String? {
         switch self {
@@ -22,6 +25,8 @@ enum AIMPSkinImportError: LocalizedError {
         case let .noRoom(needed, available):
             let format = { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
             return "The skins need \(format(needed)) of disk space; \(format(available)) is free."
+        case let .notASkin(name):
+            return "“\(name)” is not an AIMP skin; import a \(AIMPSkinImporter.extensionsList) file or a .zip of them."
         }
     }
 }
@@ -58,6 +63,9 @@ struct AIMPSkinImporter: SkinFileCatalogue {
             // and put back if one will not go, rather than the import failing with the skin replaced.
             guard source.pathExtension.lowercased() == "zip" else {
                 // As a zip's entries are held (`unzipSkins`): a name the catalogue lists, a file of its own.
+                guard Self.fileExtensions.contains(source.pathExtension.lowercased()) else {
+                    throw AIMPSkinImportError.notASkin(source.lastPathComponent)
+                }
                 guard !source.lastPathComponent.hasPrefix(".") else { throw AIMPSkinImportError.hiddenName(source.lastPathComponent) }
                 guard (try? source.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true else {
                     throw AIMPSkinImportError.symbolicLink(source.lastPathComponent)
@@ -133,7 +141,7 @@ struct AIMPSkinImporter: SkinFileCatalogue {
     }
 
     /// AIMP's finding for a rejected zip; a failure that is not a bound is rethrown as it came.
-    private static func finding(_ rejection: SkinZipExtraction.Rejection) throws -> AIMPSkinFinding {
+    static func finding(_ rejection: SkinZipExtraction.Rejection) throws -> AIMPSkinFinding {
         switch rejection {
         case let .tooManyEntries(limit):
             return AIMPSkinFinding(.zipRejected, "More than \(limit) entries.")
@@ -144,7 +152,8 @@ struct AIMPSkinImporter: SkinFileCatalogue {
         case let .compressionRatio(path, ratio, limit):
             return AIMPSkinFinding(.zipRejected, "'\(path)' expands \(ratio):1, past \(limit):1.")
         case let .inflatesPastDeclaredSize(path):
-            return AIMPSkinFinding(.fileTooLarge, "'\(path)' inflates past its declared size.")
+            // Its declared size is a lie: the entry fails its size check (`zipRejected`), not a size bound.
+            return AIMPSkinFinding(.zipRejected, "'\(path)' inflates past its declared size.")
         case let .failsCRCOrSize(path):
             return AIMPSkinFinding(.zipRejected, "'\(path)' fails its CRC or size check.")
         case let .unpackFailed(_, underlying):
