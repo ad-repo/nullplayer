@@ -571,6 +571,16 @@ Previous approaches using CGContext blend modes (`.color`, `.saturation`) caused
 
 The offscreen buffer approach processes pixels at native resolution before scaling, eliminating these issues.
 
+## Text on the List Background
+
+TEXT.BMP is authored for the marquee's display, so its cells carry their own background. On the skin's
+playlist background (`normalBackground`) that shows as a box behind every label when the two differ. Text
+drawn there passes `onList: true` (`drawSkinText`, `drawSkinTextWhite`, `ClassicLibraryTab`), which draws
+from `TextFont.lettering`: the same sheet with its background transparent, in the skin's playlist colours if
+the font's own can't be read without the box. A sheet whose background already matches, is transparent or
+is patterned is used as authored. The classic library and Compact Mode's footer pass it; the marquee, the
+playlist's counters, the mini player and the Equalizer Studio don't.
+
 ## Common Pitfalls
 
 1. **Using `bounds` instead of `drawBounds`** after scaling transform

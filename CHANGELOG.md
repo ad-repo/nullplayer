@@ -25,6 +25,10 @@
   or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
   and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
   text labels are unchanged (#1141).
+- **Fixed: no more boxes behind the classic library's text.** In skins whose title font has a background
+  unlike the playlist's, such as Militarized, every label in the library and Compact Mode's footer sat in a
+  box of the font's colour. Only the letters are drawn now, in the skin's playlist colour where the font's
+  own would be hard to read.
 
 ### AIMP skins
 
