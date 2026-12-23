@@ -8052,6 +8052,9 @@ class WindowManager {
             closeClassicEqualizerSlot(vacatedEqualizerSlot, equalizer: equalizer)
         }
         restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
+        // The rebuild linked windows that were docked at their temporary layout; the restore may have
+        // moved them apart, so the child links are recomputed from the final arrangement.
+        updateDockedChildWindows()
 
         // Restore Compact Mode last so it captures the freshly rebuilt window set, not stale state.
         if reenterCompact { enterCompactMode() }
