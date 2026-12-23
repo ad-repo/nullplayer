@@ -26,33 +26,15 @@ class SkinRenderer {
     /// `PixelArtSmoothing.isActive`, and so does `current`; off for a renderer that does not ask.
     var smoothPixelArt: Bool
 
-    /// The skin's sprite sheets, and the white text sheet once cached (`whiteTextImage`): the only
+    /// The skin's sprite sheets, and the unboxed text sheets once drawn (`textSheet`): the only
     /// images `smoothPixelArt` magnifies, since an image built during a draw would be magnified anew
     /// every frame.
     private lazy var spriteSheets = Set(skin.spriteSheets.map(ObjectIdentifier.init))
 
     private let plexTitleText = "NULLPLAYER LIBRARY"
     
-    /// Cached white-tinted version of the text font image
-    private var _whiteTextImage: NSImage?
-
     /// Cached graph curve colors sampled from eqmain.bmp.
     private var _eqGraphGradientColors: [NSColor]?
-    
-    private static var whiteTextImageKey: UInt8 = 0
-
-    /// Lazily creates and caches a white-tinted version of the skin's text image. Kept with the text
-    /// image, so every renderer of the skin shares one: a view that makes a renderer per draw would
-    /// otherwise hand `smoothPixelArt`, which magnifies this sheet too, a new one to magnify each draw.
-    private var whiteTextImage: NSImage? {
-        if _whiteTextImage == nil, let text = skin.text {
-            _whiteTextImage = objc_getAssociatedObject(text, &Self.whiteTextImageKey) as? NSImage
-                ?? createWhiteTextImage()
-            objc_setAssociatedObject(text, &Self.whiteTextImageKey, _whiteTextImage, .OBJC_ASSOCIATION_RETAIN)
-            _whiteTextImage.map { spriteSheets.insert(ObjectIdentifier($0)) }
-        }
-        return _whiteTextImage
-    }
     
     /// Cached result of gen.bmp font validation (nil = not yet checked)
     private var _genFontValidationResult: Bool?
@@ -472,14 +454,24 @@ class SkinRenderer {
         return NSColor(hex: "#00FF00") ?? .green
     }
     
-    /// Draw text using the skin's text.bmp font at any position
+    /// The sheet text is cut from: the skin's own, or off the marquee `UnboxedTextSheets`' where it has one.
+    private func textSheet(white: Bool, on ground: SkinElements.TextFont.Ground) -> NSImage? {
+        let sheets = UnboxedTextSheets.sheets(for: skin, on: ground)
+        guard let sheet = white ? sheets?.white : sheets?.plain else { return skin.text }
+        spriteSheets.insert(ObjectIdentifier(sheet))
+        return sheet
+    }
+
+    /// Draw text using the skin's text.bmp font at any position, in its own colour or, off the
+    /// marquee and where the font allows (`UnboxedTextSheets`), in white.
     /// Returns the width of the drawn text
     @discardableResult
-    func drawSkinText(_ text: String, at position: NSPoint, in context: CGContext) -> CGFloat {
-        guard let textImage = skin.text else {
+    func drawSkinText(_ text: String, at position: NSPoint, white: Bool = false,
+                      on ground: SkinElements.TextFont.Ground = .marquee, in context: CGContext) -> CGFloat {
+        guard let textImage = textSheet(white: white, on: ground) else {
             // Fallback to system font
             let attrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.green,
+                .foregroundColor: white ? NSColor.white : NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 6, weight: .regular)
             ]
             text.draw(at: position, withAttributes: attrs)
@@ -500,101 +492,6 @@ class SkinRenderer {
         return CGFloat(text.count) * charWidth
     }
     
-    /// Draw text in white using the cached white-tinted version of the skin's text.bmp font
-    @discardableResult
-    func drawSkinTextWhite(_ text: String, at position: NSPoint, in context: CGContext) -> CGFloat {
-        guard let textImage = whiteTextImage else {
-            let attrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.white,
-                .font: NSFont.monospacedSystemFont(ofSize: 6, weight: .regular)
-            ]
-            text.draw(at: position, withAttributes: attrs)
-            return CGFloat(text.count) * 5
-        }
-
-        let charWidth = SkinElements.TextFont.charWidth
-        let charHeight = SkinElements.TextFont.charHeight
-        var xPos = position.x
-
-        for char in text.uppercased() {
-            let charRect = SkinElements.TextFont.character(char)
-            let destRect = NSRect(x: xPos, y: position.y, width: charWidth, height: charHeight)
-            drawSprite(from: textImage, sourceRect: charRect, to: destRect, in: context)
-            xPos += charWidth
-        }
-
-        return CGFloat(text.count) * charWidth
-    }
-    
-    /// Creates a white-tinted version of the skin's text image
-    /// Detects text pixels by checking if they're NOT magenta background, then makes them white
-    private func createWhiteTextImage() -> NSImage? {
-        guard let textImage = skin.text,
-              let cgImage = textImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return nil
-        }
-        
-        let width = cgImage.width
-        let height = cgImage.height
-        let bytesPerRow = width * 4
-        
-        // Create context to read pixel data
-        guard let context = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            return nil
-        }
-        
-        // Draw original image
-        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-        
-        guard let data = context.data else { return nil }
-        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        
-        // Convert pixels: use green channel as brightness (text is green-tinted;
-        // dark opaque background stays dark → transparent-looking over dark skin bg).
-        // Magenta pixels become fully transparent.
-        for i in 0..<(width * height) {
-            let offset = i * 4
-            let r = pixels[offset]
-            let g = pixels[offset + 1]
-            let b = pixels[offset + 2]
-            let a = pixels[offset + 3]
-
-            if a == 0 {
-                continue
-            }
-
-            let isMagenta = r > 200 && g < 50 && b > 200
-            if isMagenta {
-                pixels[offset]     = 0
-                pixels[offset + 1] = 0
-                pixels[offset + 2] = 0
-                pixels[offset + 3] = 0
-            } else {
-                // Use green channel as brightness: text pixels (bright green) → white;
-                // dark background pixels (green ≈ 0) → black (invisible on dark backgrounds)
-                let brightness = g
-                pixels[offset]     = brightness
-                pixels[offset + 1] = brightness
-                pixels[offset + 2] = brightness
-                // keep alpha as-is
-            }
-        }
-
-        guard let newCGImage = context.makeImage() else { return nil }
-        
-        // Create NSImage with explicit size matching
-        let newImage = NSImage(size: NSSize(width: width, height: height))
-        newImage.addRepresentation(NSBitmapImageRep(cgImage: newCGImage))
-        return newImage
-    }
     
     /// Draw digits using the skin's numbers.bmp at any position
     /// Returns the width of the drawn digits
@@ -2020,15 +1917,15 @@ class SkinRenderer {
         let padding: CGFloat = 10
         let capWidth: CGFloat = 4  // Width of rounded end caps
         let gapWidth = totalWidth + padding * 2 + capWidth * 2
-        let gapHeight: CGFloat = 14
+        // At the largest UI sizes the letters are taller than the plate they are coloured for.
+        let gapHeight = max(14, charHeight)
         
         // Center the gap in the title bar
         let gapX = (bounds.width - gapWidth) / 2
         let gapY = (titleHeight - gapHeight) / 2
         
         // Draw solid dark background (the "gap" in decorative lines)
-        let gapColor = NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.18, alpha: 1.0)
-        gapColor.setFill()
+        SkinElements.TextFont.Ground.titlePlateColor.setFill()
         context.fill(NSRect(x: gapX + capWidth, y: gapY, width: gapWidth - capWidth * 2, height: gapHeight))
         
         // Draw rounded end caps (tapered edges)
@@ -2054,7 +1951,7 @@ class SkinRenderer {
         var xPos = gapX + capWidth + padding
         let textY = gapY + (gapHeight - charHeight) / 2
         
-        guard let textImage = skin.text else {
+        guard let textImage = textSheet(white: false, on: .titlePlate) else {
             // Final fallback: use system font
             drawTitleBarTextFallback(text, centeredIn: NSRect(x: gapX, y: gapY, width: gapWidth, height: gapHeight), in: context)
             return

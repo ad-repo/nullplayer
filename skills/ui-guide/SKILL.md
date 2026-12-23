@@ -533,43 +533,30 @@ The Classic playlist re-measures the playing row in `PlaylistView.layout()`:
 queue changing (an EQ marker, Show Artist / Show Album), the same hook `ModernPlaylistView.layout()`
 uses to re-set its marquee text.
 
-## White Text Rendering
+## TEXT.BMP Off the Marquee
 
-Some UI elements (like library/server names in the browser) require white text instead of the standard green skin font. This is implemented in `SkinRenderer.drawSkinTextWhite()`.
+TEXT.BMP is authored for the marquee's display, so its cells carry their own background. On a ground of
+another colour that shows as a box behind the text. Text drawn there passes the ground as `on:` to
+`ClassicLibraryTab.drawSkinText` or `SkinRenderer.drawSkinText`, whose default is `.marquee`, the sheet as authored:
 
-### Implementation
+- `.list`, the playlist's `normalBackground`: the classic library, its tabs (the Equalizer Studio's buttons too)
+  and Compact Mode's footer.
+- `.titlePlate`: the dark plate behind the title of the windows a skin has no artwork for. Only
+  `SkinRenderer.drawTextBmpTitleText` uses it, and draws from `textSheet(white:on:)` itself.
+- `.display(color)`: a display of our own, such as the Studio's profile name or Compact Mode's player bar.
 
-White text is rendered using an offscreen buffer approach to avoid blend mode artifacts:
+It is then drawn from `UnboxedTextSheets`: the same sheet with its background transparent, in a playlist colour,
+black or white if any of the font's own can't be read without the box. A second colour that makes up most of
+some letter (Santamp) stays solid; soft edges, darker shades and glows stay soft.
 
-```swift
-// For each character:
-// 1. Crop character from TEXT.BMP
-// 2. Draw to small offscreen CGContext at 1x scale
-// 3. Convert pixels: green channel (0, G, 0) → white (G, G, G)
-// 4. Draw result to main context
+A sheet whose background is transparent or visibly patterned (judged by the space cell) is used as authored,
+with no check that it can be read there. Refurbished Hitachi Stereo's title keeps its box.
 
-for i in 0..<(charWidth * charHeight) {
-    let offset = i * 4
-    let g = pixels[offset + 1]  // Green channel = brightness
-    
-    // Skip transparent and magenta background pixels
-    if a == 0 || isMagenta { continue }
-    
-    // Convert to white using green channel as brightness
-    pixels[offset] = g     // R
-    pixels[offset + 1] = g // G  
-    pixels[offset + 2] = g // B
-}
-```
+**White text**, such as the library's source name and selected tab, is `white: true` with a ground: white, or
+what stands in for it by the same rule, whether or not there is a box. On `.marquee`, and with a sheet used as
+authored, it is the font's own colour.
 
-### Why Not Blend Modes?
-
-Previous approaches using CGContext blend modes (`.color`, `.saturation`) caused artifacts:
-- Green edges visible at scaled text boundaries
-- Artifacts appearing/disappearing when switching views
-- Sub-pixel rendering issues with scaled contexts
-
-The offscreen buffer approach processes pixels at native resolution before scaling, eliminating these issues.
+The main window, the playlist's counters and a title in GEN.BMP's font don't use it.
 
 ## Common Pitfalls
 

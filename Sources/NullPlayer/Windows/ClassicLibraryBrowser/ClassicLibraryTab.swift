@@ -6,11 +6,13 @@ import AppKit
 /// it, so the two windows' tabs are the same.
 ///
 /// Both draw into a top-left-origin CTM over an unflipped `NSGraphicsContext`, as the Library's
-/// own drawing does; a flipped view's context is unflipped for the call.
+/// own drawing does; a flipped view's context is unflipped for the call. The label is on the list
+/// background, which is the Studio's panel too.
 enum ClassicLibraryTab {
     /// `rect` is the tab's slot: the box is inset from it, the label centred in it.
-    static func draw(_ label: String, isSelected: Bool, in rect: NSRect, boxInsetX: CGFloat, textScale: CGFloat,
-                     colors: PlaylistColors, renderer: SkinRenderer, style: SkinnedSurfaceStyle?, context: CGContext) {
+    static func draw(_ label: String, isSelected: Bool, in rect: NSRect,
+                     boxInsetX: CGFloat, textScale: CGFloat, colors: PlaylistColors, renderer: SkinRenderer,
+                     style: SkinnedSurfaceStyle?, context: CGContext) {
         let boxPath = NSBezierPath(roundedRect: rect.insetBy(dx: boxInsetX, dy: 3), xRadius: 3, yRadius: 3)
         boxPath.lineWidth = 1
         if isSelected {
@@ -27,15 +29,17 @@ enum ClassicLibraryTab {
         var origin = NSPoint(x: rect.midX - textWidth / 2, y: rect.minY + (rect.height - textHeight) / 2)
         // Round on non-Retina to prevent shimmering.
         if (NSScreen.main?.backingScaleFactor ?? 2.0) < 1.5 { origin = NSPoint(x: round(origin.x), y: round(origin.y)) }
-        drawSkinText(label, at: origin, scale: textScale, white: isSelected, renderer: renderer, style: style,
+        drawSkinText(label, at: origin, scale: textScale, white: isSelected, on: .list, renderer: renderer, style: style,
                      context: context)
     }
 
-    /// The colour a tab's label is drawn in, selected or not: the sheet's white or its own text
-    /// colour, or a surface style's current-text and text roles.
+    /// The colour a label is drawn in on the list background, selected or not: what the skin's sheet has
+    /// there (`UnboxedTextSheets`), or a surface style's current-text and text roles. A patterned font has no
+    /// white, but selected stays white here: the Studio's accent can use it, and that font may be dim.
     static func labelColor(isSelected: Bool, renderer: SkinRenderer, style: SkinnedSurfaceStyle?) -> NSColor {
         if let style { return isSelected ? style.currentText : style.text }
-        return isSelected ? .white : renderer.skinTextColor()
+        let sheets = UnboxedTextSheets.sheets(for: renderer.skin, on: .list)
+        return isSelected ? sheets?.whiteColor ?? .white : sheets?.color ?? renderer.skinTextColor()
     }
 
     /// How wide `drawSkinText` draws `text`: `count` bitmap cells, or a surface style's drawn run, which
@@ -49,8 +53,8 @@ enum ClassicLibraryTab {
     /// a surface style draws it in its current-text role. `color` overrides a style's colour for
     /// text on something other than the content background; the bitmap sheet ignores it.
     static func drawSkinText(_ text: String, at position: NSPoint, scale: CGFloat, white: Bool = false,
-                             color: NSColor? = nil, renderer: SkinRenderer, style: SkinnedSurfaceStyle?,
-                             context: CGContext) {
+                             on ground: SkinElements.TextFont.Ground, color: NSColor? = nil, renderer: SkinRenderer,
+                             style: SkinnedSurfaceStyle?, context: CGContext) {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
         defer { NSGraphicsContext.restoreGraphicsState() }
@@ -63,11 +67,7 @@ enum ClassicLibraryTab {
         context.saveGState()
         context.translateBy(x: position.x, y: position.y)
         context.scaleBy(x: scale, y: scale)
-        if white {
-            renderer.drawSkinTextWhite(text, at: .zero, in: context)
-        } else {
-            renderer.drawSkinText(text, at: .zero, in: context)
-        }
+        renderer.drawSkinText(text, at: .zero, white: white, on: ground, in: context)
         context.restoreGState()
     }
 }
