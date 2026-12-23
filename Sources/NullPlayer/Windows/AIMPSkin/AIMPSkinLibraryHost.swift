@@ -52,7 +52,7 @@ final class AIMPSkinLibraryHost {
         // even with no holder: the browser would sit in a window no one sees. It reports again as its
         // window shows (`AIMPSkinFormWindowMaterializer.update`).
         if holder !== view, view.formName != nil, view.window?.isVisible != true { return }
-        let surface = self.surface ?? make(scaledBy: view)
+        let surface = self.surface ?? makeSurface(scaledBy: view)
         if surface.view.superview !== view {
             surface.unmountFromHolder()
             view.addSubview(surface.view)
@@ -96,7 +96,7 @@ final class AIMPSkinLibraryHost {
         holder = nil
     }
 
-    private func make(scaledBy view: AIMPSkinMainView) -> EmbeddedLibraryBrowserSurface {
+    private func makeSurface(scaledBy view: AIMPSkinMainView) -> EmbeddedLibraryBrowserSurface {
         let surface = EmbeddedLibraryBrowserSurface(
             frame: NSRect(x: 0, y: 0, width: 400, height: 300),
             contentScaleFallback: { [weak view] in view?.uiScale ?? 1 },

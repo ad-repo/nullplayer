@@ -164,7 +164,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             let offset = windows[name]?.dockedOffset
             if let form, flow.skin.isMiniPlayerChild(name), let master = windows[mini]?.window {
                 windows[name]?.hasBeenPlaced = true
-                place(window, as: form, besideMiniPlayer: master, scale: view.uiScale)
+                placeBesideMiniPlayer(window, as: form, besideMiniPlayer: master, scale: view.uiScale)
             } else if name == mini {
                 windows[name]?.hasBeenPlaced = true
                 placeMiniPlayer(window, inPlaceOf: deck)
@@ -174,7 +174,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
                 move(window, showing: view, to: offset, beside: deck)
             } else if windows[name]?.hasBeenPlaced == false, let form {
                 windows[name]?.hasBeenPlaced = true
-                place(window, as: form, beside: deck, scale: view.uiScale)
+                placeBesideDeck(window, as: form, beside: deck, scale: view.uiScale)
             }
             if window.isMiniaturized { window.deminiaturize(nil) } else { window.orderFront(nil) }
             // Moved while hidden, which `windowDidMove` does not keep: kept now it shows.
@@ -390,7 +390,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// a screen. The user's places and a skin's margins are canvas on canvas, as AIMP's windows are
     /// canvases (`AIMPSkinMainView.canvasTopLeft`); the skin's other places are by the windows'
     /// visible edges (`WindowManager.dockingFrame(of:)`), as they dock: beside the deck is touching it.
-    private func place(_ window: NSWindow, as form: AIMPSkin.Companion, beside deck: NSWindow, scale: CGFloat) {
+    private func placeBesideDeck(_ window: NSWindow, as form: AIMPSkin.Companion, beside deck: NSWindow, scale: CGFloat) {
         guard let view = views[form.name] else { return }
         let manager = WindowManager.shared
         let deckCanvas = Self.canvasTopLeft(of: deck)
@@ -444,7 +444,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
 
     /// A child of the Mini Player opens beside it as `Schema.xml` declares (Red House's floating bar on
     /// its top edge) each time it shows: it goes with the Mini Player, never kept apart.
-    private func place(_ window: NSWindow, as form: AIMPSkin.Companion, besideMiniPlayer mini: NSWindow, scale: CGFloat) {
+    private func placeBesideMiniPlayer(_ window: NSWindow, as form: AIMPSkin.Companion, besideMiniPlayer mini: NSWindow, scale: CGFloat) {
         let manager = WindowManager.shared
         var frame = manager.dockingFrame(of: window)
         frame.origin = form.origin(size: frame.size, beside: manager.dockingFrame(of: mini), scale: scale)

@@ -470,15 +470,19 @@ struct AIMPSkinCanvas {
     private func strike(_ line: CTLine, from x: CGFloat, baseline: CGFloat) {
         for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
             let attributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
+            // The attributes are CoreText's (`AIMPSkinText`), so a font is one by its type, checked before the cast.
             guard attributes[AIMPSkinText.strikeout] != nil,
-                  let fontValue = attributes[NSAttributedString.Key(kCTFontAttributeName as String)] else { continue }
-            let font = fontValue as! CTFont
+                  let value = attributes[NSAttributedString.Key(kCTFontAttributeName as String)],
+                  CFGetTypeID(value as CFTypeRef) == CTFontGetTypeID() else { continue }
+            let font = value as! CTFont
             var origin = CGPoint.zero
             CTRunGetPositions(run, CFRange(location: 0, length: 1), &origin)
             let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(), nil, nil, nil))
             let thickness = max(1, CTFontGetUnderlineThickness(font).rounded())
             let y = (baseline - CTFontGetXHeight(font) / 2 - thickness / 2).rounded()
-            let colour = attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)].map { $0 as! CGColor } ?? CGColor(gray: 0, alpha: 1)
+            let colourValue = attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)]
+            let colour = colourValue.flatMap { CFGetTypeID($0 as CFTypeRef) == CGColor.typeID ? ($0 as! CGColor) : nil }
+                ?? CGColor(gray: 0, alpha: 1)
             context.setFillColor(colour)
             context.fill(CGRect(x: x + origin.x, y: y, width: width, height: thickness))
         }

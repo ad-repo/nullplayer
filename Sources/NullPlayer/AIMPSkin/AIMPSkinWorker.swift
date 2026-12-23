@@ -20,7 +20,10 @@ final class AIMPSkinWorker: @unchecked Sendable {
     private var suspensions = 0
 
     /// A serial worker: what is handed to `async` runs one at a time, in order, on its own thread.
-    /// The thread runs for the worker's life and holds it: a worker is never let go.
+    /// The thread runs for the worker's life and holds it: a worker is never let go. Its closure retains
+    /// the worker for that life, so a worker is kept by its thread, not by its owner (today the one
+    /// static `AIMPSkinFrameScheduler.queue`, which lives as long as the app). Its `work` stays short
+    /// (what the schedulers have waiting), so `removeFirst` is not worth a deque.
     init(name: String, qos: QualityOfService) {
         let thread = Thread { self.run() }
         thread.name = name

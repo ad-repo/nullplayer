@@ -25,12 +25,17 @@ final class AIMPSkinRuntime {
     func host(drawnBy view: AIMPSkinMainView, clock: Double) -> AIMPSkinHostState {
         let spectra = spectrumOverride.map { AIMPSkinAnalyzer.Spectra(mix: $0, left: $0, right: $0) }
             ?? (features.analyzes ? analyzer.bands(at: clock) : .silent)
-        if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
+        recordSpectrogram(spectra, at: clock)
         return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectra: spectra,
                                              spectrogram: spectrogram,
                                              pointer: view.pointer, hoverRects: view.hoverRects,
                                              playlistRowsShown: view.playlistViewportShown?.rows,
                                              gaugeLevels: gaugesBy[ObjectIdentifier(view)]?.levels ?? [:]))
+    }
+
+    /// The spectrum a frame drew, kept for a skin with a spectrogram (nothing else keeps it).
+    private func recordSpectrogram(_ spectra: AIMPSkinAnalyzer.Spectra, at clock: Double) {
+        if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
     }
 
     private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {
@@ -74,30 +79,37 @@ final class AIMPSkinRuntime {
             // Timers, animators and lamps move every frame; only the rest can change what shows,
             // so only then does the next frame measure it again.
             if state.layoutMoved(from: oldValue) { views.forEach { $0.invalidateContent() } }
-            // A page turned or an item shown anywhere (another window's key, a script, a menu) may
-            // change what a window needs: Kantaris-Teyp's settings window shows its main window's
-            // track-info panel; LX-tix's main-window keys show its settings and equalizer panels.
-            let turned = state.script.objects.values(\.activePage) != oldValue.script.objects.values(\.activePage)
-            let shown = state.script.objects.values(\.visible) != oldValue.script.objects.values(\.visible)
-            // A form docked in a dock site shown or hidden, docked or undocked, is measured as a page
-            // turn is in a window the user sizes, and as an item shown in a fixed one: AIMP 5.40 gives
-            // back its site's room and takes it again (Bliss Compact Dark's 450x647 window is 450x247
-            // with its docked playlist closed; fixed Himera's 1261x700 is 907x700).
-            let sites = skin.index.siteOf.keys.contains { form in
-                state.script[form].visible != oldValue.script[form].visible || state.script[form].docked != oldValue.script[form].docked
-            }
-            // A counter an item's `Visibility` reads moves the layout as a page turn does: A4's third
-            // layout and its fourth dock the same forms and differ only by `Theme_Style`, which shows
-            // one bottom panel or the other (775 against 928 px wide in AIMP 5.40).
-            let counted = layoutCounters.contains { state.script[$0].counter != oldValue.script[$0].counter }
-            let pages = turned || sites || counted
-            // An item's size or margins a script set refit a fixed window as an item shown does: AIMP
-            // 5.40 sizes Soot's settings window to its rows once its timer has measured their captions.
-            let sized = state.script != oldValue.script && state.script.layouts != oldValue.script.layouts
-            if pages || shown || sized { views.forEach { $0.refit(pages: pages, shown: shown || sites || sized) } }
+            if let change = sizeChange(from: oldValue) { views.forEach { $0.refit(pages: change.pages, shown: change.shown) } }
             // A change a tick makes is drawn by that tick; any other runs one on the next turn.
             if !ticking { scheduleTick() }
         }
+    }
+
+    /// What a state change asks of each window's size, nil for none: `pages` for a page turned or a layout
+    /// counter moved (a page turned or an item shown anywhere, by another window's key, a script or a menu,
+    /// may change what a window needs: Kantaris-Teyp's settings window shows its main window's track-info
+    /// panel; LX-tix's main-window keys show its settings and equalizer panels), `shown` for an item shown,
+    /// hidden, docked or sized.
+    private func sizeChange(from old: AIMPSkinState) -> (pages: Bool, shown: Bool)? {
+        let turned = state.script.objects.values(\.activePage) != old.script.objects.values(\.activePage)
+        let visibility = state.script.objects.values(\.visible) != old.script.objects.values(\.visible)
+        // A form docked in a dock site shown or hidden, docked or undocked, is measured as a page
+        // turn is in a window the user sizes, and as an item shown in a fixed one: AIMP 5.40 gives
+        // back its site's room and takes it again (Bliss Compact Dark's 450x647 window is 450x247
+        // with its docked playlist closed; fixed Himera's 1261x700 is 907x700).
+        let sites = skin.index.siteOf.keys.contains { form in
+            state.script[form].visible != old.script[form].visible || state.script[form].docked != old.script[form].docked
+        }
+        // A counter an item's `Visibility` reads moves the layout as a page turn does: A4's third
+        // layout and its fourth dock the same forms and differ only by `Theme_Style`, which shows
+        // one bottom panel or the other (775 against 928 px wide in AIMP 5.40).
+        let counted = layoutCounters.contains { state.script[$0].counter != old.script[$0].counter }
+        let pages = turned || sites || counted
+        // An item's size or margins a script set refit a fixed window as an item shown does: AIMP
+        // 5.40 sizes Soot's settings window to its rows once its timer has measured their captions.
+        let sized = state.script != old.script && state.script.layouts != old.script.layouts
+        guard pages || visibility || sized else { return nil }
+        return (pages, visibility || sites || sized)
     }
 
     /// The counters an item's `Visibility` binding reads directly.
@@ -646,13 +658,18 @@ final class AIMPSkinRuntime {
     /// `byUser` false for a script's command: a script's Stop stops playback but leaves a recording
     /// running; only the user's Stop (or Record) ends one, and opens its tag dialog.
     func perform(_ command: AIMPSkinCommand, byUser: Bool = true) {
-        if byUser, case .action(.playerStop) = command { AudioRecorder.shared.stop() }
         if case .action(let action) = command, action.performer != .player,
            let deck = views.first(where: { $0.formName == nil }) {
-            deck.perform(action)
-        } else {
-            onAction?(command)
+            return deck.perform(action)
         }
+        sendToPlayer(command, byUser: byUser)
+    }
+
+    /// Hands a command to the player (the window controller's wiring). A user's Stop stops a recording too.
+    /// The deck's view calls this for the player's actions it is sent, so it never routes back here.
+    func sendToPlayer(_ command: AIMPSkinCommand, byUser: Bool = true) {
+        if byUser, case .action(.playerStop) = command { AudioRecorder.shared.stop() }
+        onAction?(command)
     }
 
     // MARK: - Changing the state
@@ -747,51 +764,5 @@ final class AIMPSkinRuntime {
             }
         }
         self.state = state
-    }
-}
-
-/// One window's gauges, eased toward their values at the skin's reaction speeds, per thirtieth of a
-/// second gone by; while not playing they show their values as they are.
-struct AIMPSkinGauges {
-    /// A gauge's value in a frame and how it eases toward it (`AIMPSkinFrame.gauges`). `up` and `down`
-    /// are in its units per thirtieth of a second, and `up` of `.infinity` rises at once (a peak line,
-    /// which must keep the louder level a frame has shown); `holdSeconds` is how long it stays where its value
-    /// last reached it before it falls (a peak line), 0 for a needle that eases at once.
-    struct Gauge {
-        var value: Double
-        var up: Double
-        var down: Double
-        var holdSeconds: Double = 0
-    }
-
-    /// A gauge's eased level, and the clock it last stood at its value.
-    private struct Eased {
-        var level: Double
-        var reachedAt: Double
-    }
-
-    private var state: [AIMPSkinControl.ID: Eased] = [:]
-    /// The clock they were last eased at.
-    private var clock: Double?
-
-    var levels: [AIMPSkinControl.ID: Double] { state.mapValues(\.level) }
-
-    mutating func ease(_ gauges: [AIMPSkinControl.ID: Gauge], playing: Bool, clock: Double) {
-        defer { self.clock = clock }
-        guard playing, !gauges.isEmpty else { return state = [:] }
-        let steps = min(10, max(0, (clock - (self.clock ?? clock)) * 30))
-        var next: [AIMPSkinControl.ID: Eased] = [:]
-        for (id, gauge) in gauges {
-            var (level, reachedAt) = state[id].map { ($0.level, $0.reachedAt) } ?? (gauge.value, clock)
-            if gauge.value >= level { reachedAt = clock }
-            let holding = gauge.value < level && clock - reachedAt < gauge.holdSeconds
-            if !holding {
-                // `.infinity * 0` is NaN, so an instant rise is taken as the whole step, not as a rate.
-                let rise = gauge.up.isInfinite ? Double.infinity : gauge.up * steps
-                level += min(rise, max(-gauge.down * steps, gauge.value - level))
-            }
-            next[id] = Eased(level: level, reachedAt: reachedAt)
-        }
-        state = next
     }
 }

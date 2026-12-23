@@ -394,9 +394,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `AIMPSkinControl+Input`'s `press`; a lamp's `Value = N` (`AIMPSkinControl.selectedPosition`)
     still reads the expression's text, where it could match the compiled tree as `AIMPSkinStep` does;
     animators that keep their own frame are stepped by the script engine (`Engine.visualize`)
-    although no script owns them. PR #1027's review (verified, `win#20`): AIMP actions are dispatched
-    in four places (`AIMPSkinAudioEngineHost.perform`, `+Assigned`, `AIMPSkinMainView+Mouse`,
-    `AIMPSkinRuntime`); one dispatch keyed by performer would hold them.
+    although no script owns them. (PR #1027's review's `win#20`, AIMP actions dispatched in four places, closed
+    as A179: one switch by performer in `AIMPSkinRuntime.perform`.)
 8. **Code-quality follow-ups** (thermo-nuclear review, 2026-11-02; none blocks merge):
    - form names classified once: `AIMPFormRole` is case-sensitive AIMP names, while
      `AIMPSkinLoader.title(ofForm:)` and `Companion.placement` read skin-chosen names (`EQForm`);
@@ -425,17 +424,20 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     stream reserves its declared 1 GB before inflating), `paint#12` (a font's size scales up to
     65535× from its tables, with only a floor). S4: `paint#8`, `#10`, `#11`, `#13` to `#21`.
     `paint#9` is row 16's painter boilerplate. **Done when** each is fixed or closed with a reason.
-138. **AIMP windows and the shared seams they use, follow-ups from PR #1027's review** (2026-12-16,
-    verified; `docs/aimp/pr-1027-review/findings/` `5-windows.md`, `0-pr-wide.md`). S3: `win#3` (a 30-line state `didSet`), `win#4`
-    (action dispatch's `default` re-enters `perform`; no live loop today), `win#6`, `win#7`,
-    `win#10`, `win#14` (refit state across two files), `win#15`, `win#17` (getters that refresh rows),
-    `win#28` (`AIMPSkinSizing` loads `fixedWidth` from an empty state; intent unknown), `pr#7` (the
-    playing file's tags re-parsed per track start; `LibraryTrack.publisher` read only by AIMP),
-    `pr#10` (`dockingFrame(of:)` threaded through `WindowManager`), `pr#13` (waveform columns
-    computed on main). S4: `win#5`, `#8`, `#9`, `#12`, `#13`, `#16`, `#18`, `#19`, `#21` to `#23`,
-    `#25` to `#27`; `pr#8`, `#9`, `#11`, `#12`, `#14` to `#20`.
-    `win#20` is row 12. `win#30` was wrong (the library lookup is synchronised). **Done when** each
-    is fixed or closed with a reason.
+138. **AIMP windows and the shared seams they use, follow-ups from PR #1027's review: the shared half** (2026-12-16,
+    verified; `docs/aimp/pr-1027-review/findings/` `5-windows.md`, `0-pr-wide.md`; re-verified 2026-12-23, the AIMP-only
+    findings closed as A179). Each fix left here changes code other skin families run, so it waits on the maintainer:
+    `win#5` (`dismissFallbackSurfacesTheSkinProvides`' special cases), `win#6` (`SkinLibraryBrowseProviding` casts in
+    `WindowManager`), `win#7` (defer-or-run repeated in `WindowManager` and `AppStateManager`), `win#8` (two overhangs,
+    WMP's by a cast), `win#9` (AIMP docking reaches `WindowManager` members directly), `win#10` (`.aimp` arms across the
+    family switches), `win#12` (`reloadSelectedSkin(switching:)`'s flag), `win#18` (the app menus built in the AIMP window
+    controller, not `ContextMenuBuilder`), `win#23` (the Effects menu's pass-through and three SRS posts); `pr#7` (tags
+    re-parsed per track start; `LibraryTrack.publisher` read only by AIMP), `pr#10` (`dockingFrame(of:)` through
+    `WindowManager`), `pr#11` (AIMP's row padding and fill in the shared library browser), `pr#12` (allocation in
+    `ModulationAudioUnit`'s render block), `pr#14` (`WaveformCacheService.cacheDescriptor` not reusable), `pr#16`
+    (`MCPSkinLoad.isSkinRow` in the shared MCP menu scanner), `pr#17` (the recording types read `UserDefaults.standard`),
+    `pr#20` (a third `submenuItem` in `LibraryBrowserActions`). **Done when** each is fixed or closed with a reason, with
+    the maintainer's go-ahead for the families it touches.
 139. **AIMP test-suite follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `6-tests-a.md`,
     `7-tests-b-scripts.md`). S3: `testA#1`, `#2` (tests use the process's shared `AudioEngine`;
     verified **not** the running app's, so no user queue or audio is touched, but state couples

@@ -28,9 +28,11 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     /// The selected rows still in the playlist and shown by the quick search: a command never
     /// reaches a track the search hides. The rows are refreshed first (`shown`): a refresh that
     /// finds the playlist changed clears the selection, which must not be read before it.
-    var selection: Set<Int> {
-        let shown = shown
-        return (runtime?.state.lists.playlistSelection ?? []).intersection(shown)
+    var selection: Set<Int> { selection(shown: shown) }
+
+    /// `selection` among `shown` rows already read, so a command that also needs them refreshes once.
+    private func selection(shown: Set<Int>) -> Set<Int> {
+        (runtime?.state.lists.playlistSelection ?? []).intersection(shown)
     }
 
     /// The rows the quick search shows (all of them with no search), in order.
@@ -103,7 +105,8 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     /// The shown rows not selected go; the rows the quick search hides stay with the selection.
     func cropSelection(_ sender: Any?) {
-        let selected = selection
+        let shown = shown
+        let selected = selection(shown: shown)
         guard !selected.isEmpty else { return }
         remove(shown.subtracting(selected))
     }
@@ -132,7 +135,8 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     }
     func selectNone(_ sender: Any?) { select([], anchor: nil) }
     func invertSelection(_ sender: Any?) {
-        select(shown.subtracting(selection), anchor: nil)
+        let shown = shown
+        select(shown.subtracting(selection(shown: shown)), anchor: nil)
     }
 
     // MARK: Sorting
