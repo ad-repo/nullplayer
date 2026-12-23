@@ -37,12 +37,22 @@ final class PeppyMeterRendererTests: XCTestCase {
                     for i in stride(from: 0, to: loud.count, by: 4) where loud[i..<i + 4] != silent[i..<i + 4] {
                         lit.insert(i / 4 % width)
                     }
-                    let left = lit.filter { $0 < width / 2 }.count, right = lit.count - left
-                    XCTAssertGreaterThan(left, width / 6, "\(name) at \(volume) in \(size)")
-                    XCTAssertEqual(left, right, accuracy: width / 40, "\(name) at \(volume) in \(size)")
+                    let left = lit.filter { $0 < width / 2 }
+                    let mirroredRight = Set(lit.subtracting(left).map { width - 1 - $0 })
+                    XCTAssertGreaterThan(left.count, width / 6, "\(name) at \(volume) in \(size)")
+                    // The layouts themselves place the two bars up to 3 pixels off the picture's middle.
+                    XCTAssertEqual(columns(left, missingFrom: mirroredRight, tolerance: 3), [],
+                                   "left bar of \(name) at \(volume) in \(size)")
+                    XCTAssertEqual(columns(mirroredRight, missingFrom: left, tolerance: 3), [],
+                                   "right bar, mirrored, of \(name) at \(volume) in \(size)")
                 }
             }
         }
+    }
+
+    /// The columns that have none of `other` within `tolerance`.
+    private func columns(_ columns: Set<Int>, missingFrom other: Set<Int>, tolerance: Int) -> [Int] {
+        columns.filter { column in !(column - tolerance...column + tolerance).contains(where: other.contains) }.sorted()
     }
 
     /// The RGBA pixels of the meter drawn on a clear canvas.
