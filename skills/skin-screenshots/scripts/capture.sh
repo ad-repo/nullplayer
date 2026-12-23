@@ -42,7 +42,7 @@ SETTLE_TSV="$(pwd)/../settle.tsv"
 RAW="$OUT/raw"; mkdir -p "$OUT" "$RAW"
 STAMP=$(date +"%Y%m%d_%H%M%S"); MAN="$OUT/manifest_$STAMP.tsv"
 printf 'label\tsystem\titem\tstatus\twindow_pt\tart_pt\tframing\tfile\ttitle\twindow_id\tshadows\n' > "$MAN"
-if [ -z "$LIST" ]; then LIST="$(mktemp)"; ./enumerate_skins.sh > "$LIST"; fi
+if [ -z "$LIST" ]; then LIST="$(mktemp)"; trap 'rm -f "$LIST"' EXIT; ./enumerate_skins.sh > "$LIST"; fi
 
 # The main window's exact title per family (window.title = ... in each *MainWindowController).
 # A prefix match is wrong: "NullPlayer Analyzer", "NullPlayer Art" and the WMP view windows
@@ -68,7 +68,7 @@ cursys=""; touched=""  # newline-separated: a skin id may contain spaces
 # The skin the Skins menu has checked before the run (a skin opened by path leaves the tick where it
 # was), switched to at the end so the last swept skin saves its state before the cleanup.
 IFS=$'\t' read -r startfam startskin < <(mcp_current 2>/dev/null)
-while IFS=$'\t' read -r sys sub item label; do
+while IFS=$'\t' read -r sys sub item label <&3; do   # the list is fd 3: commands inside may read stdin
   [ -z "${label:-}" ] && continue
   [ -n "$ONLY" ] && { echo "$label" | grep -Eq "$ONLY" || continue; }
   printf '%s ... ' "$label"
@@ -147,7 +147,7 @@ $(printf '%s' "$item" | sed 's/[^A-Za-z0-9_ -]/_/g')"
   [ -n "$allowed" ] && framing="$framing+$allowed"
   echo "$status ${w}x${h}pt art=$art $framing"
   rec "$label" "$sys" "$item" "$status" "${w}x${h}" "$art" "$framing" "$file" "$title" "$id"
-done < "$LIST"
+done 3< "$LIST"
 # The windows closed are saved per skin (_nullplayer_windows/tabs/frames) when the app switches
 # AWAY from it, so clear them once at the end: the user gets each skin's own layout back, not
 # every player window shut. The last skin swept saves only when the app switches away from it, so

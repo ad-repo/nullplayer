@@ -112,7 +112,7 @@ final class SkinFileCatalogueTests: XCTestCase {
         do {
             _ = try await Catalogue.installAll([alpha, beta], into: stuck) { _ in }
             XCTFail("the batch should have thrown")
-        } catch {}
+        } catch { assertRefusedByStuckFile(error) }
         XCTAssertEqual(files, ["Alpha.new", "Beta.new"])
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Alpha.new"), encoding: .utf8), "oldA")
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Beta.new"), encoding: .utf8), "oldB")
@@ -132,7 +132,7 @@ final class SkinFileCatalogueTests: XCTestCase {
         do {
             _ = try await Catalogue.install(beta, into: SkinInstallFolder("unused", at: folder, fileManager: StuckFile("Beta.new"))) { _ in }
             XCTFail("the install should have thrown")
-        } catch {}
+        } catch { assertRefusedByStuckFile(error) }
         XCTAssertEqual(files, ["Beta.new"])
 
         try touch("Beta.old")
@@ -140,7 +140,7 @@ final class SkinFileCatalogueTests: XCTestCase {
         do {
             try await stuck.removeSkin(named: "Beta")
             XCTFail("the removal should have thrown")
-        } catch {}
+        } catch { assertRefusedByStuckFile(error) }
         XCTAssertEqual(files, ["Beta.new", "Beta.old"])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".") }, [],
                        "nothing left set aside or staged")
@@ -173,6 +173,11 @@ final class SkinFileCatalogueTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: skin.url, encoding: .utf8), "new", "the installed skin is still there")
         XCTAssertEqual(catalogue.installedSkins().map(\.name), ["Deck"])
     }
+}
+
+/// The error a `StuckFile` throws, which the install and removal rethrow: any other error fails the test.
+private func assertRefusedByStuckFile(_ error: Error, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual((error as? CocoaError)?.code, .fileWriteNoPermission, "unexpected error: \(error)", file: file, line: line)
 }
 
 /// A file manager that refuses to move or delete one file name.

@@ -27,21 +27,18 @@
 cd "$(dirname "$0")/../../.." || exit 1
 WH=skills/app-control/scripts/winhelper
 A=${1:-Ice}; B=${2:-anemone}
-LOG=/tmp/np-size-isolation.log
-BASE=$(mktemp -t np-size-isolation-defaults).plist
-PID=""; ANA=""; ROW=""; FAILS=0
+LOGDIR=$(mktemp -d -t np-size-isolation); LOG="$LOGDIR/np.log"
+BASE="$LOGDIR/defaults.plist"   # removed with LOGDIR
+PID=""; ANA=""; ROW=""; FAILS=0; SAVED=""
+# Installed before anything can fail, so every exit removes LOGDIR. The defaults go back only once
+# they are saved, so a failed export never restores from a missing or partial backup.
+. skills/app-control/scripts/lib/debug_build.sh
+trap 'stop_pids "$PID"; [ -n "$SAVED" ] && restore_debug_defaults "$BASE"; rm -rf "$LOGDIR"' EXIT
 
 skills/app-control/scripts/build.sh >/dev/null || { echo "SIZE-ISOLATION FAIL: winhelper did not build"; exit 1; }
 
-quit_debug() {
-  [ -n "$PID" ] || return 0
-  kill "$PID" 2>/dev/null
-  for _ in $(seq 40); do kill -0 "$PID" 2>/dev/null || break; sleep 0.25; done
-  kill -9 "$PID" 2>/dev/null
-}
-restore_defaults() { defaults delete NullPlayer 2>/dev/null; defaults import NullPlayer "$BASE"; rm -f "$BASE"; }
-defaults export NullPlayer "$BASE" || { echo "SIZE-ISOLATION FAIL: could not save the NullPlayer defaults"; exit 1; }
-trap 'quit_debug; restore_defaults' EXIT
+save_debug_defaults "$BASE" || { echo "SIZE-ISOLATION FAIL: could not save the NullPlayer defaults"; exit 1; }
+SAVED=1
 
 # An abort is not a result: something the test relies on did not happen, so nothing after it counts.
 die() { echo "ABORT: $*" >&2; echo "SIZE-ISOLATION FAIL (aborted)"; exit 1; }
@@ -107,7 +104,7 @@ switch_mode() { mcp_family "$1" >/dev/null || die "Skins > $1 > Switch to"; slee
 
 echo "== launch $A"
 skills/app-control/scripts/launch.sh "$A.wmz" --log "$LOG" | tail -1 | grep -q PASS || die "launch $A"
-PID=$(pgrep -f '\.build/.*/debug/NullPlayer' | head -1); [ -n "$PID" ] || die "no debug pid"
+PID=$(pgrep -f "$DEBUG_BUILD_PGREP" | head -1); [ -n "$PID" ] || die "no debug pid"
 # Start from nothing saved for either skin, so every expectation below is this run's own.
 defaults delete NullPlayer "hostedInteriorSize3.$(skinkey "$A").SpectrumWindow" 2>/dev/null
 defaults delete NullPlayer "hostedInteriorSize3.$(skinkey "$B").SpectrumWindow" 2>/dev/null
@@ -116,7 +113,7 @@ analyser; A_DEFAULT=$(size_of)
 echo "      $A default: $A_DEFAULT"
 resize_analyser; A_RESIZED=$(size_of)
 check_differs "$A resize took" "$A_RESIZED" "$A_DEFAULT"
-[ "$(stored "$A")" != none ] && check "$A resize saved under $A" saved saved || check "$A resize saved under $A" none saved
+check_differs "$A resize saved under $A" "$(stored "$A")" none
 check "$A resize saved nothing under $B" "$(stored "$B")" none
 check_no_menu "$A"
 
