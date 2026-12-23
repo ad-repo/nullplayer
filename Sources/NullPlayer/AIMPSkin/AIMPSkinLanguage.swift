@@ -103,18 +103,37 @@ enum AIMPSkinLanguage {
     /// `limit`: once the expansion passes it, the rest is not built (a script's few bytes of `@Lng:k;`
     /// can name strings of any length), and what is returned is over `limit`, for the caller to refuse.
     static func expanded(_ text: String, strings: [String: String], limit: Int = .max) -> String {
-        var out = "", rest = text[...]
+        var out = "", pending = "", started = false, rest = text[...]
+        // Leading newlines are trimmed; leading spaces are the designer's: they clear a glyph before the
+        // words (Unsquareable's radios). Whitespace waits in `pending` until a character follows it, so trailing whitespace (trimmed
+        // below) never counts against `limit`. `pending` is capped at `limit` bytes: once content follows
+        // it, `out` is over `limit` either way, and the cap keeps a run of spaces from being built in full.
+        func keep(_ piece: Substring) {
+            var piece = piece
+            if !started {
+                piece = piece.drop(while: \.isNewline)
+                guard !piece.isEmpty else { return }
+                started = true
+            }
+            if let last = piece.lastIndex(where: { !$0.isWhitespace }) {
+                let end = piece.index(after: last)
+                out += pending + piece[..<end]
+                pending = String(piece[end...])
+            } else {
+                pending += piece
+            }
+            if pending.utf8.count > limit {
+                pending = String(decoding: pending.utf8.prefix(limit), as: UTF8.self)
+            }
+        }
         while let start = rest.range(of: "@Lng:"), let end = rest.range(of: ";", range: start.upperBound..<rest.endIndex) {
             let key = String(rest[start.upperBound..<end.lowerBound])
-            out += rest[..<start.lowerBound]
-            out += strings[key] ?? playerString(key) ?? ""
+            keep(rest[..<start.lowerBound])
+            keep(Substring(strings[key] ?? playerString(key) ?? ""))
             guard out.utf8.count <= limit else { return out }
             rest = rest[end.upperBound...]
         }
-        out += rest
-        // Leading spaces are the designer's: they clear a glyph before the words (Unsquareable's radios).
-        out = out.trimmingCharacters(in: .newlines)
-        while out.last?.isWhitespace == true { out.removeLast() }
+        keep(rest)
         return out
     }
 

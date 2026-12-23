@@ -146,6 +146,14 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
         XCTAssertEqual(AIMPSkinLanguage.expanded("@Lng:k;", strings: strings, limit: AIMPSkinTemplate.textLimit).utf8.count, 4_000)
     }
 
+    /// The limit counts the expansion as it is kept, trailing whitespace trimmed: `X` and 4,096 spaces
+    /// is accepted as `X`, as the caller's `Set('Template')` always had it.
+    func testAnExpansionOverTheLimitOnlyInTrailingWhitespaceIsAccepted() {
+        let strings = ["k": "X" + String(repeating: " ", count: AIMPSkinTemplate.textLimit)]
+        let expanded = AIMPSkinLanguage.expanded("@Lng:k;", strings: strings, limit: AIMPSkinTemplate.textLimit)
+        XCTAssertEqual(expanded, "X")
+    }
+
     /// A host call's text in and out is charged as a built-in's is: a loop of `ConfigGet`s each
     /// handing back 4,000 bytes spends the text budget long before its steps.
     @MainActor func testHostCallTextIsCharged() throws {
