@@ -101,8 +101,10 @@ extension AIMPSkinPainter {
             let line = CGRect(x: full.minX, y: full.minY, width: max(0, full.width - CGFloat(style.itemIndents?.right ?? 0)), height: full.height)
             guard let font = look.font.map({ self.font($0) }) else { continue }
             let detail = look.detailFont.map { self.font($0) } ?? font
-            let above = AIMPSkinPlaylistMetrics.padding(style).above
-            let first = AIMPSkinPlaylistMetrics.titleMiddle(top: line.minY, line: CGFloat(font.height), above: above)
+            let (above, below) = AIMPSkinPlaylistMetrics.padding(style)
+            // Alone, the title is centred in its line, which is the tallest state's (`AIMPSkinPlaylistMetrics`).
+            let titleLine = details ? CGFloat(font.height) : line.height - above - below
+            let first = AIMPSkinPlaylistMetrics.titleMiddle(top: line.minY, line: titleLine, above: above)
             let second = AIMPSkinPlaylistMetrics.detailsMiddle(top: line.minY, line: CGFloat(font.height), detail: CGFloat(detail.height),
                                                                above: above)
             if let switches {

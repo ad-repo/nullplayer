@@ -19,10 +19,20 @@ struct AIMPSkinPlaylistMetrics: Equatable {
     /// 41-px `texPlaylistHeaderBackground`, its rule 40 px down in AIMP 5.40).
     /// `details`: whether a row has its second line (`AIMPSkinPlayerSnapshot.playlistShowsDetails`).
     init(_ style: AIMPSkinControl.Playlist, headerPicture: CGFloat = 0, details: Bool) {
-        let line = CGFloat(style.look(.normal, .inactive).font?.height ?? 13)
         let (above, below) = Self.padding(style)
-        let second = details ? Self.between + CGFloat(style.look(.normal, .inactive).detailFont?.height ?? 11) : 0
-        self.init(item: above + line + second + below,
+        let item: CGFloat
+        if details {
+            let line = CGFloat(style.look(.normal, .inactive).font?.height ?? 13)
+            item = above + line + Self.between + CGFloat(style.look(.normal, .inactive).detailFont?.height ?? 11) + below
+        } else {
+            // One line clips at the row's bottom, so it holds the tallest title font any row state uses (a selected
+            // or playing row's may be taller than the normal one's).
+            let tallest = AIMPSkinControl.Playlist.Row.allCases.flatMap { row in
+                AIMPSkinControl.Playlist.Focus.allCases.map { CGFloat(style.look(row, $0).font?.height ?? 13) }
+            }.max() ?? 13
+            item = above + tallest + below
+        }
+        self.init(item: item,
                   header: max(CGFloat(style.headerFont.height) + Self.headerPadding, headerPicture))
     }
 

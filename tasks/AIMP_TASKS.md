@@ -82,7 +82,10 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     5.40 against NullPlayer (`Flags` 2047, then 983): Analogue 42 against 40 with two
     lines, 25 against 25 with one; 4X 30 against 32, and 17 against 19; Soot's one line 33 against 33. So the
     difference is in the lines' own heights (`AIMPSkinPlaylistMetrics` takes the font's declared height), not in
-    whether the second one shows. **Done when** the rule AIMP sizes a line by is measured on a few fonts and
+    whether the second one shows. A state font taller than the normal one also counts, for every row: with
+    Analogue's playing and selected titles at 34 px instead of 17 (a test copy), all of AIMP's rows are 41 px
+    with one line, which NullPlayer follows, and 74 with two, where NullPlayer keeps the normal font's height
+    and a tall title runs into the second line. **Done when** the rule AIMP sizes a line by is measured on a few fonts and
     the three skins' rows match in both looks.
 189. **Windows Media Player 12's three skins open at other heights than in AIMP** (left by A170,
     2026-12-22). AIMP 5.40 opens WMP12BS 515 tall, WMP12BetaX 517 and WMP12Basit 533 (652 wide);
