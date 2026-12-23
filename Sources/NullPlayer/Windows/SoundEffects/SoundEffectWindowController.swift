@@ -265,21 +265,28 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
 
     private var isCasting: Bool { WindowManager.shared.audioEngine.soundEffectsUnavailable }
 
-    /// The user's preset this window is on: the one last picked or saved, while the values still
-    /// match it. Found by name, so a saved preset whose values equal another's is still its own.
+    /// The preset the popup shows as chosen: the one last picked or saved, while the values still match
+    /// it (found by name, so a preset whose values equal another's keeps its own name), else the first
+    /// that matches. Nil while the values are custom.
+    private func shownPreset() -> SoundEffectPreset? {
+        if let selectedPreset,
+           let preset = effects.presetStore.presets(for: effect).first(where: { $0.name == selectedPreset }),
+           effects.settings.matches(effect, preset.settings) { return preset }
+        return effects.currentPreset(of: effect)
+    }
+
+    /// The user's preset the popup shows: the only preset Delete may remove.
     private func userPresetNow() -> SoundEffectPreset? {
-        guard let selectedPreset,
-              let preset = effects.presetStore.userPresets[effect, default: []].first(where: { $0.name == selectedPreset }),
-              effects.settings.matches(effect, preset.settings) else { return nil }
+        guard let preset = shownPreset(), effects.presetStore.isUserPreset(preset.name, of: effect) else { return nil }
         return preset
     }
 
     /// The built-in presets, a line, the user's own; "Custom" on top while the values match none.
-    /// The one shown is the user's preset when it is the one on, else the first that matches.
+    /// The one shown is `shownPreset`.
     private func rebuildPresetPopup() {
         let menu = NSMenu()
-        let current = effects.currentPreset(of: effect)
-        if current == nil { menu.addItem(withTitle: "Custom", action: nil, keyEquivalent: "") }
+        let shown = shownPreset()
+        if shown == nil { menu.addItem(withTitle: "Custom", action: nil, keyEquivalent: "") }
         for preset in effect.factoryPresets { menu.addItem(presetItem(preset.name)) }
         let user = effects.presetStore.presets(for: effect).dropFirst(effect.factoryPresets.count)
         if !user.isEmpty {
@@ -287,7 +294,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
             for preset in user { menu.addItem(presetItem(preset.name)) }
         }
         presetPopup.menu = menu
-        if let shown = userPresetNow() ?? current, let item = menu.items.first(where: { $0.representedObject as? String == shown.name }) {
+        if let shown, let item = menu.items.first(where: { $0.representedObject as? String == shown.name }) {
             presetPopup.select(item)
         } else {
             presetPopup.selectItem(at: 0)
@@ -306,12 +313,12 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func slid(_ sender: NSSlider) {
         guard let row = rows.first(where: { $0.slider === sender }) else { return }
-        set(row, row.parameter.value(atSliderPosition: sender.doubleValue))
+        set(row, row.parameter.value(atSliderPosition: sender.doubleValue), dragging: true)
     }
 
     @objc private func stepped(_ sender: NSStepper) {
         guard let row = rows.first(where: { $0.stepper === sender }) else { return }
-        set(row, sender.doubleValue)
+        set(row, sender.doubleValue, dragging: false)
     }
 
     @objc private func typed(_ sender: NSTextField) {
@@ -319,12 +326,14 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         guard let number = sender.objectValue as? NSNumber else { refresh(); return }
         // Entered: the edit ends, and the refresh shows the value as set, clamped to its range.
         sender.abortEditing()
-        set(row, number.doubleValue)
+        set(row, number.doubleValue, dragging: false)
     }
 
-    private func set(_ row: Row, _ value: Double) {
+    /// A slider drag saves once it settles; a click or an entered value saves at once, as the guide says.
+    private func set(_ row: Row, _ value: Double, dragging: Bool) {
         let parameter = row.parameter
-        effects.adjust { parameter.set(value, in: &$0) }
+        let change: (inout SoundEffectSettings) -> Void = { parameter.set(value, in: &$0) }
+        if dragging { effects.adjust(change) } else { effects.update(change) }
         refresh()
     }
 
@@ -338,10 +347,15 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
               let preset = effects.presetStore.presets(for: effect).first(where: { $0.name == name }) else { return }
         selectedPreset = preset.name
         effects.applyPreset(preset, to: effect)
+        // Unchanged values announce nothing, so the window refreshes itself: Delete follows the pick.
+        refresh()
     }
 
     @objc private func savePreset() {
         guard let window else { return }
+        // The sheet saves the values the window shows: a change still waiting for its refresh (an AIMP
+        // knob's, during playback) is shown first, so the snapshot below is what the user sees.
+        refresh()
         let alert = NSAlert()
         alert.messageText = "Save \(effect.title) Preset"
         alert.informativeText = "Saves the values shown now under a name of your own."

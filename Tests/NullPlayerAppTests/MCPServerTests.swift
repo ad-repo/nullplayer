@@ -154,15 +154,63 @@ final class MCPServerTests: XCTestCase {
     }
 
     @MainActor
-    func testAnEffectWriteEndsWithTheStatusLineAndAStaleRowIsRefused() async throws {
+    func testAnEffectWriteEndsWithTheStatusLine() async throws {
         try await keepingSoundEffects {
-            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "chorus", "mix": 30])
+            let (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "chorus", "mix": 30])
             XCTAssertFalse(isError, text)
             XCTAssertTrue(text.contains("shuffle"), "a change ends with the status line: \(text)")
-            // Presets are named: a row from an earlier list is not a preset, so it is refused.
-            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "flanger", "preset": "2"])
+        }
+    }
+
+    /// Presets match by exact name, case aside, on fixtures: a saved "Warm Hall 2" is not "Warm Hall",
+    /// and a row number is not a preset whatever the user has saved.
+    func testAnEffectPresetMatchesItsExactNameOnly() {
+        let fixtures = [SoundEffectPreset(name: "Warm Hall 2", settings: SoundEffectSettings()),
+                        SoundEffectPreset(name: "2", settings: SoundEffectSettings())]
+        XCTAssertNil(MCPTools.presetNamed("Warm Hall", in: fixtures))
+        XCTAssertNil(MCPTools.presetNamed("2 ", in: [fixtures[0]]))
+        XCTAssertEqual(MCPTools.presetNamed("warm hall 2", in: fixtures)?.name, "Warm Hall 2")
+        XCTAssertEqual(MCPTools.presetNamed("2", in: fixtures)?.name, "2")
+    }
+
+    /// An EQ argument that does not parse refuses the whole call before the EQ preset is applied.
+    @MainActor
+    func testAMalformedEqArgumentChangesNoEqSetting() async {
+        let engine = WindowManager.shared.audioEngine
+        let enabled = engine.isEQEnabled(), preamp = engine.getPreamp()
+        defer { engine.setEQEnabled(enabled); engine.setPreamp(preamp) }
+        engine.setEQEnabled(false)
+        let (text, isError) = await MCPProtocol.call("effects", arguments: ["preset": "I'm Old", "preamp": "loud"])
+        XCTAssertTrue(isError, text)
+        XCTAssertFalse(engine.isEQEnabled(), "the preset was not applied: \(text)")
+    }
+
+    /// A blank effect is a supplied selector that is blank, not an omitted one: it must not reach the EQ.
+    @MainActor
+    func testABlankEffectIsRefusedAndNeverReachesTheEq() async {
+        let engine = WindowManager.shared.audioEngine
+        let enabled = engine.isEQEnabled()
+        defer { engine.setEQEnabled(enabled) }
+        engine.setEQEnabled(false)
+        let (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "  ", "preset": "I'm Old"])
+        XCTAssertTrue(isError, text)
+        XCTAssertTrue(text.contains("effect is blank"), text)
+        XCTAssertFalse(engine.isEQEnabled())
+    }
+
+    /// A blank preset or room is refused like a blank effect, not dropped.
+    @MainActor
+    func testABlankPresetOrRoomIsRefusedAndChangesNothing() async throws {
+        try await keepingSoundEffects {
+            let controller = WindowManager.shared.audioEngine.soundEffectsController
+            let before = controller.settings
+            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "reverb", "room": " ", "mix": 40])
             XCTAssertTrue(isError, text)
-            XCTAssertTrue(text.contains("Presets: Default, Subtle, Jet, Fast"), text)
+            XCTAssertTrue(text.contains("room is blank"), text)
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "echo", "preset": ""])
+            XCTAssertTrue(isError, text)
+            XCTAssertTrue(text.contains("preset is blank"), text)
+            XCTAssertEqual(controller.settings, before)
         }
     }
 

@@ -24,6 +24,13 @@ extension MCPTools {
             .init(name: "room", kind: .string, description: "Reverb room: " + ReverbRoom.allCases.map(\.title).joined(separator: ", ")),
         ]
     ) { args in
+        // A blank name is supplied, not omitted: it is refused, never dropped (a blank effect would
+        // otherwise fall through to the EQ and its preset).
+        if let blank = ["effect", "preset", "room"].first(where: { args.raw[$0] != nil && args.string($0) == nil }) {
+            throw MCPToolError(blank == "effect"
+                ? "effect is blank: name echo, reverb, flanger or chorus, or off."
+                : "\(blank) is blank: name one, or leave it out.")
+        }
         if let name = args.string("effect") { return try soundEffect(name, args) }
         if let stray = firstStray(args, allowed: ["enabled", "preamp"]) {
             throw MCPToolError("\(stray) belongs to a sound effect: pass effect too (echo, reverb, flanger or chorus).")
@@ -42,18 +49,25 @@ extension MCPTools {
         let e = engine
         let presets = EQPreset.allPresets
         let names = presets.map(\.name)
-        var done: [String] = []
+        // Every argument is read before the first change: a malformed one fails the call with nothing changed.
+        var chosen: Int?
         if let name = args.string("preset") {
             guard let index = presetIndex(name, in: names) else {
                 let near = MCPMatch.suggestions(name, in: names)
                 throw MCPToolError("No EQ preset \"\(name)\"." + (near.isEmpty ? " Call effects {} for the list." : " Did you mean: \(near.joined(separator: ", "))?"))
             }
-            presets[index].apply(to: e)
-            e.setEQEnabled(true)
-            done.append("preset \(presets[index].name)")
+            chosen = index
         }
-        if let enabled = try args.bool("enabled") { e.setEQEnabled(enabled) }
-        if let preamp = try args.double("preamp") { e.setPreamp(Float(preamp)) }
+        let enabled = try args.bool("enabled")
+        let preamp = try args.double("preamp")
+        var done: [String] = []
+        if let chosen {
+            presets[chosen].apply(to: e)
+            e.setEQEnabled(true)
+            done.append("preset \(presets[chosen].name)")
+        }
+        if let enabled { e.setEQEnabled(enabled) }
+        if let preamp { e.setPreamp(Float(preamp)) }
         let state = String(format: "EQ %@ · preamp %+.1f dB", e.isEQEnabled() ? "on" : "off", e.getPreamp())
         guard args.raw.isEmpty else {
             // A write ends with the player's state, as the sound effects' do.
@@ -91,11 +105,11 @@ extension MCPTools {
         var preset: SoundEffectPreset?
         if let presetName = args.string("preset") {
             // By name, never by row: the user's presets come and go, so a row from an earlier list may
-            // now be another preset. A name that no longer exists is refused.
-            guard let index = MCPMatch.best(presetName, in: presets.map(\.name)) else {
+            // now be another preset. A name that no longer exists is refused, not matched to a near one.
+            guard let found = presetNamed(presetName, in: presets) else {
                 throw MCPToolError("No \(effect.rawValue) preset \"\(presetName)\". Presets: \(presets.map(\.name).joined(separator: ", ")).")
             }
-            preset = presets[index]
+            preset = found
         }
         var values: [(SoundEffectParameter, Double)] = []
         for parameter in effect.parameters {
@@ -138,6 +152,11 @@ extension MCPTools {
     }
 
     private static let castingRefusal = MCPToolError("Sound effects are not available while casting: they process local audio only.")
+
+    /// A sound effect's preset by its exact name, case aside: "Warm Hall" is not "Warm Hall 2".
+    static func presetNamed(_ name: String, in presets: [SoundEffectPreset]) -> SoundEffectPreset? {
+        presets.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
 
     /// "Presets: #1 Default, #2 Slapback, …", the numbers `presetIndex` reads back.
     private static func presetListing(_ names: [String]) -> String {
