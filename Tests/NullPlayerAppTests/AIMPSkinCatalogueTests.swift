@@ -72,7 +72,7 @@ final class AIMPSkinCatalogueTests: XCTestCase {
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: source) }
         let file = source.appendingPathComponent("Deck.acs4")
-        try AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist().write(to: file)
+        try AIMPTestProject.skinWithOwnPlaylist().write(to: file)
 
         let importer = AIMPSkinImporter(directoryURL: folder, defaults: defaults)
         let installed = try await importer.importSkins(from: file)
@@ -107,7 +107,7 @@ final class AIMPSkinCatalogueTests: XCTestCase {
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: source) }
         let file = source.appendingPathComponent(name)
-        try AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist().write(to: file)
+        try AIMPTestProject.skinWithOwnPlaylist().write(to: file)
         return file
     }
 

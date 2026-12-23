@@ -82,9 +82,9 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         defer { other.orderOut(nil) }
         let otherView = AIMPSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
         other.contentView = otherView
-        other.orderInUnseen()
+        other.makeUnseen()
         var otherArea: NSRect? = NSRect(x: 0, y: 0, width: 50, height: 50)
-        host.onGiveUp = { host.libraryArea(otherArea, colours: nil, in: otherView) }
+        host.onGiveUp = { [weak host] in host?.libraryArea(otherArea, colours: nil, in: otherView) }
         // The other view reported first; the deck's report took the browser after it.
         host.libraryArea(otherArea, colours: nil, in: otherView)
         view.reportLibraryArea()
@@ -120,20 +120,14 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
     private var delegates: [LibraryAreaDelegate] = []
 
     /// Hands a view's library lists to `host`, as the window controller does; asks nothing else.
-    private final class LibraryAreaDelegate: AIMPSkinMainViewDelegate {
+    private final class LibraryAreaDelegate: SilentSkinViewDelegate {
         let host: AIMPSkinLibraryHost
-        let playlistCommands = AIMPSkinPlaylistMenuTarget()
 
         init(host: AIMPSkinLibraryHost) { self.host = host }
 
-        func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {
+        override func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {
             host.libraryArea(rect, colours: colours, in: view)
         }
-        func skinMenuItems() -> [NSMenuItem] { [] }
-        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }
-        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {}
-        func skinViewDidChangeContent(_ view: AIMPSkinMainView) {}
-        func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool) {}
     }
 
     private func make(beforeMounting: (AIMPSkinLibraryHost) -> Void = { _ in }) throws -> (NSWindow, AIMPSkinMainView, AIMPSkinLibraryHost) {
@@ -142,8 +136,8 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
         window.isReleasedWhenClosed = false
         let view = AIMPSkinMainView(frame: NSRect(x: 0, y: 0, width: 400, height: 240))
         window.contentView = view
-        // Ordered in, so its view is on screen to the host.
-        window.orderInUnseen()
+        // Never seen: the host reads the view's frame alone.
+        window.makeUnseen()
         let host = AIMPSkinLibraryHost(fallbackStyle: AIMPSkinMainWindowController.unskinnedSurfaceStyle)
         let delegate = LibraryAreaDelegate(host: host)
         delegates.append(delegate)
@@ -172,6 +166,6 @@ final class AIMPSkinLibraryHostTests: XCTestCase {
             <control link="MLTable"><properties><property name="PlaceInfo" anchors="1,1,0,0" margins="80,0,0,0" Size="120,100"/>\(style)</properties></control>
           </controls></item></items></layout>
         """
-        return try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project([("AIMPMainForm.xml", main)]))
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
     }
 }

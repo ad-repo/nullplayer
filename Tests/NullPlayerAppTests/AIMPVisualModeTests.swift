@@ -9,7 +9,7 @@ final class AIMPVisualModeTests: XCTestCase {
     /// (`AIMP_TASKS.md` row 81). Its right-click menu offers the modes, the one in use ticked, then
     /// NullPlayer's Visualizations menu as a submenu: it acts on the window, not the display (#1044).
     func testOffUntilChosenFromTheDisplaysMenu() throws {
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: [:]), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: [:]), player: .probe)
         XCTAssertEqual(runtime.state.script.visualMode, .off)
         let target = AIMPSkinPlaylistMenuTarget()
         target.runtime = runtime
@@ -27,7 +27,7 @@ final class AIMPVisualModeTests: XCTestCase {
     /// `prvVisual.DisplayValue` reads whether a mode runs: A4's placeholder icon (`not Value`) shows
     /// while off and hides once one is chosen (`AIMP_TASKS.md` row 71).
     func testDisplayValueReadsWhetherAModeRuns() throws {
-        let skin = try AIMPSkinScriptTests.skin(scripts: [:])
+        let skin = try AIMPScriptFixtures.skin(scripts: [:])
         var state = AIMPSkinState()
         func read() -> Double { AIMPSkinDataflow(skin: skin, host: .init(), state: state).value("prvVisual", "DisplayValue") }
         XCTAssertEqual(read(), 0)
@@ -49,7 +49,7 @@ final class AIMPVisualModeTests: XCTestCase {
     /// While effects run, the effects' own items (the surface's Effect menu) follow the modes, ahead
     /// of the Visualizations submenu, and act on the display.
     func testEffectsBringTheirOwnItems() throws {
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinScriptTests.skin(scripts: [:]), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: [:]), player: .probe)
         runtime.setVisual(.effects)
         let effects = NSMenu()
         effects.addItem(NSMenuItem(title: "Effect", action: nil, keyEquivalent: ""))
@@ -62,7 +62,7 @@ final class AIMPVisualModeTests: XCTestCase {
 
     /// A visualization display's rect goes out with the frame, for the effects surface over it.
     func testTheFrameCarriesTheDisplaysRect() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,40"/></properties>
           <controls><control class="VisualDisplay" name="Vis"><properties>

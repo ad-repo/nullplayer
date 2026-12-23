@@ -5,6 +5,7 @@ import XCTest
 /// AIMP 5.40 opens it as wide as the deck's picture, the site's `SizeMinimal` and its edge strip
 /// together (1261x700), gives the site's room back when the playlist hides (907x700), and draws the
 /// deck whole in either.
+@MainActor
 final class AIMPSkinDockSiteWidthTests: XCTestCase {
     /// Himera's main form at a smaller scale: `Content` (laClient) wraps a `Caption` holding a
     /// 200x100 picture, `Site` (laClient, level 1) holds the playlist form `PL` with a minimum of
@@ -37,16 +38,11 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         return state
     }
 
-    private func rects(_ skin: AIMPSkin, _ size: CGSize, _ state: AIMPSkinState = .init()) throws -> [String: CGRect] {
-        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
-        return try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: size, form: nil)).offers.namedRects
-    }
-
     /// It opens as wide as the deck, the site's minimum and the edge, and lays them out at that.
     func testItOpensWithRoomForTheDeckTheSiteAndTheEdge() throws {
         let skin = try skin()
         XCTAssertEqual(skin.naturalSize(form: nil), CGSize(width: 286, height: 100))
-        let rects = try rects(skin, CGSize(width: 286, height: 100))
+        let rects = try layoutRects(skin, CGSize(width: 286, height: 100))
         XCTAssertEqual(rects["Content"], CGRect(x: 0, y: 0, width: 200, height: 100), "the deck whole")
         XCTAssertEqual(rects["Site"], CGRect(x: 200, y: 0, width: 80, height: 100))
         XCTAssertEqual(rects["Edge"], CGRect(x: 280, y: 0, width: 6, height: 100))
@@ -57,7 +53,7 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
     func testTheDecksPictureSizesItWhateverItsMaximum() throws {
         let skin = try skin(caption: #"<property name="SizeMaximal" value="120,100"/>"#)
         XCTAssertEqual(skin.naturalSize(form: nil), CGSize(width: 286, height: 100))
-        XCTAssertEqual(try rects(skin, CGSize(width: 286, height: 100))["Content"]?.width, 200)
+        XCTAssertEqual(try layoutRects(skin, CGSize(width: 286, height: 100))["Content"]?.width, 200)
     }
 
     /// Hiding or undocking the playlist gives the site's room back; showing it takes it again.
@@ -68,7 +64,7 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.fittedSize(skin, natural: natural, state: state(docked: false)), CGSize(width: 206, height: 100))
         XCTAssertEqual(AIMPSkinRenderer.fittedSize(skin, natural: natural, state: state(playlist: true)), natural)
         XCTAssertEqual(AIMPSkinRenderer.fittedSize(skin, natural: natural, state: .init()), natural)
-        let hidden = try rects(skin, CGSize(width: 206, height: 100), state(playlist: false))
+        let hidden = try layoutRects(skin, CGSize(width: 206, height: 100), state(playlist: false))
         XCTAssertEqual(hidden["Content"]?.width, 200, "the deck not cut by the edge")
         XCTAssertNil(hidden["Site"])
     }
@@ -76,7 +72,7 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
     /// Too narrow for every client at its picture's size, they share the room as before: each its
     /// least, the rest split evenly.
     func testTooNarrowForThePicturesTheClientsShareEvenly() throws {
-        let rects = try rects(try skin(), CGSize(width: 250, height: 100))
+        let rects = try layoutRects(try skin(), CGSize(width: 250, height: 100))
         XCTAssertEqual(rects["Content"]?.width, 82)
         XCTAssertEqual(rects["Site"]?.width, 162)
     }
@@ -84,7 +80,7 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
     /// In a form the user sizes, the clients split the room evenly from their least, even where
     /// their pictures would fit: AIMP has not been seen to do otherwise there.
     func testAFormTheUserSizesSplitsItsClientsEvenly() throws {
-        let rects = try rects(try skin(sizable: true), CGSize(width: 286, height: 100))
+        let rects = try layoutRects(try skin(sizable: true), CGSize(width: 286, height: 100))
         XCTAssertEqual(rects["Content"]?.width, 100)
         XCTAssertEqual(rects["Site"]?.width, 180)
     }
@@ -160,7 +156,7 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         let skin = try AIMPCorpusSkin.load("Himera v1.1.acs4")
         let natural = try XCTUnwrap(skin.naturalSize(form: nil))
         XCTAssertEqual(natural, CGSize(width: 1261, height: 700))
-        XCTAssertEqual(try rects(skin, natural)["liMainContent"]?.width, 885)
+        XCTAssertEqual(try layoutRects(skin, natural)["liMainContent"]?.width, 885)
         var hidden = AIMPSkinState()
         hidden.script["Fonoteka"].visible = false
         XCTAssertEqual(AIMPSkinRenderer.fittedSize(skin, natural: CGSize(width: 1261, height: 700), state: hidden), CGSize(width: 907, height: 700))

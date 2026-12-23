@@ -14,11 +14,11 @@ final class AIMPToneControlTests: XCTestCase {
         let element = { (i: Int) in
             "<assignstmt><dsgn><node text=\"Tones\"/><node text=\"[\"/><expr><number text=\"\(i)\"/></expr></dsgn><expr><number text=\"\(i * 5)\"/></expr></assignstmt>"
         }
-        let engine = try AIMPSkinScriptTests.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/>
           <var><ident text="Tones"/><array><dim><expr><number text="1"/></expr><expr><number text="5"/></expr></dim></array><type text="Integer"/></var>
           <compoundstmt>\((1...5).map(element).joined())
-            \(AIMPSkinScriptTests.assign("Given", "<dsgn><node text=\"Length\"/><expr><dsgn><node text=\"Tones\"/></dsgn></expr></dsgn>"))
+            \(AIMPScriptFixtures.assign("Given", "<dsgn><node text=\"Length\"/><expr><dsgn><node text=\"Tones\"/></dsgn></expr></dsgn>"))
           </compoundstmt></procedure></program>
         """)
         XCTAssertEqual(engine.state.script.variables["given"], "5")
@@ -28,7 +28,7 @@ final class AIMPToneControlTests: XCTestCase {
     /// counter as `'L_Low'`, reads it as `'position'` and writes `'bandvalue<n>'`; AIMP saved the
     /// curve those make.
     @MainActor func testObjectAndPropertyNamesIgnoreCase() throws {
-        let skin = try AIMPSkinScriptTests.skin(schema: """
+        let skin = try AIMPScriptFixtures.skin(schema: """
         <providers><provider class="LogicalOperatorCounter" name="L_low"><properties>
           <property name="Module" value="31"/><property name="PositionDefault" value="15"/></properties></provider></providers>
         """)
@@ -36,8 +36,8 @@ final class AIMPToneControlTests: XCTestCase {
         let get = "<dsgn><node text=\"FindObject\"/><expr><string text=\"'l_LOW'\"/></expr><node text=\"Get\"/><expr><string text=\"'position'\"/></expr></dsgn>"
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(AIMPSkinScriptTests.assign("Given", get))
-          \(AIMPSkinScriptTests.set("prvEqualizer", "Bandvalue1", "6"))
+          \(AIMPScriptFixtures.assign("Given", get))
+          \(AIMPScriptFixtures.set("prvEqualizer", "Bandvalue1", "6"))
         </compoundstmt></procedure></program>
         """)))
         XCTAssertEqual(engine.state.script.variables["given"], "15", "the counter, found and read in any case")
@@ -49,13 +49,13 @@ final class AIMPToneControlTests: XCTestCase {
     /// in, every slider sank towards its neighbours on each run.
     @MainActor func testAControlsBandKeepsItsValueOverAScriptsInBetweenBand() throws {
         let host = AIMPSkinHostState(player: .probe)
-        let aimp5 = try AIMPSkinScriptTests.skin().index.dialect.aimp5Equalizer
+        let aimp5 = try AIMPScriptFixtures.skin().index.dialect.aimp5Equalizer
         // Two AIMP bands NullPlayer holds in one band, and one held in another.
         let bands = (0...19).compactMap { aimp in host.player.eqBand(aimp: aimp, aimp5: aimp5).map { (aimp, $0) } }
         let shared = try XCTUnwrap(bands.first { a in bands.contains { $0.0 != a.0 && $0.1 == a.1 } })
         let partner = try XCTUnwrap(bands.first { $0.0 != shared.0 && $0.1 == shared.1 })
         let other = try XCTUnwrap(bands.first { $0.1 != shared.1 })
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main"><controls>
           <control class="SliderVertical" name="Slider"><properties><property name="Bindings">
             <link Source="prvEqualizer" SourcePin="Band\(shared.0)" TargetPin="Action"/></property></properties></control>
@@ -65,7 +65,7 @@ final class AIMPToneControlTests: XCTestCase {
         let engine = AIMPSkinScript.Engine(skin: skin, host: host, state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(AIMPSkinScriptTests.set("prvEqualizer", "BandValue\(partner.0)", "4"))\(AIMPSkinScriptTests.set("prvEqualizer", "BandValue\(other.0)", "4"))
+          \(AIMPScriptFixtures.set("prvEqualizer", "BandValue\(partner.0)", "4"))\(AIMPScriptFixtures.set("prvEqualizer", "BandValue\(other.0)", "4"))
         </compoundstmt></procedure></program>
         """)))
         let written = engine.actions.compactMap { if case .set(.equalizerBand(let band), _) = $0 { band } else { nil } }
@@ -113,8 +113,12 @@ final class AIMPToneControlTests: XCTestCase {
             ("Himera 1.1.acs4", "L_mid", 4...6, [:], nil), ("Himera 1.1.acs4", "L_high", 8...9, [:], nil),
             ("AIMPshield.acs4", "LEQ", 0...1, [:], nil),
         ]
+        var checked = 0
         for sample in samples {
-            let skin = try AIMPCorpusSkin.load(sample.skin)
+            // A sample whose skin is not installed is skipped alone; the others still run.
+            let skin: AIMPSkin
+            do { skin = try AIMPCorpusSkin.load(sample.skin) } catch is XCTSkip { continue }
+            checked += 1
             let label = "\(sample.skin) \(sample.counter)"
             let module = try XCTUnwrap(skin.index.counterModule(sample.counter), label)
             let rest = skin.index.providers[sample.counter]?.positionDefault ?? 0
@@ -126,6 +130,7 @@ final class AIMPToneControlTests: XCTestCase {
             XCTAssertTrue(up.values.allSatisfy { $0 > -0.01 }, "\(label) lowers no band: \(up)")
             for (band, value) in up { XCTAssertEqual(down[band] ?? .nan, -value, accuracy: 0.05, "\(label) down mirrors band \(band)") }
         }
+        if checked == 0 { throw XCTSkip("no sample skin is installed") }
     }
 
     /// -Flo-4K's first slider at +6 dB stays there while its script fills the bands between sliders,
@@ -194,8 +199,10 @@ final class AIMPToneControlTests: XCTestCase {
         func show(_ w: [Int: Double]) -> String {
             w.sorted { $0.key < $1.key }.map { "\($0.key):\(String(format: "%+.1f", $0.value * 24 - 12))" }.joined(separator: " ")
         }
+        var loaded = 0
         for name in skins {
             guard let skin = try? AIMPCorpusSkin.load(name) else { print("EQSWEEP \(name) NOT LOADED"); continue }
+            loaded += 1
             let counters = skin.index.providers.filter { $0.value.kind.isCounter }.keys.sorted()
             let toggles = counters.filter { skin.index.counterModule($0) == 2 }
             for flipped in [false, true] {
@@ -230,5 +237,7 @@ final class AIMPToneControlTests: XCTestCase {
                 }
             }
         }
+        // The sweep's output is read by hand; with the gate on, at least one of its skins must be there to read.
+        XCTAssertGreaterThan(loaded, 0, "no sweep skin is installed")
     }
 }

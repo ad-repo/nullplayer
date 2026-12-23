@@ -24,7 +24,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(text(0, "prvSleepTime", "Time"), "0:00", "no sleep timer, still a time")
         var host = AIMPSkinHostState()
         host.player.eqPreset = "Rock"
-        let flow = AIMPSkinDataflow(skin: try AIMPSkinScriptTests.skin(), host: host, state: .init())
+        let flow = AIMPSkinDataflow(skin: try AIMPScriptFixtures.skin(), host: host, state: .init())
         XCTAssertEqual(flow.hostText(of: 0, read: AIMPSkinSource("prvEqualizer", "Preset", names: .init())), "Rock",
                        "the EQ preset's name, not its number")
         var names = AIMPSkinIndex.Names()
@@ -125,7 +125,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
     /// A trigger on the EQ preset's name moves with the name: its number is 0 whatever the preset,
     /// so the name itself is what it watches. The same name stays unseen.
     @MainActor func testAnEqualizerPresetTriggerMovesWithTheName() throws {
-        let skin = try AIMPSkinScriptTests.skin()
+        let skin = try AIMPScriptFixtures.skin()
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvEqualizer" SourcePin="Preset" TargetPin="Handler"/>"#), names: skin.index.names)
         func inputs(_ preset: String) -> [AIMPSkinDataflow.Trigger] {
             var host = AIMPSkinHostState()
@@ -158,9 +158,10 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(try inputs("Title", at: 60), try inputs("Title", at: 120))
     }
 
-    /// Concatenators that each read the next one four times over, eight deep, are read once per
-    /// level, not 4^7 times, and their text stops at `AIMPSkinTemplate.textLimit`.
-    func testAConcatenatorLadderIsReadOncePerLevelAndItsTextIsCapped() throws {
+    /// Concatenators that each read the next one four times over, eight deep, finish, and their text
+    /// stops at `AIMPSkinTemplate.textLimit`. The reads are not counted: a regression to 4^7 reads
+    /// would still finish, so this checks the result, not the work.
+    func testAConcatenatorLadderFinishesAndItsTextIsCapped() throws {
         let fan = 4, levels = 8
         let template = (1...fan).map { "%TextValue\($0)" }.joined()
         let providers = (0..<levels).map { level -> String in

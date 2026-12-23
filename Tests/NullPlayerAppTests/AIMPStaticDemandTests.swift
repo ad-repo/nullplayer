@@ -59,7 +59,7 @@ final class AIMPStaticDemandTests: XCTestCase {
     /// A key on a player pin counts as answered only where its control presses it: a read-only display
     /// of the same pin (`DisplayValue`) reads 0 here, so it stays unanswered.
     @MainActor func testAPlayerKeyIsCreditedOnlyWhereTheControlPressesIt() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <controls>
@@ -105,10 +105,10 @@ final class AIMPStaticDemandTests: XCTestCase {
     /// A script's `FindObject('prvEqualizer')` is the script bridge's equalizer object, answered; a
     /// provider NullPlayer lacks (`prvScrobbler`), found the same way, is not.
     @MainActor func testAScriptsEqualizerObjectIsCredited() throws {
-        let skin = try AIMPSkinScriptTests.skin(scripts: ["Tone": """
+        let skin = try AIMPScriptFixtures.skin(scripts: ["Tone": """
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(AIMPSkinScriptTests.set("prvEqualizer", "BandValue1", "6"))
-          \(AIMPSkinScriptTests.set("prvScrobbler", "Position", "6"))
+          \(AIMPScriptFixtures.set("prvEqualizer", "BandValue1", "6"))
+          \(AIMPScriptFixtures.set("prvScrobbler", "Position", "6"))
         </compoundstmt></procedure></program>
         """])
         var rows: [Row] = []

@@ -9,10 +9,7 @@ final class AIMPSkinAIMP3ControlsTests: XCTestCase {
     private static func placed(_ name: String, in skin: AIMPSkin, host: AIMPSkinHostState = .init()) throws -> AIMPSkinLayout.Control {
         let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
         let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 40, height: 80)))
-        func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-            item.controls.first { $0.control.name == name } ?? item.items.lazy.compactMap(find).first
-        }
-        return try XCTUnwrap(find(tree.root), "no \(name)")
+        return try XCTUnwrap(layoutControl(named: name, in: tree.root), "no \(name)")
     }
 
     private static func scrollSkin(sectioned: Bool = false) throws -> AIMPSkin {

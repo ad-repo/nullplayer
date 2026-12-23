@@ -85,7 +85,7 @@ final class AIMPSkinDockingTests: XCTestCase {
         // 60x40: an 8-px ramp of alpha 0…190 all round a solid body, a 4-px one on the right.
         let insets = (top: 8, left: 8, bottom: 8, right: 4)
         let image = try XCTUnwrap(Self.image(width: 60, height: 40) { x, y in
-            let depth = min(x - 0 < insets.left ? Double(x) / Double(insets.left) : 1,
+            let depth = min(x < insets.left ? Double(x) / Double(insets.left) : 1,
                             59 - x < insets.right ? Double(59 - x) / Double(insets.right) : 1,
                             y < insets.top ? Double(y) / Double(insets.top) : 1,
                             39 - y < insets.bottom ? Double(39 - y) / Double(insets.bottom) : 1)

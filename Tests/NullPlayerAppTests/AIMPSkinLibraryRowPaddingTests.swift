@@ -17,6 +17,7 @@ final class AIMPSkinLibraryRowPaddingTests: XCTestCase {
         XCTAssertEqual(padding("4", "4"), 4)
         XCTAssertEqual(padding("2", "2"), 0)
         XCTAssertEqual(padding(nil, nil), 0, "no mode chosen: the browser's own rows")
+        // NullPlayer's policy, not AIMP's: an oversized padding is held to 64 a side.
         XCTAssertEqual(padding("1e9", "1e9"), 124, "held to 64 a side")
         XCTAssertEqual(padding("x", "2"), 0)
     }

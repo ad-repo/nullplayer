@@ -224,19 +224,13 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
     /// to do nothing until playback started).
     func testAnEQPresetRefreshesTheSkinWhileStopped() throws {
         _ = NSApplication.shared
-        let engine = WindowManager.shared.audioEngine
-        let (preamp, bands, enabled) = (engine.getPreamp(), (0..<10).map { engine.getEQBand($0) }, engine.isEQEnabled())
-        defer {
-            engine.setPreamp(preamp)
-            for (i, gain) in bands.enumerated() { engine.setEQBand(i, gain: gain) }
-            engine.setEQEnabled(enabled)
-        }
+        let engine = AudioEngine()
         engine.setEQEnabled(true)
         XCTAssertNotEqual(engine.state, .playing, "nothing playing: no tick redraws the skin")
         var refreshed = 0
         let host = AIMPSkinAudioEngineHost(engine: engine) { refreshed += 1 }
         defer { host.stop() }
-        let menu = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.equalizer, playlist: AIMPSkinPlaylistMenuTarget(), clickedRow: nil, perform: { _ in }))
+        let menu = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.equalizer, playlist: AIMPSkinPlaylistMenuTarget(), clickedRow: nil, engine: engine, perform: { _ in }))
         let index = try XCTUnwrap(menu.items.firstIndex { $0.title == EQPreset.allPresets.last?.name })
         let before = refreshed
         menu.performActionForItem(at: index)
@@ -250,6 +244,7 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
     /// follow (`.srsSettingsDidChange`), as the EQ does.
     func testAnSRSMenuLevelRefreshesTheSkinWhileStopped() {
         _ = NSApplication.shared
+        // On the app's engine: `MenuActions` writes to it and takes no engine. Restored below.
         let engine = WindowManager.shared.audioEngine
         let wow = engine.wmpWOWController
         let (enabled, level, bass) = (wow.enabled, wow.level, wow.bassLevel)
@@ -275,6 +270,7 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
     /// the window keeps its own copy of the gains, which the preset's engine writes did not reach.
     func testAnAIMPEQMenuPresetShowsInTheEQWindow() throws {
         _ = NSApplication.shared
+        // On the app's engine: the EQ window reads its gains from `WindowManager`'s engine. Restored below.
         let engine = WindowManager.shared.audioEngine
         let (preamp, bands, enabled) = (engine.getPreamp(), (0..<10).map { engine.getEQBand($0) }, engine.isEQEnabled())
         defer {

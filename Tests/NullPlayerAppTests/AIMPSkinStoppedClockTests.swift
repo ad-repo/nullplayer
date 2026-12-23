@@ -58,7 +58,7 @@ final class AIMPSkinStoppedClockTests: XCTestCase {
             </providers>
             """
             let control = #"<control class="TextDisplay" name="Title"><properties><property name="Bindings"><link Source="Outer" SourcePin="Result" TargetPin="DisplayValue"/></property></properties></control>"#
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,20"/></properties>
               <controls>\(control)</controls>
@@ -73,7 +73,7 @@ final class AIMPSkinStoppedClockTests: XCTestCase {
     }
 
     @MainActor private static func deck(_ control: String) throws -> AIMPSkin {
-        try AIMPSkinScriptTests.skin(form: """
+        try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,20"/></properties>
           <controls>\(control)</controls>

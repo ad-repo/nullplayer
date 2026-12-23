@@ -9,7 +9,7 @@ extension AIMPSkinScriptTests {
     /// a frame at 30 fps: a frame waits on its scripts, which run on the AIMP queue. Timed in an
     /// optimized build only (`swift test -Xswiftc -O`); a debug build runs it about ten times slower.
     func testRunawayHostCallsStopWithinAFrame() throws {
-        let engine = try Self.engine()
+        let engine = try AIMPScriptFixtures.engine()
         let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <whilestmt><expr><number text="1"/></expr><compoundstmt>
@@ -30,7 +30,7 @@ extension AIMPSkinScriptTests {
 
     /// `BindingsGetDataAsText3(source, pin, expression, format)` formats the playing file's tags.
     func testBindingsGetDataAsText3FormatsFileInfo() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Where"/></dsgn><expr><dsgn><node text="BindingsGetDataAsText3"/>
             <expr><string text="'prvPlayingFileInfo'"/></expr><expr><string text="'FileInfo'"/></expr>
@@ -49,7 +49,7 @@ extension AIMPSkinScriptTests {
           <properties><property name="Expression" value="Auto jump"/></properties></provider></providers>
         """
         func read(_ source: String, _ pin: String, player: AIMPSkinPlayerSnapshot = .probe) throws -> String? {
-            let engine = AIMPSkinScript.Engine(skin: try Self.skin(schema: schema), host: AIMPSkinHostState(player: player),
+            let engine = AIMPSkinScript.Engine(skin: try AIMPScriptFixtures.skin(schema: schema), host: AIMPSkinHostState(player: player),
                                                state: AIMPSkinState())
             try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
             <program><procedure><name text="Execute"/><compoundstmt>
@@ -70,7 +70,7 @@ extension AIMPSkinScriptTests {
     /// Calls for player features NullPlayer lacks finish with a neutral answer: the colour dialog
     /// reads as cancelled, switching skins and seeding `Random` do nothing.
     func testHostCallsNullPlayerLacksAreNeutral() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <callstmt><dsgn><node text="Randomize"/></dsgn></callstmt>
           <callstmt><dsgn><node text="ApplySkin"/><expr><string text="'Other'"/></expr></dsgn></callstmt>
@@ -85,17 +85,17 @@ extension AIMPSkinScriptTests {
     /// A link handle is the link, not the pin it was added under: `L` moved to pin `B` and a second
     /// `LinkAdd('A')` are two links, and setting `L` afterwards does not reach the second one.
     func testALinkHandleKeepsItsLinkWhenItsPinIsReused() throws {
-        func get(_ object: String, _ attribute: String) -> String { Self.call(object, "Get", attribute) }
-        let engine = try Self.run("""
+        func get(_ object: String, _ attribute: String) -> String { AIMPScriptFixtures.call(object, "Get", attribute) }
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(Self.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
-          \(Self.assign("L", Self.call("B", "LinkAdd", "A")))
-          <callstmt>\(Self.call("L", "Set", "TargetPin", "B"))</callstmt>
-          \(Self.assign("M", Self.call("B", "LinkAdd", "A")))
-          <callstmt>\(Self.call("M", "Set", "Source", "Second"))</callstmt>
-          <callstmt>\(Self.call("L", "Set", "Source", "First"))</callstmt>
-          \(Self.assign("N", Self.call("B", "LinkFind", "B")))
-          \(Self.assign("Where", get("L", "TargetPin") + "<op text=\"+\"/>" + get("L", "Source") + "<op text=\"+\"/>"
+          \(AIMPScriptFixtures.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
+          \(AIMPScriptFixtures.assign("L", AIMPScriptFixtures.call("B", "LinkAdd", "A")))
+          <callstmt>\(AIMPScriptFixtures.call("L", "Set", "TargetPin", "B"))</callstmt>
+          \(AIMPScriptFixtures.assign("M", AIMPScriptFixtures.call("B", "LinkAdd", "A")))
+          <callstmt>\(AIMPScriptFixtures.call("M", "Set", "Source", "Second"))</callstmt>
+          <callstmt>\(AIMPScriptFixtures.call("L", "Set", "Source", "First"))</callstmt>
+          \(AIMPScriptFixtures.assign("N", AIMPScriptFixtures.call("B", "LinkFind", "B")))
+          \(AIMPScriptFixtures.assign("Where", get("L", "TargetPin") + "<op text=\"+\"/>" + get("L", "Source") + "<op text=\"+\"/>"
               + get("M", "TargetPin") + "<op text=\"+\"/>" + get("M", "Source") + "<op text=\"+\"/>" + get("N", "Source")))
         </compoundstmt></procedure></program>
         """)
@@ -105,13 +105,13 @@ extension AIMPSkinScriptTests {
     /// `nil` compares with a link handle by identity: `LinkFind` of a pin with a link is not `nil`,
     /// of one without is.
     func testLinkFindComparesWithNilByIdentity() throws {
-        let isNil = { (pin: String) in Self.call("B", "LinkFind", pin) + "<op text=\"=\"/><dsgn><node text=\"nil\"/></dsgn>" }
-        let engine = try Self.run("""
+        let isNil = { (pin: String) in AIMPScriptFixtures.call("B", "LinkFind", pin) + "<op text=\"=\"/><dsgn><node text=\"nil\"/></dsgn>" }
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(Self.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
-          \(Self.assign("L", Self.call("B", "LinkAdd", "A")))
-          \(Self.assign("Given", isNil("A")))
-          \(Self.assign("Seen", isNil("Missing")))
+          \(AIMPScriptFixtures.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
+          \(AIMPScriptFixtures.assign("L", AIMPScriptFixtures.call("B", "LinkAdd", "A")))
+          \(AIMPScriptFixtures.assign("Given", isNil("A")))
+          \(AIMPScriptFixtures.assign("Seen", isNil("Missing")))
         </compoundstmt></procedure></program>
         """)
         XCTAssertEqual(engine.state.script.variables["given"], "0", "a link that exists is not nil")
@@ -129,7 +129,7 @@ extension AIMPSkinScriptTests {
     /// The effect resets set speed and tempo to 1 and pitch to 0: tempo moves NullPlayer's speed,
     /// pitch its pitch shift, and each value is the knob's middle (normal speed, no shift).
     func testTempoMovesTheSpeedAndPitchThePitchShift() throws {
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <callstmt><dsgn><node text="FindObject"/><expr><string text="'prvTempo'"/></expr><node text="Set"/>
             <expr><string text="'Position'"/></expr><expr><number text="1"/></expr></dsgn></callstmt>
@@ -152,7 +152,7 @@ extension AIMPSkinScriptTests {
               <expr><string text="'BandValue\(aimp)'"/></expr><expr><number text="\(dB)"/></expr></dsgn></callstmt>
             """
         }
-        let engine = try Self.run("""
+        let engine = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
           \(write(one, 2)) \(write(one, 4)) \(write(shared, 8))
         </compoundstmt></procedure></program>
@@ -249,7 +249,7 @@ extension AIMPSkinScriptTests {
     /// the text limit, spends the budget long before its steps do, so one tick cannot move
     /// gigabytes a step at a time.
     func testCopyingLongTextSpendsTheBudget() throws {
-        let skin = try Self.skin(scripts: ["Churn": """
+        let skin = try AIMPScriptFixtures.skin(scripts: ["Churn": """
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Where"/></dsgn><expr><string text="'ab'"/></expr></assignstmt>
           <whilestmt><expr><number text="1"/></expr><compoundstmt>
@@ -273,19 +273,19 @@ extension AIMPSkinScriptTests {
         let range = #"<expr><number text="0"/></expr><range/><expr><number text="255"/></expr>"#
         let ranges = AIMPSkinScript.Budget.byteLimit / 256 + 1
         let budget = AIMPSkinScript.Budget()
-        let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: AIMPSkinHostState(player: .probe), state: AIMPSkinState(), budget: budget)
+        let engine = AIMPSkinScript.Engine(skin: try AIMPScriptFixtures.skin(), host: AIMPSkinHostState(player: .probe), state: AIMPSkinState(), budget: budget)
         let program = try AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(Self.assign("S", "<set>" + String(repeating: range, count: ranges) + "</set>"))
+          \(AIMPScriptFixtures.assign("S", "<set>" + String(repeating: range, count: ranges) + "</set>"))
         </compoundstmt></procedure></program>
         """))
         XCTAssertThrowsError(try engine.run(program)) { XCTAssertTrue($0 is AIMPSkinScript.Budget.Spent) }
         XCTAssertLessThan(budget.steps, 10, "spent by the set's members, not steps")
         // A small set still holds every member.
-        let small = try Self.run("""
+        let small = try AIMPScriptFixtures.run("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(Self.assign("S", "<set><expr><number text=\"1\"/></expr><range/><expr><number text=\"3\"/></expr></set>"))
-          \(Self.assign("Seen", "<number text=\"2\"/><op text=\"in\"/><dsgn><node text=\"S\"/></dsgn>"))
+          \(AIMPScriptFixtures.assign("S", "<set><expr><number text=\"1\"/></expr><range/><expr><number text=\"3\"/></expr></set>"))
+          \(AIMPScriptFixtures.assign("Seen", "<number text=\"2\"/><op text=\"in\"/><dsgn><node text=\"S\"/></dsgn>"))
         </compoundstmt></procedure></program>
         """)
         XCTAssertEqual(small.state.script.variables["seen"], "1")
@@ -295,7 +295,7 @@ extension AIMPSkinScriptTests {
     /// step budget is not spent: what it set before the limit does not stay. It is not run again
     /// on a later tick, as a spent budget's is: the limit would stop it the same way.
     func testAHandlerStoppedByTheTextLimitIsUndone() throws {
-        let skin = try Self.skin(scripts: ["Grow": """
+        let skin = try AIMPScriptFixtures.skin(scripts: ["Grow": """
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Given"/></dsgn><expr><number text="1"/></expr></assignstmt>
           <assignstmt><dsgn><node text="Where"/></dsgn><expr><string text="'ab'"/></expr></assignstmt>
@@ -319,7 +319,7 @@ extension AIMPSkinScriptTests {
         func site(_ form: String) -> String {
             "<item class=\"LayoutDockSite\" name=\"\(form)Site\"><properties><property name=\"ControlName\" value=\"\(form)\"/></properties></item>"
         }
-        let skin = try Self.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item name="AioHost"/><item name="Table"><items><item name="Inner"/></items></item>
           \(site("LibraryForm"))\(site("PlaylistForm"))</items>
           <controls><control name="Knob" class="Button"/><control name="Holder" class="Button"/></controls></layout>
@@ -368,7 +368,7 @@ extension AIMPSkinScriptTests {
         let budget = AIMPSkinScript.Budget()
         XCTAssertThrowsError(try budget.charge(AIMPSkinScript.Budget.byteLimit))
         XCTAssertThrowsError(try budget.step(), "the text budget is spent")
-        let skin = try Self.skin(scripts: ["Count": """
+        let skin = try AIMPScriptFixtures.skin(scripts: ["Count": """
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Given"/></dsgn><expr><number text="1"/></expr></assignstmt>
         </compoundstmt></procedure></program>
@@ -381,7 +381,7 @@ extension AIMPSkinScriptTests {
     /// `FindResource(id).Set('ID', …)` keeps as many aliases as `ConfigSet` keeps keys: a loop of
     /// fresh names stops growing the state; an alias already kept can still be repointed.
     func testResourceAliasesAreHeldToTheStoreLimit() throws {
-        let engine = try Self.engine()
+        let engine = try AIMPScriptFixtures.engine()
         func repoint(_ id: String, to target: String) throws {
             try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
             <program><procedure><name text="Execute"/><compoundstmt>
@@ -443,7 +443,7 @@ extension AIMPSkinScriptTests {
     /// A property path no skin writes, thousands of names long, is not kept (laying it over the
     /// control nested a property per name); a skin's own dotted path is.
     func testAPropertyPathTooLongIsNotKept() throws {
-        let skin = try Self.skin(form: #"<layout><controls><control name="Knob" class="Button"/></controls></layout>"#)
+        let skin = try AIMPScriptFixtures.skin(form: #"<layout><controls><control name="Knob" class="Button"/></controls></layout>"#)
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
         func set(_ path: String) throws {
             try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
@@ -467,7 +467,7 @@ extension AIMPSkinScriptTests {
     func testBindingsGetDataAsText3ShapesANumericField() throws {
         var player = AIMPSkinPlayerSnapshot.probe
         player.playlistIndex = 0
-        let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: AIMPSkinHostState(player: player), state: AIMPSkinState())
+        let engine = AIMPSkinScript.Engine(skin: try AIMPScriptFixtures.skin(), host: AIMPSkinHostState(player: player), state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <assignstmt><dsgn><node text="Where"/></dsgn><expr><dsgn><node text="BindingsGetDataAsText3"/>
@@ -482,18 +482,18 @@ extension AIMPSkinScriptTests {
     /// AIMP's action of the name; one on a page group's `ActivePage` wraps as a click does.
     func testExecuteActionPrefersTheSkinsNamesAndWrapsPages() throws {
         let page = { (name: String) in #"<item class="LayoutContainer" name="\#(name)"/>"# }
-        let skin = try Self.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main"><items>
           <item class="LayoutTabbedGroup" name="Info"><items>\(page("First"))\(page("Second"))\(page("Third"))</items></item>
         </items></item></items></layout>
         """, schema: #"<providers><provider name="acMode" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider></providers>"#)
         let execute = { (source: String, pin: String, expression: String) in
-            Self.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>")
-                + Self.assign("L", Self.call("B", "LinkAdd", "Action"))
-                + "<callstmt>\(Self.call("L", "Set", "Source", source))</callstmt>"
-                + "<callstmt>\(Self.call("L", "Set", "SourcePin", pin))</callstmt>"
-                + "<callstmt>\(Self.call("L", "Set", "Expression", expression))</callstmt>"
-                + "<callstmt>\(Self.call("B", "ExecuteAction", "Action"))</callstmt>"
+            AIMPScriptFixtures.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>")
+                + AIMPScriptFixtures.assign("L", AIMPScriptFixtures.call("B", "LinkAdd", "Action"))
+                + "<callstmt>\(AIMPScriptFixtures.call("L", "Set", "Source", source))</callstmt>"
+                + "<callstmt>\(AIMPScriptFixtures.call("L", "Set", "SourcePin", pin))</callstmt>"
+                + "<callstmt>\(AIMPScriptFixtures.call("L", "Set", "Expression", expression))</callstmt>"
+                + "<callstmt>\(AIMPScriptFixtures.call("B", "ExecuteAction", "Action"))</callstmt>"
         }
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
@@ -509,7 +509,7 @@ extension AIMPSkinScriptTests {
     /// A key named after the action it runs (`acPlayerPlay`): a script's `ExecuteAction` on that name
     /// runs AIMP's action, as a click on the key does. A control's own name is not one the skin declares.
     func testExecuteActionOnAControlsNameRunsTheActionAsAClickDoes() throws {
-        let skin = try Self.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><controls><control name="acPlayerPlay" class="Button"><properties><property name="Bindings">
           <link Source="acPlayerPlay" SourcePin="Visibility" TargetPin="Action"/></property></properties></control></controls></layout>
         """)
@@ -518,11 +518,11 @@ extension AIMPSkinScriptTests {
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(Self.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
-          \(Self.assign("L", Self.call("B", "LinkAdd", "Action")))
-          <callstmt>\(Self.call("L", "Set", "Source", "acPlayerPlay"))</callstmt>
-          <callstmt>\(Self.call("L", "Set", "SourcePin", "Visibility"))</callstmt>
-          <callstmt>\(Self.call("B", "ExecuteAction", "Action"))</callstmt>
+          \(AIMPScriptFixtures.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>"))
+          \(AIMPScriptFixtures.assign("L", AIMPScriptFixtures.call("B", "LinkAdd", "Action")))
+          <callstmt>\(AIMPScriptFixtures.call("L", "Set", "Source", "acPlayerPlay"))</callstmt>
+          <callstmt>\(AIMPScriptFixtures.call("L", "Set", "SourcePin", "Visibility"))</callstmt>
+          <callstmt>\(AIMPScriptFixtures.call("B", "ExecuteAction", "Action"))</callstmt>
         </compoundstmt></procedure></program>
         """)))
         XCTAssertEqual(engine.actions, [.action(.playerPlay)])
@@ -531,7 +531,7 @@ extension AIMPSkinScriptTests {
     /// A counter holds what a script sets through its `Module`: 4 of 3 positions is 1.
     func testCounterPositionsAreHeldThroughTheModule() throws {
         let module = #"<property name="Module" value="3"/>"#
-        let skin = try Self.skin(scripts: ["Keep": "<program><procedure><name text=\"Execute\"/><compoundstmt/></procedure></program>"],
+        let skin = try AIMPScriptFixtures.skin(scripts: ["Keep": "<program><procedure><name text=\"Execute\"/><compoundstmt/></procedure></program>"],
                                  schema: """
         <providers><provider name="Plain" class="LogicalOperatorCounter"><properties>\(module)</properties></provider>
           <provider name="Scripted" class="ScriptableOperatorCounter"><properties>\(module)
@@ -553,7 +553,7 @@ extension AIMPSkinScriptTests {
     /// window shown) and put back to 0 by its script, the window is hidden again.
     func testAWindowFollowsWhereTheCountersScriptLeavesIt() throws {
         let window = #"<layout><items><item name="Unit"><properties><property name="Size" value="20,20"/></properties></item></items></layout>"#
-        let skin = try Self.skin(entries: [("PlaylistForm.xml", window)], scripts: ["Back": """
+        let skin = try AIMPScriptFixtures.skin(entries: [("PlaylistForm.xml", window)], scripts: ["Back": """
         <program><procedure><name text="Execute"/>
           <parameters><varparams/><var><ident text="State"/><type text="Integer"/></var></parameters>
           <compoundstmt><assignstmt><dsgn><node text="State"/></dsgn><expr><number text="0"/></expr></assignstmt></compoundstmt>
@@ -576,7 +576,7 @@ extension AIMPSkinScriptTests {
     /// once for its input, not again on every pass of every tick, spending the budget the skin's
     /// other scripts run on. Only a spent budget puts its input back to run on a later tick.
     func testAScriptStoppedByACapItAlwaysHitsIsNotRetried() throws {
-        let skin = try Self.skin(scripts: ["Deep": """
+        let skin = try AIMPScriptFixtures.skin(scripts: ["Deep": """
         <program>
           <procedure><name text="F"/><compoundstmt><callstmt><dsgn><node text="F"/></dsgn></callstmt></compoundstmt></procedure>
           <procedure><name text="Execute"/><compoundstmt><callstmt><dsgn><node text="F"/></dsgn></callstmt></compoundstmt></procedure>
@@ -606,7 +606,7 @@ extension AIMPSkinScriptTests {
     /// A timer a script switches off keeps off while its `Accessibility` gate stays as it stood when
     /// the script wrote it, though the gate moved since the timers last fired.
     func testATimerSwitchedOffHoldsAgainstTheGateAsWritten() throws {
-        let skin = try Self.skin(schema: """
+        let skin = try AIMPScriptFixtures.skin(schema: """
         <providers><provider name="G" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider>
           <provider name="T" class="LogicalOperatorTimer"><properties><property name="Bindings">
             <link Source="G" SourcePin="Position" TargetPin="Accessibility"/></property></properties></provider></providers>
@@ -614,7 +614,7 @@ extension AIMPSkinScriptTests {
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
         engine.fireTimers()
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
-        <program><procedure><name text="Execute"/><compoundstmt>\(Self.set("G", "Position", "1"))\(Self.set("T", "Enabled", "0"))</compoundstmt></procedure></program>
+        <program><procedure><name text="Execute"/><compoundstmt>\(AIMPScriptFixtures.set("G", "Position", "1"))\(AIMPScriptFixtures.set("T", "Enabled", "0"))</compoundstmt></procedure></program>
         """)))
         engine.fireTimers()
         XCTAssertEqual(engine.state.script["T"].timerEnabled, false)
@@ -624,7 +624,7 @@ extension AIMPSkinScriptTests {
     func testThePreampKnobsResetIsThePreamp() throws {
         let bindings = AIMPSkinBindings(links: [AIMPSkinLink(source: "prvEqualizer", pin: "Preamp", target: "ContextMenu",
                                                              expression: "50", names: AIMPSkinIndex.Names())])
-        let input = AIMPSkinControl.Input(className: "Slider", handlers: .init(), bindings: bindings, index: try Self.skin().index)
+        let input = AIMPSkinControl.Input(className: "Slider", handlers: .init(), bindings: bindings, index: try AIMPScriptFixtures.skin().index)
         XCTAssertEqual(input.rightClick, .setValue(provider: .preamp, value: 0.5))
     }
 
@@ -639,14 +639,14 @@ extension AIMPSkinScriptTests {
         }
         var host = AIMPSkinHostState(player: .probe)
         host.places[AIMPFormRole.mainForm] = CGRect(x: 888, y: 500, width: 24, height: 22)
-        let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: host, state: AIMPSkinState())
+        let engine = AIMPSkinScript.Engine(skin: try AIMPScriptFixtures.skin(), host: host, state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
-          \(Self.assign("Given", get("AIMPMainForm", "Left"))) \(Self.assign("Seen", get("AIMPMainForm", "Width")))
-          \(Self.assign("Defaulted", "<dsgn><node text=\"BindingsGetDataAsInteger\"/><expr><string text=\"'AIMPMainForm'\"/></expr>"
+          \(AIMPScriptFixtures.assign("Given", get("AIMPMainForm", "Left"))) \(AIMPScriptFixtures.assign("Seen", get("AIMPMainForm", "Width")))
+          \(AIMPScriptFixtures.assign("Defaulted", "<dsgn><node text=\"BindingsGetDataAsInteger\"/><expr><string text=\"'AIMPMainForm'\"/></expr>"
               + "<expr><string text=\"'CurrentDPI'\"/></expr></dsgn>"))
-          \(Self.set("AIMPMainForm", "Width", "1800")) \(Self.set("AIMPMainForm", "Left", "0"))
-          \(Self.set("Nothing", "Width", "5"))
+          \(AIMPScriptFixtures.set("AIMPMainForm", "Width", "1800")) \(AIMPScriptFixtures.set("AIMPMainForm", "Left", "0"))
+          \(AIMPScriptFixtures.set("Nothing", "Width", "5"))
         </compoundstmt></procedure></program>
         """)))
         XCTAssertEqual(engine.state.script.variables["given"], "888")
@@ -662,13 +662,13 @@ extension AIMPSkinScriptTests {
         let read = "<dsgn><node text=\"FindObject\"/><expr><string text=\"'AIMPMainForm'\"/></expr><node text=\"Get\"/>"
             + "<expr><string text=\"'WindowState'\"/></expr></dsgn>"
         let program = try AIMPTestProject.node("""
-        <program><procedure><name text="Execute"/><compoundstmt>\(Self.assign("Given", read))</compoundstmt></procedure></program>
+        <program><procedure><name text="Execute"/><compoundstmt>\(AIMPScriptFixtures.assign("Given", read))</compoundstmt></procedure></program>
         """)
         var host = AIMPSkinHostState(player: .probe)
         host.places[AIMPFormRole.mainForm] = CGRect(x: 0, y: 0, width: 24, height: 22)
         for (maximized, expected) in [(false, "wsNormal"), (true, "wsMaximized")] {
             host.maximized = maximized ? [AIMPFormRole.mainForm] : []
-            let engine = AIMPSkinScript.Engine(skin: try Self.skin(), host: host, state: AIMPSkinState())
+            let engine = AIMPSkinScript.Engine(skin: try AIMPScriptFixtures.skin(), host: host, state: AIMPSkinState())
             try engine.run(AIMPSkinScript.compile(program))
             XCTAssertEqual(engine.state.script.variables["given"], expected)
         }
@@ -677,7 +677,7 @@ extension AIMPSkinScriptTests {
     /// A counter's `Module` and `PositionDefault` read as the skin wrote them: Soot's settings place a
     /// tint's label by the one and reset every option to the other.
     func testAScriptReadsACountersModuleAndDefault() throws {
-        let skin = try Self.skin(schema: #"""
+        let skin = try AIMPScriptFixtures.skin(schema: #"""
             <providers><provider class="LogicalOperatorCounter" name="Tint"><properties>
               <property name="Module" value="81"/><property name="PositionDefault" value="20"/></properties></provider></providers>
             """#)
@@ -685,14 +685,14 @@ extension AIMPSkinScriptTests {
         func get(_ property: String) -> String {
             "<dsgn><node text=\"FindObject\"/><expr><string text=\"'Tint'\"/></expr><node text=\"Get\"/><expr><string text=\"'\(property)'\"/></expr></dsgn>"
         }
-        let body = Self.assign("Seen", get("Module")) + Self.assign("Given", get("PositionDefault"))
+        let body = AIMPScriptFixtures.assign("Seen", get("Module")) + AIMPScriptFixtures.assign("Given", get("PositionDefault"))
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("<program><compoundstmt>\(body)</compoundstmt></program>")))
         XCTAssertEqual(engine.state.script.variables["seen"], "81")
         XCTAssertEqual(engine.state.script.variables["given"], "20")
 
         // The counter's own script reads them of `Self`.
         let own = "<dsgn><node text=\"Self\"/><node text=\"Get\"/><expr><string text=\"'Module'\"/></expr></dsgn>"
-        let scripted = try Self.skin(scripts: ["Label": "<program><procedure><name text=\"Execute\"/><compoundstmt>\(Self.assign("Seen", own))</compoundstmt></procedure></program>"],
+        let scripted = try AIMPScriptFixtures.skin(scripts: ["Label": "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPScriptFixtures.assign("Seen", own))</compoundstmt></procedure></program>"],
                                      schema: #"""
             <providers><provider class="ScriptableOperatorCounter" name="Tint"><properties><property name="Module" value="81"/>
               <property name="Script" value="Label"/></properties></provider></providers>

@@ -15,7 +15,7 @@ final class AIMPSkinFileInfoTextTests: XCTestCase {
           </property><property name="PlaceInfo" margins="0,0,0,0" Size="40,20"/></properties></control>
         </controls></item></items></layout>
         """
-        let skin = try AIMPSkinLoader.load(data: AIMPSkinFormWindowMaterializerTests.project([("AIMPMainForm.xml", main)]))
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
         guard case .control(let control)? = skin.index.byName["Count"] else { XCTFail("no control"); return "" }
         var host = AIMPSkinHostState()
         host.player.playlistIndex = 0
@@ -38,7 +38,7 @@ final class AIMPSkinFileInfoTextTests: XCTestCase {
     /// Analogue's track counter under its cover (`INF_TrackIndex`): the playing row's `%Index` over the
     /// playlist's `Count`. AIMP 5.40 shows "1 / 24" on the first of 24; it read "0 / 24".
     @MainActor func testAnaloguesTrackCounterReadsThePlayingRowOfTheList() throws {
-        let skin = try AIMPSkinScriptTests.skin(schema: """
+        let skin = try AIMPScriptFixtures.skin(schema: """
         <providers><provider name="INF_TrackIndex" class="StringOperatorConcatenator"><properties>
           <property name="Bindings"><link Source="Playlist" SourcePin="Count" TargetPin="Value2"/>
             <link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="Value1" TextFormat="%Index"/></property>

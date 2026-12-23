@@ -54,6 +54,10 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     /// A form's window was ordered out (`update`): the library browser it may hold goes back to a view
     /// still on screen.
     var onFormHidden: ((AIMPSkinMainView) -> Void)?
+    /// The visible frame of the screen a form is kept on: the deck's screen, else the main one. Tests set it.
+    var visibleScreen: (NSWindow) -> NSRect? = { ($0.screen ?? NSScreen.main)?.visibleFrame }
+    /// Whether a form's window is minimized to the Dock. Tests stub it; minimizing for real is not theirs to do.
+    var isMinimized: (NSWindow) -> Bool = { $0.isMiniaturized }
 
     /// The form windows made so far, shown or not, for `WindowManager`'s AIMP branches.
     var materializedAuxiliaryWindows: [NSWindow] { windows.values.map(\.window) }
@@ -143,9 +147,9 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             windows[name]?.wasWanted = wanted
             // Minimized by the user, it reads as not visible: a state change (a timer, an animator)
             // must not bring it back while nothing asked for it again.
-            if wanted, wasWanted, windows[name]?.window.isMiniaturized == true { continue }
+            if wanted, wasWanted, let window = windows[name]?.window, isMinimized(window) { continue }
             // One no longer wanted goes, minimized or not: out of the Dock too.
-            let shown = windows[name].map { $0.window.isVisible || ($0.window.isMiniaturized && wasWanted) } ?? false
+            let shown = windows[name].map { $0.window.isVisible || (isMinimized($0.window) && wasWanted) } ?? false
             guard wanted != shown else { continue }
             guard wanted else {
                 if docked == nil { docked = dockedToDeck(deck) }
@@ -281,7 +285,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
     func place(_ name: String, _ side: AIMPSkinFormSide, _ value: Double, deck: NSWindow) {
         guard let view = views[name] else { return }
         guard side == .left || side == .top else { return view.place(side, value) }
-        guard let screen = (deck.screen ?? NSScreen.main)?.visibleFrame else { return }
+        guard let screen = visibleScreen(deck) else { return }
         let placed = windows[name]?.hasBeenPlaced == true
         let deckCanvas = Self.canvasTopLeft(of: deck)
         let deckPlace = AIMPSkinMainView.skinPixels(of: deckCanvas, on: screen, scale: view.uiScale)
@@ -409,7 +413,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
             } else {
                 frame.origin = form.origin(size: frame.size, beside: deckFrame, scale: scale)
             }
-            if form.declaredPlacement?.keepsOnScreen != false, let screen = (deck.screen ?? NSScreen.main)?.visibleFrame {
+            if form.declaredPlacement?.keepsOnScreen != false, let screen = visibleScreen(deck) {
                 let others = windows.values.map(\.window).filter { $0 !== window && $0.isVisible }.map(manager.dockingFrame(of:))
                 frame = Self.clearOf(others, frame, on: screen, deck: deckFrame)
             }

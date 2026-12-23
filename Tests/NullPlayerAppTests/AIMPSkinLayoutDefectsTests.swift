@@ -47,7 +47,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     @MainActor func testAControlDrawsOnlyWithinItsItemUnlessItsItemSaysClipChildrenFalse() throws {
         func frame(clipChildren: String?) throws -> AIMPSkinFrame {
             let clip = clipChildren.map { #"<property name="ClipChildren" value="\#($0)"/>"# } ?? ""
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,40"/></properties>
               <items><item class="LayoutContainer" name="Narrow">
@@ -74,7 +74,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// adds about 32; the mask added to the window, then the picture multiplied into both, left
     /// about 82.
     @MainActor func testABlendedControlComposesWithWhatItHolds() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="20,20"/><property name="Color" value="4284769380"/></properties>
           <controls><control class="Panel" name="Mask"><properties><property name="BlendingMode" value="bmAddition"/>
@@ -125,7 +125,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// A key whose resting picture is empty still takes a click where no key is under it: FLAT
     /// DARK's "Got It!" and transport keys, drawn only while pressed, answer it in AIMP 5.40.
     @MainActor func testAKeyDrawnOnlyWhilePressedTakesAClickWithNothingUnderIt() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,40"/></properties>
           <controls><control class="Button" name="GotIt"><properties><property name="Bindings"><link Source="acPlayerPlay" TargetPin="Action"/></property>
@@ -186,7 +186,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
               <property name="PlaceInfo" margins="\(x),10,0,0" Size="30,20"/><property name="Skin" value="\(name).Skin"/></properties></control>
             """
         }
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,40"/></properties>
           <controls>\(key("AB", x: 10))\(key("Lamp", x: 60))</controls>
@@ -207,7 +207,11 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
             let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin))
             let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size))
             let target = try XCTUnwrap(frame.targets.first { $0.name == key }, "\(name) \(key)")
-            XCTAssertNotNil(target.mask, "\(name) \(key)")
+            // The mask is the picture's last frame, pixel for pixel.
+            guard case .control(let control)? = skin.index.byName[key] else { return XCTFail("\(name) \(key)") }
+            let picture = try XCTUnwrap(skin.image(control.picture), "\(name) \(key)")
+            let last = try XCTUnwrap(AIMPAlphaMask(try XCTUnwrap(picture.untintedFrame(picture.frameCount - 1))), "\(name) \(key)")
+            XCTAssertEqual(target.mask, last, "\(name) \(key)")
         }
     }
 
@@ -308,7 +312,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// → 700x118 → 700x630). Its width stays the user's, and the size kept for the next load is the
     /// user's, not the held one.
     @MainActor func testHidingTheOnlyClientHoldsTheWindowToWhatIsLeft() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,30"/></properties></item>
           <item class="LayoutItem" name=""><properties><property name="Alignment" value="laClient"/></properties><items>
@@ -389,7 +393,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
             state.script.autoHidden = first.autoHidden
             return try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: AIMPSkinHostState(), state: state))
         }
-        for width in [460.0, 793, 830] {
+        for width in [460.0, 751, 830] {
             let shown = try frame(width)
             XCTAssertFalse(shown.autoHidden.contains("liPlaybackControl"), "\(width)")
             XCTAssertNotNil(shown.namedRects["liPlaybackControl"], "\(width): laid out")
@@ -469,7 +473,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
 
     /// A caption over a client, sizable, for the hold tests: `Body` is its client, `Panel` a bar.
     @MainActor private static func heldSkin() throws -> AIMPSkin {
-        try AIMPSkinScriptTests.skin(form: """
+        try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,30"/></properties></item>
           <item class="LayoutItem" name=""><properties><property name="Alignment" value="laClient"/></properties><items>
@@ -635,12 +639,24 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// 428x516, where NullPlayer held it to 788; Bliss Dark SMod (caption switcher hidden below
     /// 908) and Green meadow drag no smaller than 920x565 and 911x555, each 1 px of it the splitter
     /// between their split view's library and playlist. Without it Bliss's caption was 907 wide, its
-    /// switcher hidden, and its first re-measure switched it to the 42-px taller classic caption. A4
-    /// opens 2 px shorter than AIMP's (tasks/AIMP_TASKS.md row 110); this holds the sizes NullPlayer gives now.
+    /// switcher hidden, and its first re-measure switched it to the 42-px taller classic caption.
     func testAnAutoHidePartAndASplitterSetTheLeastSize() throws {
-        for (name, size) in [("A4.acs5", CGSize(width: 428, height: 514)), ("Bliss Dark SMod.acs4", CGSize(width: 920, height: 565)),
+        for (name, size) in [("Bliss Dark SMod.acs4", CGSize(width: 920, height: 565)),
                              ("Green meadow v1.0.5.acs4", CGSize(width: 911, height: 555))] {
             XCTAssertEqual(AIMPSkinRenderer.naturalSize(try AIMPCorpusSkin.load(name)), size, name)
+        }
+    }
+
+    /// A4's least size is AIMP's 428x516. NullPlayer holds it 2 px shorter (514), an open AIMP sizing
+    /// defect: the expected failure turns into a failure once that is fixed, so the test is updated then.
+    func testA4AutoHidePartSetsTheLeastSizeToAIMPsHeight() throws {
+        let a4 = try AIMPCorpusSkin.load("A4.acs5")
+        let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(a4))
+        // The size NullPlayer holds now, outside the expected failure: a regression to any other size fails here.
+        XCTAssertEqual(size.width, 428, "width")
+        XCTAssertEqual(size.height, 514, "height NullPlayer holds")
+        XCTExpectFailure("A4 opens 2 px shorter than AIMP's 428x516 (open AIMP sizing defect)") {
+            XCTAssertEqual(size, CGSize(width: 428, height: 516))
         }
     }
 
@@ -648,7 +664,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// the parent's height, as `autoHides` judges it when it lays the parent out: a 100x400 window keeps
     /// it shown at threshold 200, a 400x100 one hides it.
     @MainActor func testAVerticalClientsAutoHideIsJudgedByTheHeight() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="LayoutDirection" value="ldVertical"/><property name="Texture" value="Main"/></properties>
           <items>
@@ -669,7 +685,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// A form with nothing to take its height as it starts is not held: a stack of bars down from
     /// the top, a bar hidden.
     @MainActor func testAFormWithNoClientAtItsStartIsNotHeld() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutContainer" name="Top"><properties><property name="SizeMinimal" value="200,30"/></properties></item>
           <item class="LayoutContainer" name="Bar"><properties><property name="Alignment" value="laBottom"/><property name="SizeMinimal" value="200,50"/></properties></item>
@@ -684,7 +700,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// the window would keep the part hidden). Arc's equalizer page, its client `Eq2` bound to its
     /// `AutoHide` part `Eq3`'s `Visibility`. A client a script hid is held, as before.
     @MainActor func testAClientHiddenWithAnAutoHidePartTakesTheHeight() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,80"/></properties><items>
             <item class="LayoutContainer" name="Extra"><properties><property name="Alignment" value="laRight"/><property name="SizeMinimal" value="40,30"/>
@@ -705,7 +721,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     /// A client shown because a part's `AutoHide` hid it (bound to `NOT` its `Visibility`) takes the
     /// height: a key hiding the form's other client holds nothing while it shows.
     @MainActor func testAClientShownByAnAutoHidePartTakesTheHeight() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutContainer" name="Caption"><properties><property name="SizeMinimal" value="200,80"/></properties><items>
             <item class="LayoutContainer" name="Extra"><properties><property name="Alignment" value="laRight"/><property name="SizeMinimal" value="40,30"/>
@@ -745,7 +761,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
 
     /// A side panel left beside a hidden client still takes the height: nothing is held.
     @MainActor func testASidePanelLeftTakesTheHeight() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutContainer" name="Side"><properties><property name="Alignment" value="laLeft"/><property name="SizeMinimal" value="60,100"/></properties></item>
           <item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,100"/></properties></item>
@@ -762,10 +778,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
     private static func solid(_ width: Int, _ height: Int, grey: UInt8) -> Data {
         var pixels = Data(count: width * height * 4)
         for i in 0..<(width * height) { pixels[i * 4] = grey; pixels[i * 4 + 1] = grey; pixels[i * 4 + 2] = grey; pixels[i * 4 + 3] = 255 }
-        var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
-        data += AIMPTestProject.u32(0) + AIMPTestProject.u32(width) + AIMPTestProject.u32(height) + pixels
-        return data
+        return AIMPTestProject.aclImage(width: width, height: height, pixels: pixels)
     }
 
     /// `count` opaque-or-clear 1x1 frames side by side, `drawn` the opaque ones.
@@ -802,7 +815,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         let key = try XCTUnwrap(rest.target(at: knob)?.control)
         let hovered = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, interaction: AIMPSkinInteraction(hovered: key)))
         for x in stride(from: 250, through: 390, by: 20) {
-            XCTAssertEqual(Self.pixel(hovered.image, x: x, y: 1110), Self.pixel(rest.image, x: x, y: 1110), "x \(x)")
+            XCTAssertEqual(AIMPTestProject.pixel(hovered.image, x: x, y: 1110), AIMPTestProject.pixel(rest.image, x: x, y: 1110), "x \(x)")
         }
     }
 
@@ -814,17 +827,10 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         let key = try XCTUnwrap(rest.targets.last { $0.name == "MuteBtn" }?.control)
         let hovered = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, interaction: AIMPSkinInteraction(hovered: key)))
         for x in stride(from: 85, through: 160, by: 15) {
-            XCTAssertEqual(Self.pixel(hovered.image, x: x, y: 575), Self.pixel(rest.image, x: x, y: 575), "x \(x)")
+            XCTAssertEqual(AIMPTestProject.pixel(hovered.image, x: x, y: 575), AIMPTestProject.pixel(rest.image, x: x, y: 575), "x \(x)")
         }
     }
 
-    private static func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8]? {
-        let rep = NSBitmapImageRep(cgImage: image)
-        guard let color = rep.colorAt(x: x * rep.pixelsWide / image.width, y: y * rep.pixelsHigh / image.height)?
-            .usingColorSpace(.sRGB) else { return nil }
-        return [color.redComponent, color.alphaComponent].map { UInt8(($0 * 255).rounded()) }
-    }
-
-    private static func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8? { pixel(image, x: x, y: y)?[1] }
-    private static func red(_ image: CGImage, x: Int, y: Int) -> UInt8? { pixel(image, x: x, y: y)?[0] }
+    private static func alpha(_ image: CGImage, x: Int, y: Int) -> UInt8? { AIMPTestProject.pixel(image, x: x, y: y)?[3] }
+    private static func red(_ image: CGImage, x: Int, y: Int) -> UInt8? { AIMPTestProject.pixel(image, x: x, y: y)?[0] }
 }

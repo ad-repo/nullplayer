@@ -66,7 +66,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// A control held in a panel that runs past its item takes no clicks past the item's edge: the
     /// item is a window, and its children's children are inside it too.
     @MainActor func testANestedControlTakesNoClicksPastItsItem() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <items><item class="LayoutContainer" name="Narrow">
@@ -93,7 +93,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// A view's scroll bar held in a panel that runs past its item takes no clicks past the item's
     /// edge either, though its target is made only once its view is laid out.
     @MainActor func testANestedViewScrollBarTakesNoClicksPastItsItem() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <items>
@@ -126,7 +126,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// artist line and the display panels across its title bar, SL-1200's record label) the right
     /// button opens it, and a left press moves the window as on the form's bare face.
     @MainActor func testAPopupMenuOnADisplayOrPanelOpensOnTheRightButtonAndAPressMovesTheWindow() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <controls>
@@ -159,7 +159,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// A panel bound to the visualization's `ContextMenu` key keeps that menu as its right click, the
     /// press that the key's own `Action` gives it turning into a face (not a menu on the left button).
     @MainActor func testAContextMenuKeyOnAPanelKeepsItsMenuOnTheRightButton() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <controls>
@@ -180,7 +180,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// A rating drawn with its picture keeps its right click when its `Accessibility` is 0: a rating is
     /// no key, so the disabled flag (a key's alone) stays off and its face still takes the click.
     @MainActor func testARatingKeepsItsRightClickWhenAccessibilityIsZero() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <controls>
@@ -203,7 +203,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// A skin's own counter named like a player provider (`prvBookmarks`) keeps its reset on the right
     /// click: the player's menu applies only to a name the skin does not declare.
     @MainActor func testADeclaredCounterKeepsItsContextMenuReset() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <controls>
@@ -257,7 +257,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// left click opens the menu, the `Hint` only its tooltip (AIMP 5.40 on Mayak-203's tone key,
     /// hinted "Equalizer [On]": the menu opens and the EQ stays on).
     @MainActor func testAHintedKeyWithAMenuOpensTheMenu() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,20"/></properties>
           <controls>
@@ -290,7 +290,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
               <property name="PlaceInfo" margins="\(i * 50),0,0,0" Size="40,20"/></properties></control>
             """
         }.joined()
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="450,20"/></properties>
           <controls>\(controls)</controls>
@@ -317,7 +317,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
 
     /// A control held in a smaller one shows its tooltip only over the part that draws.
     @MainActor func testAClippedControlsTooltipCoversOnlyWhatShows() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="200,100"/></properties>
           <controls><control class="Panel" name="Holder"><properties><property name="PlaceInfo" margins="10,10,0,0" Size="50,40"/></properties>
@@ -339,7 +339,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
     /// with a 150-px volume knob, listed after them, and a click in the ring's clear middle reaches
     /// the key there, not the knob.
     @MainActor func testAClickInARingKnobsClearMiddleReachesTheKeyInside() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,40"/></properties>
           <controls>
@@ -373,10 +373,6 @@ final class AIMPSkinHitTestTests: XCTestCase {
                 }
             }
         }
-        var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
-        data += AIMPTestProject.u32(0) + AIMPTestProject.u32(side) + AIMPTestProject.u32(side * frames) + pixels
-        data += Data("layt".utf8) + AIMPTestProject.u32(5) + Data([1]) + AIMPTestProject.u32(frames)
-        return data
+        return AIMPTestProject.aclImage(width: side, height: side * frames, pixels: pixels, frames: frames)
     }
 }

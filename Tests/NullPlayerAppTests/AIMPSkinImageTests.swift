@@ -43,7 +43,8 @@ final class AIMPSkinImageTests: XCTestCase {
     }
 
     /// Two windows drawing one picture that is not resident decode it once: the second waits for the
-    /// first's decode instead of making its own.
+    /// first's decode instead of making its own. The decode sleeps on purpose: without that window the
+    /// second thread can arrive after the first has finished, and the wait is never exercised.
     func testAPictureDrawnFromTwoThreadsDecodesOnce() throws {
         let decodes = OSAllocatedUnfairLock(initialState: 0)
         let picture = Self.ase(width: 10, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget()) { _, _ in 1 } onDecode: {
@@ -194,8 +195,8 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(Self.blue(image.frame(0)), [7])
         XCTAssertEqual(Self.blue(image.frame(frames - 1)), [9])
         XCTAssertEqual(Self.blue(image.frame(frames * 2)), [9], "clamped to the last")
-        for i in stride(from: 1, to: 3_000, by: 1) { XCTAssertEqual(Self.blue(image.frame(i)), [1]) }
-        XCTAssertEqual(Self.blue(image.frame(0)), [7], "made again once the cache started over")
+        XCTAssertEqual((1..<3_000).map { Self.blue(image.frame($0)) }, Array(repeating: [1], count: 2_999), "every frame between")
+        XCTAssertEqual(Self.blue(image.frame(0)), [7], "made again once NullPlayer's frame cache started over")
     }
 
     /// Stretch columns of unequal width, shrunk until the narrow one goes below nothing: the pieces
@@ -356,9 +357,8 @@ final class AIMPSkinImageTests: XCTestCase {
     /// pixels a side: one past `frameSide` a side, or `decodedPixels` in all, is not made (the
     /// control draws unmasked), and one within is.
     func testAMaskPastTheFrameLimitsIsNotMade() throws {
-        let u32 = AIMPTestProject.u32
         let pixels = Data(repeating: 255, count: 4 * 4 * 4)
-        let data = Data("ACLIMG32".utf8) + Data(count: 8) + Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(4) + u32(4) + pixels
+        let data = AIMPTestProject.aclImage(width: 4, height: 4, pixels: pixels)
         let image = try AIMPSkinImage(data, name: "mask.img", budget: AIMPSkinPixelBudget()) { data }
         let side = CGFloat(AIMPSkinPolicy.frameSide)
         XCTAssertNotNil(AIMPSkinCanvas.mask(image, frame: 0, size: CGSize(width: 40, height: 20)))
@@ -374,8 +374,7 @@ final class AIMPSkinImageTests: XCTestCase {
         // Rows 0–4 blue 10, 5–11 blue 20, 12–19 blue 30, as above; sliced 5 above and 5 below.
         var pixels = Data()
         for y in 0..<20 { for _ in 0..<4 { pixels += Data([y < 5 ? 10 : y < 12 ? 20 : 30, 0, 0, 255]) } }
-        var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(4) + u32(20) + pixels
+        var data = AIMPTestProject.aclImage(width: 4, height: 20, pixels: pixels)
         var layt = Data([0]) + u32(1) + u32(0) + u32(5) + u32(0) + u32(5) + Data(count: 16) + Data([0])
         layt += [5, 2, 10, 2].reduce(Data()) { $0 + u32($1) }
         data += Data("layt".utf8) + u32(layt.count) + layt
@@ -527,8 +526,7 @@ final class AIMPSkinImageTests: XCTestCase {
         func acl(layt laytFill: UInt8, draw drawFill: UInt8, margins: [Int] = [0, 0, 0, 0], flags: Int = 1) -> AIMPSkinImage {
             let u32 = AIMPTestProject.u32
             let pixels = Data(repeating: 0xFF, count: 120 * 20 * 4)
-            var data = Data("ACLIMG32".utf8) + Data(count: 8)
-            data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(120) + u32(20) + pixels
+            var data = AIMPTestProject.aclImage(width: 120, height: 20, pixels: pixels)
             var layt = Data([0]) + u32(1) + margins.reduce(Data()) { $0 + u32($1) } + Data(count: 16) + Data([laytFill])
             layt += [40, 10, 70, 10].reduce(Data()) { $0 + u32($1) }
             data += Data("layt".utf8) + u32(layt.count) + layt
@@ -559,8 +557,7 @@ final class AIMPSkinImageTests: XCTestCase {
         func acl(width: Int, height: Int, frames: Int, columns: [Int]?, flags: Int = 1) -> AIMPSkinImage {
             let u32 = AIMPTestProject.u32
             let pixels = Data(repeating: 0xFF, count: width * height * 4)
-            var data = Data("ACLIMG32".utf8) + Data(count: 8)
-            data += Data("bits".utf8) + u32(12 + pixels.count) + u32(0) + u32(width) + u32(height) + pixels
+            var data = AIMPTestProject.aclImage(width: width, height: height, pixels: pixels)
             // Side by side, `frames` frames, no margins, then the fill byte and the two spans.
             var layt = Data([0]) + u32(frames) + Data(count: 32) + Data([0])
             layt += (columns ?? [0, 0, 0, 0]).reduce(Data()) { $0 + u32($1) }
@@ -633,22 +630,22 @@ final class AIMPSkinImageTests: XCTestCase {
     func testBitmapsDecodeToPremultipliedTopDown() throws {
         // 2×2, 32 bits bottom-up: bottom row straight-alpha half-white, top row opaque red.
         let rows: [[UInt8]] = [[255, 255, 255, 128, 255, 255, 255, 128], [0, 0, 255, 255, 0, 0, 255, 255]]
-        let pixels = try AIMPSkinBitmap.pixels(Data(Self.bitmap(width: 2, height: 2, bits: 32, rows: rows)), name: "a.bmp")
+        let pixels = try AIMPSkinBitmap.pixels(Data(AIMPTestProject.bitmap(width: 2, height: 2, bits: 32, rows: rows)), name: "a.bmp")
         XCTAssertEqual(Array(pixels.prefix(4)), [0, 0, 255, 255], "the top row first")
         XCTAssertEqual(Array(pixels.suffix(4)), [128, 128, 128, 128], "premultiplied")
 
         // All alpha bytes 0: no alpha, opaque.
-        let flat = try AIMPSkinBitmap.pixels(Data(Self.bitmap(width: 1, height: 1, bits: 32, rows: [[10, 20, 30, 0]])), name: "b.bmp")
+        let flat = try AIMPSkinBitmap.pixels(Data(AIMPTestProject.bitmap(width: 1, height: 1, bits: 32, rows: [[10, 20, 30, 0]])), name: "b.bmp")
         XCTAssertEqual(Array(flat), [10, 20, 30, 255])
 
         // 24 bits, rows padded to four bytes.
-        let rgb = try AIMPSkinBitmap.pixels(Data(Self.bitmap(width: 1, height: 1, bits: 24, rows: [[1, 2, 3, 0]])), name: "c.bmp")
+        let rgb = try AIMPSkinBitmap.pixels(Data(AIMPTestProject.bitmap(width: 1, height: 1, bits: 24, rows: [[1, 2, 3, 0]])), name: "c.bmp")
         XCTAssertEqual(Array(rgb), [1, 2, 3, 255])
     }
 
-    func testBitmapPictureTakesItsLayoutFromMainIni() throws {
+    func testBitmapPictureTakesItsLayoutFromTheLayoutGiven() throws {
         let rows = (0..<2).map { _ in [UInt8](repeating: 9, count: 8 * 4) }
-        let data = Data(Self.bitmap(width: 8, height: 2, bits: 32, rows: rows))
+        let data = Data(AIMPTestProject.bitmap(width: 8, height: 2, bits: 32, rows: rows))
         let layout = AIMPSkinImage.Layout(frames: 4)
         let image = try AIMPSkinImage(bitmap: data, name: "AddBtn.bmp", layout: layout, budget: AIMPSkinPixelBudget()) { data }
         XCTAssertEqual(image.frameSize, CGSize(width: 2, height: 2))
@@ -659,7 +656,7 @@ final class AIMPSkinImageTests: XCTestCase {
     /// PowerPlayer's 31-px thumb over a 42-row playlist; sliced, it runs the share in view.
     func testAThumbWithNothingToStretchByKeepsItsOwnHeight() throws {
         func thumb(margins: AIMPSkinImage.Margins) throws -> CGFloat {
-            let data = Data(Self.bitmap(width: 80, height: 31, bits: 32, rows: (0..<31).map { _ in [UInt8](repeating: 9, count: 80 * 4) }))
+            let data = Data(AIMPTestProject.bitmap(width: 80, height: 31, bits: 32, rows: (0..<31).map { _ in [UInt8](repeating: 9, count: 80 * 4) }))
             let picture = try AIMPSkinImage(bitmap: data, name: "Thumb.bmp", layout: AIMPSkinImage.Layout(frames: 4, margins: margins),
                                             budget: AIMPSkinPixelBudget()) { data }
             return AIMPSkinLayout.thumb(picture, length: 303, visible: 8, total: 42, top: 0, maxTop: 34).length
@@ -728,23 +725,17 @@ final class AIMPSkinImageTests: XCTestCase {
     /// its rows at 58 would have its masks read from its pixels, so it does not read; a 40-byte
     /// header's masks after it, and rows after them, do.
     func testBitfieldRowsStartAfterTheMasks() throws {
-        func u32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }
+        let u32 = AIMPTestProject.u32
         func bitfields(infoSize: Int, offset: Int) -> Data {
-            let header = Array("BM".utf8) + u32(70) + u32(0) + u32(offset) + u32(infoSize) + u32(1) + u32(1) + [1, 0, 32, 0] + u32(3)
-                + u32(4) + u32(0) + u32(0) + u32(0) + u32(0)
+            var header = Data("BM".utf8) + u32(70) + u32(0) + u32(offset) + u32(infoSize) + u32(1) + u32(1)
+            header += Data([1, 0, 32, 0]) + u32(3) + u32(4) + u32(0) + u32(0) + u32(0) + u32(0)
             let masks = u32(0xFF_0000) + u32(0xFF00) + u32(0xFF)
-            return Data((header + masks + [UInt8](repeating: 0x80, count: 70)).prefix(70))
+            return Data((header + masks + Data(repeating: 0x80, count: 70)).prefix(70))
         }
-        XCTAssertThrowsError(try AIMPSkinBitmap.header(bitfields(infoSize: 44, offset: 58), name: "short.bmp"))
+        XCTAssertThrowsError(try AIMPSkinBitmap.header(bitfields(infoSize: 44, offset: 58), name: "short.bmp")) { error in
+            XCTAssertEqual((error as? AIMPSkinFinding)?.code, .entryUnreadable)
+        }
         XCTAssertEqual(try AIMPSkinBitmap.header(bitfields(infoSize: 40, offset: 66), name: "plain.bmp").pixelOffset, 66)
     }
 
-    /// A Windows bitmap, rows bottom-up as given (each already padded).
-    private static func bitmap(width: Int, height: Int, bits: Int, rows: [[UInt8]]) -> [UInt8] {
-        func u32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }
-        let pixels = rows.flatMap { $0 }
-        return Array("BM".utf8) + u32(54 + pixels.count) + u32(0) + u32(54)
-            + u32(40) + u32(width) + u32(height) + [1, 0, UInt8(bits), 0] + u32(0) + u32(pixels.count)
-            + u32(0) + u32(0) + u32(0) + u32(0) + pixels
-    }
 }

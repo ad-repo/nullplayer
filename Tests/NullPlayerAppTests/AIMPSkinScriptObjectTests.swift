@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class AIMPSkinScriptObjectTests: XCTestCase {
     private func run(_ body: String, form: String = #"<form name="AIMPMainForm"/>"#, schema: String = "") throws -> AIMPSkinScript.Engine {
-        let skin = try AIMPSkinScriptTests.skin(form: form, schema: schema)
+        let skin = try AIMPScriptFixtures.skin(form: form, schema: schema)
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>\(body)</compoundstmt></procedure></program>
@@ -27,10 +27,10 @@ final class AIMPSkinScriptObjectTests: XCTestCase {
             <property name="PlaceInfo" margins="0,0,0,0" Size="40,20"/></properties></control></controls>
         </item></items></layout>
         """
-        let before = try run(AIMPSkinScriptTests.assign("Where", found("Label", "Get", "DisplayText")), form: form)
+        let before = try run(AIMPScriptFixtures.assign("Where", found("Label", "Get", "DisplayText")), form: form)
         XCTAssertEqual(before.state.script.variables["where"], "Old")
         let after = try run("<callstmt>\(found("Label", "Set", "Template", "New"))</callstmt>"
-            + AIMPSkinScriptTests.assign("Where", found("Label", "Get", "DisplayText")), form: form)
+            + AIMPScriptFixtures.assign("Where", found("Label", "Get", "DisplayText")), form: form)
         XCTAssertEqual(after.state.script.variables["where"], "New")
     }
 
@@ -62,7 +62,7 @@ final class AIMPSkinScriptObjectTests: XCTestCase {
         """
         let long = String(repeating: "y", count: AIMPSkinTemplate.textLimit + 1)
         let lng = try XCTUnwrap("[Skin]\r\n1=\(long)\r\n2=Short\r\n".data(using: .utf16LittleEndian).map { Data([0xFF, 0xFE]) + $0 })
-        let skin = try AIMPSkinScriptTests.skin(form: form, files: [("English.lng", lng)])
+        let skin = try AIMPScriptFixtures.skin(form: form, files: [("English.lng", lng)])
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>

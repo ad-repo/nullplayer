@@ -16,7 +16,7 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
     private static func flow(_ skin: AIMPSkin, after statements: String = "") throws -> AIMPSkinDataflow {
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statements)</compoundstmt></procedure></program>")))
+            AIMPScriptFixtures.execute(statements))))
         return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: engine.state)
     }
 
@@ -59,7 +59,7 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         }
     }
 
-    /// The row 94 case: a library site that starts undocked and a script docks it.
+    /// A library site that starts undocked and a script docks it.
     func testLibraryFormDockedByAScriptIsTheDecksAgain() throws {
         let skin = try Self.skin(site: #"<property name="InitialDocked" value="False"/>"#)
         guard case .none = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)) else { return XCTFail("starts undocked") }

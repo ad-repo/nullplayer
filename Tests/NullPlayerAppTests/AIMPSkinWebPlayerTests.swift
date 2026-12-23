@@ -41,7 +41,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     /// the action is on, and takes no click: AIMP 5.40 lights it as the Shuffle key turns shuffle
     /// on, and a click on the lamp does nothing.
     @MainActor func testASwitchBoundOnlyToAnActionsStateShowsItAndTakesNoClick() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <controls><control class="Switch" name="Lamp"><properties><property name="Bindings">
@@ -93,7 +93,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     /// cover shows); without it frame 0 is drawn over the art (SL-1200's label ring).
     @MainActor func testMaskModeOneMarksTheCoverMaskOnly() throws {
         func cover(_ skinAttributes: String, resource: String = "") throws -> AIMPControlClass.Cover? {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,100"/></properties>
               <controls><control class="CoverArtDisplay" name="Cover"><properties>
@@ -159,7 +159,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     @MainActor func testAIMPsRunningLineIsEmptyWhileStopped() throws {
         func line(_ template: String?, _ state: AIMPSkinPlayerSnapshot.PlayState) throws -> String {
             let given = template.map { #"<property name="Template" value="\#($0)"/>"# } ?? ""
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="300,30"/></properties>
               <controls><control class="RunningLine" name="Line"><properties>\(given)
@@ -207,7 +207,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         host.player.coverArt = Self.solidRed
         let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: host))
         // The cover box is 177 px at 335,35; its middle is the CD case's hub without art.
-        let rgba = try XCTUnwrap(Self.pixel(frame.image, x: 335 + 88, y: 35 + 88))
+        let rgba = try XCTUnwrap(AIMPTestProject.pixel(frame.image, x: 335 + 88, y: 35 + 88))
         XCTAssertGreaterThan(rgba[0], 200, "red art")
         XCTAssertLessThan(rgba[1], 60, "red art")
     }
@@ -216,7 +216,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     /// `MaskMode` 1 (Web Player's CD case is gone). Frame 0 here is solid, the mask (frame 1) whole.
     @MainActor func testFrameZeroGoesOverTheArtUnlessTheMaskOnlyShapesIt() throws {
         func middle(_ skinAttributes: String) throws -> [UInt8]? {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,100"/></properties>
               <controls><control class="CoverArtDisplay" name="Cover"><properties>
@@ -226,7 +226,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
             var host = AIMPSkinHostState(player: .probe)
             host.player.coverArt = Self.solidRed
             let image = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 100), host: host)).image
-            return Self.pixel(image, x: 50, y: 50)
+            return AIMPTestProject.pixel(image, x: 50, y: 50)
         }
         let over = try XCTUnwrap(middle(#"MaskFrame="1""#))
         XCTAssertFalse(over[0] > 200 && over[1] < 60, "frame 0 over the art")
@@ -239,7 +239,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     /// is white on its left half, frame 1 on its right.
     @MainActor func testWithoutArtFrameZeroShowsUnderTheCoverFrame() throws {
         func halves(_ skinAttributes: String) throws -> [UInt8?] {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,100"/></properties>
               <controls><control class="CoverArtDisplay" name="Cover"><properties>
@@ -247,7 +247,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
             </item></items></layout>
             """, files: [("CoverSkin.img", AIMPTestProject.picture(100, 200, frames: 2) { frame, x, _ in (x < 50) == (frame == 0) })])
             let image = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 100), host: AIMPSkinHostState(player: .probe))).image
-            return [Self.pixel(image, x: 25, y: 50)?[3], Self.pixel(image, x: 75, y: 50)?[3]]
+            return [AIMPTestProject.pixel(image, x: 25, y: 50)?[3], AIMPTestProject.pixel(image, x: 75, y: 50)?[3]]
         }
         XCTAssertEqual(try halves(#"MaskFrame="0""#), [255, 0], "frame 0 alone")
         XCTAssertEqual(try halves(#"MaskFrame="0" CoverFrame="1""#), [255, 255], "frame 1 over it")
@@ -258,7 +258,7 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
     /// variable here, for any value), shows with `frames` frames and `State` `state`.
     @MainActor private static func lampFrame(frames: Int, state: Int, fixed: Int? = nil) throws -> Int? {
         let frame = fixed.map { #"<property name="Frame" value="\#($0)"/>"# } ?? ""
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <controls><control class="Switch" name="Lamp"><properties><property name="Bindings">
@@ -308,10 +308,4 @@ final class AIMPSkinWebPlayerTests: XCTestCase {
         return context.makeImage()!
     }()
 
-    private static func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8]? {
-        let rep = NSBitmapImageRep(cgImage: image)
-        guard let color = rep.colorAt(x: x * rep.pixelsWide / image.width, y: y * rep.pixelsHigh / image.height)?
-            .usingColorSpace(.sRGB) else { return nil }
-        return [color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent].map { UInt8(($0 * 255).rounded()) }
-    }
 }

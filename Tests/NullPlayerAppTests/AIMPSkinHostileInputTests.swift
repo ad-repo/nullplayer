@@ -8,10 +8,6 @@ import XCTest
 final class AIMPSkinHostileInputTests: XCTestCase {
 
     /// A project file (`ACSJ`) of `entries`, its count `count` when given.
-    private static func project(_ entries: [(String, Data)], count: Int? = nil) -> Data {
-        AIMPTestProject.data(entries, count: count)
-    }
-
     private static let form = ("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8))
 
     /// An `ACLIMG32` header and a `bitz` chunk claiming `width`×`height`, with `frames` stacked;
@@ -33,7 +29,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// level, and a glass blurs every frame, so a huge (or infinite) level would be a huge blur a frame.
     @MainActor func testABlurLevelIsHeldToItsRange() throws {
         func blur(_ level: String) throws -> Double? {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,100"/></properties>
               <controls><control class="BlurredGlass" name="Glass"><properties>
@@ -64,13 +60,15 @@ final class AIMPSkinHostileInputTests: XCTestCase {
 
     /// AM0003: a count past `entries` is refused before an entry is read.
     func testTooManyEntriesAreRefused() {
-        refused(Self.project([Self.form], count: AIMPSkinPolicy.entries + 1), .tooManyEntries)
+        refused(AIMPTestProject.data([Self.form], count: AIMPSkinPolicy.entries + 1), .tooManyEntries)
     }
 
     /// AM0004: an entry whose size runs past the file.
     func testAnEntryPastTheEndIsRefused() {
-        var data = Self.project([])
-        data.replaceSubrange((data.count - 4)..<data.count, with: AIMPTestProject.u32(1))
+        var data = AIMPTestProject.data([])
+        // An empty project ends in its entry count: the last four bytes, set to one entry.
+        let entryCountAt = data.count - MemoryLayout<UInt32>.size
+        data.replaceSubrange(entryCountAt..<data.count, with: AIMPTestProject.u32(1))
         data += AIMPTestProject.utf16LE("AIMPMainForm.xml") + AIMPTestProject.u32(1 << 20) + Data("<form/>".utf8)
         refused(data, .entryOutOfBounds)
     }
@@ -91,13 +89,13 @@ final class AIMPSkinHostileInputTests: XCTestCase {
 
     /// AM0006: a picture whose frames are wider than `imageSide`.
     func testAnImageTooWideIsRefused() {
-        refused(Self.project([Self.form, ("Wide.img", Self.acl(width: AIMPSkinPolicy.imageSide + 1, height: 1))]), .imageTooLarge)
+        refused(AIMPTestProject.data([Self.form, ("Wide.img", Self.acl(width: AIMPSkinPolicy.imageSide + 1, height: 1))]), .imageTooLarge)
     }
 
     /// AM0007: a picture whose frames each fit, but whose pixels together pass the budget.
     func testAnImagePastThePixelBudgetIsRefused() {
         let side = AIMPSkinPolicy.imageSide
-        refused(Self.project([Self.form, ("Tall.img", Self.acl(width: side, height: side * 2, frames: 2))]), .pixelBudgetExceeded)
+        refused(AIMPTestProject.data([Self.form, ("Tall.img", Self.acl(width: side, height: side * 2, frames: 2))]), .pixelBudgetExceeded)
     }
 
     /// AM0009: a form nested deeper than `xmlDepth` does not parse.
@@ -105,7 +103,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         let depth = AIMPSkinPolicy.xmlDepth + 1
         let xml = String(repeating: "<item>", count: depth) + String(repeating: "</item>", count: depth)
         let form = #"<form name="AIMPMainForm">"# + xml + "</form>"
-        XCTAssertThrowsError(try AIMPSkinLoader.load(data: Self.project([("AIMPMainForm.xml", Data(form.utf8))]))) { error in
+        XCTAssertThrowsError(try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", Data(form.utf8))]))) { error in
             XCTAssertTrue("\(error)".contains("deeper"), "\(error)")
         }
     }
@@ -113,7 +111,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// AM0005: the scripts are charged against the load's inflation budget with the pictures, before
     /// each is inflated: a skin whose pictures leave too little for its scripts does not load.
     func testScriptsShareTheLoadsInflationBudget() throws {
-        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("Big.fsxml", Data(count: 64))]))
+        let archive = try AIMPSkinArchive.read(AIMPTestProject.data([Self.form, ("Big.fsxml", Data(count: 64))]))
         var findings: [AIMPSkinFinding] = []
         var inflated = AIMPSkinPolicy.loadInflatedBytes - 63, nodes = 0
         XCTAssertThrowsError(try AIMPSkinScript.Library(archive, inflated: &inflated, nodes: &nodes, findings: &findings)) { error in
@@ -127,7 +125,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// past it is not kept, and the load fails (`loadXMLNodes`, smaller here).
     func testDocumentsPastTheLoadsNodeBudgetFailTheLoad() throws {
         let form = Data("<form><i/><i/></form>".utf8)
-        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("A.xml", form), ("B.xml", form)]))
+        let archive = try AIMPSkinArchive.read(AIMPTestProject.data([Self.form, ("A.xml", form), ("B.xml", form)]))
         let documents = AIMPSkinDocuments(archive, nodeLimit: 5)
         XCTAssertNotNil(documents.node("A.xml"))
         XCTAssertEqual(documents.nodes, 3)
@@ -138,8 +136,8 @@ final class AIMPSkinHostileInputTests: XCTestCase {
 
     /// AM0013: a script's tree is charged to the same node total as the documents.
     @MainActor func testScriptsShareTheLoadsNodeBudget() throws {
-        let script = AIMPSkinScriptTests.fsxml(try AIMPTestProject.node("<program/>"))
-        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("S.fsxml", script)]))
+        let script = AIMPScriptFixtures.fsxml(try AIMPTestProject.node("<program/>"))
+        let archive = try AIMPSkinArchive.read(AIMPTestProject.data([Self.form, ("S.fsxml", script)]))
         var findings: [AIMPSkinFinding] = []
         var inflated = 0, nodes = AIMPSkinPolicy.loadXMLNodes
         XCTAssertThrowsError(try AIMPSkinScript.Library(archive, inflated: &inflated, nodes: &nodes, findings: &findings)) { error in
@@ -153,7 +151,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// AM0005: each document read is charged to the load's inflation budget, once: a cached read of
     /// a form a second reference names is free, and one past the budget is not read and fails the load.
     func testDocumentsShareTheLoadsInflationBudget() throws {
-        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("A.xml", Data("<form/>".utf8)), ("B.xml", Data("<form/>".utf8))]))
+        let archive = try AIMPSkinArchive.read(AIMPTestProject.data([Self.form, ("A.xml", Data("<form/>".utf8)), ("B.xml", Data("<form/>".utf8))]))
         let size = try XCTUnwrap(archive.entry("A.xml")).declaredSize
         let documents = AIMPSkinDocuments(archive, limit: size * 2 - 1)
         XCTAssertNotNil(documents.node("A.xml"))
@@ -181,7 +179,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// budget: within it they read, and one past it is not read and fails the load.
     func testLanguageFilesShareTheLoadsInflationBudget() throws {
         func lng(_ text: String) throws -> Data { try XCTUnwrap(text.data(using: .utf16LittleEndian).map { Data([0xFF, 0xFE]) + $0 }) }
-        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("English.lng", try lng("[Skin]\r\n1=Main\r\n")),
+        let archive = try AIMPSkinArchive.read(AIMPTestProject.data([Self.form, ("English.lng", try lng("[Skin]\r\n1=Main\r\n")),
                                                              ("Russian.lng", try lng("[Skin]\r\n1=Главная\r\n"))]))
         let sizes = try ["English.lng", "Russian.lng"].map { try XCTUnwrap(archive.entry($0)).declaredSize }
         let fits = AIMPSkinDocuments(archive, limit: sizes.reduce(0, +))
@@ -219,7 +217,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
 
     /// Only the DPI suffixes mark a picture's variants: `Meter-2` is a picture of its own.
     func testOnlyDPISuffixesAreVariants() throws {
-        let skin = try AIMPSkinLoader.load(data: Self.project([
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
             Self.form, ("Meter-2.img", Self.acl(width: 4, height: 4)), ("Meter-120.img", Self.acl(width: 5, height: 5)),
         ]))
         XCTAssertNotNil(skin.images["meter-2.img"])
@@ -240,7 +238,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
     /// An entry name met twice keeps its first entry: a later copy cannot swap the form or a
     /// picture behind the one read first.
     func testADuplicateEntryKeepsTheFirst() throws {
-        let data = Self.project([Self.form, ("aimpmainform.xml", Data("<form".utf8))])
+        let data = AIMPTestProject.data([Self.form, ("aimpmainform.xml", Data("<form".utf8))])
         let archive = try AIMPSkinArchive.read(data)
         XCTAssertEqual(try archive.entry("AIMPMainForm.xml").map(archive.payload), Self.form.1)
         XCTAssertNoThrow(try AIMPSkinLoader.load(data: data))

@@ -12,7 +12,7 @@ final class AIMPSkinPageTabsTests: XCTestCase {
             #"<item class="LayoutContainer" name="\#(name)"><properties><property name="DisplayName" value="\#(caption)"/></properties></item>"#
         }
         let lng = try XCTUnwrap("[Skin]\r\n5=Now Playing\r\n".data(using: .utf16LittleEndian).map { Data([0xFF, 0xFE]) + $0 })
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="400,100"/></properties>
           <items><item class="LayoutTabbedGroup" name="Views"><properties><property name="Alignment" value="laClient"/></properties>
@@ -37,10 +37,7 @@ final class AIMPSkinPageTabsTests: XCTestCase {
         state.script["Views"].activePage = 1
         let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
         let tree = try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: CGSize(width: 400, height: 100)))
-        func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-            item.controls.first { $0.control.name == "Tabs" } ?? item.items.lazy.compactMap(find).first
-        }
-        guard case .pageTabs(_, let tabs)? = find(tree.root)?.look else { return XCTFail("no page tabs drawn") }
+        guard case .pageTabs(_, let tabs)? = layoutControl(named: "Tabs", in: tree.root)?.look else { return XCTFail("no page tabs drawn") }
         XCTAssertEqual(tabs.map(\.caption), ["Now Playing", "Playlist", "Music Library"])
         XCTAssertEqual(tabs.map(\.lit), [false, true, false])
         let widths = tabs.map { (AIMPSkinText.width($0.caption, font: $0.font, shelf: skin.fontShelf) + 32).rounded(.up) }

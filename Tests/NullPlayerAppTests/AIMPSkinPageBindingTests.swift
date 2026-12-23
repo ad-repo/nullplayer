@@ -51,18 +51,18 @@ final class AIMPSkinPageBindingTests: XCTestCase {
     /// until the counter the page follows moves.
     func testAScriptsSetAndExecuteActionTurnOverTheBinding() throws {
         let skin = try Self.skin(follow: false)
-        let execute = AIMPSkinScriptTests.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>")
-            + AIMPSkinScriptTests.assign("L", AIMPSkinScriptTests.call("B", "LinkAdd", "Action"))
-            + "<callstmt>\(AIMPSkinScriptTests.call("L", "Set", "Source", "Function"))</callstmt>"
-            + "<callstmt>\(AIMPSkinScriptTests.call("L", "Set", "SourcePin", "ActivePage"))</callstmt>"
-            + "<callstmt>\(AIMPSkinScriptTests.call("L", "Set", "Expression", "Value - 1"))</callstmt>"
-            + "<callstmt>\(AIMPSkinScriptTests.call("B", "ExecuteAction", "Action"))</callstmt>"
+        let execute = AIMPScriptFixtures.assign("B", "<dsgn><node text=\"TASEBindings\"/><node text=\"Create\"/></dsgn>")
+            + AIMPScriptFixtures.assign("L", AIMPScriptFixtures.call("B", "LinkAdd", "Action"))
+            + "<callstmt>\(AIMPScriptFixtures.call("L", "Set", "Source", "Function"))</callstmt>"
+            + "<callstmt>\(AIMPScriptFixtures.call("L", "Set", "SourcePin", "ActivePage"))</callstmt>"
+            + "<callstmt>\(AIMPScriptFixtures.call("L", "Set", "Expression", "Value - 1"))</callstmt>"
+            + "<callstmt>\(AIMPScriptFixtures.call("B", "ExecuteAction", "Action"))</callstmt>"
         // Each to page 2: `Value - 1` on page 0 wraps to the last.
-        for statement in [AIMPSkinScriptTests.set("Function", "ActivePage", "2"), execute] {
+        for statement in [AIMPScriptFixtures.set("Function", "ActivePage", "2"), execute] {
             let engine = Self.engine(on: skin)
             engine.loaded()
             try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
-                "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statement)</compoundstmt></procedure></program>")))
+                AIMPScriptFixtures.execute(statement))))
             engine.settle()
             XCTAssertEqual(engine.flow.activePage("Function"), 2, "held, the counter unmoved")
             engine.setCounter("State", to: 1)
@@ -123,8 +123,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         engine.loaded()
         XCTAssertEqual(Self.shown(engine), ["Null"])
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPSkinScriptTests.set("FF", "Visible", "1"))"
-                + "\(AIMPSkinScriptTests.set("APLD", "Position", "1"))</compoundstmt></procedure></program>")))
+            AIMPScriptFixtures.execute(AIMPScriptFixtures.set("FF", "Visible", "1") + AIMPScriptFixtures.set("APLD", "Position", "1")))))
         engine.settle()
         XCTAssertEqual(Self.shown(engine), ["FF"], "FF alone: not beside Prev")
         engine.settle()
@@ -160,12 +159,12 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         let engine = Self.engine(on: try Self.graphSkin())
         engine.loaded()
         XCTAssertEqual(Self.graphShown(engine), ["Spec1"])
-        try Self.run(AIMPSkinScriptTests.set("Spec2", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec2", "Visible", "1"), on: engine)
         XCTAssertEqual(engine.flow.activePage("Graph"), 1)
         XCTAssertEqual(Self.graphShown(engine), ["Spec2"], "one page shows")
-        try Self.run(AIMPSkinScriptTests.set("Spec3", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec3", "Visible", "1"), on: engine)
         XCTAssertEqual(Self.graphShown(engine), ["Spec3"])
-        try Self.run(AIMPSkinScriptTests.set("Spec1", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec1", "Visible", "1"), on: engine)
         XCTAssertEqual(Self.graphShown(engine), ["Spec1"], "and back to the first")
     }
 
@@ -206,7 +205,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         let engine = Self.engine(on: skin)
         engine.loaded()
         XCTAssertEqual(engine.flow.activePage("Graph"), 0, "not turned at load")
-        try Self.run(AIMPSkinScriptTests.set("Spec2", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec2", "Visible", "1"), on: engine)
         XCTAssertEqual(engine.flow.activePage("Graph"), 1, "turned once the skin is up")
         XCTAssertEqual(Self.graphShown(engine), ["Spec2"])
     }
@@ -226,10 +225,10 @@ final class AIMPSkinPageBindingTests: XCTestCase {
     func testAPageAScriptHidAndShowsAgainComesBack() throws {
         let engine = Self.engine(on: try Self.graphSkin())
         engine.loaded()
-        try Self.run(AIMPSkinScriptTests.set("Spec3", "Visible", "0"), on: engine)
-        try Self.run(AIMPSkinScriptTests.set("Spec1", "Visible", "0"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec3", "Visible", "0"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec1", "Visible", "0"), on: engine)
         XCTAssertEqual(Self.graphShown(engine), [])
-        try Self.run(AIMPSkinScriptTests.set("Spec1", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec1", "Visible", "1"), on: engine)
         XCTAssertEqual(Self.graphShown(engine), ["Spec1"])
         XCTAssertEqual(engine.state.script["Spec3"].visible, false, "another page's hide holds")
     }
@@ -240,12 +239,12 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         let engine = Self.engine(on: try Self.graphSkin())
         engine.loaded()
         for (text, shown) in [("false", false), ("TRUE", true), ("False", false), ("true", true), ("0", false), ("1", true)] {
-            try Self.run(AIMPSkinScriptTests.set("Lamp", "Visible", text: text), on: engine)
+            try Self.run(AIMPScriptFixtures.set("Lamp", "Visible", text: text), on: engine)
             XCTAssertEqual(engine.flow.isVisible("Lamp"), shown, "Visible '\(text)'")
-            try Self.run(AIMPSkinScriptTests.set("Lamp", "Enabled", text: text), on: engine)
+            try Self.run(AIMPScriptFixtures.set("Lamp", "Enabled", text: text), on: engine)
             XCTAssertEqual(engine.state.script["Lamp"].timerEnabled, shown, "Enabled '\(text)'")
         }
-        try Self.run(AIMPSkinScriptTests.set("Spec3", "visible", text: "True"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Spec3", "visible", text: "True"), on: engine)
         XCTAssertEqual(Self.graphShown(engine), ["Spec3"], "a page shown by text turns its group too")
     }
 
@@ -255,10 +254,10 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         let engine = Self.engine(on: try Self.seekSkin())
         engine.loaded()
         engine.setCounter("APLD", to: 1)
-        try Self.run(AIMPSkinScriptTests.set("Null", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("Null", "Visible", "1"), on: engine)
         XCTAssertNil(engine.state.script["Seek"].activePage, "not turned to a page its binding hides")
         XCTAssertEqual(engine.state.script["Null"].visible, true)
-        try Self.run(AIMPSkinScriptTests.set("FF", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("FF", "Visible", "1"), on: engine)
         XCTAssertEqual(Self.shown(engine), ["FF"], "the page shown before goes: one page shows")
     }
 
@@ -266,7 +265,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
     func testAPageShownInABoundGroupLeavesItToTheBinding() throws {
         let engine = Self.engine(on: try Self.seekSkin(bound: true))
         engine.loaded()
-        try Self.run(AIMPSkinScriptTests.set("FF", "Visible", "1"), on: engine)
+        try Self.run(AIMPScriptFixtures.set("FF", "Visible", "1"), on: engine)
         XCTAssertNil(engine.state.script["Seek"].activePage)
         XCTAssertEqual(engine.state.script["FF"].visible, true)
     }
@@ -311,7 +310,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
     /// `statement` run once as a script on `engine`, then settled.
     private static func run(_ statement: String, on engine: AIMPSkinScript.Engine) throws {
         try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statement)</compoundstmt></procedure></program>")))
+            AIMPScriptFixtures.execute(statement))))
         engine.settle()
     }
 
@@ -334,7 +333,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         """
         let apld = "<provider name=\"APLD\" class=\"LogicalOperatorCounter\"><properties><property name=\"Module\" value=\"8\"/></properties></provider>"
         let page = "<provider name=\"Page\" class=\"LogicalOperatorCounter\"><properties><property name=\"Module\" value=\"3\"/></properties></provider>"
-        return try AIMPSkinScriptTests.skin(form: form, scripts: [:], schema: "<providers>\(apld)\(page)</providers>")
+        return try AIMPScriptFixtures.skin(form: form, scripts: [:], schema: "<providers>\(apld)\(page)</providers>")
     }
 
     /// `Function`, three pages, its page bound to counter `State` through `expression`; with
@@ -358,10 +357,10 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         let followScript = """
         <program><procedure><name text="Execute"/>
           <parameters><varparams/><var><ident text="State"/><type text="Integer"/></var></parameters>
-          <compoundstmt>\(AIMPSkinScriptTests.assign("Given", "<dsgn><node text=\"State\"/></dsgn>"))<callstmt><dsgn><node text="FindObject"/><expr><string text="'State'"/></expr><node text="Set"/><expr><string text="'Position'"/></expr><expr><dsgn><node text="State"/></dsgn></expr></dsgn></callstmt></compoundstmt>
+          <compoundstmt>\(AIMPScriptFixtures.assign("Given", "<dsgn><node text=\"State\"/></dsgn>"))<callstmt><dsgn><node text="FindObject"/><expr><string text="'State'"/></expr><node text="Set"/><expr><string text="'Position'"/></expr><expr><dsgn><node text="State"/></dsgn></expr></dsgn></callstmt></compoundstmt>
         </procedure></program>
         """
-        return try AIMPSkinScriptTests.skin(form: form, scripts: follow ? ["Follow": followScript] : [:],
+        return try AIMPScriptFixtures.skin(form: form, scripts: follow ? ["Follow": followScript] : [:],
                                             schema: "<providers>\(state)\(follow ? followProvider : "")</providers>")
     }
 
@@ -388,7 +387,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         var script: (name: String, program: String) {
             switch self {
             case .followsPage: ("GraphScript", Self.showing(pages: 3))
-            case .keys: ("Compact", "<program><procedure><name text=\"Execute\"/><compoundstmt>\(AIMPSkinScriptTests.set("Spec2", "Visible", "1"))</compoundstmt></procedure></program>")
+            case .keys: ("Compact", AIMPScriptFixtures.execute(AIMPScriptFixtures.set("Spec2", "Visible", "1")))
             case .bound: ("Wide", Self.showing(pages: 2))
             }
         }
@@ -402,7 +401,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         /// `case State of n: Spec(n+1) shown with 'true'`, for the first `pages` states.
         private static func showing(pages: Int) -> String {
             let selector = { (state: Int) in
-                "<caseselector><set><expr><number text=\"\(state)\"/></expr></set><compoundstmt>\(AIMPSkinScriptTests.set("Spec\(state + 1)", "visible", text: "true"))</compoundstmt></caseselector>"
+                "<caseselector><set><expr><number text=\"\(state)\"/></expr></set><compoundstmt>\(AIMPScriptFixtures.set("Spec\(state + 1)", "visible", text: "true"))</compoundstmt></caseselector>"
             }
             return """
             <program><procedure><name text="Execute"/>
@@ -429,7 +428,7 @@ final class AIMPSkinPageBindingTests: XCTestCase {
             <items>\(page("Spec1"))\(page("Spec2"))\(page("Spec3"))</items></item>\(page("Lamp"))\(keys ? compactLamp : "")</items>
         </item></items>\(keys ? compactKey : "")</layout>
         """
-        return try AIMPSkinScriptTests.skin(form: form, scripts: Dictionary(uniqueKeysWithValues: scripts.map(\.script)),
+        return try AIMPScriptFixtures.skin(form: form, scripts: Dictionary(uniqueKeysWithValues: scripts.map(\.script)),
                                             schema: "<providers>\(scripts.map(\.provider).joined())</providers>")
     }
 

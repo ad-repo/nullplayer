@@ -61,7 +61,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
 
     /// A counter knob of more than 12 positions still turns by dragging.
     func testACounterOfManyPositionsStillTurnsByDragging() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="40,20"/></properties>
           <controls>
@@ -80,7 +80,11 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
     func testAStripOfOnePicturePerPositionSteps() throws {
         let (view, runtime) = try Self.open(Self.groupSkin(mask: true, frames: 3))
         defer { runtime.stop() }
-        guard case .page = try XCTUnwrap(Self.lever(view)).kind else { return XCTFail("picks") }
+        let lever = try XCTUnwrap(Self.lever(view))
+        guard case .page = lever.kind else { return XCTFail("picks") }
+        view.activate(lever, at: .zero)
+        runtime.tick()
+        XCTAssertEqual(runtime.flow.activePage("Function"), 1, "a press steps to the next page")
     }
 
     /// A named mask one flat colour is never drawn but read for no grey: it steps. K-2's glass-lid
@@ -174,20 +178,43 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         XCTAssertEqual(runtime.flow.value("Operation", "Position"), 0, "grey 63")
     }
 
-    /// A counter's change lands later, off the main thread: dragged to 1 and back to 0 before 1
-    /// lands, it ends at 0, where the pointer is.
+    /// A counter's change lands later, off the main thread: a change made in the background reaches
+    /// the counter once its outcome lands on the main actor.
+    func testACountersChangeLandsOffTheMainThread() throws {
+        let (_, runtime) = try Self.open(Self.counterSkin())
+        defer { runtime.stop() }
+        runtime.scripts.timing = .background
+        runtime.setCounter("Operation", to: 1)
+        runMainLoop(until: { runtime.flow.value("Operation", "Position") == 1 })
+        XCTAssertEqual(runtime.flow.value("Operation", "Position"), 1)
+    }
+
+    /// A counter's change lands later, off the main thread: dragged to 1 and back to 0 before 1 lands,
+    /// it ends at 0, where the pointer is. Starts at 0, so a change that never lands would pass; the
+    /// delivery test above is what rules that out.
     func testADragBackBeforeACountersChangeLandsEndsWhereThePointerIs() throws {
         let (view, runtime) = try Self.open(Self.counterSkin())
         defer { runtime.stop() }
+        // Each request is drained off the AIMP queue, then the main turn that takes its outcome, so the
+        // outcomes land in order without a timed wait.
+        func landOutcomes(_ count: Int) {
+            for _ in 0..<count {
+                let drained = DispatchSemaphore(value: 0)
+                AIMPSkinFrameScheduler.queue.async { drained.signal() }
+                drained.wait()
+                let landed = expectation(description: "the outcome lands on the main actor")
+                DispatchQueue.main.async { landed.fulfill() }
+                wait(for: [landed], timeout: 5)
+            }
+            runtime.tick()
+        }
         runtime.scripts.timing = .background
         let lever = try XCTUnwrap(Self.lever(view))
         view.press.begin(lever, under: nil)
         view.pick(lever, at: CGPoint(x: 12.5, y: 4.5))
         view.pick(lever, at: CGPoint(x: 6.5, y: 4.5))
-        for _ in 0..<12 {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-            runtime.tick()
-        }
+        // Two requests: one out, one waiting.
+        landOutcomes(2)
         XCTAssertEqual(runtime.flow.value("Operation", "Position"), 0)
     }
 
@@ -214,7 +241,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
         let resource = resourceHitTestMask.map {
             #"<properties><resources><item><property name="ID" value="Lever.Skin"/><property name="Resource" HitTestMask="\#($0)"/></item></resources></properties>"#
         } ?? ""
-        return try AIMPSkinScriptTests.skin(form: """
+        return try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="40,20"/></properties>
           <items><item class="LayoutTabbedGroup" name="Function"><properties><property name="PlaceInfo" margins="20,0,0,0" Size="10,10"/></properties>
@@ -230,7 +257,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
 
     /// A 2-position counter `Operation` with a 16 × 10 horizontal lever over it.
     private static func counterSkin() throws -> AIMPSkin {
-        try AIMPSkinScriptTests.skin(form: """
+        try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="40,20"/></properties>
           <controls>
@@ -265,11 +292,7 @@ final class AIMPSkinMaskedSelectorTests: XCTestCase {
                 }
             }
         }
-        var data = Data("ACLIMG32".utf8) + Data(count: 8)
-        data += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
-        data += AIMPTestProject.u32(0) + AIMPTestProject.u32(width) + AIMPTestProject.u32(height * frames) + pixels
-        data += Data("layt".utf8) + AIMPTestProject.u32(5) + Data([1]) + AIMPTestProject.u32(frames)
-        return data
+        return AIMPTestProject.aclImage(width: width, height: height * frames, pixels: pixels, frames: frames)
     }
 
     private static func open(_ skin: AIMPSkin) throws -> (AIMPSkinMainView, AIMPSkinRuntime) {

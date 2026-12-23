@@ -8,7 +8,7 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
     /// What a form's script writes as the skin loads holds over what a bound script wrote, and the
     /// bound script did run (ad-repo/nullplayer#928); the next frame leaves it, its input unmoved.
     func testAFormsScriptAtLoadHoldsOverABoundScript() throws {
-        let skin = try Self.skin(scripts: ["Fold": Self.program(Self.writes("bound") + Self.marks), AIMPFormRole.mainForm: Self.program(Self.writes("form"))],
+        let skin = try Self.skin(scripts: ["Fold": AIMPScriptFixtures.execute(Self.writes("bound") + Self.marks), AIMPFormRole.mainForm: AIMPScriptFixtures.execute(Self.writes("form"))],
                                  providers: Self.counter("In") + Self.bound("Fold", to: "In"))
         let engine = Self.engine(on: skin)
         engine.loaded()
@@ -25,10 +25,10 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
         let follow = """
         <program><procedure><name text="Execute"/>
           <parameters><varparams/><var><ident text="State"/><type text="Integer"/></var></parameters>
-          <compoundstmt>\(AIMPSkinScriptTests.assign("Given", "<dsgn><node text=\"State\"/></dsgn>"))\(AIMPSkinScriptTests.set("prvTempo", "Position", "1"))</compoundstmt>
+          <compoundstmt>\(AIMPScriptFixtures.assign("Given", "<dsgn><node text=\"State\"/></dsgn>"))\(AIMPScriptFixtures.set("prvTempo", "Position", "1"))</compoundstmt>
         </procedure></program>
         """
-        let skin = try Self.skin(scripts: ["Follow": follow, AIMPFormRole.mainForm: Self.program(AIMPSkinScriptTests.set("In", "Position", "1"))],
+        let skin = try Self.skin(scripts: ["Follow": follow, AIMPFormRole.mainForm: AIMPScriptFixtures.execute(AIMPScriptFixtures.set("In", "Position", "1"))],
                                  providers: Self.counter("In") + Self.bound("Follow", to: "In"))
         let engine = Self.engine(on: skin)
         engine.loaded()
@@ -41,7 +41,7 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
     /// first settle's baseline for its input.
     func testAFormsScriptMovingACurrentValueSourceAtLoadRunsThePush() throws {
         let skin = try Self.skin(scripts: ["Fold": Self.recordsStateAndAsks(""),
-                                           AIMPFormRole.mainForm: Self.program(AIMPSkinScriptTests.set("In", "Position", "1"))],
+                                           AIMPFormRole.mainForm: AIMPScriptFixtures.execute(AIMPScriptFixtures.set("In", "Position", "1"))],
                                  providers: Self.counter("In") + Self.bound("Fold", to: "In", expression: "currentvalue+value"))
         let engine = Self.engine(on: skin)
         engine.loaded()
@@ -51,7 +51,7 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
     /// A `CurrentValue`-bound counter the load skipped has not had its setup run: its first run on a source
     /// that moves later on an unattended frame is still a setup run, so what it asks of the player is dropped.
     func testTheFirstRunAfterASkippedLoadAsksNothingOfThePlayer() throws {
-        let skin = try Self.skin(scripts: ["Fold": Self.recordsStateAndAsks(AIMPSkinScriptTests.set("prvTempo", "Position", "1"))],
+        let skin = try Self.skin(scripts: ["Fold": Self.recordsStateAndAsks(AIMPScriptFixtures.set("prvTempo", "Position", "1"))],
                                  providers: Self.counter("In") + Self.bound("Fold", to: "In", expression: "currentvalue+value"))
         let loaded = Self.engine(on: skin)
         loaded.loaded()
@@ -85,8 +85,8 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
           <property name="Module" value="8"/>
           <property name="Bindings"><link Source="Src" SourcePin="Position" TargetPin="Position" Expression="currentvalue+1"/></property></properties></provider>
         """
-        let skin = try Self.skin(scripts: ["Earlier": Self.program(AIMPSkinScriptTests.set("Later", "Position", "3")),
-                                           "Later": Self.program(Self.marks)],
+        let skin = try Self.skin(scripts: ["Earlier": AIMPScriptFixtures.execute(AIMPScriptFixtures.set("Later", "Position", "3")),
+                                           "Later": AIMPScriptFixtures.execute(Self.marks)],
                                  providers: Self.counter("Src") + Self.counter("Src1") + Self.bound("Earlier", to: "Src1") + later)
         let engine = Self.engine(on: skin)
         engine.settle()
@@ -96,8 +96,8 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
     /// A bound script that spends the budget as the skin loads leaves the forms' scripts theirs:
     /// they run only then, while what the first settle left unrun runs on a later tick.
     func testABoundScriptSpendingTheBudgetAtLoadLeavesTheFormsScriptsTheirs() throws {
-        let runaway = Self.program("<whilestmt><expr><number text=\"1\"/></expr><compoundstmt>" + Self.marks + "</compoundstmt></whilestmt>")
-        let skin = try Self.skin(scripts: ["Spin": runaway, AIMPFormRole.mainForm: Self.program(Self.writes("form"))],
+        let runaway = AIMPScriptFixtures.execute("<whilestmt><expr><number text=\"1\"/></expr><compoundstmt>" + Self.marks + "</compoundstmt></whilestmt>")
+        let skin = try Self.skin(scripts: ["Spin": runaway, AIMPFormRole.mainForm: AIMPScriptFixtures.execute(Self.writes("form"))],
                                  providers: Self.counter("In") + Self.bound("Spin", to: "In"))
         let engine = Self.engine(on: skin)
         engine.loaded()
@@ -115,7 +115,7 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
             <compoundstmt>\(Self.marks)</compoundstmt></whilestmt></compoundstmt>
         </procedure></program>
         """
-        let skin = try Self.skin(scripts: ["Spin": spinsOnOne, AIMPFormRole.mainForm: Self.program(AIMPSkinScriptTests.set("In", "Position", "1"))],
+        let skin = try Self.skin(scripts: ["Spin": spinsOnOne, AIMPFormRole.mainForm: AIMPScriptFixtures.execute(AIMPScriptFixtures.set("In", "Position", "1"))],
                                  providers: Self.counter("In") + Self.bound("Spin", to: "In"))
         let engine = Self.engine(on: skin)
         engine.loaded()
@@ -124,13 +124,10 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private static var marks: String { AIMPSkinScriptTests.assign("Seen", "<number text=\"1\"/>") }
+    private static var marks: String { AIMPScriptFixtures.assign("Seen", "<number text=\"1\"/>") }
 
-    private static func writes(_ value: String) -> String { AIMPSkinScriptTests.assign("Where", "<string text=\"'\(value)'\"/>") }
+    private static func writes(_ value: String) -> String { AIMPScriptFixtures.assign("Where", "<string text=\"'\(value)'\"/>") }
 
-    private static func program(_ statements: String) -> String {
-        "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statements)</compoundstmt></procedure></program>"
-    }
 
     private static func counter(_ name: String) -> String {
         "<provider name=\"\(name)\" class=\"LogicalOperatorCounter\"><properties><property name=\"Module\" value=\"2\"/></properties></provider>"
@@ -150,13 +147,13 @@ final class AIMPSkinScriptLoadTests: XCTestCase {
         """
         <program><procedure><name text="Execute"/>
           <parameters><varparams/><var><ident text="State"/><type text="Integer"/></var></parameters>
-          <compoundstmt>\(AIMPSkinScriptTests.assign("Given", "<dsgn><node text=\"State\"/></dsgn>"))\(asks)</compoundstmt>
+          <compoundstmt>\(AIMPScriptFixtures.assign("Given", "<dsgn><node text=\"State\"/></dsgn>"))\(asks)</compoundstmt>
         </procedure></program>
         """
     }
 
     private static func skin(scripts: [String: String], providers: String) throws -> AIMPSkin {
-        try AIMPSkinScriptTests.skin(scripts: scripts, schema: "<providers>\(providers)</providers>")
+        try AIMPScriptFixtures.skin(scripts: scripts, schema: "<providers>\(providers)</providers>")
     }
 
     private static func engine(on skin: AIMPSkin, state: AIMPSkinState = AIMPSkinState()) -> AIMPSkinScript.Engine {

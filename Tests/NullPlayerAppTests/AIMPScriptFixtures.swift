@@ -2,8 +2,13 @@ import Foundation
 import XCTest
 @testable import NullPlayer
 
-extension AIMPSkinScriptTests {
+enum AIMPScriptFixtures {
     // MARK: - Helpers
+
+    /// A script program whose `Execute` procedure runs `statements`.
+    static func execute(_ statements: String) -> String {
+        "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statements)</compoundstmt></procedure></program>"
+    }
 
     /// FastScript's tree (`.fsxml`) of `object.method('arg'…)`.
     static func call(_ object: String, _ method: String, _ args: String...) -> String {

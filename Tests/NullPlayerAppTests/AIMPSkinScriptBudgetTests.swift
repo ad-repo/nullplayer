@@ -11,7 +11,7 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
     /// written. Prints the worst case's time, the cost a runaway skin adds to a frame on main.
     @MainActor func testScriptBudgetBoundsATick() throws {
         // An in-memory skin: the budget is the engine's, whatever skin is installed.
-        let skin = try AIMPSkinScriptTests.skin()
+        let skin = try AIMPScriptFixtures.skin()
         let loop = try AIMPTestProject.node("""
         <program><procedure><name text="Execute"/><compoundstmt>
           <whilestmt><expr><number text="1"/></expr><compoundstmt/></whilestmt>
@@ -46,10 +46,10 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
     /// A run of `statements` in `Execute` on a fresh budget: what stopped it, and the budget.
     @MainActor private func spend(_ statements: String, skin: AIMPSkin? = nil) throws -> (stop: String, budget: AIMPSkinScript.Budget) {
         let budget = AIMPSkinScript.Budget()
-        let engine = AIMPSkinScript.Engine(skin: try skin ?? AIMPSkinScriptTests.skin(), host: AIMPSkinHostState(player: .probe),
+        let engine = AIMPSkinScript.Engine(skin: try skin ?? AIMPScriptFixtures.skin(), host: AIMPSkinHostState(player: .probe),
                                            state: AIMPSkinState(), budget: budget)
         let program = try AIMPSkinScript.compile(AIMPTestProject.node(
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(statements)</compoundstmt></procedure></program>"))
+            AIMPScriptFixtures.execute(statements)))
         do {
             try engine.run(program)
             return ("finished", budget)
@@ -68,8 +68,8 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
         let members = (0..<10_000).map { "<expr><number text=\"\($0)\"/></expr>" }.joined()
         let test = "<number text=\"9999\"/><op text=\"in\"/>"
         for scan in ["<set>\(members)</set>", "<dsgn><node text=\"S\"/></dsgn>"] {
-            let (stop, budget) = try spend(AIMPSkinScriptTests.assign("S", "<set>\(members)</set>")
-                + Self.forever(AIMPSkinScriptTests.assign("Seen", test + scan)))
+            let (stop, budget) = try spend(AIMPScriptFixtures.assign("S", "<set>\(members)</set>")
+                + Self.forever(AIMPScriptFixtures.assign("Seen", test + scan)))
             XCTAssertEqual(stop, "text budget", scan)
             XCTAssertLessThan(budget.steps, 2_000, "spent by members, not steps: \(scan.prefix(5))")
         }
@@ -85,10 +85,10 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
           <assignstmt><dsgn><node text="A"/><node text="["/><expr><dsgn><node text="I"/></dsgn></expr></dsgn>
             <expr><dsgn><node text="I"/></dsgn></expr></assignstmt>
         </compoundstmt></forstmt>
-        """ + AIMPSkinScriptTests.assign("Seen", "<dsgn><node text=\"A\"/><node text=\"[\"/><expr><number text=\"\(count)\"/></expr></dsgn>")
-        let engine = try AIMPSkinScriptTests.engine()
+        """ + AIMPScriptFixtures.assign("Seen", "<dsgn><node text=\"A\"/><node text=\"[\"/><expr><number text=\"\(count)\"/></expr></dsgn>")
+        let engine = try AIMPScriptFixtures.engine()
         let program = try AIMPSkinScript.compile(AIMPTestProject.node(
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(fill)</compoundstmt></procedure></program>"))
+            AIMPScriptFixtures.execute(fill)))
         let began = CFAbsoluteTimeGetCurrent()
         try engine.run(program)
         XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - began, 0.2, "16 ms in place, 620 ms copying, in a debug build")
@@ -104,11 +104,11 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
     @MainActor func testNestedRunsShareTheExpressionDepth() throws {
         let links = 10
         let terms = ["<dsgn><node text=\"Hop\"/></dsgn>"] + Array(repeating: "<op text=\"+\"/><number text=\"1\"/>", count: 99)
-        let sum = AIMPSkinScriptTests.assign("Seen", terms.joined())
+        let sum = AIMPScriptFixtures.assign("Seen", terms.joined())
         var providers = "", scripts: [String: String] = [:]
         for i in 0..<links {
             providers += "<provider name=\"Cnt\(i)\" class=\"ScriptableOperatorCounter\"><properties><property name=\"Script\" value=\"s\(i)\"/></properties></provider>"
-            let hop = i + 1 < links ? AIMPSkinScriptTests.set("Cnt\(i + 1)", "Position", "1") : ""
+            let hop = i + 1 < links ? AIMPScriptFixtures.set("Cnt\(i + 1)", "Position", "1") : ""
             scripts["s\(i)"] = """
             <program>
               <procedure><name text="Hop"/><compoundstmt>\(hop)</compoundstmt></procedure>
@@ -116,9 +116,9 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
             </program>
             """
         }
-        let skin = try AIMPSkinScriptTests.skin(scripts: scripts, schema: "<providers>\(providers)</providers>")
+        let skin = try AIMPScriptFixtures.skin(scripts: scripts, schema: "<providers>\(providers)</providers>")
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
-        let start = AIMPSkinScriptTests.set("Cnt0", "Position", "1")
+        let start = AIMPScriptFixtures.set("Cnt0", "Position", "1")
         let program = try AIMPSkinScript.compile(AIMPTestProject.node(
             "<program><procedure><name text=\"Execute\"/><compoundstmt>\(start)</compoundstmt></procedure></program>"))
         // The refusal reaches the top-level move, which is what stops the run (a tick's job catches it).
@@ -138,7 +138,7 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
     /// uncharged it ran to the step limit, scanning a queue of up to 5,000 asks each time.
     @MainActor func testReplacingAQueuedAskIsCharged() throws {
         let ask = "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'acPlayerPlay'\"/></expr><node text=\"Execute\"/></dsgn></callstmt>"
-        let body = ask + AIMPSkinScriptTests.set("prvEqualizer", "PreampValue", "0.5")
+        let body = ask + AIMPScriptFixtures.set("prvEqualizer", "PreampValue", "0.5")
         let (stop, budget) = try spend(Self.forever(body))
         XCTAssertEqual(stop, "text budget")
         XCTAssertLessThan(budget.steps, AIMPSkinScript.Budget.stepLimit)
@@ -187,7 +187,7 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
     @MainActor func testHostCallTextIsCharged() throws {
         let long = String(repeating: "x", count: 4_000)
         let call = "<dsgn><node text=\"ConfigGet\"/><expr><string text=\"'k'\"/></expr><expr><string text=\"'\(long)'\"/></expr></dsgn>"
-        let (stop, budget) = try spend(Self.forever(AIMPSkinScriptTests.assign("Where", call)))
+        let (stop, budget) = try spend(Self.forever(AIMPScriptFixtures.assign("Where", call)))
         XCTAssertEqual(stop, "text budget")
         XCTAssertLessThan(budget.steps, 2_000)
     }

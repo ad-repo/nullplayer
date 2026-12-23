@@ -10,9 +10,8 @@ extension AIMPSkinMainWindowController {
     /// opens nothing. `perform` runs an AIMP action as a key's would (the utilities' tag editor);
     /// `effects` is the clicked window's effects menu (`AIMPSkinMainView.effectsMenu(at:)`).
     @MainActor static func popupMenu(_ popup: AIMPSkinPopup, playlist: AIMPSkinPlaylistMenuTarget, clickedRow: Int?,
-                                     effects: NSMenu? = nil,
+                                     effects: NSMenu? = nil, engine: AudioEngine = WindowManager.shared.audioEngine,
                                      perform: @escaping @MainActor (AIMPAction) -> Void) -> NSMenu? {
-        let engine = WindowManager.shared.audioEngine
         let menu = NSMenu()
         // Items honour their own enabled state.
         menu.autoenablesItems = false

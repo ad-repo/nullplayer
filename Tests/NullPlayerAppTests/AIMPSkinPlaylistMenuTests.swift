@@ -96,11 +96,7 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
     /// match, and Remove Selected keeps every track the search hides.
     func testSelectionCommandsActOnlyOnTheRowsASearchShows() throws {
         let (target, runtime) = try make(tracks: 4)
-        target.refreshRows = { [engine] in
-            var player = AIMPSkinPlayerSnapshot()
-            player.playlist = .init(rows: engine.playlist.map { .init(title: $0.title ?? "", seconds: 0) }, generation: 1)
-            runtime.update(player: player)
-        }
+        target.refreshRows = { [engine] in Self.feedRows(runtime, engine.playlist, generation: 1) }
         runtime.state.lists.playlistSearch = "Track 1"
         target.selectAll(nil)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [1])
@@ -120,9 +116,7 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         var generation = 0
         target.refreshRows = { [engine] in
             generation += 1
-            var player = AIMPSkinPlayerSnapshot()
-            player.playlist = .init(rows: engine.playlist.map { .init(title: $0.title ?? "", seconds: 0) }, generation: generation)
-            runtime.update(player: player)
+            Self.feedRows(runtime, engine.playlist, generation: generation)
         }
         runtime.state.lists.playlistSearch = "Track"
         target.selectAll(nil)
@@ -139,9 +133,7 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
         var generation = 0
         target.refreshRows = { [engine] in
             generation += 1
-            var player = AIMPSkinPlayerSnapshot()
-            player.playlist = .init(rows: engine.playlist.map { .init(title: $0.title ?? "", seconds: 0) }, generation: generation)
-            runtime.update(player: player)
+            Self.feedRows(runtime, engine.playlist, generation: generation)
         }
         target.selectAll(nil)
         runtime.state.lists.playlistSelection = [0]
@@ -154,11 +146,7 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
     /// Crop Selection removes the shown rows not selected, and keeps the ones the search hides.
     func testCropKeepsTheRowsTheSearchHides() throws {
         let (target, runtime) = try make(tracks: 12)
-        target.refreshRows = { [engine] in
-            var player = AIMPSkinPlayerSnapshot()
-            player.playlist = .init(rows: engine.playlist.map { .init(title: $0.title ?? "", seconds: 0) }, generation: 1)
-            runtime.update(player: player)
-        }
+        target.refreshRows = { [engine] in Self.feedRows(runtime, engine.playlist, generation: 1) }
         runtime.state.lists.playlistSearch = "1"
         target.selectAll(nil)
         XCTAssertEqual(runtime.state.lists.playlistSelection, [1, 10, 11])
@@ -259,12 +247,19 @@ final class AIMPSkinPlaylistMenuTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Feeds `runtime` the playlist's rows at `generation`, as the window refreshes them on a change.
+    private static func feedRows(_ runtime: AIMPSkinRuntime, _ tracks: [Track], generation: Int) {
+        var player = AIMPSkinPlayerSnapshot()
+        player.playlist = .init(rows: tracks.map { .init(title: $0.title ?? "", seconds: 0) }, generation: generation)
+        runtime.update(player: player)
+    }
+
     private func make(tracks: Int) throws -> (AIMPSkinPlaylistMenuTarget, AIMPSkinRuntime) {
         engine.clearPlaylist()
         engine.appendTracks((0..<tracks).map { index in
             Track(url: URL(fileURLWithPath: "/nonexistent/aimp-menu-\(index).mp3"), title: "Track \(index)")
         })
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         let target = AIMPSkinPlaylistMenuTarget()
         target.runtime = runtime
         return (target, runtime)

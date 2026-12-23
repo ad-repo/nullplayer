@@ -8,7 +8,7 @@ import XCTest
 final class AIMPSkinAnimatorTests: XCTestCase {
     /// The frame a three-frame animator on frame 1 steps to 50 ms in, with `properties` and `bindings`.
     private func stepped(properties: String = "", bindings: String = "") throws -> Int? {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <controls><control class="Animator" name="Reel"><properties><property name="Bindings">\(bindings)</property>
@@ -47,7 +47,7 @@ final class AIMPSkinAnimatorTests: XCTestCase {
     /// times while the right one folded once.
     func testAFollowerDrawsTheFrameItsLeaderDraws() throws {
         let gate = #"<link Source="Rod" SourcePin="AnimationFrameIndex" TargetPin="Accessibility" Expression="value&gt;0 and value&lt;26"/>"#
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <controls>

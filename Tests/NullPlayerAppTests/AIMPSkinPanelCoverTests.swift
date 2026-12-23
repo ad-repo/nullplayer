@@ -10,7 +10,7 @@ final class AIMPSkinPanelCoverTests: XCTestCase {
     /// is white on its left half in frame 0 and on its right half in frame 1, holding a red panel
     /// that fills it.
     @MainActor private static func right(_ skinAttributes: String, panel: String = "", x: Int = 75) throws -> String {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,100"/></properties>
           <controls><control class="Panel" name="Dial"><properties>
@@ -22,7 +22,7 @@ final class AIMPSkinPanelCoverTests: XCTestCase {
         """, files: [("DialSkin.img", AIMPTestProject.picture(100, 200, frames: 2) { frame, x, _ in (x < 50) == (frame == 0) })])
         let image = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 100), host: AIMPSkinHostState(player: .probe))).image
         // The renderer's colour space shifts pure red a little (255, 38, 0).
-        let p = try XCTUnwrap(pixel(image, x: x, y: 50))
+        let p = try XCTUnwrap(AIMPTestProject.pixel(image, x: x, y: 50))
         return p[0] > 200 && p[1] > 200 && p[2] > 200 ? "white" : p[0] > 200 && p[1] < 100 && p[2] < 100 ? "red" : "other \(p)"
     }
 
@@ -56,10 +56,4 @@ final class AIMPSkinPanelCoverTests: XCTestCase {
         XCTAssertEqual(try Self.right(#"CoverFrame="1""#, panel: flipped, x: 75), "red")
     }
 
-    private static func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8]? {
-        let rep = NSBitmapImageRep(cgImage: image)
-        guard let color = rep.colorAt(x: x * rep.pixelsWide / image.width, y: y * rep.pixelsHigh / image.height)?
-            .usingColorSpace(.sRGB) else { return nil }
-        return [color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent].map { UInt8(($0 * 255).rounded()) }
-    }
 }

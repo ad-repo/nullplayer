@@ -1848,6 +1848,19 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       65535× from its tables, with only a floor). S4: `paint#8`, `#10`, `#11`, `#13` to `#21`.
       `paint#9` is row 16's painter boilerplate. **Done when** each is fixed or closed with a reason.
 
+- **A174. Row 139, the AIMP test suite's follow-ups from PR #1027's review** (2026-12-22). Each finding was re-checked against `origin/main` (b33d1544) before any change: of the 33 `testA` ids the row lists, 26 held and 7 held in part; of its `testB` ids, the ones `M128` does not own likewise. Every test that could pass when it should not was proved by breaking what it guards and watching it fail. Fixed: tests own their fixtures and windows (`AIMPTestProject`'s shared image, container, bitmap and pixel builders; `AIMPScriptFixtures`, replacing `AIMPSkinScriptTests+Support`; `layoutControl(named:in:)` for the find walkers; `AIMPCorpusSkin.root()` the one corpus locator, `AIMP_CORPUS_PATH`); form tests use an injected screen (`AIMPSkinFormWindowMaterializer.visibleScreen`) and no Dock minimize; the hit mask is compared to the last frame's (`testA#11`), the lever click asserts its page (`#12`), the scheduler's requests drain deterministically (`#13`), lamps are found inside their keys by name (`#35`), the LinkAdd budget is exact and wall-clock waits are polls (`testB#10`), A4's 428x516 is an expected failure (`#10`), as is the spectrum's 10 kHz bar (`testB#38`); the EQ preset menu runs on its own engine (`popupMenu(engine:)`). Closed with a reason: `testA#15` (a tool target means a new `Package.swift` target), `#31` (no test file is past 1,000 lines), `testA#5` for the docking tests (docking reads `isVisible`, so the windows must be ordered in), `testB#8` (the feature-index logic is tooling the test writes for `aimp_feature_index.sh`, not product code), `testB#31` (the compile closure must return a control and never runs for that fixture). `testA#4`, `#6`, `#7`, `#8` were already fixed. Moved to row 138, as they need shared code: `testA#1` and part of `testA#2`.
+
+  Verbatim:
+
+  139. **AIMP test-suite follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `6-tests-a.md`,
+      `7-tests-b-scripts.md`). S3: `testA#1`, `#2` (tests use the process's shared `AudioEngine`;
+      verified **not** the running app's, so no user queue or audio is touched, but state couples
+      tests), `testA#3` (a visible form window is minimized to the Dock on every run), `#5`, `#10`
+      to `#17`, `#22`, `#28`, `#29`; `testB#6` to `#10`, `#12`, `#31`. S4: `testA#9`, `#18` to `#21`,
+      `#23` to `#27`, `#30` to `#37`; `testB#13`, `#29`, `#30`, `#32`, `#36` to `#38`. The four tests
+      that can pass when they should not are S2 (`docs/aimp/pr-1027-review/S2-high.md`). **Done when**
+      each is fixed or closed with a reason.
+
 - **A173. The playlist's one-line rows** (2026-12-22, ad-repo/nullplayer#1175; reported there, never a row).
   Skins' preview pictures show two playlist looks because AIMP has options for them, not the skins: "Show
   track number", "Show second line with info" and "Show rating". The playlist's right-click menu now has

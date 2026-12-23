@@ -2,14 +2,28 @@ import Foundation
 import XCTest
 @testable import NullPlayer
 
-/// A corpus skin a test reads by file name: from `AIMP_TEST_SKINS` when set, else the installed
-/// skins (`Application Support/NullPlayer/AIMPSkins`); the test is skipped when neither has it.
+/// The AIMP corpus a test reads: `AIMP_CORPUS_PATH` when set, else the installed skins
+/// (`Application Support/NullPlayer/AIMPSkins`). A test is skipped when the skin it needs is not there.
 enum AIMPCorpusSkin {
+    /// The corpus folder, whether or not it exists.
+    static func root() -> URL? {
+        if let path = ProcessInfo.processInfo.environment["AIMP_CORPUS_PATH"] { return URL(fileURLWithPath: path, isDirectory: true) }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("NullPlayer/AIMPSkins", isDirectory: true)
+    }
+
     static func load(_ name: String) throws -> AIMPSkin {
-        let dirs: [String?] = [ProcessInfo.processInfo.environment["AIMP_TEST_SKINS"],
-                               FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/NullPlayer/AIMPSkins").path]
-        guard let file = dirs.compactMap({ $0 }).map({ URL(fileURLWithPath: $0).appendingPathComponent(name) })
-            .first(where: { FileManager.default.fileExists(atPath: $0.path) }) else { throw XCTSkip("\(name) is not installed") }
+        guard let file = root()?.appendingPathComponent(name), FileManager.default.fileExists(atPath: file.path) else {
+            throw XCTSkip("\(name) is not installed")
+        }
         return try AIMPSkinLoader.load(contentsOf: file)
+    }
+}
+
+extension AIMPSkin {
+    /// The main form and every companion's, read again from the archive.
+    var allForms: [AIMPNode] {
+        let documents = AIMPSkinDocuments(archive)
+        return (["AIMPMainForm"] + companions.map(\.name)).compactMap { documents.node($0 + ".xml") }
     }
 }

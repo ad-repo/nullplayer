@@ -142,7 +142,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
         let hidden = try AIMPTestProject.node("<layout><items>\(group("Hidden", link: "Mode"))\(group("Shared", link: "Mode"))<item name=\"Here\"/></items></layout>")
         let index = AIMPSkinIndex(main: main, companions: [], schema: nil, unopened: [(name: "Tray", form: hidden)])
         XCTAssertNotNil(index.pageLinks["Hidden"], "the unopened form's group's link")
-        XCTAssertNil(index.pageLinks["Shared"] ?? nil, "the shown namesake keeps its own, none")
+        XCTAssertNil(index.pageLinks["Shared"], "the shown namesake keeps its own, none")
         XCTAssertTrue(index.elsewhere.contains("Tray"))
         XCTAssertTrue(index.elsewhere.contains("Hidden"))
         XCTAssertFalse(index.elsewhere.contains("Here"), "held by a shown form too")
@@ -185,7 +185,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// its slot with its `AlignmentMargins`, as the layout then places it. (The frame's measure used
     /// to leave the margins out of a pictureless holder, so its bar was inset to half its height.)
     @MainActor func testFrameAndLeastSizesCountChildMargins() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item name="Holder"><properties><property name="Alignment" value="laTop"/></properties><items>
             <item name="Bar"><properties><property name="Alignment" value="laTop"/><property name="Size" value="100,20"/>
@@ -210,7 +210,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// overrun read flipped (ad-repo/nullplayer#896).
     @MainActor func testAnItemPulledBackByItsMarginsKeepsItsSize() throws {
         func rects(_ children: String) throws -> [String: CGRect] {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items>
               <item name="Holder"><properties><property name="Alignment" value="laTop"/><property name="Size" value="200,100"/></properties>
                 <items>\(children)</items></item>
@@ -243,7 +243,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// over the site keeps its size and the window grows, rather than cutting the docked playlist
     /// to a strip (Trident 3).
     @MainActor func testAMainFormHoldsItsDockedFormAtItsSiteMinimum() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="Alignment" value="laClient"/>
             <property name="ControlName" value="PlaylistFrame"/><property name="SizeMinimal" value="100,120"/></properties></item>
@@ -262,7 +262,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// A docked form holding an item named like the site that holds it, a site of its own or not,
     /// is laid out once: the site does not hold the form again inside itself.
     @MainActor func testADockedFormNamingItsOwnSiteIsLaidOutOnce() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items>
           <item class="LayoutDockSite" name="PlaylistFrameSite"><properties><property name="Alignment" value="laClient"/>
             <property name="ControlName" value="PlaylistFrame"/></properties></item>
@@ -289,7 +289,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// frame of the run its `State` shows: on, the fourth of the lit run (7), not the off run's (3).
     @MainActor func testADisabledEightFrameKeyKeepsItsStatesRun() throws {
         func frame(state: Int) throws -> Int? {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,50"/></properties>
               <controls><control class="Button" name="Key"><properties><property name="Bindings">
@@ -301,17 +301,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             """, files: [("Key.img", AIMPTestProject.picture(20, 80, frames: 8))])
             let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                func inControls(_ controls: [AIMPSkinLayout.Control]) -> AIMPSkinLayout.Control? {
-                    for control in controls {
-                        if control.control.name == "Key" { return control }
-                        if let found = inControls(control.controls) { return found }
-                    }
-                    return nil
-                }
-                return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
-            }
-            guard case .key(_, let frame, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _)? = layoutControl(named: "Key", in: tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(state: 0), 3, "off: the off run's disabled frame")
@@ -330,7 +320,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// 3) at frame 12, the white shield, not frame 0 (row 114).
     @MainActor func testAKeyWithFourFramesAPositionShowsItsCountersRun() throws {
         func frame(frames: Int, module: Int = 3) throws -> Int? {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,50"/></properties>
               <controls><control class="Button" name="Key"><properties><property name="Bindings">
@@ -344,10 +334,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             """)
             let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                item.controls.first { $0.control.name == "Key" } ?? item.items.lazy.compactMap(find).first
-            }
-            guard case .key(_, let frame, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _)? = layoutControl(named: "Key", in: tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(frames: 12), 8, "position 2's run of four")
@@ -358,7 +345,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// show none; playing or paused it does, and a volume slider has one either way.
     @MainActor func testAStoppedSeekBarDrawsNoThumb() throws {
         func thumb(_ name: String, _ state: AIMPSkinPlayerSnapshot.PlayState) throws -> Bool? {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,50"/></properties>
               <controls>
@@ -374,10 +361,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             var host = AIMPSkinHostState()
             host.player.playState = state
             let tree = try XCTUnwrap(AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init())).tree(size: CGSize(width: 100, height: 50)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                item.controls.first { $0.control.name == name } ?? item.items.lazy.compactMap(find).first
-            }
-            guard case .slider(_, _, let thumb)? = find(tree.root)?.look else { return nil }
+            guard case .slider(_, _, let thumb)? = layoutControl(named: name, in: tree.root)?.look else { return nil }
             return thumb != nil
         }
         XCTAssertEqual(try thumb("Seek", .stopped), false)
@@ -393,7 +377,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     @MainActor func testAFixedFrameKeyShowsItsDisabledFrameWhenTurnedOff() throws {
         func frame(accessibility: String?) throws -> Int? {
             let link = accessibility.map { #"<link Source="Given" SourcePin="Value" TargetPin="Accessibility" Expression="\#($0)"/>"# } ?? ""
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,50"/></properties>
               <controls><control class="Button" name="Key"><properties><property name="Bindings">\(link)</property>
@@ -403,17 +387,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             """, files: [("Key.img", AIMPTestProject.picture(20, 80, frames: 4))])
             let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                func inControls(_ controls: [AIMPSkinLayout.Control]) -> AIMPSkinLayout.Control? {
-                    for control in controls {
-                        if control.control.name == "Key" { return control }
-                        if let found = inControls(control.controls) { return found }
-                    }
-                    return nil
-                }
-                return inControls(item.controls) ?? item.items.lazy.compactMap(find).first
-            }
-            guard case .key(_, let frame, _)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, let frame, _)? = layoutControl(named: "Key", in: tree.root)?.look else { return nil }
             return frame
         }
         XCTAssertEqual(try frame(accessibility: nil), 2, "on: the fixed frame")
@@ -427,7 +401,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     @MainActor func testAKeysCaptionTakesItsStatesFont() throws {
         func color(accessibility: String, hot: String = #"<property name="Color" value="4278255360"/>"#,
                    hovered: Bool = false) throws -> UInt32? {
-            let skin = try AIMPSkinScriptTests.skin(form: """
+            let skin = try AIMPScriptFixtures.skin(form: """
             <layout><items><item class="LayoutContainer" name="Main">
               <properties><property name="SizeMinimal" value="100,50"/></properties>
               <controls><control class="Button" name="Key"><properties><property name="Bindings">
@@ -444,10 +418,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             if hovered, case .control(let control)? = skin.index.byName["Key"] { interaction.hovered = control.id }
             let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), interaction: interaction)
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                item.controls.first { $0.control.name == "Key" } ?? item.items.lazy.compactMap(find).first
-            }
-            guard case .key(_, _, let caption)? = find(tree.root)?.look else { return nil }
+            guard case .key(_, _, let caption)? = layoutControl(named: "Key", in: tree.root)?.look else { return nil }
             return caption.font.color
         }
         let normal = try color(accessibility: "1")
@@ -479,7 +450,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
               <property name="Skin" value="Key"/><property name="PlaceInfo" margins="0,0,0,0" Size="20,10"/></properties></control>
             """
         }
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <items><item class="LayoutContainer" name="Tabs"><properties><property name="SizeMinimal" value="100,10"/>
@@ -512,7 +483,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// A one-digit display bound to the equalizer switch is its key (Sony TC-RX80's EQUALIZER: out,
     /// latched, held): it shows frame 0 with the EQ off and 1 with it on, and a click on it switches it.
     @MainActor func testAnEqualizerKeyDrawnAsADigitFollowsTheSwitch() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,50"/></properties>
           <controls><control class="DigitsDisplay" name="Switch_EQ"><properties><property name="Bindings">
@@ -527,10 +498,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             host.player.eqEnabled = eqEnabled
             let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                item.controls.first { $0.control.name == "Switch_EQ" } ?? item.items.lazy.compactMap(find).first
-            }
-            let control = try XCTUnwrap(find(tree.root))
+            let control = try XCTUnwrap(layoutControl(named: "Switch_EQ", in: tree.root))
             guard case .digits(let value, _) = control.look else {
                 XCTFail("drawn as \(control.look), not a digit")
                 return (-1, nil)
@@ -547,7 +515,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// is bound to, as AIMP 5.40 blinks them: 8-bit v21's `SleepTime` on the odd seconds of a sleep
     /// timer's countdown (`02:59:57`, `02 59 56`), steady with none; Glass_AIMP's clock twice a second.
     @MainActor func testATimeDisplaysColonsBlinkWhileItsFlashingIsOn() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,20"/></properties>
           <controls><control class="TimeDisplay" name="SleepTime"><properties><property name="Bindings">
@@ -565,10 +533,7 @@ final class AIMPSkinLayoutTests: XCTestCase {
             (host.player.sleepTimerOn, host.player.sleepTimerSeconds) = (on, seconds)
             host.feedback.clock = clock
             let tree = try XCTUnwrap(AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init())).tree(size: CGSize(width: 100, height: 20)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                item.controls.first { $0.control.name == name } ?? item.items.lazy.compactMap(find).first
-            }
-            guard case .time(_, _, let colons)? = find(tree.root)?.look else { return nil }
+            guard case .time(_, _, let colons)? = layoutControl(named: name, in: tree.root)?.look else { return nil }
             return colons
         }
         XCTAssertEqual(try colons(on: true, seconds: 10_797), true, "02:59:57")

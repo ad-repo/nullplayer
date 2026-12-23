@@ -126,7 +126,7 @@ final class AIMPSkinStoreTests: XCTestCase {
                     bindings: #"<property name="Bindings"><link Source="PairL" SourcePin="ActivePage" TargetPin="ActivePage"/></property>"#)
             + "</items></layout>"
         let page = #"<provider name="Page" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider>"#
-        let skin = try AIMPSkinScriptTests.skin(form: form, scripts: [:], schema: "<providers>\(page)</providers>")
+        let skin = try AIMPScriptFixtures.skin(form: form, scripts: [:], schema: "<providers>\(page)</providers>")
         let records = AIMPSkinStore(defaults: scopedDefaults()).skin("Analogue")
         let saved = ["Switch": "Hide", "Theme": "Purple", "Opened": "Off", "Bound": "B1", "Follows": "F1", "Gone": "X",
                      "PairL": "L1", "PairR": "R1"]
@@ -151,7 +151,7 @@ final class AIMPSkinStoreTests: XCTestCase {
     /// sizes it: Flo 4K relaunched on its Mode 2 page stood clipped to its bar's 24x22, not 272x100
     /// (#1130). With nothing restored it opens as before.
     @MainActor func testAFixedWindowOpensAtARestoredPagesSize() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutTabbedGroup" name="Mode"><properties><property name="Alignment" value="laClient"/></properties><items>
           <item class="LayoutContainer" name="Bar"><properties><property name="SizeMinimal" value="40,20"/></properties></item>
           <item class="LayoutContainer" name="Panel"><properties><property name="Visible" value="False"/><property name="SizeMinimal" value="200,100"/></properties></item>
@@ -178,7 +178,7 @@ final class AIMPSkinStoreTests: XCTestCase {
     /// from their `PositionDefault`, as AIMP 5.40 writes them: 0 kept where the default is 9, the
     /// default not kept. A bound counter takes its binding's value as the skin loads, so is neither.
     @MainActor func testARuntimeRestoresAndKeepsItsSkinsCounters() throws {
-        let skin = try AIMPSkinScriptTests.skin(schema: """
+        let skin = try AIMPScriptFixtures.skin(schema: """
         <providers><provider name="Shown" class="LogicalOperatorCounter"/><provider name="Scripted" class="ScriptableOperatorCounter"/>
           <provider name="Shrunk" class="LogicalOperatorCounter"><properties><property name="Module" value="3"/></properties></provider>
           <provider name="Zeroed" class="LogicalOperatorCounter"><properties><property name="Module" value="100"/>

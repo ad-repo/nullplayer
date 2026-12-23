@@ -1,4 +1,3 @@
-import Compression
 import XCTest
 @testable import NullPlayer
 
@@ -58,41 +57,17 @@ enum AIMPSkinTestFixtures {
         for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8, keyed: keyColoured.contains(name)) }
         for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height, keyed: keyColoured.contains(name)) }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
-        file += scrambled(zlib(toc(entries)), at: file.count)
+        file += scrambled(AIMPTestProject.zlib(AIMPTestProject.toc(entries)), at: file.count)
         return try AIMPSkinLoader.load(data: Data(file))
     }
 
     /// A grey 24-bit Windows bitmap, or `keyed` all magenta (BGR 255, 0, 255).
     private static func bitmap(width: Int, height: Int, keyed: Bool = false) -> Data {
-        func u32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }
         let pixel: [UInt8] = keyed ? [0xFF, 0x00, 0xFF] : [0x80, 0x80, 0x80]
         let row = (0..<width).flatMap { _ in pixel } + [UInt8](repeating: 0, count: (4 - width * 3 % 4) % 4)
-        let pixels = (0..<height).flatMap { _ in row }
-        return Data(Array("BM".utf8) + u32(54 + pixels.count) + u32(0) + u32(54)
-            + u32(40) + u32(width) + u32(height) + [1, 0, 24, 0] + u32(0) + u32(pixels.count)
-            + u32(0) + u32(0) + u32(0) + u32(0) + pixels)
+        return AIMPTestProject.bitmap(width: width, height: height, bits: 24, rows: Array(repeating: row, count: height))
     }
 
     private static let key: [UInt8] = [0x45, 0x24, 0x9A, 0xD9]
-    private static func u32(_ value: Int) -> [UInt8] { (0..<4).map { UInt8((value >> (8 * $0)) & 0xFF) } }
     private static func scrambled(_ bytes: [UInt8], at: Int) -> [UInt8] { bytes.enumerated().map { $1 ^ key[($0 + at) % 4] } }
-    private static func toc(_ entries: [String: Data]) -> Data {
-        func utf16LE(_ text: String) -> [UInt8] {
-            let units = Array(text.utf16)
-            return [UInt8(units.count & 0xFF), UInt8(units.count >> 8)] + units.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }
-        }
-        var table = u32(entries.count), blob = Data()
-        for (name, bytes) in entries.sorted(by: { $0.key < $1.key }) {
-            table += utf16LE(name) + u32(blob.count) + u32(bytes.count)
-            blob += bytes
-        }
-        return Data(table) + blob
-    }
-    private static func zlib(_ data: Data) -> [UInt8] {
-        var out = [UInt8](repeating: 0, count: data.count + 1_024)
-        let count = data.withUnsafeBytes { source in
-            compression_encode_buffer(&out, out.count, source.bindMemory(to: UInt8.self).baseAddress!, data.count, nil, COMPRESSION_ZLIB)
-        }
-        return [0x78, 0x9C] + out.prefix(count)
-    }
 }

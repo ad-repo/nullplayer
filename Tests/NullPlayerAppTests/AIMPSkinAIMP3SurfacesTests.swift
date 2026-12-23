@@ -106,7 +106,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
 
     /// AIMP's own keys bound as AIMP 5.40's conversion binds them: hm Touch's Opt. and copy keys,
     /// Ecoute 2's search, the playlist manager's menu. Its keys for what NullPlayer does not do (the
-    /// sleep timer, AIMP's help, the utilities menu) are bound all the same, and come out dimmed.
+    /// sleep timer, AIMP's help, the utilities menu) are bound all the same, and stay enabled.
     func testAIMPsOwnKeysAreBoundAsItsConversionBindsThem() throws {
         let skin = try AIMPSkinTestFixtures.skin(objects: [("AIMPOptions", nil), ("FileCopy", nil), ("FindBtn", nil), ("PlsManBtn", nil),
                                            ("SleepBtn", nil), ("HelpBtn", nil), ("Utils", nil)])
@@ -140,10 +140,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
             host.player.mark = mark
             let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
             let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 40, height: 50)))
-            func find(_ item: AIMPSkinLayout.Item) -> AIMPSkinLayout.Control? {
-                item.controls.first { $0.control.name == "Rating1" } ?? item.items.lazy.compactMap(find).first
-            }
-            return find(tree.root)?.look
+            return layoutControl(named: "Rating1", in: tree.root)?.look
         }
         guard case .rating(3, indent: -10)? = try look(.stars(3)) else { return XCTFail("a 3-star track not drawn as 3 stars 10 px over each other") }
         guard case .rating(0, _)? = try look(.unrated) else { return XCTFail("an unrated file not drawn as empty stars") }
@@ -173,7 +170,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
     }
 
     /// A `<name>Peaks` picture with `SkinFrames` 9 is 8 px wide: no frame has a width to light with, so
-    /// the bars keep the control's `Color`, as they do with no such picture (CodeRabbit review).
+    /// the bars keep the control's `Color`, as they do with no such picture.
     func testPeaksPictureWithNoFrameKeepsTheColour() throws {
         let skin = try AIMPSkinTestFixtures.skin(objects: [("Spectrum", nil)], objectSettings: "Peaks=27\r\nColor=255\r\n",
                                  pictures: ["SpectrumPeaks"], pictureSettings: "[SpectrumPeaks]\r\nSkinFrames=9\r\n")

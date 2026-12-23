@@ -6,8 +6,9 @@ import XCTest
 @MainActor
 final class AIMPSkinWindowTests: XCTestCase {
 
-    /// The level model's 0–100 above its floor as the host's 0–1, which AIMP's meters read on a
-    /// linear 0–145 with 100 at 0 dB: RMS at −8 dBFS stands on that mark.
+    /// The level model's 0–100 above its floor as the host's 0–1. The 0–145 scale with 100 at 0 dB is
+    /// the skin guide's reading (`skills/aimp-skin-guide/reference/layout.md`, "about 0–145"), not a
+    /// measurement this test makes: RMS at −8 dBFS stands on that mark under that reading.
     func testMeterLevelPutsMinusEightDBFSOnTheZeroDBMark() {
         let floor = -42.0
         XCTAssertEqual(AIMPSkinAudioEngineHost.meterLevel(0, floor: floor), 0)
@@ -108,7 +109,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     func testAControlNoLongerDrawnIsLeftAndASkinSwitchForgetsThem() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.scheduler.timing = .probe(clock: nil)
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         runtime.scripts.timing = .inline
         view.runtime = runtime
         var frame = try XCTUnwrap(view.drawnFrame)
@@ -131,7 +132,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     func testTheSizingBandRunsAlongTheVisibleEdge() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.scheduler.timing = .probe(clock: nil)
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         runtime.scripts.timing = .inline
         view.runtime = runtime
         var frame = try XCTUnwrap(view.drawnFrame)
@@ -161,7 +162,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     func testTheSizingBandFollowsTheViewGrownAtTheSameFrameSize() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.scheduler.timing = .probe(clock: nil)
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         runtime.scripts.timing = .inline
         view.runtime = runtime
         let before = try XCTUnwrap(view.drawnFrame).image
@@ -185,10 +186,8 @@ final class AIMPSkinWindowTests: XCTestCase {
                 pixels.replaceSubrange((y * 40 + x) * 4..<(y * 40 + x) * 4 + 4, with: [a, a, a, a])
             }
         }
-        var picture = Data("ACLIMG32".utf8) + Data(count: 8)
-        picture += Data("bits".utf8) + AIMPTestProject.u32(12 + pixels.count)
-            + AIMPTestProject.u32(0) + AIMPTestProject.u32(40) + AIMPTestProject.u32(40) + pixels
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let picture = AIMPTestProject.aclImage(width: 40, height: 40, pixels: pixels)
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="40,40"/></properties>
           <controls><control class="Button" name="Face"><properties><property name="PlaceInfo" margins="0,0,0,0" Size="40,40"/>
@@ -207,16 +206,10 @@ final class AIMPSkinWindowTests: XCTestCase {
     }
 
     /// Records the view's docking insets when its content is reported; asks nothing else.
-    private final class ContentDelegate: AIMPSkinMainViewDelegate {
-        let playlistCommands = AIMPSkinPlaylistMenuTarget()
+    private final class ContentDelegate: SilentSkinViewDelegate {
         var insetsWhenContentChanged: NSEdgeInsets?
 
-        func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
-        func skinMenuItems() -> [NSMenuItem] { [] }
-        func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }
-        func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect) {}
-        func skinViewDidChangeContent(_ view: AIMPSkinMainView) { insetsWhenContentChanged = view.dockingInsets }
-        func skinView(_ view: AIMPSkinMainView, pointerIsInside inside: Bool) {}
+        override func skinViewDidChangeContent(_ view: AIMPSkinMainView) { insetsWhenContentChanged = view.dockingInsets }
     }
 
     /// A skin window shows what lies behind its translucent pixels as AIMP does, unblurred: its
@@ -232,7 +225,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     func testAFrameDrawnUnderAStillPointerLeavesWhatItNoLongerDraws() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.scheduler.timing = .probe(clock: nil)
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         runtime.scripts.timing = .inline
         view.runtime = runtime
         var frame = try XCTUnwrap(view.drawnFrame)
@@ -257,7 +250,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     func testACropMovedUnderAStillPointerKeepsTheControlItCarried() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
         view.scheduler.timing = .probe(clock: nil)
-        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         runtime.scripts.timing = .inline
         view.runtime = runtime
         var frame = try XCTUnwrap(view.drawnFrame)
@@ -286,8 +279,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         view.runtime = runtime
         let before = try XCTUnwrap(view.drawnFrame?.image.width)
         view.uiScale = 2
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        XCTAssertEqual(view.drawnFrame?.image.width, before * 2)
+        runMainLoop(until: { view.drawnFrame?.image.width == before * 2 })
     }
 
     func testAPressHandsOverToTheKnobUnderItOnceThePointerMoves() {
@@ -312,11 +304,19 @@ final class AIMPSkinWindowTests: XCTestCase {
         let press = AIMPSkinPress()
         press.begin(AIMPSkinTarget(control: .init(value: 1), name: "Next", kind: .action(.playerNextTrack), rect: .zero), under: nil)
         var fired = 0
-        press.hold(repeats: true) { fired += 1 }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        XCTAssertEqual(fired, 0, "not before 0.4 s")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.45))
-        XCTAssertGreaterThanOrEqual(fired, 2, "once, then every 0.1 s")
+        var firstAt: Date?
+        let begun = Date()
+        press.hold(repeats: true) {
+            if fired == 0 { firstAt = Date() }
+            fired += 1
+        }
+        runMainLoop(until: { fired >= 1 })
+        XCTAssertEqual(fired, 1, "the first fire comes after the pause, once")
+        // The pause is 0.4 s; timers fire late, never early, so 0.35 s is a safe floor.
+        XCTAssertGreaterThanOrEqual(firstAt?.timeIntervalSince(begun) ?? 0, 0.35, "held before it acts")
+        // The repeat cadence is the timer's interval, checked on the timer itself, not by counting fires on a machine's clock.
+        XCTAssertEqual(press.holdTimer?.timeInterval, 0.1, "then every 0.1 s")
+        runMainLoop(until: { fired >= 3 }, timeout: 10)
         XCTAssertEqual(press.end()?.holdFired, true)
         let after = fired
         RunLoop.main.run(until: Date().addingTimeInterval(0.25))
@@ -339,7 +339,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     /// The probe draws as it asks, at its own clock; a window draws off the main thread, one frame at
     /// a time, and requests made meanwhile wait as one: the latest, measuring if any of them asked to.
     func testFramesDrawAtOnceForTheProbeAndOneAtATimeForAWindow() throws {
-        let skin = try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist())
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist())
         func input(measures: Bool, content: Int = 0) -> AIMPSkinFrameScheduler.RenderInput {
             AIMPSkinFrameScheduler.RenderInput(skin: skin, size: CGSize(width: 40, height: 20), form: nil, host: AIMPSkinHostState(player: .probe),
                                                state: AIMPSkinState(), interaction: .init(), measures: measures,
@@ -360,8 +360,7 @@ final class AIMPSkinWindowTests: XCTestCase {
         window.draw(input(measures: true, content: 1)) { outputs.append($0) }
         window.draw(input(measures: false, content: 2)) { outputs.append($0) }
         XCTAssertTrue(outputs.isEmpty, "drawn off the main thread")
-        let landed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in outputs.count == 2 }, object: nil)
-        wait(for: [landed], timeout: 5)
+        runMainLoop(until: { outputs.count == 2 })
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertEqual(outputs.count, 2, "the two requests made while drawing drew once")
         guard outputs.count == 2 else { return }
@@ -374,7 +373,7 @@ final class AIMPSkinWindowTests: XCTestCase {
     /// window's last hover rects lack it: a panel shown only while the pointer is away from it (an
     /// inverse `IsActive` gate) is measured, not left out of every measured bound.
     func testAMeasureCountsAHoverSourceTheFrameFirstDraws() throws {
-        let skin = try AIMPSkinScriptTests.skin(form: """
+        let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
           <properties><property name="SizeMinimal" value="100,20"/></properties>
           <items>
@@ -409,7 +408,7 @@ final class AIMPSkinWindowTests: XCTestCase {
 
     func testTheSearchFieldTypesIntoTheListsSearchAndEscapeClearsItAndKeepsTyping() throws {
         let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 360, height: 96))
-        view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPSkinSurfaceRoutingTests.skinWithOwnPlaylist()), player: .probe)
+        view.runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), player: .probe)
         XCTAssertFalse(view.search.isTyping(at: NSPoint(x: 20, y: 10)))
         view.search.begin(.playlist, in: CGRect(x: 0, y: 0, width: 100, height: 20), indent: AIMPSkinLayout.searchMinIndent)
         XCTAssertEqual(view.skinState.lists.searchEditing, .playlist)
