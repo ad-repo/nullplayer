@@ -882,6 +882,11 @@ class ContextMenuBuilder {
     private static func buildUIMenu() -> NSMenu {
         let uiMenu = NSMenu()
         uiMenu.autoenablesItems = false
+        let searchSkins = NSMenuItem(title: "Search Skins...", action: #selector(MenuActions.searchSkins),
+                                     keyEquivalent: "")
+        searchSkins.target = MenuActions.shared
+        uiMenu.addItem(searchSkins)
+        uiMenu.addItem(.separator())
         if AppCapabilities.supports(.classicMode) {
             uiMenu.addItem(skinFamilyItem(.classic, menu: buildClassicSkinsMenu()))
         }
@@ -907,10 +912,6 @@ class ContextMenuBuilder {
             uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.cubeMenu()))
         }
         uiMenu.addItem(.separator())
-        let searchSkins = NSMenuItem(title: "Search Skins...", action: #selector(MenuActions.searchSkins),
-                                     keyEquivalent: "")
-        searchSkins.target = MenuActions.shared
-        uiMenu.addItem(searchSkins)
         let nextSkin = NSMenuItem(title: "Next Skin", action: #selector(MenuActions.selectNextSkin), keyEquivalent: "]")
         nextSkin.target = MenuActions.shared
         uiMenu.addItem(nextSkin)

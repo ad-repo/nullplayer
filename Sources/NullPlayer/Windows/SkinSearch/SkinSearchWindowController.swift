@@ -18,10 +18,13 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
 
     struct Card {
         let name: String
+        /// The family's name: this Mac's family, or the site's family column.
         let family: String
         let slug: String
+        /// The installed skin a click applies; nil when it is only listed on the site.
         let local: SkinCatalog.LocalSkin?
         let onServer: Bool
+        var installed: Bool { local != nil }
     }
 
     private let searchField = NSSearchField()
@@ -30,6 +33,8 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     private let status = NSTextField(labelWithString: "")
     private let grid = NSCollectionView()
     private var cards: [Card] = []
+    /// The skins installed here, read from disk when the window gains focus; typing only filters it.
+    private var installed: [SkinCatalog.LocalSkin] = []
     private var serverSkins: [SkinCatalog.ServerSkin]?
     private var serverFetch: Task<Void, Never>?
     private var showsServer: Bool { sourcePicker.selectedSegment == 1 }
@@ -94,29 +99,38 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
 
     // MARK: - Cards
 
-    /// Rebuilds the cards from the installed skins (read fresh: a skin may have been applied or
-    /// imported since) and, on the server tab, the fetched catalog.
+    /// Reads the installed skins from disk. Called when the window gains focus, since a skin may
+    /// have been applied or imported since; typing never scans.
+    private func reloadInstalled() { installed = SkinCatalog.localSkins() }
+
+    /// Rebuilds the cards from the in-memory lists, filtered by the search field.
     private func refresh() {
         let query = searchField.stringValue.trimmingCharacters(in: .whitespaces)
-        let matches = { (name: String) in query.isEmpty || name.localizedCaseInsensitiveContains(query) }
-        let local = SkinCatalog.localSkins()
-        let serverSlugs = Set((serverSkins ?? []).map(\.slug))
-        if showsServer {
-            let localBySlug = Dictionary(local.map { ($0.slug, $0) }, uniquingKeysWith: { first, _ in first })
-            cards = (serverSkins ?? []).filter { matches($0.name) }.map {
-                let installed = localBySlug[$0.slug]
-                return Card(name: $0.name, family: installed == nil ? $0.family : "\($0.family) · Installed",
-                            slug: $0.slug, local: installed, onServer: true)
-            }
-        } else {
-            cards = local.filter { matches($0.name) }.map {
-                Card(name: $0.name, family: $0.mode.displayName, slug: $0.slug, local: $0,
-                     onServer: serverSlugs.contains($0.slug))
-            }
-        }
+        cards = showsServer
+            ? Self.serverCards(serverSkins ?? [], installed: installed, matching: query)
+            : Self.localCards(installed, serverSlugs: Set((serverSkins ?? []).map(\.slug)), matching: query)
         grid.reloadData()
         if showsServer, serverSkins == nil { return } // the fetch sets the status
         status.stringValue = "\(cards.count) skin\(cards.count == 1 ? "" : "s")"
+    }
+
+    static func localCards(_ installed: [SkinCatalog.LocalSkin], serverSlugs: Set<String>, matching query: String) -> [Card] {
+        installed.filter { matches($0.name, query) }.map {
+            Card(name: $0.name, family: $0.mode.displayName, slug: $0.slug, local: $0,
+                 onServer: serverSlugs.contains($0.slug))
+        }
+    }
+
+    static func serverCards(_ listed: [SkinCatalog.ServerSkin], installed: [SkinCatalog.LocalSkin],
+                            matching query: String) -> [Card] {
+        let bySlug = Dictionary(installed.map { ($0.slug, $0) }, uniquingKeysWith: { first, _ in first })
+        return listed.filter { matches($0.name, query) }.map {
+            Card(name: $0.name, family: $0.family, slug: $0.slug, local: bySlug[$0.slug], onServer: true)
+        }
+    }
+
+    private static func matches(_ name: String, _ query: String) -> Bool {
+        query.isEmpty || name.localizedCaseInsensitiveContains(query)
     }
 
     @objc private func sourceChanged() {
@@ -141,8 +155,11 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
 
     /// Coming back to the window after picking a skin photographs that skin, so its card is current.
     func windowDidBecomeKey(_ notification: Notification) {
-        _ = SkinCatalog.snapshotShownSkin()
-        refresh()
+        reloadInstalled()
+        Task { @MainActor in
+            await SkinPreviewStore.saveShownSkin(of: installed.first(where: \.isShown))
+            refresh()
+        }
     }
 
     // MARK: - Collection view
@@ -152,7 +169,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     func collectionView(_ collectionView: NSCollectionView,
                         itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: SkinCardItem.identifier, for: indexPath)
-        (item as? SkinCardItem)?.show(cards[indexPath.item])
+        (item as? SkinCardItem)?.show(cards[indexPath.item], notesInstalled: showsServer)
         return item
     }
 
@@ -206,17 +223,18 @@ private final class SkinCardItem: NSCollectionViewItem {
     }
 
     @MainActor
-    func show(_ card: SkinSearchWindowController.Card) {
+    /// `notesInstalled`: the site's tab, where a skin installed here says so; every card on This Mac is.
+    func show(_ card: SkinSearchWindowController.Card, notesInstalled: Bool) {
         slug = card.slug
         name.stringValue = card.name
-        detail.stringValue = card.family
-        view.toolTip = card.local == nil ? card.name : "\(card.name) — click to apply"
+        detail.stringValue = notesInstalled && card.installed ? "\(card.family) · Installed" : card.family
+        view.toolTip = card.installed ? "\(card.name) — click to apply" : card.name
         view.layer?.borderWidth = card.local?.isShown == true ? 2 : 0
         view.layer?.borderColor = NSColor.controlAccentColor.cgColor
         picture.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 32, weight: .light))
         Task { @MainActor in
-            let image = await SkinCatalog.preview(slug: card.slug, onServer: card.onServer)
+            let image = await SkinPreviewStore.preview(slug: card.slug, onServer: card.onServer)
             if let image, slug == card.slug { picture.image = image }
         }
     }

@@ -20,4 +20,22 @@ final class SkinCatalogTests: XCTestCase {
             .init(slug: "wmp-x", name: "X", family: "Windows Media Player"),
         ])
     }
+
+    @MainActor
+    func testSearchCardsMergeInstalledAndListedSkinsAndFilterByName() {
+        let installed = [SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Base 2.91", action: nil, keyEquivalent: ""))]
+        let listed = [SkinCatalog.ServerSkin(slug: "classic-base-2-91", name: "Base 2.91", family: "Winamp Classic"),
+                      SkinCatalog.ServerSkin(slug: "wmp-x", name: "X", family: "Windows Media Player")]
+
+        let local = SkinSearchWindowController.localCards(installed, serverSlugs: ["classic-base-2-91"], matching: "")
+        XCTAssertEqual(local.map(\.installed), [true])
+        XCTAssertEqual(local.map(\.onServer), [true])
+
+        let server = SkinSearchWindowController.serverCards(listed, installed: installed, matching: "")
+        XCTAssertEqual(server.map(\.installed), [true, false])
+        XCTAssertEqual(SkinSearchWindowController.serverCards(listed, installed: installed, matching: "BASE").map(\.slug),
+                       ["classic-base-2-91"])
+        XCTAssertEqual(SkinSearchWindowController.serverCards(listed, installed: [], matching: "").map(\.installed),
+                       [false, false])
+    }
 }
