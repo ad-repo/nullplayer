@@ -293,6 +293,16 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertEqual(try pixel(made?.plain, 1, 1), [255, 255, 255, 255])
     }
 
+    /// SatanasSkin666's dark red is 2.44:1 on Compact Mode's bar. `NSColor.blended` changes colour space, which made it
+    /// 2.54:1 and let it through.
+    func testTheContrastIsThatOfTheColourDrawn() throws {
+        let red: RGB = [176, 0, 0], current: RGB = [223, 0, 0]
+        let made = SkinElements.TextFont.lettering(of: sheet(background: [0, 0, 0], letter: red),
+                                                   on: NSColor(calibratedWhite: 0.07, alpha: 1),
+                                                   colors: colors(on: [0, 0, 0], text: red, current: current))
+        XCTAssertEqual(try pixel(made?.plain, 1, 1), current + [255])
+    }
+
     /// The title's plate and the list each have their own sheets; the marquee has none.
     func testTheTitlePlateHasItsOwnSheets() throws {
         let boxed = skin(sheet(background: olive, letter: light), colors(on: olive))

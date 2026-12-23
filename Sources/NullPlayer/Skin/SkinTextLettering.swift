@@ -148,7 +148,7 @@ extension SkinElements.TextFont {
         let strokes = coverages.filter { $0 >= minimumShareOfAColour }.sorted()
         let typical = strokes.isEmpty ? 1 : strokes[strokes.count / 2]
         func isLegible(_ color: NSColor, strength: Double) -> Bool {
-            guard let drawn = seen.blended(withFraction: strength, of: color) else { return false }
+            let drawn = SkinnedSurfaceStyle.blend(ground, toward: color, by: strength)
             return SkinnedSurfaceStyle.contrastRatio(drawn, ground) >= minimumContrast
         }
         func legible(_ candidates: NSColor...) -> NSColor {
