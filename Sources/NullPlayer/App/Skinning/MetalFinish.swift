@@ -42,6 +42,15 @@ enum MetalFinish: CaseIterable {
     static let lightShare = 0.20
     static let darkShare = 0.40
 
+    /// The most pixels a face is drawn at to be sampled: the renderer's own canvas budget. A larger one is
+    /// not drawn, so its skin publishes the flat style rather than allocating the bitmap.
+    static let maximumSamplePixels: CGFloat = 16_777_216
+
+    /// Whether a face of `size` points may be drawn to sample (`maximumSamplePixels`).
+    static func fitsSample(_ size: CGSize) -> Bool {
+        size.width >= 1 && size.height >= 1 && size.width * size.height <= maximumSamplePixels
+    }
+
     /// The finish nearest the metal in `face`, or nil when too little of it is metal.
     static func match(face: CGImage, evidence: Evidence = .none) -> MetalFinish? {
         guard let pixels = Pixels(face), let metal = metalPixels(in: pixels, evidence: evidence) else { return nil }

@@ -674,13 +674,19 @@ final class WinampModernMainView: NSView {
 
     func readMetalFinish() { metalFinish = drawnMetalFinish() }
 
+    /// True while `drawnMetalFinish` draws: a `vis_classic` box's once-per-skin profile match reads the finish,
+    /// which is not assigned yet, so it waits for the next frame (`WinampModernSpectrumAnalyzerRenderers`).
+    private(set) var isCapturingMetalFinish = false
+
     private func drawnMetalFinish() -> MetalFinish? {
         let size = renderer.canvasSize
-        guard size.width >= 1, size.height >= 1,
+        guard MetalFinish.fitsSample(size),
               let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                                       bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        isCapturingMetalFinish = true
         renderer.draw(in: context)
+        isCapturingMetalFinish = false
         return context.makeImage().flatMap { MetalFinish.match(face: $0) }
     }
 

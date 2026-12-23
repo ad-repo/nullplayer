@@ -54,4 +54,11 @@ final class MetalFinishFamiliesTests: XCTestCase {
         let chosen = WasabiPalette.make(overrides: [.listText: .red]) { _ in nil }
         XCTAssertNil(SkinnedSurfaceStyle(palette: chosen, on: .aluminum).metalFinish)
     }
+
+    /// A face is sampled only inside the renderer's canvas budget; a larger one publishes the flat style.
+    func testSampleBudgetGatesOversizedFaces() {
+        XCTAssertTrue(MetalFinish.fitsSample(CGSize(width: 4096, height: 4096)))
+        XCTAssertFalse(MetalFinish.fitsSample(CGSize(width: 4097, height: 4096)))
+        XCTAssertFalse(MetalFinish.fitsSample(CGSize(width: 0, height: 100)))
+    }
 }
