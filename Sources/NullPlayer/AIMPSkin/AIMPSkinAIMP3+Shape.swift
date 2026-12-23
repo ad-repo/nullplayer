@@ -108,6 +108,35 @@ extension AIMPSkinAIMP3 {
             self.name = name
             self.placement = placement
         }
+
+        /// One binding of this control: `source`'s `pin` to `target`.
+        mutating func bind(_ source: String, _ pin: String, _ target: String) {
+            links.append(.init(source: source, pin: pin, target: target))
+        }
+    }
+
+    /// The playlist's tab row, as AIMP 3.0's `[TabCtrl]` and AIMP 2's settings give it (`Shape.tabs`).
+    struct TabRow {
+        /// `TabsOffset`: the row of tabs set in from the left and top.
+        var offsets = AIMPSkinImage.Margins()
+        /// `ActiveTabTextOffset`: the lit tab's caption, set in from its tab.
+        var textOffsets: AIMPSkinImage.Margins?
+        var alignment = AIMPSkinTextAlign.left
+        var isVertical = false
+        /// `ActiveTab`'s font, and `PlayingActiveTab`'s (`ActiveTab`'s when none is given) while playing.
+        var activeFont = AIMPSkinFont.standard
+        var playingFont = AIMPSkinFont.standard
+
+        /// AIMP 3.0's `[TabCtrl]`.
+        static func aimp3(_ section: INIFile.Section?) -> TabRow {
+            guard let section else { return TabRow() }
+            let active = AIMPSkinFont(flat: section["ActiveTab"]) ?? .standard
+            return TabRow(offsets: AIMPSkinImage.Margins(section["TabsOffset"]) ?? AIMPSkinImage.Margins(),
+                          textOffsets: AIMPSkinImage.Margins(section["ActiveTabTextOffset"]),
+                          alignment: section["TextAlignment"] == "2" ? .center : .left,
+                          isVertical: section["VerticalLayout"] == "1",
+                          activeFont: active, playingFont: AIMPSkinFont(flat: section["PlayingActiveTab"]) ?? active)
+        }
     }
 
     /// Reads the layout documents and the objects into `Shaped` items.
@@ -119,11 +148,8 @@ extension AIMPSkinAIMP3 {
         /// Each item's objects, back to front, by the item's name without regard to case, as
         /// `[Parents]` and the layout may differ in it.
         let objects: [String: [Object]]
-        /// `[TabCtrl] ActiveTab`: the lit tab's font.
-        let activeTab: String?
-        /// An AIMP 3.0 skin's whole `[TabCtrl]` section (`TabsOffset`, the tab fonts, their text
-        /// offsets and alignment); empty for AIMP 2's.
-        var tabSettings: [String: String] = [:]
+        /// The playlist's tab row.
+        var tabRow = TabRow()
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`, their `…Hdr` titles) and colours
         /// (`BK`, `ABK`, `SBK`, `SABK`).
         let playlist: [String: String]
@@ -144,13 +170,15 @@ extension AIMPSkinAIMP3 {
         private var framesRead = 0
         /// More frames than any AIMP 3.0 skin docks (`PlaylistFrame` and `EqFrame`).
         private static let mostFrames = 64
+        /// Frames docked inside one another, deeper than any AIMP 3.0 skin nests them: each level is a
+        /// frame's whole item tree on the worker's stack (`AIMPSkinWorker`), so the depth is capped.
+        private static let mostNestedFrames = 8
 
-        init(frame: @escaping (String) -> [Layout]?, images: [String: AIMPSkinImage], objects: [Object], activeTab: String?,
+        init(frame: @escaping (String) -> [Layout]?, images: [String: AIMPSkinImage], objects: [Object],
              playlist: [String: String]) {
             self.frame = frame
             self.images = images
             self.objects = Dictionary(grouping: objects, by: { $0.item.lowercased() }).mapValues { $0.sorted { $0.z < $1.z } }
-            self.activeTab = activeTab
             self.playlist = playlist
         }
 
@@ -210,7 +238,8 @@ extension AIMPSkinAIMP3 {
                 // A dock site holds a frame of its own layout (`PlaylistFrame`; the equalizer's is
                 // `EqFrame`); one that does not read is a finding, and the site is left as if it had none.
                 let file = name.caseInsensitiveCompare("EqualizerFrame") == .orderedSame ? "EqFrame.xml" : name + ".xml"
-                if !framesReading.contains(file.lowercased()), framesRead < Self.mostFrames, let layout = frame(file) {
+                if !framesReading.contains(file.lowercased()), framesRead < Self.mostFrames, framesReading.count < Self.mostNestedFrames,
+                   let layout = frame(file) {
                     framesRead += 1
                     framesReading.insert(file.lowercased())
                     items = []
@@ -295,39 +324,24 @@ extension AIMPSkinAIMP3 {
             AIMPPlacement.Info(anchors: anchors, margins: margins, size: CGSize(width: Int(size.width), height: Int(size.height)))
         }
 
-        /// The playlist tabs: NullPlayer has one playlist, its tab lit.
+        /// The playlist tabs: NullPlayer has one playlist, its tab lit, as AIMP 5.40 draws it: the lit
+        /// tab (`TabCtrlTab`'s second frame of two) `TabsOffset` in from the row's left and top, its
+        /// caption in `ActiveTab`'s font, `PlayingActiveTab`'s while playing, set in by
+        /// `ActiveTabTextOffset`, centred when `TextAlignment` is 2 (Delphi's `taCenter`). Glass
+        /// Elegant: a dark pill 25 px in, "Default" centred in orange-red.
         func tabs() -> [Spec] {
             guard let tab = picture("TabCtrlTab") else { return [] }
-            if !tabSettings.isEmpty { return [aimp3Tabs(tab)] }
-            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 0, 0], margins: [0, 0, 0, 0], size: tab.frameSize))
-            spec.type = .textDisplay
-            spec.picture = "TabCtrlTab"
-            spec.frame = tab.frameCount > 2 ? 2 : 0
-            spec.template = "%PlaylistName"
-            spec.confined = true
-            spec.font = activeTab ?? "Tahoma,0,12,0"
-            return [spec]
-        }
-
-        /// An AIMP 3.0 skin's tab row as AIMP 5.40 draws it: the lit tab (`TabCtrlTab`'s second
-        /// frame of two) `TabsOffset` in from the row's left and top, its caption in `ActiveTab`'s
-        /// font, `PlayingActiveTab`'s while playing, set in by `ActiveTabTextOffset`, centred when
-        /// `TextAlignment` is 2 (Delphi's `taCenter`). Glass Elegant: a dark pill 25 px in, "Default"
-        /// centred in orange-red.
-        private func aimp3Tabs(_ tab: AIMPSkinImage) -> Spec {
-            let row = AIMPSkinImage.Margins(tabSettings["TabsOffset"]) ?? AIMPSkinImage.Margins()
-            let font = { (key: String) in AIMPSkinFont(flat: tabSettings[key]) ?? AIMPSkinFont(flat: activeTab) ?? .standard }
-            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, 0], margins: [row.left, row.top, row.right, 0],
+            let row = tabRow
+            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, 0],
+                                                                      margins: [row.offsets.left, row.offsets.top, row.offsets.right, 0],
                                                                       size: tab.frameSize))
             spec.type = .panel
             spec.confined = true
-            spec.tabs = AIMPSkinControl.Tabs(source: nil, picture: nil, optionsPicture: "TabCtrlTab", font: font("ActiveTab"),
-                                             activeFont: font("ActiveTab"), playingFont: font("PlayingActiveTab"),
-                                             isVertical: tabSettings["VerticalLayout"] == "1",
-                                             offsets: AIMPSkinImage.Margins(tabSettings["ActiveTabTextOffset"]),
-                                             alignment: tabSettings["TextAlignment"] == "2" ? .center : .left,
-                                             rowOffsets: nil) // placed by `TabsOffset` above
-            return spec
+            spec.tabs = AIMPSkinControl.Tabs(source: nil, picture: nil, optionsPicture: "TabCtrlTab", font: row.activeFont,
+                                             activeFont: row.activeFont, playingFont: row.playingFont,
+                                             isVertical: row.isVertical, offsets: row.textOffsets,
+                                             alignment: row.alignment, rowOffsets: nil) // placed by `TabsOffset` above
+            return [spec]
         }
     }
 }

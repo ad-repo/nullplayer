@@ -107,7 +107,7 @@ only with a measured reason.
 | `transport` | play, pause, toggle, stop, next, previous | `AudioEngine` (which forwards to a cast itself) |
 | `set_playback` | volume (0-100 or ±n), shuffle, repeat, speed, position (`90`, `1:30`, `+30`), `rating` 0-5 stars (0 clears), `sleep` (`30`, `1h`, `1:30`, `track`, `queue`, `off`) | engine properties, `seek`/`seekBy`, `TrackRatingService.setRating`, `SleepTimerManager` |
 | `queue` | list, jump, remove, move, clear, shuffle, reverse (1-based rows); `save` a named playlist of the queue or of `ref` rows | engine queue API, `PlaylistSaver` |
-| `eq` | preset (fuzzy), enabled, preamp; no arguments lists presets | `EQPreset.apply(to:)`, the engine's EQ setters |
+| `effects` | EQ: preset (fuzzy), enabled, preamp. Sound effects: `effect` (echo, reverb, flanger, chorus, or `off`) with `on`, `mix`, `preset`, `delay`, `feedback`, `speed`, `depth`, `room`; a change switches the effect on unless `on:false`; every write, EQ or effect, ends with `statusLine()`; a preset is matched by its exact name, case aside, never fuzzy and never a `#N` row (the user's presets change), a blank `effect` is refused rather than read as an EQ call, `effect:"off"` takes no other setting, and a blank `effect`, `preset` or `room` is refused, never dropped; values clamp to the effect's range, and a setting the call names that its target does not take (an effect's setting the effect lacks, or `enabled`/`preamp` with an effect) is refused before anything changes. No arguments lists the EQ presets and every effect; `effect` alone lists its values and presets. Was `eq`, which still runs it (`MCPProtocol.renamed`) | `EQPreset.apply(to:)`, the engine's EQ setters; `SoundEffectsController` and the `SoundEffect.parameters` table (`MCPTools+Effects.swift`) |
 | `search` | ranked artist, album, track, playlist and station hits over every connected source; `artist` narrows albums and tracks | `SourceQueries`, `RadioManager.searchStations` |
 | `browse` | sources, artists, albums, tracks, playlists, genres, stations, libraries; `taste`, `top`, `recent`, `forgotten` (play history, `period`); `collection`, `unplayed` (`genre`, `decade`, `artist`), `missing` (`names`) from the Model Analysis Index | `SourceQueries`; `PlayHistoryStore` (`MCPTools+History.swift`); `AnalysisIndexStore` (`MCPTools+Index.swift`) |
 | `play` | by `query` (best hit, or a URL or path) or `ref` (one row, a range, a list or `all`); mode now, next, queue or replace; shuffle; `to` sends it to a device, checked before playback starts, and a failure after it is reported as partial; `kind` movie/episode (with `show`) casts to the TV in `to`. `next` and `queue` only queue: they refuse `to`, stations and video | `CLISourceResolver.resolve` and `TrackVerb.perform` |
@@ -117,7 +117,7 @@ only with a measured reason.
 | `window` | list, show or hide windows | **Windows menu** |
 | `skin` | list or switch skins and families, next or previous | **Skins menu** |
 | `visualization` | every visual choice for every window | **Visuals menu** |
-| `option` | gapless, crossfade, and under `Effects ›` normalization, SRS, the sound effects… | **Options menu** |
+| `option` | gapless, crossfade, and under `Effects ›` normalization, SRS, Sound Effects Off… (an effect's own row opens its window, a dialog the walk leaves out: `effects` shapes them) | **Options menu** |
 
 Every menu tool takes `filter`: the rows whose path contains it, or `filter:"current"` for the ticked
 rows on the live branch (`MCPMenu.Entry.isCurrent`). The Skins menu ticks the family on screen *and*
@@ -250,7 +250,7 @@ Follow `live-ui-testing`. For this subsystem:
 - A cold first search, right after launch while the servers preload, takes ~18 s for an artist
   search across five sources (Rush, 741 Plex tracks). The HTTP listener allows 120 s, matching the
   stdio bridge; FlyingFox's 15 s default dropped it with an empty reply.
-- An open Equalizer window follows `eq` because the engine's whole-EQ setters (preamp, on/off, a
+- An open Equalizer window follows `effects` because the engine's whole-EQ setters (preamp, on/off, a
   classic curve) post `.eqChangedOutsideEqualizer`; single-band drags do not post. Any new whole-EQ
   setter must post it too.
 - One global ref list. Two clients talking at once overwrite each other's `#N`.

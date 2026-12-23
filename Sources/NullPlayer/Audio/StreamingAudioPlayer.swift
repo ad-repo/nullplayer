@@ -264,6 +264,7 @@ class StreamingAudioPlayer {
 
         // Create the player
         player = AudioPlayer()
+        StreamRenderHeadroom.install(on: player)
 
         // Create and configure the EQ. Always build the node with the full physical band
         // count so it can host either layout without being rebuilt on a UI-mode switch.

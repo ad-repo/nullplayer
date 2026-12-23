@@ -56,10 +56,162 @@ final class MCPServerTests: XCTestCase {
     }
 
     func testAMisspelledToolNameStillRuns() async {
-        // eq {} reads the engine's EQ: no window, no playback.
-        let (text, isError) = await MCPProtocol.call("eqq", arguments: [:])
+        // effects {} reads the engine's EQ and sound effects: no window, no playback.
+        let (text, isError) = await MCPProtocol.call("efects", arguments: [:])
         XCTAssertFalse(isError, text)
         XCTAssertTrue(text.contains("Presets:"))
+    }
+
+    // MARK: - effects (was eq)
+
+    /// Runs `body` and puts the app's sound effects back as they were.
+    @MainActor
+    private func keepingSoundEffects(_ body: () async throws -> Void) async rethrows {
+        let controller = WindowManager.shared.audioEngine.soundEffectsController
+        let saved = controller.settings
+        defer { controller.update { $0 = saved } }
+        try await body()
+    }
+
+    func testTheOldEqNameRunsEffects() async {
+        let (text, isError) = await MCPProtocol.call("eq", arguments: [:])
+        XCTAssertFalse(isError, text)
+        XCTAssertTrue(text.contains("Presets:"))
+        XCTAssertTrue(text.contains("Flanger"), "the sound effects are listed with the EQ")
+    }
+
+    @MainActor
+    func testEffectsSetsAnEffectsSettingClampedAndSwitchesItOn() async throws {
+        try await keepingSoundEffects {
+            let controller = WindowManager.shared.audioEngine.soundEffectsController
+            controller.setOn(.echo, false)
+            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "echo", "delay": "300"])
+            XCTAssertFalse(isError, text)
+            XCTAssertEqual(controller.settings.echoDelay, 0.3, accuracy: 1e-9)
+            XCTAssertTrue(controller.settings.on.contains(.echo))
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "echo", "delay": 5000, "on": false])
+            XCTAssertFalse(isError, text)
+            XCTAssertEqual(controller.settings.echoDelay, 1, accuracy: 1e-9)
+            XCTAssertFalse(controller.settings.on.contains(.echo))
+        }
+    }
+
+    @MainActor
+    func testEffectsPicksAnEffectsPresetByAFuzzyName() async throws {
+        try await keepingSoundEffects {
+            let (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "flanger", "preset": "jet"])
+            XCTAssertFalse(isError, text)
+            XCTAssertEqual(WindowManager.shared.audioEngine.soundEffectsController.currentPreset(of: .flanger)?.name, "Jet")
+        }
+    }
+
+    @MainActor
+    func testEffectsRefusesASettingTheEffectLacksAndChangesNothing() async throws {
+        try await keepingSoundEffects {
+            let controller = WindowManager.shared.audioEngine.soundEffectsController
+            let before = controller.settings
+            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "flanger", "room": "cathedral", "mix": 90])
+            XCTAssertTrue(isError)
+            XCTAssertTrue(text.contains("Flanger has no room"), text)
+            XCTAssertEqual(controller.settings, before)
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["mix": 40])
+            XCTAssertTrue(isError)
+            XCTAssertTrue(text.contains("pass effect"), text)
+            // An EQ setting beside an effect is refused too, not silently dropped.
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "reverb", "preamp": 3])
+            XCTAssertTrue(isError)
+            XCTAssertTrue(text.contains("Reverb has no preamp"), text)
+            XCTAssertEqual(controller.settings, before)
+        }
+    }
+
+    func testTheOldEqNameIgnoresCaseAndSpaceAround() async {
+        for name in ["EQ", " eq "] {
+            let (text, isError) = await MCPProtocol.call(name, arguments: [:])
+            XCTAssertFalse(isError, "\(name): \(text)")
+            XCTAssertTrue(text.contains("Flanger"), "\(name) runs effects")
+        }
+    }
+
+    @MainActor
+    func testEffectsOffTakesNoOtherSettingAndEndsWithTheStatusLine() async throws {
+        try await keepingSoundEffects {
+            let controller = WindowManager.shared.audioEngine.soundEffectsController
+            controller.setOn(.echo, true)
+            let before = controller.settings
+            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "off", "preamp": 3])
+            XCTAssertTrue(isError, text)
+            XCTAssertEqual(controller.settings, before, "a refused off changes nothing")
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "off", "preset": "Jet"])
+            XCTAssertTrue(isError, text)
+            XCTAssertEqual(controller.settings, before)
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "off"])
+            XCTAssertFalse(isError, text)
+            XCTAssertFalse(controller.settings.on.contains(.echo))
+            XCTAssertTrue(text.hasPrefix("Sound effects off"), text)
+            XCTAssertTrue(text.contains("shuffle"), "a change ends with the status line: \(text)")
+        }
+    }
+
+    @MainActor
+    func testAnEffectWriteEndsWithTheStatusLine() async throws {
+        try await keepingSoundEffects {
+            let (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "chorus", "mix": 30])
+            XCTAssertFalse(isError, text)
+            XCTAssertTrue(text.contains("shuffle"), "a change ends with the status line: \(text)")
+        }
+    }
+
+    /// Presets match by exact name, case aside, on fixtures: a saved "Warm Hall 2" is not "Warm Hall",
+    /// and a row number is not a preset whatever the user has saved.
+    func testAnEffectPresetMatchesItsExactNameOnly() {
+        let fixtures = [SoundEffectPreset(name: "Warm Hall 2", settings: SoundEffectSettings()),
+                        SoundEffectPreset(name: "2", settings: SoundEffectSettings())]
+        XCTAssertNil(MCPTools.presetNamed("Warm Hall", in: fixtures))
+        XCTAssertNil(MCPTools.presetNamed("2 ", in: [fixtures[0]]))
+        XCTAssertEqual(MCPTools.presetNamed("warm hall 2", in: fixtures)?.name, "Warm Hall 2")
+        XCTAssertEqual(MCPTools.presetNamed("2", in: fixtures)?.name, "2")
+    }
+
+    /// An EQ argument that does not parse refuses the whole call before the EQ preset is applied.
+    @MainActor
+    func testAMalformedEqArgumentChangesNoEqSetting() async {
+        let engine = WindowManager.shared.audioEngine
+        let enabled = engine.isEQEnabled(), preamp = engine.getPreamp()
+        defer { engine.setEQEnabled(enabled); engine.setPreamp(preamp) }
+        engine.setEQEnabled(false)
+        let (text, isError) = await MCPProtocol.call("effects", arguments: ["preset": "I'm Old", "preamp": "loud"])
+        XCTAssertTrue(isError, text)
+        XCTAssertFalse(engine.isEQEnabled(), "the preset was not applied: \(text)")
+    }
+
+    /// A blank effect is a supplied selector that is blank, not an omitted one: it must not reach the EQ.
+    @MainActor
+    func testABlankEffectIsRefusedAndNeverReachesTheEq() async {
+        let engine = WindowManager.shared.audioEngine
+        let enabled = engine.isEQEnabled()
+        defer { engine.setEQEnabled(enabled) }
+        engine.setEQEnabled(false)
+        let (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "  ", "preset": "I'm Old"])
+        XCTAssertTrue(isError, text)
+        XCTAssertTrue(text.contains("effect is blank"), text)
+        XCTAssertFalse(engine.isEQEnabled())
+    }
+
+    /// A blank preset or room is refused like a blank effect, not dropped.
+    @MainActor
+    func testABlankPresetOrRoomIsRefusedAndChangesNothing() async throws {
+        try await keepingSoundEffects {
+            let controller = WindowManager.shared.audioEngine.soundEffectsController
+            let before = controller.settings
+            var (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "reverb", "room": " ", "mix": 40])
+            XCTAssertTrue(isError, text)
+            XCTAssertTrue(text.contains("room is blank"), text)
+            (text, isError) = await MCPProtocol.call("effects", arguments: ["effect": "echo", "preset": ""])
+            XCTAssertTrue(isError, text)
+            XCTAssertTrue(text.contains("preset is blank"), text)
+            XCTAssertEqual(controller.settings, before)
+        }
     }
 
     // MARK: - The cheap-model rules

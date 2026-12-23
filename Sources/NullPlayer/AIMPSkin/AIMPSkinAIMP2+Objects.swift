@@ -17,13 +17,17 @@ extension AIMPSkinAIMP2 {
     private static let withoutCounterpart: Set<String> = ["sleeptime"]
     /// What a `ClassTextLabel;N` shows: title, artist, album, year, genre.
     private static let labelTemplates = ["1": "%T", "2": "%R", "3": "%A", "4": "%Y", "5": "%G"]
-    /// Version 2's objects with no parent that are not the equalizer's: the playlist's own
-    /// parts (its title bar's keys, scroll bar and tab scroll keys) and quick file info.
+    /// The playlist's own parts (its detached title bar's keys, its scroll bar, its tab scroll keys):
+    /// no panel's objects, whatever parent the skin gives them.
     private static let playlistParts: Set<String> = ["plsmenu", "plsclose", "playlistscroll", "tcn", "tcp"]
+    /// A playlist row's star strip: four states side by side.
+    private static let ratingFrames = 4
     /// A digit strip's glyphs: 0–9, the separator, the minus and a blank, as AIMP 3's.
     private static let digitGlyphs = 13
     /// The largest window side a skin's `FormMinW`/`FormMinH` is taken at.
     private static let largestSide = 16_384
+    /// The lit tab's caption is set in this many px past `ActiveTabMargineOffset`, as AIMP 5.40 sets it.
+    private static let tabTextInset = 2
 
     /// One object as AIMP 2 places it, whichever version wrote it, before it is an `Object`.
     struct Placed {
@@ -54,8 +58,8 @@ extension AIMPSkinAIMP2 {
         var sizingEdge: String?
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`, `SBK`, `SABK`).
         var playlist: [String: String] = [:]
-        /// The lit tab's font.
-        var activeTab: String?
+        /// The playlist's tab row .
+        var tabs = AIMPSkinAIMP3.TabRow()
         /// The window's least size (`FormMinW`/`FormMinH`).
         var minimumSize: CGSize?
     }
@@ -84,6 +88,9 @@ extension AIMPSkinAIMP2 {
             images["bottomdock.img"] = state
         }
         if let tab = images["activetab.img"] { images["tabctrltab.img"] = tab }
+        if let rating = images["playlistrating.img"], rating.width >= Self.ratingFrames {
+            images["playlistrating.img"] = rating.laidOut(AIMPSkinImage.Layout(frames: Self.ratingFrames))
+        }
         // An arrow that declares no `SkinFrames` takes the default states AIMP 3.0's arrows without one do
         // (`ScrollArrowNames.frames`), a single-frame strip at least a state wide; a declared one stands.
         let frames = AIMPControlClass.ScrollArrowNames.frames
@@ -245,9 +252,10 @@ extension AIMPSkinAIMP2 {
     }
 
     /// The objects as AIMP 3.0 places them, stacked in the order found: `PlaceAnchors` and
-    /// `PlaceMargins` from the bounds and `Align`.
+    /// `PlaceMargins` from the bounds and `Align`. The playlist's own parts are left out only here, once
+    /// `layOut` has cut their pictures by their `SkinFrames`.
     func objects(_ placed: [Placed]) -> [Object] {
-        placed.enumerated().compactMap { z, object in
+        placed.filter { !Self.playlistParts.contains($0.name.lowercased()) }.enumerated().compactMap { z, object in
             guard let kind = AIMPSkinAIMP3.Kind(custom: object.custom, base: object.base, setting: object.setting) else { return nil }
             let b = object.bounds
             let right = Int(panelSize(object).width) - b[2]
@@ -275,7 +283,7 @@ extension AIMPSkinAIMP2 {
             let side = { (key: String) in min(max(0, Int(ini["File", key] ?? "") ?? 0), Self.largestSide) }
             let least = CGSize(width: side("FormMinW"), height: side("FormMinH"))
             return Settings(sizingEdge: ini["File", "FormDisableResizing"] == "0" ? Self.sizingEdge : nil,
-                            playlist: AIMPSkinAIMP3.playlistSettings(ini), activeTab: ini["TabCtrl", "ActiveTab"],
+                            playlist: AIMPSkinAIMP3.playlistSettings(ini), tabs: Self.tabRow(ini["TabCtrl"], activeFont: ini["TabCtrl", "ActiveTab"]),
                             minimumSize: least == .zero ? nil : least)
         }
         let switchOf = { (key: String) in ini["SKIN_WIDTHS", "switch_" + key] }
@@ -292,7 +300,19 @@ extension AIMPSkinAIMP2 {
         // Version 2 has no resizing key, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170: 275 to
         // 475 px from its bottom edge, its width locked, as `windowWidthFixed` holds it). AIMP's floor is
         // 275; NullPlayer does not enforce it yet (A134).
-        return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, activeTab: ini["SKIN_FONTS", "activetab"])
+        return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, tabs: Self.tabRow(ini["SKIN_WIDTHS"], activeFont: ini["SKIN_FONTS", "activetab"]))
+    }
+
+    /// The tab row as AIMP 5.40's conversions draw it: the lit tab `Offset` px in, its caption centred
+    /// between `ActiveTabMargineOffset` + `tabTextInset` px at each side, `ActiveTabTextOffset` down.
+    private static func tabRow(_ section: INIFile.Section?, activeFont: String?) -> AIMPSkinAIMP3.TabRow {
+        let number = { (key: String) in section?[key].flatMap { Int($0) } ?? 0 }
+        // A skin may write any number: held to the largest window side, so the inset cannot overflow.
+        let inset = min(max(number("ActiveTabMargineOffset"), -Self.largestSide), Self.largestSide) + Self.tabTextInset
+        let active = AIMPSkinFont(flat: activeFont) ?? .standard
+        return AIMPSkinAIMP3.TabRow(offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0),
+                                    textOffsets: AIMPSkinImage.Margins(left: inset, top: number("ActiveTabTextOffset"), right: inset, bottom: 0),
+                                    alignment: .center, activeFont: active, playingFont: active)
     }
 
     /// The panel's size as the skin was saved: version 3's `ParentBounds`, else its picture's

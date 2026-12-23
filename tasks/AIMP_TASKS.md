@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **194**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **195**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -387,7 +387,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     PR #1027's review (2026-12-16, verified) found four of these again: `load#3` (B1: controls built
     before `hold()` fills `byName`, so a control's name is never a declared one; a restyle now reads
     it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`), `layout#12` (the
-    natural-size ladder) and `paint#9` (the painter's 20-case dispatcher); text in
+    natural-size ladder) and `paint#9` (the painter's 20-case dispatcher, done in A175); text in
     `docs/aimp/pr-1027-review/findings/`.
 12. **Script leftovers from review round 2:** a script's `ExecuteAction` on a link
     (`AIMPSkinScript+Bindings.swift`, `perform`) is a second "what a link press does" beside
@@ -407,13 +407,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     verdicts in `verified-ranked.tsv`). S3: `script#4` (a host `ask()` appended per call, then
     scanned: quadratic in one tick, about 1e8 comparisons). S4: `script#8`
     to `#12`. **Done when** each is fixed or closed with a reason.
-135. **Loading and format-reader follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
-    `4-loading.md`). S3: `load#2` (a 64-frame AIMP 3.0 dock chain nests about 16K `item()` calls
-    on the worker stack), `load#4` (`AIMPNode.descendants` copies at every level, called about six
-    times a load), `load#6` (the reader chosen by a missing `AIMPMainForm.xml`, the decision
-    repeated). S4: `load#5`, `#7`, `#9` to `#14`, `#16` to `#18`, and `load#15`'s smaller points
-    (the non-zip import skips the extension check; `.inflatesPastDeclaredSize` maps to AM0002).
-    `load#3` is row 16's B1. **Done when** each is fixed or closed with a reason.
 136. **Layout, dataflow and state follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
     `2-layout.md`). S3: `layout#3` (`opening` shared by two measure cases), `#5` (scattered depth
     guards, a literal `depth < 8` three times), `#7`, `#8` (the page-gate rule in three places, with
@@ -421,11 +414,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `#13` (`fittedSize` reads the current state, then lays out the start state, unexplained). S4:
     `layout#2`, `#4`, `#11`, `#14` to `#27`. `layout#1` and `#12` are row 16's key-frame rules and
     natural-size search. **Done when** each is fixed or closed with a reason.
-137. **Painting follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `3-painting.md`).
-    S3: `paint#3` (a 4096-px spectrogram allocates 64 MB twice per frame), `paint#6` (a `bitz`
-    stream reserves its declared 1 GB before inflating), `paint#12` (a font's size scales up to
-    65535× from its tables, with only a floor). S4: `paint#8`, `#10`, `#11`, `#13` to `#21`.
-    `paint#9` is row 16's painter boilerplate. **Done when** each is fixed or closed with a reason.
 138. **AIMP windows and the shared seams they use, follow-ups from PR #1027's review: the shared half** (2026-12-16,
     verified; `docs/aimp/pr-1027-review/findings/` `5-windows.md`, `0-pr-wide.md`; re-verified 2026-12-23, the AIMP-only
     findings closed as A179). Each fix left here changes code other skin families run, so it waits on the maintainer:

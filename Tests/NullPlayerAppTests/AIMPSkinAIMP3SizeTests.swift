@@ -7,7 +7,7 @@ final class AIMPSkinAIMP3SizeTests: XCTestCase {
     /// `MinSize`, `MaxSize` and the resize flags read into the item's layout, as AIMP's conversion
     /// writes them as AIMP 4 properties.
     func testAnItemsLimitsReadIntoItsLayout() {
-        var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: [:], objects: [], activeTab: nil, playlist: [:])
+        var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: [:], objects: [], playlist: [:])
         let panel = shape.item(AIMPSkinAIMP3.Layout(AIMPNode.element("item", [
             "Class": "TAIMPLayoutContainerItem", "Name": "Container1", "MinSize": "176,301", "MaxSize": "741,0",
             "AllowResizeByHeight": "0", "AutoSize": "1"])))

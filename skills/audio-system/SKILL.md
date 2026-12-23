@@ -173,7 +173,7 @@ Wrapper around [AudioStreaming](https://github.com/dimitris-c/AudioStreaming) li
 
 AudioStreaming renders offline and plays through its own `kAudioUnitSubType_DefaultOutput` unit
 (the internal `AudioPlayer.player`), which `AudioEngine.setOutputDevice` never reaches and which
-follows the macOS default. `StreamOutputRouting` reaches that unit by reflection and sets
+follows the macOS default. `StreamOutputRouting` reaches that unit through `AudioPlayer.outputUnit` (reflection) and sets
 `kAudioOutputUnitProperty_CurrentDevice`. `AudioEngine.routeStreamingPlayers()` pushes the selected
 device — or the current macOS default under System Default — to both stream players whenever
 `currentOutputDeviceID` changes, a stream player is created, or `AudioOutputManager` posts
@@ -182,8 +182,14 @@ no longer in `outputDevices` (unplugged) routes streams to the macOS default ins
 `StreamingAudioPlayer` re-applies it before every `play(url:)` and on `.playing`; AudioStreaming
 creates the unit through a completion handler that currently runs synchronously inside
 `AudioPlayer.init`, and the `.playing` pass covers it turning asynchronous. `StreamOutputRoutingTests` fails if an AudioStreaming
-upgrade moves the unit; the app then logs `AudioPlayer.player not found` and streams fall back to
+upgrade moves the unit; the app then logs `output unit not found` and streams fall back to
 the macOS default.
+
+**Render headroom:** `StreamRenderHeadroom` wraps the same unit's `outputProvider`. When the speed is not
+1×, AudioStreaming (1.4.4 to 1.5.1) writes more input frames than the hardware buffer holds, damaging
+the heap; it gets a larger buffer and only the output is copied back. It is installed once, right after
+`AudioPlayer.init`, so unlike routing it needs the unit created synchronously. `StreamRenderHeadroomTests` fails
+if an upgrade moves the callback, or once the library no longer needs this.
 
 #### A seek while paused is held until resume
 
@@ -550,6 +556,27 @@ replacement makes fresh local nodes (`replaceLocalNodes`). An effect is heard wh
 Mix: off, Apple's two are bypassed and the kernel skips its line, so the chain is the dry signal
 sample for sample (`SoundEffectsTests`). A reverb's preset is reloaded only when its room changes,
 not on every turn of a knob. VLC's video audio bypasses both engines, as for the EQ.
+
+Each effect's window (`Windows/SoundEffects/SoundEffectWindowController.swift`, #1167) and the MCP
+`effects` tool read one table of settings, `SoundEffect.parameters` (`Audio/SoundEffectParameters.swift`):
+id, range in display units, `scale` to the stored value, step, and a logarithmic slider for Speed and
+Delay. Ranges stay inside the kernel's 40 ms line and 0.9 feedback. A click, a stepper step or an
+entered value writes with `update` (saved and announced at once); a slider drag or a knob writes with
+`adjust` (heard at once, saved and announced 0.5 s after the last value, or by `savePending` at quit). Mix through the table writes
+`mix[effect]` (`settings[mixOf:]`) and never switches the effect on; `setMix` (a skin's knob) still
+does. Presets (`Audio/SoundEffectPresets.swift`) carry only their effect's fields
+(`SoundEffectSettings.take`), never `on`: built-in ones per effect, Default first. The user's are
+`SoundEffectPresetStore` (`controller.presetStore`), which owns their naming, dedupe and UserDefaults
+`soundEffectPresets`; the graph never reads it, and a built-in name cannot be saved over. Saving or
+deleting a preset posts `.soundEffectsDidChange`, which every open effect window re-reads. The window's Delete
+removes the preset its popup shows (`shownPreset`: the last pick while its values match, else the first
+that matches), so a saved preset found after relaunch is deletable; Save… snapshots the values after a
+refresh, so a change not yet shown is not saved unseen. An open
+window observes the model only while it is open. A value field is updated from the model unless it holds typing
+not yet entered (its text differs from what the window last showed); Return, Tab, a click
+elsewhere, Save…, a preset pick or closing the window enters it, and an untouched field writes nothing. No
+field is focused when a window opens. Sound effects are unavailable while casting
+(`AudioEngine.soundEffectsUnavailable`), the one rule the Effects menu, the windows and `effects` share.
 
 ## Spectrum Analyzer
 

@@ -119,8 +119,9 @@ struct AIMPSkinAIMP2 {
         layOut(&images, objects: placed, playlistDocked: holds("PlaylistFrame", main))
         let ownsEqualizer = !holds("MainEquaFrame", main) && images["mainequaframe.img"] != nil
         let settings = settings()
-        var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: images, objects: objects(placed), activeTab: settings.activeTab,
+        var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: images, objects: objects(placed),
                                         playlist: settings.playlist)
+        shape.tabRow = settings.tabs
         shape.equalizerWindow = ownsEqualizer ? Self.equalizerWindow : nil
         shape.playlistMinimum = dialect.playlistMinimum
         // The main window's least size is its own: the equalizer window opens at what it holds.
