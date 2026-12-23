@@ -1758,11 +1758,14 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       unresolved name still draws the proportional one, and CMD's playlist and preset name are
       fixed-width as in the skin's catalogue preview (attached to #1054).
 
-- **A184. Row 197, Soot's deck can be made narrow again** (2026-12-23, ad-repo/nullplayer#1205). Traced: the deck's natural
-  width is 410 px at every width, and its wide view draws at 745 to 752. `MainTabbed` follows `AIOMode`, which follows
-  `AioTrigger`, shown by `AutoHide` from 550 px, so the window's own width turned the page and the page then set the window's
-  least width. A form with a page picked that way (`AIMPSkinIndex.pageFollowsWindowSize`) is no longer sized by its pages'
-  width. Test: `testAPageTheWindowsWidthPicksNeverBecomesItsLeastWidth`.
+- **A184. Row 197, Soot's deck can be made narrow again** (2026-12-23, ad-repo/nullplayer#1205). Traced in a test at 817 and
+  410 px: the deck's natural width is 410 px at both, its wide view draws at 745 to 752, and `MainTabbed`'s page moves with
+  `AIOMode`, which moves with `AioTrigger`, shown by `AutoHide` from 550 px. So the window's own width turned the page, and the
+  page then set the window's least width. A form with a page picked that way (`AIMPSkinIndex.pageFollowsWindowSize`) is no
+  longer sized by its pages' width, whichever page turns: sparing only the window's own turns left Soot stuck wide after a
+  relaunch (3 of 3), its pages settling from 745 px to 752 under another turn. Of 793 skins only Soot has such
+  a page; following items' `Visibility` gates too would add A4, whose page turns size its window.
+  Test: `testAPageTheWindowsWidthPicksNeverBecomesItsLeastWidth`.
 
   Verbatim:
 
