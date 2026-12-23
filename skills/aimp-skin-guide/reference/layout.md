@@ -257,6 +257,9 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).
+- A page the window's own size picks does not size the window. Soot's `MainTabbed` reads `AIOMode`, which reads
+  `AioTrigger`, an item `AutoHide` shows from 550 px (`AIMPSkinIndex.pageFollowsWindowSize`): its wide view's width
+  is not taken as the least, or the deck could not go back under 550.
 - A page turned in a form the user cannot size keeps the window's size within the limits of the
   pages it then shows (`AIMPSkinSizing.apply(.turned)`): at least their natural size, measured on
   them (`AIMPSkinRenderer.naturalSize` with the state), at most what their `Size` and `SizeMaximal`

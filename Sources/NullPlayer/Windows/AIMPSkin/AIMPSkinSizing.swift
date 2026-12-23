@@ -27,6 +27,10 @@ struct AIMPSkinSizing {
     /// The natural width last measured: `minimum.width` once a turn has taken the shown width as the
     /// least, so a repeat measure is compared with this, not with it.
     private var naturalWidth: CGFloat
+    /// Whether the window's own size picks a page of the form (`AIMPSkinIndex.pageFollowsWindowSize`): Soot's
+    /// wide view. A turn then never sizes the window by its pages: the wide view's 752 px became the least width,
+    /// and the deck could not be made narrow again.
+    private var sizePicksPages = false
     /// The skin's own limits (`AIMPSkinIndex.Sizing`): the largest it lets the form grow, a side 0
     /// four times the natural one, and the sides it locks at the natural size.
     private var skinMaximum: CGSize?
@@ -96,6 +100,7 @@ struct AIMPSkinSizing {
         collapsedHeight = nil
         heldHeight = nil
         itemNames = edge == nil ? [] : skin.map { Self.names(of: formName, in: $0) } ?? []
+        sizePicksPages = skin.map { skin in itemNames.contains(where: skin.index.pageFollowsWindowSize) } ?? false
         shownMeasured = nil
         maximizedHeight = nil
         // The last skin's maximize and drag are not this one's: restoring from them gave it the
@@ -377,7 +382,7 @@ struct AIMPSkinSizing {
         // A panel shown or hidden down the window (Kantaris-Teyp's track-info and wave bars)
         // moves its least height: the window grows by it, or gives it back.
         let grown = natural.height - minimum.height
-        let widthMoved = shown != before || fixed != fixedWidth
+        let widthMoved = (shown != before && !sizePicksPages) || fixed != fixedWidth
         // A turn that moves only the natural width (A4's third layout to its fourth, 775 to 928 px)
         // takes it too.
         let widthChanged = natural.width != naturalWidth

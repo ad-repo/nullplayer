@@ -157,6 +157,40 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertEqual(sizing.canvas.width, 500)
     }
 
+    /// A page the window's own width picks (Soot's wide view, shown from 550 px) never sizes the window: the deck
+    /// stays as wide as the user made it, and can be made narrow again.
+    func testAPageTheWindowsWidthPicksNeverBecomesItsLeastWidth() throws {
+        let skin = try AIMPCorpusSkin.load("Soot.acs5")
+        XCTAssertTrue(skin.index.pageFollowsWindowSize("MainTabbed"))
+        XCTAssertFalse(skin.index.pageFollowsWindowSize("liAioContent"), "the Now Playing keys' page")
+        // A4's volume groups read such an item only through another item's gate: its page turns must still size its window.
+        let a4 = try AIMPCorpusSkin.load("A4.acs5")
+        XCTAssertFalse(a4.index.pageLinks.keys.contains(where: a4.index.pageFollowsWindowSize))
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil, saved: CGSize(width: 800, height: 900))
+        let least = sizing.minimum
+        XCTAssertLessThan(least.width, 550)
+        _ = sizing.apply(.pages(natural: least, shownWidth: 752, startWidth: 410, fixedWidth: nil, collapsed: nil))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 800, height: 900))
+        XCTAssertEqual(sizing.minimum, least)
+        // The backlog's done-when, 752 to 410 to 752 to 410 by the edge: the window's own turns never move it.
+        for drag in [CGFloat(752), 0, 752, 0] {
+            sizing.canvas = sizing.clamped(CGSize(width: drag == 0 ? least.width : drag, height: 900))
+            let width = sizing.canvas.width
+            _ = sizing.apply(.pages(natural: least, shownWidth: width == 752 ? 410 : 752, startWidth: nil, fixedWidth: nil,
+                                    collapsed: nil))
+            XCTAssertEqual(sizing.canvas.width, width)
+            XCTAssertEqual(sizing.minimum, least)
+        }
+        // The user turns another page while it is wide, its pages settling from 745 px to 752 once drawn: marking only
+        // the window's own turns took that for the user's, and a relaunched Soot could not be made narrow.
+        sizing.canvas = sizing.clamped(CGSize(width: 752, height: 900))
+        for shown in [CGFloat(745), 752] {
+            _ = sizing.apply(.pages(natural: least, shownWidth: shown, startWidth: nil, fixedWidth: nil, collapsed: nil))
+        }
+        XCTAssertEqual(sizing.clamped(CGSize(width: 460, height: 900)).width, 460)
+    }
+
     /// A maximized form whose least width changes (a layout key widened the pages, nothing shown moved)
     /// keeps its screen-sized canvas and the size to restore.
     func testAMaximizedFormKeepsItsCanvasThroughALeastWidthChange() {
