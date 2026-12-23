@@ -567,7 +567,8 @@ removes the preset its popup shows (`shownPreset`: the last pick while its value
 that matches), so a saved preset found after relaunch is deletable; Save… snapshots the values after a
 refresh, so a change not yet shown is not saved unseen. An open
 window observes the model only while it is open. A value field is updated from the model unless it holds typing
-not yet entered (its text differs from what the window last showed); Return ends the edit, and no
+not yet entered (its text differs from what the window last showed); Return, Tab, a click
+elsewhere, Save…, a preset pick or closing the window enters it, and an untouched field writes nothing. No
 field is focused when a window opens. Sound effects are unavailable while casting
 (`AudioEngine.soundEffectsUnavailable`), the one rule the Effects menu, the windows and `effects` share.
 

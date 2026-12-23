@@ -6,7 +6,7 @@ import AppKit
 /// panel: it is not skinned and not in the docked window stack, so Compact Mode, the Mini Player and
 /// skin switches leave it alone. Everything it changes goes through `SoundEffectsController`, and
 /// it re-reads that on `.soundEffectsDidChange`, so a skin's knob or the menu moves its controls too.
-final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
+final class SoundEffectWindowController: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
     private static var controllers: [SoundEffect: SoundEffectWindowController] = [:]
 
     /// The windows open now and where, by `SoundEffect.rawValue`: what Save State on Quit keeps.
@@ -97,6 +97,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        window?.makeFirstResponder(nil) // enters a value still being typed
         isOpen = false
         // Only its own: `removeObserver(self)` would also drop any NSWindowController registered.
         for name in Self.modelNotifications {
@@ -197,6 +198,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         field.widthAnchor.constraint(equalToConstant: 64).isActive = true
         field.target = self
         field.action = #selector(typed(_:))
+        field.delegate = self // leaving the field enters its value too: the action is Return's alone
         field.isAutomaticTextCompletionEnabled = false // a number has no words to complete
 
         let stepper = NSStepper()
@@ -323,10 +325,20 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func typed(_ sender: NSTextField) {
         guard let row = rows.first(where: { $0.field === sender }) else { return }
-        guard let number = sender.objectValue as? NSNumber else { refresh(); return }
+        // A cast that started while the user typed stops the write, as it greys the field.
+        guard !isCasting, let number = sender.objectValue as? NSNumber else { refresh(); return }
         // Entered: the edit ends, and the refresh shows the value as set, clamped to its range.
         sender.abortEditing()
         set(row, number.doubleValue, dragging: false)
+    }
+
+    /// Tab, a click elsewhere or the window closing enters what was typed, as Return does. Text the user
+    /// did not change is left alone: it is rounded, and writing it back would reshape the effect.
+    func controlTextDidEndEditing(_ notification: Notification) {
+        guard let field = notification.object as? NSTextField,
+              let row = rows.first(where: { $0.field === field }),
+              field.stringValue != shownText[row.parameter.id] else { return }
+        typed(field)
     }
 
     /// A slider drag saves once it settles; a click or an entered value saves at once, as the guide says.
@@ -345,6 +357,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     @objc private func presetPicked() {
         guard let name = presetPopup.selectedItem?.representedObject as? String,
               let preset = effects.presetStore.presets(for: effect).first(where: { $0.name == name }) else { return }
+        window?.makeFirstResponder(nil) // a value still being typed is entered first, so the preset wins
         selectedPreset = preset.name
         effects.applyPreset(preset, to: effect)
         // Unchanged values announce nothing, so the window refreshes itself: Delete follows the pick.
@@ -353,6 +366,8 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func savePreset() {
         guard let window else { return }
+        // A value still being typed is entered first: a click on a button does not end the edit.
+        window.makeFirstResponder(nil)
         // The sheet saves the values the window shows: a change still waiting for its refresh (an AIMP
         // knob's, during playback) is shown first, so the snapshot below is what the user sees.
         refresh()

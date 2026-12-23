@@ -197,6 +197,57 @@ final class SoundEffectsTests: XCTestCase {
                                               from: JSONEncoder().encode(AppStateManager.AppState.fixture())).soundEffectWindowFrames)
     }
 
+    /// Tab, leaving the field, Save… and closing the window each enter a typed value, clamped; a field left
+    /// untouched writes nothing, though it shows a rounded value.
+    @MainActor func testAValueTypedInAWindowIsEnteredHoweverTheFieldIsLeft() throws {
+        let effects = WindowManager.shared.audioEngine.soundEffectsController
+        let saved = effects.settings
+        defer { effects.update { $0 = saved } }
+        effects.update { $0.flanger.depth = 0.00312; $0.flanger.rate = 0.4 }
+        SoundEffectWindowController.show(.flanger)
+        let window = try XCTUnwrap(NSApp.windows.first { $0.accessibilityIdentifier() == "SoundEffectWindow.flanger" })
+        defer { window.close() }
+        func find(_ part: String, in view: NSView?) -> NSView? {
+            if view?.accessibilityIdentifier() == "SoundEffectWindow.flanger.\(part)" { return view }
+            return view?.subviews.lazy.compactMap { find(part, in: $0) }.first
+        }
+        let field = try XCTUnwrap(find("depth.field", in: window.contentView) as? NSTextField)
+        let presets = try XCTUnwrap(find("preset", in: window.contentView) as? NSPopUpButton)
+        let save = try XCTUnwrap(find("savePreset", in: window.contentView) as? NSButton)
+        func type(_ text: String?) throws -> NSTextView {
+            window.makeFirstResponder(field)
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            if let text { editor.insertText(text, replacementRange: editor.selectedRange()) }
+            return editor
+        }
+
+        try type(nil).insertTab(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.00312, accuracy: 1e-9, "an untouched field writes nothing")
+        try type("4.5").insertTab(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.0045, accuracy: 1e-9)
+        try type("99").insertTab(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.01, accuracy: 1e-9)
+        XCTAssertEqual(field.doubleValue, 10, accuracy: 1e-9, "the field shows the clamped value")
+        try type("6").insertNewline(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.006, accuracy: 1e-9)
+        _ = try type("7")
+        window.makeFirstResponder(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.007, accuracy: 1e-9)
+        _ = try type("5")
+        presets.selectItem(withTitle: "Jet")
+        presets.sendAction(presets.action, to: presets.target)
+        XCTAssertEqual(effects.currentPreset(of: .flanger)?.name, "Jet", "a preset picked mid-edit wins")
+        XCTAssertEqual(field.doubleValue, 9, accuracy: 1e-9)
+        _ = try type("6.5")
+        save.performClick(nil)
+        XCTAssertEqual(effects.settings.flanger.depth, 0.0065, accuracy: 1e-9, "Save… keeps the value being typed")
+        window.endSheet(try XCTUnwrap(window.attachedSheet), returnCode: .alertSecondButtonReturn)
+        _ = try type("8")
+        window.close()
+        XCTAssertEqual(effects.settings.flanger.depth, 0.008, accuracy: 1e-9)
+    }
+
     func testAWindowsDragIsSavedOnceItSettles() throws {
         let suite = "SoundEffectsTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
