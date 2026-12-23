@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **195**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **196**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -19,6 +19,19 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P1 — users see it: many skins or a flagship skin
 
+195. **Opening Soot's Skin settings plays the previous track** (seen landing #1187, 2026-12-23). Six of six
+    traced runs of the debug build: play the first track, choose "Skin settings" from the gear's menu,
+    and the trace shows `acPlayerPrevTrack` with no transport key pressed (`Hackbeat` 1/6 -> `Sneaky
+    Snitch` 6/6). When the deck stops being the active window, Soot's `ActiveHandlerMain` runs `SbtnOnUp`,
+    the release handler its transport keys share, only to reset them. The handler does `case Sender.Get('Tag')`:
+    0 is Previous, and `null` (`tagOther`) only resets. Run that way, it has no key as its `Sender`
+    (`AIMPSkinScript+HostBridge`'s `execute` passes the script's own name) and no `Arguments`, and
+    NullPlayer reads the missing tag, `X`, `Y` and `Button` all as 0: a left click inside Previous.
+    `ActiveHandlerTC` (the Mini Player) calls it the same way. The script code is the same at
+    `e3e9abb5`, so #1182-#1195 did not bring it in. Not checked: AIMP 5.40, and which other skins
+    test a sender's `Tag` against `null`. **Done when** a `Tag` nobody set reads as `null` there, a
+    test runs `SbtnOnUp` through `ActiveHandlerMain` with no action asked, Soot's transport keys still
+    work, and the settings window opens with the track unchanged.
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
     reads the target's own value. **Still open:** Pioneer RT-707's `AutomataReverse` (`currentvalue+value`) did not move
