@@ -10,7 +10,8 @@ final class AIMPSkinWorker: @unchecked Sendable {
 
     /// Whether the current thread has the stack a skin's work needs: a worker's, or the main
     /// thread's (8 MB, what the tests run on). A dispatch or concurrency thread's 512 KB is not
-    /// enough, so `AIMPSkinRenderer.frame` and `AIMPSkinScript.perform` assert this in debug builds.
+    /// enough, so `AIMPSkinRenderer.frame` and `AIMPSkinScript.perform` `precondition` this in every
+    /// build, release included: a call off a deep stack stops the app rather than overrunning its stack.
     static var hasDeepStack: Bool {
         Thread.isMainThread || Thread.current.stackSize >= stackSize
     }

@@ -66,6 +66,8 @@ struct AIMPSkinIndex: Sendable {
     var animators: [String: AIMPSkinControl] = [:]
     /// `LogicalOperatorTimer` and `ScriptableVisualizationHandler` providers, by name order.
     var timers: [(name: String, provider: Provider)] = []
+    /// Every provider by name order, read by each settle pass (`providers` sorted once, as the index is made).
+    var providersInOrder: [(name: String, provider: Provider)] = []
     var visualizationHandlers: [(name: String, provider: Provider)] = []
     /// Skin counters some control sets through an `Action` binding (selectors and keys).
     var selectorCounters: Set<String> = []

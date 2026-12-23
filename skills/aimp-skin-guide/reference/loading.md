@@ -41,7 +41,7 @@ Not codes: what a loaded skin is held to while it runs, each tested by an input 
 | `storedTextLimit` (4 KiB), `storedKeyLimit` (256), `longestPropertyPath` (256), `deepestPropertyPath` (8) | what scripts keep: `ConfigSet`'s store and one object's properties (a template's `@Lng:` expansion too); a `Set` on a name the skin has no object of is ignored |
 | `frameSide` (32,768 px) | the frame `AIMPSkinRenderer.frame` draws, each side, and at most `decodedPixels` in all; and, by `AIMPSkinPolicy.isDrawable`, a control's mask (past it the control draws unmasked), a waveform's and an oscilloscope's columns |
 | `residentPixels` per frame | a frame (one layout pass) whose own pictures pass the budget starves it: no picture decodes after, those not resident draw nothing, logged once (`AIMPSkinPixelBudget`). The largest decks draw well under it (IZOT ~295 Mpx playing) |
-| `AIMPSkinWorker.stackSize` (16 MB) | the stack layout and scripts run on, asserted in debug builds (`hasDeepStack`) |
+| `AIMPSkinWorker.stackSize` (16 MB) | the stack layout and scripts run on, checked by `precondition` in every build (`hasDeepStack`) |
 
 ## Tolerated
 
