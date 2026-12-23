@@ -96,8 +96,10 @@ measuring budget applies unchanged: § *Do not over-measure*.
     `Schema.xml` with no `master` and loaded as a companion that starts hidden. It stands in the
     deck's place: the controller hides the deck while it shows (`syncDeckWithMiniPlayer`), the deck's forms going
     with it and NullPlayer's own windows hidden until the deck comes back (`hideDeck`, `restoreDeck`),
-    and the materializer shows it only while the deck is hidden, first in the screen's bottom-right
-    corner (AIMP 5.40). Minimize (`acMainMinimize`, the tray toggle) shows it where the skin has one
+    and the materializer shows it only while the deck is hidden, each time where the deck stood, its
+    visible top-left corner on the deck's (`placeMiniPlayer`; the maintainer's call, #1163: AIMP 5.40
+    opens it in the screen's bottom-right corner), its place never kept. A docked one shows with the
+    deck and is not in the context menu (row 163). Minimize (`acMainMinimize`, the tray toggle) shows it where the skin has one
     drawing and not docked in the deck (`showMiniPlayer`), else minimizes all; its `RestoreFromTray` key, the context menu's "Mini
     Player", or the deck shown another way hides it. Its children (`master="TrayControl"`:
     `TrayControlFlow`, `Companion.master`) show beside it while the pointer is over it or them, or

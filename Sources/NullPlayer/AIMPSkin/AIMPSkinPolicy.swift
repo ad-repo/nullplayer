@@ -75,6 +75,8 @@ extension AIMPSkinPolicy {
     /// A texture at least this each way is a picture the window is sized by, not a tile (Technicss'
     /// whole-player `Deck`, RealPlayer 11's 210-px cover page); a 1-px gradient strip is a tile.
     static let pictureSide: CGFloat = 64
+    /// The thinnest a bar's short side is: a 1-px gradient strip is a tile, not a bar (`isBar`).
+    static let tileSide: CGFloat = 1
     /// A sizable main form with no picture opens at the least its docked parts allow when that is a
     /// window at least this each way (Unsquareable's).
     static let leastWindowSide: CGFloat = 64
@@ -104,6 +106,13 @@ extension AIMPSkinPolicy {
     /// Whether `image` is a picture a window is sized by (`pictureSide`).
     static func isPicture(_ image: AIMPSkinImage) -> Bool {
         image.hasPixels && image.frameSize.width >= pictureSide && image.frameSize.height >= pictureSide
+    }
+
+    /// Whether `image` is a bar a window with no picture is sized by: a picture's side one way, more
+    /// than a 1-px tile the other (AimpModern's 596x25 Mini Player).
+    static func isBar(_ image: AIMPSkinImage) -> Bool {
+        let size = image.frameSize
+        return image.hasPixels && max(size.width, size.height) >= pictureSide && min(size.width, size.height) > tileSide
     }
 }
 

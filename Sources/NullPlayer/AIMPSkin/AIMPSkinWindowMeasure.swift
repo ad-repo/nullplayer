@@ -39,6 +39,12 @@ extension AIMPSkinRenderer {
             for docked in [docking.leastWindowSize(root), everyPage.leastWindowSize(root)]
             where docked.width >= AIMPSkinPolicy.leastWindowSide && docked.height >= AIMPSkinPolicy.leastWindowSide { return docked }
         }
+        // No picture and no minimum: the first bar the window is drawn on sizes it (AimpModern's
+        // 596x25 Mini Player, which opened at the unskinned 360x96, its art stretched down it, #1157).
+        if search.measured == nil {
+            search = measure.search(root, revealing: false, takesBars: true)
+            if search.measured == nil { search = measure.search(root, revealing: true, takesBars: true) }
+        }
         guard var size = search.measured else { return nil }
         // The main form opens at what its parts add up to as docked (`AIMPSkinLayout.openingSize`):
         // AIMP 5.40 opens UrbanStyle at 628×665, its side panel beside its deck, where its 210-px
@@ -348,6 +354,7 @@ extension AIMPSkinRenderer {
             struct Key: Hashable {
                 let item: ObjectIdentifier
                 let revealing: Bool
+                let takesBars: Bool
                 let top: Bool
                 let inset: [CGFloat]
                 let floor: [CGFloat]
@@ -381,16 +388,16 @@ extension AIMPSkinRenderer {
         /// `item`'s size: its picture's, grown to its ancestors' minimums (`floor`), the margins
         /// around it (`inset`) included. `revealing`: items that start hidden count too.
         /// `top`: `item` is the window's whole layout, its form or the one item that only wraps it.
-        func search(_ item: AIMPSkinItem, revealing: Bool, top: Bool = false, inset: CGSize = .zero, floor: CGSize = .zero) -> Found {
-            let key = Searches.Key(item: ObjectIdentifier(item), revealing: revealing, top: top || !item.isItem,
+        func search(_ item: AIMPSkinItem, revealing: Bool, takesBars: Bool = false, top: Bool = false, inset: CGSize = .zero, floor: CGSize = .zero) -> Found {
+            let key = Searches.Key(item: ObjectIdentifier(item), revealing: revealing, takesBars: takesBars, top: top || !item.isItem,
                                    inset: [inset.width, inset.height], floor: [floor.width, floor.height])
             if let known = searches.found[key] { return known }
-            let found = searched(item, revealing: revealing, top: top || !item.isItem, inset: inset, floor: floor)
+            let found = searched(item, revealing: revealing, takesBars: takesBars, top: top || !item.isItem, inset: inset, floor: floor)
             searches.found[key] = found
             return found
         }
 
-        private func searched(_ item: AIMPSkinItem, revealing: Bool, top: Bool, inset: CGSize, floor: CGSize) -> Found {
+        private func searched(_ item: AIMPSkinItem, revealing: Bool, takesBars: Bool, top: Bool, inset: CGSize, floor: CGSize) -> Found {
             var found = Found()
             let written = layout.layout(of: item)
             let inset = written.slot(inset)
@@ -403,7 +410,7 @@ extension AIMPSkinRenderer {
             func grown(_ size: CGSize) -> CGSize {
                 CGSize(width: max(size.width + inset.width, floor.width), height: max(size.height + inset.height, floor.height))
             }
-            if item.isItem, let image = skin.image(item.texture), AIMPSkinPolicy.isPicture(image) {
+            if item.isItem, let image = skin.image(item.texture), AIMPSkinPolicy.isPicture(image) || (takesBars && AIMPSkinPolicy.isBar(image)) {
                 found.size = grown(image.frameSize)
                 found.pictured = true
                 return found
@@ -434,7 +441,7 @@ extension AIMPSkinRenderer {
                 var bare = false
                 var sizes: [CGSize] = []
                 for child in children {
-                    let part = search(child, revealing: revealing)
+                    let part = search(child, revealing: revealing, takesBars: takesBars)
                     sideBySide.append(part)
                     found.meet(part)
                     if let size = part.size {
@@ -477,7 +484,7 @@ extension AIMPSkinRenderer {
             // A `laNone` item lies over the room; a tabbed group's pages are alternatives.
             let strips = item.isTabbedGroup || !children.contains { layout.layout(of: $0).room == .shares } ? .zero
                 : children.reduce(CGSize.zero) { sum, child in
-                    guard let strip = strip(child), search(child, revealing: revealing).size == nil else { return sum }
+                    guard let strip = strip(child), search(child, revealing: revealing, takesBars: takesBars).size == nil else { return sum }
                     let room = layout.layout(of: child).room.project(strip)
                     return CGSize(width: sum.width + room.width, height: sum.height + room.height)
                 }
@@ -485,7 +492,7 @@ extension AIMPSkinRenderer {
                 let beside = layout.layout(of: child).room == .shares ? strips : .zero
                 let within = CGSize(width: inset.width + beside.width, height: inset.height + beside.height)
                 let part = i < sideBySide.count && within == .zero && floor == .zero ? sideBySide[i]
-                    : search(child, revealing: revealing, top: wraps(child), inset: within, floor: floor)
+                    : search(child, revealing: revealing, takesBars: takesBars, top: wraps(child), inset: within, floor: floor)
                 found.meet(part)
                 if let size = part.size {
                     found.size = size

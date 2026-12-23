@@ -9,7 +9,7 @@ extension AIMPSkinMainWindowController {
     /// its own), or it is up already: the windows then go to the Dock.
     func showMiniPlayer() -> Bool {
         guard let runtime, let mini = runtime.skin.miniPlayer, forms.hasContent(mini.name),
-              !runtime.flow.isDocked(mini.name), !runtime.flow.isVisible(mini.name) else { return false }
+              runtime.flow.miniPlayerIsWindowed, !runtime.flow.isVisible(mini.name) else { return false }
         runtime.setVisible(mini.name, true)
         return true
     }
@@ -37,9 +37,11 @@ extension AIMPSkinMainWindowController {
         }
     }
 
-    /// Whether `runtime`'s skin has a Mini Player drawing something and its state has it shown.
+    /// Whether `runtime`'s skin has a Mini Player drawing something, in a window of its own, and its
+    /// state has it shown: one docked in the deck shows with it (row 163).
     private func showsMiniPlayer(_ runtime: AIMPSkinRuntime) -> Bool {
-        runtime.skin.miniPlayer.map { runtime.flow.isVisible($0.name) && forms.hasContent($0.name) } ?? false
+        guard runtime.flow.miniPlayerIsWindowed, let mini = runtime.skin.miniPlayer else { return false }
+        return runtime.flow.isVisible(mini.name) && forms.hasContent(mini.name)
     }
 
     /// A window shown while the Mini Player holds it (the Windows menu, the video's own toggle) is no

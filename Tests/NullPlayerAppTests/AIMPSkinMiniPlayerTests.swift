@@ -62,8 +62,8 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertEqual(AIMPSkinSource("TrayControl", "Active", names: names), .value(1))
     }
 
-    /// The Mini Player's window opens only while the deck is hidden, in the screen's bottom-right
-    /// corner (AIMP 5.40 on Red House); its bar only while asked (the pointer over it, or pinned), on
+    /// The Mini Player's window opens only while the deck is hidden, where the deck
+    /// stood (#1163); its bar only while asked (the pointer over it, or pinned), on
     /// its top edge as `Placement` 1 says; the deck's own forms go with the deck.
     /// A 100x40 deck with a 40x30 speaker beside it, a hidden 80x30 Mini Player and its 80x10 bar on
     /// its top edge, each drawn in one colour.
@@ -118,10 +118,9 @@ final class AIMPSkinMiniPlayerTests: XCTestCase {
         XCTAssertTrue(mini.isVisible)
         XCTAssertEqual(forms.window(for: "Speaker")?.isVisible, false, "the deck's forms go with it")
         XCTAssertNil(forms.window(for: "TrayControlFlow"), "its bar waits for the pointer")
-        let screen = try XCTUnwrap((deck.screen ?? NSScreen.main)?.visibleFrame)
-        let miniFrame = WindowManager.shared.dockingFrame(of: mini)
-        XCTAssertEqual(miniFrame.maxX, screen.maxX, accuracy: 0.5, "by the tray: the screen's right edge")
-        XCTAssertEqual(miniFrame.minY, screen.minY, accuracy: 0.5, "and its foot")
+        let miniFrame = WindowManager.shared.dockingFrame(of: mini), deckFrame = WindowManager.shared.dockingFrame(of: deck)
+        XCTAssertEqual(miniFrame.minX, deckFrame.minX, accuracy: 0.5, "where the deck stood (#1163): its left edge")
+        XCTAssertEqual(miniFrame.maxY, deckFrame.maxY, accuracy: 0.5, "and its top")
 
         update(children: true)
         let bar = try XCTUnwrap(forms.window(for: "TrayControlFlow"))

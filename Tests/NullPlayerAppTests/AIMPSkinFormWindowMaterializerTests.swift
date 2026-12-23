@@ -450,6 +450,67 @@ final class AIMPSkinFormWindowMaterializerTests: XCTestCase {
         XCTAssertTrue(AIMPSkinStore(defaults: store.defaults).skin("Other").visibility.isEmpty, "another skin's are its own")
     }
 
+    /// The Mini Player shows where the deck stood, its visible top-left corner on the deck's, each time
+    /// it shows: moved by the user, it goes back to the deck's place next time (the maintainer's call,
+    /// ad-repo/nullplayer#1163).
+    func testTheMiniPlayerShowsWhereTheDeckStood() throws {
+        let mini = AIMPFormRole.miniPlayerForm
+        let store = store()
+        let (materializer, runtime) = try make(store, below: [mini])
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        let manager = WindowManager.shared
+        func topLeft(_ window: NSWindow) -> NSPoint {
+            let frame = manager.dockingFrame(of: window)
+            return NSPoint(x: frame.minX, y: frame.maxY)
+        }
+        runtime.state.script[mini].visible = true
+        deck.orderOut(nil)
+        update(materializer, runtime)
+        let window = try XCTUnwrap(materializer.window(for: mini))
+        XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(topLeft(window), topLeft(deck))
+
+        window.setFrameOrigin(NSPoint(x: 100, y: 100))
+        deck.orderInUnseen()
+        update(materializer, runtime)
+        XCTAssertFalse(window.isVisible, "the deck back: the Mini Player goes")
+        deck.setFrameOrigin(NSPoint(x: 300, y: 500))
+        deck.orderOut(nil)
+        update(materializer, runtime)
+        XCTAssertEqual(topLeft(window), topLeft(deck), "where the deck stands now, not where the user left it")
+        XCTAssertNil(store.offset(window: mini), "the Mini Player keeps no stored offset")
+    }
+
+    /// A script placing only the Mini Player's `Left` keeps the `Top` the user moved it to, and the reverse.
+    func testAScriptedMiniPlayerAxisKeepsTheOtherWhereItStands() throws {
+        let mini = AIMPFormRole.miniPlayerForm
+        let (materializer, runtime) = try make(store(), below: [mini])
+        defer { materializer.teardown() }
+        try waitForContent(materializer, runtime)
+        runtime.state.script[mini].visible = true
+        deck.orderOut(nil)
+        update(materializer, runtime)
+        let window = try XCTUnwrap(materializer.window(for: mini))
+        window.setFrameOrigin(NSPoint(x: 100, y: 100))
+        let top = window.frame.maxY
+        // The window's canvas top-left, in skin pixels on the deck's screen: where the script placed it.
+        let view = try XCTUnwrap((window.contentView as? AIMPSkinWindowContent)?.skin)
+        let screen = try XCTUnwrap((deck.screen ?? NSScreen.main)?.visibleFrame)
+        func canvasPlace() -> CGPoint {
+            let canvas = view.canvasTopLeft(forWindowTopLeft: NSPoint(x: window.frame.minX, y: window.frame.maxY))
+            return AIMPSkinMainView.skinPixels(of: canvas, on: screen, scale: view.uiScale)
+        }
+
+        materializer.place(mini, .left, 40, deck: deck)
+        XCTAssertEqual(window.frame.maxY, top, accuracy: 0.5, "a Left-only place keeps the user's Top")
+        XCTAssertEqual(canvasPlace().x, 40, accuracy: 0.5, "the scripted Left is where the window stands")
+        let left = window.frame.minX
+        materializer.place(mini, .top, 40, deck: deck)
+        XCTAssertEqual(window.frame.minX, left, accuracy: 0.5, "a Top-only place keeps the Left it stands at")
+        XCTAssertEqual(canvasPlace().y, 40, accuracy: 0.5, "the scripted Top is where the window stands")
+    }
+
     // MARK: - Helpers
 
     /// What is kept of the test skin, installed as "Test".
