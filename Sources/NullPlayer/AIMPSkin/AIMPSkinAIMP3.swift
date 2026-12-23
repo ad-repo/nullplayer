@@ -24,8 +24,13 @@ enum AIMPSkinAIMP3 {
                      strings: [String: String] = [:], dialect: AIMPSkinDialect) throws -> (index: AIMPSkinIndex, companions: [AIMPSkin.Companion]) {
         let layout = try documents.throwing("MainFrame.xml", missing: "An AIMP 3.0 skin with no MainFrame.xml.", documents.node)
         // A dock site's frame that does not read is a finding (`documents`), and the site is left as
-        // if it had none.
-        var shape = Shape(frame: { documents.node($0).map(Layout.items) }, images: images, objects: objects(ini),
+        // if it had none. Each dock site that names a frame walks it again, charged to the load (`rewalked`).
+        var shape = Shape(frame: { name in
+            documents.node(name).map { frame in
+                documents.rewalked(frame)
+                return Layout.items(of: frame)
+            }
+        }, images: images, objects: objects(ini),
                           activeTab: ini["TabCtrl", "ActiveTab"], playlist: playlistSettings(ini))
         for key in ["TabsOffset", "VerticalLayout", "ActiveTab", "PlayingActiveTab", "ActiveTabTextOffset", "TextAlignment"] {
             shape.tabSettings[key] = ini["TabCtrl", key]

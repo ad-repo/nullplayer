@@ -1,4 +1,3 @@
-import Compression
 import Foundation
 
 /// The one reader of AIMP's binary layouts: the containers, `SXML`/`BXML` documents, `ACLIMG32` and
@@ -103,77 +102,28 @@ struct AIMPSkinBytes {
     mutating func ascii(_ count: Int) throws -> String { String(decoding: try bytes(count), as: UTF8.self) }
 }
 
-/// A zlib stream (a 2-byte header, then raw DEFLATE) inflated, the one inflater of every compressed
-/// thing an AIMP skin holds: `.acs5` entries, an `.acs4`/`.acs3` body, AIMP 2's `ACSP` body,
-/// `ACLIMG32`'s `bitz` pixels.
-enum AIMPSkinZlib {
-    /// Inflated, at most `expected` bytes when the container declares a size (and exactly that many)
-    /// and at most `AIMPSkinPolicy.inflatedBytes`. A header that is not zlib's throws `notZlib`;
-    /// a stream that does not inflate, `AM0008`. A stream still XORed (`.acs5` entries, an `.acs4`/
-    /// `.acs3` body) passes its `key` and the offset of its first byte (`AIMPSkinArchive.xor`): it is
-    /// unscrambled a chunk at a time as it inflates, never copied whole.
-    static func inflate(_ zlib: Data, expected: Int?, name: String, notZlib: AIMPSkinDiagnosticCode = .entryUnreadable,
-                        key: [UInt8] = [], keyOffset: Int = 0) throws -> Data {
-        var header = [UInt8](zlib.prefix(2))
-        header.withUnsafeMutableBytes { AIMPSkinArchive.xor($0, key: key, keyOffset: keyOffset) }
-        guard header.count == 2, header[0] & 0x0F == 8, (Int(header[0]) << 8 | Int(header[1])) % 31 == 0 else {
-            throw AIMPSkinFinding(notZlib, "\(name) is not a zlib stream.")
+extension AIMPSkinArchive {
+    /// XORs `bytes` with `key`, byte `i` taking key byte `(keyOffset + i) % key.count`. Eight bytes at
+    /// a time against the key repeated to a whole number of words: skins run to hundreds of
+    /// megabytes, and a byte at a time this was most of a load (and of the AIMP tests).
+    static func xor(_ bytes: UnsafeMutableRawBufferPointer, key: [UInt8], keyOffset: Int) {
+        guard !key.isEmpty, let base = bytes.baseAddress else { return }
+        // The key from the first byte's phase, repeated to 8 × key.count bytes: whole words that
+        // stay in phase from one word to the next.
+        let phase = keyOffset % key.count
+        var pattern = [UInt8](repeating: 0, count: key.count * 8)
+        for i in pattern.indices { pattern[i] = key[(phase + i) % key.count] }
+        let wordsInPattern = pattern.count / 8
+        let words = pattern.withUnsafeBytes { raw in (0..<wordsInPattern).map { raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self) } }
+        let whole = bytes.count / 8
+        var w = 0
+        for i in 0..<whole {
+            let at = base + i * 8
+            at.storeBytes(of: at.loadUnaligned(as: UInt64.self) ^ words[w], as: UInt64.self)
+            w += 1
+            if w == wordsInPattern { w = 0 }
         }
-        return try deflated(zlib.dropFirst(2), expected: expected, name: name, key: key, keyOffset: keyOffset + 2)
-    }
-
-    private static func deflated(_ input: Data, expected: Int?, name: String, key: [UInt8], keyOffset: Int) throws -> Data {
-        let limit = min(expected ?? AIMPSkinPolicy.inflatedBytes, AIMPSkinPolicy.inflatedBytes)
-        let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
-        defer { stream.deallocate() }
-        guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
-            throw AIMPSkinFinding(.entryUnreadable, "\(name): no inflater.")
-        }
-        defer { compression_stream_destroy(stream) }
-        let chunk = 1 << 16
-        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: chunk)
-        defer { buffer.deallocate() }
-        // The input a chunk at a time, unscrambled here: the stream reads it from this copy.
-        let source = UnsafeMutablePointer<UInt8>.allocate(capacity: chunk)
-        defer { source.deallocate() }
-        var output = Data()
-        output.reserveCapacity(expected.map { min($0, limit) } ?? chunk)
-        try input.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-            var fed = 0
-            stream.pointee.src_ptr = UnsafePointer(source)
-            stream.pointee.src_size = 0
-            while true {
-                if stream.pointee.src_size == 0, fed < raw.count {
-                    let count = min(chunk, raw.count - fed)
-                    let window = UnsafeMutableRawBufferPointer(start: source, count: count)
-                    window.copyMemory(from: UnsafeRawBufferPointer(rebasing: raw[fed..<(fed + count)]))
-                    AIMPSkinArchive.xor(window, key: key, keyOffset: keyOffset + fed)
-                    stream.pointee.src_ptr = UnsafePointer(source)
-                    stream.pointee.src_size = count
-                    fed += count
-                }
-                stream.pointee.dst_ptr = buffer
-                stream.pointee.dst_size = chunk
-                let flags = fed == raw.count ? Int32(COMPRESSION_STREAM_FINALIZE.rawValue) : 0
-                let status = compression_stream_process(stream, flags)
-                let produced = chunk - stream.pointee.dst_size
-                guard output.count + produced <= limit else {
-                    throw AIMPSkinFinding(.inflatedTooLarge, "\(name) inflates past \(limit) bytes.")
-                }
-                output.append(buffer, count: produced)
-                switch status {
-                case COMPRESSION_STATUS_END:
-                    return
-                case COMPRESSION_STATUS_OK where produced > 0 || stream.pointee.src_size > 0 || fed < raw.count:
-                    continue
-                default:
-                    throw AIMPSkinFinding(.entryUnreadable, "\(name) does not inflate.")
-                }
-            }
-        }
-        if let expected, output.count != expected {
-            throw AIMPSkinFinding(.entryUnreadable, "\(name) inflates to \(output.count) bytes, not \(expected).")
-        }
-        return output
+        let tail = base.assumingMemoryBound(to: UInt8.self)
+        for i in (whole * 8)..<bytes.count { tail[i] ^= pattern[i % pattern.count] }
     }
 }

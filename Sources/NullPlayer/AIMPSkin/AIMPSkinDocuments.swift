@@ -19,9 +19,9 @@ final class AIMPSkinDocuments {
     var nodes = 0
     /// The document that took the load past its budget, which the loader throws (`checkBudget`).
     private var spent: AIMPSkinFinding?
-    /// Each tree `node` has read, by entry name; nil where it did not read.
-    private var parsed: [String: AIMPNode?] = [:]
-    /// Why each entry that did not read failed, by entry name: what `throwing` throws for it.
+    /// Each tree `node` has read, by entry name. One that did not read is in `failures` instead.
+    private var parsed: [String: AIMPNode] = [:]
+    /// Why each entry that did not read failed, by entry name: what `node` answers nil for, and `throwing` throws.
     private var failures: [String: AIMPSkinFinding] = [:]
 
     /// The budgets `inflated` and `nodes` are held to: the policy's, smaller in a test.
@@ -40,8 +40,10 @@ final class AIMPSkinDocuments {
     func node(_ name: String) -> AIMPNode? {
         guard let entry = archive.entry(name) else { return nil }
         if let known = parsed[entry.name] { return known }
+        // Read and failed before: its failure stands, and the entry is not read (or reported) again.
+        guard failures[entry.name] == nil else { return nil }
         let node = reading(entry.name) { try charged(AIMPNode.parse(try payload(entry), name: entry.name)) }
-        parsed[entry.name] = .some(node)
+        if let node { parsed[entry.name] = node }
         return node
     }
 
@@ -61,10 +63,8 @@ final class AIMPSkinDocuments {
     /// `name`'s tree, or the reason there is none, thrown: the finding its parse left, else
     /// `missing`'s. For a document the skin cannot do without (its main form).
     func throwing<T>(_ name: String, missing: String, _ read: (String) -> T?) throws -> T {
-        let before = findings.count
         if let found = read(name) { return found }
-        if findings.count > before { throw findings.removeLast() }
-        // Read and reported before (`node` reads each entry once): its failure, kept.
+        // The entry did not read: its failure, kept when it was read (`reading`); else it is missing.
         throw archive.entry(name).flatMap { failures[$0.name] } ?? AIMPSkinFinding(.noMainForm, missing)
     }
 
@@ -105,6 +105,10 @@ final class AIMPSkinDocuments {
             throw AIMPSkinFinding(.tooManyNodes, "The documents and scripts hold more than \(limit) XML nodes.")
         }
     }
+
+    /// Charges one more walk of `node` by the layout reader: a frame a dock site names is walked again
+    /// for each such site (`AIMPSkinAIMP3.Shape`), so its nodes count to the load's total each time, as a read does.
+    func rewalked(_ node: AIMPNode) { _ = try? charged(node) }
 
     /// Throws the finding of a document read past the load's budget, if one was.
     func checkBudget() throws {

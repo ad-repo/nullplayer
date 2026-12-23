@@ -23,10 +23,9 @@ extension AIMPSkinControl {
                   bindings: bindings, savedShown: AIMPSkinItem.Layout(node, parentIsRow: true).savedShown,
                   placement: props["PlaceInfo"].map(AIMPPlacement.Info.init), controls: controls,
                   picture: picture,
-                  maskFrame: (props["Skin"]?["MaskFrame"].flatMap { Int($0) }
-                      ?? picture.flatMap { index.resources[$0]?.entry?.maskFrame }.flatMap { Int($0) })
+                  maskFrame: skinValue("MaskFrame", props["Skin"], picture.flatMap { index.resources[$0]?.entry }, \.maskFrame) { Int($0) }
                       .flatMap { $0 >= 0 ? $0 : nil },
-                  hitTestMask: (props["Skin"]?["HitTestMask"] ?? picture.flatMap { index.resources[$0]?.entry?.hitTestMask })
+                  hitTestMask: skinValue("HitTestMask", props["Skin"], picture.flatMap { index.resources[$0]?.entry }, \.hitTestMask) { $0 }
                       .flatMap { Int($0) },
                   opacity: Double(props["BlendingModeOpacity"]?.reference ?? "").flatMap { $0 < 255 ? $0 : nil },
                   blend: Self.blendMode(props["BlendingMode"]?.reference),
@@ -224,7 +223,8 @@ extension AIMPControlClass {
         let name = node["class"] ?? ""
         // Read as `AIMPSkinControl.maskFrame` is: the `Skin`'s, else its resource's (Windows Media
         // Player 11's gloss, frame 2, over its cover). A negative one is none, for every class.
-        let coverFrame = (props["Skin"]?["CoverFrame"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.coverFrame })
+        let skinEntry = props["Skin"]?.reference.flatMap { resources[$0]?.entry }
+        let coverFrame = skinValue("CoverFrame", props["Skin"], skinEntry, \.coverFrame) { $0 }
             .flatMap { Int($0) }.flatMap { $0 >= 0 ? $0 : nil }
         func keyed(_ role: Key.Role) -> Key {
             // A panel's `Color` fills it, and so does an extended text display's: FLAT DARK's track
@@ -296,7 +296,7 @@ extension AIMPControlClass {
             }
             self = .equalizer(preamp: line("ColorPreamp"), curve: line("ColorCurve"))
         case "CoverArtDisplay":
-            let maskMode = props["Skin"]?["MaskMode"] ?? props["Skin"]?.reference.flatMap { resources[$0]?.entry?.maskMode }
+            let maskMode = skinValue("MaskMode", props["Skin"], skinEntry, \.maskMode) { $0 }
             self = .coverArt(Cover(coverFrame: coverFrame, blur: node.blurLevel, maskOnly: ["1", "tmmapplytocontent"].contains(maskMode?.trimmingCharacters(in: .whitespaces).lowercased() ?? "")))
         case "WaveFormDisplay": self = .waveForm(Trace(color: AIMPSkinColor.delphi(props["ColorContent"]), channel: props["Source"]?.reference))
         case "Rating": self = .rating(keyed(.picture), indent: integer("IndentBetweenFrames") ?? 0)
@@ -361,4 +361,12 @@ extension AIMPPlacement.Info {
 private extension AIMPNode {
     /// `BlurLevel`, held to AIMP's 0–100: the blur's sigma grows with it, and a glass blurs every frame.
     var blurLevel: Double? { number("BlurLevel").map { min(max($0, 0), 100) } }
+}
+
+/// A control's `Skin` value under `key`, else the one its resource `entry` gives (`field`): the mask,
+/// hit-test mask, cover and mask mode read so. `parse` reads each source; one it refuses falls through
+/// to the other.
+private func skinValue<T>(_ key: String, _ skin: AIMPNode?, _ entry: AIMPSkinResource.Entry?,
+                          _ field: KeyPath<AIMPSkinResource.Entry, String?>, _ parse: (String) -> T?) -> T? {
+    skin?[key].flatMap(parse) ?? entry?[keyPath: field].flatMap(parse)
 }

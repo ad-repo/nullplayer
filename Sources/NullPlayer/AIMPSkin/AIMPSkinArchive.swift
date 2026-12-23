@@ -238,30 +238,6 @@ struct AIMPSkinArchive: Sendable {
         return try archive(format, meta: meta, body: inflated, opened: inflated.count)
     }
 
-    /// XORs `bytes` with `key`, byte `i` taking key byte `(keyOffset + i) % key.count`. Eight bytes at
-    /// a time against the key repeated to a whole number of words: skins run to hundreds of
-    /// megabytes, and a byte at a time this was most of a load (and of the AIMP tests).
-    static func xor(_ bytes: UnsafeMutableRawBufferPointer, key: [UInt8], keyOffset: Int) {
-        guard !key.isEmpty, let base = bytes.baseAddress else { return }
-        // The key from the first byte's phase, repeated to 8 × key.count bytes: whole words that
-        // stay in phase from one word to the next.
-        let phase = keyOffset % key.count
-        var pattern = [UInt8](repeating: 0, count: key.count * 8)
-        for i in pattern.indices { pattern[i] = key[(phase + i) % key.count] }
-        let wordsInPattern = pattern.count / 8
-        let words = pattern.withUnsafeBytes { raw in (0..<wordsInPattern).map { raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self) } }
-        let whole = bytes.count / 8
-        var w = 0
-        for i in 0..<whole {
-            let at = base + i * 8
-            at.storeBytes(of: at.loadUnaligned(as: UInt64.self) ^ words[w], as: UInt64.self)
-            w += 1
-            if w == wordsInPattern { w = 0 }
-        }
-        let tail = base.assumingMemoryBound(to: UInt8.self)
-        for i in (whole * 8)..<bytes.count { tail[i] ^= pattern[i % pattern.count] }
-    }
-
     /// The table of contents and blob of an `.acs4`/`.acs3` zlib body.
     private static func archive(_ format: Format, meta: Meta?, body: Data, opened: Int) throws -> AIMPSkinArchive {
         var toc = AIMPSkinBytes(body, code: .entryOutOfBounds)

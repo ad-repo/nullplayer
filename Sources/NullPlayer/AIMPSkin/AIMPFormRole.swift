@@ -58,29 +58,46 @@ enum AIMPFormRole: Equatable {
         }
     }
 
-    /// The window NullPlayer keeps for the form, if it keeps one: AIMP's own windows the skin does not
-    /// draw (the playlist, library, equalizer, visualization, lyrics).
-    var windowStand: WindowStand? {
+    /// What each role is, in one switch: the window NullPlayer keeps for it, what a key bound to its
+    /// `Visible` opens where it keeps none, and whether NullPlayer's own window stands in for it.
+    private struct Traits {
+        let stand: WindowStand?
+        let opensWithoutStand: AIMPSkinTarget.Kind?
+        let isNullPlayers: Bool
+    }
+
+    private var traits: Traits {
+        func stand(_ opens: AIMPAction, _ flag: OpenFlag, nullPlayers: Bool = false) -> Traits {
+            Traits(stand: WindowStand(opens: opens, flag: flag), opensWithoutStand: nil, isNullPlayers: nullPlayers)
+        }
+        func other(opens: AIMPSkinTarget.Kind? = nil, nullPlayers: Bool = false) -> Traits {
+            Traits(stand: nil, opensWithoutStand: opens, isNullPlayers: nullPlayers)
+        }
         switch self {
-        case .playlist: return WindowStand(opens: .playlistShow, flag: .playlist)
-        case .library: return WindowStand(opens: .mainShowMusicLibrary, flag: .library)
-        case .equalizer: return WindowStand(opens: .equalizerShow, flag: .equalizer)
-        case .visualization: return WindowStand(opens: .visualizationShow, flag: .visualization)
-        case .lyrics: return WindowStand(opens: .lyricsShow, flag: .lyrics)
-        case .main, .menu, .info, .miniPlayer, .tray, .dropWheel, .quickFileInfo, .other: return nil
+        case .playlist: return stand(.playlistShow, .playlist)
+        case .library: return stand(.mainShowMusicLibrary, .library)
+        case .equalizer: return stand(.equalizerShow, .equalizer)
+        case .visualization: return stand(.visualizationShow, .visualization, nullPlayers: true)
+        case .lyrics: return stand(.lyricsShow, .lyrics, nullPlayers: true)
+        // A skin-drawn menu window (AIMP-Cassette's, TC-MR2's) opens NullPlayer's menu; a form that shows
+        // file info opens it.
+        case .menu: return other(opens: .menu(nil), nullPlayers: true)
+        case .info: return other(opens: .action(.playableFileShowFileInfoAtCursor), nullPlayers: true)
+        case .tray, .dropWheel, .quickFileInfo: return other(nullPlayers: true)
+        case .main, .miniPlayer, .other: return other()
         }
     }
+
+    /// The window NullPlayer keeps for the form, if it keeps one: AIMP's own windows the skin does not
+    /// draw (the playlist, library, equalizer, visualization, lyrics).
+    var windowStand: WindowStand? { traits.stand }
 
     /// What a key bound to the form's `Visible` does where NullPlayer has the window (`windowStand`); a
     /// skin-drawn menu window (AIMP-Cassette's, TC-MR2's) opens NullPlayer's menu, and a form that
     /// shows file info opens it. Nil for a form the skin draws.
     var opens: AIMPSkinTarget.Kind? {
         if let stand = windowStand { return .action(stand.opens) }
-        switch self {
-        case .info: return .action(.playableFileShowFileInfoAtCursor)
-        case .menu: return .menu(nil)
-        case .main, .equalizer, .visualization, .lyrics, .miniPlayer, .tray, .dropWheel, .quickFileInfo, .other, .playlist, .library: return nil
-        }
+        return traits.opensWithoutStand
     }
 
     /// A readable name for a form a skin gave no `DisplayName` (`PLWin`, `EQForm`,
@@ -123,10 +140,5 @@ enum AIMPFormRole: Equatable {
     /// Windows NullPlayer shows its own of, so the skin's form is not opened: the info and lyrics
     /// windows, the visualization, the tray's other panels (`TrayControlFlow`), the drop wheel, quick
     /// file info, and the skin-drawn menu (NullPlayer's menu stands in).
-    var isNullPlayers: Bool {
-        switch self {
-        case .info, .lyrics, .visualization, .tray, .dropWheel, .quickFileInfo, .menu: return true
-        case .main, .miniPlayer, .equalizer, .playlist, .library, .other: return false
-        }
-    }
+    var isNullPlayers: Bool { traits.isNullPlayers }
 }

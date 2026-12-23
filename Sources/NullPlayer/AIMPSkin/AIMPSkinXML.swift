@@ -49,8 +49,17 @@ struct AIMPNode: Sendable {
     /// The `reference` of the property `name`, read as a number: nil when it is absent or not one.
     func number(_ name: String) -> Double? { properties[name]?.reference.flatMap(Double.init) }
 
-    /// Every descendant, depth first, self included.
-    func descendants() -> [AIMPNode] { [self] + children.flatMap { $0.descendants() } }
+    /// Every descendant, depth first, self included: one walk, appending into one array.
+    func descendants() -> [AIMPNode] {
+        var all: [AIMPNode] = []
+        appendDescendants(to: &all)
+        return all
+    }
+
+    private func appendDescendants(to all: inout [AIMPNode]) {
+        all.append(self)
+        for child in children { child.appendDescendants(to: &all) }
+    }
 
     static func parse(_ data: Data, name: String) throws -> AIMPNode {
         do {
