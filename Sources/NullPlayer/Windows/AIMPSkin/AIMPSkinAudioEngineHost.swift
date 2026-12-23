@@ -543,6 +543,6 @@ final class AIMPSkinAudioEngineHost {
     /// Whole seconds of a time a skin shows, 0 for none; held under a thousand years so a length a
     /// server sends (a Subsonic song's) cannot trap converting to `Int`.
     nonisolated static func seconds(_ time: TimeInterval) -> Int {
-        time.isFinite && time > 0 ? Int(min(time, 31_536_000_000)) : 0
+        time.isFinite && time > 0 ? Int(min(time, unknownLengthCeiling)) : 0
     }
 }
