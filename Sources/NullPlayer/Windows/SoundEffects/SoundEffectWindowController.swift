@@ -39,6 +39,8 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         controller.refresh()
         controller.showWindow(nil)
         controller.window?.makeKeyAndOrderFront(nil)
+        // No value field is focused on open: a click puts the cursor where the user wants it.
+        controller.window?.makeFirstResponder(nil)
     }
 
     private struct Row {
@@ -53,6 +55,9 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     /// Open until its close button: a hidden app's windows are not visible, but still open.
     private var isOpen = false
     private var rows: [Row] = []
+    /// The text each value field last showed, by parameter id: a field whose text still matches is
+    /// the window's to update, focused or not; one that differs holds typing not yet entered.
+    private var shownText: [String: String] = [:]
     private let onButton = NSButton(checkboxWithTitle: "On", target: nil, action: nil)
     private let presetPopup = NSPopUpButton()
     private let saveButton = NSButton(title: "Save…", target: nil, action: nil)
@@ -189,6 +194,7 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         field.widthAnchor.constraint(equalToConstant: 64).isActive = true
         field.target = self
         field.action = #selector(typed(_:))
+        field.isAutomaticTextCompletionEnabled = false // a number has no words to complete
 
         let stepper = NSStepper()
         stepper.minValue = parameter.range.lowerBound
@@ -228,8 +234,14 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
         onButton.state = settings.on.contains(effect) ? .on : .off
         for row in rows {
             let value = row.parameter.value(in: settings)
-            // A value being typed is not overwritten under the cursor.
-            if row.field.currentEditor() == nil { row.field.objectValue = value as NSNumber }
+            let text = row.field.formatter?.string(for: value as NSNumber) ?? ""
+            if let editor = row.field.currentEditor(), editor.string != shownText[row.parameter.id] {
+                // Typed but not entered: the user's text stays under the cursor.
+            } else {
+                row.field.abortEditing() // nothing typed to lose; a focused field would show stale text
+                row.field.objectValue = value as NSNumber
+                shownText[row.parameter.id] = text
+            }
             row.stepper.doubleValue = value
             row.slider.doubleValue = row.parameter.sliderPosition(value)
         }
@@ -297,9 +309,9 @@ final class SoundEffectWindowController: NSWindowController, NSWindowDelegate {
     @objc private func typed(_ sender: NSTextField) {
         guard let row = rows.first(where: { $0.field === sender }) else { return }
         guard let number = sender.objectValue as? NSNumber else { refresh(); return }
+        // Entered: the edit ends, and the refresh shows the value as set, clamped to its range.
+        sender.abortEditing()
         set(row, number.doubleValue)
-        // A typed value past the range shows the end it was clamped to.
-        sender.objectValue = row.parameter.value(in: effects.settings) as NSNumber
     }
 
     private func set(_ row: Row, _ value: Double) {

@@ -563,7 +563,9 @@ does. Presets (`Audio/SoundEffectPresets.swift`) carry only their effect's field
 `SoundEffectPresetStore` (`controller.presetStore`), which owns their naming, dedupe and UserDefaults
 `soundEffectPresets`; the graph never reads it, and a built-in name cannot be saved over. Saving or
 deleting a preset posts `.soundEffectsDidChange`, which every open effect window re-reads. An open
-window observes the model only while it is open. Sound effects are unavailable while casting
+window observes the model only while it is open. A value field is updated from the model unless it holds typing
+not yet entered (its text differs from what the window last showed); Return ends the edit, and no
+field is focused when a window opens. Sound effects are unavailable while casting
 (`AudioEngine.soundEffectsUnavailable`), the one rule the Effects menu, the windows and `effects` share.
 
 ## Spectrum Analyzer
