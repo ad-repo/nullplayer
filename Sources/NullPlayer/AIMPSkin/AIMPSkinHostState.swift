@@ -40,6 +40,8 @@ struct AIMPSkinHostState: Sendable {
     func playlistIndices(matching search: String) -> [Int] {
         let rows = player.playlist.rows
         let words = search.lowercased().split(separator: " ")
+        // The empty search is not cached: its indices are every row, and a cache keyed on the generation
+        // would trust it across a row removal that does not bump the generation (AIMPSkinPlaylistFocusTests).
         guard !words.isEmpty else { return Array(rows.indices) }
         if let playlistMatches, playlistMatches.search == search, playlistMatches.generation == player.playlist.generation {
             return playlistMatches.indices

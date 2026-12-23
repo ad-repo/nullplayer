@@ -161,14 +161,10 @@ extension AIMPSkinDataflow {
         return AIMPSkinTemplate.format(running, host: host)
     }
 
-    /// A pin's value as AIMP writes it: the clock as hours and minutes, a track time as minutes
-    /// and seconds, the playlist's length as days, hours, minutes and seconds and its size in MB; else
-    /// the number (Technics' hue and saturation knobs read out their counters).
-    static func text(of value: Double, read: AIMPSkinSource) -> String {
-        formatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
-    }
-
-    /// `text(of:read:)` as the host shows it: the EQ preset pin's name is the host's, which `formatted` does not hold.
+    /// A pin's value as AIMP writes it, as the host shows it: the clock as hours and minutes, a track
+    /// time as minutes and seconds, the playlist's length as days, hours, minutes and seconds and its
+    /// size in MB; else the number (Technics' hue and saturation knobs read out their counters). The
+    /// EQ preset pin's name is the host's, which `formatted` does not hold.
     func hostText(of value: Double, read: AIMPSkinSource) -> String {
         hostFormatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
     }

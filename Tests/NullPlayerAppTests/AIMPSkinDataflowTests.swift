@@ -9,8 +9,9 @@ final class AIMPSkinDataflowTests: XCTestCase {
     /// A display's number reads by what its link reads, not by matching the names again: the
     /// volume's `Position` is a number, not a time.
     @MainActor func testDisplayNumbersFormatByWhatTheLinkReads() throws {
+        let plain = AIMPSkinDataflow(skin: try AIMPSkinScriptTests.skin(), host: .init(), state: .init())
         func text(_ value: Double, _ source: String, _ pin: String) -> String {
-            AIMPSkinDataflow.text(of: value, read: AIMPSkinSource(source, pin, names: .init()))
+            plain.hostText(of: value, read: AIMPSkinSource(source, pin, names: .init()))
         }
         XCTAssertEqual(text(1, "prvVolume", "Position"), "1")
         XCTAssertEqual(text(75, "prvPlayerState", "TrackPosition"), "1:15")
@@ -29,7 +30,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
                        "the EQ preset's name, not its number")
         var names = AIMPSkinIndex.Names()
         names.items.insert("Playlist")
-        XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "00:01:02:05",
+        XCTAssertEqual(plain.hostText(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "00:01:02:05",
                        "the list's total, though an item is named after it")
         XCTAssertEqual(AIMPSkinSource("Playlist", "count", names: names), .player(.playlistCount), "the pin in either case")
         XCTAssertEqual(AIMPSkinSource("MLTable", "count", names: names), .table(.count))
@@ -42,7 +43,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
     /// The sleep timer's read-outs are NullPlayer's sleep timer (A4's scheduler key and countdown,
     /// 4X's `SleepTime`), and `Source` tells a stream from a file (A4 Negative's rating and stream
     /// label).
-    func testSleepTimerAndSourcePinsReadThePlayer() {
+    @MainActor func testSleepTimerAndSourcePinsReadThePlayer() throws {
         var host = AIMPSkinHostState()
         func pin(_ source: String, _ pin: String) -> Double? { host.pin(source, pin) }
         for (source, name) in [("prvSleepTime", "Time"), ("prvScheduler", "Time"), ("prvScheduler", "DisplayValue"),
@@ -62,7 +63,8 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(pin("prvSleepTime", "Flashing"), 0, "set to the track's end: no seconds, steady colons")
         XCTAssertEqual(pin("acOptionShutdown", "Checked"), 1, "the scheduler key is lit")
         XCTAssertEqual(pin("prvPlayingFileInfo", "Source"), 1)
-        XCTAssertEqual(AIMPSkinDataflow.text(of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")
+        XCTAssertEqual(AIMPSkinDataflow(skin: try AIMPSkinScriptTests.skin(), host: host, state: .init()).hostText(
+            of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")
     }
 
     /// `prvPlayerState.Action` as a value is on while a track plays or is paused, as AIMP 5.40 shows
@@ -95,12 +97,12 @@ final class AIMPSkinDataflowTests: XCTestCase {
         """
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Join" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
-        func inputs(_ a: Int, _ b: Int) -> [Double] {
+        func inputs(_ a: Int, _ b: Int) -> [AIMPSkinDataflow.Trigger] {
             var state = AIMPSkinState()
             (state.script["A"].counter, state.script["B"].counter) = (a, b)
             return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: link)
         }
-        XCTAssertEqual(Array(inputs(1, 0).prefix(2)), [1, 0], "its inputs, then its own expression")
+        XCTAssertEqual(Array(inputs(1, 0).prefix(2)), [.value(1), .value(0)], "its inputs, then its own expression")
         XCTAssertNotEqual(inputs(1, 0), inputs(0, 1_000))
         XCTAssertEqual(inputs(1, 0), inputs(1, 0))
 
@@ -115,7 +117,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).concatenatorText("Outer"), "[4]",
                        "an `Expression` a script set")
         let outerLink = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Outer" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
-        XCTAssertEqual(Array(flow.inputs(of: outerLink).prefix(2)), [3, 4])
+        XCTAssertEqual(Array(flow.inputs(of: outerLink).prefix(2)), [.value(3), .value(4)])
         // A script's new `Expression` on the inner one is a change to the outer one's trigger, its
         // inputs unmoved.
         XCTAssertNotEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: outerLink),
@@ -127,7 +129,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
     @MainActor func testAnEqualizerPresetTriggerMovesWithTheName() throws {
         let skin = try AIMPSkinScriptTests.skin()
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvEqualizer" SourcePin="Preset" TargetPin="Handler"/>"#), names: skin.index.names)
-        func inputs(_ preset: String) -> [Double] {
+        func inputs(_ preset: String) -> [AIMPSkinDataflow.Trigger] {
             var host = AIMPSkinHostState()
             host.player.eqPreset = preset
             return AIMPSkinDataflow(skin: skin, host: host, state: .init()).inputs(of: link)
@@ -148,7 +150,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         }
         let schema = "<schema><providers>\(join("Clock", "%TC %TextValue1"))\(join("Title", "%TextValue1"))</providers></schema>"
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
-        func inputs(_ name: String, at time: Int) throws -> [Double] {
+        func inputs(_ name: String, at time: Int) throws -> [AIMPSkinDataflow.Trigger] {
             var player = AIMPSkinPlayerSnapshot.probe
             player.timeOfDay = time
             let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="\#(name)" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
@@ -217,7 +219,7 @@ extension AIMPSkinDataflowTests {
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8)),
                                              ("English.lng", lng)])
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Clock" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
-        func inputs(at time: Int) -> [Double] {
+        func inputs(at time: Int) -> [AIMPSkinDataflow.Trigger] {
             var player = AIMPSkinPlayerSnapshot.probe
             player.timeOfDay = time
             return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: player), state: AIMPSkinState()).inputs(of: link)

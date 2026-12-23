@@ -26,7 +26,7 @@ struct AIMPSkinDataflow {
 
         var values: [Key: Double] = [:]
         /// Each concatenator's inputs (`inputs(of:)`), by depth as its value is.
-        var inputs: [Key: [Double]] = [:]
+        var inputs: [Key: [Trigger]] = [:]
         var items: [Key: Double] = [:]
         var pages: [Key: Int] = [:]
         var texts: [Key: String] = [:]
@@ -53,6 +53,9 @@ struct AIMPSkinDataflow {
         static let concatenators = 8
         /// An animator following another's frame.
         static let animatorLeaders = 4
+        /// Items and controls nested in one another, measured and tested down the tree: a script may move an
+        /// item into its own child, so the walk stops here.
+        static let structure = 8
     }
 
     /// Past this many numbers a concatenator's inputs are watched as one hash of them: a tree of
@@ -171,7 +174,9 @@ struct AIMPSkinDataflow {
     }
 
     /// Whether every one of `gates`, `item`'s `Visibility` bindings, reads non-zero, its mirror's
-    /// link left out (`isMirror`); nil when there are none.
+    /// link left out (`isMirror`); nil when there are none. Page gates do not go through this: their
+    /// predicates (`pageIsOn`, `pagesShownByBindings`, `shownPage`) keep their own empty-gate and
+    /// mirror policies, which AIMP 5.40 evidence has not settled, so they are not unified here.
     func gatesOpen(_ gates: [AIMPSkinLink], of item: String?, depth: Int = 0) -> Bool? {
         let gates = gates.filter { !isMirror($0, of: item) }
         guard !gates.isEmpty else { return nil }
@@ -190,7 +195,7 @@ struct AIMPSkinDataflow {
     func value(of link: AIMPSkinLink, gating item: String?, depth: Int = 0) -> Double {
         guard let item, case .item(let other) = link.read, skin.index.loopReads[item]?.contains(other) == true,
               fileValue(link) == nil else { return value(of: link, depth: depth) }
-        let set = (skin.index.loopPartners[item] ?? []).union([item]).filter { state.script[$0].visible != nil }
+        let set = (skin.index.loopCuts[item] ?? [item]).filter { state.script[$0].visible != nil }
         if !set.isEmpty, !skin.index.loopReaches(other, item, avoiding: set) { return value(of: link, depth: depth) }
         return link.shaped(ownVisibility(other, depth: depth) ?? startValue(other, depth: depth))
     }
@@ -240,6 +245,14 @@ struct AIMPSkinDataflow {
     /// rule a text read, a concatenator and the expression literal `''` (`AIMPSkinExpression`) all share.
     static func textValue(_ text: String) -> Double { Double(text) ?? (text.isEmpty ? 0 : 1) }
 
+    /// One input a trigger watches: a value, or a hash of text (a template's fields, a name, an
+    /// expression) compared whole. A hash stays an `Int`: as a `Double`, two different ones could round
+    /// to one and a change to the trigger would be missed.
+    enum Trigger: Hashable, Sendable {
+        case value(Double)
+        case hash(Int)
+    }
+
     /// What `link` reads, as a trigger watches it: a concatenator's inputs, and theirs (its text
     /// changes when any of them does), else its value. A `FileInfo` input's text moves while its
     /// number stays (a new title under `%T`), so every field of the playing track a template can show
@@ -247,18 +260,18 @@ struct AIMPSkinDataflow {
     /// frame).
     /// Worked out once per concatenator and depth for this state, as commutators' values are: one read
     /// by many inputs is not expanded again on every path to it.
-    func inputs(of link: AIMPSkinLink, depth: Int = 0) -> [Double] {
+    func inputs(of link: AIMPSkinLink, depth: Int = 0) -> [Trigger] {
         // The EQ preset and the queue's name read 0 whatever they are named (`value`), so the name is what moves.
-        if case .player(.equalizerPreset) = link.read { return [value(of: link), Double(host.player.eqPreset.hashValue)] }
-        if case .playlistName = link.read { return [value(of: link), Double(host.player.playlistName.hashValue)] }
-        if case .lyrics = link.read { return [value(of: link), Double(host.player.lyricsKey)] }
-        guard case .concatenator(let name) = link.read, depth < DepthLimit.concatenators else { return [value(of: link)] }
+        if case .player(.equalizerPreset) = link.read { return [.value(value(of: link)), .hash(host.player.eqPreset.hashValue)] }
+        if case .playlistName = link.read { return [.value(value(of: link)), .hash(host.player.playlistName.hashValue)] }
+        if case .lyrics = link.read { return [.value(value(of: link)), .hash(host.player.lyricsKey)] }
+        guard case .concatenator(let name) = link.read, depth < DepthLimit.concatenators else { return [.value(value(of: link))] }
         return memo.cached(\.inputs, name, depth: depth) {
             let provider = skin.index.providers[name]
-            var numbers = (provider?.bindings.links ?? []).flatMap { input -> [Double] in
+            var numbers = (provider?.bindings.links ?? []).flatMap { input -> [Trigger] in
                 let numbers = inputs(of: input, depth: depth + 1)
                 guard input.pin == "FileInfo" else { return numbers }
-                return numbers + [Double(host.player.templateFingerprint(input.textFormat ?? "%T"))]
+                return numbers + [.hash(host.player.templateFingerprint(input.textFormat ?? "%T"))]
             }
             // Its own `Expression` too, as `concatenatorText` reads it: a script that replaces it
             // changes the text with no input moving, and one showing the playing track's fields
@@ -266,15 +279,15 @@ struct AIMPSkinDataflow {
             // Its fields as `concatenatorText` shows them, its `@Lng:N;` captions expanded: a caption
             // holding `%TC` moves with the clock.
             let expression = state.script[name].expression ?? provider?.template ?? AIMPSkinIndex.Provider.defaultTemplate
-            numbers.append(Double(expression.hashValue))
+            numbers.append(.hash(expression.hashValue))
             let expanded = AIMPSkinLanguage.expanded(expression, strings: skin.strings)
             if expanded.replacingOccurrences(of: #"%(Text)?Value\d+"#, with: "", options: [.regularExpression, .caseInsensitive]).contains("%") {
-                numbers.append(Double(host.player.templateFingerprint(expanded)))
+                numbers.append(.hash(host.player.templateFingerprint(expanded)))
             }
             if numbers.count > Self.mostInputs {
                 var hasher = Hasher()
                 for number in numbers { hasher.combine(number) }
-                numbers = [Double(hasher.finalize())]
+                numbers = [.hash(hasher.finalize())]
             }
             return numbers
         }

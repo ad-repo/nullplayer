@@ -187,13 +187,13 @@ enum AIMPControlClass: Sendable {
         let channel: String?
     }
 
-    /// A cover display's `CoverFrame` laid over it (RealPlayer 11's gloss) and `BlurLevel` (Soot's
-    /// backdrop); its mask is the control's `maskFrame` (SL-1200's round label).
     struct Spectrogram: Sendable {
         let background: AIMPSkinColor?
         let content: AIMPSkinColor?
     }
 
+    /// A cover display's `CoverFrame` laid over it (RealPlayer 11's gloss) and `BlurLevel` (Soot's
+    /// backdrop); its mask is the control's `maskFrame` (SL-1200's round label).
     struct Cover: Sendable {
         var coverFrame: Int?
         let blur: Double?

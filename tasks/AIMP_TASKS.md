@@ -386,7 +386,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     translator's synthetic `SizeMinimal` and the list-growth loop still apart from the one measure.
     PR #1027's review (2026-12-16, verified) found four of these again: `load#3` (B1: controls built
     before `hold()` fills `byName`, so a control's name is never a declared one; a restyle now reads
-    it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`), `layout#12` (the
+    it as the load does), `layout#1` (the key-frame rules, 140 lines in `key()`; split out in A178), `layout#12` (the
     natural-size ladder) and `paint#9` (the painter's 20-case dispatcher); text in
     `docs/aimp/pr-1027-review/findings/`.
 12. **Script leftovers from review round 2:** a script's `ExecuteAction` on a link
@@ -413,13 +413,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     repeated). S4: `load#5`, `#7`, `#9` to `#14`, `#16` to `#18`, and `load#15`'s smaller points
     (the non-zip import skips the extension check; `.inflatesPastDeclaredSize` maps to AM0002).
     `load#3` is row 16's B1. **Done when** each is fixed or closed with a reason.
-136. **Layout, dataflow and state follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
-    `2-layout.md`). S3: `layout#3` (`opening` shared by two measure cases), `#5` (scattered depth
-    guards, a literal `depth < 8` three times), `#7`, `#8` (the page-gate rule in three places, with
-    different empty-gate answers), `#9`, `#10` (control ids made from `Int.min` and negatives),
-    `#13` (`fittedSize` reads the current state, then lays out the start state, unexplained). S4:
-    `layout#2`, `#4`, `#11`, `#14` to `#27`. `layout#1` and `#12` are row 16's key-frame rules and
-    natural-size search. **Done when** each is fixed or closed with a reason.
 137. **Painting follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/` `3-painting.md`).
     S3: `paint#3` (a 4096-px spectrogram allocates 64 MB twice per frame), `paint#6` (a `bitz`
     stream reserves its declared 1 GB before inflating), `paint#12` (a font's size scales up to
