@@ -31,9 +31,9 @@
   library, visualizers and other windows a skin has no artwork for. Only the letters are drawn now, in one of
   the skin's playlist colours where the font's own would be hard to read. A visibly patterned font background,
   as in Refurbished Hitachi Stereo, stays (#1199).
-- **Fixed: the library's selected tab and source name can be read in every classic skin.** They are white, or a
-  playlist colour where white can't be read. In skins with a red font, such as B&O Beocenter, they were black on
-  black, and in others gray (#1199).
+- **Fixed: the library's selected tab and source name were black on black in classic skins with a red font**,
+  such as B&O Beocenter, and gray or in a gray box in many others. They are white now, or a playlist colour
+  where white can't be read; with a patterned font they are in the font's own colour (#1199).
 
 ### AIMP skins
 

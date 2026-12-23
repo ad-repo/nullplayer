@@ -36,13 +36,16 @@ final class UnboxedTextSheets {
     let white: NSImage
     /// The colour of `plain`'s lettering, nil with it.
     let color: NSColor?
+    /// The colour of `white`'s: white, or what stands in for it.
+    let whiteColor: NSColor
 
     /// What was made of one text image; nil for a ground looked at with nothing to remove.
     private final class Made { var sheets: [SkinElements.TextFont.Ground: UnboxedTextSheets?] = [:] }
     private static var key: UInt8 = 0
 
     /// `skin`'s sheets for `ground`, or nil when its own sheet is to be drawn as authored. Kept with the text
-    /// image, so every renderer of the skin shares them, as `SkinRenderer.whiteTextImage` is.
+    /// image, so every renderer of the skin shares them: a view that makes one per draw would
+    /// otherwise hand `smoothPixelArt`, which magnifies them, new ones each time.
     static func sheets(for skin: Skin, on ground: SkinElements.TextFont.Ground) -> UnboxedTextSheets? {
         guard let text = skin.text, let color = ground.color(in: skin.playlistColors) else { return nil }
         let made = objc_getAssociatedObject(text, &key) as? Made ?? Made()
@@ -59,6 +62,7 @@ final class UnboxedTextSheets {
         plain = lettering.plain.map { NSImage(cgImage: $0, size: .zero) }
         white = NSImage(cgImage: lettering.white, size: .zero)
         color = lettering.color
+        whiteColor = lettering.whiteColor
     }
 }
 
@@ -71,7 +75,7 @@ extension SkinElements.TextFont {
     /// pattern can't be told from shading or a halo, and what is left of them in Sony Esprit and Zelda
     /// Amp 3 is, on average, fainter than the box.
     static func lettering(of sheet: CGImage, on ground: NSColor,
-                          colors: PlaylistColors) -> (plain: CGImage?, white: CGImage, color: NSColor?)? {
+                          colors: PlaylistColors) -> (plain: CGImage?, white: CGImage, color: NSColor?, whiteColor: NSColor)? {
         // Only the cells: a skin's sheet can be any size, and this runs during a draw.
         guard let sheet = sheet.cropping(to: cellBounds) else { return nil }
         let width = sheet.width, height = sheet.height
@@ -175,15 +179,16 @@ extension SkinElements.TextFont {
             }
         }
 
-        guard let white = drawn(in: legible(.white, colors.currentText, colors.normalText)) else { return nil }
-        guard showsBox else { return (nil, white, nil) }
+        let whiteColor = legible(.white, colors.currentText, colors.normalText)
+        guard let white = drawn(in: whiteColor) else { return nil }
+        guard showsBox else { return (nil, white, nil, whiteColor) }
         let keepsItsColours = isLegible(letterColor, strength: typical) && otherColours.allSatisfy {
             isLegible(NSColor(deviceRed: CGFloat($0[0]) / 255, green: CGFloat($0[1]) / 255, blue: CGFloat($0[2]) / 255,
                               alpha: 1), strength: 1)
         }
         let color = keepsItsColours ? letterColor : legible(colors.normalText, colors.currentText)
         guard let plain = drawn(in: keepsItsColours ? nil : color) else { return nil }
-        return (plain, white, color)
+        return (plain, white, color, whiteColor)
     }
 
     /// Every character's cell, from the sheet's top left.

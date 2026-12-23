@@ -586,7 +586,7 @@ It is then drawn from `UnboxedTextSheets`: the same sheet with its background tr
 black or white if any of the font's own can't be read without the box. `white: true` draws it in white by the
 same rule, whether or not there is a box. A second colour that makes up most of some letter (Santamp) stays
 solid; soft edges, darker shades and glows stay soft. A sheet whose background is transparent or visibly
-patterned (judged by the space cell) is used as authored, so Refurbished Hitachi Stereo's title keeps its box.
+patterned (judged by the space cell) is used as authored, for white text too, so Refurbished Hitachi Stereo's title keeps its box.
 The main window, the playlist's counters and a title in GEN.BMP's font don't use it.
 
 ## Common Pitfalls

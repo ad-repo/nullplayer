@@ -26,33 +26,15 @@ class SkinRenderer {
     /// `PixelArtSmoothing.isActive`, and so does `current`; off for a renderer that does not ask.
     var smoothPixelArt: Bool
 
-    /// The skin's sprite sheets, and the white and unboxed text sheets once drawn (`textSheet`): the only
+    /// The skin's sprite sheets, and the unboxed text sheets once drawn (`textSheet`): the only
     /// images `smoothPixelArt` magnifies, since an image built during a draw would be magnified anew
     /// every frame.
     private lazy var spriteSheets = Set(skin.spriteSheets.map(ObjectIdentifier.init))
 
     private let plexTitleText = "NULLPLAYER LIBRARY"
     
-    /// Cached white-tinted version of the text font image
-    private var _whiteTextImage: NSImage?
-
     /// Cached graph curve colors sampled from eqmain.bmp.
     private var _eqGraphGradientColors: [NSColor]?
-    
-    private static var whiteTextImageKey: UInt8 = 0
-
-    /// Lazily creates and caches a white-tinted version of the skin's text image. Kept with the text
-    /// image, so every renderer of the skin shares one: a view that makes a renderer per draw would
-    /// otherwise hand `smoothPixelArt`, which magnifies this sheet too, a new one to magnify each draw.
-    private var whiteTextImage: NSImage? {
-        if _whiteTextImage == nil, let text = skin.text {
-            _whiteTextImage = objc_getAssociatedObject(text, &Self.whiteTextImageKey) as? NSImage
-                ?? createWhiteTextImage()
-            objc_setAssociatedObject(text, &Self.whiteTextImageKey, _whiteTextImage, .OBJC_ASSOCIATION_RETAIN)
-            _whiteTextImage.map { spriteSheets.insert(ObjectIdentifier($0)) }
-        }
-        return _whiteTextImage
-    }
     
     /// Cached result of gen.bmp font validation (nil = not yet checked)
     private var _genFontValidationResult: Bool?
@@ -472,17 +454,16 @@ class SkinRenderer {
         return NSColor(hex: "#00FF00") ?? .green
     }
     
-    /// The sheet text is cut from: the skin's own or its white one, or on a ground of another colour
-    /// the same without the font's own background, where that would show as a box.
+    /// The sheet text is cut from: the skin's own, or off the marquee `UnboxedTextSheets`' where it has one.
     private func textSheet(white: Bool, on ground: SkinElements.TextFont.Ground) -> NSImage? {
         let sheets = UnboxedTextSheets.sheets(for: skin, on: ground)
-        guard let sheet = white ? sheets?.white : sheets?.plain else { return white ? whiteTextImage : skin.text }
+        guard let sheet = white ? sheets?.white : sheets?.plain else { return skin.text }
         spriteSheets.insert(ObjectIdentifier(sheet))
         return sheet
     }
 
-    /// Draw text using the skin's text.bmp font at any position, in its own colour or in white, on the
-    /// marquee's display or on another ground.
+    /// Draw text using the skin's text.bmp font at any position, in its own colour or, off the
+    /// marquee and where the font allows (`UnboxedTextSheets`), in white.
     /// Returns the width of the drawn text
     @discardableResult
     func drawSkinText(_ text: String, at position: NSPoint, white: Bool = false,
@@ -511,75 +492,6 @@ class SkinRenderer {
         return CGFloat(text.count) * charWidth
     }
     
-    /// Creates a white-tinted version of the skin's text image
-    /// Detects text pixels by checking if they're NOT magenta background, then makes them white
-    private func createWhiteTextImage() -> NSImage? {
-        guard let textImage = skin.text,
-              let cgImage = textImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return nil
-        }
-        
-        let width = cgImage.width
-        let height = cgImage.height
-        let bytesPerRow = width * 4
-        
-        // Create context to read pixel data
-        guard let context = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            return nil
-        }
-        
-        // Draw original image
-        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-        
-        guard let data = context.data else { return nil }
-        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        
-        // Convert pixels: use green channel as brightness (text is green-tinted;
-        // dark opaque background stays dark → transparent-looking over dark skin bg).
-        // Magenta pixels become fully transparent.
-        for i in 0..<(width * height) {
-            let offset = i * 4
-            let r = pixels[offset]
-            let g = pixels[offset + 1]
-            let b = pixels[offset + 2]
-            let a = pixels[offset + 3]
-
-            if a == 0 {
-                continue
-            }
-
-            let isMagenta = r > 200 && g < 50 && b > 200
-            if isMagenta {
-                pixels[offset]     = 0
-                pixels[offset + 1] = 0
-                pixels[offset + 2] = 0
-                pixels[offset + 3] = 0
-            } else {
-                // Use green channel as brightness: text pixels (bright green) → white;
-                // dark background pixels (green ≈ 0) → black (invisible on dark backgrounds)
-                let brightness = g
-                pixels[offset]     = brightness
-                pixels[offset + 1] = brightness
-                pixels[offset + 2] = brightness
-                // keep alpha as-is
-            }
-        }
-
-        guard let newCGImage = context.makeImage() else { return nil }
-        
-        // Create NSImage with explicit size matching
-        let newImage = NSImage(size: NSSize(width: width, height: height))
-        newImage.addRepresentation(NSBitmapImageRep(cgImage: newCGImage))
-        return newImage
-    }
     
     /// Draw digits using the skin's numbers.bmp at any position
     /// Returns the width of the drawn digits

@@ -957,7 +957,7 @@ class PlaylistView: NSView {
         }
     }
 
-    /// Convert green text to white using pixel manipulation (same approach as SkinRenderer.createWhiteTextImage)
+    /// Convert green text to white using pixel manipulation
     private func convertToWhite(_ charImage: CGImage, charWidth: Int, charHeight: Int) -> CGImage? {
         // Create offscreen buffer and draw character
         guard let offscreenContext = CGContext(

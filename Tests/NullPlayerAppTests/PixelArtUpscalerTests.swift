@@ -266,8 +266,8 @@ final class PixelArtUpscalerTests: XCTestCase {
         }
         for ground in [SkinElements.TextFont.Ground.marquee, .list] {
             XCTAssertGreaterThan(try changed(white: false, on: ground), 0, "green text is smoothed on the \(ground)")
-            XCTAssertGreaterThan(try changed(white: true, on: ground), 0, "and so is white")
         }
+        XCTAssertGreaterThan(try changed(white: true, on: .list), 0, "and so is white, which the marquee has none of")
         XCTAssertNotNil(UnboxedTextSheets.sheets(for: skin, on: .list), "the list's sheets were the ones drawn")
     }
 

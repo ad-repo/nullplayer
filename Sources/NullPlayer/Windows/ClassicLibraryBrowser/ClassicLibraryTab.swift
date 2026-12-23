@@ -33,11 +33,12 @@ enum ClassicLibraryTab {
                      context: context)
     }
 
-    /// The colour a tab's label is drawn in, selected or not: the sheet's white or its own text
-    /// colour, or a surface style's current-text and text roles.
+    /// The colour a label is drawn in on the list background, selected or not: what the skin's sheet has
+    /// there (`UnboxedTextSheets`), or a surface style's current-text and text roles.
     static func labelColor(isSelected: Bool, renderer: SkinRenderer, style: SkinnedSurfaceStyle?) -> NSColor {
         if let style { return isSelected ? style.currentText : style.text }
-        return isSelected ? .white : renderer.skinTextColor()
+        let sheets = UnboxedTextSheets.sheets(for: renderer.skin, on: .list)
+        return (isSelected ? sheets?.whiteColor : sheets?.color) ?? renderer.skinTextColor()
     }
 
     /// How wide `drawSkinText` draws `text`: `count` bitmap cells, or a surface style's drawn run, which

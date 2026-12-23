@@ -113,7 +113,7 @@ class ClassicLibraryBrowserView: NSView {
 
     private var historyHostingView: NSHostingView<StatsContentView>?
 
-    /// Cached skin renderer — avoids recreating (and discarding its whiteTextImage cache) every frame
+    /// Cached skin renderer — avoids recreating (and discarding its caches) every frame
     private var cachedRenderer: SkinRenderer?
     private var cachedRendererSkinPath: String?
 
@@ -848,7 +848,7 @@ class ClassicLibraryBrowserView: NSView {
     /// Always in an RGB space: several callers dim it by reading `redComponent` and friends, which
     /// *raise* on a greyscale or catalog colour rather than returning anything.
     private func accentTextColor(_ renderer: SkinRenderer) -> NSColor {
-        let color = winampModernStyle?.text ?? UnboxedTextSheets.sheets(for: renderer.skin, on: .list)?.color ?? renderer.skinTextColor()
+        let color = ClassicLibraryTab.labelColor(isSelected: false, renderer: renderer, style: winampModernStyle)
         return color.usingColorSpace(.deviceRGB) ?? WasabiPalette.listTextFallback
     }
 

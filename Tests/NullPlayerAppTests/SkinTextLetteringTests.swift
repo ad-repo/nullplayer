@@ -87,6 +87,30 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertEqual(try pixel(white, 0, 0), [0, 0, 0, 0])
     }
 
+    /// Philips Micro Hi-Fi: no white can be made of a patterned font, so a highlighted label is as authored.
+    func testWhiteFromAPatternedFontIsAsAuthored() throws {
+        let skin = skin(sheet(background: gray, letter: light, extra: [(147, 3, [60, 60, 60])]), colors(on: olive))
+        let white = try drawnA(skin, white: true, on: .list)
+        XCTAssertEqual(try pixel(white, 0, 0), gray + [255])
+        XCTAssertEqual(try pixel(white, 1, 1), light + [255])
+    }
+
+    /// The Equalizer Studio takes its accent from the label's colour: it must be the one drawn.
+    func testTheLabelColourIsTheOneDrawn() throws {
+        let pale: RGB = [250, 250, 250]
+        for ground in [olive, pale] {
+            let skin = skin(sheet(background: gray, letter: light), colors(on: ground, text: [20, 60, 20]))
+            let renderer = SkinRenderer(skin: skin, smoothPixelArt: false)
+            for white in [false, true] {
+                let label = ClassicLibraryTab.labelColor(isSelected: white, renderer: renderer, style: nil)
+                let rgb = try XCTUnwrap(label.usingColorSpace(.deviceRGB))
+                let expected = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map { Int(($0 * 255).rounded()) }
+                XCTAssertEqual(try pixel(try drawnA(skin, white: white, on: .list), 1, 1).prefix(3).map { Int($0) }, expected,
+                               "white \(white) on \(ground)")
+            }
+        }
+    }
+
     /// A display of the app's own: the letters are checked against its colour, not the list's.
     func testADisplayIsItsOwnGround() throws {
         let skin = skin(sheet(background: gray, letter: light), colors(on: gray, text: [20, 60, 20]))
