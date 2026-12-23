@@ -99,7 +99,8 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
     /// where the moving expression stood. Each counter in a chain evaluates a 100-deep expression whose
     /// leftmost term moves the next counter, so each run starts 100 levels below its caller's. Starting
     /// each run from zero reached all ten counters (32 runs of 100 deep); the shared depth stops it
-    /// within a few.
+    /// within a few. The refusal is a per-run cap, as the call depth is: it unwinds every move it sits in
+    /// (none of the ten counters keeps its move), and it spends no budget, so it is not retried.
     @MainActor func testNestedRunsShareTheExpressionDepth() throws {
         let links = 10
         let terms = ["<dsgn><node text=\"Hop\"/></dsgn>"] + Array(repeating: "<op text=\"+\"/><number text=\"1\"/>", count: 99)
@@ -118,10 +119,18 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
         let skin = try AIMPSkinScriptTests.skin(scripts: scripts, schema: "<providers>\(providers)</providers>")
         let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
         let start = AIMPSkinScriptTests.set("Cnt0", "Position", "1")
-        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
-            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(start)</compoundstmt></procedure></program>")))
+        let program = try AIMPSkinScript.compile(AIMPTestProject.node(
+            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(start)</compoundstmt></procedure></program>"))
+        // The refusal reaches the top-level move, which is what stops the run (a tick's job catches it).
+        do {
+            try engine.run(program)
+            XCTFail("the chain should reach the expression depth")
+        } catch let spent as AIMPSkinScript.Budget.Spent {
+            XCTAssertEqual(spent.what, "expression depth")
+        }
         let reached = (0..<links).filter { engine.state.script["Cnt\($0)"].counter == 1 }.count
-        XCTAssertLessThanOrEqual(reached, 4, "the chain stops at the shared expression depth, not the 32-run call depth")
+        XCTAssertEqual(reached, 0, "the refusal unwinds the moves it sits in, Cnt0's included")
+        XCTAssertFalse(engine.budget.isSpent, "a depth refusal spends no budget, so the input is not retried on a later tick")
     }
 
     /// Writing a preamp scans the queue of asks it replaces, charged as text is: a loop of `Execute`s
@@ -144,6 +153,25 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
         XCTAssertGreaterThan(capped.utf8.count, AIMPSkinTemplate.textLimit, "refused by its caller")
         XCTAssertLessThan(capped.utf8.count, 2 * 4_000 + 1, "two strings' worth, not 700")
         XCTAssertEqual(AIMPSkinLanguage.expanded("@Lng:k;", strings: strings, limit: AIMPSkinTemplate.textLimit).utf8.count, 4_000)
+    }
+
+    /// One substitution past the limit is cut before it is joined: a 1 MiB string named once is refused
+    /// as over the limit without being built whole.
+    func testAnOversizedSubstitutionIsCutBeforeItIsJoined() {
+        let strings = ["k": String(repeating: "x", count: 1 << 20)]
+        let expanded = AIMPSkinLanguage.expanded("@Lng:k;", strings: strings, limit: AIMPSkinTemplate.textLimit)
+        XCTAssertGreaterThan(expanded.utf8.count, AIMPSkinTemplate.textLimit, "refused by its caller")
+        XCTAssertLessThanOrEqual(expanded.utf8.count, 2 * AIMPSkinTemplate.textLimit + 2, "cut at the limit, not 1 MiB")
+    }
+
+    /// A whitespace run past the limit is cut too, and content after it still refuses the expansion; a run
+    /// only trailing is trimmed, as before.
+    func testAnOversizedWhitespaceRunIsCutBeforeItIsJoined() {
+        let strings = ["k": String(repeating: " ", count: 1 << 20)]
+        let before = AIMPSkinLanguage.expanded("x@Lng:k;y", strings: strings, limit: AIMPSkinTemplate.textLimit)
+        XCTAssertGreaterThan(before.utf8.count, AIMPSkinTemplate.textLimit, "content after the run is over the limit")
+        XCTAssertLessThanOrEqual(before.utf8.count, 2 * AIMPSkinTemplate.textLimit + 2, "the run is cut, not built")
+        XCTAssertEqual(AIMPSkinLanguage.expanded("x@Lng:k;", strings: strings, limit: AIMPSkinTemplate.textLimit), "x")
     }
 
     /// The limit counts the expansion as it is kept, trailing whitespace trimmed: `X` and 4,096 spaces

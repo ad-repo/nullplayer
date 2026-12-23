@@ -104,10 +104,15 @@ enum AIMPSkinLanguage {
     /// can name strings of any length), and what is returned is over `limit`, for the caller to refuse.
     static func expanded(_ text: String, strings: [String: String], limit: Int = .max) -> String {
         var out = "", pending = "", started = false, rest = text[...]
+        // A fragment is cut to `limit + 1` bytes before anything is joined to it: past `limit` the caller
+        // refuses the whole, so what the cut removes never needs building (a 1 MiB string joined whole, then
+        // refused, is the cost this avoids). The cut keeps the result over `limit` whenever the full one is.
+        func head(_ piece: Substring) -> String {
+            piece.utf8.count > limit ? String(decoding: piece.utf8.prefix(limit + 1), as: UTF8.self) : String(piece)
+        }
         // Leading newlines are trimmed; leading spaces are the designer's: they clear a glyph before the
         // words (Unsquareable's radios). Whitespace waits in `pending` until a character follows it, so trailing whitespace (trimmed
-        // below) never counts against `limit`. `pending` is capped at `limit` bytes: once content follows
-        // it, `out` is over `limit` either way, and the cap keeps a run of spaces from being built in full.
+        // below) never counts against `limit`. `pending` is headed too: once content follows it, `out` is over `limit` either way.
         func keep(_ piece: Substring) {
             var piece = piece
             if !started {
@@ -115,16 +120,12 @@ enum AIMPSkinLanguage {
                 guard !piece.isEmpty else { return }
                 started = true
             }
-            if let last = piece.lastIndex(where: { !$0.isWhitespace }) {
-                let end = piece.index(after: last)
-                out += pending + piece[..<end]
-                pending = String(piece[end...])
-            } else {
-                pending += piece
+            let end = piece.lastIndex(where: { !$0.isWhitespace }).map { piece.index(after: $0) } ?? piece.startIndex
+            if end > piece.startIndex {
+                out += head(Substring(pending)) + head(piece[..<end])
+                pending = ""
             }
-            if pending.utf8.count > limit {
-                pending = String(decoding: pending.utf8.prefix(limit), as: UTF8.self)
-            }
+            pending = head(Substring(pending + head(piece[end...])))
         }
         while let start = rest.range(of: "@Lng:"), let end = rest.range(of: ";", range: start.upperBound..<rest.endIndex) {
             let key = String(rest[start.upperBound..<end.lowerBound])

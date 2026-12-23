@@ -351,14 +351,15 @@ extension AIMPSkinScript {
         /// expression flat, so `A + B + C …` is a tree as deep as it is long (`AIMPSkinScript+Syntax.swift`),
         /// and evaluating it recurses that deep, routine calls inside it included: a skin's own
         /// expressions sit far below the limit, and a crafted chain of a million operands would run
-        /// out of stack. Past the limit the run stops (`Unsupported`), as on any other gap.
+        /// out of stack. Past the limit the run stops as its call depth does (`Budget.Spent`, a per-run cap):
+        /// a counter move it sits in is undone with it, and it is not retried on the same input.
         static let expressionDepthLimit = 256
 
         func evaluate(_ expression: Expression) throws -> Value {
             // On the budget, shared by every run the job starts: a nested run (a counter a script moves)
             // evaluates where its caller's expression stood, not from zero.
             let budget = engine.budget
-            guard budget.expressionDepth < Self.expressionDepthLimit else { throw Unsupported(what: "expression depth") }
+            guard budget.expressionDepth < Self.expressionDepthLimit else { throw Budget.Spent(what: "expression depth") }
             budget.expressionDepth += 1
             defer { budget.expressionDepth -= 1 }
             switch expression {
