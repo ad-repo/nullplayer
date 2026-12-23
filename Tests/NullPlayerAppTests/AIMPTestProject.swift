@@ -61,14 +61,16 @@ enum AIMPTestProject {
         return [color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent].map { UInt8(($0 * 255).rounded()) }
     }
 
-    /// A Windows bitmap of `width`×`height` at `bits` a pixel, its rows bottom-up as given (each already
-    /// padded to four bytes).
-    static func bitmap(width: Int, height: Int, bits: Int, rows: [[UInt8]]) -> [UInt8] {
-        func le32(_ v: Int) -> [UInt8] { (0..<4).map { UInt8((v >> (8 * $0)) & 0xFF) } }
-        let pixels = rows.flatMap { $0 }
-        return Array("BM".utf8) + le32(54 + pixels.count) + le32(0) + le32(54)
-            + le32(40) + le32(width) + le32(height) + [1, 0, UInt8(bits), 0] + le32(0) + le32(pixels.count)
-            + le32(0) + le32(0) + le32(0) + le32(0) + pixels
+    /// A `BITMAPINFOHEADER` bitmap of `width`×`height` at `bits` a pixel; `rows` bottom row first, each
+    /// padded to four bytes by the caller. `palette` colours (three bytes each) come before the pixels.
+    static func bitmap(width: Int, height: Int, bits: Int, rows: [[UInt8]], palette: [[UInt8]] = []) -> Data {
+        let colours: [UInt8] = palette.flatMap { $0 + [0] }
+        let pixels: [UInt8] = rows.flatMap { $0 }
+        let offset = 54 + colours.count
+        var data = Data("BM".utf8) + u32(offset + pixels.count) + u32(0) + u32(offset)
+        data += u32(40) + u32(width) + u32(height)
+        data += Data([1, 0, UInt8(bits), 0]) + u32(0) + u32(pixels.count) + u32(0) + u32(0) + u32(palette.count) + u32(0)
+        return data + colours + pixels
     }
 
     /// An `.acs4` body: a u32 count, `{ name, u32 offset, u32 size }` for each entry sorted by name, then the blob.

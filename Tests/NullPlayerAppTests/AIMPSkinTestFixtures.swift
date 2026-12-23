@@ -65,7 +65,7 @@ enum AIMPSkinTestFixtures {
     private static func bitmap(width: Int, height: Int, keyed: Bool = false) -> Data {
         let pixel: [UInt8] = keyed ? [0xFF, 0x00, 0xFF] : [0x80, 0x80, 0x80]
         let row = (0..<width).flatMap { _ in pixel } + [UInt8](repeating: 0, count: (4 - width * 3 % 4) % 4)
-        return Data(AIMPTestProject.bitmap(width: width, height: height, bits: 24, rows: Array(repeating: row, count: height)))
+        return AIMPTestProject.bitmap(width: width, height: height, bits: 24, rows: Array(repeating: row, count: height))
     }
 
     private static let key: [UInt8] = [0x45, 0x24, 0x9A, 0xD9]

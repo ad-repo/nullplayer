@@ -50,7 +50,7 @@ final class AIMPSkinACSPTests: XCTestCase {
 
     func testMagentaIsClearAndRowsRunBottomUp() throws {
         // Two rows of 24-bit pixels, bottom row first: red, magenta / blue, green.
-        let image = try Self.picture(Self.bitmap(width: 2, height: 2, depth: 24,
+        let image = try Self.picture(AIMPTestProject.bitmap(width: 2, height: 2, bits: 24,
                                                   rows: [[0, 0, 255, 255, 0, 255, 0, 0], [255, 0, 0, 0, 255, 0, 0, 0]]))
         XCTAssertEqual(image.width, 2)
         XCTAssertEqual(image.frameCount, 1)
@@ -60,20 +60,20 @@ final class AIMPSkinACSPTests: XCTestCase {
     }
 
     func testThirtyTwoBitAlphaIsKeptOnlyWhereItVaries() throws {
-        let varying = try Self.picture(Self.bitmap(width: 2, height: 1, depth: 32, rows: [[200, 100, 50, 128, 10, 20, 30, 255]]))
+        let varying = try Self.picture(AIMPTestProject.bitmap(width: 2, height: 1, bits: 32, rows: [[200, 100, 50, 128, 10, 20, 30, 255]]))
         XCTAssertEqual(try XCTUnwrap(Self.bgra(varying)), [100, 50, 25, 128, 10, 20, 30, 255], "straight alpha, premultiplied")
 
-        let unused = try Self.picture(Self.bitmap(width: 2, height: 1, depth: 32, rows: [[200, 100, 50, 0, 10, 20, 30, 0]]))
+        let unused = try Self.picture(AIMPTestProject.bitmap(width: 2, height: 1, bits: 32, rows: [[200, 100, 50, 0, 10, 20, 30, 0]]))
         XCTAssertEqual(try XCTUnwrap(Self.bgra(unused)), [200, 100, 50, 255, 10, 20, 30, 255], "all-zero alpha: opaque")
     }
 
     func testPalettesAndAnOverstatedPixelOffset() throws {
         // 8-bit: index 1 of a two-colour palette.
-        var paletted = Self.bitmap(width: 1, height: 1, depth: 8, rows: [[1, 0, 0, 0]], palette: [[0, 0, 0], [10, 20, 30]])
+        var paletted = AIMPTestProject.bitmap(width: 1, height: 1, bits: 8, rows: [[1, 0, 0, 0]], palette: [[0, 0, 0], [10, 20, 30]])
         XCTAssertEqual(try XCTUnwrap(Self.bgra(try Self.picture(paletted))), [10, 20, 30, 255])
 
         // A pixel offset 1,024 bytes past the pixels, which end the file.
-        paletted = Self.bitmap(width: 1, height: 1, depth: 24, rows: [[1, 2, 3, 0]])
+        paletted = AIMPTestProject.bitmap(width: 1, height: 1, bits: 24, rows: [[1, 2, 3, 0]])
         let offset = UInt32(paletted.count - 4 + 1_024)
         paletted.replaceSubrange(10..<14, with: withUnsafeBytes(of: offset.littleEndian) { Data($0) })
         XCTAssertEqual(try XCTUnwrap(Self.bgra(try Self.picture(paletted))), [1, 2, 3, 255])
@@ -469,21 +469,10 @@ final class AIMPSkinACSPTests: XCTestCase {
     /// `main.ini` as AIMP 2 writes it: UTF-16 with a byte-order mark.
     static func ini(_ text: String) -> Data { text.data(using: .utf16)! }
 
-    /// A `BITMAPINFOHEADER` bitmap; `rows` bottom row first, each padded to 4 bytes by the caller.
-    private static func bitmap(width: Int, height: Int, depth: Int, rows: [[UInt8]], palette: [[UInt8]] = []) -> Data {
-        let colours: [UInt8] = palette.flatMap { $0 + [0] }
-        let pixels: [UInt8] = rows.flatMap { $0 }
-        let offset = 54 + colours.count
-        var data = Data("BM".utf8) + AIMPTestProject.u32(offset + pixels.count) + AIMPTestProject.u32(0) + AIMPTestProject.u32(offset)
-        data += AIMPTestProject.u32(40) + AIMPTestProject.u32(width) + AIMPTestProject.u32(height)
-        data += Data([1, 0, UInt8(depth), 0]) + AIMPTestProject.u32(0) + AIMPTestProject.u32(pixels.count) + AIMPTestProject.u32(0) + AIMPTestProject.u32(0) + AIMPTestProject.u32(palette.count) + AIMPTestProject.u32(0)
-        return data + colours + pixels
-    }
-
     /// A grey 24-bit bitmap.
     private static func solid(width: Int, height: Int) -> Data {
         let row = [UInt8](repeating: 0x80, count: (width * 3 + 3) / 4 * 4)
-        return bitmap(width: width, height: height, depth: 24, rows: Array(repeating: row, count: height))
+        return AIMPTestProject.bitmap(width: width, height: height, bits: 24, rows: Array(repeating: row, count: height))
     }
 
     /// A bitmap as the loader reads one, its pixels decoded when asked for.
