@@ -200,7 +200,7 @@ struct WMPSurfacePalette: Equatable, Sendable {
             treeText: lettering,
             treeSelection: highlight
         ))
-        return metalFinish.map(style.wearing) ?? style
+        return style.wearing(metal: metalFinish)
     }
 }
 

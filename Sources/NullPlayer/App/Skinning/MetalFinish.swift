@@ -43,36 +43,72 @@ enum MetalFinish: CaseIterable {
     static let darkShare = 0.40
 
     /// The finish nearest the metal in `face`, or nil when too little of it is metal.
+    static func match(face: CGImage, evidence: Evidence = .none) -> MetalFinish? {
+        guard let pixels = Pixels(face), let metal = metalPixels(in: pixels, evidence: evidence) else { return nil }
+        let tone = (0..<3).map { Double(pixels.median(of: metal, channel: $0)) / 255 }
+        if evidence == .none, tone.reduce(0, +) / 3 * 255 > brightestMetal { return nil }
+        return allCases.min { $0.distance(to: tone) < $1.distance(to: tone) }
+    }
+
+    /// A face drawn at no more than 192 pixels a side, as RGBA bytes.
+    private struct Pixels {
+        let bytes: [UInt8]
+        let width: Int
+        let height: Int
+
+        init?(_ face: CGImage) {
+            let scale = min(1, 192 / CGFloat(max(face.width, face.height, 1)))
+            let width = max(1, Int(CGFloat(face.width) * scale)), height = max(1, Int(CGFloat(face.height) * scale))
+            var bytes = [UInt8](repeating: 0, count: width * height * 4)
+            let drawn = bytes.withUnsafeMutableBytes { raw -> Bool in
+                guard let context = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                              bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.interpolationQuality = .high
+                context.draw(face, in: CGRect(x: 0, y: 0, width: width, height: height))
+                return true
+            }
+            guard drawn else { return nil }
+            self.bytes = bytes
+            self.width = width
+            self.height = height
+        }
+
+        func at(_ i: Int, _ channel: Int) -> Int { Int(bytes[i + channel]) }
+
+        /// The lightness of the pixel at byte offset `i`: the mean of its channels.
+        func lightness(_ i: Int) -> Double { Double(at(i, 0) + at(i, 1) + at(i, 2)) / 3 }
+
+        /// The median of `channel` over the pixels at `indices`: a histogram, one pass.
+        func median(of indices: [Int], channel: Int) -> UInt8 {
+            var counts = [Int](repeating: 0, count: 256)
+            for i in indices { counts[at(i, channel)] += 1 }
+            var seen = 0
+            for value in 0..<256 {
+                seen += counts[value]
+                if seen > indices.count / 2 { return UInt8(value) }
+            }
+            return 0
+        }
+    }
+
+    /// The byte offsets of the pixels that read as metal, or nil when the face is not metal.
     ///
     /// Metal is grey or warm and *shaded*: neighbouring pixels differ a little (sheen, grain), where a
     /// flat interface's are equal and lettering's edges differ a lot.
-    static func match(face: CGImage, evidence: Evidence = .none) -> MetalFinish? {
-        let scale = min(1, 192 / CGFloat(max(face.width, face.height, 1)))
-        let width = max(1, Int(CGFloat(face.width) * scale)), height = max(1, Int(CGFloat(face.height) * scale))
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                                          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            context.interpolationQuality = .high
-            context.draw(face, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
-        }
-        guard drawn else { return nil }
-
-        func lightness(_ i: Int) -> Double { Double(Int(pixels[i]) + Int(pixels[i + 1]) + Int(pixels[i + 2])) / 3 }
+    private static func metalPixels(in pixels: Pixels, evidence: Evidence) -> [Int]? {
         var opaque = 0
         var light: [Int] = [], dark: [Int] = [], neutral = 0
-        for y in 0..<height {
-            for x in 0..<width {
-                let i = (y * width + x) * 4
-                guard pixels[i + 3] > 250 else { continue }
+        for y in 0..<pixels.height {
+            for x in 0..<pixels.width {
+                let i = (y * pixels.width + x) * 4
+                guard pixels.at(i, 3) > 250 else { continue }
                 opaque += 1
-                let own = lightness(i)
-                let step = max(x + 1 < width ? abs(lightness(i + 4) - own) : 0,
-                               y + 1 < height ? abs(lightness(i + width * 4) - own) : 0)
+                let own = pixels.lightness(i)
+                let step = max(x + 1 < pixels.width ? abs(pixels.lightness(i + 4) - own) : 0,
+                               y + 1 < pixels.height ? abs(pixels.lightness(i + pixels.width * 4) - own) : 0)
                 guard step > 0.6, step < 16 else { continue }
-                let r = pixels[i], g = pixels[i + 1], b = pixels[i + 2]
+                let r = pixels.at(i, 0), g = pixels.at(i, 1), b = pixels.at(i, 2)
                 let high = max(r, g, b), low = min(r, g, b)
                 let saturation = Double(high - low) / Double(max(high, 1))
                 if own > 70, own < 238 {
@@ -92,13 +128,9 @@ enum MetalFinish: CaseIterable {
         case .component: isLight = Double(light.count) >= lightShare * Double(opaque)
         case .none: isLight = Double(neutral) >= neutralShare * Double(opaque)
         }
-        let metal: [Int]
-        if isLight, !light.isEmpty { metal = light }
-        else if Double(dark.count) >= darkShare * Double(max(opaque, 1)), !dark.isEmpty { metal = dark }
-        else { return nil }
-        let tone = (0..<3).map { channel in Double(metal.map { pixels[$0 + channel] }.sorted()[metal.count / 2]) / 255 }
-        if evidence == .none, tone.reduce(0, +) / 3 * 255 > brightestMetal { return nil }
-        return allCases.min { $0.distance(to: tone) < $1.distance(to: tone) }
+        if isLight, !light.isEmpty { return light }
+        if Double(dark.count) >= darkShare * Double(max(opaque, 1)), !dark.isEmpty { return dark }
+        return nil
     }
 
     private func distance(to tone: [Double]) -> Double {
@@ -107,82 +139,30 @@ enum MetalFinish: CaseIterable {
             .reduce(0) { $0 + pow(Double($1.0) - $1.1, 2) }
     }
 
+    /// The sheen of each finish, built once: its stops run top to bottom.
+    private static let sheens: [MetalFinish: CGGradient] = Dictionary(uniqueKeysWithValues: allCases.compactMap { finish in
+        CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                   colors: finish.material.backgroundStops.map(\.color.cgColor) as CFArray,
+                   locations: finish.material.backgroundStops.map(\.location)).map { (finish, $0) }
+    })
+
     /// Paints the finish over `rect` in a flipped (top-left) context, its sheen running down `rect`
     /// as the Original-Metal windows' does (`ModernSkinRenderer`'s metal window background).
     func fill(_ rect: CGRect, in context: CGContext) {
-        let material = material
         context.saveGState()
         context.clip(to: rect)
         context.setFillColor(material.backgroundBase.cgColor)
         context.fill(rect)
-        if let sheen = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                  colors: material.backgroundStops.map(\.color.cgColor) as CFArray,
-                                  locations: material.backgroundStops.map(\.location)) {
+        if let sheen = Self.sheens[self] {
             context.drawLinearGradient(sheen, start: CGPoint(x: rect.midX, y: rect.minY),
                                        end: CGPoint(x: rect.midX, y: rect.maxY), options: [])
         }
+        let bright = NSColor.white.withAlphaComponent(material.brushHighlightStrong).cgColor
+        let faint = NSColor.white.withAlphaComponent(material.brushHighlightFaint).cgColor
         for (stripe, y) in stride(from: rect.minY, through: rect.maxY, by: 2).enumerated() {
-            let alpha = stripe.isMultiple(of: 2) ? material.brushHighlightStrong : material.brushHighlightFaint
-            context.setFillColor(NSColor.white.withAlphaComponent(alpha).cgColor)
+            context.setFillColor(stripe.isMultiple(of: 2) ? bright : faint)
             context.fill(CGRect(x: rect.minX, y: y, width: rect.width, height: 0.5))
         }
         context.restoreGState()
-    }
-}
-
-extension SkinnedSurfaceStyle {
-    /// What a mark must clear where the sheen is brightest or darkest, a narrow band: at the full
-    /// `minimumContrast` gunmetal and bronze leave no colour that is also apart from white rows.
-    static let sheenContrast: CGFloat = 2.5
-
-    /// This style on a metal ground: rows in black or white, the skin's own colours marking the
-    /// selected and playing ones wherever they can be read along the sheen.
-    func wearing(_ finish: MetalFinish) -> SkinnedSurfaceStyle {
-        let ground = finish.material.backgroundBase
-        let rows = Self.legible(preferring: [], on: ground)
-        // The first stop is the lit top edge, above any row.
-        let sheen = finish.material.backgroundStops.dropFirst().map(\.color)
-        func marks(_ colors: [NSColor]) -> [NSColor] {
-            colors.filter { color in
-                Self.contrastRatio(color, ground) >= Self.minimumContrast
-                    && sheen.allSatisfy { Self.contrastRatio(color, $0) >= Self.sheenContrast }
-                    && Self.contrastRatio(color, rows) >= Self.distinctFromRows
-            }
-        }
-        // A dark and a light ink each, for a skin whose own colours cannot be read on the metal.
-        let selected = marks([selectionBackground, selectionText,
-                              NSColor(deviceRed: 0.04, green: 0.16, blue: 0.50, alpha: 1),
-                              NSColor(deviceRed: 0.55, green: 0.82, blue: 1, alpha: 1)])
-        let playing = marks([currentText,
-                             NSColor(deviceRed: 0.50, green: 0.06, blue: 0.04, alpha: 1),
-                             NSColor(deviceRed: 1, green: 0.78, blue: 0.30, alpha: 1)])
-        let selection = Self.legible(preferring: [selectionBackground, Self.blend(ground, toward: rows, by: 0.35)],
-                                     on: ground, threshold: 1.3)
-        var style = SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
-            background: ground, text: rows,
-            currentText: playing.first ?? rows,
-            selectionBackground: selection, selectionText: selectionText,
-            treeText: rows, treeSelection: selection,
-            playlistMarks: .init(selected: selected, playing: playing)))
-        style.metalFinish = finish
-        return style
-    }
-
-    /// Fills `rect` with the ground, metal or flat, in a flipped (top-left) context.
-    func fillGround(_ rect: CGRect, in context: CGContext) {
-        if let metalFinish {
-            metalFinish.fill(rect, in: context)
-        } else {
-            context.setFillColor(background.cgColor)
-            context.fill(rect)
-        }
-    }
-}
-
-extension SkinnedSurfaceStyle {
-    /// A `.wal` palette on `finish`, unless the user set a colour by hand, which that ground would overrule.
-    init(palette: WasabiPalette, on finish: MetalFinish?) {
-        self.init(palette: palette)
-        if let finish, palette.overriddenRoles.isEmpty { self = wearing(finish) }
     }
 }

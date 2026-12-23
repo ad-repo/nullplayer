@@ -329,6 +329,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             }
             self.componentBridge = componentBridge
             skinView = view
+            view.isPlayerView = true
             view.willReconcileSurfaces = { [weak self] in self?.enforceEmbeddedPageExclusivity() }
             view.didClickInWindow = { [weak self] id in self?.dismissTransientContainers(except: id) }
             view.canvasSizeDidChange = { [weak self] size in
@@ -561,7 +562,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         // palette change exactly the way a colour-theme switch tells them (`themeDidChange`): the
         // style is re-derived on the next draw, so a repaint is the whole job. Without this the only
         // thing that reskinned them was closing and reopening, which rebuilt the view.
-        //
+        // Its metal is read first, so the windows the post repaints find it.
         skinView?.readMetalFinish()
         // Posted on the failure path too: the placeholder has no palette, so those windows must fall
         // back to their classic drawing rather than keep painting a skin that is gone.

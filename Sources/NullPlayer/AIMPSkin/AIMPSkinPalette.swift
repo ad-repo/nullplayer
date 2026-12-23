@@ -28,7 +28,7 @@ enum AIMPSkinPalette {
     /// On a metal deck (`metalFinish`) the same colours sit on that metal.
     static func surfaceStyle(for flow: AIMPSkinDataflow, drawn: AIMPSkinFrame? = nil) -> SkinnedSurfaceStyle {
         let style = listStyle(for: flow, drawn: drawn)
-        return drawn.flatMap(metalFinish).map(style.wearing) ?? style
+        return style.wearing(metal: drawn.flatMap(metalFinish))
     }
 
     /// The metal of a stereo component's face. Its deck shows no playlist (that is a window of its

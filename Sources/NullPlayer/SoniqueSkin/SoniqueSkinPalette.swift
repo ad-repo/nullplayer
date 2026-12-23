@@ -16,8 +16,7 @@ enum SoniqueSkinPalette {
     /// mode the colours are read from) is metal.
     static func windowStyle(for skin: SoniqueSkin) -> SkinnedSurfaceStyle {
         let style = surfaceStyle(for: skin)
-        return SoniqueSkinRenderer.render(SoniqueSkinScene(skin: skin, state: .init()))
-            .flatMap { MetalFinish.match(face: $0) }.map(style.wearing) ?? style
+        return style.wearing(face: SoniqueSkinRenderer.render(SoniqueSkinScene(skin: skin, state: .init())))
     }
 
     static func surfaceStyle(for skin: SoniqueSkin) -> SkinnedSurfaceStyle {

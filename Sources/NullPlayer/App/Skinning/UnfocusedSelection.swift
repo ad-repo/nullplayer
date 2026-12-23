@@ -37,9 +37,9 @@ enum UnfocusedSelection {
     static func hostedStyle(in window: NSWindow?, mounted: Bool = false) -> SkinnedSurfaceStyle? {
         let isKey = window?.isKeyWindow ?? true
         let manager = WindowManager.shared
-        guard !isKey, let palette = manager.winampModernPalette?.unfocused() else {
+        guard !isKey, let controller = manager.walEngineController, let palette = controller.currentPalette?.unfocused() else {
             return mounted ? manager.mountedSurfaceStyle : manager.hostedSurfaceStyle
         }
-        return mounted ? WinampModernSurfaceStyle(palette: palette) : manager.walEngineController?.fallbackStyle(for: palette)
+        return mounted ? WinampModernSurfaceStyle(palette: palette) : controller.fallbackStyle(for: palette)
     }
 }
