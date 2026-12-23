@@ -10,7 +10,9 @@ final class PeppyMeterRendererTests: XCTestCase {
         let library = PeppyMeterLibrary.shared
         library.loadIfNeeded()
         XCTAssertFalse(library.templates.isEmpty)
-        for size in [CGSize(width: 275, height: 203), CGSize(width: 300, height: 400), CGSize(width: 900, height: 200)] {
+        // The window's shape picks the artwork set. One size for each, with bars above and below the picture:
+        // 480x320, 800x480 and 1280x400. The last set is partial, so its size also gives other meters side bars.
+        for size in [CGSize(width: 275, height: 203), CGSize(width: 600, height: 375), CGSize(width: 900, height: 300)] {
             for template in library.templates {
                 for volume in stride(from: 0.0, through: 100, by: 25) {
                     XCTAssertEqual(try paintedOutsidePicture(template, volume: volume, size: size), 0,
@@ -69,9 +71,11 @@ final class PeppyMeterRendererTests: XCTestCase {
         let columns = Int(barX.rounded(.down))..<Int((size.width - barX).rounded(.up))
         let rows = Int(barY.rounded(.down))..<Int((size.height - barY).rounded(.up))
 
+        // Only the bars are visited: a debug build is slow over every pixel of every meter.
+        let allColumns = Array(0..<width), sideColumns = allColumns.filter { !columns.contains($0) }
         var painted = 0
         for y in 0..<height {
-            for x in 0..<width where !(columns.contains(x) && rows.contains(y)) && pixels[(y * width + x) * 4 + 3] > 0 {
+            for x in rows.contains(y) ? sideColumns : allColumns where pixels[(y * width + x) * 4 + 3] > 0 {
                 painted += 1
             }
         }

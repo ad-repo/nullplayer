@@ -72,8 +72,8 @@ upstream's window is exactly the picture, ours can leave bars around it (#1156).
   (`masks[n] = n·step.width.regular`, then the overload zone adds `step.width.overload` steps). Volume
   picks a step index → reveal width `w`. A **growing** bar crops the indicator to `w` per `direction`
   (`left-right`, `right-left`, `bottom-top`, `top-bottom`; `center-edges`/`edges-center` are resolved
-  per channel, and the mirrored bar's `x`, left for `center-edges` and right for `edges-center`, is its
-  right edge). A `single` indicator (`indicator.type = single`, e.g. `chillout`) instead **moves** the
+  per channel; for the mirrored bar, `left.x` in `center-edges` and `right.x` in `edges-center`, `x` is
+  the bar's right edge, not its left). A `single` indicator (`indicator.type = single`, e.g. `chillout`) instead **moves** the
   whole sprite by `w`. `flip.left.x`/`flip.right.x` mirror the indicator image (cached).
 
 Rendering matches `SkinRenderer`'s CoreGraphics approach; there is no Metal here.
@@ -153,7 +153,8 @@ Windows + protocol:
 
 Assets: `Resources/PeppyMeter/{480x320,800x480,1280x400}/` (+ `ThirdPartyLicenses/PeppyMeter_NOTICE.txt`).
 Tests: `Tests/NullPlayerAppTests/PeppyMeterConfigTests.swift` (parser + mask table + dBFS→volume math
-and window geometry restore coverage).
+and window geometry restore coverage); `PeppyMeterRendererTests.swift` (needles stay inside the picture for
+every artwork set; symmetric bars mirror each other).
 
 ## Gotchas
 
