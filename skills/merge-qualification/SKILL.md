@@ -146,7 +146,8 @@ read from the app (`playback-snapshot.sh`, the MCP server, `winhelper windows`, 
 `LIBRARY ROWS` trace), never judged by eye.
 
 The script waits up to 2 minutes for the Mac to be idle, and stops with exit 3 when the user moves
-the mouse or holds Escape. An exit 3 is neither a pass nor a fail: ask before running it again.
+the mouse or holds Escape before one of its mouse actions. `--restore` has none: once started, it quits
+and relaunches the app regardless. An exit 3 is neither a pass nor a fail: ask before running it again.
 
 | Row | Step | Pass means |
 |---|---|---|

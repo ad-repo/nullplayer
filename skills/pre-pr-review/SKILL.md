@@ -173,5 +173,5 @@ When a batch of PRs from one base has to land together:
   `git merge-base --is-ancestor origin/main <sha>`: `--match-head-commit` pins the PR's head, not
   `main`, so if `main` has moved, merge it in and test again. Then
   `gh pr merge <N> --merge --match-head-commit <sha>` (`--admin` only if the user allowed it), fetch,
-  and confirm that `origin/main^{tree}` equals the tested commit's tree. If it doesn't, stop the batch
-  and tell the user.
+  and confirm that `origin/main^{tree}` equals the tested commit's tree. If it doesn't, something
+  landed between the check and the merge, which nothing here prevents: stop the batch and tell the user.

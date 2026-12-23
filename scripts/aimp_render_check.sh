@@ -21,7 +21,7 @@ set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 # rendered <outdir>: its RENDERED line. Skins that don't load are normal (793 of 797); none loading,
 # or a skin whose other windows failed, is not a capture.
-rendered() { grep -E '^RENDERED [1-9][0-9]* of [0-9]+, COMPANIONS_FAILED 0$' "$1/render.log" 2>/dev/null; }
+rendered() { [ -n "$(ls -A "$1/png" 2>/dev/null)" ] && grep -E '^RENDERED [1-9][0-9]* of [0-9]+, COMPANIONS_FAILED 0$' "$1/render.log" 2>/dev/null; }
 out="${1:?usage: aimp_render_check.sh <outdir> [<before outdir>]}"; before="${2:-}"
 mkdir -p "$out" && out="$(cd "$out" && pwd)" || exit 2
 [ -z "$(ls -A "$out")" ] || { echo "$out is not empty: old renders would count as this run's" >&2; exit 2; }
@@ -55,8 +55,8 @@ rendered "$out" || { echo "RENDER FAIL: $(grep '^RENDERED' "$out/render.log" || 
 if [ -n "$before" ]; then
     python3 "$here/png_diff.py" "$before/png" "$out/png" > "$out/compare.txt"; changed=$?
     cat "$out/compare.txt"
-    # Python also exits 1 when it can't start or import Pillow; only a finished comparison has a count.
-    grep -qE '^[0-9]+ identical' "$out/compare.txt" || { echo "COMPARE FAIL" >&2; exit 2; }
+    # Exit 1 alone could also be a missing Pillow or an unreadable image: neither is a comparison.
+    grep -qE '^[0-9]+ identical.*, 0 unreadable$' "$out/compare.txt" || { echo "COMPARE FAIL" >&2; exit 2; }
     [ $changed = 0 ] || failed=1
 fi
 exit $failed

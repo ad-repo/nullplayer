@@ -39,8 +39,9 @@ for i in $(seq 13); do   # nobody at the Mac for 15 s, waiting 2 minutes at most
   IDLE=$(ioreg -c IOHIDSystem -d 4 | awk '/"HIDIdleTime"/ {printf "%d", $NF / 1e9; exit}')
   [ "${IDLE:-0}" -ge 15 ] && break; [ "$i" = 13 ] && yield "the Mac is in use"; sleep 10
 done
-AT=$("$WH" stopped -9999 -9999 | sed -n 's/.*moved to \(.*\),\(.*\)/\1 \2/p')   # where the pointer rests now
-[ -n "$AT" ] || yield "Escape is held"
+# Where the pointer rests now: asked about a point it can't be at, winhelper names the one it is at.
+AT=$("$WH" stopped -9999 -9999) || { step 0 winhelper FAIL "it does not run: $WH"; exit 1; }
+case "$AT" in *"moved to "*) AT=${AT##*moved to }; AT=${AT/,/ } ;; *) yield "$AT" ;; esac
 
 if [ "$MODE" = restore ]; then
   # Quit through the app's own Quit (⌘Q to the pid) with Save State on, relaunch, compare.
