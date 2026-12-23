@@ -7591,7 +7591,7 @@ class WindowManager {
             if let playlist = snapshot.playlist, playlist.visible { showPlaylist(at: nil) }
         } else {
             if let playlist = snapshot.playlist, playlist.visible {
-                showPlaylist(at: playlist.frame)  // whole frame even across families: M96
+                showPlaylist(at: carried(playlist.frame))
             }
             if let equalizer = snapshot.equalizer, equalizer.visible {
                 showEqualizer(at: carried(equalizer.frame))
@@ -7931,8 +7931,8 @@ class WindowManager {
     /// `crossesFamily`: the frames were taken in another family. A window then keeps only its
     /// position — its size belongs to the family that drew it, and the rebuild has already opened
     /// it at this family's default. A `.wmz`-grown analyser is never docked, so without this its
-    /// 498x278 came back in Classic (measured 2026-09-27). The Playlist is the one exception: it
-    /// still carries its whole frame (M96, `tasks/MISC_TASKS.md`).
+    /// 498x278 came back in Classic (measured 2026-09-27), and an `Aqua_x1` 275x116 Playlist came back
+    /// at Classic's 344x145 (M96).
     private func restoreDetachedWindowFrames(_ frames: DetachedWindowFrames, crossesFamily: Bool = false) {
         let playlistWindow = playlistWindowController?.window
         let restorations: [(NSRect?, NSWindow?)] = [
@@ -7947,7 +7947,7 @@ class WindowManager {
         withProgrammaticWindowFrameChange {
             for (frame, window) in restorations {
                 guard var frame, let window, window.isVisible else { continue }
-                if crossesFamily && window !== playlistWindow {
+                if crossesFamily {
                     let size = window.frame.size
                     frame = NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
                 }
@@ -8040,6 +8040,10 @@ class WindowManager {
         if restoreScaleLevel != .p100, targetMode.controllerFamily != .wmp {
             uiScaleLevel = restoreScaleLevel.offered(by: targetMode.controllerFamily)
         }
+        // Entering `.wal` from another family: the skin opened its own windows while it loaded, against
+        // a player not yet at its frame, so they sat at the screen's left edge. Lay them out now, as
+        // launch does once it has settled. A no-op outside `.wal`.
+        if crossesFamily { arrangeWinampModernWindows() }
         // A detached Equalizer was opened into the Classic column's slot under main; the restore moves it
         // away, so the slot it vacated is closed and the docked windows beneath it move up. The slot closes
         // first: it selects windows by their geometry, and a restored detached window must not be shifted.

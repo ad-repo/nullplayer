@@ -503,7 +503,11 @@ part of this section:
   and against its own size ~5% smaller than it ended up. `WindowManager.mainWindowController` is not
   even assigned yet, so its managed-window graph reports the skin as having no windows at all. The
   sweep therefore runs from the `restoreSettingsState` completion in `AppDelegate` — the first moment
-  the inputs exist.
+  the inputs exist — and again at the end of a switch into `.wal` from another family
+  (`performReloadUI`). Without that second run the skin's windows stayed where load put them, against
+  a player not yet at its frame: on `Aqua_x1` after Original or Classic, the playlist, equalizer and
+  library sat at the screen's left edge (M96, 2026-12-23). Like the launch sweep it tiles every visible
+  skin window, so one the user had dragged away in the other family is tiled too.
 - **Lay the scene out before choosing a slot.** `setAuxiliaryWindow` calls `layoutSubtreeIfNeeded()`
   first. Placing before it picks a correct slot for a size the window is about to stop having, which
   is how two menu-opened windows overlapped by 153×174 under a tiling that cannot overlap.

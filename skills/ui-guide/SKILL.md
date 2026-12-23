@@ -778,8 +778,9 @@ rendering reference, BB2c); a test asserts the two agree.
 passes a sub-window's snapshot frame through `carried(_:)`, which is nil when the switch crosses
 families, so the window opens at the incoming family's own default size and placement; a detached
 one gets its top-left back from `restoreDetachedWindowFrames`. The Equalizer
-follows this rule (M94: Classic and Audion kept a Sonique-era 320-wide Equalizer). The Playlist
-still carries its whole frame (M96, `tasks/MISC_TASKS.md`), except into Classic, below.
+and the Playlist follow this rule (M94: Classic and Audion kept a Sonique-era 320-wide Equalizer;
+M96: an `Aqua_x1` 275x116 Playlist came back at 344x145 after a round trip through Classic or
+Original). A Playlist resized in Classic or Original therefore keeps that size only within the family.
 
 **Classic's column is always main, EQ, playlist, top to bottom.** A Classic skin's art often runs
 across all three windows as one picture (`kakarin_christmas_by_rika24` is one face over main, EQ and
