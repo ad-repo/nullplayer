@@ -58,8 +58,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private(set) var loadedSkinURL: URL?
     /// The loaded skin, running; every window showing one of its forms draws from it.
     private(set) var runtime: AIMPSkinRuntime?
-    /// Set once the first skin (or the unskinned panel) is up; until then the playlist and library
-    /// opens a launch restores wait in `opensAwaitingSkin`.
+    /// Set once the first skin (or the unskinned panel) is up, its load scripts run; until then the
+    /// playlist and library opens a launch restores wait in `opensAwaitingSkin`.
     private var skinPresented = false
     private var opensAwaitingSkin: [() -> Void] = []
     private var playlistRefreshPending = false
@@ -152,6 +152,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         runtime.onStateChange = { [weak self] in
             guard let self else { return }
             self.updateCompanionVisibility()
+            self.followLibraryLists()
             // A script that switches the skin's theme (Soot's light and dark) changes its colour links
             // with no load: the next frame reads the style again.
             if self.runtime?.state.script.resourceLinks != self.surfaceStyleLinks { self.requestSurfaceStyleRead() }
@@ -237,11 +238,21 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // after it (`deferUntilSkinLoads`). Read through the routed answer, before the outgoing skin
         // stops: its own window where it draws one, else NullPlayer's.
         // A list the outgoing skin draws only inside its deck (M5's library and playlist, docked in
-        // its main window) is part of that skin, not a window the user opened: it carries nothing.
+        // its main window) is part of that skin, not a window the user opened: it carries nothing, unless
+        // the user opened its library there (`libraryInDeck`, still shown), which carries as a window would.
         // A window the Mini Player hid is open still: the deck's Mini Player ordered it out, not the user.
+        // A handoff still pending (the lists just left the deck, NullPlayer's window not yet back: `moveLibrary`) is open too.
+        let libraryOpenInDeck = libraryInDeck != nil && (isShowingSurface(.library) || libraryMove != nil)
         let carried = List.allCases.filter {
-            ($0.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: $0.surface))) && !deckOnly($0)
+            let userOpenedInDeck = $0 == .library && libraryOpenInDeck
+            return ($0.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: $0.surface)) || userOpenedInDeck)
+                && (!deckOnly($0) || userOpenedInDeck)
         }
+        // Taken before the swap closes the outgoing windows: the library's frame, for when it leaves the deck again.
+        let libraryFrame = WindowManager.shared.nativeWindow(for: .library)?.frame ?? libraryInDeck?.frame
+        // The browse mode the library takes across the switch: the deck's browser's while the library is in the deck
+        // (the swap tears that browser down), else the native browser's, which is the newer one.
+        let libraryMode = libraryOpenInDeck ? libraryHost.browseModeRawValue : nativeLibraryBrowseMode
         // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
         let equalizerWindow = WindowManager.shared.nativeWindow(for: .equalizer)
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
@@ -249,7 +260,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         swapRuntime(to: shown)
         // No skin draws no frame: the style is the neutral one now.
         if shown == nil { updateSurfaceStyle() } else { requestSurfaceStyleRead() }
+        libraryInDeck = nil
+        libraryPlacementChecked = nil
+        cancelLibraryMove()
         let nativeOpens = carry(carried)
+        if carried.contains(.library) { handLibraryToDeck(frame: libraryFrame, browseMode: libraryMode) }
+        followLibraryLists()
         // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
         // another equalizer panel is the skin's own keys' to show, and NullPlayer's window stays
         // beside it. A closed one closes every equalizer form, whatever `InitialVisible` says.
@@ -261,7 +277,15 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         if shown == nil { revealWindow() }
         // The main window may come on screen after the skin does.
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
-        flushDeferredOpens(then: nativeOpens)
+        nativeOpens.forEach { $0.show() }
+        if nativeOpens.contains(.library), let libraryMode { WindowManager.shared.plexBrowserBrowseMode = libraryMode }
+        // Its load scripts say where the skin's lists are (Soot's put the library's in the deck): asked
+        // before them, a restored library opened in NullPlayer's window first.
+        if let runtime {
+            runtime.afterLoadScripts { [weak self] in self?.flushDeferredOpens() }
+        } else {
+            flushDeferredOpens()
+        }
         // The outgoing skin's equalizer was open and the incoming one draws none: NullPlayer's opens.
         // Held behind the Mini Player, it stays so: `syncDeckWithMiniPlayer` brings it back with the deck.
         if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible, !isHeldByMiniPlayer(equalizerWindow) {
@@ -364,14 +388,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         runtime?.start()
     }
 
-    /// The skin is up: the opens a launch restored (`deferUntilSkinLoads`), then `nativeOpens`,
-    /// NullPlayer's windows the skin draws none of, which now open rather than wait.
-    private func flushDeferredOpens(then nativeOpens: [List]) {
+    /// The skin is up: the opens a launch restored (`deferUntilSkinLoads`), which now open rather than wait.
+    private func flushDeferredOpens() {
         skinPresented = true
         let opens = opensAwaitingSkin
         opensAwaitingSkin = []
         opens.forEach { $0() }
-        nativeOpens.forEach { $0.show() }
     }
 
     // MARK: - Form windows
@@ -475,6 +497,85 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// that was closed before it.
     private var equalizerForms: [AIMPSkin.Companion] { runtime.map { AIMPSkinSurfaceSource.equalizerForms($0.skin) } ?? [] }
 
+    /// A library the user has open that the deck's own lists stand in for, with the frame it was to
+    /// open at. A script may take those lists out again (`followLibraryLists`).
+    private struct LibraryInDeck { let frame: NSRect? }
+    private var libraryInDeck: LibraryInDeck?
+
+    private func handLibraryToDeck(frame: NSRect? = nil, browseMode: Int? = nil) {
+        // Its lists in the deck, or its library form docked there: both are the skin's, so both hand over.
+        guard drawsSurface(.library) else { return }
+        libraryInDeck = LibraryInDeck(frame: frame)
+        if let browseMode { libraryHost.browseModeRawValue = browseMode }
+    }
+
+    /// NullPlayer's own library browser's browse mode: the newer one while the library is out of the deck, since
+    /// the deck's took its last copy as the library left. The routed `plexBrowserBrowseMode` answers the deck's
+    /// once it draws the lists, so it cannot supply this.
+    private var nativeLibraryBrowseMode: Int? {
+        (WindowManager.shared.nativeWindow(for: .library)?.windowController as? LibraryBrowserWindowProviding)?.browseModeRawValue
+    }
+
+    /// Whether the library is open on the wrong side: in NullPlayer's window with the skin's lists in the
+    /// deck, or handed to the deck with the lists gone from it.
+    private var libraryIsMisplaced: Bool {
+        if WindowManager.shared.nativeWindow(for: .library)?.isVisible == true { return drawsSurface(.library) }
+        return libraryInDeck != nil && !drawsSurface(.library)
+    }
+
+    /// How long the skin's lists stay in or out of the deck before an open library follows them: Soot's
+    /// went in and out four times in a second as it loaded, NullPlayer's window opening and closing with them.
+    private static let libraryMoveDelay: TimeInterval = 0.5
+    private var libraryMove: DispatchWorkItem?
+
+    /// The skin state the library placement was last checked against. Placement is a walk of the whole
+    /// main form, so it is checked when the state changes, not at each frame drawn.
+    private var libraryPlacementChecked: AIMPSkinState?
+
+    /// Keeps an open library in one place as a script moves the skin's lists into the deck and out:
+    /// Soot does at a window width, and at each load in a narrow window, its lists in the deck until the
+    /// first frame measures it. Asked at each state change (`onStateChange`), as that is what the lists follow.
+    private func followLibraryLists() {
+        guard let state = runtime?.state, state != libraryPlacementChecked else { return }
+        libraryPlacementChecked = state
+        guard libraryIsMisplaced else {
+            guard libraryMove != nil else { return }
+            cancelLibraryMove()
+            if skinPresented { flushDeferredOpens() }
+            return
+        }
+        guard libraryMove == nil else { return }
+        let move = DispatchWorkItem { [weak self] in self?.moveLibrary() }
+        libraryMove = move
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.libraryMoveDelay, execute: move)
+    }
+
+    private func cancelLibraryMove() {
+        libraryMove?.cancel()
+        libraryMove = nil
+    }
+
+    /// The lists in the deck, NullPlayer's window gives way to their page; out of it, NullPlayer's opens
+    /// in the browse mode the deck's had, as Soot puts back its own library window (`AIOMLRestore`).
+    private func moveLibrary() {
+        libraryMove = nil
+        defer { if skinPresented { flushDeferredOpens() } }
+        guard libraryIsMisplaced else { return }
+        if drawsSurface(.library) {
+            // The window's frame is kept for when the library leaves the deck (`libraryInDeck`).
+            let frame = WindowManager.shared.nativeWindow(for: .library)?.frame
+            let mode = nativeLibraryBrowseMode
+            revealSurface(.library, toggle: false, restoredFrame: frame)
+            if let mode { libraryHost.browseModeRawValue = mode }
+            WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
+        } else {
+            let frame = libraryInDeck?.frame, mode = libraryHost.browseModeRawValue
+            libraryInDeck = nil
+            WindowManager.shared.showPlexBrowser(at: frame)
+            if let mode { WindowManager.shared.plexBrowserBrowseMode = mode }
+        }
+    }
+
     /// Whether the running skin shows `list` only in its deck: the deck's own list, or forms of its
     /// own for it, every visible one docked (none in a window of its own).
     private func deckOnly(_ list: List) -> Bool {
@@ -499,12 +600,27 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// A show or toggle of the skin's own forms. Where a form's window opens is the skin's and the
     /// user's (`AIMPSkinFormWindowMaterializer`), so `restoredFrame` is not used.
     func revealSurface(_ surface: SkinSurface, toggle: Bool, restoredFrame: NSRect?) {
+        // A page a counter turn moves shows only once the counter lands: a toggle read before then sees the old
+        // page, and two toggles in a row would both ask for the same side. It waits for the turn.
+        if toggle, runtime?.countersTurning == true {
+            runtime?.whenCountersLand { [weak self] in self?.revealSurface(surface, toggle: toggle, restoredFrame: restoredFrame) }
+            return
+        }
         let open = toggle ? !isShowingSurface(surface) : true
         switch source(surface) {
         case .forms(let forms): runtime?.setVisible(forms.map { ($0.name, open) })
         // The deck's own playlist or library: its key's show and hide (Crysis 2 Nanosuite's `PlaylistFrame`).
         case .deck(let site, let pages): if let site { runtime?.setVisible([], decks: [(site, pages, open)]) }
         case .none: break
+        }
+        if surface == .library {
+            if open { handLibraryToDeck(frame: restoredFrame) } else {
+                // A close ends a handoff still pending (`followLibraryLists`), which would reopen it, and the
+                // native browser it would open is dismissed with the deck's library.
+                libraryInDeck = nil
+                cancelLibraryMove()
+                WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
+            }
         }
     }
 
@@ -514,7 +630,10 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// skin's floating one only, and a switch to it closes NullPlayer's
     /// (`dismissFallbackSurfacesTheSkinProvides`).
     func deferUntilSkinLoads(_ surface: SkinSurface, _ open: @escaping () -> Void) -> Bool {
-        guard List.allCases.contains(where: { $0.surface == surface }), !skinPresented else { return false }
+        // A library on its way out of the deck opens in NullPlayer's window shortly (`followLibraryLists`): what is
+        // asked of it meanwhile (a restored session's browse mode, in a narrow Soot) waits for that window.
+        let libraryIsLeaving = surface == .library && libraryMove != nil && libraryInDeck != nil && !drawsSurface(.library)
+        guard List.allCases.contains(where: { $0.surface == surface }), !skinPresented || libraryIsLeaving else { return false }
         opensAwaitingSkin.append(open)
         return true
     }
@@ -722,6 +841,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func prepareForTermination() { runtime?.keepRecords() }
 
     func prepareForUITeardown() {
+        cancelLibraryMove()
         releaseHeldWindows()
         engineHost.stop()
         // After the form windows: each view's detach updates the clock, which a playing deck on

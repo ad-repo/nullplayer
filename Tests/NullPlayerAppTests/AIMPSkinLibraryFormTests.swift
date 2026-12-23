@@ -4,7 +4,7 @@ import XCTest
 /// An AIMP skin's library form never opens a window of its own: NullPlayer's library window serves
 /// (the skin's frame often carries file and transport keys). Docked in the deck now, it stays the skin's.
 final class AIMPSkinLibraryFormTests: XCTestCase {
-    private static func skin(site: String?, controlName: String = "MusicLibraryFrame") throws -> AIMPSkin {
+    static func skin(site: String?, controlName: String = "MusicLibraryFrame") throws -> AIMPSkin {
         let siteItem = site.map { #"<item class="LayoutDockSite" name="LibrarySite"><properties><property name="ControlName" value="\#(controlName)"/>\#($0)</properties></item>"# } ?? ""
         let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item>\#(siteItem)</items></layout>"#
         let library = #"<layout><items><item name="Lists"/><item name="Deck"><properties><property name="Size" value="100,80"/></properties></item></items><controls><control class="Button" name="Open"/><control name="Table" link="MLTable"/></controls></layout>"#
@@ -227,5 +227,165 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         }
         XCTAssertEqual(site, "PlaylistFrame")
         XCTAssertEqual(pages, [])
+    }
+
+    // MARK: - Lists a script moves into the deck
+
+    /// Soot's wide deck in small: `Lists`, written in the library form, goes to `Host` on the `Browse` page
+    /// of `Screens`, which follows the counter `Playing` (`not Value`), inside `Mode`, which follows the
+    /// counter `Wide` that `Trigger` drives.
+    static func movedListsSkin() throws -> AIMPSkin {
+        let group = { (name: String, link: String, pages: String) in
+            #"<item class="LayoutTabbedGroup" name="\#(name)"><properties><property name="Alignment" value="laClient"/><property name="Bindings">\#(link)</property></properties><items>\#(pages)</items></item>"#
+        }
+        let screens = group("Screens", #"<link Source="Playing" SourcePin="Position" TargetPin="ActivePage" Expression=" not Value"/>"#,
+                            #"<item class="LayoutContainer" name="NowPlaying"/><item class="LayoutContainer" name="Browse"><items><item class="LayoutContainer" name="Host"/></items></item>"#)
+        let mode = group("Mode", #"<link Source="Wide" SourcePin="Position" TargetPin="ActivePage"/>"#,
+                         #"<item class="LayoutContainer" name="Small"/><item class="LayoutContainer" name="Big"><items>\#(screens)</items></item>"#)
+        let main = #"<layout><items><item class="LayoutContainer" name="Trigger"/>\#(mode)</items></layout>"#
+        let library = #"<layout><items><item class="LayoutContainer" name="Home"><items><item class="LayoutContainer" name="Lists"><controls><control name="Table" link="MLTable"/></controls></item></items></item></items></layout>"#
+        let schema = """
+        <schema><forms><form name="MusicLibraryFrame" master="AIMPMainForm"/></forms><providers>
+          <provider name="Playing" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider>
+          <provider name="Wide" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/>
+            <property name="Bindings"><link Source="Trigger" SourcePin="Visibility" TargetPin="Position"/></property></properties></provider>
+        </providers></schema>
+        """
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("MusicLibraryFrame.xml", library)]))
+    }
+
+    /// A script's `FindObject('Lists').Parent := FindObject(holder)`.
+    private static func moveLists(to holder: String) -> String {
+        "<assignstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'Lists'\"/></expr><node text=\"Parent\"/></dsgn>"
+            + "<expr><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(holder)'\"/></expr></dsgn></expr></assignstmt>"
+    }
+
+    /// Lists a script moved into the deck are the deck's, on the page the user turns to (`Mode` follows the
+    /// window, so it is not one); moved back, NullPlayer's window serves again.
+    func testListsAScriptMovesIntoTheDeckAreTheDecks() throws {
+        let skin = try Self.movedListsSkin()
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)) else { return XCTFail("in the unopened form") }
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin, after: Self.moveLists(to: "Host"))) else {
+            return XCTFail("the deck's library")
+        }
+        XCTAssertEqual(site, "Browse")
+        XCTAssertEqual(pages, [])
+        let back = try Self.flow(skin, after: Self.moveLists(to: "Host") + Self.moveLists(to: "Home"))
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: back) else { return XCTFail("back in the unopened form") }
+    }
+
+    /// A page that follows a counter is turned by the counter, so what else reads it follows too.
+    @MainActor
+    func testAPageOnACounterIsTurnedByItsCounter() throws {
+        let runtime = AIMPSkinRuntime(skin: try Self.movedListsSkin(), player: .probe)
+        runtime.scripts.timing = .inline
+        func turn(_ visible: Bool, counter: Double) {
+            runtime.setVisible([], decks: [(site: "Browse", pages: [], visible: visible)])
+            XCTAssertEqual(runtime.flow.value("Playing", "Position"), counter)
+            XCTAssertNil(runtime.state.script["Screens"].activePage, "no turn over the binding")
+            XCTAssertEqual(AIMPSkinSurfaceSource.deck(site: "Browse", pages: []).isShown(runtime.flow), visible)
+        }
+        XCTAssertTrue(AIMPSkinSurfaceSource.deck(site: "Browse", pages: []).isShown(runtime.flow))
+        turn(false, counter: 1)
+        turn(true, counter: 0)
+    }
+
+    /// Lists in an untabbed item that starts hidden (Office2016's `Library_TAB`, Toloka's
+    /// `FonotekaContainer`) read hidden until shown.
+    @MainActor
+    func testADeckLibraryThatStartsHiddenShowsAndHides() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="LibraryTab"><properties><property name="Alignment" value="laClient"/>
+          <property name="InitialVisible" value="False"/></properties><controls><control name="Table" link="MLTable"/></controls></item></items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.library, flow: runtime.flow) else { return XCTFail("the deck's library") }
+        XCTAssertEqual(site, "LibraryTab")
+        let source = AIMPSkinSurfaceSource.deck(site: site, pages: pages)
+        XCTAssertFalse(source.isShown(runtime.flow))
+        for visible in [true, false] {
+            runtime.setVisible([], decks: [(site: "LibraryTab", pages: pages, visible: visible)])
+            XCTAssertEqual(source.isShown(runtime.flow), visible)
+        }
+    }
+
+    /// A library tree in a side panel that follows the page the table is on (Luminescence AIO v2.9's `Library_Tab`,
+    /// written before its `LIBRARY`): the page is what the menu turns, not nothing.
+    @MainActor
+    func testAListInAPanelThatFollowsThePageGivesWayToThePage() throws {
+        let main = """
+        <layout><items>
+          <item class="LayoutContainer" name="Side"><properties><property name="Alignment" value="laLeft"/>
+            <property name="Bindings"><link Source="Library" SourcePin="Visibility" TargetPin="Visibility"/></property></properties>
+            <controls><control name="Tree" link="MLGroupingTree"/></controls></item>
+          <item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+            <items><item class="LayoutContainer" name="Playlists"><controls></controls></item>
+              <item class="LayoutContainer" name="Library"><controls><control name="Table" link="MLTable"/></controls></item></items></item>
+        </items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck("Library"?, let pages) = AIMPSkinSurfaceSource(.library, flow: runtime.flow) else { return XCTFail("the page") }
+        for visible in [true, false] {
+            runtime.setVisible([], decks: [(site: "Library", pages: pages, visible: visible)])
+            XCTAssertEqual(AIMPSkinSurfaceSource(.library, flow: runtime.flow).isShown(runtime.flow), visible)
+            XCTAssertEqual(runtime.flow.value("Side", "Visibility") != 0, visible, "the panel follows")
+        }
+    }
+
+    /// A site that is no tabbed page, under a tabbed page (Office2016's `Library_TAB` on `Library`): showing it
+    /// turns that page to it. Hiding it hides only the site: it has no group of its own to turn, so the page stays on.
+    @MainActor
+    func testAPageAroundAnUntabbedDeckSiteTurnsToIt() throws {
+        let main = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playlists"><controls></controls></item>
+            <item class="LayoutContainer" name="Library"><items>
+              <item class="LayoutContainer" name="LibraryTab"><properties><property name="Alignment" value="laClient"/>
+                <property name="InitialVisible" value="False"/></properties><controls><control name="Table" link="MLTable"/></controls></item>
+            </items></item></items></item></items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck(let site?, let pages) = AIMPSkinSurfaceSource(.library, flow: runtime.flow) else { return XCTFail("the deck's library") }
+        XCTAssertEqual(site, "LibraryTab")
+        XCTAssertEqual(pages, ["Library"])
+        let source = AIMPSkinSurfaceSource.deck(site: site, pages: pages)
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 0)
+        runtime.setVisible([], decks: [(site: site, pages: pages, visible: true)])
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1, "the page turns to Library")
+        XCTAssertTrue(source.isShown(runtime.flow))
+        runtime.setVisible([], decks: [(site: site, pages: pages, visible: false)])
+        XCTAssertFalse(source.isShown(runtime.flow))
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1, "hidden, the page stays on")
+    }
+
+    /// A deck playlist with no site (a `Playlist` in `Plain`, the first holder) stays as it was: the first holder
+    /// wins, though a `PlaylistFrame` site with a playlist sits further on. Only the library's lookup prefers a site.
+    @MainActor
+    func testADeckPlaylistWithNoSiteKeepsTheFirstHolder() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Plain"><controls><control name="List" link="Playlist"/></controls></item>
+          <item class="LayoutContainer" name="PlaylistFrame"><controls><control name="Other" link="Playlist"/></controls></item></items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.playlist, flow: runtime.flow) else { return XCTFail("the deck's playlist") }
+        XCTAssertNil(site)
+        XCTAssertEqual(pages, [])
+    }
+
+    /// Two holders named `C`, one inside `B`, and a script moving `B` under the outer `C`: the moved item reaches
+    /// both, so the walk ran `C → B → C → B` with no control to stop it. It ends where the item comes round again.
+    @MainActor
+    func testAnItemMovedUnderASameNamedHolderEndsTheWalk() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="Main"><items>
+          <item class="LayoutContainer" name="C"/>
+          <item class="LayoutContainer" name="B"><items><item class="LayoutContainer" name="C"/></items></item>
+        </items></item></items></layout>
+        """
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)]))
+        var state = AIMPSkinState()
+        state.script["B"].parent = "C"
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state)
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: flow) else { return XCTFail("no library in the skin") }
     }
 }

@@ -238,6 +238,21 @@ struct AIMPSkinIndex: Sendable {
         var gates: [AIMPSkinLink] { element.gates }
     }
 
+    /// Whether the page tabbed group `group` shows follows an item `AutoHide` shows only in a large enough window
+    /// (`AutoHideParentSizeThreshold`), directly or through providers: Soot's `MainTabbed` reads `AIOMode`, which
+    /// reads `AioTrigger`, shown from 550 px.
+    func pageFollowsWindowSize(_ group: String) -> Bool {
+        var next = [pageLinks[group]?.source].compactMap { $0 }, seen: Set<String> = []
+        while let name = next.popLast() {
+            guard seen.insert(name).inserted else { continue }
+            // A client its own `Visibility` binding decides is not hidden by its threshold (`decidesOwnVisibility`).
+            if case .item(let item)? = byName[name], item.layout.autoHide, item.layout.autoHideThreshold != nil,
+               !(item.layout.room == .shares && !item.gates.isEmpty) { return true }
+            next += providers[name]?.bindings.links.compactMap(\.source) ?? []
+        }
+        return false
+    }
+
     /// A `Schema.xml` provider, read once: its class, bindings and the settings the dataflow and
     /// scripts read.
     struct Provider: Sendable {

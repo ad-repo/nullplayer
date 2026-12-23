@@ -257,6 +257,10 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).
+- A page the window's own size picks does not size the window. Soot's `MainTabbed` reads `AIOMode`, which reads
+  `AioTrigger`, an item `AutoHide` shows from 550 px (`AIMPSkinIndex.pageFollowsWindowSize`; a client its own
+  `Visibility` binding decides does not count): its wide view's width
+  is not taken as the least, or the deck could not go back under 550.
 - A page turned in a form the user cannot size keeps the window's size within the limits of the
   pages it then shows (`AIMPSkinSizing.apply(.turned)`): at least their natural size, measured on
   them (`AIMPSkinRenderer.naturalSize` with the state), at most what their `Size` and `SizeMaximal`
@@ -507,6 +511,30 @@ blocker 1): the real `ClassicLibraryBrowserView`, hosted through `EmbeddedLibrar
 `.wal` hosts it, so every source (local files, Plex, Jellyfin, Emby, Subsonic, radio), its tabs,
 search and history work. The renderer draws only the list area's fill and the skin's chrome around it;
 the probe's renders therefore show filled list areas.
+
+**The deck's library is wherever its lists are now**, not where the skin wrote them. Soot's `AIOMode`
+script moves `liMlTreeView` and `liMlTable` out of `MusicLibraryFrame` into the deck once it is 550 px
+wide, and back below that. `AIMPSkinSurfaceSource` walks what each item holds now
+(`AIMPSkinDataflow.items(in:)`, `controls(in:own:)`, which the layout draws from too), so the wide
+deck's lists are the library the menu ticks and turns, and the narrow deck has none.
+
+- **Which page is turned.** Only a page the user turns: a group whose `ActivePage` follows a value of
+  the skin's (Soot's `MainTabbed`, its deck's width) is left out (`isTurnedByUser`). One bound to a
+  counter (Soot's `liAioContent`, `AIONowPlayingScreen`) is turned by the counter, as the skin's key
+  does it (`counterTurn`), so what else reads the counter follows.
+- **No page.** An item written hidden and bound to nothing (Office2016's `Library_TAB`, Toloka's
+  `FonotekaContainer`) is shown and hidden itself.
+- **Lists that come and go.** A library the user opened follows them
+  (`AIMPSkinMainWindowController.followLibraryLists`, checked when the skin's state changes, not at each
+  frame): in the deck NullPlayer's window closes, out of it the window opens again, as Soot's `AIOMLRestore`
+  puts back its own, at the frame it had (kept across a skin switch and a move). One the deck showed unasked opens
+  nothing. The lists must stay half a second: Soot's go in and out four times as it loads.
+  A menu close cancels a move still pending. A library the user opened in the deck carries across a skin switch
+  while its page shows, or while its return to NullPlayer's window is still pending (half a second), and comes out
+  with the browse mode the deck's browser had (else the native window's, `nativeLibraryBrowseMode`). A library form
+  docked in the deck is handed over the same way as its lists, and reopens when a script undocks it.
+  A toggle made while a counter turn is out waits for it (`whenCountersLand`), as the page it reads moves with it.
+  A counter turn a skin switch or a handoff sends is not a press: its script may not ask for a user-only action.
 
 List colours come from `Style` (`.acs4`, a nested `Value`) or `StyleContent` (`.acs5`, the value
 itself), ARGB: `RowColor1`/`2`, `RowColorSelected`, `RowColorSelectedText`, `RowColorText`,

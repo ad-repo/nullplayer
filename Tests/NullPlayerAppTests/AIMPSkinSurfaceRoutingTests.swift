@@ -80,7 +80,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         XCTAssertTrue(controller.deferUntilSkinLoads(.playlist) { opened.append(controller.drawsSurface(.playlist)) })
         XCTAssertEqual(opened, [])
 
-        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in controller.loadedSkinURL != nil }, object: nil)
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !opened.isEmpty }, object: nil)
         wait(for: [loaded], timeout: 10)
         XCTAssertEqual(opened, [true], "replayed once, with the skin's own playlist to route to")
         XCTAssertFalse(controller.deferUntilSkinLoads(.playlist) { XCTFail("held") })
@@ -119,9 +119,118 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         XCTAssertTrue(controller.isShowingSurface(.playlist))
     }
 
+    /// A counter turn a skin switch or a library handoff sends is not a press: its counter's script may not ask for
+    /// what only a press may (`AIMPSkinRuntime.send`). A press's turn may.
+    func testAnAutomaticCounterTurnMayNotAskForWhatOnlyAPressMay() throws {
+        let screens = """
+        <layout><items><item class="LayoutTabbedGroup" name="Screens"><properties><property name="Alignment" value="laClient"/>
+          <property name="Bindings"><link Source="Playing" SourcePin="Position" TargetPin="ActivePage"/></property></properties>
+          <items><item class="LayoutContainer" name="NowPlaying"/><item class="LayoutContainer" name="Browse"/></items></item></items></layout>
+        """
+        let quit = """
+        <program><procedure><name text="Execute"/><compoundstmt>
+          <callstmt><dsgn><node text="FindObject"/><expr><string text="'acMainExit'"/></expr><node text="Execute"/></dsgn></callstmt>
+        </compoundstmt></procedure></program>
+        """
+        let schema = #"<providers><provider name="Playing" class="ScriptableOperatorCounter"><properties><property name="Script" value="Quit"/><property name="Module" value="2"/></properties></provider></providers>"#
+        let skin = try AIMPScriptFixtures.skin(form: screens, scripts: ["Quit": quit], schema: schema)
+
+        let automatic = AIMPSkinRuntime(skin: skin, player: .probe)
+        automatic.scripts.timing = .inline
+        var asked: [AIMPSkinCommand] = []
+        automatic.onAction = { asked.append($0) }
+        automatic.setVisible([], decks: [(site: "Browse", pages: [], visible: true)])
+        XCTAssertEqual(automatic.flow.activePage("Screens"), 1, "the counter turned the group")
+        XCTAssertEqual(asked, [], "not a press: the quit is not asked")
+
+        let pressed = AIMPSkinRuntime(skin: skin, player: .probe)
+        pressed.scripts.timing = .inline
+        var pressAsked: [AIMPSkinCommand] = []
+        pressed.onAction = { pressAsked.append($0) }
+        pressed.setCounter("Playing", to: 1)
+        XCTAssertEqual(pressAsked, [.action(.mainExit)], "a press may ask")
+    }
+
+    /// A library form docked in the deck is handed over as its lists are: a script undocks it, and NullPlayer's
+    /// window is the return that is pending, as it is for lists moved out of the deck.
+    func testADockedLibraryFormIsHandedToTheDeckAndReturnsWhenUndocked() throws {
+        let folder = try temporaryFolder()
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+        defer { controller.prepareForUITeardown() }
+        controller.present((try AIMPSkinLibraryFormTests.skin(site: ""), folder.appendingPathComponent("Docked.acs5")), error: nil)
+        let runtime = try XCTUnwrap(controller.runtime)
+        let presented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !controller.deferUntilSkinLoads(.library, {}) }, object: nil)
+        wait(for: [presented], timeout: 10)
+        XCTAssertTrue(controller.drawsSurface(.library), "docked at the start: the deck's")
+        controller.revealSurface(.library, toggle: false, restoredFrame: nil)
+        runtime.state.script["MusicLibraryFrame"].docked = false
+        XCTAssertFalse(controller.drawsSurface(.library))
+        XCTAssertTrue(controller.deferUntilSkinLoads(.library) {}, "undocked: NullPlayer's window is pending")
+    }
+
+    /// A library the user has open in the deck, its lists just moved out by a script: NullPlayer's window is the
+    /// return that is pending (`followLibraryLists`).
+    private func libraryPendingItsReturn(_ controller: AIMPSkinMainWindowController, folder: URL) throws {
+        controller.present((try AIMPSkinLibraryFormTests.movedListsSkin(), folder.appendingPathComponent("Moved.acs5")), error: nil)
+        let runtime = try XCTUnwrap(controller.runtime)
+        let presented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !controller.deferUntilSkinLoads(.library, {}) }, object: nil)
+        wait(for: [presented], timeout: 10)
+        runtime.state.script["Lists"].parent = "Host"
+        controller.revealSurface(.library, toggle: false, restoredFrame: nil)
+        runtime.state.script["Lists"].parent = "Home"
+        XCTAssertTrue(controller.deferUntilSkinLoads(.library) {}, "the return is pending")
+    }
+
+    /// A skin switch in the time a library takes to come back from the deck carries it: the library the user
+    /// opened is not lost to the switch.
+    func testASkinSwitchCarriesALibraryOnItsWayBackFromTheDeck() throws {
+        let folder = try temporaryFolder()
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+        defer { controller.prepareForUITeardown() }
+        defer { WindowManager.shared.nativeWindow(for: .library)?.orderOut(nil) }
+        try libraryPendingItsReturn(controller, folder: folder)
+        controller.present(nil, error: nil)
+        XCTAssertTrue(WindowManager.shared.isPlexBrowserVisible, "carried to NullPlayer's window")
+    }
+
+    /// The browse mode the deck's library had goes with it across the switch, to NullPlayer's window.
+    func testASkinSwitchCarriesTheDecksBrowseModeToTheNativeLibrary() throws {
+        let folder = try temporaryFolder()
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+        defer { controller.prepareForUITeardown() }
+        defer { WindowManager.shared.nativeWindow(for: .library)?.orderOut(nil) }
+        try libraryPendingItsReturn(controller, folder: folder)
+        controller.libraryHost.browseModeRawValue = LibraryBrowseMode.history.rawValue
+        controller.present(nil, error: nil)
+        XCTAssertEqual(WindowManager.shared.plexBrowserBrowseMode, LibraryBrowseMode.history.rawValue)
+    }
+
     // MARK: - Helpers
 
     /// A fresh folder for this test's skins, removed when it ends.
+    /// A library the user opened in the deck, its lists just moved out by a script: what a restored session asks of
+    /// the library waits until it has settled (narrow Soot's saved browse mode was lost, with no browser to take it).
+    func testALibraryLeavingTheDeckHoldsWhatIsAskedOfIt() throws {
+        let folder = try temporaryFolder()
+        let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+        defer { controller.prepareForUITeardown() }
+        controller.present((try AIMPSkinLibraryFormTests.movedListsSkin(), folder.appendingPathComponent("Moved.acs5")), error: nil)
+        let runtime = try XCTUnwrap(controller.runtime)
+        let presented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !controller.deferUntilSkinLoads(.library, {}) }, object: nil)
+        wait(for: [presented], timeout: 10)
+        runtime.state.script["Lists"].parent = "Host"
+        controller.revealSurface(.library, toggle: false, restoredFrame: nil)
+        XCTAssertTrue(controller.drawsSurface(.library))
+        var ran = false
+        runtime.state.script["Lists"].parent = "Home"
+        XCTAssertTrue(controller.deferUntilSkinLoads(.library) { ran = true }, "on its way to NullPlayer's window")
+        XCTAssertFalse(controller.deferUntilSkinLoads(.playlist) {}, "the playlist is not")
+        XCTAssertFalse(ran)
+        runtime.state.script["Lists"].parent = "Host"
+        XCTAssertTrue(ran, "back in the deck before the move: asked of the deck's")
+        XCTAssertFalse(controller.deferUntilSkinLoads(.library) {})
+    }
+
     private func temporaryFolder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-own-windows-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

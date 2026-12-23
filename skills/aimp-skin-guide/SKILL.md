@@ -127,7 +127,8 @@ measuring budget applies unchanged: § *Do not over-measure*.
   - The skin's own playlist forms, in a window or docked in the deck, and library forms docked in
     the deck (never one in a window of its own: NullPlayer's library window serves), or the deck's
     own lists (`AIMPSkinSurfaceSource.deck`: a library on a tabbed page, FUi's `Library`, shows and
-    hides by turning its group, hidden to the group's next page), answer the app's
+    hides by turning its group, hidden to the group's next page; lists a script moved in, Soot's,
+    are the deck's while they are there: `reference/layout.md` § *Playlist and library windows*), answer the app's
     through the shared surface route: the controller is a `SkinSurfaceRouter`, as Sonique's is
     (`drawsSurface` where the skin has a form of that role; NullPlayer's EQ window serves beside every
     skin). On a skin switch the carry reads the routed answer before the outgoing skin stops, sets
@@ -141,7 +142,7 @@ measuring budget applies unchanged: § *Do not over-measure*.
     AIMP 5.40 does: two windows' frame lines meet, their soft-shadow margins overlapping, and a
     window snaps to a screen edge with its margin past it. Whether they are open is the
     session's; a launch's restore of the playlist or library waits for the first skin
-    (`deferUntilSkinLoads`).
+    and its load scripts (`deferUntilSkinLoads`, `AIMPSkinRuntime.afterLoadScripts`).
 - **Skins:** Skins › AIMP lists `Application Support/NullPlayer/AIMPSkins` (`AIMPSkinImporter`,
   selection key `aimpSkinName`). A `.zip` is bounded before it is written (`SkinZipLimits.aimpSkins`,
   `AM0012`). A name is one skin: installing `X.acs4` replaces `X.acs5`, of two left from before
