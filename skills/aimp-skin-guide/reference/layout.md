@@ -171,7 +171,10 @@ bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475)
    double-counted Tunes' library and W8 Dark's alternate title bars; no skin is seen to need it). Ground truth, AIMP 5.40 on a fresh profile: Gilly Matt&Glossy's `VIS`
    opens at 206×185, a 176×121 screen between 15-px sides under a 15-px top over a 49-px bottom;
    its soft shadow is drawn in those strips (visible frame 184×163), and its `SizeMaximal` 600×500
-   is the window with that shadow (visible 578×478).
+   is the window with that shadow (visible 578×478). A form with no picture and no `SizeMinimal`
+   anywhere opens at its first bar, a texture 64 px one way and more than 1 px the other
+   (`AIMPSkinPolicy.isBar`): AimpModern's Mini Player, 596×25 (every control's margins add up to
+   that too), had opened at the unskinned 360×96 with its art stretched down it (#1157).
 7. Every item's picture draws first, then every control, an item's own before its children's: a
    parent's control lies under its children's controls and over their pictures (the Mayaks'
    meter glass under their level bars; Kenwood KX-800's keys over its panels).
@@ -375,7 +378,9 @@ carries out, never the player: the deck's view moves the deck (brought back with
 screen) or sizes it (`AIMPSkinSizing.scripted`: at least its natural size, at most the skin's
 `SizeMaximal`, else the screen, since a canvas is a bitmap; a fixed form keeps the size through
 refits and the store keeps it), and a companion's move is kept as its place from the deck
-(`AIMPSkinFormWindowMaterializer.place`), so a form not shown yet opens there. Of anything that is no
+(`AIMPSkinFormWindowMaterializer.place`), so a form not shown yet opens there. The Mini Player is the
+exception: it keeps no place, so its script `Set` moves a shown one only and a hidden one opens in the
+deck's place (#1163; `placeMiniPlayer`), not where the script put it. Of anything that is no
 form, these four are properties as any other. Flo 4K widens its 24-px bar to the screen this way
 (`(Left + Width / 2) * 2` of the bar its first show centres, kept with `ConfigSet`); Pioneer RT-707
 and its family set their playlist over the deck at load (the deck's corner +423, +87); the size
