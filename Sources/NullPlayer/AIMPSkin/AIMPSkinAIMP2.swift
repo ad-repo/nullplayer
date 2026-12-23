@@ -127,7 +127,7 @@ struct AIMPSkinAIMP2 {
         let form = shape.form(main, sizingEdge: settings.sizingEdge, minimumSize: settings.minimumSize)
         var companions: [(companion: AIMPSkin.Companion, root: AIMPSkinAIMP3.Shaped)] = []
         if ownsEqualizer {
-            let equalizer = shape.form([Layout(name: "MainEquaFrame")], sizingEdge: settings.sizingEdge)
+            let equalizer = shape.form([Layout(name: "MainEquaFrame")], sizingEdge: nil)
             companions.append((AIMPSkin.Companion(name: Self.equalizerWindow, title: "Equalizer", initiallyVisible: false, role: .other,
                                                   placement: .right), equalizer.root))
         }
