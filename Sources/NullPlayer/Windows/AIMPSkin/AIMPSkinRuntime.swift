@@ -25,17 +25,12 @@ final class AIMPSkinRuntime {
     func host(drawnBy view: AIMPSkinMainView, clock: Double) -> AIMPSkinHostState {
         let spectra = spectrumOverride.map { AIMPSkinAnalyzer.Spectra(mix: $0, left: $0, right: $0) }
             ?? (features.analyzes ? analyzer.bands(at: clock) : .silent)
-        recordSpectrogram(spectra, at: clock)
+        if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
         return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectra: spectra,
                                              spectrogram: spectrogram,
                                              pointer: view.pointer, hoverRects: view.hoverRects,
                                              playlistRowsShown: view.playlistViewportShown?.rows,
                                              gaugeLevels: gaugesBy[ObjectIdentifier(view)]?.levels ?? [:]))
-    }
-
-    /// The spectrum a frame drew, kept for a skin with a spectrogram (nothing else keeps it).
-    private func recordSpectrogram(_ spectra: AIMPSkinAnalyzer.Spectra, at clock: Double) {
-        if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
     }
 
     private func host(feedback: AIMPSkinFrameFeedback) -> AIMPSkinHostState {

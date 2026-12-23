@@ -394,8 +394,10 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `AIMPSkinControl+Input`'s `press`; a lamp's `Value = N` (`AIMPSkinControl.selectedPosition`)
     still reads the expression's text, where it could match the compiled tree as `AIMPSkinStep` does;
     animators that keep their own frame are stepped by the script engine (`Engine.visualize`)
-    although no script owns them. (PR #1027's review's `win#20`, AIMP actions dispatched in four places, closed
-    as A179: one switch by performer in `AIMPSkinRuntime.perform`.)
+    although no script owns them. (PR #1027's review's `win#20`, AIMP actions dispatched in four places, is still
+    open: `AIMPSkinRuntime.perform` sends a window's action to the deck, and the deck's switch,
+    `AIMPSkinAudioEngineHost.perform(_:window:)` and the menu closure in the window controller
+    each still dispatch. A179 only cut the re-entry loop.)
 8. **Code-quality follow-ups** (thermo-nuclear review, 2026-11-02; none blocks merge):
    - form names classified once: `AIMPFormRole` is case-sensitive AIMP names, while
      `AIMPSkinLoader.title(ofForm:)` and `Companion.placement` read skin-chosen names (`EQForm`);
