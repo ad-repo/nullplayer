@@ -32,13 +32,15 @@ show() { mcp window "$(python3 -c 'import json,sys; print(json.dumps({"name":sys
 yield() { step 0 user INFO "$1; the run is incomplete"; exit 3; }
 # mouse <verb> <x> <y> …: winhelper's, unless the pointer has left the last point this script put it at
 mouse() {
-  local why; [ -n "${AT:-}" ] && why=$("$WH" stopped $AT) && yield "$why"
+  local why; why=$("$WH" stopped $AT) && yield "$why"
   "$WH" "$@" >/dev/null && AT="${*: -2}"   # a refused click leaves the pointer where it was
 }
 for i in $(seq 13); do   # nobody at the Mac for 15 s, waiting 2 minutes at most
   IDLE=$(ioreg -c IOHIDSystem -d 4 | awk '/"HIDIdleTime"/ {printf "%d", $NF / 1e9; exit}')
   [ "${IDLE:-0}" -ge 15 ] && break; [ "$i" = 13 ] && yield "the Mac is in use"; sleep 10
 done
+AT=$("$WH" stopped -9999 -9999 | sed -n 's/.*moved to \(.*\),\(.*\)/\1 \2/p')   # where the pointer rests now
+[ -n "$AT" ] || yield "Escape is held"
 
 if [ "$MODE" = restore ]; then
   # Quit through the app's own Quit (⌘Q to the pid) with Save State on, relaunch, compare.

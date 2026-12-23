@@ -169,6 +169,9 @@ When a batch of PRs from one base has to land together:
 - **Resolve the whole chain before merging any**: in a spare worktree, merge each branch in order onto
   the result of the one before. Conflicts, and merges that are clean but don't build, all show up at
   once, and a later PR's tests can run while an earlier one lands.
-- **Merge only what was tested**: `gh pr merge <N> --merge --match-head-commit <sha>` with
-  `origin/main` already in the branch, then `git fetch` and check that `origin/main^{tree}` equals the
-  tested commit's tree. If it doesn't, stop. Add `--admin` only if the user allowed it.
+- **Merge only what was tested.** Straight before merging, `git fetch origin` and check
+  `git merge-base --is-ancestor origin/main <sha>`: `--match-head-commit` pins the PR's head, not
+  `main`, so if `main` has moved, merge it in and test again. Then
+  `gh pr merge <N> --merge --match-head-commit <sha>` (`--admin` only if the user allowed it), fetch,
+  and confirm that `origin/main^{tree}` equals the tested commit's tree. If it doesn't, stop the batch
+  and tell the user.

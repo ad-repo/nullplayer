@@ -263,11 +263,14 @@ These take every core, so they run once § 3 is done. **Ask before any whole-cor
   step was skipped. Fix the plan for next time and classify what you have; don't re-run the sweep.
 
   For AIMP, `scripts/aimp_render_check.sh` runs the full suite and the corpus render together from
-  one build, then compares every image (~5 min; it covers § 2's suite, so don't run that twice):
+  one build, then compares every image (~5 min). § 2's suite still runs first, before anything live;
+  this repeats it alongside the renders. It tests the checkout it is run from, so the branch's copy
+  also captures a base too old to have the script:
 
   ```bash
-  (cd "$B" && scripts/aimp_render_check.sh <o>/aimp-base)          # before: renders only
-  scripts/aimp_render_check.sh <o>/aimp-head <o>/aimp-base         # after: suite, renders, comparison
+  C=$PWD/scripts/aimp_render_check.sh
+  (cd "$B" && "$C" <o>/aimp-base)                                  # before: renders only
+  "$C" <o>/aimp-head <o>/aimp-base                                 # after: suite, renders, comparison
   ```
 
   Renders repeat byte for byte, so every listed image is a real change: explain it by the skins it
