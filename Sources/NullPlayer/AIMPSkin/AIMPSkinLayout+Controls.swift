@@ -228,9 +228,9 @@ extension AIMPSkinLayout {
         case .playlist(let style):
             let shown = host.playlistIndices(matching: state.lists.playlistSearch)
             let tracks = host.player.playlist.rows
-            // AIMP's two lines a track, a header over each group.
+            // AIMP's two lines a track (one without its details), a header over each group.
             let headerPicture = flow.image(style.headerPicture).flatMap { $0.hasPixels ? $0.frameSize.height : nil } ?? 0
-            let metrics = AIMPSkinPlaylistMetrics(style, headerPicture: headerPicture)
+            let metrics = AIMPSkinPlaylistMetrics(style, headerPicture: headerPicture, details: host.player.playlistShowsDetails)
             let group = { (position: Int) in tracks[shown[position]].group }
             let rows = Rows(top: state.lists.playlistTop, count: shown.count, room: rect.height, metrics: metrics,
                             generation: host.player.playlist.generation, search: state.lists.playlistSearch) { position in

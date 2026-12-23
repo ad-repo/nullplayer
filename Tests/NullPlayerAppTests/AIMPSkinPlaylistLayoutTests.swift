@@ -65,6 +65,73 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
         XCTAssertEqual(style.switches, "Playlist.Resources.SkinSwitches")
     }
 
+    /// Without its details a row is its title's line and its padding, the header band as it was: AIMP 5.40
+    /// with "Show second line with info" off (ad-repo/nullplayer#1175).
+    @MainActor func testARowWithoutDetailsLosesItsSecondLine() throws {
+        func item(indents: String) throws -> (with: AIMPSkinPlaylistMetrics, without: AIMPSkinPlaylistMetrics) {
+            let resources = try AIMPTestProject.node("""
+            <property name="Resources">
+              <property name="ItemLine1Font" value="Tahoma,0,15,0"/>
+              <property name="ItemLine2Font" value="Tahoma,0,11,0"/>\(indents)
+            </property>
+            """)
+            let style = AIMPSkinControl.Playlist(["Resources": resources], resources: [:], dialect: .init(delphiColors: true, sizesBySkinState: true, listKeepsRoom: true))
+            return (.init(style, details: true), .init(style, details: false))
+        }
+        let plain = try item(indents: ""), indented = try item(indents: #"<property name="ItemIndents" value="22,10,22,10"/>"#)
+        XCTAssertEqual(plain.with.item, 4 + 15 + 2 + 11 + 2)
+        XCTAssertEqual(plain.without.item, 4 + 15 + 2)
+        XCTAssertEqual(indented.with.item, 10 + 15 + 2 + 11 + 10)
+        XCTAssertEqual(indented.without.item, 10 + 15 + 10)
+        XCTAssertEqual(plain.with.header, plain.without.header)
+    }
+
+    /// A frame without details draws no second line, and its lit row is the shorter one.
+    @MainActor func testAFrameWithoutDetailsDrawsOneLineARow() throws {
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="200,200"/></properties>
+              <controls><control class="Playlist" name="List" link="Playlist"><properties>
+                <property name="PlaceInfo" margins="0,0,0,0" Size="200,200"/>
+                <property name="Resources">
+                  <property name="BackgroundColor" value="-16777216"/>
+                  <property name="ItemLine1Font" value="Tahoma,16777215,15,0"/>
+                  <property name="ItemLine2Font" value="Tahoma,65280,11,0"/>
+                  <property name="ItemBackgroundColors"><property name="SelectedInactive" value="-16776961"/></property>
+                </property>
+              </properties></control></controls>
+            </item></items></layout>
+            """)]))
+        var state = AIMPSkinState()
+        state.lists.select(1)
+        func drawn(details: Bool) throws -> (green: Int, blueRows: Int) {
+            var player = AIMPSkinPlayerSnapshot.probe
+            player.playlist = .init(rows: (1...5).map { .init(title: "Track \($0)", seconds: 120, codec: "MP3", sampleRate: 44100, bitrate: 320) })
+            player.playlistIndex = -1
+            player.playlistShowsDetails = details
+            let image = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 200), host: AIMPSkinHostState(player: player),
+                                                             state: state, windowIsKey: false)).image
+            let width = image.width, height = image.height
+            var bytes = [UInt8](repeating: 0, count: width * height * 4)
+            let context = try XCTUnwrap(CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                  space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            var green = 0, blueRows = Set<Int>()
+            for at in stride(from: 0, to: bytes.count, by: 4) {
+                let (r, g, b) = (Int(bytes[at]), Int(bytes[at + 1]), Int(bytes[at + 2]))
+                if g > 100, r < 40, b < 40 { green += 1 }
+                if (r, g, b) == (0, 0, 255) { blueRows.insert(at / 4 / width) }
+            }
+            return (green, blueRows.count * 200 / height)
+        }
+        let with = try drawn(details: true), without = try drawn(details: false)
+        XCTAssertGreaterThan(with.green, 0, "the second line, in its own colour")
+        XCTAssertEqual(without.green, 0)
+        XCTAssertEqual(with.blueRows, 34)
+        XCTAssertEqual(without.blueRows, 21)
+    }
+
     /// A flat playing and selected row's fonts are `ItemLine1FontSelectedPlaying` and
     /// `ItemLine2FontSelectedPlaying`, in the order of `ItemHighlightColorSelectedPlaying`: 4X's orange
     /// title, as AIMP 5.40 draws it (ad-repo/nullplayer#1057), not the normal font.

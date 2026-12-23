@@ -76,6 +76,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - Mixed playlists — combine tracks or video from any sources (local, Plex, Jellyfin, Emby, Subsonic/Navidrome, radio, movies, YouTube) into a single playlist
   - Drag tracks to reorder them (Classic, Original and `.wal` playlists)
   - Right-click ▸ **Show Artist** / **Show Album** chooses what each row shows
+  - In an AIMP skin's playlist, right-click ▸ **Show Track Details** switches between AIMP's detailed two-line rows and plain one-line ones
 - Internet radio — Shoutcast/Icecast and HLS (`.m3u8`) stations with live metadata and auto-reconnect
   - HLS stations play their best-quality stream, AES-128 encrypted ones included (FairPlay-protected streams cannot)
   - The playing song's cover, looked up on the iTunes Store, shows in the Art window, skin album art and macOS Now Playing, with the station's logo between songs

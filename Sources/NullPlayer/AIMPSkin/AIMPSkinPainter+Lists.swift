@@ -59,7 +59,7 @@ extension AIMPSkinPainter {
         CGFloat(time.count) * CGFloat(font.height) * 0.55 + 6
     }
 
-    /// AIMP's rows: group headers, and two lines a track.
+    /// AIMP's rows: group headers, and two lines a track, or its title's alone (`playlistShowsDetails`).
     private func drawGroupedRows(_ style: AIMPSkinControl.Playlist, rows: AIMPSkinLayout.Rows, shown: [Int],
                                  headers: [Int: AIMPSkinLayout.GroupHeader], in rect: CGRect) {
         let drawn = { (name: String?) in self.image(name).flatMap { $0.hasPixels ? $0 : nil } }
@@ -78,7 +78,7 @@ extension AIMPSkinPainter {
         // A skin that indents its rows lights the whole row, its switch inside (Soot in AIMP 5.40);
         // one that does not, from its text, its switches in a column outside (4X).
         let litFrom = { (x: CGFloat) in style.itemIndents == nil ? x - 2 : rect.minX }
-        let selection = flow.state.lists.playlistSelection
+        let selection = flow.state.lists.playlistSelection, details = host.player.playlistShowsDetails
         for slot in rows.slots {
             if slot.header > 0, let header = headers[slot.row] {
                 let band = CGRect(x: rect.minX, y: rect.minY + slot.top, width: rect.width, height: slot.header)
@@ -109,12 +109,13 @@ extension AIMPSkinPainter {
                       frame: Self.switchedOn(switches))
             }
             // The number, the title after it, and the details under the title.
-            let number = "\(index + 1). "
+            let number = details ? "\(index + 1). " : ""
             let titleX = textX + canvas.width(number, font: font)
             let time = Self.time(row.seconds), timeWidth = Self.timeWidth(time, font: font)
             canvas.draw(time, font: font, at: CGPoint(x: line.maxX - timeWidth, y: first), centeredIn: nil, clippedTo: line)
             let room = CGRect(x: textX, y: line.minY, width: max(0, line.maxX - timeWidth - 4 - textX), height: line.height)
             canvas.draw(number + row.title, font: font, at: CGPoint(x: textX, y: first), centeredIn: nil, clippedTo: room)
+            guard details else { continue }
             // The rating's five marks at the right of the second line; NullPlayer's rows carry none.
             var detailRight = line.maxX - 4
             if let marks {

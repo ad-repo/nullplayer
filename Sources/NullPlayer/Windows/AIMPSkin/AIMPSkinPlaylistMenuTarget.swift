@@ -20,6 +20,9 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     /// so each row stays the same entry (`AIMPSkinAudioEngineHost.noteReplacements`).
     var noteReplacements: (([(old: Track.ID, new: Track.ID)]) -> Void)?
 
+    /// Shows or hides the rows' details, for every skin (`AIMPSkinStore.playlistShowsDetails`).
+    var toggleDetails: (() -> Void)?
+
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
 
     /// The selected rows still in the playlist and shown by the quick search: a command never
@@ -57,11 +60,15 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
     }
 
     /// NullPlayer's playlist menu over the skin's playlist; `clickedRow` outside the selection is
-    /// selected first.
+    /// selected first. After its Show Artist and Show Album, the skin playlist's own Show Track Details.
     func menu(clickedRow: Int?) -> NSMenu {
-        PlaylistMenuBuilder.menu(target: self, clickedRow: clickedRow,
-                                 state: .init(selectedRows: selection, hasTracks: !engine.playlist.isEmpty),
-                                 autoenablesItems: false)
+        let menu = PlaylistMenuBuilder.menu(target: self, clickedRow: clickedRow,
+                                            state: .init(selectedRows: selection, hasTracks: !engine.playlist.isEmpty),
+                                            autoenablesItems: false)
+        let details = ClosureMenuItem(title: "Show Track Details") { [weak self] in self?.toggleDetails?() }
+        details.state = runtime?.player.playlistShowsDetails == false ? .off : .on
+        menu.addItem(details)
+        return menu
     }
 
     /// A right-click on a row outside the selection: it alone is selected and focused, as a click

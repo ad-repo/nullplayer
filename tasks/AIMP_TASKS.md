@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **193**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **194**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -78,6 +78,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
+193. **A playlist row's height is up to 2 px off AIMP's in some skins** (found closing A171, 2026-12-22). Lit row, AIMP
+    5.40 against NullPlayer (`Flags` 2047, then 983): Analogue 42 against 40 with two
+    lines, 25 against 25 with one; 4X 30 against 32, and 17 against 19; Soot's one line 33 against 33. So the
+    difference is in the lines' own heights (`AIMPSkinPlaylistMetrics` takes the font's declared height), not in
+    whether the second one shows. **Done when** the rule AIMP sizes a line by is measured on a few fonts and
+    the three skins' rows match in both looks.
 189. **Windows Media Player 12's three skins open at other heights than in AIMP** (left by A170,
     2026-12-22). AIMP 5.40 opens WMP12BS 515 tall, WMP12BetaX 517 and WMP12Basit 533 (652 wide);
     NullPlayer 535, 537 and 475 (658 wide), nearer than before A170 (714, 716, 690) but by a rule not

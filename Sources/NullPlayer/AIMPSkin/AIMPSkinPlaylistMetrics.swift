@@ -17,10 +17,12 @@ struct AIMPSkinPlaylistMetrics: Equatable {
 
     /// `headerPicture`: the height of the header's own picture, which the band is at least (Soot's
     /// 41-px `texPlaylistHeaderBackground`, its rule 40 px down in AIMP 5.40).
-    init(_ style: AIMPSkinControl.Playlist, headerPicture: CGFloat = 0) {
+    /// `details`: whether a row has its second line (`AIMPSkinPlayerSnapshot.playlistShowsDetails`).
+    init(_ style: AIMPSkinControl.Playlist, headerPicture: CGFloat = 0, details: Bool) {
         let line = CGFloat(style.look(.normal, .inactive).font?.height ?? 13)
         let (above, below) = Self.padding(style)
-        self.init(item: above + line + Self.between + CGFloat(style.look(.normal, .inactive).detailFont?.height ?? 11) + below,
+        let second = details ? Self.between + CGFloat(style.look(.normal, .inactive).detailFont?.height ?? 11) : 0
+        self.init(item: above + line + second + below,
                   header: max(CGFloat(style.headerFont.height) + Self.headerPadding, headerPicture))
     }
 
