@@ -164,20 +164,6 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         XCTAssertThrowsError(try documents.checkBudget()) { XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .inflatedTooLarge) }
     }
 
-    /// AM0013: a frame each dock site names is walked again per site, so its nodes are charged to the load's
-    /// total each time: the walks past it fail the load, as the reads do.
-    func testAFrameWalkedByEachDockSiteIsChargedToTheLoad() throws {
-        let archive = try AIMPSkinArchive.read(Self.project([Self.form, ("Frame.xml", Data("<form><i/><i/></form>".utf8))]))
-        let documents = AIMPSkinDocuments(archive, nodeLimit: 6)
-        let frame = try XCTUnwrap(documents.node("Frame.xml"))
-        XCTAssertEqual(documents.nodes, 3)
-        documents.rewalked(frame)
-        XCTAssertEqual(documents.nodes, 6, "walked again, charged again")
-        XCTAssertNoThrow(try documents.checkBudget())
-        documents.rewalked(frame)
-        XCTAssertThrowsError(try documents.checkBudget()) { XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .tooManyNodes) }
-    }
-
     /// AM0009: frames docked inside one another are read to a fixed depth, however many the skin names: a
     /// chain of frames, each docking the next, stops at `mostNestedFrames` reads, not at `mostFrames` (64).
     func testFramesDockedInsideOneAnotherStopAtAFixedDepth() {

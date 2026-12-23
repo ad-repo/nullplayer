@@ -343,8 +343,8 @@ enum AIMPSkinLoader {
                                                  findings: &scriptFindings)
         scriptFindings.forEach(documents.record)
         let companions: [AIMPSkin.Companion], resources: [String: AIMPSkinResource], index: AIMPSkinIndex
-        (companions, resources, index, images) = try readForms(generation, documents: documents, images: images,
-                                                               strings: strings, dialect: dialect)
+        (companions, resources, index) = try readForms(generation, documents: documents, images: &images,
+                                                       strings: strings, dialect: dialect)
         // A form read past the load's budget is not left out: the skin does not load.
         try documents.checkBudget()
         let skin = AIMPSkin(archive: archive, companions: companions, resources: resources,
@@ -430,23 +430,24 @@ enum AIMPSkinLoader {
         return images
     }
 
-    /// The forms, read by the generation's reader into the index, with the pictures they were given
-    /// (AIMP 2's reader cuts its own).
-    private static func readForms(_ generation: Generation, documents: AIMPSkinDocuments, images: [String: AIMPSkinImage],
+    /// The forms, read by the generation's reader into the index. The pictures are `images`, given in
+    /// and replaced only by AIMP 2's reader, which cuts its own from its form.
+    private static func readForms(_ generation: Generation, documents: AIMPSkinDocuments, images: inout [String: AIMPSkinImage],
                                   strings: [String: String], dialect: AIMPSkinDialect)
-        throws -> ([AIMPSkin.Companion], [String: AIMPSkinResource], AIMPSkinIndex, [String: AIMPSkinImage]) {
+        throws -> ([AIMPSkin.Companion], [String: AIMPSkinResource], AIMPSkinIndex) {
         switch generation {
         case .markup(let mainForm):
             let read = Self.markupForms(mainForm, documents: documents, strings: strings, dialect: dialect)
-            return (read.companions, read.resources, read.index, images)
+            return (read.companions, read.resources, read.index)
         case .aimp2(let ini):
             let (index, companions, cut) = try AIMPSkinAIMP2(documents: documents, ini: ini, images: images, strings: strings)
                 .read(dialect: dialect)
             for (name, image) in cut.sorted(by: { $0.key < $1.key }) { try Self.checkFrames(of: image, name: name) }
-            return (companions, [:], index, cut)
+            images = cut
+            return (companions, [:], index)
         case .aimp3(let ini):
             let (index, companions) = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
-            return (companions, [:], index, images)
+            return (companions, [:], index)
         }
     }
 

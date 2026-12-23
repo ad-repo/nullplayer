@@ -17,15 +17,16 @@ extension AIMPSkinControl {
         let bindings = AIMPSkinBindings(node, names: index.names)
         let picture = props["Skin"]?.reference
         let handlers = Input.Handlers(props)
+        let pictureEntry = picture.flatMap { index.resources[$0]?.entry }
         self.init(id: id, name: node["name"], className: node["class"],
                   styleKey: node["name"].flatMap { $0.isEmpty ? nil : $0 } ?? node["link"],
                   kind: AIMPControlClass(node, bindings: bindings, resources: index.resources, dialect: index.dialect),
                   bindings: bindings, savedShown: AIMPSkinItem.Layout(node, parentIsRow: true).savedShown,
                   placement: props["PlaceInfo"].map(AIMPPlacement.Info.init), controls: controls,
                   picture: picture,
-                  maskFrame: skinValue("MaskFrame", props["Skin"], picture.flatMap { index.resources[$0]?.entry }, \.maskFrame) { Int($0) }
+                  maskFrame: skinValue("MaskFrame", props["Skin"], pictureEntry, \.maskFrame) { Int($0) }
                       .flatMap { $0 >= 0 ? $0 : nil },
-                  hitTestMask: skinValue("HitTestMask", props["Skin"], picture.flatMap { index.resources[$0]?.entry }, \.hitTestMask) { $0 }
+                  hitTestMask: skinValue("HitTestMask", props["Skin"], pictureEntry, \.hitTestMask) { $0 }
                       .flatMap { Int($0) },
                   opacity: Double(props["BlendingModeOpacity"]?.reference ?? "").flatMap { $0 < 255 ? $0 : nil },
                   blend: Self.blendMode(props["BlendingMode"]?.reference),

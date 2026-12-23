@@ -36,7 +36,8 @@ final class AIMPSkinDocuments {
         self.nodeLimit = nodeLimit
     }
 
-    /// `name`'s tree; nil when the skin has no such entry or it does not read (a finding).
+    /// `name`'s tree; nil when the skin has no such entry or it does not read (a finding). An entry that
+    /// failed here or in `items` is not read again: nil, with no second finding. `items` does not check this.
     func node(_ name: String) -> AIMPNode? {
         guard let entry = archive.entry(name) else { return nil }
         if let known = parsed[entry.name] { return known }
@@ -105,10 +106,6 @@ final class AIMPSkinDocuments {
             throw AIMPSkinFinding(.tooManyNodes, "The documents and scripts hold more than \(limit) XML nodes.")
         }
     }
-
-    /// Charges one more walk of `node` by the layout reader: a frame a dock site names is walked again
-    /// for each such site (`AIMPSkinAIMP3.Shape`), so its nodes count to the load's total each time, as a read does.
-    func rewalked(_ node: AIMPNode) { _ = try? charged(node) }
 
     /// Throws the finding of a document read past the load's budget, if one was.
     func checkBudget() throws {
