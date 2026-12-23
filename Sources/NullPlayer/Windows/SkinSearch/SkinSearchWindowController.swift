@@ -228,7 +228,6 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     private func fetchMuseumPage(query text: String, offset: Int, replacing: Bool, delay: Bool = false) {
         museumSearch?.cancel()
         museumNote = "Searching the Webamp museum…"
-        refresh()
         museumSearch = Task { @MainActor in
             if delay { try? await Task.sleep(for: .milliseconds(400)) }
             guard !Task.isCancelled else { return }
@@ -252,6 +251,8 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
             museumSearch = nil
             refresh()
         }
+        // Set after the assignment, so Load More is hidden while this request is in flight.
+        refresh()
     }
 
     /// Leaving the Webamp tab cancels its search: the museum is asked only while its tab is open (PRIVACY.md).
@@ -325,10 +326,17 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         if source == .webamp { fetchMuseumPage(query: query, offset: 0, replacing: true, delay: true) } else { refresh() }
     }
 
+    /// Closing the window ends its museum search, so a query still waiting out its typing delay is never sent.
+    func windowWillClose(_ notification: Notification) { cancelMuseumSearch() }
+
     /// Coming back to the window after picking a skin photographs that skin, so its card is current.
+    /// A search the window's closing cancelled is asked again, so the results match the field.
     func windowDidBecomeKey(_ notification: Notification) {
         reloadInstalled()
-        if source == .webamp { refreshInstalledHashes() }
+        if source == .webamp {
+            refreshInstalledHashes()
+            if museumQuery != query, museumSearch == nil { fetchMuseumPage(query: query, offset: 0, replacing: true) }
+        }
         Task { @MainActor in
             await SkinPreviewStore.saveShownSkin(of: installed.first(where: \.isShown))
             refresh()

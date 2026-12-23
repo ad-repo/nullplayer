@@ -8041,13 +8041,14 @@ class WindowManager {
             uiScaleLevel = restoreScaleLevel.offered(by: targetMode.controllerFamily)
         }
         // A detached Equalizer was opened into the Classic column's slot under main; the restore moves it
-        // away, so the slot it vacated is closed and the docked windows beneath it move up.
+        // away, so the slot it vacated is closed and the docked windows beneath it move up. The slot closes
+        // first: it selects windows by their geometry, and a restored detached window must not be shifted.
         let vacatedEqualizerSlot = crossesFamily && uiMode.controllerFamily == .classic
             && preservedDetachedFrames.equalizer != nil ? equalizerWindow?.frame : nil
-        restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
         if let vacatedEqualizerSlot, let equalizer = equalizerWindow {
             closeClassicEqualizerSlot(vacatedEqualizerSlot, equalizer: equalizer)
         }
+        restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
 
         // Restore Compact Mode last so it captures the freshly rebuilt window set, not stale state.
         if reenterCompact { enterCompactMode() }

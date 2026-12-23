@@ -34,6 +34,8 @@ enum WebampMuseum {
     private static let fileHost = URL(string: "https://r2.webampskins.org")!
     /// The largest Classic skin is a few MB; this only stops a runaway download.
     private static let maxDownloadBytes = 20 * 1024 * 1024
+    /// A page of 60 rows is a few KB; this only stops a runaway reply before it is decoded.
+    private static let maxSearchBytes = 1024 * 1024
 
     private static var userAgent: String { "NullPlayer/\(BundleHelper.appVersion)" }
 
@@ -49,8 +51,13 @@ enum WebampMuseum {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "query": graphQL, "variables": ["q": query, "o": offset],
         ] as [String: Any])
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            bytes.task.cancel()
+            throw URLError(.badServerResponse)
+        }
+        let data: Data
+        do { data = try await readBody(bytes, limit: maxSearchBytes) } catch { bytes.task.cancel(); throw error }
         return try decodeSearch(data)
     }
 
@@ -82,7 +89,8 @@ enum WebampMuseum {
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
         guard response.expectedContentLength <= maxDownloadBytes else { throw Failure.tooLarge }
-        let data = try await readBody(bytes, limit: maxDownloadBytes)
+        let data: Data
+        do { data = try await readBody(bytes, limit: maxDownloadBytes) } catch { bytes.task.cancel(); throw error }
         guard md5(of: data) == skin.md5 else { throw Failure.wrongFile }
         let file = folder.appendingPathComponent("\(skin.md5).wsz")
         try data.write(to: file)
