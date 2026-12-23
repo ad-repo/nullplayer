@@ -77,4 +77,26 @@ final class AIMPSkinPlaylistFollowTests: XCTestCase {
         runtime.update(player: player)
         XCTAssertEqual(runtime.state.lists.playlistTop, 11)
     }
+
+    /// A track change between the details toggle and the next frame waits for that frame's measures; toggled
+    /// back before a frame, the last one's hold again (the window reports only measures that moved).
+    func testFollowAfterDetailsToggleWaitsForTheNextFrame() throws {
+        for toggledBack in [false, true] {
+            var (runtime, player) = try runtime(playing: 0)
+            runtime.notePlaylistViewport(.init(rows: 5, room: 170, metrics: .init(item: 34, header: 0)))
+            player.playlistShowsDetails = false
+            runtime.update(player: player)
+            player.play(12)
+            runtime.update(player: player)
+            XCTAssertEqual(runtime.state.lists.playlistTop, 0, "no frame has measured these rows yet")
+            if toggledBack {
+                player.playlistShowsDetails = true
+                runtime.update(player: player)
+                XCTAssertEqual(runtime.state.lists.playlistTop, 8, "row 12 at the foot of five")
+            } else {
+                runtime.notePlaylistViewport(.init(rows: 10, room: 170, metrics: .init(item: 17, header: 0, details: false)))
+                XCTAssertEqual(runtime.state.lists.playlistTop, 3, "row 12 at the foot of ten")
+            }
+        }
+    }
 }

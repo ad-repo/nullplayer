@@ -12,12 +12,13 @@ struct AIMPSkinPlaylistMetrics: Equatable {
     /// A track's row and a header's band, at the list's normal fonts.
     let item: CGFloat
     let header: CGFloat
+    /// Whether they are for rows with their second line (`AIMPSkinPlayerSnapshot.playlistShowsDetails`).
+    let details: Bool
 
-    init(item: CGFloat, header: CGFloat) { (self.item, self.header) = (item, header) }
+    init(item: CGFloat, header: CGFloat, details: Bool = true) { (self.item, self.header, self.details) = (item, header, details) }
 
     /// `headerPicture`: the height of the header's own picture, which the band is at least (Soot's
     /// 41-px `texPlaylistHeaderBackground`, its rule 40 px down in AIMP 5.40).
-    /// `details`: whether a row has its second line (`AIMPSkinPlayerSnapshot.playlistShowsDetails`).
     init(_ style: AIMPSkinControl.Playlist, headerPicture: CGFloat = 0, details: Bool) {
         let (above, below) = Self.padding(style)
         let item: CGFloat
@@ -33,7 +34,8 @@ struct AIMPSkinPlaylistMetrics: Equatable {
             item = above + tallest + below
         }
         self.init(item: item,
-                  header: max(CGFloat(style.headerFont.height) + Self.headerPadding, headerPicture))
+                  header: max(CGFloat(style.headerFont.height) + Self.headerPadding, headerPicture),
+                  details: details)
     }
 
     /// Above and below a row's lines: the skin's `ItemIndents` top and bottom where it gives them

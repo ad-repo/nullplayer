@@ -305,7 +305,8 @@ final class AIMPSkinRuntime {
     /// make them, so the rule runs over each row's top in points, and the row it lands on is picked
     /// from those tops.
     private func followPlayingRow(in state: inout AIMPSkinState) {
-        guard followsPlayingRow, let viewport = playlistViewport else { return }
+        // A frame drawn before the details were turned on or off measured other rows: the next one is waited for.
+        guard followsPlayingRow, let viewport = playlistViewport, viewport.metrics.details == player.playlistShowsDetails else { return }
         followsPlayingRow = false
         let shown = host.playlistIndices(matching: state.lists.playlistSearch)
         guard player.playlistIndex >= 0, let row = shown.firstIndex(of: player.playlistIndex) else { return }
