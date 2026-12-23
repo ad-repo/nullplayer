@@ -56,7 +56,8 @@ both-playback-paths rule applies to it.
 
 `PeppyMeterRenderer.draw(template:leftVolume:rightVolume:in:context:)` composites
 **background → needle(s)/indicator(s) → optional foreground**, scaled-to-fit (aspect preserved,
-centered) into the window's content rect. Ported faithfully from PeppyMeter's `circular.py`,
+centered) into the window's content rect. Needles and indicators are clipped to the background picture:
+upstream's window is exactly the picture, ours can leave bars around it (#1156). Ported faithfully from PeppyMeter's `circular.py`,
 `linear.py`, `needlefactory.py`, and `maskfactory.py`.
 
 - **Coordinate space.** `meters.txt` uses a **top-left, y-down** pixel space; CoreGraphics is
