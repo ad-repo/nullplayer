@@ -90,6 +90,21 @@ final class LibraryUISizeTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(manager.plexBrowserWindowFrame).width, 800, accuracy: 1)
     }
 
+    /// Never opened before: the default width is the one for the UI Size it opens at, and goes back with it.
+    func testAFirstOpenTakesTheDefaultWidthOfTheUISize() throws {
+        for mode in [PlayerUIMode.classic, .modern, .sonique] {
+            _ = try openLibrary(mode)
+            manager.teardownModeDependentWindows()
+            manager.showMainWindow()
+            manager.uiScaleLevel = .p200
+            manager.showPlexBrowser()
+            let library = try XCTUnwrap(manager.nativeWindow(for: .library))
+            XCTAssertEqual(library.frame.width, 1100, accuracy: 1, mode.displayName)
+            manager.uiScaleLevel = .p100
+            XCTAssertEqual(library.frame.width, 550, accuracy: 1, mode.displayName)
+        }
+    }
+
     /// A session saved by a version that let it get this narrow.
     func testASavedFrameNarrowerThanTheMinimumOpensAtTheMinimum() throws {
         let library = try openLibrary(.classic)

@@ -2628,8 +2628,8 @@ class WindowManager {
                     takesStackHeight = false
                 }
             } else {
-                // Scale width for double-size mode
-                let sideWidth = window.frame.width * (auxiliaryControllerStyle == .nullPlayerModern ? ModernSkinElements.sizeMultiplier : 1.0)
+                // A new window has its width at 100%; one that exists has followed UI Size while closed.
+                let sideWidth = window.frame.width * (isNewWindow ? classicScaleMultiplier : 1)
                 if let newFrame = rightDockedSideFrame(for: window, width: sideWidth) {
                     window.setFrame(newFrame, display: true)
                 }
