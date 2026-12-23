@@ -73,6 +73,8 @@ available lesson in how to debug this subsystem.
   with six findings and their dispositions. Written 2026-09-02 at `3e871eb9`. Read it before touching
   `WindowManager`, `ContextMenuBuilder` or the seven hosted window views — and before the cut, because
   its Finding 1 is an open decision.
+- [webamp-museum-modern-skins.md](webamp-museum-modern-skins.md) — every Modern skin the Webamp Skin
+  Museum lists (3,172, pulled 2026-12-23), with download links; a list to find skins in, not a corpus record.
 - [corpus-runner-plan.md](corpus-runner-plan.md) — **a build plan, now partly delivered.** The
   unattended corpus-triage pipeline (S0–S4) and its build order. S1 shipped as
   `scripts/wal_skin_census.sh` and the regression sweep as `scripts/wal_render_sweep.sh`; S2–S4 are

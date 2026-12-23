@@ -427,7 +427,7 @@ Backups are stored in `~/Library/Application Support/NullPlayer/Backups/`.
 
 NullPlayer has seven looks — Modern, Classic, Original, Original-Metal, Windows Media Player, Audion Faces, and Sonique — selectable from the right-click context menu under **Skins**. Switching between them happens **live, with no restart** — playback, casting, and the open playlist continue uninterrupted while the windows rebuild in the new look:
 
-**Skins ▸ Search Skins...** finds a skin by name across every family at once, with a preview of each, and applies it with one click, switching family if needed; its **nullplayer.fyi** tab searches the site's certified skins and shows their thumbnails.
+**Skins ▸ Search Skins...** finds a skin by name across every family at once, with a preview of each, and applies it with one click, switching family if needed; its **nullplayer.fyi** tab searches the site's certified skins and shows their thumbnails, and its **Webamp Classic** tab searches the [Webamp Skin Museum](https://skins.webamp.org/)'s Classic skins and installs one with a click.
 
 At the bottom of the Skins menu, **Browse NullPlayer Certified Skins** opens the [nullplayer.fyi skin gallery](https://nullplayer.fyi/skins/), the record of every skin tested working on NullPlayer, and **Report a Skin Bug** opens the [bug report page](https://nullplayer.fyi/report-a-bug/) for a skin that draws or behaves wrong.
 
