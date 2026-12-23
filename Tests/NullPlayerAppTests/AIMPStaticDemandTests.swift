@@ -286,8 +286,8 @@ final class AIMPStaticDemandTests: XCTestCase {
     /// Whether a knob's `moves` moves a provider NullPlayer models: a named one it does not (`.named`) moves nothing.
     static func moves(_ moves: AIMPSkinControl.Input.Moves?) -> Bool {
         switch moves {
-        case .provider(let moved?)?: if case .named = moved { false } else { true }
-        case .provider(nil)?, nil: false
+        case .provider(let moved)?: if case .named = moved { false } else { true }
+        case nil: false
         case .equalizerBand?: true
         }
     }

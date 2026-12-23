@@ -14,7 +14,7 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         let slider = AIMPSkinAIMP3.Object(name: "AIMPSlider1", item: "Container2", anchors: [0, 1, 0, 0], margins: [17, 370, 227, -195],
                                           size: CGSize(width: 9, height: 68), z: 0, kind: .object("aimpslider1"), font: nil,
                                           textAlign: nil, orientation: 0)
-        var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: [:], objects: [slider], activeTab: nil, playlist: [:])
+        var shape = AIMPSkinAIMP3.Shape(frame: { _ in nil }, images: [:], objects: [slider], playlist: [:])
         func item(clips: String?) -> AIMPSkinAIMP3.Shaped {
             var attributes = ["Class": "TAIMPLayoutContainerItem", "Name": "Container2", "Align": "client"]
             attributes["ClipChildrens"] = clips

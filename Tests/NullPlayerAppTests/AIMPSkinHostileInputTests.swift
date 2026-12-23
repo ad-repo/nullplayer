@@ -162,6 +162,19 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         XCTAssertThrowsError(try documents.checkBudget()) { XCTAssertEqual(($0 as? AIMPSkinFinding)?.code, .inflatedTooLarge) }
     }
 
+    /// AM0009: frames docked inside one another are read to a fixed depth, however many the skin names: a
+    /// chain of frames, each docking the next, stops at `mostNestedFrames` reads, not at `mostFrames` (64).
+    func testFramesDockedInsideOneAnotherStopAtAFixedDepth() {
+        var reads = 0
+        var shape = AIMPSkinAIMP3.Shape(frame: { _ in
+            reads += 1
+            return [AIMPSkinAIMP3.Layout(name: "Frame\(reads)", isDockSite: true)]
+        }, images: [:], objects: [], playlist: [:])
+        _ = shape.item(AIMPSkinAIMP3.Layout(name: "Root", isDockSite: true))
+        XCTAssertGreaterThan(reads, 1, "the chain is read")
+        XCTAssertLessThanOrEqual(reads, 8, "no deeper than the nesting limit")
+    }
+
     /// AM0005: the `.lng` files, English and the translation laid over it, are charged to the same
     /// budget: within it they read, and one past it is not read and fails the load.
     func testLanguageFilesShareTheLoadsInflationBudget() throws {

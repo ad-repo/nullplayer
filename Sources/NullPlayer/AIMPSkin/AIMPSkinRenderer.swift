@@ -20,7 +20,7 @@ enum AIMPSkinRenderer {
     static func frame(_ skin: AIMPSkin, size: CGSize, item rootName: String? = nil, form formName: String? = nil,
                       host: AIMPSkinHostState = .init(), state: AIMPSkinState = .init(),
                       interaction: AIMPSkinInteraction = .init(), windowIsKey: Bool = false, scale: CGFloat = 1) -> AIMPSkinFrame? {
-        assert(AIMPSkinWorker.hasDeepStack, "AIMP skin layout needs a deep stack (AIMPSkinWorker)")
+        precondition(AIMPSkinWorker.hasDeepStack, "AIMP skin layout needs a deep stack (AIMPSkinWorker)")
         let flow = AIMPSkinDataflow(skin: skin, host: host, state: state)
         // `scale` device pixels per skin pixel: drawn at the screen's resolution, what NullPlayer
         // draws itself (text, the VU meters, the spectrum) is sharp at any UI size.

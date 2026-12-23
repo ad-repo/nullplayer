@@ -10,10 +10,11 @@
 # ignore, so a release or older build is never killed — it just times out. The app also logs
 # each line with a `SNAPSHOT` prefix.
 set -euo pipefail
+. "$(dirname "$0")/lib/debug_build.sh"
 
 PID="${1:-}"
 if [ -z "$PID" ]; then
-  PIDS=$(pgrep -f '\.build/.*/debug/NullPlayer' || true)
+  PIDS=$(pgrep -f "$DEBUG_BUILD_PGREP" || true)
   COUNT=$(printf '%s\n' "$PIDS" | grep -c . || true)
   if [ "$COUNT" -ne 1 ]; then
     echo "playback-snapshot: FAIL — expected one running debug build, found $COUNT${PIDS:+ ($(echo $PIDS))}; pass a pid" >&2

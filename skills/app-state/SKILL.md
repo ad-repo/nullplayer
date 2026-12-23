@@ -77,6 +77,14 @@ at its default size, centred. It stays open across a skin-family switch — it i
 are not heard until it is closed. The reset path for a profile is the Studio's DELETE, which drops
 its assignments too.
 
+The sound effect windows (#1167) are in `AppState` as `soundEffectWindowFrames` (effect raw value →
+frame, `decodeIfPresent`), written (with the rest of `AppState`, so only under Save State on Quit) from `SoundEffectWindowController.savedFrames` (the windows not
+closed by their close button, so a hidden app's still count) and reopened by `SoundEffectWindowController.restore(_:)`. They are plain macOS windows, not the
+skin's, so unlike every skinned window they reopen at their saved origin whatever the UI mode,
+unless the frame is on no screen, when they open at their default place. Compact Mode, the Mini
+Player and skin switches leave them alone. Their settings and presets are UserDefaults
+(`soundEffects`, `soundEffectPresets`; `audio-system`), read whatever Save State on Quit says.
+
 `Reset Saved State...` clears only the current edition's saved `AppState` blob. `VisualizationPreferences` owns visualization preference resets.
 
 ## A restored main-window *size* the skin cannot render is discarded

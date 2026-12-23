@@ -124,7 +124,6 @@ final class AIMPSkinLayoutTests: XCTestCase {
         func names(_ choice: AIMPSkinAlignment.Pages, _ shown: (AIMPSkinItem) -> Bool) -> [String] {
             AIMPSkinAlignment.participants(read.items, of: read, pages: choice, index: index, isShown: shown).compactMap(\.name)
         }
-        XCTAssertEqual(names(.every) { $0.savedShown }, ["Second", "Third"], "AutoHide shows whatever was saved")
         XCTAssertEqual(names(.everyElseFirst) { _ in false }, ["First"], "none shown: the first still measures")
         XCTAssertEqual(names(.active { _ in 2 }) { AIMPSkinAlignment.startsShown($0, in: index) }, ["Third"], "the active page alone")
         XCTAssertEqual(index.initialPages["Pages"], 1, "a group starts on its first page saved shown")

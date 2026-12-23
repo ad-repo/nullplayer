@@ -41,7 +41,7 @@ extension AIMPSkinScript {
     /// it on the AIMP queue, `AIMPSkinScriptScheduler`).
     static func perform(_ jobs: [Job], skin: AIMPSkin, host: AIMPSkinHostState,
                         state: AIMPSkinState) -> (outcomes: [Outcome], state: AIMPSkinState, player: AIMPSkinPlayerSnapshot) {
-        assert(AIMPSkinWorker.hasDeepStack, "AIMP skin scripts need a deep stack (AIMPSkinWorker)")
+        precondition(AIMPSkinWorker.hasDeepStack, "AIMP skin scripts need a deep stack (AIMPSkinWorker)")
         let budget = Budget()
         var state = state, host = host
         let outcomes = jobs.map { job in

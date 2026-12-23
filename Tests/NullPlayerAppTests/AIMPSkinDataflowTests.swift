@@ -95,12 +95,12 @@ final class AIMPSkinDataflowTests: XCTestCase {
         """
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Join" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
-        func inputs(_ a: Int, _ b: Int) -> [Double] {
+        func inputs(_ a: Int, _ b: Int) -> [AIMPSkinDataflow.Trigger] {
             var state = AIMPSkinState()
             (state.script["A"].counter, state.script["B"].counter) = (a, b)
             return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: link)
         }
-        XCTAssertEqual(Array(inputs(1, 0).prefix(2)), [1, 0], "its inputs, then its own expression")
+        XCTAssertEqual(Array(inputs(1, 0).prefix(2)), [.value(1), .value(0)], "its inputs, then its own expression")
         XCTAssertNotEqual(inputs(1, 0), inputs(0, 1_000))
         XCTAssertEqual(inputs(1, 0), inputs(1, 0))
 
@@ -115,7 +115,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).concatenatorText("Outer"), "[4]",
                        "an `Expression` a script set")
         let outerLink = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Outer" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
-        XCTAssertEqual(Array(flow.inputs(of: outerLink).prefix(2)), [3, 4])
+        XCTAssertEqual(Array(flow.inputs(of: outerLink).prefix(2)), [.value(3), .value(4)])
         // A script's new `Expression` on the inner one is a change to the outer one's trigger, its
         // inputs unmoved.
         XCTAssertNotEqual(AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: .probe), state: state).inputs(of: outerLink),
@@ -127,7 +127,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
     @MainActor func testAnEqualizerPresetTriggerMovesWithTheName() throws {
         let skin = try AIMPScriptFixtures.skin()
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="prvEqualizer" SourcePin="Preset" TargetPin="Handler"/>"#), names: skin.index.names)
-        func inputs(_ preset: String) -> [Double] {
+        func inputs(_ preset: String) -> [AIMPSkinDataflow.Trigger] {
             var host = AIMPSkinHostState()
             host.player.eqPreset = preset
             return AIMPSkinDataflow(skin: skin, host: host, state: .init()).inputs(of: link)
@@ -148,7 +148,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         }
         let schema = "<schema><providers>\(join("Clock", "%TC %TextValue1"))\(join("Title", "%TextValue1"))</providers></schema>"
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8))])
-        func inputs(_ name: String, at time: Int) throws -> [Double] {
+        func inputs(_ name: String, at time: Int) throws -> [AIMPSkinDataflow.Trigger] {
             var player = AIMPSkinPlayerSnapshot.probe
             player.timeOfDay = time
             let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="\#(name)" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
@@ -218,7 +218,7 @@ extension AIMPSkinDataflowTests {
         let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(#"<form name="AIMPMainForm"/>"#.utf8)), ("Schema.xml", Data(schema.utf8)),
                                              ("English.lng", lng)])
         let link = AIMPSkinLink(try AIMPTestProject.node(#"<link Source="Clock" SourcePin="Result" TargetPin="Handler"/>"#), names: skin.index.names)
-        func inputs(at time: Int) -> [Double] {
+        func inputs(at time: Int) -> [AIMPSkinDataflow.Trigger] {
             var player = AIMPSkinPlayerSnapshot.probe
             player.timeOfDay = time
             return AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(player: player), state: AIMPSkinState()).inputs(of: link)

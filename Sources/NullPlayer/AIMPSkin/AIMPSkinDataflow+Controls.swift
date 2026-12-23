@@ -161,9 +161,9 @@ extension AIMPSkinDataflow {
         return AIMPSkinTemplate.format(running, host: host)
     }
 
-    /// A pin's value as AIMP writes it: the clock as hours and minutes, a track time as minutes
-    /// and seconds, the playlist's length as days, hours, minutes and seconds and its size in MB; else
-    /// the number (Technics' hue and saturation knobs read out their counters).
+    /// A pin's value as AIMP writes it: the clock as hours and minutes, a track time as minutes and seconds,
+    /// the playlist's length as days, hours, minutes and seconds and its size in MB; else the number
+    /// (Technics' hue and saturation knobs read out their counters).
     static func text(of value: Double, read: AIMPSkinSource) -> String {
         formatted(value, read: read) ?? String(AIMPSkinFormat.integer(value.rounded()))
     }

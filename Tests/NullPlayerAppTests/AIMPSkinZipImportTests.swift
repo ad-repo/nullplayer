@@ -52,6 +52,28 @@ final class AIMPSkinZipImportTests: XCTestCase {
         XCTAssertEqual(try failure(url, limits: .aimpSkins), .zipRejected)
     }
 
+    /// A file of another name is not installed, though it holds a skin: the catalogue lists skins by extension.
+    func testANonZipFileNotNamedAsASkinIsRefusedBeforeItIsInstalled() async throws {
+        let directory = try WMPSkinTestSupport.temporaryDirectory()
+        let file = directory.appendingPathComponent("Deck.txt")
+        try Data("a skin's bytes".utf8).write(to: file)
+        let importer = AIMPSkinImporter(directoryURL: directory.appendingPathComponent("installed"))
+        do {
+            _ = try await importer.importSkins(from: file)
+            XCTFail("a .txt file is installed")
+        } catch let error as AIMPSkinImportError {
+            guard case .notASkin(let name) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(name, "Deck.txt")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("installed/Deck.txt").path))
+    }
+
+    /// An entry that inflates past its declared size fails its size check (AM0012), not the size bound (AM0002).
+    func testAnEntryPastItsDeclaredSizeIsAZipRejection() throws {
+        let finding = try AIMPSkinImporter.finding(.inflatesPastDeclaredSize(path: "Deck.acs4"))
+        XCTAssertEqual(finding.code, .zipRejected)
+    }
+
     // MARK: - Helpers
 
     /// One entry of a test `.zip`: its path, its bytes and how they are stored.

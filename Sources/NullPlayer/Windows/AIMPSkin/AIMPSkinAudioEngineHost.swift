@@ -181,8 +181,7 @@ final class AIMPSkinAudioEngineHost {
         // lookup says so (`details`), and reads unrated until then. Not `TrackRatingService.isRateable`,
         // which is a library lookup on the main thread and also takes in server tracks, whose stars only
         // the server knows. The stars are the library's, once `details` has them.
-        player.mark = track?.url.isFileURL != true || library?.inLibrary == false ? .unavailable
-            : (library?.rating).map { $0 > 0 ? .stars($0) : .unrated } ?? .unrated
+        player.mark = Self.mark(for: track, library: library)
         player.playCount = library?.playCount
         player.lastPlayed = library?.lastPlayed
         player.trackNumber = library?.trackNumber ?? 0
@@ -303,6 +302,15 @@ final class AIMPSkinAudioEngineHost {
     /// The level the AIMP mute keeps, while it holds: the engine still at the 0 the mute set. A
     /// volume moved anywhere else (the arrow keys, `MainWindowKeys.stepVolume`) ends it.
     private var heldMute: Float? { engine.volume == 0 ? mutedVolume : nil }
+
+    /// The mark a playing file shows. A local file the library holds has somewhere to keep a rating: it
+    /// reads unrated until `details` has the stars. Any other file (a stream, a server track, a file
+    /// outside the library) is unavailable. Not `TrackRatingService.isRateable`, a library lookup on main.
+    static func mark(for track: Track?, library: Details?) -> AIMPSkinPlayerSnapshot.Mark {
+        guard track?.url.isFileURL == true, library?.inLibrary != false else { return .unavailable }
+        guard let rating = library?.rating, rating > 0 else { return .unrated }
+        return .stars(rating)
+    }
 
     /// File-system reads and library lookups, in order, off the main thread.
     static let background = DispatchQueue(label: "com.nullplayer.aimp-host", qos: .utility)
@@ -528,16 +536,21 @@ final class AIMPSkinAudioEngineHost {
         if let time = Self.seekTime(seconds, duration: engine.duration) { engine.seek(to: time) }
     }
 
-    /// Where `seek(toSeconds:)` goes in a track `duration` long: nil for a non-finite `seconds`.
+    /// Where `seek(toSeconds:)` goes in a track `duration` long: nil for a non-finite `seconds`; in a
+    /// track of unknown length, no further than `unknownLengthCeiling`.
     nonisolated static func seekTime(_ seconds: Double, duration: TimeInterval) -> TimeInterval? {
         guard seconds.isFinite else { return nil }
-        let end = duration.isFinite && duration > 0 ? duration - 1 : .infinity
+        let end = duration.isFinite && duration > 0 ? duration - 1 : unknownLengthCeiling
         return max(0, min(end, seconds))
     }
+
+    /// The furthest a seek goes in a track of unknown length: 1,000 years, the bound `seconds(_:)` holds
+    /// times to, so an enormous script seek (1e308) is one the engine can take.
+    nonisolated static let unknownLengthCeiling: TimeInterval = 31_536_000_000
 
     /// Whole seconds of a time a skin shows, 0 for none; held under a thousand years so a length a
     /// server sends (a Subsonic song's) cannot trap converting to `Int`.
     nonisolated static func seconds(_ time: TimeInterval) -> Int {
-        time.isFinite && time > 0 ? Int(min(time, 31_536_000_000)) : 0
+        time.isFinite && time > 0 ? Int(min(time, unknownLengthCeiling)) : 0
     }
 }

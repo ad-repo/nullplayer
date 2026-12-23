@@ -28,14 +28,14 @@ extension AIMPSkinMainWindowController {
                                                 canShowFileInfo: playlist.fileInfoTrack != nil)
         case .add:
             menu.addItem(ClosureMenuItem(title: "Add URL…") { _ = PlaylistMenuBuilder.promptAddURL() })
-            menu.addItem(ClosureMenuItem(title: "Add Directory…") { PlaylistMenuBuilder.promptAddDirectory {} })
-            menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
+            menu.addItem(addDirectoryItem())
+            menu.addItem(addFilesItem())
         case .custom, .unavailable, .jump: return nil
         case .sleepTimer: return ContextMenuBuilder.buildSleepTimerMenu()
         case .visualization: return visualizationMenu(playlist.runtime, effects: effects)
         case .openVariants:
-            menu.addItem(ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() })
-            menu.addItem(ClosureMenuItem(title: "Add Directory…") { PlaylistMenuBuilder.promptAddDirectory {} })
+            menu.addItem(addFilesItem())
+            menu.addItem(addDirectoryItem())
             menu.addItem(ClosureMenuItem(title: "Open Playlist…") { _ = PlaylistMenuBuilder.promptLoadPlaylist() })
         case .utilities:
             menu.addItem(ClosureMenuItem(title: "Edit Tags…") { perform(.utilsTagEditor) })
@@ -48,14 +48,28 @@ extension AIMPSkinMainWindowController {
             toggle.state = engine.isEQEnabled() ? .on : .off
             menu.addItem(toggle)
             menu.addItem(.separator())
-            for preset in EQPreset.allPresets {
-                menu.addItem(ClosureMenuItem(title: preset.name) {
-                    preset.apply(to: engine)
-                    if !engine.isEQEnabled() { engine.setEQEnabled(true) }
-                })
-            }
+            presetItems(engine).forEach(menu.addItem)
         }
         return menu
+    }
+
+    /// Add Files… and Add Directory…, as the add menus list them.
+    private static func addFilesItem() -> NSMenuItem {
+        ClosureMenuItem(title: "Add Files…") { _ = PlaylistMenuBuilder.promptAddFiles() }
+    }
+
+    private static func addDirectoryItem() -> NSMenuItem {
+        ClosureMenuItem(title: "Add Directory…") { PlaylistMenuBuilder.promptAddDirectory {} }
+    }
+
+    /// One item per EQ preset: applying it turns the equalizer on.
+    private static func presetItems(_ engine: AudioEngine) -> [NSMenuItem] {
+        EQPreset.allPresets.map { preset in
+            ClosureMenuItem(title: preset.name) {
+                preset.apply(to: engine)
+                if !engine.isEQEnabled() { engine.setEQEnabled(true) }
+            }
+        }
     }
 
     /// A skin's visualization display's right-click menu (`pmDisplay`, `prvVisual.ContextMenu`): what

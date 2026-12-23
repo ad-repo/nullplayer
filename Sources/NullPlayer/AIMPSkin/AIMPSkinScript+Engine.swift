@@ -226,7 +226,7 @@ extension AIMPSkinScript {
             for _ in 0..<4 {
                 // A pass reads every input as it began.
                 let flow = self.flow
-                let providers = skin.index.providers.sorted { $0.key < $1.key }
+                let providers = skin.index.providersInOrder
                 var changed = false
                 for (name, provider) in providers where provider.kind == .counter(scripted: true) {
                     guard let script = provider.script else { continue }
@@ -256,7 +256,7 @@ extension AIMPSkinScript {
                         guard state.animation[name].scriptInputs == nil, !skin.index.commandCounters.contains(name) else { continue }
                         let position = Double(state.script[name].counter ?? provider.positionDefault)
                         runningKeysScriptAtLoad = skin.index.selectorCounters.contains(name)
-                        moved = runIfMoved(name, inputs: [position]) { _ in
+                        moved = runIfMoved(name, inputs: [.value(position)]) { _ in
                             guard let program = program(script) else { return false }
                             return stopsOnLimit { try runCounter(name, program, at: position) }
                         }
@@ -296,7 +296,7 @@ extension AIMPSkinScript {
         /// whether a limit stopped it, in which case the input is put back unseen, to run again on a
         /// later tick; stopped as the skin loads, it is put back as never run, so that run still
         /// only sets things up.
-        private func runIfMoved(_ name: String, inputs: [Double], _ run: (_ firstRun: Bool) -> Bool) -> Moved {
+        private func runIfMoved(_ name: String, inputs: [AIMPSkinDataflow.Trigger], _ run: (_ firstRun: Bool) -> Bool) -> Moved {
             let previous = state.animation[name].scriptInputs
             // A push the load only took a baseline for has seen that baseline: it waits for its source to move.
             guard (previous ?? state.animation[name].setupBaseline) != inputs else { return .still }
@@ -344,11 +344,7 @@ extension AIMPSkinScript {
                 let turned = flow.value(name, "Position") != Double(value)
                 state.script[name].counter = value
                 // The windows it shows and hides follow it as it turns (`AIMPSkinIndex.windowCounters`).
-                if turned {
-                    for each in skin.index.windowCounters[name] ?? [] {
-                        state.override(.visible, of: each.form, to: each.link.shaped(Double(value)) != 0, flow: flow)
-                    }
-                }
+                if turned { followWindows(of: name, at: value) }
                 guard let provider = skin.index.providers[name], provider.kind == .counter(scripted: true),
                       let script = provider.script, let program = program(script) else { return }
                 do {
@@ -362,11 +358,14 @@ extension AIMPSkinScript {
                 }
                 // Its script may leave it elsewhere (`State := 0` after a move to 1): its windows
                 // follow where it ends, not where it was moved to.
-                if let after = state.script[name].counter, after != value {
-                    for each in skin.index.windowCounters[name] ?? [] {
-                        state.override(.visible, of: each.form, to: each.link.shaped(Double(after)) != 0, flow: flow)
-                    }
-                }
+                if let after = state.script[name].counter, after != value { followWindows(of: name, at: after) }
+            }
+        }
+
+        /// The windows counter `name` shows and hides as it stands at `value` (`AIMPSkinIndex.windowCounters`).
+        private func followWindows(of name: String, at value: Int) {
+            for each in skin.index.windowCounters[name] ?? [] {
+                state.override(.visible, of: each.form, to: each.link.shaped(Double(value)) != 0, flow: flow)
             }
         }
 
@@ -437,25 +436,23 @@ extension AIMPSkinScript {
             host.player.readBack(command)
         }
 
-        /// AIMP's preamp, 0–1: the latest a script set is the one asked for.
-        func setPreamp(_ value: Double) {
-            replace(.preamp, with: value)
-        }
-
         /// AIMP's EQ band `aimp`, 0–1, on NullPlayer band `band`: the band is asked for once, at the
         /// mean of the AIMP bands written to it.
-        func setEqualizer(band: Int, aimp: Int, to value: Double) {
+        func setEqualizer(band: Int, aimp: Int, to value: Double) throws {
             // A ten-band EQ has no band between two of AIMP's, so a script's write to one held by a
             // control of the skin is that control's (-Flo-4K's sliders on AIMP's bands 0, 3, 5…19 and
             // its script filling 1, 2, 4…18: averaged in, each slider's band sank on every run).
             if skin.index.isBandHeldByControl(band, writtenAs: aimp, player: flow.host.player) { return }
             eqWrites[band, default: [:]][aimp] = value
             let values = eqWrites[band]?.values.map { $0 } ?? []
-            replace(.equalizerBand(band), with: values.reduce(0, +) / Double(values.count))
+            try replace(.equalizerBand(band), with: values.reduce(0, +) / Double(values.count))
         }
 
-        /// Asks for `provider` at `value` in place of what was asked of it before.
-        private func replace(_ provider: AIMPSkinProvider, with value: Double) {
+        /// Asks for `provider` at `value` in place of what was asked of it before. The queue is scanned
+        /// for what it replaces, charged a byte an action, as text is: a loop writing a value past a long
+        /// queue of other asks would otherwise scan it quadratically, uncharged.
+        func replace(_ provider: AIMPSkinProvider, with value: Double) throws {
+            try budget.charge(actions.count)
             actions.removeAll { if case .set(provider, _) = $0 { true } else { false } }
             actions.append(.set(provider, value))
         }

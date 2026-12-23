@@ -64,8 +64,8 @@ final class AIMPSkinStateChangesTests: XCTestCase {
     func testEveryPartOfAMotionIsCarried() {
         var motion = AIMPSkinState.Motion()
         motion.timerFired = 1
-        motion.scriptInputs = [0.5]
-        motion.setupBaseline = [0.75]
+        motion.scriptInputs = [.value(0.5)]
+        motion.setupBaseline = [.value(0.75)]
         motion.frame = 3
         motion.stepped = 2
         motion.opacity = 128
@@ -78,8 +78,8 @@ final class AIMPSkinStateChangesTests: XCTestCase {
 
         var changed = motion
         changed.timerFired = 2
-        changed.scriptInputs = [0.25]
-        changed.setupBaseline = [0.5]
+        changed.scriptInputs = [.value(0.25)]
+        changed.setupBaseline = [.value(0.5)]
         changed.frame = 4
         changed.stepped = 3
         changed.opacity = 64

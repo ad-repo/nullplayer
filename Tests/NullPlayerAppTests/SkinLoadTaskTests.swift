@@ -3,6 +3,7 @@ import XCTest
 
 /// A load replaced by a newer one never reports back, even when its work fails after the replace:
 /// its error would put the fallback skin over the newer skin (AIMP archive A48).
+/// They share `SkinLoadingOverlay.shared` and assume no other hold is up, so they run serially.
 @MainActor
 final class SkinLoadTaskTests: XCTestCase {
     private struct Broken: Error {}
@@ -53,12 +54,19 @@ final class SkinLoadTaskTests: XCTestCase {
         let task = SkinLoadTask(showsLoaderForAtMost: 30)
         let (released, release) = AsyncStream<Void>.makeStream()
         let newerDone = expectation(description: "newer done")
-        task.run({ () async -> Int in 1 }, done: { _ in }, failed: { _ in })
+        let olderEnded = expectation(description: "older load ended")
+        // Superseded at once, so its sleep ends by cancellation; the end of its work is the event to wait for.
+        task.run({ () async -> Int in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            olderEnded.fulfill()
+            return 1
+        }, done: { _ in }, failed: { _ in })
         task.run({ () async -> Int in
             for await _ in released { break }
             return 2
         }, done: { _ in newerDone.fulfill() }, failed: { _ in })
-        try? await Task.sleep(nanoseconds: 100_000_000)
+        // The superseded load's end is the event that must not take the newer one's loader down.
+        await fulfillment(of: [olderEnded], timeout: 2)
         XCTAssertTrue(overlay.isShowing, "the superseded load's end does not take the newer one's loader")
         release.yield()
         await fulfillment(of: [newerDone], timeout: 2)

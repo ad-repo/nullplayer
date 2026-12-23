@@ -10,7 +10,8 @@ final class AIMPSkinWorker: @unchecked Sendable {
 
     /// Whether the current thread has the stack a skin's work needs: a worker's, or the main
     /// thread's (8 MB, what the tests run on). A dispatch or concurrency thread's 512 KB is not
-    /// enough, so `AIMPSkinRenderer.frame` and `AIMPSkinScript.perform` assert this in debug builds.
+    /// enough, so `AIMPSkinRenderer.frame` and `AIMPSkinScript.perform` `precondition` this in every
+    /// build, release included: a call off a deep stack stops the app rather than overrunning its stack.
     static var hasDeepStack: Bool {
         Thread.isMainThread || Thread.current.stackSize >= stackSize
     }
@@ -20,7 +21,9 @@ final class AIMPSkinWorker: @unchecked Sendable {
     private var suspensions = 0
 
     /// A serial worker: what is handed to `async` runs one at a time, in order, on its own thread.
-    /// The thread runs for the worker's life and holds it: a worker is never let go.
+    /// The thread runs for the worker's life and holds it: a worker is never let go. Its closure retains
+    /// the worker for that life, so a worker is kept by its thread, not by its owner. Its `work` stays short
+    /// (what the schedulers have waiting), so `removeFirst` is not worth a deque.
     init(name: String, qos: QualityOfService) {
         let thread = Thread { self.run() }
         thread.name = name
@@ -63,7 +66,7 @@ final class AIMPSkinWorker: @unchecked Sendable {
     }
 
     /// `body` on a thread of its own with the deep stack, its result handed back to the caller.
-    static func run<T: Sendable>(qos: QualityOfService = .userInitiated, _ body: @escaping @Sendable () throws -> T) async throws -> T {
+    static func runOnDeepStack<T: Sendable>(qos: QualityOfService = .userInitiated, _ body: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             let thread = Thread { continuation.resume(with: Result(catching: body)) }
             thread.qualityOfService = qos

@@ -77,7 +77,9 @@ final class SkinInstallFolderTests: XCTestCase {
         do {
             try await folder.commitAll([(try file("newA", "new"), a, ".skin"), (try file("newB", "b"), unreachable, ".skin")]) { _ in }
             XCTFail("the batch should have thrown")
-        } catch {}
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileNoSuchFile, "unexpected error: \(error)")
+        }
         XCTAssertEqual(try String(contentsOf: a, encoding: .utf8), "old")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.url.path), ["a.skin"])
     }

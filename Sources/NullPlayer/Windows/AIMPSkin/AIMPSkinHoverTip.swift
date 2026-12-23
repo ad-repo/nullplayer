@@ -42,7 +42,10 @@ final class AIMPSkinHoverTip {
         panel.orderOut(nil)
         guard !text.isEmpty else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self.map { $0.show(at: $0.screenPoint) } }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.show(at: self.screenPoint)
+            }
         }
     }
 

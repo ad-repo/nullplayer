@@ -113,10 +113,20 @@ extension AIMPSkinPainter {
         let text = String(String(number).suffix(places))
         let padded = String(repeating: blank == nil ? "0" : " ", count: max(0, places - text.count)) + text
         let overflow = declared > 0 ? 0 : CGFloat(max(0, places - max(1, fits))) * (size.width + indent)
-        for (i, character) in padded.enumerated() {
-            let x = rect.minX - overflow + CGFloat(i) * (size.width + indent)
-            paint(image, in: CGRect(x: x, y: rect.minY, width: size.width, height: size.height), frame: character.wholeNumberValue ?? blank ?? 0)
+        let glyphs = Array(padded)
+        paintCells(image, Self.strip(size: size, from: rect.minX - overflow, step: size.width + indent, y: rect.minY, count: glyphs.count)) {
+            glyphs[$0].wholeNumberValue ?? blank ?? 0
         }
+    }
+
+    /// `count` cells of `size` on the row at `y`, the first at `x` and each `step` past the last.
+    static func strip(size: CGSize, from x: CGFloat, step: CGFloat, y: CGFloat, count: Int) -> [CGRect] {
+        (0..<count).map { CGRect(x: x + CGFloat($0) * step, y: y, width: size.width, height: size.height) }
+    }
+
+    /// Paints `image` in each of `cells`, in the frame `frame` gives for the cell's index.
+    func paintCells(_ image: AIMPSkinImage, _ cells: [CGRect], frame: (Int) -> Int) {
+        for (i, cell) in cells.enumerated() { paint(image, in: cell, frame: frame(i)) }
     }
 
     /// The most places a skin's `Digits` declares that a digit strip or time display pads to: a
@@ -134,11 +144,11 @@ extension AIMPSkinPainter {
             ? String(format: "%02d:%02d:%02d", (seconds / 3600) % 100, (seconds / 60) % 60, seconds % 60)
             : String(format: "%02d:%02d", (seconds / 60) % 100, seconds % 60)
         let places = min(max(0, digits.places ?? text.count), Self.mostPlaces)
-        let glyphs = String(repeating: " ", count: max(0, places - text.count)) + text
-        let size = image.frameSize, step = size.width + CGFloat(digits.indent)
-        for (i, character) in glyphs.enumerated() {
-            let frame = character.wholeNumberValue ?? (character == ":" && colons ? 10 : character == "-" ? 11 : 12)
-            paint(image, in: CGRect(x: rect.minX + CGFloat(i) * step, y: rect.minY, width: size.width, height: size.height), frame: frame)
+        let glyphs = Array(String(repeating: " ", count: max(0, places - text.count)) + text)
+        let size = image.frameSize
+        paintCells(image, Self.strip(size: size, from: rect.minX, step: size.width + CGFloat(digits.indent), y: rect.minY, count: glyphs.count)) {
+            let character = glyphs[$0]
+            return character.wholeNumberValue ?? (character == ":" && colons ? 10 : character == "-" ? 11 : 12)
         }
     }
 
@@ -146,18 +156,13 @@ extension AIMPSkinPainter {
     func drawPageSelector(_ image: AIMPSkinImage?, count: Int, shown: Int, in rect: CGRect) {
         guard let image else { return }
         let size = image.frameSize
-        for i in 0..<count {
-            paint(image, in: CGRect(x: rect.minX + CGFloat(i) * size.width, y: rect.minY, width: size.width, height: size.height),
-                  frame: i == shown ? 1 : 0)
-        }
+        paintCells(image, Self.strip(size: size, from: rect.minX, step: size.width, y: rect.minY, count: count)) { $0 == shown ? 1 : 0 }
     }
 
     /// The track's rating: its star picture (empty, lit, …) in each of `ratingCells`, lit up to the rating.
     func drawRating(_ image: AIMPSkinImage?, rating: Int, indent: CGFloat, in rect: CGRect) {
         guard let image else { return }
-        for (i, cell) in Self.ratingCells(star: image.frameSize, indent: indent, in: rect).enumerated() {
-            paint(image, in: cell, frame: i < rating ? 1 : 0)
-        }
+        paintCells(image, Self.ratingCells(star: image.frameSize, indent: indent, in: rect)) { $0 < rating ? 1 : 0 }
     }
 
     /// Where a rating's stars go: five, `indent` apart (negative overlaps them), fewer if the strip
@@ -190,11 +195,7 @@ extension AIMPSkinPainter {
         if let image, image.fill == .center, image.hasPixels, !slicedAlongOnly {
             let thickness = vertical ? image.frameSize.width : image.frameSize.height
             let share = near + far > 0 ? near / (near + far) : 0.5
-            let room = (vertical ? rect.width : rect.height) - thickness
-            let offset = share == 0.5 ? (room / 2).rounded() : (room * share).rounded()
-            lane = vertical
-                ? CGRect(x: share == 0.5 ? rect.midX - (thickness / 2).rounded() : rect.minX + offset, y: rect.minY, width: thickness, height: rect.height)
-                : CGRect(x: rect.minX, y: share == 0.5 ? rect.midY - (thickness / 2).rounded() : rect.minY + offset, width: rect.width, height: thickness)
+            lane = Self.trackLane(in: rect, thickness: thickness, share: share, vertical: vertical)
             // Along it, the track is drawn as its picture fills (`AIMPSkinCanvas.paint`): by its columns
             // or margins, else at its own size, centred. AIMP 5.40 keeps J.R ThunderStorm's 50-px seek
             // track (columns 17 and 30) round-ended over its 218-px slider, and draws Unminable's volume
@@ -217,6 +218,17 @@ extension AIMPSkinPainter {
             context.restoreGState()
         }
         if let thumb, let thumbRect { paint(thumb, in: thumbRect) }
+    }
+
+    /// The lane a centred track runs in across `rect`: `thickness` across it (upright: the width),
+    /// placed by `share` (0.5 centred, else at that share of the room left over).
+    static func trackLane(in rect: CGRect, thickness: CGFloat, share: CGFloat, vertical: Bool) -> CGRect {
+        let room = (vertical ? rect.width : rect.height) - thickness
+        let offset = share == 0.5 ? (room / 2).rounded() : (room * share).rounded()
+        if vertical {
+            return CGRect(x: share == 0.5 ? rect.midX - (thickness / 2).rounded() : rect.minX + offset, y: rect.minY, width: thickness, height: rect.height)
+        }
+        return CGRect(x: rect.minX, y: share == 0.5 ? rect.midY - (thickness / 2).rounded() : rect.minY + offset, width: rect.width, height: thickness)
     }
 
     /// The part of a slider's track its lit frame shows at `fraction`, from the start (the bottom when
@@ -275,7 +287,7 @@ extension AIMPSkinPainter {
     /// left-justified "Default" at its 30-px offset.
     private func drawTabBox(_ tabs: AIMPSkinControl.Tabs, picture: AIMPSkinImage?, caption: String, font: AIMPSkinFont, lit: Bool,
                             box: CGRect, clip: CGRect) {
-        paint(picture, in: box, frame: lit && (picture?.frameCount ?? 1) > 1 ? 1 : 0)
+        paint(picture, in: box, frame: picture?.litFrame(lit) ?? 0)
         let inner = tabs.offsets?.inset(box) ?? box.insetBy(dx: 6, dy: 0)
         canvas.draw(caption, font: font, at: CGPoint(x: inner.minX, y: inner.midY), centeredIn: tabs.alignment == .center ? inner : nil,
                     clippedTo: box.intersection(clip), rightAligned: tabs.alignment == .right, alignedIn: inner)
@@ -300,7 +312,7 @@ extension AIMPSkinPainter {
             let tab = self.image(tabs.optionsPicture)
             let size = tab?.frameSize ?? CGSize(width: min(rect.width, 100), height: min(rect.height, 20))
             let box = CGRect(origin: rect.origin, size: CGSize(width: tabs.isVertical ? rect.width : size.width, height: size.height))
-            paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
+            paint(tab, in: box, frame: tab?.litFrame(true) ?? 0)
             let inner = tabs.offsets?.inset(box) ?? box
             canvas.draw(host.player.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
                         centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: clip.map(inner.intersection) ?? inner)

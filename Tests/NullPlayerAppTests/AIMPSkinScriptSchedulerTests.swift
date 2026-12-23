@@ -4,6 +4,8 @@ import XCTest
 
 /// Skin scripts run off the main thread: on the AIMP queue, over a copy of the state, handing the
 /// main actor back what each job changed and asked for. Synthetic scripts on a skin built in memory.
+/// `AIMPSkinFrameScheduler.queue` is shared and these tests suspend it, so they assume the class runs
+/// alone (serial, never parallel with another test that uses the queue).
 @MainActor
 final class AIMPSkinScriptSchedulerTests: XCTestCase {
     /// `Seen := Seen + 1`, then asks the player to play.

@@ -341,13 +341,20 @@ struct AIMPSkinSizing {
         return true
     }
 
+    /// The height letting go of a hold returns to: while maximized, the height it was before maximizing
+    /// (or the hold); else the hold's own, if any.
+    private var restoredHeight: CGFloat? {
+        guard unmaximized != nil else { return heldHeight }
+        return maximizedHeight ?? heldHeight
+    }
+
     /// Holds the form at `height` while nothing it shows takes more, from a height `before`; nil
     /// gives back the height it had before it was held (AIMP 5.40 gives RealPlayer 10 back the 630 px
     /// the user sized it to). True when the hold changed.
     private mutating func collapse(to height: CGFloat?, from before: CGFloat) -> Bool {
         guard height != collapsedHeight else { return false }
         // Let go while maximized, it fills the screen again; else it goes back to the height before.
-        let restore = height == nil ? (unmaximized != nil ? maximizedHeight : nil) ?? heldHeight : nil
+        let restore = height == nil ? restoredHeight : nil
         if height != nil, heldHeight == nil { heldHeight = before }
         if height == nil { heldHeight = nil }
         collapsedHeight = height

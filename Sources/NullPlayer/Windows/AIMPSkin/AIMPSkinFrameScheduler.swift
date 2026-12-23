@@ -96,10 +96,10 @@ final class AIMPSkinFrameScheduler {
             hoverRects = frame.namedRects.filter { index.hoverSources.contains($0.key) }
             resizeRects = frame.namedRects.filter { index.resizeHandlers[$0.key] != nil }
             var playlist: AIMPSkinPlaylistViewport?
-            var area: (rect: CGRect, colours: AIMPSkinControl.Library)?
-            // The largest target so far: its area, and its rect (`.zero` until one is seen, so the
-            // sample below never reads a null rect; an area is only set once a target is).
-            var largest: (area: CGFloat, rect: CGRect) = (-1, .zero)
+            // The largest library list, its rect and its colours (the first one seen is always the largest
+            // so far), and the union of every list's rect.
+            var largest: (area: CGFloat, rect: CGRect, colours: AIMPSkinControl.Library)?
+            var union: CGRect?
             var listsArea: CGFloat = 0
             for target in frame.targets {
                 switch target.kind {
@@ -107,19 +107,20 @@ final class AIMPSkinFrameScheduler {
                 case .libraryArea(let colours):
                     let size = target.rect.width * target.rect.height
                     listsArea += size
-                    let chosen = size > largest.area ? colours : area?.colours ?? colours
-                    if size > largest.area { largest = (size, target.rect) }
-                    area = (area.map { $0.rect.union(target.rect) } ?? target.rect, chosen)
+                    union = union.map { $0.union(target.rect) } ?? target.rect
+                    if size > (largest?.area ?? -1) { largest = (size, target.rect, colours) }
                 default: break
                 }
             }
+            playlistViewport = playlist
+            guard let largest, let union else {
+                libraryArea = nil
+                return
+            }
             // Lists apart, the union would cover what lies between them (Soot's wide deck: its tree
             // down the left, its table top right, its playlist under the table): the largest alone.
-            if let union = area?.rect, union.width * union.height > listsArea * Self.listsApart {
-                area = area.map { (largest.rect, $0.colours) }
-            }
-            playlistViewport = playlist
-            libraryArea = area.map { Self.opaqueLibraryArea($0, frame: frame, sampleAt: largest.rect) }
+            let rect = union.width * union.height > listsArea * Self.listsApart ? largest.rect : union
+            libraryArea = Self.opaqueLibraryArea((rect, largest.colours), frame: frame, sampleAt: largest.rect)
         }
 
         /// How much more than the lists themselves their union may cover and still be one area: a

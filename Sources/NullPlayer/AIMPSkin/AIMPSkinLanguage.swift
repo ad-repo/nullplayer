@@ -25,8 +25,8 @@ enum AIMPSkinLanguage {
             return ["HK", "MO"].contains(region) ? ["hongkongese", "traditional_chinese"] : ["traditional_chinese", "hongkongese"]
         case "es":
             let byRegion = ["AR": "espanol-ar", "CO": "espanol-col", "ES": "espanol-es"]
-            let first = region.flatMap { byRegion[$0] }
-            return [first ?? "espanol-es"] + ["espanol-es", "espanol-ar", "espanol-col"].filter { $0 != first ?? "espanol-es" }
+            let first = region.flatMap { byRegion[$0] } ?? "espanol-es"
+            return [first] + ["espanol-es", "espanol-ar", "espanol-col"].filter { $0 != first }
         case "pt": return region == "BR" ? ["brazilian", "portuguese"] : ["portuguese", "brazilian"]
         case "sr": return script == "Latn" ? ["serbian_latin", "serbian"] : ["serbian_cyrillic", "serbian"]
         case "et": return ["eesti", "estonian"]
@@ -100,18 +100,41 @@ enum AIMPSkinLanguage {
     /// Every `@Lng:key;` in `text` (`@Lng:53; - @Lng:36;`) through the skin's strings, else AIMP's
     /// own (`playerString`); a key neither has reads as nothing, as a Delphi `ReadString` with no
     /// default does (Kantaris-Teyp 1.9's colour captions are in its Turkish file alone).
-    static func expanded(_ text: String, strings: [String: String]) -> String {
-        var out = "", rest = text[...]
+    /// `limit`: once the expansion passes it, the rest is not built (a script's few bytes of `@Lng:k;`
+    /// can name strings of any length), and what is returned is over `limit`, for the caller to refuse.
+    static func expanded(_ text: String, strings: [String: String], limit: Int = .max) -> String {
+        var out = "", pending = "", started = false, rest = text[...]
+        // A fragment is cut to `limit + 1` bytes before anything is joined to it: past `limit` the caller
+        // refuses the whole, so what the cut removes never needs building (a 1 MiB string joined whole, then
+        // refused, is the cost this avoids). The cut keeps the result over `limit` whenever the full one is.
+        func head(_ piece: Substring) -> String {
+            piece.utf8.count > limit ? String(decoding: piece.utf8.prefix(limit + 1), as: UTF8.self) : String(piece)
+        }
+        // Leading newlines are trimmed; leading spaces are the designer's: they clear a glyph before the
+        // words (Unsquareable's radios). Whitespace waits in `pending` until a character follows it, so trailing whitespace (trimmed
+        // below) never counts against `limit`. `pending` is headed too: once content follows it, `out` is over `limit` either way.
+        func keep(_ piece: Substring) {
+            var piece = piece
+            if !started {
+                piece = piece.drop(while: \.isNewline)
+                guard !piece.isEmpty else { return }
+                started = true
+            }
+            let end = piece.lastIndex(where: { !$0.isWhitespace }).map { piece.index(after: $0) } ?? piece.startIndex
+            if end > piece.startIndex {
+                out += head(Substring(pending)) + head(piece[..<end])
+                pending = ""
+            }
+            pending = head(Substring(pending + head(piece[end...])))
+        }
         while let start = rest.range(of: "@Lng:"), let end = rest.range(of: ";", range: start.upperBound..<rest.endIndex) {
             let key = String(rest[start.upperBound..<end.lowerBound])
-            out += rest[..<start.lowerBound]
-            out += strings[key] ?? playerString(key) ?? ""
+            keep(rest[..<start.lowerBound])
+            keep(Substring(strings[key] ?? playerString(key) ?? ""))
+            guard out.utf8.count <= limit else { return out }
             rest = rest[end.upperBound...]
         }
-        out += rest
-        // Leading spaces are the designer's: they clear a glyph before the words (Unsquareable's radios).
-        out = out.trimmingCharacters(in: .newlines)
-        while out.last?.isWhitespace == true { out.removeLast() }
+        keep(rest)
         return out
     }
 
