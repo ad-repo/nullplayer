@@ -1571,8 +1571,8 @@ class WindowManager {
     /// **The size a NullPlayer-native window opens at in every mode**, where nothing is saved for
     /// it: `nativeWindowDefaultWidth` by the window's classic default height. The one table the
     /// classic `resetToDefaultFrame()`s and a hosted window's reseed on a skin switch both read.
-    /// Nil for a window that is not one of them.
-    func nativeWindowDefaultSize(for window: NSWindow) -> CGSize? {
+    /// Nil for a window that is not one of them. `addedHeight` is what a lent border adds to the window.
+    func nativeWindowDefaultSize(for window: NSWindow, addedHeight: CGFloat = 0) -> CGSize? {
         let scale = classicScaleMultiplier
         let width = nativeWindowDefaultWidth
         switch window {
@@ -1588,7 +1588,10 @@ class WindowManager {
         case projectMWindowController?.window:
             return SkinElements.ProjectM.defaultSize
         case plexBrowserWindowController?.window:
-            return ClassicLibraryBrowserWindowController.defaultSize
+            // The height it has at 100%, or more where the screen has the room.
+            let size = ClassicLibraryBrowserWindowController.defaultSize
+            let height = min(size.height * scale, libraryHeightLimit - addedHeight)
+            return CGSize(width: size.width * scale, height: max(size.height, height))
         case sonosWindowController?.window, lyricsWindowController?.window:
             return CGSize(width: width, height: 270 * scale)
         case ripWindowController?.window:
@@ -1596,6 +1599,13 @@ class WindowManager {
         default:
             return nil
         }
+    }
+
+    /// The least size, in its own chrome, of a NullPlayer window whose minimum follows UI Size wherever it
+    /// is hosted: the Library. Nil for the others.
+    func nativeWindowMinimumSize(for window: NSWindow) -> CGSize? {
+        guard let library = plexBrowserWindowController, library.window === window else { return nil }
+        return library.minimumSize
     }
 
     /// **An in-mode skin switch starts every window's placement afresh.** A `.wal` or `.wmz` skin
@@ -2608,10 +2618,14 @@ class WindowManager {
         // reported on 2026-09-20. None of it needs the window to be visible: the docked helpers
         // take the window as a parameter and exclude it from the cluster they measure.
         if let window = plexBrowserWindowController?.window {
+            MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: window) }
+            // In Classic and Original a library docked to a stack has its height, which can be below its minimum.
+            var takesStackHeight = !runningControllerFamily.hostsForeignSkin && centerStackHasMultipleWindows
             // Priority: explicit restored frame (launch / mode-rebuild) → remembered session
             // frame (reopen after hide/close) → default right-of-stack layout (first-ever open).
             if let frame = restoredFrame, frame != .zero {
                 window.setFrame(frame, display: true)
+                takesStackHeight = takesStackHeight && sideFrameIsRightDockedToCurrentStack(frame)
             } else if let frame = lastPlexBrowserFrame, frame != .zero {
                 if lastPlexBrowserFrameWasDocked,
                    let dockedFrame = rightDockedSideFrame(for: window, width: frame.width) {
@@ -2622,13 +2636,22 @@ class WindowManager {
                     ), display: true)
                 } else {
                     window.setFrame(frame, display: true)
+                    takesStackHeight = false
                 }
             } else {
-                // Scale width for double-size mode
-                let sideWidth = window.frame.width * (auxiliaryControllerStyle == .nullPlayerModern ? ModernSkinElements.sizeMultiplier : 1.0)
+                // A new window has its width at 100%; one that exists has followed UI Size while closed.
+                let sideWidth = window.frame.width * (isNewWindow ? classicScaleMultiplier : 1)
                 if let newFrame = rightDockedSideFrame(for: window, width: sideWidth) {
                     window.setFrame(newFrame, display: true)
                 }
+            }
+            // A frame saved at another UI Size, or the default one, can be too small for this one.
+            var frame = window.frame
+            frame.size.width = max(frame.width, window.minSize.width)
+            if !takesStackHeight { frame.size.height = max(frame.height, window.minSize.height) }
+            if frame.size != window.frame.size {
+                frame.origin.y = window.frame.maxY - frame.height
+                window.setFrame(frame, display: true)
             }
         }
         presizeHostedWindow(plexBrowserWindowController?.window)
@@ -2636,6 +2659,12 @@ class WindowManager {
         applyAlwaysOnTopToWindow(plexBrowserWindowController?.window)
         plexBrowserWindowController?.refreshLibraryBackdrop()
         postLayoutChangeNotification()
+    }
+
+    /// The tallest a UI Size change makes the Library: what the screen has room for beside the player.
+    var libraryHeightLimit: CGFloat {
+        guard let player = mainWindowController?.window else { return .greatestFiniteMagnitude }
+        return clampToScreen(sideWindowHeight: .greatestFiniteMagnitude, mainFrame: dockingFrame(of: player))
     }
 
     private func createPlexBrowserWindowController() {
@@ -5442,17 +5471,33 @@ class WindowManager {
         let onlyPlayerChanged = family.shrinksSkinOnly && ratio == 1
         func sideHeight(_ window: NSWindow) -> CGFloat { onlyPlayerChanged ? window.frame.height : stackHeight }
         
-        if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
-            let newWidth = scaledSize(of: plexWindow).width
-            let height = sideHeight(plexWindow)
-            let plexFrame = NSRect(
-                x: onlyPlayerChanged ? columnMaxX : mainDockingFrame.maxX,
-                y: stackTopY - height,
-                width: newWidth,
-                height: height
-            )
-            plexWindow.setFrame(plexFrame, display: true, animate: false)
-            if scalesFreely { unroundedWindowSizes.didResize(plexWindow) }
+        if let plexWindow = plexBrowserWindowController?.window {
+            MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: plexWindow) }
+            // In every family from the size before the run of changes, so that a step held at a limit
+            // (the minimum, the screen) does not lose the size the window came with.
+            var size = unroundedWindowSizes.size(of: plexWindow, from: previousNativeScale, to: scale)
+            size.width = max(plexWindow.minSize.width, size.width)
+            if onlyPlayerChanged {
+                size.height = plexWindow.frame.height
+            } else if plexWindow.isVisible, !family.hostsForeignSkin, nextY < mainDockingFrame.minY {
+                size.height = stackHeight
+            } else {
+                // The player alone, or a skin's: no stack for the Library to span (W237). A closed one
+                // that docks to a stack takes its height when it opens.
+                size.height = max(plexWindow.minSize.height, min(size.height, libraryHeightLimit))
+            }
+            // A closed one is resized where it is, for the next time it opens.
+            let topLeft = plexWindow.isVisible
+                ? NSPoint(x: onlyPlayerChanged ? columnMaxX : mainDockingFrame.maxX, y: stackTopY)
+                : NSPoint(x: plexWindow.frame.minX, y: plexWindow.frame.maxY)
+            plexWindow.setFrame(NSRect(x: topLeft.x, y: topLeft.y - size.height, width: size.width, height: size.height),
+                                display: true, animate: false)
+            unroundedWindowSizes.didResize(plexWindow)
+            if !plexWindow.isVisible, lastPlexBrowserFrame != nil { lastPlexBrowserFrame = plexWindow.frame }
+        } else if let frame = lastPlexBrowserFrame {
+            // Closed since the launch: no window yet, only the saved frame.
+            lastPlexBrowserFrame = NSRect(x: frame.minX, y: frame.maxY - frame.height * ratio,
+                                          width: frame.width * ratio, height: frame.height * ratio)
         }
 
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {

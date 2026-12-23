@@ -27,6 +27,9 @@ protocol LibraryBrowserWindowProviding: ModeDependentWindow, LibraryBackdropHost
     /// Window frame for position memory across restart. nil if there is no window.
     var frameForPositionMemory: NSRect? { get }
 
+    /// The least size of the regular (not Compact Mode) window at the current UI Size.
+    var minimumSize: NSSize { get }
+
     /// Show the window
     func showWindow(_ sender: Any?)
 

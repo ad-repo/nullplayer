@@ -120,6 +120,12 @@ class ModernLibraryBrowserWindowController: NSWindowController, LibraryBrowserWi
         return window?.frame
     }
 
+    var minimumSize: NSSize {
+        // As wide as UI Size makes it already. The height is the one at 100%, which Compact Mode keeps.
+        let size = ModernSkinElements.libraryMinSize
+        return NSSize(width: size.width, height: size.height * ModernSkinElements.sizeMultiplier)
+    }
+
     // MARK: - Compact Mode
 
     /// Whether the browser is showing the embedded compact player bar.
