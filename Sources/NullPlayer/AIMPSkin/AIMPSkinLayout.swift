@@ -196,24 +196,35 @@ final class AIMPSkinLayout {
         let visible: CGFloat
         let content: CGFloat
     }
-    /// What this frame measured, by item and what was asked: each subtree is measured once however
-    /// often docking asks (an item's slot, its `AutoHide` test and a pulled item's height all ask for
-    /// its size; a row's clients for what they hold and whether they are hollow). Frame sizes are
-    /// kept by depth too, as the measure stops at a depth (`size`).
-    var sizes: [Measured: CGSize] = [:]
-    var hollow: [Hollow: Bool] = [:]
-    struct Hollow: Hashable { let item: ObjectIdentifier, horizontal: Bool }
-    /// The items and controls being laid out now, from the form down: none is laid out again inside
-    /// itself. A skin can make one hold itself, by an item in a docked form named like the site that
-    /// holds that form, or by a script moving something (`Parent :=`) onto a same-named item inside
-    /// what it holds; either would lay the form out inside itself without end.
-    var laying: Set<ObjectIdentifier> = []
-    /// The controls `place` is placing now, as `laying` (a script can move one into a same-named
+    /// The frame's measure caches and the items laid out now (`measures`), changed only through `MeasureCache`.
+    var measures = MeasureCache()
+    /// The controls `place` is placing now, as `MeasureCache.laying` (a script can move one into a same-named
     /// control it holds).
     var layingControls: Set<AIMPSkinControl.ID> = []
     struct Measured: Hashable {
         let item: ObjectIdentifier
         let measure: Measure
+    }
+    struct Hollow: Hashable { let item: ObjectIdentifier, horizontal: Bool }
+
+    /// What this frame measured, by item and what was asked: each subtree is measured once however
+    /// often docking asks (an item's slot, its `AutoHide` test and a pulled item's height all ask for
+    /// its size; a row's clients for what they hold and whether they are hollow). Frame sizes are
+    /// kept by depth too, as the measure stops at a depth (`size`). The items laid out now, from the
+    /// form down, are kept too: none is laid out again inside itself. A skin can make one hold itself,
+    /// by an item in a docked form named like the site that holds that form, or by a script moving
+    /// something (`Parent :=`) onto a same-named item inside what it holds; either would lay the form
+    /// out inside itself without end.
+    struct MeasureCache {
+        private(set) var sizes: [Measured: CGSize] = [:]
+        private(set) var hollow: [Hollow: Bool] = [:]
+        private(set) var laying: Set<ObjectIdentifier> = []
+
+        /// Marks `item` as laid out now; false when it already was (nothing is entered twice).
+        mutating func enter(_ item: ObjectIdentifier) -> Bool { laying.insert(item).inserted }
+        mutating func leave(_ item: ObjectIdentifier) { laying.remove(item) }
+        mutating func store(_ size: CGSize, for key: Measured) { sizes[key] = size }
+        mutating func setHollow(_ value: Bool, for key: Hollow) { hollow[key] = value }
     }
 
     /// Which size of an item is asked for (`measured`): as this frame shows it, `depth` levels down
@@ -271,8 +282,8 @@ final class AIMPSkinLayout {
     /// `item` placed at `rect`, its controls, then the items it holds, placed in turn: the order the
     /// painter draws them in.
     func tree(_ item: AIMPSkinItem, in rect: CGRect) -> Item {
-        let entered = laying.insert(ObjectIdentifier(item)).inserted
-        defer { if entered { laying.remove(ObjectIdentifier(item)) } }
+        let entered = measures.enter(ObjectIdentifier(item))
+        defer { if entered { measures.leave(ObjectIdentifier(item)) } }
         if item.isScrollView, let name = item.name { return scrolledTree(item, named: name, in: rect) }
         let children = layout(item, in: rect)
         let controls = self.controls(of: item, in: rect)
@@ -332,7 +343,7 @@ final class AIMPSkinLayout {
            let holder = skin.index.holders[name] {
             held.append(holder)
         }
-        return laying.isEmpty ? held : held.filter { !laying.contains(ObjectIdentifier($0)) }
+        return measures.laying.isEmpty ? held : held.filter { !measures.laying.contains(ObjectIdentifier($0)) }
     }
 
     /// The controls an item or control holds now (`own`), as `heldItems`.
@@ -507,7 +518,7 @@ final class AIMPSkinLayout {
     /// An item's declared size; a side it leaves at 0 takes its texture's (AIMP sizes such an item to
     /// its picture: Technicss docks a 0×0 `Deck` whose texture is the whole player), else its shown
     /// children's docked (Nakamichi BX docks a pictureless `Deck` around its 306-px face). Measured
-    /// once a frame (`sizes`).
+    /// once a frame (`MeasureCache.sizes`).
     func size(_ item: AIMPSkinItem, depth: Int = 0) -> CGSize { measured(item, .frame(depth: depth)) }
 
     /// What `item`'s parts add up to as docked, the size AIMP 5.40 opens a main window at

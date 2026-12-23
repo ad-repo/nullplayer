@@ -6,8 +6,6 @@ extension AIMPSkinLayout {
     /// mask is in, and whether a pressed key's picture is blank (its disabled look is its action's).
     /// `key` adds the pointer's state to them.
     struct KeyFrames {
-        /// `FramesPerState` as declared, where it is one (`1...imageSide`), else nil.
-        let declaredPerState: Int?
         /// The frames each state takes, 0 where none.
         let perStateFrames: Int
         /// The first frame of the state it shows, 0 where it shows none.
@@ -90,7 +88,6 @@ extension AIMPSkinLayout {
         if mask == nil, isButton, image?.firstFrameBlank == true, count == 4, image?.lastFrameBlank == false, !disabledLook {
             mask = count - 1
         }
-        return KeyFrames(declaredPerState: declaredPerState, perStateFrames: perStateFrames, stateFrame: stateFrame, mask: mask,
-                         disabledLook: disabledLook)
+        return KeyFrames(perStateFrames: perStateFrames, stateFrame: stateFrame, mask: mask, disabledLook: disabledLook)
     }
 }

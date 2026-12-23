@@ -2,6 +2,12 @@ import CoreGraphics
 import Foundation
 
 extension AIMPSkinLayout {
+    /// The click target `control` offers under `name`: one of `kind` over `rect`, as the one-element array a
+    /// control's `targets` holds. The controls' own helpers all build theirs here.
+    static func offer(_ control: AIMPSkinControl, _ name: String, _ kind: AIMPSkinTarget.Kind, rect: CGRect) -> [AIMPSkinTarget] {
+        [AIMPSkinTarget(control: control.id, name: name, kind: kind, rect: rect)]
+    }
+
     /// A form (or one item of it) laid out at `bounds`: the tree, whether its root is an item drawn
     /// with its own picture rather than the form itself, and what `AutoHide` hid.
     struct Tree {

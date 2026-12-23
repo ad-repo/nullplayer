@@ -9,9 +9,8 @@ final class AIMPSkinDataflowTests: XCTestCase {
     /// A display's number reads by what its link reads, not by matching the names again: the
     /// volume's `Position` is a number, not a time.
     @MainActor func testDisplayNumbersFormatByWhatTheLinkReads() throws {
-        let plain = AIMPSkinDataflow(skin: try AIMPSkinScriptTests.skin(), host: .init(), state: .init())
         func text(_ value: Double, _ source: String, _ pin: String) -> String {
-            plain.hostText(of: value, read: AIMPSkinSource(source, pin, names: .init()))
+            AIMPSkinDataflow.text(of: value, read: AIMPSkinSource(source, pin, names: .init()))
         }
         XCTAssertEqual(text(1, "prvVolume", "Position"), "1")
         XCTAssertEqual(text(75, "prvPlayerState", "TrackPosition"), "1:15")
@@ -30,7 +29,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
                        "the EQ preset's name, not its number")
         var names = AIMPSkinIndex.Names()
         names.items.insert("Playlist")
-        XCTAssertEqual(plain.hostText(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "00:01:02:05",
+        XCTAssertEqual(AIMPSkinDataflow.text(of: 3_725, read: AIMPSkinSource("Playlist", "Duration", names: names)), "00:01:02:05",
                        "the list's total, though an item is named after it")
         XCTAssertEqual(AIMPSkinSource("Playlist", "count", names: names), .player(.playlistCount), "the pin in either case")
         XCTAssertEqual(AIMPSkinSource("MLTable", "count", names: names), .table(.count))
@@ -43,7 +42,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
     /// The sleep timer's read-outs are NullPlayer's sleep timer (A4's scheduler key and countdown,
     /// 4X's `SleepTime`), and `Source` tells a stream from a file (A4 Negative's rating and stream
     /// label).
-    @MainActor func testSleepTimerAndSourcePinsReadThePlayer() throws {
+    func testSleepTimerAndSourcePinsReadThePlayer() {
         var host = AIMPSkinHostState()
         func pin(_ source: String, _ pin: String) -> Double? { host.pin(source, pin) }
         for (source, name) in [("prvSleepTime", "Time"), ("prvScheduler", "Time"), ("prvScheduler", "DisplayValue"),
@@ -63,8 +62,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(pin("prvSleepTime", "Flashing"), 0, "set to the track's end: no seconds, steady colons")
         XCTAssertEqual(pin("acOptionShutdown", "Checked"), 1, "the scheduler key is lit")
         XCTAssertEqual(pin("prvPlayingFileInfo", "Source"), 1)
-        XCTAssertEqual(AIMPSkinDataflow(skin: try AIMPSkinScriptTests.skin(), host: host, state: .init()).hostText(
-            of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")
+        XCTAssertEqual(AIMPSkinDataflow.text(of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")
     }
 
     /// `prvPlayerState.Action` as a value is on while a track plays or is paused, as AIMP 5.40 shows

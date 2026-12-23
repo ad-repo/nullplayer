@@ -361,12 +361,6 @@ extension AIMPSkinLayout {
         }
     }
 
-    /// The click target `control` offers under `name`: one of `kind` over `rect`, as the one-element array a
-    /// control's `targets` holds. The controls' own helpers all build theirs here.
-    static func offer(_ control: AIMPSkinControl, _ name: String, _ kind: AIMPSkinTarget.Kind, rect: CGRect) -> [AIMPSkinTarget] {
-        [AIMPSkinTarget(control: control.id, name: name, kind: kind, rect: rect)]
-    }
-
     /// The playlist's scroll bar: the thumb as long as the share of the playlist's rows in view.
     /// Its range ends at the last row that can be at the top (`lastTop`); without a list laid out
     /// before it, where `playlistRows` rows leave it.

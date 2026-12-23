@@ -195,7 +195,7 @@ struct AIMPSkinDataflow {
     func value(of link: AIMPSkinLink, gating item: String?, depth: Int = 0) -> Double {
         guard let item, case .item(let other) = link.read, skin.index.loopReads[item]?.contains(other) == true,
               fileValue(link) == nil else { return value(of: link, depth: depth) }
-        let set = (skin.index.loopCuts[item] ?? [item]).filter { state.script[$0].visible != nil }
+        let set = (skin.index.loopPartners[item] ?? []).union([item]).filter { state.script[$0].visible != nil }
         if !set.isEmpty, !skin.index.loopReaches(other, item, avoiding: set) { return value(of: link, depth: depth) }
         return link.shaped(ownVisibility(other, depth: depth) ?? startValue(other, depth: depth))
     }

@@ -37,9 +37,6 @@ struct AIMPSkinIndex: Sendable {
     /// By loop item, the others in loops with it: showing or hiding one by a key or script pushes
     /// on through their bindings, as AIMP's does (`AIMPSkinState.Held.visible`).
     var loopPartners: [String: Set<String>] = [:]
-    /// By loop item, the item and its loop partners: the set a read round the loop is cut at, built once
-    /// here (`AIMPSkinDataflow.value(of:gating:)`).
-    var loopCuts: [String: Set<String>] = [:]
     /// The loops' items each one's `Visibility` bindings read directly.
     var loopGraph: [String: Set<String>] = [:]
     /// The companions' names.
@@ -395,7 +392,6 @@ struct AIMPSkinIndex: Sendable {
         // The rest of each one's loops: every other it reaches that reaches it back.
         for item in loopItems {
             loopPartners[item] = Set(loopItems.filter { $0 != item && reaches(item, $0) && reaches($0, item) })
-            loopCuts[item] = (loopPartners[item] ?? []).union([item])
         }
     }
 

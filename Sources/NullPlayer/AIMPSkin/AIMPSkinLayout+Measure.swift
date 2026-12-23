@@ -45,15 +45,15 @@ extension AIMPSkinLayout {
     /// `item`'s size as `measure` asks, measured once a frame.
     func measured(_ item: AIMPSkinItem, _ measure: Measure) -> CGSize {
         let key = Measured(item: ObjectIdentifier(item), measure: measure)
-        if let size = sizes[key] { return size }
-        let entered = laying.insert(ObjectIdentifier(item)).inserted
-        defer { if entered { laying.remove(ObjectIdentifier(item)) } }
+        if let size = measures.sizes[key] { return size }
+        let entered = measures.enter(ObjectIdentifier(item))
+        defer { if entered { measures.leave(ObjectIdentifier(item)) } }
         var size = self.measure(item, measure)
         // A scroll view asks for no height but its own `SizeMinimal`: it scrolls what it holds
         // (`scrolledHeight`). AIMP 5.40 opens a 45-px bar over one holding 400 px at 45, and at 105
         // with a 60-px minimum; M5's options, their pane's 394-px minimum around one, at 526.
         if item.isScrollView { size.height = layout(of: item).sizeMinimal?.height ?? 0 }
-        sizes[key] = size
+        measures.store(size, for: key)
         return size
     }
 
@@ -273,13 +273,13 @@ extension AIMPSkinLayout {
     /// title is not) takes no room beside the full title in AIMP 5.40.
     func isHollow(_ item: AIMPSkinItem, horizontal: Bool) -> Bool {
         let key = Hollow(item: ObjectIdentifier(item), horizontal: horizontal)
-        if let known = hollow[key] { return known }
-        // Taken as hollow while it is asked, so an item that holds itself (`laying`) is asked once.
-        hollow[key] = true
+        if let known = measures.hollow[key] { return known }
+        // Taken as hollow while it is asked, so an item that holds itself (`MeasureCache.laying`) is asked once.
+        measures.setHollow(true, for: key)
         let isHollow = !hasOwnSize(item, along: horizontal) && !item.declaresColor
             && !heldControls(item, own: item.controls).contains(where: flow.isShown)
             && heldItems(item).allSatisfy { self.isHollow($0, horizontal: horizontal) }
-        hollow[key] = isHollow
+        measures.setHollow(isHollow, for: key)
         return isHollow
     }
 
