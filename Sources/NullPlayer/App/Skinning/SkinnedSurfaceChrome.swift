@@ -156,9 +156,11 @@ struct SkinnedSurfaceChrome {
         context.setAllowsAntialiasing(true)
 
         if fillGround {
+            context.saveGState()
             context.addPath(holePath)
-            context.setFillColor(style.background.cgColor)
-            context.fillPath()
+            context.clip()
+            style.fillGround(hole, in: context)
+            context.restoreGState()
         }
 
         // The rim: outer rounded rect minus the hole, a vertical gradient from lit to shaded.
@@ -379,10 +381,7 @@ struct SkinnedSurfaceChrome {
         // Only the client hole is filled. The ring is authored against whatever is behind it — most
         // of these bitmaps are keyed-out shapes — so painting the whole window first would put a
         // flat slab inside every rounded corner the skin cut.
-        if fillBackground {
-            context.setFillColor(style.background.cgColor)
-            context.fill(content)
-        }
+        if fillBackground { style.fillGround(content, in: context) }
 
         // Top-left origin, like every other path here: the caller has already flipped the context,
         // so the image is drawn through a local flip rather than upside down.

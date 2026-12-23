@@ -318,6 +318,7 @@ final class VisClassicVisRenderer: NSObject, WasabiSpectrumAnalyzerRenderer {
     /// hosted surface style.
     private func applySkinDefaultProfileIfNeeded(style: WasabiVisStyle) {
         guard let identity = WindowManager.shared.hostedSkinIdentity, identity != matchedSkinIdentity,
+              WindowManager.shared.walEngineController?.skinView?.isCapturingMetalFinish != true,
               let target = Self.profileTarget(for: style) else { return }
         matchedSkinIdentity = identity
         VisClassicProfileMatcher.applySkinDefault(for: Self.scope, skinIdentity: identity,

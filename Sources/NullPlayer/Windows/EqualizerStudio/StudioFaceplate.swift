@@ -78,7 +78,9 @@ struct StudioFaceplate {
         // An Original skin's wells are its main-window display panels' surface fill.
         let well = metal?.eqPanelFill ?? originalSkin?.surfaceColor ?? blend(style.background, .black, 0.4)
         self.kind = kind
-        panel = originalSkin == nil ? style.background : .clear
+        // Clear where the chrome behind it paints the surface: an Original skin's, or a hosted skin's metal.
+        let showsChrome = originalSkin != nil || style.metalFinish != nil
+        panel = showsChrome ? .clear : style.background
         self.well = well
         edge = metal?.eqStroke ?? style.border
 
@@ -109,7 +111,7 @@ struct StudioFaceplate {
         } ?? blend(ground, text, 0.55)
         peak = metal?.spectrumHigh ?? WaveformView.playheadColor(for: style)
         // The bloom composites over an opaque ground, which a clear panel is not.
-        glows = kind == .boutique && style.prefersDarkAppearance && originalSkin == nil
+        glows = kind == .boutique && style.prefersDarkAppearance && !showsChrome
         switch kind {
         case .console:
             caps = [low, mid, high]

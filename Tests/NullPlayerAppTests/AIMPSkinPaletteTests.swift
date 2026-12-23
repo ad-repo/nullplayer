@@ -88,4 +88,76 @@ final class AIMPSkinPaletteTests: XCTestCase {
         XCTAssertGreaterThan(colour.blueComponent, colour.redComponent + 0.2, "blue, not grey: \(colour)")
         XCTAssertGreaterThan(colour.blueComponent, colour.greenComponent + 0.1, "blue, not grey: \(colour)")
     }
+
+    // MARK: - Metal decks
+
+    /// Stereo components' windows are the metal of their face; player skins that are grey and shaded
+    /// but hold their playlist, and flat ones, keep their list colours.
+    func testStereoComponentsWearTheirMetal() async throws {
+        let expected: [(String, Set<MetalFinish>)] = [
+            ("28_Kenwood_KX-800.acs3", [.brushedSteel, .aluminum]), ("Akai GX-77.acs3", [.brushedSteel, .aluminum]),
+            ("Pioneer_RT-707.acs5", [.brushedSteel, .aluminum]), ("Pioneer-CT-S620-4K.acs5", [.brass]),
+            ("Technics RS-B905.acs4", [.anodizedBlack, .gunmetal]), ("Nakamichi BX Black.acs4", [.anodizedBlack, .gunmetal]),
+            ("yacobymac_light.acs3", []), ("Metalik Glass (Light).acs3", []), ("Mei Music.acs4", []), ("Glass_AIMP.acs4", []),
+        ]
+        var checked = 0
+        for (name, finishes) in expected {
+            let finish: MetalFinish?
+            do {
+                finish = try await AIMPSkinWorker.runOnDeepStack {
+                    let skin = try AIMPCorpusSkin.load(name)
+                    return try AIMPSkinPalette.metalFinish(of: XCTUnwrap(AIMPSkinRenderer.frame(skin, size: XCTUnwrap(AIMPSkinRenderer.naturalSize(skin)))))
+                }
+            } catch is XCTSkip { continue }
+            XCTAssertTrue(finish.map(finishes.contains) ?? finishes.isEmpty, "\(name): \(String(describing: finish))")
+            checked += 1
+        }
+        if checked == 0 { throw XCTSkip("no corpus") }
+    }
+
+    /// Every finish keeps its text, playing and selected rows readable along its sheen, and apart.
+    func testTextReadsOnEveryFinish() {
+        for finish in MetalFinish.allCases {
+            let style = AIMPSkinPalette.neutral.wearing(finish)
+            for stop in finish.material.backgroundStops.dropFirst() {
+                for color in [style.text, style.playlistPlayingText, style.playlistSelectedText] {
+                    XCTAssertGreaterThanOrEqual(SkinnedSurfaceStyle.contrastRatio(color, stop.color), SkinnedSurfaceStyle.sheenContrast, "\(finish)")
+                }
+            }
+            for mark in [style.playlistPlayingText, style.playlistSelectedText] {
+                XCTAssertGreaterThanOrEqual(SkinnedSurfaceStyle.contrastRatio(mark, style.text), SkinnedSurfaceStyle.distinctFromRows, "\(finish)")
+            }
+        }
+    }
+
+    /// An unfocused window blends a mark toward the rows. A skin's own dark colour under white rows blended
+    /// into gunmetal's grey and vanished (Audion's Ecks 1.0).
+    func testMarksReadUnfocusedWhateverTheSkinsColours() {
+        for shade in [0.0, 0.1, 0.5, 1.0] {
+            let own = NSColor(deviceWhite: shade, alpha: 1)
+            let skin = SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
+                background: .gray, text: own, currentText: own, selectionBackground: own, selectionText: own,
+                treeText: own, treeSelection: own))
+            for finish in MetalFinish.allCases {
+                let style = skin.wearing(finish)
+                for mark in [style.playlistPlayingText, style.playlistSelectedText] {
+                    let unfocused = UnfocusedSelection.text(mark, toward: style.text)
+                    for color in [mark, unfocused] {
+                        XCTAssertGreaterThanOrEqual(SkinnedSurfaceStyle.contrastRatio(color, style.background),
+                                                    SkinnedSurfaceStyle.sheenContrast, "\(finish) \(shade)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testAFlatFaceIsNotMetal() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(gray: 0.7, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        XCTAssertNil(MetalFinish.match(face: try XCTUnwrap(context.makeImage()), evidence: .component))
+        MetalFinish.brushedSteel.fill(CGRect(x: 0, y: 0, width: 64, height: 64), in: context)
+        XCTAssertEqual(MetalFinish.match(face: try XCTUnwrap(context.makeImage())), .brushedSteel)
+    }
 }

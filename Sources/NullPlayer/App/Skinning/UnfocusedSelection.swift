@@ -33,10 +33,13 @@ enum UnfocusedSelection {
     /// `WindowManager.hostedSurfaceStyle` for a surface in `window`. An unfocused `.wal` fallback
     /// window takes the skin's own inactive selection pair (`WasabiPalette.unfocused()`), as the
     /// skin's embedded surfaces do through `rowPalette`; every other answer is unchanged.
-    static func hostedStyle(in window: NSWindow?) -> SkinnedSurfaceStyle? {
+    /// `mounted`: the surface sits in the skin's own frame (`WindowManager.mountedSurfaceStyle`).
+    static func hostedStyle(in window: NSWindow?, mounted: Bool = false) -> SkinnedSurfaceStyle? {
         let isKey = window?.isKeyWindow ?? true
         let manager = WindowManager.shared
-        guard !isKey, let palette = manager.winampModernPalette else { return manager.hostedSurfaceStyle }
-        return WinampModernSurfaceStyle(palette: palette.unfocused())
+        guard !isKey, let controller = manager.walEngineController, let palette = controller.currentPalette?.unfocused() else {
+            return mounted ? manager.mountedSurfaceStyle : manager.hostedSurfaceStyle
+        }
+        return mounted ? WinampModernSurfaceStyle(palette: palette) : controller.fallbackStyle(for: palette)
     }
 }

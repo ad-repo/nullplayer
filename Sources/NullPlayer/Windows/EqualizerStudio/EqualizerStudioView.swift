@@ -342,12 +342,17 @@ final class EqualizerStudioView: NSView {
         background: NSColor(white: 0.22, alpha: 1), text: .white, currentText: .white,
         selectionBackground: .gray, selectionText: .white, treeText: .white, treeSelection: .gray))
 
+    /// The hosting skin's style: flat where this view is mounted in the skin's own frame.
+    private var hostStyle: SkinnedSurfaceStyle? {
+        hostedContext == nil ? WindowManager.shared.hostedSurfaceStyle : WindowManager.shared.mountedSurfaceStyle
+    }
+
     /// The faceplate's colours: the hosting skin's own surface style where it lends one, else the
     /// Classic skin's or the Original skin's surface roles. Not a Classic case in
     /// `hostedSurfaceStyle`, which would put Classic's Playlist and EQ windows in the gloss frame too.
     private var surfaceStyle: SkinnedSurfaceStyle {
         let wm = WindowManager.shared
-        if let style = wm.hostedSurfaceStyle { return style }
+        if let style = hostStyle { return style }
         switch wm.uiMode.controllerFamily {
         case .classic:
             return SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(classic: wm.currentSkin?.playlistColors ?? .default))
@@ -396,7 +401,7 @@ final class EqualizerStudioView: NSView {
         let path = wm.currentSkinPath ?? "default"
         if tabRenderer?.path != path { tabRenderer = (path, SkinRenderer(skin: skin)) }
         tabRenderer!.renderer.smoothPixelArt = PixelArtSmoothing.isActive
-        let style = wm.hostedSurfaceStyle
+        let style = hostStyle
         return .classic(renderer: tabRenderer!.renderer, style: style, colors: style?.playlistColors ?? skin.playlistColors)
     }
 

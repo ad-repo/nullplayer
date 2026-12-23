@@ -12,6 +12,15 @@ import AppKit
 /// guard that keeps a row readable otherwise walks straight back to the row colour: on sonique,
 /// BlueEyes, k2 and Pokemon the playing row was drawn in the row colour itself.
 enum SoniqueSkinPalette {
+    /// The style NullPlayer's windows wear: the skin's colours, on its metal where its navigator (the
+    /// mode the colours are read from) is metal.
+    static func windowStyle(for skin: SoniqueSkin) -> SkinnedSurfaceStyle {
+        let style = surfaceStyle(for: skin)
+        let scene = SoniqueSkinScene(skin: skin, state: .init())
+        guard MetalFinish.fitsSample(CGSize(width: scene.width, height: scene.height)) else { return style }
+        return style.wearing(face: SoniqueSkinRenderer.render(scene))
+    }
+
     static func surfaceStyle(for skin: SoniqueSkin) -> SkinnedSurfaceStyle {
         let source = skin.source(for: .navigator)
         func colour(_ key: SoniqueColour) -> NSColor { NSColor(cgColor: SoniqueSkinRenderer.cgColor(source.settings.colour(key)))! }

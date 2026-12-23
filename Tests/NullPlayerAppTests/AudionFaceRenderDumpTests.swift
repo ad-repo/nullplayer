@@ -165,7 +165,7 @@ enum AudionFaceHarness {
     /// `AudionFacePalette.surfaceStyle(for:)` as hex roles, the contrasts the windows depend on, and
     /// which of the face's own text colours (`roles(for:)`) the style's `legible` guard overruled.
     static func paletteLine(_ face: AudionFace) -> String {
-        let roles = AudionFacePalette.roles(for: face)
+        let roles = AudionFacePalette.roles(for: face, drawn: AudionFacePalette.drawn(face))
         let style = SkinnedSurfaceStyle(roles: roles)
         func hex(_ color: NSColor) -> String {
             let c = color.usingColorSpace(.deviceRGB) ?? .black

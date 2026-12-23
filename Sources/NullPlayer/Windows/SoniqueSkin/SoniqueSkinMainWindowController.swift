@@ -20,7 +20,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
     private(set) var loadedSkinURL: URL?
     /// NullPlayer's own windows, coloured from the skin on screen (`SoniqueSkinPalette`).
     private(set) var surfaceStyle = unskinnedSurfaceStyle
-    static let unskinnedSurfaceStyle = SoniqueSkinPalette.surfaceStyle(for: .defaultSkin)
+    static let unskinnedSurfaceStyle = SoniqueSkinPalette.windowStyle(for: .defaultSkin)
     /// Small mode's blinkers, so a spectrum frame redraws only when they change.
     private var blinkersLit = false
 
@@ -97,7 +97,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         if let error { NSLog("SoniqueSkin: %@", "\(error)") }
         let skin = shown?.skin ?? .defaultSkin
         loadedSkinURL = shown?.url
-        let style = SoniqueSkinPalette.surfaceStyle(for: skin)
+        let style = SoniqueSkinPalette.windowStyle(for: skin)
         if style != surfaceStyle {
             surfaceStyle = style
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)

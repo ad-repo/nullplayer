@@ -113,7 +113,7 @@ struct AuxiliaryWindowChrome {
             .drawSpectrumFamilyWindow(
                 in: context, bounds: bounds, metrics: .spectrumFamily,
                 isActive: window?.isKeyWindow ?? true, isClosePressed: closePressed,
-                controlScale: classicScale, title: title, fillBackground: false)
+                controlScale: classicScale, title: title, fillBackground: style.metalFinish != nil)
         context.restoreGState()
     }
 }

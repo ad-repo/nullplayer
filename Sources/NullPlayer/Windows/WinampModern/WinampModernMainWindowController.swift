@@ -329,6 +329,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             }
             self.componentBridge = componentBridge
             skinView = view
+            view.isPlayerView = true
             view.willReconcileSurfaces = { [weak self] in self?.enforceEmbeddedPageExclusivity() }
             view.didClickInWindow = { [weak self] id in self?.dismissTransientContainers(except: id) }
             view.canvasSizeDidChange = { [weak self] size in
@@ -561,7 +562,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         // palette change exactly the way a colour-theme switch tells them (`themeDidChange`): the
         // style is re-derived on the next draw, so a repaint is the whole job. Without this the only
         // thing that reskinned them was closing and reopening, which rebuilt the view.
-        //
+        // Its metal is read first, so the windows the post repaints find it.
+        skinView?.readMetalFinish()
         // Posted on the failure path too: the placeholder has no palette, so those windows must fall
         // back to their classic drawing rather than keep painting a skin that is gone.
         NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
@@ -734,6 +736,11 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// (Phase 16). Nil before a skin loads and while the placeholder is showing, which is exactly
     /// when a fallback window should keep its own defaults rather than guess at a theme.
     var currentPalette: WasabiPalette? { skinView?.renderer.palette }
+
+    /// How a NullPlayer window of its own wears `palette`: on the skin's metal where its player is metal.
+    func fallbackStyle(for palette: WasabiPalette) -> WinampModernSurfaceStyle {
+        WinampModernSurfaceStyle(palette: palette, on: skinView?.metalFinish)
+    }
     /// The loaded `.wal` archive — the skin's identity for once-per-skin defaults.
     var loadedSkinURL: URL? { loadedSkin?.archive.sourceURL }
     /// The loaded skin's filename stem — the name the importer selects by and the skin scopes its own

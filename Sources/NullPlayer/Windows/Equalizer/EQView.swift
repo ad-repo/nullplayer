@@ -448,7 +448,7 @@ class EQView: NSView {
         // Mounted in a `.wal` skin's own frame (B55): the frame draws the chrome, so this view draws
         // the controls only, scaled into the client area the holder gave it.
         if hostedContext != nil {
-            let style = WindowManager.shared.hostedSurfaceStyle ?? .fallback
+            let style = WindowManager.shared.mountedSurfaceStyle ?? .fallback
             context.scaleBy(x: scale, y: scale)
             context.translateBy(x: 0, y: -Layout.titleBarHeight)
             let layoutWidth = scale > 0 ? bounds.width / scale : Skin.baseEQSize.width
@@ -466,8 +466,7 @@ class EQView: NSView {
         if let artwork = borrowedFrame, let placement = borrowedBody,
            let style = WindowManager.shared.hostedSurfaceStyle {
             let content = artwork.scaled(to: bounds.size).contentRect
-            context.setFillColor(style.background.cgColor)
-            context.fill(content)
+            style.fillGround(content, in: context)
             context.saveGState()
             context.interpolationQuality = artwork.wasScaledToFit ? .high : .none
             context.draw(artwork.image, in: CGRect(origin: .zero, size: bounds.size))
@@ -586,8 +585,11 @@ class EQView: NSView {
             context.addPath(SkinnedSurfaceChrome.glossOutline(in: drawBounds))
             context.clip()
         }
-        context.setFillColor(style.background.cgColor)
-        context.fill(body)
+        // A metal ground is the rim's to paint below, or already in a borrowed frame's hole.
+        if style.metalFinish == nil {
+            context.setFillColor(style.background.cgColor)
+            context.fill(body)
+        }
         context.restoreGState()
 
         // A `.wmz` or `.wal` session draws the unskinned equalizer without a title bar
@@ -595,7 +597,7 @@ class EQView: NSView {
         // band stays as ground inside a thin gloss rim, with the close target in its top-right corner.
         if glossy {
             SkinnedSurfaceChrome.drawGlossFrame(in: context, bounds: drawBounds, border: 3, style: style,
-                                                isActive: isActive, fillGround: false)
+                                                isActive: isActive, fillGround: style.metalFinish != nil)
         } else if drawsChrome {
             context.setFillColor(style.barBackground.cgColor)
             context.fill(NSRect(x: 0, y: 0, width: drawBounds.width, height: Layout.titleBarHeight))

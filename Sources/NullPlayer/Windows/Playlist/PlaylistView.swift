@@ -145,7 +145,7 @@ class PlaylistView: NSView {
 
     /// Read once per draw or measure.
     private var rowStyle: RowStyle {
-        let host = UnfocusedSelection.hostedStyle(in: window)
+        let host = UnfocusedSelection.hostedStyle(in: window, mounted: isEmbedded)
         let colors = host?.playlistColors ?? WindowManager.shared.currentSkin?.playlistColors ?? .default
         // Selected rows are white, the classic idiom, with no selection fill under them; beside a
         // hosted skin or face whose ground is light, white is corrected against that ground, and a
@@ -609,7 +609,7 @@ class PlaylistView: NSView {
 
         // Draw window frame using skin sprites (SkinRenderer tiles to fill the space) — or, for a
         // `.wal` skin's fallback playlist, the flat palette chrome (Phase 16).
-        let style = WindowManager.shared.hostedSurfaceStyle
+        let style = isEmbedded ? WindowManager.shared.mountedSurfaceStyle : WindowManager.shared.hostedSurfaceStyle
         if let style, let artwork = hostedFrame {
             drawSkinLentChrome(style: style, artwork: artwork, context: context,
                                bounds: drawBounds, isActive: isActive)
@@ -721,8 +721,7 @@ class PlaylistView: NSView {
                                     artwork: SkinnedSurfaceFrameArtwork,
                                     context: CGContext, bounds: NSRect, isActive: Bool) {
         let content = artwork.scaled(to: bounds.size).contentRect
-        context.setFillColor(style.background.cgColor)
-        context.fill(content)
+        style.fillGround(content, in: context)
 
         context.saveGState()
         context.translateBy(x: 0, y: bounds.height)

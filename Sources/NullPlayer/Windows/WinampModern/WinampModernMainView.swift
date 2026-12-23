@@ -659,8 +659,35 @@ final class WinampModernMainView: NSView {
     /// when the palette they draw with actually changed.
     func paletteDidChange() {
         applySurfacePalette()
+        if isPlayerView { readMetalFinish() }
         NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         needsDisplay = true
+    }
+
+    /// The controller's `skinView`: the one view whose face NullPlayer's own windows take their metal from.
+    var isPlayerView = false
+
+    /// The metal this window's face is drawn in, for NullPlayer's own windows. Read when the skin loads and
+    /// when its palette moves, never on access: the style is asked for inside this renderer's own walk (its
+    /// `<vis>` box), where drawing the scene again would re-enter it.
+    private(set) var metalFinish: MetalFinish?
+
+    func readMetalFinish() { metalFinish = drawnMetalFinish() }
+
+    /// True while `drawnMetalFinish` draws: a `vis_classic` box's once-per-skin profile match reads the finish,
+    /// which is not assigned yet, so it waits for the next frame (`WinampModernSpectrumAnalyzerRenderers`).
+    private(set) var isCapturingMetalFinish = false
+
+    private func drawnMetalFinish() -> MetalFinish? {
+        let size = renderer.canvasSize
+        guard MetalFinish.fitsSample(size),
+              let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        isCapturingMetalFinish = true
+        renderer.draw(in: context)
+        isCapturingMetalFinish = false
+        return context.makeImage().flatMap { MetalFinish.match(face: $0) }
     }
 
     private var appliedSurfacePalette: WasabiPalette?
