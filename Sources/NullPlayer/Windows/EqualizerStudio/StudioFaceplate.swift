@@ -165,7 +165,7 @@ extension StudioFaceplate {
 
     /// The profile name as the main window's display draws its title: an Original skin's marquee —
     /// its font, capitals and colour (where legible in the well) — or the classic text sheet at twice
-    /// its size, in its own colour; in a `.wal` or `.wmz` session, that style's matched face.
+    /// its size, in its own colour where that is legible in the well; in a `.wal` or `.wmz` session, that style's matched face.
     func drawDisplayText(_ text: String, in rect: CGRect) {
         switch tab {
         case .original(let skin):
@@ -177,7 +177,7 @@ extension StudioFaceplate {
             context.saveGState()
             context.clip(to: rect)
             ClassicLibraryTab.drawSkinText(text, at: CGPoint(x: rect.minX, y: rect.midY - SkinElements.TextFont.charHeight * scale / 2),
-                                           scale: scale, on: .marquee, color: wellText, renderer: renderer, style: style, context: context)
+                                           scale: scale, on: .display(well), color: wellText, renderer: renderer, style: style, context: context)
             context.restoreGState()
         }
     }
@@ -334,7 +334,7 @@ enum StudioTab {
             ModernLibraryTab.draw(label, isActive: isSelected, rect: box,
                                   font: ModernLibraryTab.font(skin: skin, scale: scale), skin: skin, context: context)
         case .classic(let renderer, let style, let colors):
-            ClassicLibraryTab.draw(label, isSelected: isSelected, on: .marquee, in: box.insetBy(dx: -3 * scale, dy: -3),
+            ClassicLibraryTab.draw(label, isSelected: isSelected, in: box.insetBy(dx: -3 * scale, dy: -3),
                                    boxInsetX: 3 * scale, textScale: Self.classicTextScale * scale,
                                    colors: colors, renderer: renderer, style: style, context: context)
         }

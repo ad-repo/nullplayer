@@ -574,15 +574,20 @@ The offscreen buffer approach processes pixels at native resolution before scali
 ## TEXT.BMP Off the Marquee
 
 TEXT.BMP is authored for the marquee's display, so its cells carry their own background. On a ground of
-another colour that shows as a box behind the text. Text drawn there passes the ground
-(`SkinRenderer.drawSkinText`, `ClassicLibraryTab`): `.list`, the playlist's `normalBackground`, or
-`.titlePlate`, the dark plate behind the title of the windows a skin has no artwork for. It is then drawn from
-`UnboxedTextSheets`: the same sheet with its background transparent, in the skin's playlist colours if the
-font's own can't be read without the box. A second colour that makes up most of some letter (Santamp) stays solid; soft edges,
-darker shades and glows stay soft. A sheet whose background already matches, is transparent or is visibly patterned
-(judged by the space cell) is used as authored, so Refurbished Hitachi Stereo's title keeps its box. The classic
-library, Compact Mode's footer and those titles pass a ground; the marquee, the playlist's counters, the mini
-player and the Equalizer Studio don't. A title drawn from GEN.BMP's font isn't touched either.
+another colour that shows as a box behind the text. Text drawn there passes the ground to
+`SkinRenderer.drawSkinText` or `ClassicLibraryTab.drawSkinText`:
+
+- `.list`, the playlist's `normalBackground`: the classic library, its tabs (the Equalizer Studio's buttons too)
+  and Compact Mode's footer.
+- `.titlePlate`: the dark plate behind the title of the windows a skin has no artwork for.
+- `.display(color)`: a display of our own, such as the Studio's profile name or Compact Mode's player bar.
+
+It is then drawn from `UnboxedTextSheets`: the same sheet with its background transparent, in a playlist colour,
+black or white if any of the font's own can't be read without the box. `white: true` draws it in white by the
+same rule, whether or not there is a box. A second colour that makes up most of some letter (Santamp) stays
+solid; soft edges, darker shades and glows stay soft. A sheet whose background is transparent or visibly
+patterned (judged by the space cell) is used as authored, so Refurbished Hitachi Stereo's title keeps its box.
+The main window, the playlist's counters and a title in GEN.BMP's font don't use it.
 
 ## Common Pitfalls
 

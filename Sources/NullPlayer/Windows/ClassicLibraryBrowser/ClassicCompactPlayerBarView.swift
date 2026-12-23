@@ -23,6 +23,7 @@ final class ClassicCompactPlayerBarView: NSView {
     /// separate vertical regions prevents the titlebar from covering transport controls.
     private let titleBarHeight: CGFloat = SkinElements.titleBarHeight
     private let controlRowHeight: CGFloat = 24
+    private static let rowColor = NSColor(calibratedWhite: 0.07, alpha: 1.0)
     private var designHeight: CGFloat { titleBarHeight + controlRowHeight }
     private let controlRowTopPad: CGFloat = 3
     private var rowHeight: CGFloat { controlRowHeight - controlRowTopPad }
@@ -178,7 +179,7 @@ final class ClassicCompactPlayerBarView: NSView {
         context.scaleBy(x: scale, y: scale)
 
         // Player surface below the titlebar.
-        context.setFillColor(NSColor(calibratedWhite: 0.07, alpha: 1.0).cgColor)
+        context.setFillColor(Self.rowColor.cgColor)
         context.fill(NSRect(x: 0, y: titleBarHeight,
                             width: designWidth, height: controlRowHeight))
         context.setStrokeColor(NSColor(calibratedWhite: 0.0, alpha: 0.6).cgColor)
@@ -216,7 +217,7 @@ final class ClassicCompactPlayerBarView: NSView {
 
         // Time readout in the classic bitmap font.
         let timeText = "\(format(currentTime)) / \(format(duration))"
-        renderer.drawSkinText(timeText, at: NSPoint(x: timeRect.minX, y: timeRect.minY), in: context)
+        renderer.drawSkinText(timeText, at: NSPoint(x: timeRect.minX, y: timeRect.minY), on: .display(Self.rowColor), in: context)
 
         // Scrolling title marquee, clipped to its region.
         drawTitle(renderer: renderer, context: context)
@@ -241,7 +242,7 @@ final class ClassicCompactPlayerBarView: NSView {
         guard let image = skin.titlebar else {
             // Skins missing TITLEBAR.BMP (or the empty fallback skin) would otherwise leave the
             // top strip transparent. Fill it with the same surface color as the control row.
-            context.setFillColor(NSColor(calibratedWhite: 0.07, alpha: 1.0).cgColor)
+            context.setFillColor(Self.rowColor.cgColor)
             context.fill(NSRect(x: 0, y: 0, width: designWidth, height: titleBarHeight))
             return
         }
@@ -307,14 +308,14 @@ final class ClassicCompactPlayerBarView: NSView {
         context.clip(to: region)
         let textWidth = CGFloat(title.count) * SkinElements.TextFont.charWidth
         if textWidth <= region.width {
-            renderer.drawSkinText(title, at: NSPoint(x: region.minX, y: region.minY), in: context)
+            renderer.drawSkinText(title, at: NSPoint(x: region.minX, y: region.minY), on: .display(Self.rowColor), in: context)
         } else {
             // Scroll: draw the title twice with a gap so it wraps continuously.
             let gap: CGFloat = 6 * SkinElements.TextFont.charWidth
             let cycle = textWidth + gap
             var x = region.minX - marqueeOffset.truncatingRemainder(dividingBy: cycle)
             while x < region.maxX {
-                renderer.drawSkinText(title, at: NSPoint(x: x, y: region.minY), in: context)
+                renderer.drawSkinText(title, at: NSPoint(x: x, y: region.minY), on: .display(Self.rowColor), in: context)
                 x += cycle
             }
         }

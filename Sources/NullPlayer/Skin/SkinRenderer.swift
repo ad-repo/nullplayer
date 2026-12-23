@@ -475,10 +475,8 @@ class SkinRenderer {
     /// The sheet text is cut from: the skin's own or its white one, or on a ground of another colour
     /// the same without the font's own background, where that would show as a box.
     private func textSheet(white: Bool, on ground: SkinElements.TextFont.Ground) -> NSImage? {
-        guard let sheets = UnboxedTextSheets.sheets(for: skin, on: ground) else {
-            return white ? whiteTextImage : skin.text
-        }
-        let sheet = white ? sheets.white : sheets.plain
+        let sheets = UnboxedTextSheets.sheets(for: skin, on: ground)
+        guard let sheet = white ? sheets?.white : sheets?.plain else { return white ? whiteTextImage : skin.text }
         spriteSheets.insert(ObjectIdentifier(sheet))
         return sheet
     }

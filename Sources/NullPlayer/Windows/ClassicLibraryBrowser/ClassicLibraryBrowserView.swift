@@ -1151,7 +1151,7 @@ class ClassicLibraryBrowserView: NSView {
             tabX += tabWidth
 
             // Boxed toggle outline around each tab, mirroring the modern library tabs.
-            ClassicLibraryTab.draw(labels[index], isSelected: mode == model.browseMode, on: .list, in: tabRect,
+            ClassicLibraryTab.draw(labels[index], isSelected: mode == model.browseMode, in: tabRect,
                                    boxInsetX: 3 * chromeScale, textScale: textScale, colors: colors, renderer: renderer,
                                    style: winampModernStyle, context: context)
             coordinator.rects.tabs.append(tabRect)

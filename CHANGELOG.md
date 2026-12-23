@@ -25,12 +25,15 @@
   or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
   and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
   text labels are unchanged (#1141).
-- **Fixed: no more boxes behind the classic library's text and window titles.** In skins whose title font has
-  a background unlike the playlist's, such as Militarized, every label in the library and Compact Mode's
-  footer sat in a box of the font's colour. So did the title of the library, the visualizers and other windows
-  a skin has no artwork for, in most skins. Only the letters are drawn now, in the skin's playlist colour where
-  the font's own would be hard to read. A visibly patterned font background, as in Refurbished Hitachi Stereo,
-  stays (#1199).
+- **Fixed: no more boxes behind text in classic skins.** A skin's title font carries the background of the
+  main window's display. Where NullPlayer draws its text on another colour, that showed as a box: behind the
+  library's labels, Compact Mode's bars, the Equalizer Studio's profile name and buttons, and the titles of the
+  library, visualizers and other windows a skin has no artwork for. Only the letters are drawn now, in one of
+  the skin's playlist colours where the font's own would be hard to read. A visibly patterned font background,
+  as in Refurbished Hitachi Stereo, stays (#1199).
+- **Fixed: the library's selected tab and source name can be read in every classic skin.** They are white, or a
+  playlist colour where white can't be read. In skins with a red font, such as B&O Beocenter, they were black on
+  black, and in others gray (#1199).
 
 ### AIMP skins
 

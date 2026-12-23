@@ -74,6 +74,30 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertEqual(try pixel(image, 1, 1), light + [255])
     }
 
+    /// B&O Beocenter's red lettering on black, over a black list: no box to remove, but the authored sheet's green
+    /// channel, which used to stand for its white, is black, so a selected label could not be seen.
+    func testAFontWithNoBoxStillHasReadableWhite() throws {
+        let red = sheet(background: [0, 0, 0], letter: [255, 0, 0]), skin = skin(red, colors(on: [0, 0, 0]))
+        let sheets = try XCTUnwrap(UnboxedTextSheets.sheets(for: skin, on: .list))
+        XCTAssertNil(sheets.plain)
+        XCTAssertNil(sheets.color)
+        XCTAssertEqual(try pixel(try drawnA(skin, white: false, on: .list), 1, 1), [255, 0, 0, 255], "as authored")
+        let white = try drawnA(skin, white: true, on: .list)
+        XCTAssertEqual(try pixel(white, 1, 1), [255, 255, 255, 255])
+        XCTAssertEqual(try pixel(white, 0, 0), [0, 0, 0, 0])
+    }
+
+    /// A display of the app's own: the letters are checked against its colour, not the list's.
+    func testADisplayIsItsOwnGround() throws {
+        let skin = skin(sheet(background: gray, letter: light), colors(on: gray, text: [20, 60, 20]))
+        XCTAssertNil(UnboxedTextSheets.sheets(for: skin, on: .list)?.plain, "the list has the font's background")
+        let onPale = try drawnA(skin, white: false, on: .display(color([200, 200, 200])))
+        XCTAssertEqual(try pixel(onPale, 0, 0), [0, 0, 0, 0])
+        XCTAssertEqual(try pixel(onPale, 1, 1), [20, 60, 20, 255])
+        let onDark = try drawnA(skin, white: false, on: .display(color([0, 0, 0])))
+        XCTAssertEqual(try pixel(onDark, 1, 1), light + [255])
+    }
+
     func testAFontWithNoVisibleBoxIsLeftAsAuthored() {
         XCTAssertNil(lettering(sheet(background: olive, letter: light), on: olive))
         XCTAssertNil(lettering(sheet(background: [100, 100, 80], letter: light), on: olive), "too close to see")
@@ -139,9 +163,9 @@ final class SkinTextLetteringTests: XCTestCase {
         let sheets = try XCTUnwrap(UnboxedTextSheets.sheets(for: boxed, on: .list))
         XCTAssertTrue(UnboxedTextSheets.sheets(for: boxed, on: .list) === sheets)
         XCTAssertEqual(sheets.color, color([200, 180, 0]))
-        let plain = skin(sheet(background: olive, letter: light), colors(on: olive))
-        XCTAssertNil(UnboxedTextSheets.sheets(for: plain, on: .list))
-        XCTAssertNil(UnboxedTextSheets.sheets(for: plain, on: .list), "and not made again")
+        let patterned = skin(sheet(background: gray, letter: light, extra: [(147, 3, [60, 60, 60])]), colors(on: olive))
+        XCTAssertNil(UnboxedTextSheets.sheets(for: patterned, on: .list))
+        XCTAssertNil(UnboxedTextSheets.sheets(for: patterned, on: .list), "and not made again")
     }
 
     /// Santamp's font: white letters, salmon ones, and green ones with white on top, on red.
@@ -170,6 +194,21 @@ final class SkinTextLetteringTests: XCTestCase {
         XCTAssertEqual(try pixel(image, 1, 1), [255, 255, 255, 255])
         XCTAssertEqual(try pixel(image, 6, 1), [249, 110, 91, 255])
         XCTAssertEqual(try pixel(image, 11, 1), [51, 215, 1, 255])
+    }
+
+    /// In the Equalizer Studio's gray display white can be read, salmon can't: all take one colour that can.
+    func testOneUnreadableLetterColourRecoloursThemAll() throws {
+        let gray: RGB = [133, 133, 133]
+        let made = SkinElements.TextFont.lettering(of: santamp, on: color(gray), colors: colors(on: gray))
+        for x in [1, 6, 11] { XCTAssertEqual(try pixel(made?.plain, x, 1), [0, 0, 0, 255], "x \(x)") }
+    }
+
+    /// Zelda Amp 3: a symbol in a colour of its own says nothing about the letters.
+    func testASymbolsColourDoesNotRecolourTheLetters() throws {
+        let cell = SkinElements.TextFont.character("@"), grass: RGB = [120, 176, 80]
+        let symbol = (0..<4).map { (x: Int(cell.minX) + $0, y: Int(cell.minY), rgb: grass) }
+        let image = lettering(sheet(background: [0, 24, 40], letter: [255, 255, 255], extra: symbol), on: [64, 100, 176])
+        XCTAssertEqual(try pixel(image, 1, 1), [255, 255, 255, 255])
     }
 
     /// Modern Stereo Amplifier: the soft corners of navy letters are a blue no mix gives, but never a letter's main
@@ -215,7 +254,7 @@ final class SkinTextLetteringTests: XCTestCase {
     /// The title's plate and the list each have their own sheets; the marquee has none.
     func testTheTitlePlateHasItsOwnSheets() throws {
         let boxed = skin(sheet(background: olive, letter: light), colors(on: olive))
-        XCTAssertNil(UnboxedTextSheets.sheets(for: boxed, on: .list), "the font's background is the list's")
+        XCTAssertNil(UnboxedTextSheets.sheets(for: boxed, on: .list)?.plain, "the font's background is the list's")
         let plate = try XCTUnwrap(UnboxedTextSheets.sheets(for: boxed, on: .titlePlate))
         XCTAssertTrue(UnboxedTextSheets.sheets(for: boxed, on: .titlePlate) === plate)
         XCTAssertNil(UnboxedTextSheets.sheets(for: boxed, on: .marquee))

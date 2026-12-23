@@ -3,12 +3,15 @@ import AppKit
 extension SkinElements.TextFont {
     /// What text in this font is drawn on: the marquee's display it is authored for, or a ground of another
     /// colour, where the font's own background may show as a box.
-    enum Ground {
+    enum Ground: Hashable {
         case marquee
         /// The skin's list background, `PlaylistColors.normalBackground`.
         case list
         /// The dark plate `SkinRenderer` draws behind the title of the windows a skin has no artwork for.
         case titlePlate
+        /// A display of the app's own, filled with this colour: the Equalizer Studio's profile name, the compact
+        /// player bar.
+        case display(NSColor)
 
         static let titlePlateColor = NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.18, alpha: 1.0)
 
@@ -17,6 +20,7 @@ extension SkinElements.TextFont {
             case .marquee: return nil
             case .list: return colors.normalBackground
             case .titlePlate: return Self.titlePlateColor
+            case .display(let color): return color
             }
         }
     }
@@ -25,12 +29,13 @@ extension SkinElements.TextFont {
 /// TEXT.BMP for a ground other than its marquee display: the sheet with the font's own background made
 /// transparent, where that background would show as a box behind the text.
 final class UnboxedTextSheets {
-    /// The lettering in the font's own colours, or `color` where those can't be read without the box.
-    let plain: NSImage
+    /// The lettering in the font's own colours, or `color` where those can't be read without the box. Nil
+    /// where the font's background can't be told from the ground: the skin's own sheet shows no box there.
+    let plain: NSImage?
     /// The lettering in white, or in a playlist colour where white can't be read.
     let white: NSImage
-    /// The colour of `plain`'s lettering.
-    let color: NSColor
+    /// The colour of `plain`'s lettering, nil with it.
+    let color: NSColor?
 
     /// What was made of one text image; nil for a ground looked at with nothing to remove.
     private final class Made { var sheets: [SkinElements.TextFont.Ground: UnboxedTextSheets?] = [:] }
@@ -51,7 +56,7 @@ final class UnboxedTextSheets {
     private init?(text: NSImage, ground: NSColor, colors: PlaylistColors) {
         guard let sheet = text.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let lettering = SkinElements.TextFont.lettering(of: sheet, on: ground, colors: colors) else { return nil }
-        plain = NSImage(cgImage: lettering.plain, size: .zero)
+        plain = lettering.plain.map { NSImage(cgImage: $0, size: .zero) }
         white = NSImage(cgImage: lettering.white, size: .zero)
         color = lettering.color
     }
@@ -60,13 +65,13 @@ final class UnboxedTextSheets {
 extension SkinElements.TextFont {
     /// The cells of `sheet` with the font's own background made transparent, for text on `ground`:
     /// in the font's own colours (`color` is their main one) and in white, each replaced by a playlist
-    /// text colour if it can't be read there without the box. Nil when there is nothing to remove: the
-    /// font's background looks like `ground`, is already transparent, or is visibly patterned, and so
-    /// can't be told from the lettering. The space cell decides for the whole sheet: in a letter's cell a
+    /// text colour, or black or white, if any of it can't be read there without the box. `plain` is nil when the
+    /// font's background looks like `ground`: there is no box. All of it is nil when the background is already
+    /// transparent, or visibly patterned, and so can't be told from the lettering. The space cell decides for the whole sheet: in a letter's cell a
     /// pattern can't be told from shading or a halo, and what is left of them in Sony Esprit and Zelda
     /// Amp 3 is, on average, fainter than the box.
     static func lettering(of sheet: CGImage, on ground: NSColor,
-                          colors: PlaylistColors) -> (plain: CGImage, white: CGImage, color: NSColor)? {
+                          colors: PlaylistColors) -> (plain: CGImage?, white: CGImage, color: NSColor?)? {
         // Only the cells: a skin's sheet can be any size, and this runs during a draw.
         guard let sheet = sheet.cropping(to: cellBounds) else { return nil }
         let width = sheet.width, height = sheet.height
@@ -88,7 +93,8 @@ extension SkinElements.TextFont {
             (Int(blank.minX)..<Int(blank.maxX)).allSatisfy { !differs(rgba(y * width + $0), own) }
         }
         let target = [seen.redComponent, seen.greenComponent, seen.blueComponent].map { Int(($0 * 255).rounded()) }
-        guard isFlat, own[3] == 255, differs(Array(own.prefix(3)), target) else { return nil }
+        guard isFlat, own[3] == 255 else { return nil }
+        let showsBox = differs(Array(own.prefix(3)), target)
 
         let letter = Array((glyphColor(in: sheet).components ?? [0, 1, 0]).prefix(3))
         let ink = letter.map { Int(($0 * 255).rounded()) }
@@ -111,8 +117,10 @@ extension SkinElements.TextFont {
         // soft corner, however far off: Modern Stereo Amplifier's tell its R from its A.
         var otherColours: Set<[Int]> = []
         let bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        // A short sheet lacks the last cells, or part of them.
-        for cell in Set(cells.keys.map { character($0).intersection(bounds) }) where !cell.isEmpty {
+        // Letters and digits only: Zelda Amp 3 has a symbol in colours of its own. A short sheet lacks the last
+        // cells, or part of them.
+        let letters = cells.keys.filter { $0.isLetter || $0.isNumber }
+        for cell in Set(letters.map { character($0).intersection(bounds) }) where !cell.isEmpty {
             let inCell = (Int(cell.minY)..<Int(cell.maxY)).flatMap { y in
                 (Int(cell.minX)..<Int(cell.maxX)).map { rgba(y * width + $0) }
             }
@@ -135,11 +143,12 @@ extension SkinElements.TextFont {
         let coverages = (0..<width * height).map { coverage(rgba($0)) }
         let strokes = coverages.filter { $0 >= minimumShareOfAColour }.sorted()
         let typical = strokes.isEmpty ? 1 : strokes[strokes.count / 2]
+        func isLegible(_ color: NSColor, strength: Double) -> Bool {
+            guard let drawn = seen.blended(withFraction: strength, of: color) else { return false }
+            return SkinnedSurfaceStyle.contrastRatio(drawn, ground) >= minimumContrast
+        }
         func legible(_ candidates: NSColor...) -> NSColor {
-            candidates.first {
-                guard let drawn = seen.blended(withFraction: typical, of: $0) else { return false }
-                return SkinnedSurfaceStyle.contrastRatio(drawn, ground) >= minimumContrast
-            } ?? SkinnedSurfaceStyle.legible(preferring: [], on: ground)
+            candidates.first { isLegible($0, strength: typical) } ?? SkinnedSurfaceStyle.legible(preferring: [], on: ground)
         }
 
         /// The lettering in `ink`, or with the font's own shading.
@@ -166,9 +175,14 @@ extension SkinElements.TextFont {
             }
         }
 
-        let color = legible(letterColor, colors.normalText, colors.currentText)
-        guard let plain = drawn(in: color == letterColor ? nil : color),
-              let white = drawn(in: legible(.white, colors.currentText, colors.normalText)) else { return nil }
+        guard let white = drawn(in: legible(.white, colors.currentText, colors.normalText)) else { return nil }
+        guard showsBox else { return (nil, white, nil) }
+        let keepsItsColours = isLegible(letterColor, strength: typical) && otherColours.allSatisfy {
+            isLegible(NSColor(deviceRed: CGFloat($0[0]) / 255, green: CGFloat($0[1]) / 255, blue: CGFloat($0[2]) / 255,
+                              alpha: 1), strength: 1)
+        }
+        let color = keepsItsColours ? letterColor : legible(colors.normalText, colors.currentText)
+        guard let plain = drawn(in: keepsItsColours ? nil : color) else { return nil }
         return (plain, white, color)
     }
 
