@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Playback
+
+- **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app
+  quit as soon as a server track or radio station started playing; nearer 1.0× it could quit later (#1177).
+
 ### UI Size
 
 - **Changed: UI Size below 100% shrinks only the skin.** With a Modern (`.wal`), Media Player, Audion,
@@ -68,6 +73,17 @@
   built off the main thread (#1147).
 - **A movie poster lookup keeps a title with "&" whole** (#1147).
 - A file reached through a symbolic link inside a watch folder is not imported, by decision (#1147).
+
+### Sound Effects
+
+- **New: a window for each sound effect.** **Playback ▸ Effects ▸ DSP ▸ Echo…, Reverb…, Flanger…,
+  Chorus…** each open a small window with an On switch and a row per setting — type a value, step it,
+  or drag a slider over the whole range — in place of the menu's fixed steps. Each window has
+  built-in presets and your own: Save… keeps the values shown under a name, Delete removes one.
+  With Save State on Quit enabled, the windows open at quit reopen in place, in every skin family;
+  with it disabled, they are neither saved nor restored (#1167).
+- **Changed: the MCP `eq` tool is now `effects`** and also sets echo, reverb, flanger and chorus
+  (`effects {effect:"reverb", mix:40}`); clients calling `eq` still reach it (#1167).
 
 ### Playlist
 

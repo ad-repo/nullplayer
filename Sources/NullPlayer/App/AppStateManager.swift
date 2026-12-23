@@ -264,6 +264,9 @@ class AppStateManager {
         var lyricsWindowFrame: String?
         var waveformWindowFrame: String?
         var equalizerStudioWindowFrame: String?
+        /// Each sound effect window open at quit (`SoundEffect.rawValue` → frame). Plain macOS
+        /// windows, not the skin's, so they reopen whatever the UI mode.
+        var soundEffectWindowFrames: [String: String]?
         var isProjectMFullscreen: Bool = false
         
         // Audio settings
@@ -346,7 +349,7 @@ class AppStateManager {
         
         enum CodingKeys: String, CodingKey {
             case isPlaylistVisible, isEqualizerVisible, isPlexBrowserVisible, isProjectMVisible, isSpectrumVisible, isAudioAnalysisVisible, isPeppyMeterVisible, isArtVisible, isNetworkMonitorVisible, isCavaVisible, isSonosVisible, isRipVisible, isLyricsVisible, isWaveformVisible, isEqualizerStudioVisible, isVizCubeVisible
-            case mainWindowFrame, playlistWindowFrame, equalizerWindowFrame, plexBrowserWindowFrame, projectMWindowFrame, spectrumWindowFrame, audioAnalysisWindowFrame, peppyMeterWindowFrame, artWindowFrame, networkMonitorWindowFrame, cavaWindowFrame, sonosWindowFrame, ripWindowFrame, lyricsWindowFrame, waveformWindowFrame, equalizerStudioWindowFrame, isProjectMFullscreen
+            case mainWindowFrame, playlistWindowFrame, equalizerWindowFrame, plexBrowserWindowFrame, projectMWindowFrame, spectrumWindowFrame, audioAnalysisWindowFrame, peppyMeterWindowFrame, artWindowFrame, networkMonitorWindowFrame, cavaWindowFrame, sonosWindowFrame, ripWindowFrame, lyricsWindowFrame, waveformWindowFrame, equalizerStudioWindowFrame, soundEffectWindowFrames, isProjectMFullscreen
             case volume, balance, shuffleEnabled, repeatEnabled, gaplessPlaybackEnabled, volumeNormalizationEnabled
             case sweetFadeEnabled, sweetFadeDuration
             case eqEnabled, eqAutoEnabled, eqPreamp, eqBands, eqBandsByLayout
@@ -410,6 +413,7 @@ class AppStateManager {
             lyricsWindowFrame = try container.decodeIfPresent(String.self, forKey: .lyricsWindowFrame)
             waveformWindowFrame = try container.decodeIfPresent(String.self, forKey: .waveformWindowFrame)
             equalizerStudioWindowFrame = try container.decodeIfPresent(String.self, forKey: .equalizerStudioWindowFrame)
+            soundEffectWindowFrames = try container.decodeIfPresent([String: String].self, forKey: .soundEffectWindowFrames)
             isProjectMFullscreen = try container.decodeIfPresent(Bool.self, forKey: .isProjectMFullscreen) ?? false
             
             // Audio settings
@@ -747,6 +751,7 @@ class AppStateManager {
         state.isEqualizerStudioVisible = wm.isEqualizerStudioVisible
         state.isVizCubeVisible = VizCubeWindowController.isWantedOpen
         state.equalizerStudioWindowFrame = wm.equalizerStudioWindowFrame.map { NSStringFromRect($0) }
+        state.soundEffectWindowFrames = SoundEffectWindowController.savedFrames
 
         saveQueue.async { [self, state] in
             var state = state
@@ -1033,6 +1038,7 @@ class AppStateManager {
             if state.isEqualizerStudioVisible {
                 wm.showEqualizerStudio(at: restoredFrames["equalizerStudio"])
             }
+            SoundEffectWindowController.restore(state.soundEffectWindowFrames ?? [:])
             if state.isProjectMVisible {
                 wm.showProjectM(at: projectMFrame)
                 wm.switchVisualizationEngine(to: visualizationEngineType)

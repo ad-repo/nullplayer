@@ -56,6 +56,10 @@ def save(path, prefix):
     raises OSError and is not saved, so the next run fetches it again."""
     req = urllib.request.Request(SITE + path, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=600) as r:
+        # The name is the URL's last segment after unquoting, so an encoded "/" must not make a path.
+        leaf = urllib.parse.unquote(r.url.rsplit("/", 1)[-1])
+        if leaf in ("", ".", "..") or "/" in leaf or "\\" in leaf:
+            raise OSError(f"{path}: unsafe file name {leaf!r}")
         tmp = prefix.parent / f".tmp-{prefix.name}"
         got = 0
         declared = r.headers.get("Content-Length")
@@ -71,7 +75,7 @@ def save(path, prefix):
         if declared is not None and got != int(declared):
             tmp.unlink()
             raise OSError(f"{path}: {got} of {declared} bytes")
-        final = prefix.parent / (prefix.name + urllib.parse.unquote(r.url.rsplit("/", 1)[-1]))
+        final = prefix.parent / (prefix.name + leaf)
         tmp.rename(final)
         return final
 

@@ -1,11 +1,11 @@
 import AppKit
 import NullPlayerCore
 
-/// now_playing, transport, set_playback, queue, eq.
+/// now_playing, transport, set_playback, queue; `effects` is in MCPTools+Effects.swift.
 extension MCPTools {
     @MainActor static var engine: AudioEngine { WindowManager.shared.audioEngine }
 
-    static var playback: [MCPTool] { [nowPlaying, transport, setPlayback, queue, eq] }
+    static var playback: [MCPTool] { [nowPlaying, transport, setPlayback, queue, effects] }
 
     /// One line: what plays, where it plays, and the settings a model is asked about.
     @MainActor
@@ -265,39 +265,5 @@ extension MCPTools {
             return try MCPRefs.list(rows, args: args, empty: "The queue is empty.") + "\n" + statusLine()
         }
         return statusLine()
-    }
-
-    static let eq = MCPTool(
-        name: "eq",
-        description: "Equalizer: pick a preset, turn it on or off, set preamp. No arguments lists presets. Example: eq {preset:\"Rock\"}",
-        params: [
-            .init(name: "preset", kind: .string, description: "Preset name (fuzzy) or ref"),
-            .init(name: "enabled", kind: .boolean, description: "EQ on or off"),
-            .init(name: "preamp", kind: .number, description: "Preamp dB, -12 to 12"),
-        ]
-    ) { args in
-        let e = engine
-        let presets = EQPreset.allPresets
-        var done: [String] = []
-        if let name = args.string("preset") {
-            // A number is a row only inside 1...count; "-9223372036854775808" must not reach `- 1`.
-            let row = Int(name.trimmingCharacters(in: CharacterSet(charactersIn: "#")))
-            let index = row.flatMap { (1...presets.count).contains($0) ? $0 - 1 : nil }
-                ?? MCPMatch.best(name, in: presets.map(\.name))
-            guard let index else {
-                let near = MCPMatch.suggestions(name, in: presets.map(\.name))
-                throw MCPToolError("No EQ preset \"\(name)\"." + (near.isEmpty ? " Call eq {} for the list." : " Did you mean: \(near.joined(separator: ", "))?"))
-            }
-            presets[index].apply(to: e)
-            e.setEQEnabled(true)
-            done.append("preset \(presets[index].name)")
-        }
-        if let enabled = try args.bool("enabled") { e.setEQEnabled(enabled) }
-        if let preamp = try args.double("preamp") { e.setPreamp(Float(preamp)) }
-        let state = String(format: "EQ %@ · preamp %+.1f dB", e.isEQEnabled() ? "on" : "off", e.getPreamp())
-        guard args.raw.isEmpty else {
-            return ([state] + done).joined(separator: " · ")
-        }
-        return state + "\nPresets: " + presets.enumerated().map { "#\($0.offset + 1) \($0.element.name)" }.joined(separator: ", ")
     }
 }

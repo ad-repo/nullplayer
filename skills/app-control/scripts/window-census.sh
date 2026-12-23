@@ -83,22 +83,13 @@ mkdir -p "$OUT/logs"
 "$HERE/build.sh" >/dev/null || { echo "CENSUS FAIL: winhelper did not build"; exit 1; }
 
 # Quit the debug build (never the installed app) and wait, so nothing writes the domain mid-restore.
-quit_debug() {
-  local p
-  for p in $(pgrep -f '\.build/.*/debug/NullPlayer'); do kill "$p" 2>/dev/null; done
-  for _ in $(seq 40); do pgrep -f '\.build/.*/debug/NullPlayer' >/dev/null || return 0; sleep 0.25; done
-  pkill -9 -f '\.build/.*/debug/NullPlayer' 2>/dev/null; sleep 0.5
-}
+. skills/app-control/scripts/lib/debug_build.sh
 BASE_DEFAULTS="$OUT/defaults-baseline.plist"
-restore_defaults() {
-  defaults delete NullPlayer 2>/dev/null
-  defaults import NullPlayer "$BASE_DEFAULTS"
-}
-quit_debug
+quit_debug_build
 if [ ! -f "$BASE_DEFAULTS" ]; then
-  defaults export NullPlayer "$BASE_DEFAULTS" || { echo "CENSUS FAIL: could not save the NullPlayer defaults"; exit 1; }
+  save_debug_defaults "$BASE_DEFAULTS" || { echo "CENSUS FAIL: could not save the NullPlayer defaults"; exit 1; }
 fi
-trap 'quit_debug; restore_defaults' EXIT
+trap 'quit_debug_build; restore_debug_defaults "$BASE_DEFAULTS"' EXIT
 
 WIN="$OUT/windows.tsv"; SKN="$OUT/skins.tsv"; META="$OUT/meta.tsv"; MD="$OUT/report.md"
 TMP="$OUT/.work"; mkdir -p "$TMP"
@@ -191,7 +182,7 @@ for SKIN in "${SKINS[@]}"; do
     echo "CENSUS $SKIN: already in $SKN, skipped"; continue
   fi
   FAMILY=""
-  quit_debug; restore_defaults
+  quit_debug_build; restore_debug_defaults "$BASE_DEFAULTS"
   LINE=$("$HERE/launch.sh" "$SKIN" ${LAUNCH_OPTS[@]+"${LAUNCH_OPTS[@]}"} --log "$OUT/logs/$SAFE.log")
   if [[ "$LINE" != "LAUNCH PASS:"* ]]; then
     echo "CENSUS $SKIN: launch failed — $LINE"; FAILED=1
