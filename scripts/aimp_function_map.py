@@ -20,10 +20,7 @@ import fnmatch, sys
 S = "seen 5.40"
 # Where an answered feature with no note of its own is answered.
 HOME = {"action": "`AIMPSkinAudioEngineHost.perform`", "provider": "dataflow (`AIMPSkinSource`)", "menu": "`AIMPSkinPopup`"}
-# (counterpart, status, oracle, note); matched by fnmatch on (kind, name), first wins. A name may
-# appear twice on purpose: lookup() skips a `mapped` row for an unanswered feature, so the first row
-# answers an answered feature and the later one answers an unanswered one (acPlaylistNew,
-# acOptionShutdown, the prvEnhancer* pair).
+# (counterpart, status, oracle, note); matched by fnmatch on (kind, name), first wins.
 NOTES = [
  # Answered, and named by a broader pattern below (an assignment, or its unanswered neighbours): first.
  *[(k, n, (HOME[k], "mapped", "unverified", "")) for k, n in [
@@ -196,8 +193,10 @@ ORDER = ["action", "provider", "menu", "field", "form", "script-member"]
 
 
 def lookup(kind, name, answered):
-    for k, pat, n in NOTES:
-        if k == kind and fnmatch.fnmatchcase(name, pat) and (answered or n[1] != "mapped"):
+    # An unanswered feature takes no `mapped` note: NullPlayer answers only what it has.
+    notes = NOTES if answered else [row for row in NOTES if row[2][1] != "mapped"]
+    for k, pat, n in notes:
+        if k == kind and fnmatch.fnmatchcase(name, pat):
             return n
     return (HOME[kind], "mapped", "unverified", "") if answered else UNANSWERED.get(kind, ("—", "gap", "unverified", ""))
 

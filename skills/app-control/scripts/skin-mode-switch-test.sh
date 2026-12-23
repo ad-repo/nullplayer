@@ -33,8 +33,8 @@ fresh_size() {  # fresh_size <menu skin name>
   [ ${#EXPECTED[@]} -gt 0 ] || return 0
   awk -F'\t' -v s="$1" -v i="$ITEM" 'FNR>1 && $6=="opened" && $5==i { n=$2; sub(/^[a-z]+:/, "", n); if (n==s) print $11"x"$12 }' "${EXPECTED[@]}" | head -1
 }
-LOG="$(mktemp -d -t np-switch-test)/np.log"
-BASE=$(mktemp -t np-switch-test-defaults).plist
+LOGDIR=$(mktemp -d -t np-switch-test); LOG="$LOGDIR/np.log"
+BASE="$LOGDIR/defaults.plist"   # removed with LOGDIR
 PID=""; ROW=""; FAILS=0; CUR_SKIN=""; CUR_SUB=""
 OWN=""   # lines of <skin>|<size>: the size each skin was last left at (bash 3.2 has no maps)
 own_get() { echo "$OWN" | awk -F'|' -v s="$1" '$1==s{v=$2} END{print v}'; }
@@ -42,7 +42,7 @@ own_get() { echo "$OWN" | awk -F'|' -v s="$1" '$1==s{v=$2} END{print v}'; }
 skills/app-control/scripts/build.sh >/dev/null || { echo "SWITCH-TEST FAIL: winhelper did not build"; exit 1; }
 . skills/app-control/scripts/lib/debug_build.sh
 save_debug_defaults "$BASE" || { echo "SWITCH-TEST FAIL: could not save the NullPlayer defaults"; exit 1; }
-trap 'stop_pids "$PID"; restore_debug_defaults "$BASE"; rm -f "$BASE"' EXIT
+trap 'stop_pids "$PID"; restore_debug_defaults "$BASE"; rm -rf "$LOGDIR"' EXIT
 die() { echo "ABORT: $*" >&2; echo "SWITCH-TEST FAIL (aborted)"; exit 1; }
 
 # The app is driven through its MCP server; `mcp` refuses unless PID is the server's process.
@@ -178,7 +178,7 @@ other() { [ "$CUR_SKIN" = "$1" ] && echo "$2" || echo "$1"; }
 
 echo "== $ITEM"
 skills/app-control/scripts/launch.sh Ice.wmz --log "$LOG" | tail -1 | grep -q PASS || die "launch Ice"
-PID=$(pgrep -f '\.build/.*/debug/NullPlayer' | head -1); [ -n "$PID" ] || die "no debug pid"
+PID=$(pgrep -f "$DEBUG_BUILD_PGREP" | head -1); [ -n "$PID" ] || die "no debug pid"
 for k in $(defaults read NullPlayer | grep -o '"hostedInteriorSize3[^"]*"' | tr -d '"'); do defaults delete NullPlayer "$k"; done
 mcp_windows_off >/dev/null
 CUR_SKIN=Ice; CUR_SUB="Media Player"

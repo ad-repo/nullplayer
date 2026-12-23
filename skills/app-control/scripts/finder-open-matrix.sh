@@ -30,12 +30,13 @@
 # while the matrix runs (a trap unregisters and deletes it). Launching quits any running debug
 # NullPlayer; the installed app is never launched or killed.
 set -o pipefail
+. "$(dirname "$0")/lib/debug_build.sh"   # sourced before the cd below, which it must follow
 cd "$(dirname "$0")/../../.."
 REPO=$PWD
 SCRIPTS=$REPO/skills/app-control/scripts
 WH=$SCRIPTS/winhelper
 LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-D=NullPlayer
+D=$DEBUG_DEFAULTS_DOMAIN
 
 FAMILIES="classic modern metal wal wmz audion sonique aimp"
 SCEN=""; OUT=""; BUILD=1; KEEP=0
@@ -82,9 +83,9 @@ playing()    {   # playing <title or ''> <count>: the snapshot shows that title 
   return 1
 }
 kill_app() {
-  local p; p=$(pid_of)
-  [ -n "$p" ] && kill -9 "$p" 2>/dev/null
-  pkill -9 -f '\.build/.*/debug/NullPlayer' 2>/dev/null    # another debug instance would share the domain
+  # shellcheck disable=SC2046  # the bundle's pid, if any; stop_pids ignores empty args
+  stop_pids $(pid_of)
+  quit_debug_build    # another debug instance would share the domain
   wait_until 10 '[ -z "$(pid_of)" ]'
   PID=""
 }
@@ -94,7 +95,6 @@ quit_app() {     # a real quit, so Remember State saves the session
   wait_until 20 '! kill -0 '"$PID"' 2>/dev/null' || kill -9 "$PID"
   PID=""
 }
-. skills/app-control/scripts/lib/debug_build.sh   # restore_debug_defaults: the $D domain's baseline
 other_app_front() {
   osascript -e 'tell application "Finder" to activate' >/dev/null 2>&1
   wait_until 5 '[ "$(front_pid)" != "$PID" ]'

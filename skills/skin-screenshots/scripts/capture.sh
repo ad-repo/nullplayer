@@ -42,7 +42,7 @@ SETTLE_TSV="$(pwd)/../settle.tsv"
 RAW="$OUT/raw"; mkdir -p "$OUT" "$RAW"
 STAMP=$(date +"%Y%m%d_%H%M%S"); MAN="$OUT/manifest_$STAMP.tsv"
 printf 'label\tsystem\titem\tstatus\twindow_pt\tart_pt\tframing\tfile\ttitle\twindow_id\tshadows\n' > "$MAN"
-if [ -z "$LIST" ]; then LIST="$(mktemp)"; MADE_LIST=1; ./enumerate_skins.sh > "$LIST"; fi
+if [ -z "$LIST" ]; then LIST="$(mktemp)"; trap 'rm -f "$LIST"' EXIT; ./enumerate_skins.sh > "$LIST"; fi
 
 # The main window's exact title per family (window.title = ... in each *MainWindowController).
 # A prefix match is wrong: "NullPlayer Analyzer", "NullPlayer Art" and the WMP view windows
@@ -148,7 +148,6 @@ $(printf '%s' "$item" | sed 's/[^A-Za-z0-9_ -]/_/g')"
   echo "$status ${w}x${h}pt art=$art $framing"
   rec "$label" "$sys" "$item" "$status" "${w}x${h}" "$art" "$framing" "$file" "$title" "$id"
 done 3< "$LIST"
-[ -n "${MADE_LIST:-}" ] && rm -f "$LIST"
 # The windows closed are saved per skin (_nullplayer_windows/tabs/frames) when the app switches
 # AWAY from it, so clear them once at the end: the user gets each skin's own layout back, not
 # every player window shut. The last skin swept saves only when the app switches away from it, so

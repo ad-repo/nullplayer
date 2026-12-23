@@ -27,15 +27,15 @@
 cd "$(dirname "$0")/../../.." || exit 1
 WH=skills/app-control/scripts/winhelper
 A=${1:-Ice}; B=${2:-anemone}
-LOG="$(mktemp -d -t np-size-isolation)/np.log"
-BASE=$(mktemp -t np-size-isolation-defaults).plist
+LOGDIR=$(mktemp -d -t np-size-isolation); LOG="$LOGDIR/np.log"
+BASE="$LOGDIR/defaults.plist"   # removed with LOGDIR
 PID=""; ANA=""; ROW=""; FAILS=0
 
 skills/app-control/scripts/build.sh >/dev/null || { echo "SIZE-ISOLATION FAIL: winhelper did not build"; exit 1; }
 
 . skills/app-control/scripts/lib/debug_build.sh
 save_debug_defaults "$BASE" || { echo "SIZE-ISOLATION FAIL: could not save the NullPlayer defaults"; exit 1; }
-trap 'stop_pids "$PID"; restore_debug_defaults "$BASE"; rm -f "$BASE"' EXIT
+trap 'stop_pids "$PID"; restore_debug_defaults "$BASE"; rm -rf "$LOGDIR"' EXIT
 
 # An abort is not a result: something the test relies on did not happen, so nothing after it counts.
 die() { echo "ABORT: $*" >&2; echo "SIZE-ISOLATION FAIL (aborted)"; exit 1; }
@@ -101,7 +101,7 @@ switch_mode() { mcp_family "$1" >/dev/null || die "Skins > $1 > Switch to"; slee
 
 echo "== launch $A"
 skills/app-control/scripts/launch.sh "$A.wmz" --log "$LOG" | tail -1 | grep -q PASS || die "launch $A"
-PID=$(pgrep -f '\.build/.*/debug/NullPlayer' | head -1); [ -n "$PID" ] || die "no debug pid"
+PID=$(pgrep -f "$DEBUG_BUILD_PGREP" | head -1); [ -n "$PID" ] || die "no debug pid"
 # Start from nothing saved for either skin, so every expectation below is this run's own.
 defaults delete NullPlayer "hostedInteriorSize3.$(skinkey "$A").SpectrumWindow" 2>/dev/null
 defaults delete NullPlayer "hostedInteriorSize3.$(skinkey "$B").SpectrumWindow" 2>/dev/null

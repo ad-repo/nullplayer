@@ -20,6 +20,7 @@
 # --restore leaves session restoration to the saved setting — only for testing restoration itself,
 # and restoration may then put the saved skin back, which the confirm below will catch.
 set -euo pipefail
+. "$(dirname "$0")/lib/debug_build.sh"   # sourced before the cd below, which it must follow
 cd "$(dirname "$0")/../../.."
 
 SKIN="${1:?usage: launch.sh <skin> [--no-play] [--restore] [--log <path>] [-- <app args>]}"; shift
@@ -35,7 +36,7 @@ while [ $# -gt 0 ]; do
 done
 
 SUPPORT="$HOME/Library/Application Support/NullPlayer"
-D=NullPlayer   # the debug build's defaults domain; never com.nullplayer.app
+D=$DEBUG_DEFAULTS_DOMAIN   # the debug build's defaults domain; never com.nullplayer.app
 
 # --- resolve <skin> to a family and a file --------------------------------------------------
 FAMILY=""; FILE=""; NAME=""
@@ -103,11 +104,9 @@ if [ -z "$FAMILY" ]; then
 fi
 
 # --- quit first, THEN write: a running instance can write its own skin back ------------------
-# A NullPlayer SwiftPM built, never the installed app (its executable is also `NullPlayer`).
-EXE='/\.build/.*/NullPlayer( |$)'
-. skills/app-control/scripts/lib/debug_build.sh
+# Any SwiftPM build of NullPlayer, never the installed app (its executable is also `NullPlayer`).
 # shellcheck disable=SC2046  # one pid per word, by design
-stop_pids $(pgrep -f "$EXE")
+stop_pids $(pgrep -f "$SWIFTPM_BUILD_PGREP")
 
 ARGS=(-uiMode "$FAMILY")
 # Compact Mode is restored from its own saved flag, not from Save State: left on, the launch hides
@@ -150,7 +149,7 @@ fi
 env ${ENVS[@]+"${ENVS[@]}"} ./scripts/kill_build_run.sh --debug --log "$LOG" \
   -- "${ARGS[@]}" ${EXTRA[@]+"${EXTRA[@]}"} >"$LOG.build" 2>&1 \
   || { echo "LAUNCH FAIL: build failed — tail $LOG.build"; tail -5 "$LOG.build"; exit 1; }
-PID=$(pgrep -nf "$EXE" || true)
+PID=$(pgrep -nf "$SWIFTPM_BUILD_PGREP" || true)
 
 # --- confirm the skin actually loaded (every one of these fails silently otherwise) -----------
 confirmed() {
