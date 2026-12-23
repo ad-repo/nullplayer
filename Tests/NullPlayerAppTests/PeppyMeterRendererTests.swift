@@ -20,14 +20,45 @@ final class PeppyMeterRendererTests: XCTestCase {
         }
     }
 
-    /// Draws the meter on a clear canvas and counts the painted pixels outside the fitted background picture.
-    private func paintedOutsidePicture(_ template: PeppyMeterTemplate, volume: Double, size: CGSize) throws -> Int {
+    /// Relax grows from the middle and Fantasy from the sides: at full volume each has a bar in both halves.
+    /// Relax drew its two bars on top of each other, and Fantasy its right one outside the picture.
+    func testSymmetricBarsMirrorEachOther() throws {
+        let library = PeppyMeterLibrary.shared
+        for name in ["relax", "fantasy"] {
+            let template = try XCTUnwrap(library.template(named: name))
+            for size in [CGSize(width: 480, height: 320), CGSize(width: 800, height: 480)] {
+                let silent = try pixels(of: template, volume: 0, size: size)
+                for volume in [50.0, 100] {
+                    let loud = try pixels(of: template, volume: volume, size: size)
+                    let width = Int(size.width)
+                    var lit = Set<Int>()
+                    for i in stride(from: 0, to: loud.count, by: 4) where loud[i..<i + 4] != silent[i..<i + 4] {
+                        lit.insert(i / 4 % width)
+                    }
+                    let left = lit.filter { $0 < width / 2 }.count, right = lit.count - left
+                    XCTAssertGreaterThan(left, width / 6, "\(name) at \(volume) in \(size)")
+                    XCTAssertEqual(left, right, accuracy: width / 40, "\(name) at \(volume) in \(size)")
+                }
+            }
+        }
+    }
+
+    /// The RGBA pixels of the meter drawn on a clear canvas.
+    private func pixels(of template: PeppyMeterTemplate, volume: Double, size: CGSize) throws -> [UInt8] {
         let width = Int(size.width), height = Int(size.height)
         let context = try XCTUnwrap(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         PeppyMeterRenderer.draw(template: template, leftVolume: volume, rightVolume: volume,
                                 in: CGRect(origin: .zero, size: size), context: context)
+        let data = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        return Array(UnsafeBufferPointer(start: data, count: width * height * 4))
+    }
+
+    /// Counts the painted pixels outside the fitted background picture.
+    private func paintedOutsidePicture(_ template: PeppyMeterTemplate, volume: Double, size: CGSize) throws -> Int {
+        let width = Int(size.width), height = Int(size.height)
+        let pixels = try pixels(of: template, volume: volume, size: size)
 
         let library = PeppyMeterLibrary.shared
         let used = library.template(named: template.name, preferredFor: size) ?? template
@@ -38,7 +69,6 @@ final class PeppyMeterRendererTests: XCTestCase {
         let columns = Int(barX.rounded(.down))..<Int((size.width - barX).rounded(.up))
         let rows = Int(barY.rounded(.down))..<Int((size.height - barY).rounded(.up))
 
-        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         var painted = 0
         for y in 0..<height {
             for x in 0..<width where !(columns.contains(x) && rows.contains(y)) && pixels[(y * width + x) * 4 + 3] > 0 {

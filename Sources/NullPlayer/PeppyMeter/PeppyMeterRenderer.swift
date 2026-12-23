@@ -131,7 +131,10 @@ enum PeppyMeterRenderer {
             if template.indicatorSingle {
                 drawSingle(image: baseImage, iw: iw, ih: ih, destX: destX, destY: destY, reveal: reveal, dir: dir)
             } else {
-                drawGrowing(image: baseImage, iw: iw, ih: ih, destX: destX, destY: destY, reveal: reveal, dir: dir)
+                // A symmetric meter gives the edge its mirrored bar grows from, which is that bar's right edge.
+                let mirrored = template.direction == .centerEdges && isLeft || template.direction == .edgesCenter && !isLeft
+                drawGrowing(image: baseImage, iw: iw, ih: ih, destX: mirrored ? destX - iw : destX, destY: destY,
+                            reveal: reveal, dir: dir)
             }
         }
 
