@@ -105,8 +105,7 @@ fi
 
 # --- quit first, THEN write: a running instance can write its own skin back ------------------
 # Any SwiftPM build of NullPlayer, never the installed app (its executable is also `NullPlayer`).
-# shellcheck disable=SC2046  # one pid per word, by design
-stop_pids $(pgrep -f "$SWIFTPM_BUILD_PGREP")
+quit_matching "$SWIFTPM_BUILD_PGREP"   # re-polled: a build started during the quit is stopped too
 
 ARGS=(-uiMode "$FAMILY")
 # Compact Mode is restored from its own saved flag, not from Save State: left on, the launch hides

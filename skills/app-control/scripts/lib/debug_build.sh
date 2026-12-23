@@ -3,7 +3,8 @@
 # scripts that run it. It reads no path, so it can be sourced from any directory; it defines no state of its own.
 #
 #   stop_pids <pid>...                 SIGTERM, up to 10 s for them to exit, then SIGKILL. Empty args are ignored.
-#   quit_debug_build                   quit every running debug build, re-polling until none remain (never the installed app)
+#   quit_matching <pattern>            quit every process matching the pgrep -f pattern, re-polling until none remain
+#   quit_debug_build                   quit_matching DEBUG_BUILD_PGREP: every running debug build (never the installed app)
 #   DEBUG_BUILD_PGREP / SWIFTPM_BUILD_PGREP   the pgrep -f patterns those match, for callers that list pids
 #   save_debug_defaults <file>         export the debug domain to <file>
 #   restore_debug_defaults <file>      delete the domain, then import <file> (import alone merges)
@@ -23,20 +24,22 @@ stop_pids() {
   sleep 0.5
 }
 
-quit_debug_build() {
-  # Re-polls pgrep rather than trusting the first list: a debug build started while another is still
+quit_matching() {
+  # Re-polls pgrep rather than trusting the first list: a process started while another is still
   # quitting is stopped too, and survivors after 10 s are SIGKILLed, so nothing writes the domain after this returns.
-  local p live signalled="" _
+  local pattern="$1" p live signalled="" _
   for _ in $(seq 40); do
-    live=$(pgrep -f "$DEBUG_BUILD_PGREP") || return 0
+    live=$(pgrep -f "$pattern") || return 0
     for p in $live; do
       case " $signalled " in *" $p "*) ;; *) kill "$p" 2>/dev/null || true; signalled="$signalled $p" ;; esac
     done
     sleep 0.25
   done
-  pkill -9 -f "$DEBUG_BUILD_PGREP" 2>/dev/null || true
+  pkill -9 -f "$pattern" 2>/dev/null || true
   sleep 0.5
 }
+
+quit_debug_build() { quit_matching "$DEBUG_BUILD_PGREP"; }
 
 save_debug_defaults() { defaults export "$DEBUG_DEFAULTS_DOMAIN" "$1"; }
 
