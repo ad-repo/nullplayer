@@ -112,6 +112,12 @@ extension WindowManager {
         return docked
     }
 
+    /// Whether other windows are docked under the player, for a side window to span.
+    var centerStackHasMultipleWindows: Bool {
+        guard let mainWindow = mainWindowController?.window else { return false }
+        return verticalStackBounds().height > dockingFrame(of: mainWindow).height + 1
+    }
+
     func rightDockedSideFrame(for window: NSWindow, width: CGFloat) -> NSRect? {
         guard let mainWindow = mainWindowController?.window else { return nil }
         let stackBounds = verticalStackBounds()
@@ -120,14 +126,13 @@ extension WindowManager {
         let clusterBounds = windowClusterBounds(excluding: window)
         let mainFrame = dockingFrame(of: mainWindow)
         let rightEdgeX = clusterBounds != .zero ? clusterBounds.maxX : mainFrame.maxX
-        let mainActualHeight = mainFrame.height
-        let stackHasMultipleWindows = stackBounds.height > mainActualHeight + 1
 
-        if stackHasMultipleWindows {
+        if centerStackHasMultipleWindows {
             return NSRect(x: rightEdgeX, y: stackBounds.minY, width: width, height: stackBounds.height)
         }
 
-        let defaultHeight = defaultSideWindowHeight(mainFrame: mainFrame)
+        // The room below a player low on the screen can be less than the window's minimum.
+        let defaultHeight = max(defaultSideWindowHeight(mainFrame: mainFrame), window.minSize.height)
         return NSRect(
             x: rightEdgeX,
             y: mainFrame.maxY - defaultHeight,
@@ -144,10 +149,8 @@ extension WindowManager {
         let clusterBounds = windowClusterBounds(excluding: window)
         let mainFrame = dockingFrame(of: mainWindow)
         let leftEdgeX = clusterBounds != .zero ? clusterBounds.minX : mainFrame.minX
-        let mainActualHeight = mainFrame.height
-        let stackHasMultipleWindows = stackBounds.height > mainActualHeight + 1
 
-        if stackHasMultipleWindows {
+        if centerStackHasMultipleWindows {
             return NSRect(x: leftEdgeX - width, y: stackBounds.minY, width: width, height: stackBounds.height)
         }
 

@@ -137,6 +137,55 @@ final class LibraryUISizeTests: XCTestCase {
         }
     }
 
+    /// Beside the player alone there is no stack, only the room below a player low on the screen: the Library
+    /// takes its minimum however it opens, and keeps it when the docked windows are fitted again.
+    func testALibraryBesideALowPlayerOpensAtItsMinimum() throws {
+        for mode in [PlayerUIMode.classic, .modern] {
+            for level in [UIScaleLevel.p100, .p200] {
+                _ = try openLibrary(mode)
+                manager.teardownModeDependentWindows()
+                manager.showMainWindow()
+                manager.uiScaleLevel = level
+                let player = try XCTUnwrap(manager.mainWindowController?.window)
+                let screen = try XCTUnwrap(player.screen ?? NSScreen.main).visibleFrame
+                player.setFrameTopLeftPoint(NSPoint(x: screen.minX + 20, y: screen.minY + 200))
+                let top = player.frame.maxY
+
+                func check(_ opened: String) throws {
+                    let library = try XCTUnwrap(manager.nativeWindow(for: .library))
+                    let message = "\(opened), \(mode.displayName) at \(level.rawValue)"
+                    XCTAssertEqual(library.frame.height, library.minSize.height, accuracy: 1, message)
+                    XCTAssertEqual(library.frame.maxY, top, accuracy: 1, message)
+                }
+                manager.showPlexBrowser()
+                try check("first open")
+                manager.updateDockedChildWindows()
+                try check("fitted again")
+                manager.togglePlexBrowser()
+                manager.togglePlexBrowser()
+                try check("remembered")
+                let library = try XCTUnwrap(manager.nativeWindow(for: .library))
+                let short = NSRect(x: library.frame.minX, y: top - 200, width: library.frame.width, height: 200)
+                library.orderOut(nil)
+                manager.showPlexBrowser(at: short)
+                try check("restored")
+            }
+        }
+    }
+
+    /// At 50% the default height beside the player is below the minimum at 100%, and is kept.
+    func testTheDefaultHeightAt50PercentIsNotHeldAtTheMinimumFor100() throws {
+        _ = try openLibrary(.classic)
+        manager.teardownModeDependentWindows()
+        manager.showMainWindow()
+        manager.uiScaleLevel = .p50
+        manager.showPlexBrowser()
+        let player = try XCTUnwrap(manager.mainWindowController?.window)
+        let library = try XCTUnwrap(manager.nativeWindow(for: .library))
+        XCTAssertEqual(library.frame.height, manager.defaultSideWindowHeight(mainFrame: player.frame), accuracy: 1)
+        XCTAssertLessThan(library.frame.height, 300)
+    }
+
     func testTheClassicMinimumBelow100PercentKeepsRoomForTheTabNames() throws {
         let library = try openLibrary(.classic)
         XCTAssertEqual(library.minSize.width, 344, accuracy: 0.5)

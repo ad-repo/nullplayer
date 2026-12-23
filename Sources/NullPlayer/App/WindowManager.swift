@@ -2609,8 +2609,9 @@ class WindowManager {
         // reported on 2026-09-20. None of it needs the window to be visible: the docked helpers
         // take the window as a parameter and exclude it from the cluster they measure.
         if let window = plexBrowserWindowController?.window {
-            // In Classic and Original a docked library has the stack's height, which can be below its minimum.
-            var takesStackHeight = !runningControllerFamily.hostsForeignSkin
+            MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: window) }
+            // In Classic and Original a library docked to a stack has its height, which can be below its minimum.
+            var takesStackHeight = !runningControllerFamily.hostsForeignSkin && centerStackHasMultipleWindows
             // Priority: explicit restored frame (launch / mode-rebuild) → remembered session
             // frame (reopen after hide/close) → default right-of-stack layout (first-ever open).
             if let frame = restoredFrame, frame != .zero {
@@ -2636,7 +2637,6 @@ class WindowManager {
                 }
             }
             // A frame saved at another UI Size, or the default one, can be too small for this one.
-            MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: window) }
             var frame = window.frame
             frame.size.width = max(frame.width, window.minSize.width)
             if !takesStackHeight { frame.size.height = max(frame.height, window.minSize.height) }
