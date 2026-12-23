@@ -119,10 +119,8 @@ extension AIMPSkinAIMP3 {
         /// Each item's objects, back to front, by the item's name without regard to case, as
         /// `[Parents]` and the layout may differ in it.
         let objects: [String: [Object]]
-        /// `[TabCtrl] ActiveTab`: the lit tab's font.
-        let activeTab: String?
-        /// An AIMP 3.0 skin's whole `[TabCtrl]` section (`TabsOffset`, the tab fonts, their text
-        /// offsets and alignment); empty for AIMP 2's.
+        /// The `[TabCtrl]` section (`TabsOffset`, the tab fonts, their text offsets and alignment);
+        /// AIMP 2's settings in the same keys (`AIMPSkinAIMP2.settings`).
         var tabSettings: [String: String] = [:]
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`, their `…Hdr` titles) and colours
         /// (`BK`, `ABK`, `SBK`, `SABK`).
@@ -145,12 +143,11 @@ extension AIMPSkinAIMP3 {
         /// More frames than any AIMP 3.0 skin docks (`PlaylistFrame` and `EqFrame`).
         private static let mostFrames = 64
 
-        init(frame: @escaping (String) -> [Layout]?, images: [String: AIMPSkinImage], objects: [Object], activeTab: String?,
+        init(frame: @escaping (String) -> [Layout]?, images: [String: AIMPSkinImage], objects: [Object],
              playlist: [String: String]) {
             self.frame = frame
             self.images = images
             self.objects = Dictionary(grouping: objects, by: { $0.item.lowercased() }).mapValues { $0.sorted { $0.z < $1.z } }
-            self.activeTab = activeTab
             self.playlist = playlist
         }
 
@@ -295,28 +292,15 @@ extension AIMPSkinAIMP3 {
             AIMPPlacement.Info(anchors: anchors, margins: margins, size: CGSize(width: Int(size.width), height: Int(size.height)))
         }
 
-        /// The playlist tabs: NullPlayer has one playlist, its tab lit.
+        /// The playlist tabs: NullPlayer has one playlist, its tab lit, as AIMP 5.40 draws it: the lit
+        /// tab (`TabCtrlTab`'s second frame of two) `TabsOffset` in from the row's left and top, its
+        /// caption in `ActiveTab`'s font, `PlayingActiveTab`'s while playing, set in by
+        /// `ActiveTabTextOffset`, centred when `TextAlignment` is 2 (Delphi's `taCenter`). Glass
+        /// Elegant: a dark pill 25 px in, "Default" centred in orange-red.
         func tabs() -> [Spec] {
             guard let tab = picture("TabCtrlTab") else { return [] }
-            if !tabSettings.isEmpty { return [aimp3Tabs(tab)] }
-            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 0, 0], margins: [0, 0, 0, 0], size: tab.frameSize))
-            spec.type = .textDisplay
-            spec.picture = "TabCtrlTab"
-            spec.frame = tab.frameCount > 2 ? 2 : 0
-            spec.template = "%PlaylistName"
-            spec.confined = true
-            spec.font = activeTab ?? "Tahoma,0,12,0"
-            return [spec]
-        }
-
-        /// An AIMP 3.0 skin's tab row as AIMP 5.40 draws it: the lit tab (`TabCtrlTab`'s second
-        /// frame of two) `TabsOffset` in from the row's left and top, its caption in `ActiveTab`'s
-        /// font, `PlayingActiveTab`'s while playing, set in by `ActiveTabTextOffset`, centred when
-        /// `TextAlignment` is 2 (Delphi's `taCenter`). Glass Elegant: a dark pill 25 px in, "Default"
-        /// centred in orange-red.
-        private func aimp3Tabs(_ tab: AIMPSkinImage) -> Spec {
             let row = AIMPSkinImage.Margins(tabSettings["TabsOffset"]) ?? AIMPSkinImage.Margins()
-            let font = { (key: String) in AIMPSkinFont(flat: tabSettings[key]) ?? AIMPSkinFont(flat: activeTab) ?? .standard }
+            let font = { (key: String) in AIMPSkinFont(flat: tabSettings[key]) ?? AIMPSkinFont(flat: tabSettings["ActiveTab"]) ?? .standard }
             var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, 0], margins: [row.left, row.top, row.right, 0],
                                                                       size: tab.frameSize))
             spec.type = .panel
@@ -327,7 +311,7 @@ extension AIMPSkinAIMP3 {
                                              offsets: AIMPSkinImage.Margins(tabSettings["ActiveTabTextOffset"]),
                                              alignment: tabSettings["TextAlignment"] == "2" ? .center : .left,
                                              rowOffsets: nil) // placed by `TabsOffset` above
-            return spec
+            return [spec]
         }
     }
 }

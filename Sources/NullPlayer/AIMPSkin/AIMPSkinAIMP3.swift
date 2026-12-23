@@ -26,7 +26,7 @@ enum AIMPSkinAIMP3 {
         // A dock site's frame that does not read is a finding (`documents`), and the site is left as
         // if it had none.
         var shape = Shape(frame: { documents.node($0).map(Layout.items) }, images: images, objects: objects(ini),
-                          activeTab: ini["TabCtrl", "ActiveTab"], playlist: playlistSettings(ini))
+                          playlist: playlistSettings(ini))
         for key in ["TabsOffset", "VerticalLayout", "ActiveTab", "PlayingActiveTab", "ActiveTabTextOffset", "TextAlignment"] {
             shape.tabSettings[key] = ini["TabCtrl", key]
         }

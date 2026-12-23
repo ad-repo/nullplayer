@@ -56,8 +56,8 @@ extension AIMPSkinAIMP2 {
         var sizingEdge: String?
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`, `SBK`, `SABK`).
         var playlist: [String: String] = [:]
-        /// The lit tab's font.
-        var activeTab: String?
+        /// The playlist's tab row, as AIMP 3.0's `[TabCtrl]` says it (`Shape.tabSettings`).
+        var tabs: [String: String] = [:]
         /// The window's least size (`FormMinW`/`FormMinH`).
         var minimumSize: CGSize?
     }
@@ -281,7 +281,7 @@ extension AIMPSkinAIMP2 {
             let side = { (key: String) in min(max(0, Int(ini["File", key] ?? "") ?? 0), Self.largestSide) }
             let least = CGSize(width: side("FormMinW"), height: side("FormMinH"))
             return Settings(sizingEdge: ini["File", "FormDisableResizing"] == "0" ? Self.sizingEdge : nil,
-                            playlist: AIMPSkinAIMP3.playlistSettings(ini), activeTab: ini["TabCtrl", "ActiveTab"],
+                            playlist: AIMPSkinAIMP3.playlistSettings(ini), tabs: tabSettings(ini["TabCtrl"], font: ini["TabCtrl", "ActiveTab"]),
                             minimumSize: least == .zero ? nil : least)
         }
         let switchOf = { (key: String) in ini["SKIN_WIDTHS", "switch_" + key] }
@@ -298,7 +298,18 @@ extension AIMPSkinAIMP2 {
         // Version 2 has no resizing key, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170: 275 to
         // 475 px from its bottom edge, its width locked, as `windowWidthFixed` holds it). AIMP's floor is
         // 275; NullPlayer does not enforce it yet (A134).
-        return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, activeTab: ini["SKIN_FONTS", "activetab"])
+        return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, tabs: tabSettings(ini["SKIN_WIDTHS"], font: ini["SKIN_FONTS", "activetab"]))
+    }
+
+    /// The tab row in AIMP 3.0's keys, as AIMP 5.40's conversions write it: the lit tab `Offset` px in,
+    /// its caption centred between `ActiveTabMargineOffset` + 2 px at each side, `ActiveTabTextOffset` down.
+    private func tabSettings(_ section: INIFile.Section?, font: String?) -> [String: String] {
+        let number = { (key: String) in section?[key].flatMap { Int($0) } ?? 0 }
+        let side = number("ActiveTabMargineOffset") &+ 2 // a skin may write any number
+        var settings = ["TabsOffset": "\(number("Offset")),0,0,0", "TextAlignment": "2",
+                        "ActiveTabTextOffset": "\(side),\(number("ActiveTabTextOffset")),\(side),0"]
+        settings["ActiveTab"] = font
+        return settings
     }
 
     /// The panel's size as the skin was saved: version 3's `ParentBounds`, else its picture's

@@ -200,6 +200,9 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   leaves out (`AllInOneMode=0`) is a window right of the player (`[EquaForm]`) that `EQBtn` and the
   equalizer's `HideBtn` show and hide. Version 2 has no layout files: the player over the playlist,
   its tabs over the top panel when `[SKIN_WIDTHS]` `TabCtrlIsUp`.
+- **Tab row.** `[TabCtrl]` (version 2: `[SKIN_WIDTHS]`, the font in `[SKIN_FONTS]`): the lit tab starts
+  `Offset` px in, its caption centred between `ActiveTabMargineOffset` + 2 px at each side and
+  `ActiveTabTextOffset` down, as AIMP 5.40's conversions write it (#1169).
 - **Sizing.** Version 3 sizes when `[File] FormDisableResizing=0`. Version 2 has no such key and
   sizes by height: AIMP 5.40 drags Azenis 2's deck from its bottom edge, 275 to 475 px, its width
   locked (`windowWidthFixed`); its equalizer window does not size (#1170,

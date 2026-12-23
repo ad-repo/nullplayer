@@ -407,6 +407,28 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(skin.images["playlistrating.img"]?.frameSize, CGSize(width: 12, height: 12), "one star of four")
     }
 
+    /// Aorn AIO v1.0's tab row (#1169), which AIMP 5.40's conversion writes as `TabsOffset` 8,0,0,0,
+    /// `TextOffsetsActive` 6,0,6,0 and a centred caption; version 2 keeps the keys in `[SKIN_WIDTHS]`.
+    func testTheTabRowTakesItsOffsetsAndCentresItsCaption() throws {
+        let keys = "Offset=8\nActiveTabMargineOffset=4\nActiveTabTextOffset=-2\n"
+        for (version, text) in [(3, "[TabCtrl]\nActiveTab=Verdana,255,13,2\n\(keys)"),
+                                (2, "[SKIN_OBJS]\n[SKIN_FONTS]\nactivetab=Verdana,255,13,2\n[SKIN_WIDTHS]\n\(keys)")] {
+            let suffix = version == 2 ? "_skin" : ""
+            let skin = try AIMPSkinLoader.load(data: Self.package(version: UInt8(version), entries: [
+                ("main.ini", Self.ini(text)), ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"PlaylistFrame\"/>".utf8)),
+                ("PlaylistLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"TabCtrl\"/>".utf8)),
+                ("MainClient\(suffix).bmp", Self.solid(width: 40, height: 20)),
+                ("ActiveTab\(suffix).bmp", Self.solid(width: 30, height: 10)),
+            ]))
+            let tab = try XCTUnwrap(Self.controls(skin)["PlaylistTab"], "version \(version)")
+            XCTAssertEqual(tab.placement?.margins, [8, 0, 0, 0])
+            guard case .playlistTabs(let tabs) = tab.kind else { return XCTFail("version \(version): not a tab row") }
+            XCTAssertEqual(tabs.alignment, .center)
+            XCTAssertEqual(tabs.offsets, AIMPSkinImage.Margins("6,-2,6,0"))
+            XCTAssertEqual(tabs.activeFont.name, "Verdana")
+        }
+    }
+
     /// A band with no picture of its own takes the ninth's parts, but keeps those it ships.
     func testAnEqualizerBandKeepsThePartsItShips() throws {
         let ini = Self.ini("[SKIN_OBJS]\nAIMPSlider3=0,0,4,20\n[PARENTS]\n")

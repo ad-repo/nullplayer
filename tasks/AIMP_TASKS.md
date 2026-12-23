@@ -69,14 +69,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
-194. **An AIMP 2 skin's playlist tab is not set in, nor its caption centred** (found on Aorn AIO v1.0,
-    ad-repo/nullplayer#1169, 2026-12-22). AIMP 5.40 centres "Default" in the lit tab on Aorn AIO, Eternity v2.6,
-    Cloud, Zoom AIO, Hysteria and ViOLET v2.2 (`AIMPOracle/pairs/2026-12-11-corpus/aimp`); NullPlayer writes it from
-    the tab's left edge, on the tab's border in Aorn. AIMP's conversion of Aorn writes `[TabCtrl]` `Offset=8` as the
-    tab row's `TabsOffset` `8,0,0,0` and gives the tabs `TextAlignment` `taCenter`, `ActiveTabMargineOffset` and
-    `ActiveTabTextOffset` as their text offsets. `AIMPSkinAIMP3.Shape.tabs()` has this for AIMP 3.0's tabs
-    (`aimp3Tabs`) and draws AIMP 2's plainly. Reach: up to all 165 `.acs` skins. **Done when** Aorn's and Eternity
-    v2.6's tab and caption stand where AIMP's do.
 193. **A playlist row's height is up to 2 px off AIMP's in some skins** (found closing A173, 2026-12-22). Lit row, AIMP
     5.40 against NullPlayer (`Flags` 2047, then 983): Analogue 42 against 40 with two
     lines, 25 against 25 with one; 4X 30 against 32, and 17 against 19; Soot's one line 33 against 33. So the
