@@ -27,6 +27,16 @@ final class SkinCatalogTests: XCTestCase {
         XCTAssertEqual(try SkinCatalog.decodeCatalog(Data(json.utf8)).map(\.slug), ["classic-ok"])
     }
 
+    /// `localhost:8000` parses as a URL with a scheme of `localhost`; only an absolute http(s) URL with a host overrides.
+    func testSiteOverrideNeedsAnAbsoluteHTTPURL() {
+        XCTAssertEqual(SkinCatalog.resolveSiteURL("http://localhost:8000").absoluteString, "http://localhost:8000")
+        XCTAssertEqual(SkinCatalog.resolveSiteURL("https://nullplayer.fyi").absoluteString, "https://nullplayer.fyi")
+        for bad in ["nullplayer.fyi", "localhost:8000", "ftp://nullplayer.fyi", "http://", ""] {
+            XCTAssertEqual(SkinCatalog.resolveSiteURL(bad).absoluteString, "https://nullplayer.fyi", bad)
+        }
+        XCTAssertEqual(SkinCatalog.resolveSiteURL(nil).absoluteString, "https://nullplayer.fyi")
+    }
+
     @MainActor
     func testSearchCardsMergeInstalledAndListedSkinsAndFilterByName() {
         let installed = [SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Base 2.91", action: nil, keyEquivalent: ""))]

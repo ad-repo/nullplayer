@@ -43,10 +43,16 @@ enum SkinCatalog {
     }
 
     /// `NULLPLAYER_SITE_URL` points it at a local build of the site (`npx @11ty/eleventy --serve`).
-    static let siteURL: URL = {
-        let override = ProcessInfo.processInfo.environment["NULLPLAYER_SITE_URL"].flatMap(URL.init(string:))
-        return override ?? URL(string: "https://nullplayer.fyi")!
-    }()
+    static let siteURL = resolveSiteURL(ProcessInfo.processInfo.environment["NULLPLAYER_SITE_URL"])
+
+    /// The override when it is an absolute http(s) URL with a host; `localhost:8000` parses as a URL too,
+    /// with `localhost` as its scheme, so it falls back to the production site like any other bad value.
+    nonisolated static func resolveSiteURL(_ override: String?) -> URL {
+        let production = URL(string: "https://nullplayer.fyi")!
+        guard let override, let url = URL(string: override), let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme), url.host != nil else { return production }
+        return url
+    }
 
     static func localSkins() -> [LocalSkin] {
         ContextMenuBuilder.allSkinRows().map { LocalSkin(mode: $0.mode, row: $0.row) }

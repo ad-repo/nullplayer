@@ -200,7 +200,8 @@ private final class SkinCardItem: NSCollectionViewItem {
     private let picture = NSImageView()
     private let name = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
-    private var slug = ""
+    /// The card last shown: a preview that arrives after the item was reused for another card is dropped.
+    private var previewKey = ""
 
     override func loadView() {
         let card = NSView()
@@ -238,7 +239,7 @@ private final class SkinCardItem: NSCollectionViewItem {
     @MainActor
     /// `notesInstalled`: the site's tab, where a skin installed here says so; every card on This Mac is.
     func show(_ card: SkinSearchWindowController.Card, notesInstalled: Bool) {
-        slug = card.slug
+        previewKey = card.previewKey
         name.stringValue = card.name
         detail.stringValue = notesInstalled && card.installed ? "\(card.family) · Installed" : card.family
         view.toolTip = card.installed ? "\(card.name) — click to apply" : card.name
@@ -248,7 +249,7 @@ private final class SkinCardItem: NSCollectionViewItem {
             .withSymbolConfiguration(.init(pointSize: 32, weight: .light))
         Task { @MainActor in
             let image = await SkinPreviewStore.preview(key: card.previewKey, slug: card.slug, onServer: card.onServer)
-            if let image, slug == card.slug { picture.image = image }
+            if let image, previewKey == card.previewKey { picture.image = image }
         }
     }
 }

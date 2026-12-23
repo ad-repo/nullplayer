@@ -19,13 +19,16 @@ enum SkinPreviewStore {
     /// else downloaded and saved when `onServer` (the slug is in the fetched catalog), else nil.
     /// Nothing is fetched for a skin the catalog does not list. `key` names the snapshot; `slug` names
     /// the site's thumbnail.
+    /// Saved thumbnails are kept per site host, so a `NULLPLAYER_SITE_URL` test build never fills the production cache.
     /// ponytail: a saved thumbnail is never refreshed; delete `SkinPreviews/server/` to pick up a
     /// changed one, or compare ETags if the site starts replacing thumbnails.
     static func preview(key: String, slug: String, onServer: Bool) async -> NSImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         let download = onServer && !misses.contains(slug)
-        let picture = await loadPicture(key: key, slug: slug,
-                                        download: download ? SkinCatalog.siteURL.appending(path: "img/thumb/\(slug).webp") : nil)
+        let site = SkinCatalog.siteURL
+        let thumbnail = previewsFolder.appendingPathComponent("server/\(site.host ?? "site")/\(slug).webp")
+        let picture = await loadPicture(key: key, saved: thumbnail,
+                                        download: download ? site.appending(path: "img/thumb/\(slug).webp") : nil)
         // A snapshot saved while a download waited is the preview, not the thumbnail that came back.
         if let saved = cache.object(forKey: key as NSString) { return saved }
         guard let picture else {
@@ -53,10 +56,8 @@ enum SkinPreviewStore {
     }
 
     /// Disk first (the snapshot, then the saved thumbnail), then the site when `download` is set.
-    private nonisolated static func loadPicture(key: String, slug: String, download: URL?) async -> CGImage? {
-        let folder = previewsFolder
-        let saved = folder.appendingPathComponent("server/\(slug).webp")
-        if let picture = decode(url: folder.appendingPathComponent("\(key).png")) ?? decode(url: saved) {
+    private nonisolated static func loadPicture(key: String, saved: URL, download: URL?) async -> CGImage? {
+        if let picture = decode(url: previewsFolder.appendingPathComponent("\(key).png")) ?? decode(url: saved) {
             return picture
         }
         guard let download, let fetched = try? await URLSession.shared.data(from: download),
