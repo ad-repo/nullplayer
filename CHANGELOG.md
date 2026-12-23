@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Playback
+
+- **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app
+  quit as soon as a server track or radio station started playing; nearer 1.0× it could quit later (#1177).
+
 ### UI Size
 
 - **Changed: UI Size below 100% shrinks only the skin.** With a Modern (`.wal`), Media Player, Audion,
