@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **195**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **197**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -69,6 +69,17 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
+196. **Soot's deck, once drawn wide after a page turn, cannot be made narrow** (found closing A182, 2026-12-23;
+    the same on `origin/main` c82c595f). Its right edge dragged from 745 or 752 px to 460 leaves the width as it was:
+    after a launch that restores the session, or after one narrow-to-wide drag. A launch without the restored session
+    narrows once (752 to 410). `AIMPSkinSizing.turn` takes the width of the pages shown as the least width when a turn
+    moves it (`widthMoved`), and Soot's turn to its wide view is made by the window's own width, so the wide
+    view's becomes the least. Read from code, not traced. **Done when** Soot goes 752 to 410 to 752 to 410 by its edge, and Bento's
+    and A4's page turns still size their windows.
+195. **Luminescence AIO v2.9: Library Browser is always ticked and choosing it does nothing** (found closing A182,
+    2026-12-23; the corpus pass of library sources: `deck`, no site, shown). Its library lists are in the deck, in a container
+    whose visibility another item gives, so `AIMPSkinSurfaceSource` finds no page or item of its own to turn. It is the only
+    one of 796 installed skins like it. **Done when** the menu shows and hides its library as its own key does.
 193. **A playlist row's height is up to 2 px off AIMP's in some skins** (found closing A173, 2026-12-22). Lit row, AIMP
     5.40 against NullPlayer (`Flags` 2047, then 983): Analogue 42 against 40 with two
     lines, 25 against 25 with one; 4X 30 against 32, and 17 against 19; Soot's one line 33 against 33. So the

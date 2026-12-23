@@ -132,6 +132,22 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
         XCTAssertEqual(engine.state.script.variables["seen"], "1")
     }
 
+    /// Soot's lists are in its deck as it loads, and go back to its library form once a frame has
+    /// measured a narrow window: NullPlayer's library window serves then.
+    func testSootsNarrowDeckGivesTheLibraryBack() throws {
+        let skin = try AIMPCorpusSkin.load("Soot.acs5")
+        let host = AIMPSkinHostState(player: .probe)
+        func library(_ state: AIMPSkinState) -> AIMPSkinSurfaceSource {
+            AIMPSkinSurfaceSource(.library, flow: AIMPSkinDataflow(skin: skin, host: host, state: state))
+        }
+        var state = AIMPSkinScript.perform([.load], skin: skin, host: host, state: AIMPSkinState()).state
+        XCTAssertTrue(library(state).drawsSurface, "before a frame, the wide deck's trigger shows")
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 420, height: 640), host: host, state: state))
+        state.script.autoHidden = frame.autoHidden
+        state = AIMPSkinScript.perform([.frame], skin: skin, host: host, state: state).state
+        XCTAssertFalse(library(state).drawsSurface)
+    }
+
     /// Soot at 817x700, playing, its load scripts run (`AIOMode`) and the items drawn sized (`OnResize`): its
     /// library tree and table in the deck's panes, its tree pane's footer over the tree's foot, its
     /// tab column on the right, as AIMP 5.40 draws the wide deck.
@@ -158,6 +174,14 @@ final class AIMPSkinSootLayoutTests: XCTestCase {
         let resized = frame.namedRects.keys.filter { skin.index.resizeHandlers[$0] != nil }.sorted()
         run(resized.map { .handle(skin.index.resizeHandlers[$0] ?? "", sender: $0, arguments: [:]) })
         frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, host: host, state: state))
+        // The library is the deck's, on the page its Now Playing keys turn: the menu ticks it, and
+        // NullPlayer's window stays shut.
+        let flow = AIMPSkinDataflow(skin: skin, host: host, state: state)
+        let library = AIMPSkinSurfaceSource(.library, flow: flow)
+        guard case .deck(let site, let pages) = library else { return XCTFail("the wide deck's library") }
+        XCTAssertEqual(site, "liAioLibrary")
+        XCTAssertEqual(pages, [])
+        XCTAssertTrue(library.isShown(flow))
         let rects = frame.namedRects
         XCTAssertEqual(try XCTUnwrap(rects["liMlTreeView"]), try XCTUnwrap(rects["liAioTreeViewHost"]), "the library's tree in the tree pane")
         XCTAssertEqual(try XCTUnwrap(rects["liMlTable"]), try XCTUnwrap(rects["liAioTableHost"]), "its table over the playlist")

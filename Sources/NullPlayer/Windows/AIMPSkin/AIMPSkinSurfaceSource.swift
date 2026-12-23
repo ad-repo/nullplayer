@@ -28,14 +28,14 @@ enum AIMPSkinSurfaceSource {
             if !own.isEmpty { self = .forms(own); return }
             // Not its tabbed pages: AIMP 5.40 opens Hitachi DA-1000 on its CD page and Easiness_2 on its
             // library with a playlist playing, so a playlist shown does not turn the pages around it.
-            self = Self.deckPlaylist(skin).map { .deck(site: $0.site, pages: []) } ?? .none
+            self = Self.deckPlaylist(flow).map { .deck(site: $0.site, pages: []) } ?? .none
         // A library form is the skin's only while it is docked in the deck now (it never opens a window
         // of its own, `AIMPSkin`): undocked, by its site or a script's `Undock`, NullPlayer's window serves.
         // With none, the deck's own library lists, on the tabbed page that holds them (FUi's `Library`).
         case .library:
             let own = skin.companions(.library).filter { flow.isDocked($0.name) }
             if !own.isEmpty { self = .forms(own); return }
-            self = Self.deckLibrary(skin).map { .deck(site: $0.site, pages: $0.pages) } ?? .none
+            self = Self.deckLibrary(flow).map { .deck(site: $0.site, pages: $0.pages) } ?? .none
         // Only the form AIMP's equalizer action shows: other skins' equalizer forms are their own keys'
         // to show, NullPlayer's window beside them.
         case .equalizer:
@@ -82,17 +82,19 @@ enum AIMPSkinSurfaceSource {
     /// Where the main form draws a playlist of its own (a `PlaylistBox` in the deck): `.some(site)`,
     /// the item named `PlaylistFrame` that holds it where there is one, `.some(nil)` where the list
     /// has no such item around it; nil where the deck draws none.
-    private static func deckPlaylist(_ skin: AIMPSkin) -> DeckSite? {
-        deckSite(skin, isSite: { $0.caseInsensitiveCompare("PlaylistFrame") == .orderedSame }) {
+    private static func deckPlaylist(_ flow: AIMPSkinDataflow) -> DeckSite? {
+        deckSite(flow, isSite: { $0.caseInsensitiveCompare("PlaylistFrame") == .orderedSame }) {
             if case .playlist = $0 { true } else { false }
         }
     }
 
-    /// Where the main form draws library lists of its own: `.some(page)`, the tabbed group's page that
-    /// holds them, whose `Visibility` the skin's library key turns (FUi's `Library`, beside its
-    /// `Playlists`); `.some(nil)` where they are always there; nil where the deck draws none.
-    private static func deckLibrary(_ skin: AIMPSkin) -> DeckSite? {
-        deckSite(skin, isSite: { skin.index.tabOf[$0] != nil }) {
+    /// Where the main form draws library lists: its own, or its library form's while a script has them in
+    /// the deck (Soot's `AIOMode`, in a wide window). `.some(site)`, what the skin's library key shows
+    /// them by: the page the user turns to (FUi's `Library`, beside its `Playlists`), or an item that
+    /// starts hidden (Office2016's `Library_TAB`); `.some(nil)` where they are always there; nil where
+    /// the deck draws none.
+    private static func deckLibrary(_ flow: AIMPSkinDataflow) -> DeckSite? {
+        deckSite(flow, isSite: { isTurnedPage($0, flow) || startsHidden($0, flow) }) {
             switch $0 {
             case .libraryTree, .libraryTable: true
             default: false
@@ -100,24 +102,34 @@ enum AIMPSkinSurfaceSource {
         }
     }
 
+    /// Whether `name` is a tabbed group's page the user turns to, not one the group follows something else to.
+    private static func isTurnedPage(_ name: String, _ flow: AIMPSkinDataflow) -> Bool {
+        flow.skin.index.tabOf[name].map { flow.isTurnedByUser($0.group) } ?? false
+    }
+
+    /// Whether item `name` starts hidden with no binding to show it: only a key or a script does.
+    private static func startsHidden(_ name: String, _ flow: AIMPSkinDataflow) -> Bool {
+        flow.skin.index.hiddenItems.contains(name) && flow.skin.index.byName[name]?.gates.isEmpty == true
+    }
+
     /// Where the deck draws a surface: the innermost item around its first control that passes `isSite`
-    /// (nil where none does), and the tabbed pages on the way down to it.
+    /// (nil where none does), and the pages the user turns on the way down to it.
     private struct DeckSite {
         let site: String?
         let pages: [String]
     }
 
-    /// The first control in the main form `holds` passes, with its site (`DeckSite`), or nil where the
-    /// deck has none.
-    private static func deckSite(_ skin: AIMPSkin, isSite: (String) -> Bool, holds: (AIMPControlClass) -> Bool) -> DeckSite? {
-        // `route`: the tabbed pages above `item`, outermost first.
+    /// The first control the main form holds now (`AIMPSkinDataflow.items(in:)`) that `holds` passes, with its
+    /// site (`DeckSite`), or nil where the deck has none.
+    private static func deckSite(_ flow: AIMPSkinDataflow, isSite: (String) -> Bool, holds: (AIMPControlClass) -> Bool) -> DeckSite? {
+        // `route`: the turned pages above `item`, outermost first.
         func find(_ item: AIMPSkinItem, route: [String], site: DeckSite?) -> DeckSite? {
             let site = item.name.flatMap { isSite($0) ? DeckSite(site: $0, pages: route) : nil } ?? site
-            if item.controls.contains(where: { holds($0.kind) }) { return site ?? DeckSite(site: nil, pages: []) }
-            let below = item.name.flatMap { skin.index.tabOf[$0] != nil ? route + [$0] : nil } ?? route
-            for child in item.items { if let found = find(child, route: below, site: site) { return found } }
+            if flow.controls(in: item, own: item.controls).contains(where: { holds($0.kind) }) { return site ?? DeckSite(site: nil, pages: []) }
+            let below = item.name.flatMap { isTurnedPage($0, flow) ? route + [$0] : nil } ?? route
+            for child in flow.items(in: item) { if let found = find(child, route: below, site: site) { return found } }
             return nil
         }
-        return skin.index.form(nil).flatMap { find($0, route: [], site: nil) }
+        return flow.skin.index.form(nil).flatMap { find($0, route: [], site: nil) }
     }
 }

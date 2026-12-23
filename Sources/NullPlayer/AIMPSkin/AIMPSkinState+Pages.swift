@@ -19,6 +19,40 @@ extension AIMPSkinDataflow {
         }
     }
 
+    /// The counter `group`'s `ActivePage` binding reads, where only a key or a script moves it
+    /// (`keepsCounter`): Soot's `liAioContent` on `AIONowPlayingScreen`.
+    private func pageCounter(_ group: String) -> String? {
+        guard let link = pageLink(group), link.pin == "Position", let counter = link.source, keepsCounter(counter) else { return nil }
+        return counter
+    }
+
+    /// Whether the user turns `group`: nothing binds its page, or a counter of the user's does. One bound to
+    /// anything else follows it: Soot's `MainTabbed` its window's width, `liAioPlaceholderTabbed` a transition.
+    func isTurnedByUser(_ group: String) -> Bool { pageLink(group) == nil || pageCounter(group) != nil }
+
+    /// The counter and the position of it that turn `group` to `page`; nil for a group no counter of
+    /// the user's turns, or a page none of its positions reads as.
+    func counterTurn(_ group: String, to page: Int) -> (counter: String, position: Int)? {
+        guard let counter = pageCounter(group), let positions = skin.index.counterModule(counter) else { return nil }
+        var state = self.state
+        // The first positions only: a skin may declare any `Module`, and a group has few pages.
+        let position = (0..<min(positions, Self.mostPagePositions)).first { position in
+            state.script[counter].counter = position
+            return AIMPSkinDataflow(skin: skin, host: host, state: state).boundPage(group) == page
+        }
+        return position.map { (counter, $0) }
+    }
+    private static let mostPagePositions = 64
+
+    /// A counter kept across launches: one the skin declares, bound to nothing. A name a skin update
+    /// dropped is not one; nor is a bound counter, which takes its binding's value as the skin loads
+    /// (AIMP 5.40 sets Denon Classic Style's `Speakers_Counter` back to its commutator's), and held
+    /// would no longer follow it.
+    func keepsCounter(_ name: String) -> Bool {
+        guard let provider = skin.index.providers[name], provider.kind.isCounter else { return false }
+        return provider.bindings["Position"] == nil
+    }
+
     /// Whether page `page` of `group` is on by its own `Visibility` bindings: all on, or none.
     func pageIsOn(_ group: String, page: Int, depth: Int = 0) -> Bool {
         guard let pages = skin.index.pageGates[group], pages.indices.contains(page) else { return true }

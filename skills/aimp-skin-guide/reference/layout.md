@@ -508,6 +508,23 @@ blocker 1): the real `ClassicLibraryBrowserView`, hosted through `EmbeddedLibrar
 search and history work. The renderer draws only the list area's fill and the skin's chrome around it;
 the probe's renders therefore show filled list areas.
 
+**The deck's library is wherever its lists are now**, not where the skin wrote them. Soot's `AIOMode`
+script moves `liMlTreeView` and `liMlTable` out of `MusicLibraryFrame` into the deck once it is 550 px
+wide, and back below that. `AIMPSkinSurfaceSource` walks what each item holds now
+(`AIMPSkinDataflow.items(in:)`, `controls(in:own:)`, which the layout draws from too), so the wide
+deck's lists are the library the menu ticks and turns, and the narrow deck has none.
+
+- **Which page is turned.** Only a page the user turns: a group whose `ActivePage` follows a value of
+  the skin's (Soot's `MainTabbed`, its deck's width) is left out (`isTurnedByUser`). One bound to a
+  counter (Soot's `liAioContent`, `AIONowPlayingScreen`) is turned by the counter, as the skin's key
+  does it (`counterTurn`), so what else reads the counter follows.
+- **No page.** An item written hidden and bound to nothing (Office2016's `Library_TAB`, Toloka's
+  `FonotekaContainer`) is shown and hidden itself.
+- **Lists that come and go.** A library the user opened follows them
+  (`AIMPSkinMainWindowController.followLibraryLists`): in the deck NullPlayer's window closes, out of it
+  the window opens again, as Soot's `AIOMLRestore` puts back its own. One the deck showed unasked opens
+  nothing. The lists must stay half a second: Soot's go in and out four times as it loads.
+
 List colours come from `Style` (`.acs4`, a nested `Value`) or `StyleContent` (`.acs5`, the value
 itself), ARGB: `RowColor1`/`2`, `RowColorSelected`, `RowColorSelectedText`, `RowColorText`,
 `ColorContent`. The library's colour the browser as AIMP 5.40 draws its lists (ad-repo/nullplayer#1055):

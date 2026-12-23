@@ -30,6 +30,8 @@ struct AIMPSkinDataflow {
         var items: [Key: Double] = [:]
         var pages: [Key: Int] = [:]
         var texts: [Key: String] = [:]
+        /// What scripts moved, and into what (`AIMPSkinState.Script.parents`): read for every item of a walk.
+        var parents: [String: String]?
 
         /// What `table` holds for `name` at `depth`, else `make()`'s answer, kept there.
         func cached<Value>(_ table: ReferenceWritableKeyPath<Memo, [Key: Value]>, _ name: String, depth: Int,
@@ -88,6 +90,30 @@ struct AIMPSkinDataflow {
 
     /// The item `name` sits in now.
     func parent(of name: String) -> String? { state.script[name].parent ?? skin.index.parentOf[name] }
+
+    /// The items written in `item`, less any a script moved out, plus any it moved in (`Parent :=`).
+    func items(in item: AIMPSkinItem) -> [AIMPSkinItem] {
+        moved(item.items, holder: item.name) { if case .item(let item) = $0 { item } else { nil } }
+    }
+
+    /// The controls an item or control holds now (`own` as written), as `items(in:)`.
+    func controls(in element: AIMPSkinElement, own: [AIMPSkinControl]) -> [AIMPSkinControl] {
+        moved(own, holder: element.name) { if case .control(let control) = $0 { control } else { nil } }
+    }
+
+    /// `own` less any a script moved out of `holder`, plus any it moved in, by name.
+    private func moved<Element: AIMPSkinElement>(_ own: [Element], holder name: String?,
+                                                 as kind: (AIMPSkinIndex.Element) -> Element?) -> [Element] {
+        let moved = memo.parents ?? state.script.parents
+        memo.parents = moved
+        guard !moved.isEmpty else { return own }
+        // An unnamed holder (a form's root) keeps none it lost either, so an item moved under its own
+        // descendant is not reached twice, round and round.
+        let kept = own.filter { child in child.name.flatMap { moved[$0] }.map { $0 == name } ?? true }
+        guard let name else { return kept }
+        return kept + moved.filter { $0.value == name && skin.index.parentOf[$0.key] != name }.keys.sorted()
+            .compactMap { skin.index.byName[$0].flatMap(kind) }
+    }
 
     /// `value` as provider `name` holds it: wrapped by its `Module`, when it has one. A `Module` of 1
     /// holds it at 0, as AIMP does; `AIMPSkinIndex.counterModule`, the positions a control can show, has none then.

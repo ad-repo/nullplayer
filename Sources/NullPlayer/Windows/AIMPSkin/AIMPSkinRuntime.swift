@@ -181,7 +181,7 @@ final class AIMPSkinRuntime {
         // Where the skin's counters were left, before its load scripts run, as AIMP restores them,
         // wrapped by the `Module` the skin declares now.
         let flow = self.flow
-        for (name, position) in records?.counters ?? [:] where keepsCounter(name) {
+        for (name, position) in records?.counters ?? [:] where flow.keepsCounter(name) {
             state.script[name].counter = flow.wrapped(position, counter: name)
         }
         // The page each group was left on, by its name, also before the load scripts run: a page
@@ -199,15 +199,6 @@ final class AIMPSkinRuntime {
         keepPages()
     }
 
-    /// A counter kept across launches: one the skin declares, bound to nothing. A name a skin update
-    /// dropped is not one; nor is a bound counter, which takes its binding's value as the skin loads
-    /// (AIMP 5.40 sets Denon Classic Style's `Speakers_Counter` back to its commutator's), and held
-    /// would no longer follow it.
-    private func keepsCounter(_ name: String) -> Bool {
-        guard let provider = skin.index.providers[name], provider.kind.isCounter else { return false }
-        return provider.bindings["Position"] == nil
-    }
-
     /// Keeps where the skin's counters were left (`AIMPSkinStore.Skin.counters`): those away from
     /// their `PositionDefault`, as AIMP 5.40 writes them (Denon Classic Style's `Dur_Counter`, default 9,
     /// is written at 0; at 9 it is not). Called as the skin goes (a skin switch, the app quitting), not
@@ -217,7 +208,7 @@ final class AIMPSkinRuntime {
         guard let records else { return }
         let flow = self.flow
         records.setCounters(state.script.objects.values(\.counter).filter { name, position in
-            guard keepsCounter(name), let provider = skin.index.providers[name] else { return false }
+            guard flow.keepsCounter(name), let provider = skin.index.providers[name] else { return false }
             return position != flow.wrapped(provider.positionDefault, counter: name)
         })
     }
@@ -400,7 +391,22 @@ final class AIMPSkinRuntime {
     }
 
     /// The skin's load scripts, once, with the actions they ask for.
-    func start() { run(.load) }
+    func start() {
+        run(.load) { [weak self] _ in
+            guard let self else { return }
+            self.loadScriptsRan = true
+            let waiting = self.awaitingLoadScripts
+            self.awaitingLoadScripts = []
+            waiting.forEach { $0() }
+        }
+    }
+
+    /// Runs `body` once the load scripts have run, now if they have; never for a skin stopped before.
+    func afterLoadScripts(_ body: @escaping () -> Void) {
+        if loadScriptsRan { body() } else { awaitingLoadScripts.append(body) }
+    }
+    private var loadScriptsRan = false
+    private var awaitingLoadScripts: [() -> Void] = []
 
     /// Stops the clock and drops the scripts' work still to land; the skin is going.
     func stop() {
@@ -735,29 +741,39 @@ final class AIMPSkinRuntime {
     /// as the skin's own page keys do: shown, every tabbed page around it (`pages`, outermost first) turns
     /// to it too, and its script `Visible` gives way to its pages; hidden, it turns its group to the
     /// group's next page (`Playlists`), never to none, and only while it is on its page. A page's
-    /// `Visibility` set alone does not turn it.
+    /// `Visibility` set alone does not turn it. A group that follows a counter (Soot's `liAioContent`) is
+    /// turned by the counter, after the change, as the skin's key does, so what else reads it follows.
     func setVisible(_ changes: [(name: String, visible: Bool)], decks: [(site: String, pages: [String], visible: Bool)] = []) {
         guard !changes.isEmpty || !decks.isEmpty else { return }
         let flow = self.flow
         let index = flow.skin.index
         var state = self.state
         for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
+        var counters: [(counter: String, position: Int)] = []
+        func turn(_ group: String, to page: Int) {
+            guard let turn = flow.counterTurn(group, to: page) else { return state.turn(group, to: page, mirroring: true, flow: flow) }
+            state.release(.page, of: group)
+            counters.append(turn)
+        }
         for deck in decks {
             let route = deck.pages + [deck.site]
-            guard let tab = index.tabOf[deck.site], let count = index.groups[tab.group]?.count, count > 1 else {
-                state.override(.visible, of: deck.site, to: deck.visible, flow: flow)
-                continue
-            }
+            let tab = index.tabOf[deck.site], count = tab.flatMap { index.groups[$0.group]?.count } ?? 0
             if deck.visible {
                 for name in route {
-                    if let page = index.tabOf[name] { state.turn(page.group, to: page.index, mirroring: true, flow: flow) }
+                    guard let page = index.tabOf[name] else { continue }
+                    turn(page.group, to: page.index)
                     state.release(.visible, of: name)
                 }
-            } else if route.allSatisfy({ flow.isOnActivePage($0) }) {
-                state.turn(tab.group, to: (tab.index + 1) % count, mirroring: true, flow: flow)
+                if count < 2 { state.override(.visible, of: deck.site, to: true, flow: flow) }
+            } else if let tab, count > 1 {
+                guard route.allSatisfy({ flow.isOnActivePage($0) }) else { continue }
+                turn(tab.group, to: (tab.index + 1) % count)
                 state.release(.visible, of: deck.site)
+            } else {
+                state.override(.visible, of: deck.site, to: false, flow: flow)
             }
         }
         self.state = state
+        for turn in counters { setCounter(turn.counter, to: turn.position) }
     }
 }

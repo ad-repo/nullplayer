@@ -338,7 +338,7 @@ final class AIMPSkinLayout {
     /// What `item` holds now: its own items, less any a script moved out, plus any it moved in
     /// (`Parent :=`); a dock site also holds its form while it is docked.
     func heldItems(_ item: AIMPSkinItem) -> [AIMPSkinItem] {
-        var held = moved(item.items, holder: item.name) { if case .item(let item) = $0 { item } else { nil } }
+        var held = flow.items(in: item)
         if item.isDockSite, let name = item.name, let site = skin.index.sites[name], flow.isDocked(site.form),
            let holder = skin.index.holders[name] {
             held.append(holder)
@@ -348,21 +348,8 @@ final class AIMPSkinLayout {
 
     /// The controls an item or control holds now (`own`), as `heldItems`.
     func heldControls(_ element: AIMPSkinElement, own: [AIMPSkinControl]) -> [AIMPSkinControl] {
-        let held = moved(own, holder: element.name) { if case .control(let control) = $0 { control } else { nil } }
+        let held = flow.controls(in: element, own: own)
         return layingControls.isEmpty ? held : held.filter { !layingControls.contains($0.id) }
-    }
-
-    /// `own` less any a script moved out of `holder`, plus any it moved in, by name.
-    private func moved<Element: AIMPSkinElement>(_ own: [Element], holder name: String?,
-                                                 as kind: (AIMPSkinIndex.Element) -> Element?) -> [Element] {
-        let moved = flow.state.script.parents
-        guard !moved.isEmpty else { return own }
-        // An unnamed holder (a form's root) keeps none it lost either, so an item moved under its own
-        // descendant is not reached twice, round and round.
-        let kept = own.filter { child in child.name.flatMap { moved[$0] }.map { $0 == name } ?? true }
-        guard let name else { return kept }
-        return kept + moved.filter { $0.value == name && skin.index.parentOf[$0.key] != name }.keys.sorted()
-            .compactMap { skin.index.byName[$0].flatMap(kind) }
     }
 
     /// Where `item`'s shown items go in `rect`: docked edges in the order AIMP docks them

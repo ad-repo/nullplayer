@@ -228,4 +228,84 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
         XCTAssertEqual(site, "PlaylistFrame")
         XCTAssertEqual(pages, [])
     }
+
+    // MARK: - Lists a script moves into the deck
+
+    /// Soot's wide deck in small: `Lists`, written in the library form, goes to `Host` on the `Browse` page
+    /// of `Screens`, which follows the counter `Playing` (`not Value`), inside `Mode`, which follows the
+    /// counter `Wide` that `Trigger` drives.
+    private static func movedListsSkin() throws -> AIMPSkin {
+        let group = { (name: String, link: String, pages: String) in
+            #"<item class="LayoutTabbedGroup" name="\#(name)"><properties><property name="Alignment" value="laClient"/><property name="Bindings">\#(link)</property></properties><items>\#(pages)</items></item>"#
+        }
+        let screens = group("Screens", #"<link Source="Playing" SourcePin="Position" TargetPin="ActivePage" Expression=" not Value"/>"#,
+                            #"<item class="LayoutContainer" name="NowPlaying"/><item class="LayoutContainer" name="Browse"><items><item class="LayoutContainer" name="Host"/></items></item>"#)
+        let mode = group("Mode", #"<link Source="Wide" SourcePin="Position" TargetPin="ActivePage"/>"#,
+                         #"<item class="LayoutContainer" name="Small"/><item class="LayoutContainer" name="Big"><items>\#(screens)</items></item>"#)
+        let main = #"<layout><items><item class="LayoutContainer" name="Trigger"/>\#(mode)</items></layout>"#
+        let library = #"<layout><items><item class="LayoutContainer" name="Home"><items><item class="LayoutContainer" name="Lists"><controls><control name="Table" link="MLTable"/></controls></item></items></item></items></layout>"#
+        let schema = """
+        <schema><forms><form name="MusicLibraryFrame" master="AIMPMainForm"/></forms><providers>
+          <provider name="Playing" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/></properties></provider>
+          <provider name="Wide" class="LogicalOperatorCounter"><properties><property name="Module" value="2"/>
+            <property name="Bindings"><link Source="Trigger" SourcePin="Visibility" TargetPin="Position"/></property></properties></provider>
+        </providers></schema>
+        """
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("MusicLibraryFrame.xml", library)]))
+    }
+
+    /// A script's `FindObject('Lists').Parent := FindObject(holder)`.
+    private static func moveLists(to holder: String) -> String {
+        "<assignstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'Lists'\"/></expr><node text=\"Parent\"/></dsgn>"
+            + "<expr><dsgn><node text=\"FindObject\"/><expr><string text=\"'\(holder)'\"/></expr></dsgn></expr></assignstmt>"
+    }
+
+    /// Lists a script moved into the deck are the deck's, on the page the user turns to (`Mode` follows the
+    /// window, so it is not one); moved back, NullPlayer's window serves again.
+    func testListsAScriptMovesIntoTheDeckAreTheDecks() throws {
+        let skin = try Self.movedListsSkin()
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin)) else { return XCTFail("in the unopened form") }
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.library, flow: try Self.flow(skin, after: Self.moveLists(to: "Host"))) else {
+            return XCTFail("the deck's library")
+        }
+        XCTAssertEqual(site, "Browse")
+        XCTAssertEqual(pages, [])
+        let back = try Self.flow(skin, after: Self.moveLists(to: "Host") + Self.moveLists(to: "Home"))
+        guard case .none = AIMPSkinSurfaceSource(.library, flow: back) else { return XCTFail("back in the unopened form") }
+    }
+
+    /// A page that follows a counter is turned by the counter, so what else reads it follows too.
+    @MainActor
+    func testAPageOnACounterIsTurnedByItsCounter() async throws {
+        let runtime = AIMPSkinRuntime(skin: try Self.movedListsSkin(), player: .probe)
+        func turn(_ visible: Bool, counter: Double) async throws {
+            runtime.setVisible([], decks: [(site: "Browse", pages: [], visible: visible)])
+            for _ in 0..<200 where runtime.flow.value("Playing", "Position") != counter { try await Task.sleep(nanoseconds: 10_000_000) }
+            XCTAssertEqual(runtime.flow.value("Playing", "Position"), counter)
+            XCTAssertNil(runtime.state.script["Screens"].activePage, "no turn over the binding")
+            XCTAssertEqual(AIMPSkinSurfaceSource.deck(site: "Browse", pages: []).isShown(runtime.flow), visible)
+        }
+        XCTAssertTrue(AIMPSkinSurfaceSource.deck(site: "Browse", pages: []).isShown(runtime.flow))
+        try await turn(false, counter: 1)
+        try await turn(true, counter: 0)
+    }
+
+    /// Lists in an untabbed item that starts hidden (Office2016's `Library_TAB`, Toloka's
+    /// `FonotekaContainer`) read hidden until shown.
+    @MainActor
+    func testADeckLibraryThatStartsHiddenShowsAndHides() throws {
+        let main = """
+        <layout><items><item class="LayoutContainer" name="LibraryTab"><properties><property name="Alignment" value="laClient"/>
+          <property name="InitialVisible" value="False"/></properties><controls><control name="Table" link="MLTable"/></controls></item></items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck(let site, let pages) = AIMPSkinSurfaceSource(.library, flow: runtime.flow) else { return XCTFail("the deck's library") }
+        XCTAssertEqual(site, "LibraryTab")
+        let source = AIMPSkinSurfaceSource.deck(site: site, pages: pages)
+        XCTAssertFalse(source.isShown(runtime.flow))
+        for visible in [true, false] {
+            runtime.setVisible([], decks: [(site: "LibraryTab", pages: pages, visible: visible)])
+            XCTAssertEqual(source.isShown(runtime.flow), visible)
+        }
+    }
 }

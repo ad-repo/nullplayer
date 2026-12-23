@@ -80,7 +80,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         XCTAssertTrue(controller.deferUntilSkinLoads(.playlist) { opened.append(controller.drawsSurface(.playlist)) })
         XCTAssertEqual(opened, [])
 
-        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in controller.loadedSkinURL != nil }, object: nil)
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !opened.isEmpty }, object: nil)
         wait(for: [loaded], timeout: 10)
         XCTAssertEqual(opened, [true], "replayed once, with the skin's own playlist to route to")
         XCTAssertFalse(controller.deferUntilSkinLoads(.playlist) { XCTFail("held") })
