@@ -95,6 +95,57 @@ final class AIMPSkinScriptBudgetTests: XCTestCase {
         XCTAssertEqual(engine.state.script.variables["seen"], "\(count)")
     }
 
+    /// A run's expression depth is the job's, not each run's: a counter a script moves runs its script
+    /// where the moving expression stood. Each counter in a chain evaluates a 100-deep expression whose
+    /// leftmost term moves the next counter, so each run starts 100 levels below its caller's. Starting
+    /// each run from zero reached all ten counters (32 runs of 100 deep); the shared depth stops it
+    /// within a few.
+    @MainActor func testNestedRunsShareTheExpressionDepth() throws {
+        let links = 10
+        let terms = ["<dsgn><node text=\"Hop\"/></dsgn>"] + Array(repeating: "<op text=\"+\"/><number text=\"1\"/>", count: 99)
+        let sum = AIMPSkinScriptTests.assign("Seen", terms.joined())
+        var providers = "", scripts: [String: String] = [:]
+        for i in 0..<links {
+            providers += "<provider name=\"Cnt\(i)\" class=\"ScriptableOperatorCounter\"><properties><property name=\"Script\" value=\"s\(i)\"/></properties></provider>"
+            let hop = i + 1 < links ? AIMPSkinScriptTests.set("Cnt\(i + 1)", "Position", "1") : ""
+            scripts["s\(i)"] = """
+            <program>
+              <procedure><name text="Hop"/><compoundstmt>\(hop)</compoundstmt></procedure>
+              <procedure><name text="Execute"/><compoundstmt>\(sum)</compoundstmt></procedure>
+            </program>
+            """
+        }
+        let skin = try AIMPSkinScriptTests.skin(scripts: scripts, schema: "<providers>\(providers)</providers>")
+        let engine = AIMPSkinScript.Engine(skin: skin, host: AIMPSkinHostState(player: .probe), state: AIMPSkinState())
+        let start = AIMPSkinScriptTests.set("Cnt0", "Position", "1")
+        try engine.run(AIMPSkinScript.compile(AIMPTestProject.node(
+            "<program><procedure><name text=\"Execute\"/><compoundstmt>\(start)</compoundstmt></procedure></program>")))
+        let reached = (0..<links).filter { engine.state.script["Cnt\($0)"].counter == 1 }.count
+        XCTAssertLessThanOrEqual(reached, 4, "the chain stops at the shared expression depth, not the 32-run call depth")
+    }
+
+    /// Writing a preamp scans the queue of asks it replaces, charged as text is: a loop of `Execute`s
+    /// and preamp writes spends the text budget once the scans add up (about 3,000 iterations), where
+    /// uncharged it ran to the step limit, scanning a queue of up to 5,000 asks each time.
+    @MainActor func testReplacingAQueuedAskIsCharged() throws {
+        let ask = "<callstmt><dsgn><node text=\"FindObject\"/><expr><string text=\"'acPlayerPlay'\"/></expr><node text=\"Execute\"/></dsgn></callstmt>"
+        let body = ask + AIMPSkinScriptTests.set("prvEqualizer", "PreampValue", "0.5")
+        let (stop, budget) = try spend(Self.forever(body))
+        XCTAssertEqual(stop, "text budget")
+        XCTAssertLessThan(budget.steps, AIMPSkinScript.Budget.stepLimit)
+    }
+
+    /// A `Set('Template')`'s expansion is built only to its limit: a few bytes of `@Lng:k;` name strings
+    /// of any length, so 700 of them naming a 4 KB string expand to 2.8 MB, built then refused.
+    func testAnExpansionIsBuiltOnlyToItsLimit() {
+        let strings = ["k": String(repeating: "x", count: 4_000)]
+        let text = String(repeating: "@Lng:k;", count: 700)
+        let capped = AIMPSkinLanguage.expanded(text, strings: strings, limit: AIMPSkinTemplate.textLimit)
+        XCTAssertGreaterThan(capped.utf8.count, AIMPSkinTemplate.textLimit, "refused by its caller")
+        XCTAssertLessThan(capped.utf8.count, 2 * 4_000 + 1, "two strings' worth, not 700")
+        XCTAssertEqual(AIMPSkinLanguage.expanded("@Lng:k;", strings: strings, limit: AIMPSkinTemplate.textLimit).utf8.count, 4_000)
+    }
+
     /// A host call's text in and out is charged as a built-in's is: a loop of `ConfigGet`s each
     /// handing back 4,000 bytes spends the text budget long before its steps.
     @MainActor func testHostCallTextIsCharged() throws {

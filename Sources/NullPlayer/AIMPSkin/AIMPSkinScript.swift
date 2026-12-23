@@ -47,6 +47,8 @@ enum AIMPSkinScript {
         private(set) var steps = 0
         private(set) var bytes = 0
         private var depth = 0
+        /// How deep the expressions being worked out are across every run the job starts (`Run.evaluate`).
+        var expressionDepth = 0
 
         var isSpent: Bool { steps >= Self.stepLimit || bytes >= Self.byteLimit }
 

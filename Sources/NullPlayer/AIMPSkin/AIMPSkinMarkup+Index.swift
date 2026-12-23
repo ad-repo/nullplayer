@@ -103,6 +103,7 @@ extension AIMPSkinIndex {
             providers[name] = Provider(Self.fedByPlayback(node, name: name), names: names)
         }
         let sorted = providers.sorted { $0.key < $1.key }
+        providersInOrder = sorted.map { ($0.key, $0.value) }
         timers = sorted.filter { $0.value.kind == .timer }.map { ($0.key, $0.value) }
         visualizationHandlers = sorted.filter { $0.value.kind == .visualizationHandler }.map { ($0.key, $0.value) }
         for variable in schema?.child("variables")?.children("variable") ?? [] {

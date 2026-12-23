@@ -110,4 +110,15 @@ extension AIMPSkinState {
         turn(tab.group, to: tab.index, mirroring: false, flow: flow)
         script[tab.group].pageGate = flow.pagesShownByBindings(tab.group)
     }
+
+    /// A script's `Visible` on `name`: a page shown turns its group to it, the rest going
+    /// (`showTurnsGroup`, `showPage`); otherwise the value holds until its `Visibility` bindings next
+    /// change from where they stand now (`override`).
+    mutating func setVisible(_ name: String, to visible: Bool, keysScriptAtLoad: Bool, flow: AIMPSkinDataflow) {
+        if visible, let tab = flow.skin.index.tabOf[name], flow.showTurnsGroup(tab, keysScriptAtLoad: keysScriptAtLoad) {
+            showPage(tab, flow: flow)
+        } else {
+            override(.visible, of: name, to: visible, flow: flow)
+        }
+    }
 }

@@ -113,6 +113,14 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertEqual(AIMPSkinAudioEngineHost.seekTime(-5, duration: 200), 0)
     }
 
+    /// A finite seek past the end of a track of unknown length is held to the ceiling, not forwarded as
+    /// it is: the engine takes a time it can represent.
+    func testASeekPastAnUnknownLengthIsHeldToTheCeiling() {
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seekTime(1e308, duration: 0), AIMPSkinAudioEngineHost.unknownLengthCeiling)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seekTime(1e308, duration: 200), 199)
+        XCTAssertEqual(AIMPSkinAudioEngineHost.seekTime(30, duration: 0), 30)
+    }
+
     /// A host released without `stop` leaves no observer behind: an effect switched afterwards no
     /// longer reaches the skin it served.
     func testAHostReleasedUnstoppedStopsObserving() {

@@ -100,12 +100,15 @@ enum AIMPSkinLanguage {
     /// Every `@Lng:key;` in `text` (`@Lng:53; - @Lng:36;`) through the skin's strings, else AIMP's
     /// own (`playerString`); a key neither has reads as nothing, as a Delphi `ReadString` with no
     /// default does (Kantaris-Teyp 1.9's colour captions are in its Turkish file alone).
-    static func expanded(_ text: String, strings: [String: String]) -> String {
+    /// `limit`: once the expansion passes it, the rest is not built (a script's few bytes of `@Lng:k;`
+    /// can name strings of any length), and what is returned is over `limit`, for the caller to refuse.
+    static func expanded(_ text: String, strings: [String: String], limit: Int = .max) -> String {
         var out = "", rest = text[...]
         while let start = rest.range(of: "@Lng:"), let end = rest.range(of: ";", range: start.upperBound..<rest.endIndex) {
             let key = String(rest[start.upperBound..<end.lowerBound])
             out += rest[..<start.lowerBound]
             out += strings[key] ?? playerString(key) ?? ""
+            guard out.utf8.count <= limit else { return out }
             rest = rest[end.upperBound...]
         }
         out += rest

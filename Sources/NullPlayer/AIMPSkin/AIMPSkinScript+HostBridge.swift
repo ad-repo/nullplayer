@@ -302,10 +302,10 @@ extension AIMPSkinScript.Run {
         // The equalizer in dB: `BandValue<n>` (AIMP's band n) and `PreampValue` (the GX-F90's bass
         // and treble knobs shape the low and high bands this way). It has nothing else to set.
         case (.equalizer, .preamp):
-            engine.setPreamp(AIMPSkinProvider.preamp.value(script: value.number))
+            try engine.replace(.preamp, with: AIMPSkinProvider.preamp.value(script: value.number))
         case (.equalizer, .band(let aimp)):
             if let band = flow.host.player.eqBand(aimp: aimp, aimp5: skin.index.dialect.aimp5Equalizer) {
-                engine.setEqualizer(band: band, aimp: aimp, to: AIMPSkinProvider.equalizerBand(band).value(script: value.number))
+                try engine.setEqualizer(band: band, aimp: aimp, to: AIMPSkinProvider.equalizerBand(band).value(script: value.number))
             }
         case (.equalizer, _):
             break
@@ -326,14 +326,7 @@ extension AIMPSkinScript.Run {
         case (_, .state) where object.element?.className == "StateDisplay":
             engine.state.animation[name].frame = AIMPSkinFormat.integer(value.number)
         case (_, .visible):
-            // A page shown turns its group to it, the rest going (`showTurnsGroup`).
-            if value.isTrue, let tab = skin.index.tabOf[name], flow.showTurnsGroup(tab, keysScriptAtLoad: engine.runningKeysScriptAtLoad) {
-                engine.state.showPage(tab, flow: flow)
-            } else {
-                // Holds until its `Visibility` bindings next change from where they stand now
-                // (`AIMPSkinState+Overrides`).
-                engine.state.override(.visible, of: name, to: value.isTrue, flow: flow)
-            }
+            engine.state.setVisible(name, to: value.isTrue, keysScriptAtLoad: engine.runningKeysScriptAtLoad, flow: flow)
         case (_, .enabled):
             engine.state.script[name].timerEnabled = value.isTrue
             // As `Visible`'s: the timer's `Accessibility` gate as it stands now, so only a later
@@ -353,7 +346,7 @@ extension AIMPSkinScript.Run {
             // A script's `'@Lng:48;'` reads through the skin's strings, as its markup's does (Telos's
             // options form). The expansion is held to the same limit: a few bytes of `@Lng:k;` each
             // name a string of the skin's, as long as it likes.
-            let expanded = AIMPSkinLanguage.expanded(text, strings: skin.strings)
+            let expanded = AIMPSkinLanguage.expanded(text, strings: skin.strings, limit: Self.storedTextLimit)
             guard expanded.utf8.count <= Self.storedTextLimit else { return }
             engine.state.script[name].text = expanded
         case (_, .opacity):
