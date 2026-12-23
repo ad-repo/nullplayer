@@ -17,9 +17,14 @@ extension AIMPSkinAIMP2 {
     private static let withoutCounterpart: Set<String> = ["sleeptime"]
     /// What a `ClassTextLabel;N` shows: title, artist, album, year, genre.
     private static let labelTemplates = ["1": "%T", "2": "%R", "3": "%A", "4": "%Y", "5": "%G"]
-    /// Version 2's objects with no parent that are not the equalizer's: the playlist's own
-    /// parts (its title bar's keys, scroll bar and tab scroll keys) and quick file info.
+    /// The playlist's own parts: the detached playlist's title bar keys, the list's scroll bar and the
+    /// tab scroll keys. They are no panel's objects, whatever their parent says: AIMP 5.40's conversions
+    /// of the 24 version 3 skins that parent `PlsMenu` or `PlsClose` to the player or `BottomPanel` put
+    /// them in the detached playlist's window alone, and leave them out of an all-in-one skin (#1169).
     private static let playlistParts: Set<String> = ["plsmenu", "plsclose", "playlistscroll", "tcn", "tcp"]
+    /// The states of a playlist row's star (`PlaylistRating`), side by side, the first a track with no
+    /// rating's, as AIMP 5.40's conversion cuts it (`PlaylistMarks`).
+    private static let ratingFrames = 4
     /// A digit strip's glyphs: 0–9, the separator, the minus and a blank, as AIMP 3's.
     private static let digitGlyphs = 13
     /// The largest window side a skin's `FormMinW`/`FormMinH` is taken at.
@@ -84,6 +89,9 @@ extension AIMPSkinAIMP2 {
             images["bottomdock.img"] = state
         }
         if let tab = images["activetab.img"] { images["tabctrltab.img"] = tab }
+        if let rating = images["playlistrating.img"], rating.width >= Self.ratingFrames {
+            images["playlistrating.img"] = rating.laidOut(AIMPSkinImage.Layout(frames: Self.ratingFrames))
+        }
         // An arrow that declares no `SkinFrames` takes the default states AIMP 3.0's arrows without one do
         // (`ScrollArrowNames.frames`), a single-frame strip at least a state wide; a declared one stands.
         let frames = AIMPControlClass.ScrollArrowNames.frames
@@ -182,7 +190,7 @@ extension AIMPSkinAIMP2 {
         return (ini["SKIN_OBJS"]?.lines ?? []).compactMap { name, value in
             let key = name.lowercased()
             let bounds = AIMPNode.numbers(value)
-            guard bounds.count == 4, !Self.playlistParts.contains(key), !key.hasPrefix("qfi"),
+            guard bounds.count == 4, !key.hasPrefix("qfi"),
                   let item = itemName(of: key) else { return nil }
             var settings: [String: String] = [:]
             settings["font"] = ini["SKIN_FONTS", key]
@@ -221,8 +229,8 @@ extension AIMPSkinAIMP2 {
         return objects.filter { object in
             // A panel is a window: what lies outside it does not show (cPro Insomnis' labels in
             // its collapsed top panel).
-            let b = object.bounds
-            return !Self.withoutCounterpart.contains(object.name.lowercased())
+            let b = object.bounds, key = object.name.lowercased()
+            return !Self.withoutCounterpart.contains(key) && !Self.playlistParts.contains(key)
                 && CGRect(x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1]).intersects(CGRect(origin: .zero, size: panelSize(object)))
         }.map { object in
             var object = object

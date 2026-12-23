@@ -373,6 +373,40 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(controls["traysot"]?.bindings["State"]?.pin, "StayOnTop", "a TCINFO object is the strip's")
     }
 
+    /// Aorn AIO v1.0 (#1169) parents the detached playlist's title bar keys to the player and the bottom
+    /// panel, where AIMP 5.40 shows neither, and its rows' star strip holds four states.
+    func testVersion3PlaylistPartsStayOffThePanelsAndTheRatingIsCut() throws {
+        let ini = Self.ini("""
+        [Parents]
+        CloseBtn=MAIN
+        PlsClose=MAIN
+        AddBtn=BTM
+        PlsMenu=BTM
+        [CloseBtn]
+        Bounds=0,0,10,10
+        [PlsClose]
+        Bounds=10,0,20,10
+        [AddBtn]
+        Bounds=0,0,10,10
+        [PlsMenu]
+        Bounds=10,0,20,10
+        """)
+        let key = Self.solid(width: 40, height: 10)
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+            ("main.ini", ini), ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"PlaylistFrame\"/><item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)),
+            ("PlaylistLayout.xml", Data("<item Align=\"bottom\" Level=\"0\" Control=\"BottomPanel\"/><item Align=\"client\" Level=\"0\" Control=\"Container\"/>".utf8)),
+            ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("BottomPanel.bmp", Self.solid(width: 40, height: 20)),
+            ("CloseBtn.bmp", key), ("PlsClose.bmp", key), ("AddBtn.bmp", key), ("PlsMenu.bmp", key),
+            ("PlaylistRating.bmp", Self.solid(width: 48, height: 12)),
+        ]))
+        let controls = Self.controls(skin)
+        XCTAssertNotNil(controls["CloseBtn"])
+        XCTAssertNotNil(controls["AddBtn"])
+        XCTAssertNil(controls["PlsClose"])
+        XCTAssertNil(controls["PlsMenu"])
+        XCTAssertEqual(skin.images["playlistrating.img"]?.frameSize, CGSize(width: 12, height: 12), "one star of four")
+    }
+
     /// A band with no picture of its own takes the ninth's parts, but keeps those it ships.
     func testAnEqualizerBandKeepsThePartsItShips() throws {
         let ini = Self.ini("[SKIN_OBJS]\nAIMPSlider3=0,0,4,20\n[PARENTS]\n")
