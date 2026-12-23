@@ -74,30 +74,58 @@ enum WebampMuseum {
         text.count == 32 && text.allSatisfy { $0.isASCII && ($0.isNumber || ("a"..."f").contains($0)) }
     }
 
-    /// Downloads the skin into `folder` as `fileName`, after checking that the bytes are the file
-    /// the museum lists.
-    static func download(_ skin: Skin, as fileName: String, into folder: URL) async throws -> URL {
+    /// Downloads the skin into `folder`, after checking that the bytes are the file the museum lists.
+    /// The status and the size are checked before the body is read; the body is read up to the limit.
+    static func download(_ skin: Skin, into folder: URL) async throws -> URL {
         var request = URLRequest(url: skin.downloadURL, timeoutInterval: 30)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        guard response.expectedContentLength <= maxDownloadBytes, data.count <= maxDownloadBytes else { throw Failure.tooLarge }
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
+        guard response.expectedContentLength <= maxDownloadBytes else { throw Failure.tooLarge }
+        let data = try await readBody(bytes, limit: maxDownloadBytes)
         guard md5(of: data) == skin.md5 else { throw Failure.wrongFile }
-        let file = folder.appendingPathComponent(fileName)
+        let file = folder.appendingPathComponent("\(skin.md5).wsz")
         try data.write(to: file)
         return file
     }
 
-    /// The file name the skin is installed under in `folder`: its name, unless a different skin
-    /// already has that name, when the MD5's first characters are added, since importing replaces a
-    /// file of the same name.
-    static func installFileName(for skin: Skin, in folder: URL) -> String {
+    /// The body's bytes, read one at a time so a response past `limit` stops the transfer at the limit.
+    static func readBody<S: AsyncSequence>(_ bytes: S, limit: Int) async throws -> Data where S.Element == UInt8 {
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            guard data.count <= limit else { throw Failure.tooLarge }
+        }
+        return data
+    }
+
+    /// The names a skin is installed under, in order: its name, then the name with the MD5's first
+    /// characters, then with the whole MD5. A name is never replaced by a different skin.
+    static func installFileNames(for skin: Skin) -> [String] {
         let base = String(skin.name.map { "/:".contains($0) ? "-" : $0 }).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         let name = base.isEmpty ? skin.md5 : base
-        let plain = "\(name).wsz"
-        let existing = folder.appendingPathComponent(plain)
-        guard FileManager.default.fileExists(atPath: existing.path), md5(of: existing) != skin.md5 else { return plain }
-        return "\(name) (\(skin.md5.prefix(6))).wsz"
+        return ["\(name).wsz", "\(name) (\(skin.md5.prefix(6))).wsz", "\(name) (\(skin.md5)).wsz"]
+    }
+
+    /// Copies the downloaded `file` into `folder` under the first name of `installFileNames` that is
+    /// free, or already holds this skin. A copy never replaces a file, so a name taken after the check
+    /// (a Classic import during the download) is skipped, not overwritten.
+    static func install(_ file: URL, as skin: Skin, into folder: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in installFileNames(for: skin) {
+            let destination = folder.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: destination.path) {
+                if md5(of: destination) == skin.md5 { return destination }
+                continue
+            }
+            do {
+                try FileManager.default.copyItem(at: file, to: destination)
+                return destination
+            } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                continue
+            }
+        }
+        throw CocoaError(.fileWriteFileExists)
     }
 
     static func md5(of data: Data) -> String {

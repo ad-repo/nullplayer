@@ -59,11 +59,13 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     private var museumSearch: Task<Void, Never>?
     /// What the Webamp tab's status line says instead of the count: a search, a download, or why one failed.
     private var museumNote: String?
-    /// The installed Classic skins by the MD5 of their file, so a museum skin installed here is matched exactly.
-    private var installedByMD5: [String: SkinCatalog.LocalSkin] = [:]
+    /// The installed Classic skins' files by the MD5 of their contents, so a museum skin installed here is matched exactly.
+    private var installedByMD5: [String: URL] = [:]
     private var installing = false
 
     private var source: Source { Source(rawValue: sourcePicker.selectedSegment) ?? .mac }
+    /// A museum request is in flight; `museumSearch` is cleared when the current one finishes or is cancelled.
+    private var museumLoading: Bool { museumSearch != nil }
     private var query: String { searchField.stringValue.trimmingCharacters(in: .whitespaces) }
 
     private init() {
@@ -150,10 +152,11 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
             cards = Self.serverCards(catalog, installed: installed, matching: query)
             status.stringValue = serverSkins == nil ? catalogError ?? "Loading nullplayer.fyi…" : Self.count(cards.count)
         case .webamp:
-            cards = Self.museumCards(museumSkins, installedByMD5: installedByMD5)
+            cards = Self.museumCards(museumSkins, installedByMD5: installedByMD5, installed: installed)
             status.stringValue = museumNote ?? Self.count(cards.count)
         }
-        loadMore.isHidden = source != .webamp || !museumHasMore || museumNote != nil
+        // A failed later page keeps its query and its pages, so Load More stays to retry it.
+        loadMore.isHidden = source != .webamp || !museumHasMore || museumQuery == nil || museumLoading
         grid.reloadData()
     }
 
@@ -178,10 +181,13 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         }
     }
 
-    static func museumCards(_ found: [WebampMuseum.Skin], installedByMD5: [String: SkinCatalog.LocalSkin]) -> [Card] {
-        found.map {
-            Card(name: $0.name, family: PlayerUIMode.classic.displayName, local: installedByMD5[$0.md5],
-                 thumbnail: $0.screenshotURL, museum: $0)
+    /// A museum skin's installed row is looked up in `installed` (the current rows), never kept from an earlier read.
+    static func museumCards(_ found: [WebampMuseum.Skin], installedByMD5: [String: URL],
+                            installed: [SkinCatalog.LocalSkin]) -> [Card] {
+        found.map { skin in
+            let local = installedByMD5[skin.md5].flatMap { file in installed.first { $0.classicFile == file } }
+            return Card(name: skin.name, family: PlayerUIMode.classic.displayName, local: local,
+                        thumbnail: skin.screenshotURL, museum: skin)
         }
     }
 
@@ -190,6 +196,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     }
 
     @objc private func sourceChanged() {
+        if source != .webamp { cancelMuseumSearch() }
         switch source {
         case .mac: break
         case .site: if serverSkins == nil, serverFetch == nil { fetchServerCatalog() }
@@ -242,8 +249,16 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
                 if replacing { museumQuery = nil }
                 museumNote = "Couldn't reach the Webamp museum: \(error.localizedDescription)"
             }
+            museumSearch = nil
             refresh()
         }
+    }
+
+    /// Leaving the Webamp tab cancels its search: the museum is asked only while its tab is open (PRIVACY.md).
+    private func cancelMuseumSearch() {
+        museumSearch?.cancel()
+        museumSearch = nil
+        museumNote = nil
     }
 
     @objc private func loadMoreMuseumSkins() {
@@ -257,7 +272,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         let files = classic.map(\.0)
         Task { @MainActor in
             let hashes = await Task.detached { WebampMuseum.md5s(of: files) }.value
-            installedByMD5 = Dictionary(classic.compactMap { file, skin in hashes[file].map { ($0, skin) } },
+            installedByMD5 = Dictionary(classic.compactMap { file, _ in hashes[file].map { ($0, file) } },
                                         uniquingKeysWith: { first, _ in first })
             if source == .webamp { refresh() }
         }
@@ -267,6 +282,12 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     /// which switches to Classic from any family. A skin that fails anywhere leaves nothing behind.
     private func install(_ skin: WebampMuseum.Skin) {
         guard !installing else { return }
+        // A build without Classic never writes a Classic skin (its rows are filtered out, so it could not apply one).
+        guard AppCapabilities.supports(.classicMode) else {
+            museumNote = "Classic skins are not available in this build."
+            refresh()
+            return
+        }
         installing = true
         museumNote = "Downloading \(skin.name)…"
         refresh()
@@ -281,15 +302,15 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
                 // main thread. The test load stays on it: it builds the skin's NSCursors, and applying the
                 // skin a moment later decodes it here anyway.
                 let file = try await Task.detached {
-                    try await WebampMuseum.download(skin, as: WebampMuseum.installFileName(for: skin, in: folder), into: staging)
+                    try await WebampMuseum.download(skin, into: staging)
                 }.value
                 _ = try SkinLoader.shared.load(from: file)
                 let imported = try await Task.detached {
-                    try WindowManager.importClassicSkin(from: file, to: folder).standardizedFileURL
+                    try WebampMuseum.install(file, as: skin, into: folder).standardizedFileURL
                 }.value
                 reloadInstalled()
                 guard let local = installed.first(where: { $0.classicFile == imported }) else { throw CocoaError(.fileNoSuchFile) }
-                installedByMD5[skin.md5] = local
+                installedByMD5[skin.md5] = imported
                 museumNote = nil
                 local.apply()
                 reloadInstalled()

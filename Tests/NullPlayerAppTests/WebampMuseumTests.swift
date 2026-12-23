@@ -30,20 +30,49 @@ final class WebampMuseumTests: XCTestCase {
         XCTAssertEqual(skin.downloadURL.absoluteString, "https://r2.webampskins.org/skins/\(md5).wsz")
     }
 
-    /// Importing replaces a file of the same name, so a different skin with that name gets the MD5's start.
-    func testInstallNameAvoidsReplacingADifferentSkin() throws {
+    /// Installing never replaces a file: a different skin with the name gets the MD5's start, then the whole MD5.
+    func testInstallNeverReplacesADifferentSkin() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: work)
+        }
         let data = Data("skin bytes".utf8)
+        let download = work.appendingPathComponent("download.wsz")
+        try data.write(to: download)
         let skin = WebampMuseum.Skin(name: "Base/2:91", md5: WebampMuseum.md5(of: data))
+        func install() throws -> String {
+            try WebampMuseum.install(download, as: skin, into: folder).lastPathComponent
+        }
 
-        XCTAssertEqual(WebampMuseum.installFileName(for: skin, in: folder), "Base-2-91.wsz")
-        try data.write(to: folder.appendingPathComponent("Base-2-91.wsz"))
-        XCTAssertEqual(WebampMuseum.installFileName(for: skin, in: folder), "Base-2-91.wsz", "the same skin again")
+        XCTAssertEqual(try install(), "Base-2-91.wsz")
+        XCTAssertEqual(try install(), "Base-2-91.wsz", "the same skin again is not copied twice")
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("Base-2-91.wsz"))
         try Data("another skin".utf8).write(to: folder.appendingPathComponent("Base-2-91.wsz"))
-        XCTAssertEqual(WebampMuseum.installFileName(for: skin, in: folder), "Base-2-91 (\(skin.md5.prefix(6))).wsz")
-        XCTAssertEqual(WebampMuseum.installFileName(for: .init(name: "..", md5: md5), in: folder), "\(md5).wsz")
+        XCTAssertEqual(try install(), "Base-2-91 (\(skin.md5.prefix(6))).wsz")
+        try Data("third skin".utf8).write(to: folder.appendingPathComponent("Base-2-91 (\(skin.md5.prefix(6))).wsz"))
+        XCTAssertEqual(try install(), "Base-2-91 (\(skin.md5)).wsz", "both short names taken by other skins")
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("Base-2-91.wsz")), Data("another skin".utf8))
+        XCTAssertEqual(WebampMuseum.installFileNames(for: .init(name: "..", md5: md5)).first, "\(md5).wsz")
+    }
+
+    /// The size cap stops reading at the limit, not after the whole body.
+    func testBodyPastTheLimitIsRefused() async throws {
+        func bytes(_ values: [UInt8]) -> AsyncStream<UInt8> {
+            AsyncStream { continuation in
+                values.forEach { continuation.yield($0) }
+                continuation.finish()
+            }
+        }
+        let within = try await WebampMuseum.readBody(bytes([1, 2, 3]), limit: 3)
+        XCTAssertEqual(within, Data([1, 2, 3]))
+        do {
+            _ = try await WebampMuseum.readBody(bytes([1, 2, 3, 4]), limit: 3)
+            XCTFail("a body past the limit was read")
+        } catch WebampMuseum.Failure.tooLarge {
+        }
     }
 
     func testMD5MatchesKnownDigestAndCacheSeesChanges() throws {

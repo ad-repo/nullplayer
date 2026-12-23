@@ -69,11 +69,13 @@ final class SkinCatalogTests: XCTestCase {
     /// A museum skin is matched to an installed one by the MD5 of its file, and its picture is the museum's.
     @MainActor
     func testMuseumCardsMatchInstalledSkinsByMD5() {
-        let local = SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Mine", action: nil, keyEquivalent: ""), classicFile: nil)
+        let file = URL(fileURLWithPath: "/Skins/Mine.wsz")
+        let local = SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Mine", action: nil, keyEquivalent: ""), classicFile: file)
         let a = WebampMuseum.Skin(name: "A", md5: String(repeating: "a", count: 32))
         let b = WebampMuseum.Skin(name: "B", md5: String(repeating: "b", count: 32))
-        let cards = SkinSearchWindowController.museumCards([a, b], installedByMD5: [a.md5: local])
+        let cards = SkinSearchWindowController.museumCards([a, b], installedByMD5: [a.md5: file], installed: [local])
         XCTAssertEqual(cards.map(\.installed), [true, false])
+        XCTAssertEqual(cards[0].local?.classicFile, file)
         XCTAssertEqual(cards[1].thumbnail?.absoluteString, "https://r2.webampskins.org/screenshots/\(b.md5).png")
         XCTAssertEqual(cards[1].museum, b)
     }
