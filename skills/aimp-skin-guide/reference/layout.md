@@ -521,8 +521,9 @@ deck's lists are the library the menu ticks and turns, and the narrow deck has n
 - **No page.** An item written hidden and bound to nothing (Office2016's `Library_TAB`, Toloka's
   `FonotekaContainer`) is shown and hidden itself.
 - **Lists that come and go.** A library the user opened follows them
-  (`AIMPSkinMainWindowController.followLibraryLists`): in the deck NullPlayer's window closes, out of it
-  the window opens again, as Soot's `AIOMLRestore` puts back its own. One the deck showed unasked opens
+  (`AIMPSkinMainWindowController.followLibraryLists`, checked when the skin's state changes, not at each
+  frame): in the deck NullPlayer's window closes, out of it the window opens again, as Soot's `AIOMLRestore`
+  puts back its own, at the frame it had (kept across a skin switch and a move). One the deck showed unasked opens
   nothing. The lists must stay half a second: Soot's go in and out four times as it loads.
 
 List colours come from `Style` (`.acs4`, a nested `Value`) or `StyleContent` (`.acs5`, the value

@@ -58,8 +58,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private(set) var loadedSkinURL: URL?
     /// The loaded skin, running; every window showing one of its forms draws from it.
     private(set) var runtime: AIMPSkinRuntime?
-    /// Set once the first skin (or the unskinned panel) is up, its load scripts run; until then the playlist and library
-    /// opens a launch restores wait in `opensAwaitingSkin`.
+    /// Set once the first skin (or the unskinned panel) is up, its load scripts run; until then the
+    /// playlist and library opens a launch restores wait in `opensAwaitingSkin`.
     private var skinPresented = false
     private var opensAwaitingSkin: [() -> Void] = []
     private var playlistRefreshPending = false
@@ -152,6 +152,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         runtime.onStateChange = { [weak self] in
             guard let self else { return }
             self.updateCompanionVisibility()
+            self.followLibraryLists()
             // A script that switches the skin's theme (Soot's light and dark) changes its colour links
             // with no load: the next frame reads the style again.
             if self.runtime?.state.script.resourceLinks != self.surfaceStyleLinks { self.requestSurfaceStyleRead() }
@@ -242,6 +243,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let carried = List.allCases.filter {
             ($0.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: $0.surface))) && !deckOnly($0)
         }
+        // Taken before the swap closes the outgoing windows: the library's frame, for when it leaves the deck again.
+        let libraryFrame = WindowManager.shared.nativeWindow(for: .library)?.frame
         // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
         let equalizerWindow = WindowManager.shared.nativeWindow(for: .equalizer)
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
@@ -250,9 +253,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // No skin draws no frame: the style is the neutral one now.
         if shown == nil { updateSurfaceStyle() } else { requestSurfaceStyleRead() }
         libraryInDeck = nil
+        libraryPlacementChecked = nil
         cancelLibraryMove()
         let nativeOpens = carry(carried)
-        if carried.contains(.library) { handLibraryToDeck() }
+        if carried.contains(.library) { handLibraryToDeck(frame: libraryFrame) }
+        followLibraryLists()
         // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
         // another equalizer panel is the skin's own keys' to show, and NullPlayer's window stays
         // beside it. A closed one closes every equalizer form, whatever `InitialVisible` says.
@@ -267,7 +272,11 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         nativeOpens.forEach { $0.show() }
         // Its load scripts say where the skin's lists are (Soot's put the library's in the deck): asked
         // before them, a restored library opened in NullPlayer's window first.
-        if let runtime { runtime.afterLoadScripts { [weak self] in self?.flushDeferredOpens() } } else { flushDeferredOpens() }
+        if let runtime {
+            runtime.afterLoadScripts { [weak self] in self?.flushDeferredOpens() }
+        } else {
+            flushDeferredOpens()
+        }
         // The outgoing skin's equalizer was open and the incoming one draws none: NullPlayer's opens.
         // Held behind the Mini Player, it stays so: `syncDeckWithMiniPlayer` brings it back with the deck.
         if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible, !isHeldByMiniPlayer(equalizerWindow) {
@@ -278,7 +287,6 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// A drawn frame shows: the first one's work, then the style if it is waiting for a frame.
     private func frameShown() {
         firstFrameShown()
-        followLibraryLists()
         if !surfaceStyleFromFrame { requestSurfaceStyleRead() }
         readSurfaceStyleIfAwaiting()
     }
@@ -501,11 +509,20 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private static let libraryMoveDelay: TimeInterval = 0.5
     private var libraryMove: DispatchWorkItem?
 
+    /// The skin state the library placement was last checked against. Placement is a walk of the whole
+    /// main form, so it is checked when the state changes, not at each frame drawn.
+    private var libraryPlacementChecked: AIMPSkinState?
+
     /// Keeps an open library in one place as a script moves the skin's lists into the deck and out:
     /// Soot does at a window width, and at each load in a narrow window, its lists in the deck until the
-    /// first frame measures it. Asked at each frame shown, as that is what the lists follow.
+    /// first frame measures it. Asked at each state change (`onStateChange`), as that is what the lists follow.
     private func followLibraryLists() {
-        guard libraryIsMisplaced else { return cancelLibraryMove() }
+        guard let state = runtime?.state, state != libraryPlacementChecked else { return }
+        libraryPlacementChecked = state
+        guard libraryIsMisplaced else {
+            cancelLibraryMove()
+            return
+        }
         guard libraryMove == nil else { return }
         let move = DispatchWorkItem { [weak self] in self?.moveLibrary() }
         libraryMove = move
@@ -523,7 +540,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         libraryMove = nil
         guard libraryIsMisplaced else { return }
         if drawsSurface(.library) {
-            revealSurface(.library, toggle: false, restoredFrame: nil)
+            // The window's frame is kept for when the library leaves the deck (`libraryInDeck`).
+            let frame = WindowManager.shared.nativeWindow(for: .library)?.frame
+            revealSurface(.library, toggle: false, restoredFrame: frame)
             WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         } else {
             let frame = libraryInDeck?.frame, mode = libraryHost.browseModeRawValue

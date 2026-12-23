@@ -276,18 +276,18 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
 
     /// A page that follows a counter is turned by the counter, so what else reads it follows too.
     @MainActor
-    func testAPageOnACounterIsTurnedByItsCounter() async throws {
+    func testAPageOnACounterIsTurnedByItsCounter() throws {
         let runtime = AIMPSkinRuntime(skin: try Self.movedListsSkin(), player: .probe)
-        func turn(_ visible: Bool, counter: Double) async throws {
+        runtime.scripts.timing = .inline
+        func turn(_ visible: Bool, counter: Double) {
             runtime.setVisible([], decks: [(site: "Browse", pages: [], visible: visible)])
-            for _ in 0..<200 where runtime.flow.value("Playing", "Position") != counter { try await Task.sleep(nanoseconds: 10_000_000) }
             XCTAssertEqual(runtime.flow.value("Playing", "Position"), counter)
             XCTAssertNil(runtime.state.script["Screens"].activePage, "no turn over the binding")
             XCTAssertEqual(AIMPSkinSurfaceSource.deck(site: "Browse", pages: []).isShown(runtime.flow), visible)
         }
         XCTAssertTrue(AIMPSkinSurfaceSource.deck(site: "Browse", pages: []).isShown(runtime.flow))
-        try await turn(false, counter: 1)
-        try await turn(true, counter: 0)
+        turn(false, counter: 1)
+        turn(true, counter: 0)
     }
 
     /// Lists in an untabbed item that starts hidden (Office2016's `Library_TAB`, Toloka's
@@ -307,5 +307,54 @@ final class AIMPSkinLibraryFormTests: XCTestCase {
             runtime.setVisible([], decks: [(site: "LibraryTab", pages: pages, visible: visible)])
             XCTAssertEqual(source.isShown(runtime.flow), visible)
         }
+    }
+
+    /// A library tree in a side panel that follows the page the table is on (Luminescence AIO v2.9's `Library_Tab`,
+    /// written before its `LIBRARY`): the page is what the menu turns, not nothing.
+    @MainActor
+    func testAListInAPanelThatFollowsThePageGivesWayToThePage() throws {
+        let main = """
+        <layout><items>
+          <item class="LayoutContainer" name="Side"><properties><property name="Alignment" value="laLeft"/>
+            <property name="Bindings"><link Source="Library" SourcePin="Visibility" TargetPin="Visibility"/></property></properties>
+            <controls><control name="Tree" link="MLGroupingTree"/></controls></item>
+          <item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+            <items><item class="LayoutContainer" name="Playlists"><controls></controls></item>
+              <item class="LayoutContainer" name="Library"><controls><control name="Table" link="MLTable"/></controls></item></items></item>
+        </items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck("Library"?, let pages) = AIMPSkinSurfaceSource(.library, flow: runtime.flow) else { return XCTFail("the page") }
+        for visible in [true, false] {
+            runtime.setVisible([], decks: [(site: "Library", pages: pages, visible: visible)])
+            XCTAssertEqual(AIMPSkinSurfaceSource(.library, flow: runtime.flow).isShown(runtime.flow), visible)
+            XCTAssertEqual(runtime.flow.value("Side", "Visibility") != 0, visible, "the panel follows")
+        }
+    }
+
+    /// A site that is no tabbed page, under a tabbed page (Office2016's `Library_TAB` on `Library`): showing it
+    /// turns that page to it. Hiding it hides only the site: it has no group of its own to turn, so the page stays on.
+    @MainActor
+    func testAPageAroundAnUntabbedDeckSiteTurnsToIt() throws {
+        let main = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playlists"><controls></controls></item>
+            <item class="LayoutContainer" name="Library"><items>
+              <item class="LayoutContainer" name="LibraryTab"><properties><property name="Alignment" value="laClient"/>
+                <property name="InitialVisible" value="False"/></properties><controls><control name="Table" link="MLTable"/></controls></item>
+            </items></item></items></item></items></layout>
+        """
+        let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])), player: .probe)
+        guard case .deck(let site?, let pages) = AIMPSkinSurfaceSource(.library, flow: runtime.flow) else { return XCTFail("the deck's library") }
+        XCTAssertEqual(site, "LibraryTab")
+        XCTAssertEqual(pages, ["Library"])
+        let source = AIMPSkinSurfaceSource.deck(site: site, pages: pages)
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 0)
+        runtime.setVisible([], decks: [(site: site, pages: pages, visible: true)])
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1, "the page turns to Library")
+        XCTAssertTrue(source.isShown(runtime.flow))
+        runtime.setVisible([], decks: [(site: site, pages: pages, visible: false)])
+        XCTAssertFalse(source.isShown(runtime.flow))
+        XCTAssertEqual(runtime.flow.activePage("Pages"), 1, "hidden, the page stays on")
     }
 }

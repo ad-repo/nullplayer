@@ -401,7 +401,9 @@ final class AIMPSkinRuntime {
         }
     }
 
-    /// Runs `body` once the load scripts have run, now if they have; never for a skin stopped before.
+    /// Runs `body` once the load scripts have run, now if they have. A skin stopped before its load lands
+    /// drops `body` with the load's completion (`stop` cancels the scripts): the controller's queue of
+    /// deferred opens is shared across skins, and the next skin's own load drains it, so none is lost.
     func afterLoadScripts(_ body: @escaping () -> Void) {
         if loadScriptsRan { body() } else { awaitingLoadScripts.append(body) }
     }
@@ -741,8 +743,10 @@ final class AIMPSkinRuntime {
     /// as the skin's own page keys do: shown, every tabbed page around it (`pages`, outermost first) turns
     /// to it too, and its script `Visible` gives way to its pages; hidden, it turns its group to the
     /// group's next page (`Playlists`), never to none, and only while it is on its page. A page's
-    /// `Visibility` set alone does not turn it. A group that follows a counter (Soot's `liAioContent`) is
-    /// turned by the counter, after the change, as the skin's key does, so what else reads it follows.
+    /// `Visibility` set alone does not turn it. A site that is no tabbed page (Office2016's `Library_TAB`)
+    /// turns none of its own, but the pages around it turn to it as they would. A group that follows a
+    /// counter (Soot's `liAioContent`) is turned by the counter, after the change, as the skin's key does,
+    /// so what else reads it follows.
     func setVisible(_ changes: [(name: String, visible: Bool)], decks: [(site: String, pages: [String], visible: Bool)] = []) {
         guard !changes.isEmpty || !decks.isEmpty else { return }
         let flow = self.flow
@@ -751,9 +755,12 @@ final class AIMPSkinRuntime {
         for change in changes { state.override(.visible, of: change.name, to: change.visible, flow: flow) }
         var counters: [(counter: String, position: Int)] = []
         func turn(_ group: String, to page: Int) {
-            guard let turn = flow.counterTurn(group, to: page) else { return state.turn(group, to: page, mirroring: true, flow: flow) }
+            guard let counterTurn = flow.counterTurn(group, to: page) else {
+                state.turn(group, to: page, mirroring: true, flow: flow)
+                return
+            }
             state.release(.page, of: group)
-            counters.append(turn)
+            counters.append(counterTurn)
         }
         for deck in decks {
             let route = deck.pages + [deck.site]

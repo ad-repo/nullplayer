@@ -30,7 +30,8 @@ struct AIMPSkinDataflow {
         var items: [Key: Double] = [:]
         var pages: [Key: Int] = [:]
         var texts: [Key: String] = [:]
-        /// What scripts moved, and into what (`AIMPSkinState.Script.parents`): read for every item of a walk.
+        /// What scripts moved, and into what (`AIMPSkinState.Script.parents`), read for every item of a walk.
+        /// A dataflow is built per state (`AIMPSkinRuntime.flow`), so this holds for that state only.
         var parents: [String: String]?
 
         /// What `table` holds for `name` at `depth`, else `make()`'s answer, kept there.
@@ -104,6 +105,7 @@ struct AIMPSkinDataflow {
     /// `own` less any a script moved out of `holder`, plus any it moved in, by name.
     private func moved<Element: AIMPSkinElement>(_ own: [Element], holder name: String?,
                                                  as kind: (AIMPSkinIndex.Element) -> Element?) -> [Element] {
+        // Written back to the memo, so the walk reads the map once; the memo lives as long as this dataflow.
         let moved = memo.parents ?? state.script.parents
         memo.parents = moved
         guard !moved.isEmpty else { return own }

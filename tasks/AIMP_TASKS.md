@@ -89,10 +89,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     moves it (`widthMoved`), and Soot's turn to its wide view is made by the window's own width, so the wide
     view's becomes the least. Read from code, not traced. **Done when** Soot goes 752 to 410 to 752 to 410 by its edge, and Bento's
     and A4's page turns still size their windows.
-196. **Luminescence AIO v2.9: Library Browser is always ticked and choosing it does nothing** (found closing A182,
-    2026-12-23; the corpus pass of library sources: `deck`, no site, shown). Its library lists are in the deck, in a container
-    whose visibility another item gives, so `AIMPSkinSurfaceSource` finds no page or item of its own to turn. It is the only
-    one of 796 installed skins like it. **Done when** the menu shows and hides its library as its own key does.
 193. **A playlist row's height is up to 2 px off AIMP's in some skins** (found closing A173, 2026-12-22). Lit row, AIMP
     5.40 against NullPlayer (`Flags` 2047, then 983): Analogue 42 against 40 with two
     lines, 25 against 25 with one; 4X 30 against 32, and 17 against 19; Soot's one line 33 against 33. So the
