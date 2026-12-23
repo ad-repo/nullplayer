@@ -43,7 +43,9 @@ extension SkinElements.TextFont {
     /// in the font's own colours (`color` is their main one) and in white, each replaced by a playlist
     /// text colour if it can't be read there without the box. Nil when there is nothing to remove: the
     /// font's background looks like the list's, is already transparent, or isn't one flat colour, and so
-    /// can't be told from the lettering.
+    /// can't be told from the lettering. The space cell decides for the whole sheet: in a letter's cell a
+    /// pattern can't be told from shading or a halo, and what is left of them in Sony Esprit and Zelda
+    /// Amp 3 is, on average, fainter than the box.
     static func lettering(of sheet: CGImage, on colors: PlaylistColors) -> (plain: CGImage, white: CGImage, color: NSColor)? {
         // Only the cells: a skin's sheet can be any size, and this runs during a draw.
         guard let sheet = sheet.cropping(to: cellBounds) else { return nil }

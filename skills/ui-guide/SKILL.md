@@ -578,9 +578,9 @@ playlist background (`normalBackground`) that shows as a box behind every label 
 drawn there passes `on: .list` (`SkinRenderer.drawSkinText`, `ClassicLibraryTab`), which draws from
 `ListTextSheets`: the same sheet with its background transparent, in the skin's playlist colours if the
 font's own can't be read without the box. A sheet whose background already matches, is transparent or
-is patterned is used as authored, so Marantz Tuner, whose font background is mottled, keeps its box. The
-classic library and Compact Mode's footer pass it; the marquee, the playlist's counters, the mini player and
-the Equalizer Studio don't.
+is patterned (judged by the space cell) is used as authored, so Marantz Tuner, whose font background is
+mottled, keeps its box. The classic library and Compact Mode's footer pass it; the marquee, the playlist's
+counters, the mini player and the Equalizer Studio don't.
 
 ## Common Pitfalls
 
