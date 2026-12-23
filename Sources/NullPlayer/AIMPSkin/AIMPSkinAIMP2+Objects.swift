@@ -290,7 +290,8 @@ extension AIMPSkinAIMP2 {
             playlist[key] = value
         }
         // Version 2 has no resizing key, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170: 275 to
-        // 475 px from its bottom edge, never below 275; its width locked, as `windowWidthFixed` holds it).
+        // 475 px from its bottom edge, its width locked, as `windowWidthFixed` holds it). AIMP's floor is
+        // 275; NullPlayer does not enforce it yet (A134).
         return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, activeTab: ini["SKIN_FONTS", "activetab"])
     }
 

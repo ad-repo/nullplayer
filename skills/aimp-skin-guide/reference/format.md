@@ -199,9 +199,10 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   equalizer's `HideBtn` show and hide. Version 2 has no layout files: the player over the playlist,
   its tabs over the top panel when `[SKIN_WIDTHS]` `TabCtrlIsUp`.
 - **Sizing.** Version 3 sizes when `[File] FormDisableResizing=0`. Version 2 has no such key and
-  always sizes by height: AIMP 5.40 drags Azenis 2's deck from its bottom edge, 275 to 475 px, never
-  below the 275 it opens at, its width locked (`windowWidthFixed`); its equalizer window does not
-  size (#1170, `AIMPOracle/pairs/2026-12-22-azenis2-sizing`).
+  sizes by height: AIMP 5.40 drags Azenis 2's deck from its bottom edge, 275 to 475 px, its width
+  locked (`windowWidthFixed`); its equalizer window does not size (#1170,
+  `AIMPOracle/pairs/2026-12-22-azenis2-sizing`). Only Azenis 2 is measured against AIMP;
+  Black Ice v1.02 and Yellow v1.1 grow cleanly on NullPlayer, the other 38 are not looked at. AIMP's floor is 275, which NullPlayer does not enforce yet (A134).
 - **Objects.** Version 3: a section per object, `Bounds` (left, top, right, bottom in the panel),
   `ParentBounds` (the panel as saved), `Align` (0 keeps the left edge, 1 the right, 2 both, 3 the
   proportion), `Font`, `TextAlign`, `Digits`, `Orientation` (0 upright, 1 across); empty bounds for
