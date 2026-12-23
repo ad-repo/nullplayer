@@ -598,13 +598,20 @@ other local effects are not.
   - **Playback Speed**: Tempo-preserving speed control from `0.25×` to `4.0×`, with presets plus Custom…. Applies to local files and HTTP streams; unavailable while casting. Persists across launches.
   - **Volume Normalization**: Consistent loudness (-14dB target)
   - **DSP ▸**: the sound effects, its title ticked while any is on:
-    - **Echo**, **Reverb**, **Flanger**, **Chorus**: each a submenu with **On** and its settings as
-      labelled groups. Echo: Mix 25/50/75%, Delay 50/125/250/500 ms, Feedback Low/Medium/High. Reverb:
-      Mix, Room (Small Room, Medium Hall, Large Hall, Cathedral: Apple's presets). Flanger: Mix, Speed
-      Slow/Medium/Fast, Depth Low/High, Feedback Low/High. Chorus: Mix, Speed, Depth. An effect's title
-      is ticked while it is on. All four are off until turned on, unavailable while casting, persist
-      across launches, and are what
-      an AIMP skin's Echo, Reverb, Flanger and Chorus knobs turn (the knob is the Mix, 0 off).
+    - **Echo…**, **Reverb…**, **Flanger…**, **Chorus…**: each opens that effect's own window (a plain
+      macOS window in every skin, ticked in the menu while the effect is on): an **On** switch, a
+      **Preset** popup with **Save…** and **Delete**, and a row per setting — value field, stepper and
+      slider over the whole range. Echo: Mix 1–100%, Delay 10–1000 ms, Feedback 0–90%. Reverb: Mix and
+      Room (Small Room, Medium Hall, Large Hall, Cathedral: Apple's presets). Flanger: Mix, Speed
+      0.05–5 Hz, Depth 0.5–10 ms, Feedback 0–90%. Chorus: Mix, Speed, Depth 1–20 ms. Mix and the
+      sliders reshape an effect without switching it on; only On does. Built-in presets (Default
+      first, then e.g. Echo Slapback/Long, Flanger Subtle/Jet/Fast) can't be replaced or deleted;
+      Save… keeps the values shown under a name of your own, and Delete removes one of yours. The
+      popup reads Custom when the values match no preset. All four are off until turned on,
+      unavailable while casting (the window greys with the reason), persist across launches, and are
+      what an AIMP skin's Echo, Reverb, Flanger and Chorus knobs turn (the knob is the Mix, 0 off). An
+      effect window open at quit reopens in place under Save State on Quit. AI clients set them with
+      the MCP `effects` tool.
     - **Sound Effects Off**: turns the four off, keeping their settings.
 - **Balance**: Stereo pan submenu (slider plus Left / Center / Right presets), backed by `engine.balance` and mirrored by the classic Balance Slider sprite. Gives Original and Original-Metal UI and menu-only/Compact workflows access to balance without a face slider. Persists across launches.
 - **Save State on Quit**: Restores window layout, audio/EQ state, and playlist contents, but not the selected track, seek position, or playing state. See `../app-state/SKILL.md` for the complete persistence and reset policy.

@@ -105,8 +105,9 @@ final class AIMPSkinPainter {
         // its opacity and blend: Telos's backdrop, a dim mask (`bmAddition`) holding its picture
         // multiplied into it (`bmMultiply`), adds a faint pattern, as AIMP 5.40 shows it, where
         // multiplying the picture into the window lit it up.
-        let grouped = (opacity != nil || blend != nil) && !placed.controls.isEmpty
-        if opacity != nil || blend != nil {
+        let layered = opacity != nil || blend != nil
+        let grouped = layered && !placed.controls.isEmpty
+        if layered {
             context.saveGState()
             if let opacity { context.setAlpha(CGFloat(opacity / 255)) }
             if let blend { context.setBlendMode(blend) }
@@ -114,21 +115,24 @@ final class AIMPSkinPainter {
         }
         defer {
             if grouped { context.endTransparencyLayer() }
-            if opacity != nil || blend != nil { context.restoreGState() }
+            if layered { context.restoreGState() }
         }
         let masked = clipToMask(placed)
         defer { if masked { context.restoreGState() } }
         mirrored(control, in: placed.rect) { draw(placed) }
-        if AIMPSkinTrace.items {
-            let rect = placed.rect
-            let links = control.bindings.links.map {
-                "\($0.target ?? "?")<-\($0.source ?? "?").\($0.pin ?? "?")\($0.expression.map { "[\($0)]" } ?? "")"
-            }
-            print("  CONTROL \(control.name ?? "?") \(control.className ?? "?") \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height)) \(links.joined(separator: " "))")
-        }
+        if AIMPSkinTrace.items { traceControl(placed) }
         placed.controls.forEach(drawClipped)
         // Its cover over it and what it holds, mirrored as its picture is (`Control.cover`).
         if let cover = placed.cover { mirrored(control, in: placed.rect) { paint(placed.image, in: coverRect(placed), frame: cover) } }
+    }
+
+    /// The `AIMPSkinTrace.items` line for one control and its bindings.
+    private func traceControl(_ placed: AIMPSkinLayout.Control) {
+        let control = placed.control, rect = placed.rect
+        let links = control.bindings.links.map {
+            "\($0.target ?? "?")<-\($0.source ?? "?").\($0.pin ?? "?")\($0.expression.map { "[\($0)]" } ?? "")"
+        }
+        print("  CONTROL \(control.name ?? "?") \(control.className ?? "?") \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height)) \(links.joined(separator: " "))")
     }
 
     /// Where a control's cover is drawn: a key's picture placement (a button's own size, its glyph
@@ -187,97 +191,130 @@ final class AIMPSkinPainter {
         case .time(let seconds, let digits, let colons): drawTime(image, seconds: seconds, digits: digits, colons: colons, in: rect)
         case .slider(let slider, let fraction, let thumb): drawSlider(slider, image: image, fraction: fraction, thumb: thumb, in: rect)
         case .rating(let rating, let indent): drawRating(image, rating: rating, indent: CGFloat(indent), in: rect)
-        // Its picture under (Pioneer RT-707's frame), the background over it, the spectrum over that,
-        // all mirrored by the control's flips above: `FlipHorizontally` puts the newest at the left,
-        // `FlipVertically` the low frequencies at the top (AIMP 5.40).
-        case .spectrogram(let background, let content):
-            paint(image, in: rect)
-            canvas.fill(rect, argb: background)
-            let feedback = flow.host.feedback
-            if let picture = AIMPSkinSpectrogram.image(feedback.spectrogram, clock: feedback.clock,
-                                                       width: Int(rect.width), height: Int(rect.height), content: content) { canvas.drawUpright(picture, in: CGRect(origin: rect.origin, size: CGSize(width: picture.width, height: picture.height))) }
+        case .spectrogram(let background, let content): drawSpectrogram(image, background: background, content: content, in: rect)
         case .pageSelector(let count, let shown): drawPageSelector(image, count: count, shown: shown, in: rect)
         case .playlist(let style, let rows, let shown, let headers):
             paint(image, in: rect)
             drawPlaylist(style, rows: rows, shown: shown, headers: headers, in: rect)
-        case .libraryArea(let fill):
-            paint(image, in: rect)
-            canvas.fill(rect, argb: fill)
+        case .libraryArea(let fill): drawLibraryArea(image, fill: fill, in: rect)
         case .scrollBar(let thumb, let length, let share, let track, let arrows):
-            // The track under the whole bar, the arrow keys over its ends: CMD's track picture has
-            // arrows of its own there, which AIMP 5.40 shows once each.
-            paint(image, in: rect)
-            if let arrows {
-                paint(arrows.top, in: arrows.topRect)
-                paint(arrows.foot, in: arrows.footRect)
-            }
-            guard let thumb, let share else { return }
-            paint(thumb, in: CGRect(x: track.minX, y: track.minY + ((track.height - length) * share).rounded(), width: track.width, height: length))
+            drawScrollBar(image, thumb: thumb, length: length, share: share, track: track, arrows: arrows, in: rect)
         case .search(let text, let font, let fill, let hint, let indent):
-            // The search typed so far over its box (while the window's field types over it, the field shows it).
-            // A coloured box is filled first, over what the window drew there: AIMP 3.0 fills
-            // `[QuickSearch]`'s `Bounds` with its `Color`, hiding Windows 7's own "Поиск…" in the
-            // window's picture (AIMP 5.40 draws its "Quick search" on flat (235, 243, 250)).
-            canvas.fill(rect, argb: fill)
-            paint(image, in: rect)
-            guard let text else { return }
-            // A `SearchEdit`'s hint: its `HintTextColor`, and its `TextAlign` (Urania centres it).
-            var drawFont = self.font(font)
-            var anchor = CGPoint(x: rect.minX + indent, y: rect.midY)
-            var centredIn: CGRect?
-            var rightAligned = false
-            if let hint, let hintColour = flow.visibleColor(hint.color) {
-                drawFont = drawFont.withColor(hintColour)
-                switch hint.alignment {
-                case .left: break
-                case .center: anchor.x = rect.midX; centredIn = rect
-                case .right: anchor.x = rect.maxX - 4; rightAligned = true
-                }
-            }
-            canvas.draw(text, font: drawFont, at: anchor, centeredIn: centredIn, clippedTo: rect, rightAligned: rightAligned)
+            drawSearch(text, font: font, fill: fill, hint: hint, indent: indent, image: image, in: rect)
         case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
         case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
         case .pageTabs(let tabs, let pageTabs): drawPageTabs(tabs, pageTabs, image: image, in: rect)
-        case .playlistBox(let font, let centred):
-            // The playlist chooser: NullPlayer has the one playlist.
-            paint(image, in: rect)
-            if let font {
-                canvas.draw(host.player.playlistName, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: centred ? rect : nil, clippedTo: rect)
-            }
+        case .playlistBox(let font, let centred): drawPlaylistBox(image, font: font, centred: centred, in: rect)
         case .equalizer(let preamp, let curve): drawEqualizer(preamp: preamp, curve: curve, image: image, in: rect)
         case .coverArt(let cover): drawCoverArt(cover, mask: control.maskFrame, image: image, in: rect)
         case .glass(let blur, let tint): drawBlurredGlass(blur: blur, tint: tint, mask: control.maskFrame, image: image, in: rect)
         case .trackWaveform(let peaks, let played, let background, let content, let rest, let thumb):
-            canvas.fill(rect, argb: background)
-            paint(image, in: rect)
-            drawWaveform(peaks, played: played, content: content ?? 0xFFFF_FFFF, rest: rest, in: rect)
-            if let thumb, thumb.hasPixels {
-                let size = thumb.frameSize, x = (rect.minX + rect.width * CGFloat(min(1, max(0, played))) - size.width / 2).rounded()
-                paint(thumb, in: CGRect(x: x, y: rect.minY, width: max(1, size.width), height: rect.height), frame: thumb.frameCount - 1)
-            }
+            drawTrackWaveform(image, peaks: peaks, played: played, background: background, content: content, rest: rest, thumb: thumb, in: rect)
         // AIMP's oscilloscope (the GX-F90's WAVE page, TEAC CD-RW890's two channels): NullPlayer has
         // the spectrum, not the samples, so the trace is its bands as waves, as loud as the output.
-        case .spectrumWaves(let trace): drawWaveForm(trace, image: image, in: rect)
-        case .visualization(let spectrum, let cover):
-            // AIMP's visualization paints its whole box over whatever the skin put behind it for when
-            // none runs (RealPlayer 11's "NO VISUAL" picture, the display's own picture: Red Bias
-            // 2.0's logo, Hameleon's AIMP 2 logo); with none running, that shows. Only its
-            // `CoverFrame` lies over it (RealPlayer's gloss).
-            let mode = flow.state.script.visualMode
-            if mode == .off { paint(image, in: rect) }
-            if mode != .off {
-                context.setFillColor(CGColor(gray: 0, alpha: 1))
-                context.fill(rect)
-                switch mode {
-                case .spectrum: drawSpectrum(spectrum, id: control.id, in: rect.insetBy(dx: Self.visualizationSpectrumInset, dy: Self.visualizationSpectrumInset))
-                case .scope: drawWaveForm(AIMPControlClass.Trace(color: argb(spectrum.color), channel: nil), image: nil, in: rect)
-                case .vu: drawMeters(in: rect, id: control.id)
-                // The window's effects surface draws over the box (`AIMPSkinMainView+Effects`).
-                case .effects, .off: break
-                }
-            }
-            if let cover, cover >= 0 { paint(image, in: rect, frame: cover) }
+        case .spectrumWaves(let trace): drawSpectrumBandWaves(trace, image: image, in: rect)
+        case .visualization(let spectrum, let cover): drawVisualization(spectrum, cover: cover, id: control.id, image: image, in: rect)
         case .spectrum(let spectrum): drawSpectrum(spectrum, id: control.id, in: rect)
         }
+    }
+
+    /// Its picture under (Pioneer RT-707's frame), the background over it, the spectrum over that,
+    /// all mirrored by the control's flips (`draw`): `FlipHorizontally` puts the newest at the left,
+    /// `FlipVertically` the low frequencies at the top (AIMP 5.40).
+    private func drawSpectrogram(_ image: AIMPSkinImage?, background: UInt32?, content: UInt32, in rect: CGRect) {
+        paint(image, in: rect)
+        canvas.fill(rect, argb: background)
+        let feedback = flow.host.feedback
+        if let picture = AIMPSkinSpectrogram.image(feedback.spectrogram, clock: feedback.clock,
+                                                   width: Int(rect.width), height: Int(rect.height), content: content) {
+            canvas.drawUpright(picture, in: CGRect(origin: rect.origin, size: CGSize(width: picture.width, height: picture.height)))
+        }
+    }
+
+    private func drawLibraryArea(_ image: AIMPSkinImage?, fill: UInt32?, in rect: CGRect) {
+        paint(image, in: rect)
+        canvas.fill(rect, argb: fill)
+    }
+
+    /// The playlist's scroll bar: the track under the whole bar, the arrow keys over its ends: CMD's
+    /// track picture has arrows of its own there, which AIMP 5.40 shows once each.
+    private func drawScrollBar(_ image: AIMPSkinImage?, thumb: AIMPSkinImage?, length: CGFloat, share: CGFloat?, track: CGRect,
+                               arrows: ScrollArrowPlacement?, in rect: CGRect) {
+        paint(image, in: rect)
+        if let arrows {
+            paint(arrows.top, in: arrows.topRect)
+            paint(arrows.foot, in: arrows.footRect)
+        }
+        guard let thumb, let share else { return }
+        paint(thumb, in: CGRect(x: track.minX, y: track.minY + ((track.height - length) * share).rounded(), width: track.width, height: length))
+    }
+
+    /// The search typed so far over its box (while the window's field types over it, the field shows
+    /// it). A coloured box is filled first, over what the window drew there: AIMP 3.0 fills
+    /// `[QuickSearch]`'s `Bounds` with its `Color`, hiding Windows 7's own "Поиск…" in the window's
+    /// picture (AIMP 5.40 draws its "Quick search" on flat (235, 243, 250)).
+    private func drawSearch(_ text: String?, font: AIMPSkinFont, fill: UInt32?, hint: AIMPSkinSearchHint?, indent: CGFloat,
+                            image: AIMPSkinImage?, in rect: CGRect) {
+        canvas.fill(rect, argb: fill)
+        paint(image, in: rect)
+        guard let text else { return }
+        // A `SearchEdit`'s hint: its `HintTextColor`, and its `TextAlign` (Urania centres it).
+        var drawFont = self.font(font)
+        var anchor = CGPoint(x: rect.minX + indent, y: rect.midY)
+        var centredIn: CGRect?
+        var rightAligned = false
+        if let hint, let hintColour = flow.visibleColor(hint.color) {
+            drawFont = drawFont.withColor(hintColour)
+            switch hint.alignment {
+            case .left: break
+            case .center: anchor.x = rect.midX; centredIn = rect
+            case .right: anchor.x = rect.maxX - 4; rightAligned = true
+            }
+        }
+        canvas.draw(text, font: drawFont, at: anchor, centeredIn: centredIn, clippedTo: rect, rightAligned: rightAligned)
+    }
+
+    /// The playlist chooser: NullPlayer has the one playlist.
+    private func drawPlaylistBox(_ image: AIMPSkinImage?, font: AIMPSkinFont?, centred: Bool, in rect: CGRect) {
+        paint(image, in: rect)
+        if let font {
+            canvas.draw(host.player.playlistName, font: self.font(font), at: CGPoint(x: rect.minX + 4, y: rect.midY), centeredIn: centred ? rect : nil, clippedTo: rect)
+        }
+    }
+
+    /// The track's waveform, `played` of it lit (`draw`), its thumb at the played point.
+    private func drawTrackWaveform(_ image: AIMPSkinImage?, peaks: [UInt16], played: Double, background: UInt32?, content: UInt32?,
+                                   rest: UInt32?, thumb: AIMPSkinImage?, in rect: CGRect) {
+        canvas.fill(rect, argb: background)
+        paint(image, in: rect)
+        drawWaveform(peaks, played: played, content: content ?? 0xFFFF_FFFF, rest: rest, in: rect)
+        if let thumb, thumb.hasPixels {
+            let size = thumb.frameSize, x = (rect.minX + rect.width * CGFloat(min(1, max(0, played))) - size.width / 2).rounded()
+            paint(thumb, in: CGRect(x: x, y: rect.minY, width: max(1, size.width), height: rect.height), frame: thumb.frameCount - 1)
+        }
+    }
+
+    /// AIMP's visualization paints its whole box over whatever the skin put behind it for when none
+    /// runs (RealPlayer 11's "NO VISUAL" picture, the display's own picture: Red Bias 2.0's logo,
+    /// Hameleon's AIMP 2 logo); with none running, that shows. Only its `CoverFrame` lies over it
+    /// (RealPlayer's gloss).
+    private func drawVisualization(_ spectrum: AIMPControlClass.Spectrum, cover: Int?, id: AIMPSkinControl.ID, image: AIMPSkinImage?, in rect: CGRect) {
+        let mode = flow.state.script.visualMode
+        if mode != .off {
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill(rect)
+        }
+        switch mode {
+        case .off: paint(image, in: rect)
+        case .spectrum:
+            drawSpectrum(spectrum, id: id, in: rect.insetBy(dx: Self.visualizationSpectrumInset, dy: Self.visualizationSpectrumInset))
+        case .scope:
+            drawSpectrumBandWaves(AIMPControlClass.Trace(color: argb(spectrum.color), channel: nil), image: nil, in: rect)
+        case .vu:
+            drawMeters(in: rect, id: id)
+        // The window's effects surface draws over the box (`AIMPSkinMainView+Effects`).
+        case .effects: break
+        }
+        if let cover, cover >= 0 { paint(image, in: rect, frame: cover) }
     }
 }

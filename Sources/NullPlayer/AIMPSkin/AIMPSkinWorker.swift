@@ -63,7 +63,7 @@ final class AIMPSkinWorker: @unchecked Sendable {
     }
 
     /// `body` on a thread of its own with the deep stack, its result handed back to the caller.
-    static func run<T: Sendable>(qos: QualityOfService = .userInitiated, _ body: @escaping @Sendable () throws -> T) async throws -> T {
+    static func runOnDeepStack<T: Sendable>(qos: QualityOfService = .userInitiated, _ body: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             let thread = Thread { continuation.resume(with: Result(catching: body)) }
             thread.qualityOfService = qos

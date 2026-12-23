@@ -171,7 +171,7 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         var shape = AIMPSkinAIMP3.Shape(frame: { _ in
             reads += 1
             return [AIMPSkinAIMP3.Layout(name: "Frame\(reads)", isDockSite: true)]
-        }, images: [:], objects: [], activeTab: nil, playlist: [:])
+        }, images: [:], objects: [], playlist: [:])
         _ = shape.item(AIMPSkinAIMP3.Layout(name: "Root", isDockSite: true))
         XCTAssertGreaterThan(reads, 1, "the chain is read")
         XCTAssertLessThanOrEqual(reads, 8, "no deeper than the nesting limit")
