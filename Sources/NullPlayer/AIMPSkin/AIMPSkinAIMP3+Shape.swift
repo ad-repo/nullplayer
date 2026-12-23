@@ -108,6 +108,11 @@ extension AIMPSkinAIMP3 {
             self.name = name
             self.placement = placement
         }
+
+        /// One binding of this control: `source`'s `pin` to `target`.
+        mutating func bind(_ source: String, _ pin: String, _ target: String) {
+            links.append(.init(source: source, pin: pin, target: target))
+        }
     }
 
     /// The playlist's tab row, as AIMP 3.0's `[TabCtrl]` and AIMP 2's settings give it (`Shape.tabs`).
@@ -165,6 +170,9 @@ extension AIMPSkinAIMP3 {
         private var framesRead = 0
         /// More frames than any AIMP 3.0 skin docks (`PlaylistFrame` and `EqFrame`).
         private static let mostFrames = 64
+        /// Frames docked inside one another, deeper than any AIMP 3.0 skin nests them: each level is a
+        /// frame's whole item tree on the worker's stack (`AIMPSkinWorker`), so the depth is capped.
+        private static let mostNestedFrames = 8
 
         init(frame: @escaping (String) -> [Layout]?, images: [String: AIMPSkinImage], objects: [Object],
              playlist: [String: String]) {
@@ -230,7 +238,8 @@ extension AIMPSkinAIMP3 {
                 // A dock site holds a frame of its own layout (`PlaylistFrame`; the equalizer's is
                 // `EqFrame`); one that does not read is a finding, and the site is left as if it had none.
                 let file = name.caseInsensitiveCompare("EqualizerFrame") == .orderedSame ? "EqFrame.xml" : name + ".xml"
-                if !framesReading.contains(file.lowercased()), framesRead < Self.mostFrames, let layout = frame(file) {
+                if !framesReading.contains(file.lowercased()), framesRead < Self.mostFrames, framesReading.count < Self.mostNestedFrames,
+                   let layout = frame(file) {
                     framesRead += 1
                     framesReading.insert(file.lowercased())
                     items = []

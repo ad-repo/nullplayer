@@ -406,13 +406,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     verdicts in `verified-ranked.tsv`). S3: `script#4` (a host `ask()` appended per call, then
     scanned: quadratic in one tick, about 1e8 comparisons). S4: `script#8`
     to `#12`. **Done when** each is fixed or closed with a reason.
-135. **Loading and format-reader follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
-    `4-loading.md`). S3: `load#2` (a 64-frame AIMP 3.0 dock chain nests about 16K `item()` calls
-    on the worker stack), `load#4` (`AIMPNode.descendants` copies at every level, called about six
-    times a load), `load#6` (the reader chosen by a missing `AIMPMainForm.xml`, the decision
-    repeated). S4: `load#5`, `#7`, `#9` to `#14`, `#16` to `#18`, and `load#15`'s smaller points
-    (the non-zip import skips the extension check; `.inflatesPastDeclaredSize` maps to AM0002).
-    `load#3` is row 16's B1. **Done when** each is fixed or closed with a reason.
 136. **Layout, dataflow and state follow-ups from PR #1027's review** (2026-12-16, verified; `docs/aimp/pr-1027-review/findings/`
     `2-layout.md`). S3: `layout#3` (`opening` shared by two measure cases), `#5` (scattered depth
     guards, a literal `depth < 8` three times), `#7`, `#8` (the page-gate rule in three places, with

@@ -332,28 +332,49 @@ enum AIMPSkinLoader {
         let dialect = AIMPSkinDialect(archive)
         // Every document is read through one reader, which keeps what does not read as a finding.
         let documents = AIMPSkinDocuments(archive)
-
-        // An AIMP 3.0 skin has no form documents: its form is read from its layout and `main.ini` once
-        // the pictures it is sized by are read (`AIMPSkinAIMP3`).
-        let generation: Generation
-        if let ini = archive.mainINI {
-            generation = archive.format == .acsp ? .aimp2(ini) : .aimp3(ini)
-        } else {
-            let main = try documents.throwing(AIMPFormRole.mainForm + ".xml", missing: "The skin has no AIMPMainForm.", documents.node)
-            if main.isAIMPConversion {
-                throw AIMPSkinFinding(.aimpConversion, "This is AIMP's own converted copy of an older skin. Import the original skin file instead.")
-            }
-            generation = .markup(main)
-        }
-
+        let generation = try readerGeneration(of: archive, documents: documents)
         let strings = AIMPSkinLanguage.strings(in: documents, preferred: languages)
         try documents.checkBudget()
+        let fontShelf = loadFonts(archive, documents: documents)
+        let budget = AIMPSkinPixelBudget()
+        var images = try loadImages(archive, generation: generation, documents: documents, budget: budget)
+        var scriptFindings: [AIMPSkinFinding] = []
+        let scripts = try AIMPSkinScript.Library(archive, inflated: &documents.inflated, nodes: &documents.nodes,
+                                                 findings: &scriptFindings)
+        scriptFindings.forEach(documents.record)
+        let companions: [AIMPSkin.Companion], resources: [String: AIMPSkinResource], index: AIMPSkinIndex
+        (companions, resources, index) = try readForms(generation, documents: documents, images: &images,
+                                                       strings: strings, dialect: dialect)
+        // A form read past the load's budget is not left out: the skin does not load.
+        try documents.checkBudget()
+        let skin = AIMPSkin(archive: archive, companions: companions, resources: resources,
+                            strings: strings, images: images, pixelBudget: budget, findings: documents.findings, scripts: scripts, index: index,
+                            fontShelf: fontShelf)
+        return measured(skin)
+    }
 
-        // The fonts it ships (M5's Segoe Fluent Icons, Poppins and Segoe UI), for the faces it names,
-        // in name order: which file names a family is the same every load. The shelf holds every
-        // file it is given, so they are held to `AIMPSkinPolicy.fontBytes` together; the ones past it are left out.
+    /// Which reader the skin's forms take, from its archive: AIMP 2's `ACSP` package, AIMP 3.0's
+    /// `main.ini` (an archive with a `main.ini` and no `AIMPMainForm.xml`), else AIMP 4 and 5's markup
+    /// form, which must read and not be AIMP's own conversion.
+    private static func readerGeneration(of archive: AIMPSkinArchive, documents: AIMPSkinDocuments) throws -> Generation {
+        // An AIMP 3.0 skin has no form documents: its form is read from its layout and `main.ini` once
+        // the pictures it is sized by are read (`AIMPSkinAIMP3`).
+        if let ini = archive.mainINI {
+            return archive.format == .acsp ? .aimp2(ini) : .aimp3(ini)
+        }
+        let main = try documents.throwing(AIMPFormRole.mainForm + ".xml", missing: "The skin has no AIMPMainForm.", documents.node)
+        if main.isAIMPConversion {
+            throw AIMPSkinFinding(.aimpConversion, "This is AIMP's own converted copy of an older skin. Import the original skin file instead.")
+        }
+        return .markup(main)
+    }
+
+    /// The fonts it ships (M5's Segoe Fluent Icons, Poppins and Segoe UI), for the faces it names,
+    /// in name order: which file names a family is the same every load. The shelf holds every
+    /// file it is given, so they are held to `AIMPSkinPolicy.fontBytes` together; the ones past it are left out.
+    private static func loadFonts(_ archive: AIMPSkinArchive, documents: AIMPSkinDocuments) -> AIMPSkinFonts.Shelf? {
         var fontBytes = 0
-        let fontShelf = AIMPSkinFonts.shelf(archive.entries.sorted { $0.key < $1.key }
+        return AIMPSkinFonts.shelf(archive.entries.sorted { $0.key < $1.key }
             .filter { $0.key.hasSuffix(".ttf") || $0.key.hasSuffix(".otf") }
             .compactMap { entry -> Data? in
                 guard fontBytes + entry.value.declaredSize <= AIMPSkinPolicy.fontBytes else { return nil }
@@ -367,18 +388,20 @@ enum AIMPSkinLoader {
                     return nil
                 }
             })
+    }
 
-        // Pictures are read from their headers here and decode when first drawn, within one
-        // budget of resident pixels (`AIMPSkinPixelBudget`). DPI variants end in -120, -144, -168,
-        // -192. Older skins name the same pictures `.myimg` (Sony TC-MR2), AIMP 3.0's BMP skins `.bmp`,
-        // cut as `main.ini` says; each is filed as `.img`, which wins, then `.myimg`.
-        let budget = AIMPSkinPixelBudget()
+    /// The pictures, read from their headers here and decoded when first drawn, within one budget of
+    /// resident pixels (`AIMPSkinPixelBudget`). DPI variants end in -120, -144, -168, -192. Older skins
+    /// name the same pictures `.myimg` (Sony TC-MR2), AIMP 3.0's BMP skins `.bmp`, cut as `main.ini`
+    /// says; each is filed as `.img`, which wins, then `.myimg`.
+    private static func loadImages(_ archive: AIMPSkinArchive, generation: Generation, documents: AIMPSkinDocuments,
+                                   budget: AIMPSkinPixelBudget) throws -> [String: AIMPSkinImage] {
         // AIMP 2's bitmaps are laid out as its form is read (`AIMPSkinAIMP2.layOut`).
         let layouts: [String: AIMPSkinImage.Layout]
         if case .aimp3(let ini) = generation { layouts = AIMPSkinAIMP3.bitmapLayouts(ini) } else { layouts = [:] }
         var images: [String: AIMPSkinImage] = [:]
         for (name, entry) in archive.entries.sorted(by: { $0.key < $1.key }) {
-            guard let ext = [".img", ".myimg", ".bmp"].first(where: name.hasSuffix), !generation.isMarkup || ext != ".bmp" else { continue }
+            guard let ext = [".img", ".myimg", ".bmp"].first(where: name.hasSuffix), ext != ".bmp" || !generation.isMarkup else { continue }
             let stem = String(name.dropLast(ext.count))
             if ext != ".img", archive.entries[stem + ".img"] != nil { continue }
             if ext == ".bmp", archive.entries[stem + ".myimg"] != nil { continue }
@@ -404,37 +427,42 @@ enum AIMPSkinLoader {
                 documents.record(finding)
             }
         }
+        return images
+    }
 
-        var scriptFindings: [AIMPSkinFinding] = []
-        let scripts = try AIMPSkinScript.Library(archive, inflated: &documents.inflated, nodes: &documents.nodes,
-                                                 findings: &scriptFindings)
-        scriptFindings.forEach(documents.record)
-        let companions: [AIMPSkin.Companion], resources: [String: AIMPSkinResource], index: AIMPSkinIndex
+    /// The forms, read by the generation's reader into the index. The pictures are `images`, given in
+    /// and replaced only by AIMP 2's reader, which cuts its own from its form.
+    private static func readForms(_ generation: Generation, documents: AIMPSkinDocuments, images: inout [String: AIMPSkinImage],
+                                  strings: [String: String], dialect: AIMPSkinDialect)
+        throws -> ([AIMPSkin.Companion], [String: AIMPSkinResource], AIMPSkinIndex) {
         switch generation {
         case .markup(let mainForm):
-            (companions, resources, index) = Self.markupForms(mainForm, documents: documents, strings: strings, dialect: dialect)
+            let read = Self.markupForms(mainForm, documents: documents, strings: strings, dialect: dialect)
+            return (read.companions, read.resources, read.index)
         case .aimp2(let ini):
-            resources = [:]
-            (index, companions, images) = try AIMPSkinAIMP2(documents: documents, ini: ini, images: images, strings: strings)
+            let (index, companions, cut) = try AIMPSkinAIMP2(documents: documents, ini: ini, images: images, strings: strings)
                 .read(dialect: dialect)
-            for (name, image) in images.sorted(by: { $0.key < $1.key }) { try Self.checkFrames(of: image, name: name) }
+            for (name, image) in cut.sorted(by: { $0.key < $1.key }) { try Self.checkFrames(of: image, name: name) }
+            images = cut
+            return (companions, [:], index)
         case .aimp3(let ini):
-            resources = [:]
-            (index, companions) = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
+            let (index, companions) = try AIMPSkinAIMP3.read(documents, ini: ini, images: images, strings: strings, dialect: dialect)
+            return (companions, [:], index)
         }
-        // A form read past the load's budget is not left out: the skin does not load.
-        try documents.checkBudget()
-        var skin = AIMPSkin(archive: archive, companions: companions, resources: resources,
-                        strings: strings, images: images, pixelBudget: budget, findings: documents.findings, scripts: scripts, index: index,
-                        fontShelf: fontShelf)
-        // Each window's natural size, measured with trial frames here, off the main thread, rather
-        // than when the window shows the skin.
+    }
+
+    /// Each window's natural size and whether a sizable form stretches down, measured with trial frames
+    /// here, off the main thread, rather than when the window shows the skin.
+    private static func measured(_ base: AIMPSkin) -> AIMPSkin {
+        var skin = base
+        // The main form, then each companion: a key is `nil` for the main form.
+        let forms: [String?] = [nil] + skin.companions.map(\.name)
         // A schema listing one form twice must not trap here: the first measure is kept.
-        skin.naturalSizes = Dictionary(([nil] + companions.map(\.name)).compactMap { form in
+        skin.naturalSizes = Dictionary(forms.compactMap { form in
             AIMPSkinRenderer.naturalSize(skin, form: form).map { (form ?? "", $0) }
         }, uniquingKeysWith: { first, _ in first })
         let start = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
-        skin.startStretching = Dictionary(([nil] + companions.map(\.name)).compactMap { form in
+        skin.startStretching = Dictionary(forms.compactMap { form in
             guard skin.index.sizing[form ?? ""]?.edge != nil, let item = skin.index.form(form) else { return nil }
             return (form ?? "", start.stretchesDown(item))
         }, uniquingKeysWith: { first, _ in first })
