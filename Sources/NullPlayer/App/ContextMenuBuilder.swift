@@ -907,6 +907,10 @@ class ContextMenuBuilder {
             uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.cubeMenu()))
         }
         uiMenu.addItem(.separator())
+        let searchSkins = NSMenuItem(title: "Search Skins...", action: #selector(MenuActions.searchSkins),
+                                     keyEquivalent: "")
+        searchSkins.target = MenuActions.shared
+        uiMenu.addItem(searchSkins)
         let nextSkin = NSMenuItem(title: "Next Skin", action: #selector(MenuActions.selectNextSkin), keyEquivalent: "]")
         nextSkin.target = MenuActions.shared
         uiMenu.addItem(nextSkin)
@@ -4050,6 +4054,8 @@ class MenuActions: NSObject {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         NSWorkspace.shared.open(directory)
     }
+
+    @objc func searchSkins() { SkinSearchWindowController.show() }
 
     /// The site's skin gallery is the master record of every skin tested on NullPlayer.
     @objc func browseCertifiedSkins() {

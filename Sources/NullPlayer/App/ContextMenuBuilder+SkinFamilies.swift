@@ -121,6 +121,20 @@ extension ContextMenuBuilder {
         }
     }
 
+    /// Every family's skin rows with the family each belongs to, for the families the Skins menu
+    /// lists (`buildUIMenu`): Skin Search's local list. Original and Metal come per family here,
+    /// where `skinRows(for:)` gives them as one list.
+    static func allSkinRows() -> [(mode: PlayerUIMode, row: NSMenuItem)] {
+        let fileFamilies: [(PlayerUIMode, AppFeature)] = [
+            (.classic, .classicMode), (.winampModern, .winampModernMode), (.wmp, .wmpSkinMode),
+            (.audion, .audionFaceMode), (.sonique, .soniqueSkinMode), (.aimp, .aimpSkinMode),
+        ]
+        let files = fileFamilies.filter { AppCapabilities.supports($0.1) }
+            .flatMap { mode, _ in skinRows(for: mode).map { (mode, $0) } }
+        let originals = originalFamilies.flatMap { family in modernFamilyRows(family).map { (family.playerUIMode, $0) } }
+        return files + originals
+    }
+
     /// The family submenu with its parent item, checked while that family is on screen.
     static func skinFamilyItem(_ mode: PlayerUIMode, menu: NSMenu) -> NSMenuItem {
         skinFamilyItem(title: mode.displayName, isOn: WindowManager.shared.uiMode == mode, menu: menu)
