@@ -312,7 +312,7 @@ extension AIMPSkinPainter {
             let tab = self.image(tabs.optionsPicture)
             let size = tab?.frameSize ?? CGSize(width: min(rect.width, 100), height: min(rect.height, 20))
             let box = CGRect(origin: rect.origin, size: CGSize(width: tabs.isVertical ? rect.width : size.width, height: size.height))
-            paint(tab, in: box, frame: (tab?.frameCount ?? 1) > 1 ? 1 : 0)
+            paint(tab, in: box, frame: tab?.litFrame(true) ?? 0)
             let inner = tabs.offsets?.inset(box) ?? box
             canvas.draw(host.player.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
                         centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: clip.map(inner.intersection) ?? inner)

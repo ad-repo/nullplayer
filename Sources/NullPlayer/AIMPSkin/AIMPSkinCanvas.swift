@@ -80,9 +80,8 @@ struct AIMPSkinCanvas {
         // Pieces longer than the rect are cut at its edge, not drawn over what is beside it: the
         // fixed ones, or a stretched span shrunk below nothing while the other still draws.
         let overflows = pieces.reduce(0) { $0 + max($1.size, 0) } > room
-        let device = context.userSpaceToDeviceSpaceTransform
-        let along = down ? bands(pieces, from: rect.minY, room: room, device: (device.d, device.ty))
-                         : bands(pieces, from: rect.minX, room: room, device: (device.a, device.tx))
+        let along = down ? bands(pieces, from: rect.minY, room: room, device: deviceY)
+                         : bands(pieces, from: rect.minX, room: room, device: deviceX)
         let across = [Band(source: 0..<(down ? source.width : source.height), at: down ? rect.minX : rect.minY,
                            length: down ? rect.width : rect.height, stretched: false)]
         drawGrid(source, down ? across : along, down ? along : across, clip: overflows ? rect : nil) { piece, slot, x, _ in
@@ -189,10 +188,10 @@ struct AIMPSkinCanvas {
         }
         let (left, right) = reach(m.left, m.right, of: sw, in: rect.width)
         let (top, bottom) = reach(m.top, m.bottom, of: sh, in: rect.height)
-        let xs = bands([(Self.span(0, m.left), left, false), (Self.span(m.left, sw - m.right), rect.width - left - right, false),
-                        (Self.span(sw - m.right, sw), right, false)], from: rect.minX, room: rect.width, device: deviceX, anchoredEnd: true, snapping: false)
-        let ys = bands([(Self.span(0, m.top), top, false), (Self.span(m.top, sh - m.bottom), rect.height - top - bottom, false),
-                        (Self.span(sh - m.bottom, sh), bottom, false)], from: rect.minY, room: rect.height, device: deviceY, anchoredEnd: true, snapping: false)
+        let xs = sliceBands(Self.span(0, m.left), Self.span(m.left, sw - m.right), Self.span(sw - m.right, sw),
+                            near: left, far: right, from: rect.minX, room: rect.width)
+        let ys = sliceBands(Self.span(0, m.top), Self.span(m.top, sh - m.bottom), Self.span(sh - m.bottom, sh),
+                            near: top, far: bottom, from: rect.minY, room: rect.height)
         // Margins wider or taller than the rect keep their corners unscaled, cut at its edge (as a
         // large picture's pre-sliced raster is at its bounds), not drawn over what is beside it.
         let overflows = CGFloat(m.left + m.right) > rect.width || CGFloat(m.top + m.bottom) > rect.height
@@ -201,41 +200,50 @@ struct AIMPSkinCanvas {
         }
     }
 
+    /// One nine-slice axis: the near margin from `start`, the middle up to where the far margin starts,
+    /// and the far margin against the room's end (a margin is placed from the far edge, so it keeps its
+    /// size even where the near margin and the middle overrun the room). No edge snaps: a nine-slice keeps
+    /// the edges it has always drawn, since snapping them moved 249 corpus renders with no AIMP 5.40
+    /// evidence either way. Empty sources and non-positive sizes are left out.
+    private func sliceBands(_ near: Range<Int>, _ middle: Range<Int>, _ far: Range<Int>,
+                            near nearSize: CGFloat, far farSize: CGFloat, from start: CGFloat, room: CGFloat) -> [Band] {
+        let nearEnd = start + nearSize
+        let farStart = start + room - farSize
+        let middleSize = room - nearSize - farSize
+        var bands: [Band] = []
+        if nearSize > 0, !near.isEmpty {
+            bands.append(Band(source: near, at: start, length: nearEnd - start, stretched: false))
+        }
+        let middleFrom = nearSize > 0 ? nearEnd : start
+        if middleSize > 0, !middle.isEmpty, farStart > middleFrom {
+            bands.append(Band(source: middle, at: middleFrom, length: farStart - middleFrom, stretched: false))
+        }
+        if farSize > 0, !far.isEmpty {
+            bands.append(Band(source: far, at: farStart, length: start + room - farStart, stretched: false))
+        }
+        return bands
+    }
+
     /// `pieces` laid along one axis from `start` over `room`, each piece's source the range it cuts
     /// and its size the room it takes (a non-positive size takes none). Each edge falls on a whole
     /// device pixel (`device`: the axis's scale and offset in device pixels); one that would round
     /// past the room's end stays where it falls, and the last piece ends where the room does. Pieces
-    /// with nothing to draw are left out. `anchoredEnd`: the last piece sits against the room's end
-    /// even where the pieces before it overrun the room (a nine-slice's right margin over its left).
-    /// `snapping: false` leaves every edge where it falls: a nine-slice keeps the edges it has always drawn, since snapping them moved 249 corpus renders with no AIMP 5.40 evidence either way.
+    /// with nothing to draw are left out.
     private func bands(_ pieces: [(source: Range<Int>, size: CGFloat, stretched: Bool)], from start: CGFloat, room: CGFloat,
-                       device: (scale: CGFloat, offset: CGFloat), anchoredEnd: Bool = false, snapping: Bool = true) -> [Band] {
+                       device: (scale: CGFloat, offset: CGFloat)) -> [Band] {
         let last = pieces.lastIndex { $0.size > 0 && !$0.source.isEmpty }
         func snapped(_ v: CGFloat) -> CGFloat {
-            guard snapping else { return v }
             guard device.scale != 0 else { return v.rounded() }
             let whole = ((v * device.scale + device.offset).rounded() - device.offset) / device.scale
             return whole > start + room ? v : whole
         }
-        // Where the anchored piece starts, and the piece before it ends: the room's end less its size, as a
-        // nine-slice's margin is placed from the far edge (`maxX - right`), not summed from the start.
-        let anchorStart = anchoredEnd ? snapped(start + room - (pieces.last?.size ?? 0)) : start + room
         var at = start, end = start
         var bands: [Band] = []
         for (i, piece) in pieces.enumerated() where piece.size > 0 {
             end += piece.size
-            let anchored = anchoredEnd && i == pieces.count - 1
-            let from = anchored ? anchorStart : at
-            let next: CGFloat
-            if anchored {
-                next = start + room
-            } else if anchoredEnd && i == pieces.count - 2 {
-                next = anchorStart
-            } else {
-                next = i == last ? end : snapped(end)
-            }
-            if !piece.source.isEmpty, next > from {
-                bands.append(Band(source: piece.source, at: from, length: next - from, stretched: piece.stretched))
+            let next = i == last ? end : snapped(end)
+            if !piece.source.isEmpty, next > at {
+                bands.append(Band(source: piece.source, at: at, length: next - at, stretched: piece.stretched))
             }
             at = next
         }

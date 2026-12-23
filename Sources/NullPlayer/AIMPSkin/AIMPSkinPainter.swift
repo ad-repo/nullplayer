@@ -212,7 +212,7 @@ final class AIMPSkinPainter {
             drawTrackWaveform(image, peaks: peaks, played: played, background: background, content: content, rest: rest, thumb: thumb, in: rect)
         // AIMP's oscilloscope (the GX-F90's WAVE page, TEAC CD-RW890's two channels): NullPlayer has
         // the spectrum, not the samples, so the trace is its bands as waves, as loud as the output.
-        case .spectrumWaves(let trace): drawSpectrumWaves(trace, image: image, in: rect)
+        case .spectrumWaves(let trace): drawSpectrumBandWaves(trace, image: image, in: rect)
         case .visualization(let spectrum, let cover): drawVisualization(spectrum, cover: cover, id: control.id, image: image, in: rect)
         case .spectrum(let spectrum): drawSpectrum(spectrum, id: control.id, in: rect)
         }
@@ -299,23 +299,21 @@ final class AIMPSkinPainter {
     /// Hameleon's AIMP 2 logo); with none running, that shows. Only its `CoverFrame` lies over it
     /// (RealPlayer's gloss).
     private func drawVisualization(_ spectrum: AIMPControlClass.Spectrum, cover: Int?, id: AIMPSkinControl.ID, image: AIMPSkinImage?, in rect: CGRect) {
-        let black = {
-            self.context.setFillColor(CGColor(gray: 0, alpha: 1))
-            self.context.fill(rect)
+        let mode = flow.state.script.visualMode
+        if mode != .off {
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill(rect)
         }
-        switch flow.state.script.visualMode {
+        switch mode {
         case .off: paint(image, in: rect)
         case .spectrum:
-            black()
             drawSpectrum(spectrum, id: id, in: rect.insetBy(dx: Self.visualizationSpectrumInset, dy: Self.visualizationSpectrumInset))
         case .scope:
-            black()
-            drawSpectrumWaves(AIMPControlClass.Trace(color: argb(spectrum.color), channel: nil), image: nil, in: rect)
+            drawSpectrumBandWaves(AIMPControlClass.Trace(color: argb(spectrum.color), channel: nil), image: nil, in: rect)
         case .vu:
-            black()
             drawMeters(in: rect, id: id)
         // The window's effects surface draws over the box (`AIMPSkinMainView+Effects`).
-        case .effects: black()
+        case .effects: break
         }
         if let cover, cover >= 0 { paint(image, in: rect, frame: cover) }
     }

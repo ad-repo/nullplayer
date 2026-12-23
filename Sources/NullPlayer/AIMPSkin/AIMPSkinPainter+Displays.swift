@@ -118,7 +118,7 @@ extension AIMPSkinPainter {
     }
 
     /// The spectrum's bands as waves, as loud as the output, on the channel the trace names.
-    func drawSpectrumWaves(_ trace: AIMPControlClass.Trace, image: AIMPSkinImage?, in rect: CGRect) {
+    func drawSpectrumBandWaves(_ trace: AIMPControlClass.Trace, image: AIMPSkinImage?, in rect: CGRect) {
         paint(image, in: rect)
         let inner = rect.insetBy(dx: 2, dy: 2)
         let spectrum = host.feedback.spectra.mix
