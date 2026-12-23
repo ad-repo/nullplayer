@@ -35,9 +35,23 @@ final class SkinTextLetteringTests: XCTestCase {
         SkinElements.TextFont.lettering(of: sheet, on: color(background), colors: colors(on: background, text: text))?.plain
     }
 
+    /// Counts how often its pixels are asked for, which is once per conversion.
+    private final class CountingImage: NSImage, @unchecked Sendable {
+        var reads = 0
+        override func cgImage(forProposedRect rect: UnsafeMutablePointer<NSRect>?, context: NSGraphicsContext?,
+                              hints: [NSImageRep.HintKey: Any]?) -> CGImage? {
+            reads += 1
+            return super.cgImage(forProposedRect: rect, context: context, hints: hints)
+        }
+    }
+
     private func skin(_ sheet: CGImage, _ colors: PlaylistColors, pledit: NSImage? = nil) -> Skin {
+        skin(NSImage(cgImage: sheet, size: .zero), colors, pledit: pledit)
+    }
+
+    private func skin(_ text: NSImage, _ colors: PlaylistColors, pledit: NSImage? = nil) -> Skin {
         Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
-             shufrep: nil, text: NSImage(cgImage: sheet, size: .zero), titlebar: nil,
+             shufrep: nil, text: text, titlebar: nil,
              volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: pledit, gen: nil, libraryWindow: nil,
              nullPlayerLogo: nil, playlistColors: colors, visColors: [], regions: nil, cursors: [:])
     }
@@ -187,9 +201,13 @@ final class SkinTextLetteringTests: XCTestCase {
         let sheets = try XCTUnwrap(UnboxedTextSheets.sheets(for: boxed, on: .list))
         XCTAssertTrue(UnboxedTextSheets.sheets(for: boxed, on: .list) === sheets)
         XCTAssertEqual(sheets.color, color([200, 180, 0]))
-        let patterned = skin(sheet(background: gray, letter: light, extra: [(147, 3, [60, 60, 60])]), colors(on: olive))
+        let image = CountingImage(size: NSSize(width: 155, height: 18))
+        image.addRepresentation(NSBitmapImageRep(cgImage: sheet(background: gray, letter: light, extra: [(147, 3, [60, 60, 60])])))
+        let patterned = skin(image, colors(on: olive))
         XCTAssertNil(UnboxedTextSheets.sheets(for: patterned, on: .list))
-        XCTAssertNil(UnboxedTextSheets.sheets(for: patterned, on: .list), "and not made again")
+        XCTAssertEqual(image.reads, 1)
+        XCTAssertNil(UnboxedTextSheets.sheets(for: patterned, on: .list))
+        XCTAssertEqual(image.reads, 1, "a sheet with nothing to remove is not looked at again")
     }
 
     /// Santamp's font: white letters, salmon ones, and green ones with white on top, on red.
