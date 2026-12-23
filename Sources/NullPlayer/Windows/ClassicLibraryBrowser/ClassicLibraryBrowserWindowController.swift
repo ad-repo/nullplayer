@@ -100,10 +100,15 @@ class ClassicLibraryBrowserWindowController: NSWindowController, LibraryBrowserW
         return window.frame
     }
     
-    func minimumSize(atScale scale: CGFloat) -> NSSize {
-        // The side borders and the space around the tab names, which UI Size leaves as they are: below
-        // 100% only the rest shrinks, or the names run over their tabs (at 50%, 208 points, not 172).
-        let unscaledWidth: CGFloat = scale < 1 ? 72 : 0
+    /// The part of the minimum width that UI Size leaves as it is: the side borders, and about 48 points
+    /// of space around the tab names (the row's edge, box and Sort insets at their narrowest).
+    private static let unscaledMinimumWidth =
+        SkinElements.PlexBrowser.Layout.leftBorder + SkinElements.PlexBrowser.Layout.rightBorder + 48
+
+    var minimumSize: NSSize {
+        let scale = WindowManager.shared.classicScaleMultiplier
+        // Below 100% only the rest shrinks, or the names run over their tabs (at 50%, 208 points, not 172).
+        let unscaledWidth = scale < 1 ? Self.unscaledMinimumWidth : 0
         return NSSize(width: (Self.minSize.width - unscaledWidth) * scale + unscaledWidth, height: Self.minSize.height * scale)
     }
     

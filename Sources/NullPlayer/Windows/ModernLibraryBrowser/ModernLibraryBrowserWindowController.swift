@@ -120,10 +120,10 @@ class ModernLibraryBrowserWindowController: NSWindowController, LibraryBrowserWi
         return window?.frame
     }
 
-    /// `libraryMinSize` is already as wide as UI Size makes it; its height is the one at 100%.
-    func minimumSize(atScale scale: CGFloat) -> NSSize {
+    var minimumSize: NSSize {
+        // As wide as UI Size makes it already. The height is the one at 100%, which Compact Mode keeps.
         let size = ModernSkinElements.libraryMinSize
-        return NSSize(width: size.width, height: size.height * scale)
+        return NSSize(width: size.width, height: size.height * ModernSkinElements.sizeMultiplier)
     }
 
     // MARK: - Compact Mode

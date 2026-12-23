@@ -1581,7 +1581,12 @@ class WindowManager {
         case projectMWindowController?.window:
             return SkinElements.ProjectM.defaultSize
         case plexBrowserWindowController?.window:
-            return ClassicLibraryBrowserWindowController.defaultSize
+            // The height it has at 100%, or more where the screen has the room.
+            let size = ClassicLibraryBrowserWindowController.defaultSize
+            let height = mainWindowController?.window.map {
+                libraryHeight(size.height * scale, besidePlayer: dockingFrame(of: $0))
+            } ?? size.height
+            return CGSize(width: size.width * scale, height: max(size.height, height))
         case sonosWindowController?.window, lyricsWindowController?.window:
             return CGSize(width: width, height: 270 * scale)
         case ripWindowController?.window:
@@ -1589,6 +1594,13 @@ class WindowManager {
         default:
             return nil
         }
+    }
+
+    /// The least size, in its own chrome, of a NullPlayer window whose minimum follows UI Size wherever it
+    /// is hosted: the Library. Nil for the others.
+    func nativeWindowMinimumSize(for window: NSWindow) -> CGSize? {
+        guard let library = plexBrowserWindowController, library.window === window else { return nil }
+        return library.minimumSize
     }
 
     /// **An in-mode skin switch starts every window's placement afresh.** A `.wal` or `.wmz` skin
@@ -2620,7 +2632,7 @@ class WindowManager {
                 }
             }
             // A frame saved at another UI Size, or the default one, can be too narrow for this one.
-            applyLibraryMinimumSize(atScale: classicScaleMultiplier)
+            MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: window) }
             if window.frame.width < window.minSize.width {
                 var frame = window.frame
                 frame.size.width = window.minSize.width
@@ -2634,13 +2646,9 @@ class WindowManager {
         postLayoutChangeNotification()
     }
 
-    /// The Library's minimum follows UI Size: its text does, and at a larger size no longer fits the
-    /// width that was enough at 100%.
-    private func applyLibraryMinimumSize(atScale scale: CGFloat) {
-        guard let controller = plexBrowserWindowController, let window = controller.window else { return }
-        MainActor.assumeIsolated {
-            hostedBorderLayout?.setMinimum(controller.minimumSize(atScale: scale), of: window)
-        }
+    /// `height`, or what the screen has room for beside the player.
+    private func libraryHeight(_ height: CGFloat, besidePlayer mainFrame: NSRect) -> CGFloat {
+        min(height, clampToScreen(sideWindowHeight: height, mainFrame: mainFrame))
     }
 
     private func createPlexBrowserWindowController() {
@@ -5448,19 +5456,19 @@ class WindowManager {
         func sideHeight(_ window: NSWindow) -> CGFloat { onlyPlayerChanged ? window.frame.height : stackHeight }
         
         if let plexWindow = plexBrowserWindowController?.window {
-            applyLibraryMinimumSize(atScale: scale)
+            MainActor.assumeIsolated { hostedBorderLayout?.updateMinimum(of: plexWindow) }
             // In every family from the size before the run of changes, so that a step held at a limit
             // (the minimum, the screen) does not lose the size the window came with.
             var size = unroundedWindowSizes.size(of: plexWindow, from: previousNativeScale, to: scale)
             size.width = max(plexWindow.minSize.width, size.width)
             if onlyPlayerChanged {
                 size.height = plexWindow.frame.height
-            } else if !family.hostsForeignSkin, nextY < mainDockingFrame.minY {
+            } else if plexWindow.isVisible, !family.hostsForeignSkin, nextY < mainDockingFrame.minY {
                 size.height = stackHeight
             } else {
-                // The player alone, or a skin's: no stack for the Library to span (W237).
-                size.height = max(plexWindow.minSize.height,
-                                  clampToScreen(sideWindowHeight: size.height, mainFrame: mainDockingFrame))
+                // The player alone, or a skin's: no stack for the Library to span (W237). A closed one
+                // that docks to a stack takes its height when it opens.
+                size.height = max(plexWindow.minSize.height, libraryHeight(size.height, besidePlayer: mainDockingFrame))
             }
             // A closed one is resized where it is, for the next time it opens.
             let topLeft = plexWindow.isVisible
@@ -5469,10 +5477,7 @@ class WindowManager {
             plexWindow.setFrame(NSRect(x: topLeft.x, y: topLeft.y - size.height, width: size.width, height: size.height),
                                 display: true, animate: false)
             unroundedWindowSizes.didResize(plexWindow)
-            if !plexWindow.isVisible {
-                if lastPlexBrowserFrame != nil { lastPlexBrowserFrame = plexWindow.frame }
-                MainActor.assumeIsolated { hostedBorderLayout?.rescaleClosed(plexWindow, by: ratio) }
-            }
+            if !plexWindow.isVisible, lastPlexBrowserFrame != nil { lastPlexBrowserFrame = plexWindow.frame }
         } else if let frame = lastPlexBrowserFrame {
             // Closed since the launch: no window yet, only the saved frame.
             lastPlexBrowserFrame = NSRect(x: frame.minX, y: frame.maxY - frame.height * ratio,

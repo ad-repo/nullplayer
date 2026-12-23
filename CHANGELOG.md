@@ -25,7 +25,8 @@
   Above 100% everything scales, as before. Classic, Original and the cube scale everything at every size (#1153).
 - **Fixed: the library keeps a usable size when UI Size changes.** Its smallest size now follows UI Size, so
   its tabs and buttons no longer run into each other. Going to another size and back gives it the width and
-  height it had, and a library closed during the change reopens at the new size (#1200).
+  height it had, and a library closed during the change reopens at the new size. Beside a `.wal`, `.wmz`,
+  Audion, Sonique or AIMP skin it scales its own height instead of taking the player's (#1200).
 
 ### Classic skins and Audion faces
 

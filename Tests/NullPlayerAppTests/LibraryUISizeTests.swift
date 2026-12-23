@@ -1,8 +1,8 @@
 import XCTest
 @testable import NullPlayer
 
-/// The Library follows UI Size (#1200): its minimum scales, no change leaves it below that, and going back
-/// gives it the size it had. Driven through the real player and Library windows, Classic's and Original's.
+/// The Library follows UI Size (#1200): its minimum scales, no change leaves it narrower than that, and going
+/// back gives it the size it had. Driven through the real player and Library windows.
 @MainActor
 final class LibraryUISizeTests: XCTestCase {
     private var manager: WindowManager { WindowManager.shared }
@@ -98,9 +98,93 @@ final class LibraryUISizeTests: XCTestCase {
         XCTAssertEqual(library.frame.width, library.minSize.width, accuracy: 1)
     }
 
-    func testTheClassicMinimumBelow100PercentKeepsRoomForTheTabNames() {
-        let controller = ClassicLibraryBrowserWindowController()
-        XCTAssertEqual(controller.minimumSize(atScale: 1).width, 344, accuracy: 0.5)
-        XCTAssertEqual(controller.minimumSize(atScale: 0.5), NSSize(width: 207.875, height: 150))
+    func testTheClassicMinimumBelow100PercentKeepsRoomForTheTabNames() throws {
+        let library = try openLibrary(.classic)
+        XCTAssertEqual(library.minSize.width, 344, accuracy: 0.5)
+        manager.uiScaleLevel = .p50
+        XCTAssertEqual(library.minSize.width, 208, accuracy: 0.5)
+        XCTAssertEqual(library.minSize.height, 150)
+    }
+
+    /// Only an open Library spans the windows under the player; a closed, undocked one has its own height.
+    func testAnUndockedLibraryClosedBesideAStackKeepsItsHeight() throws {
+        for mode in [PlayerUIMode.classic, .modern] {
+            let library = try openLibrary(mode)
+            manager.showPlaylist()
+            let size = NSSize(width: 500, height: 560)
+            library.setFrame(NSRect(origin: NSPoint(x: library.frame.minX + 60, y: library.frame.minY), size: size), display: false)
+            manager.togglePlexBrowser()
+            for level in [UIScaleLevel.p200, .p100] { manager.uiScaleLevel = level }
+            manager.togglePlexBrowser()
+            XCTAssertEqual(library.frame.size, size, mode.displayName)
+        }
+    }
+
+    /// Beside a skin's player taller than the Library, a round trip does not grow it to the player's height.
+    func testATallPlayerDoesNotSetTheLibraryHeight() throws {
+        let library = try openLibrary(.sonique)  // with no skin loaded its player keeps the size set here
+        let player = try XCTUnwrap(manager.mainWindowController?.window)
+        setSize(NSSize(width: 440, height: 500), of: player)
+        setSize(NSSize(width: 500, height: 400), of: library)
+        for level in [UIScaleLevel.p150, .p100] { manager.uiScaleLevel = level }
+        XCTAssertGreaterThan(player.frame.height, 400, "the player has to stay the taller of the two")
+        XCTAssertEqual(library.frame.height, 400, accuracy: 1)
+    }
+
+    // MARK: - A `.wmz` skin that lends the Library its frame
+
+    private func lendFrame() async throws {
+        let player = try XCTUnwrap(manager.mainWindowController as? WMPMainWindowController)
+        let corners = [("left", "top", 0, 0), ("right", "top", 360, 0), ("left", "bottom", 0, 260), ("right", "bottom", 360, 260)]
+            .map { """
+                <SUBVIEW horizontalAlignment="\($0.0)" verticalAlignment="\($0.1)" left="\($0.2)" top="\($0.3)"
+                         width="40" height="40" backgroundImage="corner.png"/>
+                """ }.joined()
+        let markup = """
+            <THEME><VIEW id="plview" width="400" height="300">\(corners)
+            <SUBVIEW horizontalAlignment="stretch" verticalAlignment="stretch" left="40" top="40" width="320" height="220"/>
+            </VIEW></THEME>
+            """
+        let corner = try WMPSkinTestSupport.encodedImage(width: 40, height: 40, rgba: Array(repeating: 255, count: 40 * 40 * 4))
+        let skin = try await WMPSkinLoader().load(from: try WMPSkinTestSupport.makeArchive([
+            WMPTestArchiveEntry("skin.wms", data: Data(markup.utf8)), WMPTestArchiveEntry("corner.png", data: corner)
+        ]))
+        try await waitUntil { !player.isResolvingHostedFrames }
+        XCTAssertTrue(player.hostedFrames.configure(skin: skin, playerViewID: nil))
+        try await waitUntil { player.hostedFrames.donorInsets != nil }
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(condition(), "timed out")
+    }
+
+    /// Nothing is stored for a Library never resized in the skin: it reopens at its default, which has to
+    /// be the one for the new size.
+    func testUnderALentFrameAClosedLibraryReopensAtTheNewSize() async throws {
+        let library = try openLibrary(.wmp)
+        manager.togglePlexBrowser()
+        try await lendFrame()
+        manager.togglePlexBrowser()
+        let width = library.frame.width, minimum = library.minSize
+        manager.togglePlexBrowser()
+        manager.uiScaleLevel = .p200
+        manager.togglePlexBrowser()
+        let borders: CGFloat = 80 - 2 * SkinnedSurfaceChrome.glossBorder  // lent, less its own: not scaled
+        XCTAssertEqual(library.frame.width, (width - borders) * 2 + borders, accuracy: 2)
+        XCTAssertEqual(library.minSize.width, (minimum.width - borders) * 2 + borders, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(library.frame.height, library.minSize.height)
+    }
+
+    /// The stored size carries the UI Size it was read at, whether or not there was a window to resize.
+    func testAStoredInteriorFollowsUISize() {
+        let border = SkinnedSurfaceChrome.Metrics(titleHeight: 40, leftBorder: 40, rightBorder: 40, bottomBorder: 40)
+        func interior(_ stored: [String: Any], _ scale: CGFloat) -> CGSize? {
+            HostedWindowBorderLayout.interior(stored: stored, border: border, scale: scale)
+        }
+        let stored: [String: Any] = ["w": 820.0, "h": 420.0, "scale": 1.0]
+        XCTAssertEqual(interior(stored, 1), CGSize(width: 820, height: 420))
+        XCTAssertEqual(interior(stored, 2), CGSize(width: 1720, height: 920), "900x500 with its border, doubled")
+        XCTAssertEqual(interior(["w": 820.0, "h": 420.0], 2), CGSize(width: 820, height: 420), "another window's, or an older version's")
     }
 }
