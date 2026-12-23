@@ -535,7 +535,7 @@ uses to re-set its marquee text.
 
 ## White Text Rendering
 
-Some UI elements (like library/server names in the browser) require white text instead of the standard green skin font. This is implemented in `SkinRenderer.drawSkinTextWhite()`.
+Some UI elements (like library/server names in the browser) require white text instead of the standard green skin font. This is implemented in `SkinRenderer.drawSkinText(white: true)`.
 
 ### Implementation
 
@@ -575,11 +575,12 @@ The offscreen buffer approach processes pixels at native resolution before scali
 
 TEXT.BMP is authored for the marquee's display, so its cells carry their own background. On the skin's
 playlist background (`normalBackground`) that shows as a box behind every label when the two differ. Text
-drawn there passes `onList: true` (`drawSkinText`, `drawSkinTextWhite`, `ClassicLibraryTab`), which draws
-from `TextFont.lettering`: the same sheet with its background transparent, in the skin's playlist colours if
-the font's own can't be read without the box. A sheet whose background already matches, is transparent or
-is patterned is used as authored. The classic library and Compact Mode's footer pass it; the marquee, the
-playlist's counters, the mini player and the Equalizer Studio don't.
+drawn there passes `on: .list` (`SkinRenderer.drawSkinText`, `ClassicLibraryTab`), which draws from
+`ListTextSheets`: the same sheet with its background transparent, in the skin's playlist colours if the
+font's own can't be read without the box. A sheet whose background already matches, is transparent or
+is patterned is used as authored, so Marantz Tuner, whose font background is mottled, keeps its box. The
+classic library and Compact Mode's footer pass it; the marquee, the playlist's counters, the mini player and
+the Equalizer Studio don't.
 
 ## Common Pitfalls
 

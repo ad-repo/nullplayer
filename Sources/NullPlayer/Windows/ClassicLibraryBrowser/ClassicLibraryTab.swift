@@ -6,13 +6,13 @@ import AppKit
 /// it, so the two windows' tabs are the same.
 ///
 /// Both draw into a top-left-origin CTM over an unflipped `NSGraphicsContext`, as the Library's
-/// own drawing does; a flipped view's context is unflipped for the call.
+/// own drawing does; a flipped view's context is unflipped for the call. `ground` is what the bitmap
+/// sheet's text is on: the list background in the Library; the Studio still draws the marquee's sheet.
 enum ClassicLibraryTab {
-    /// `rect` is the tab's slot: the box is inset from it, the label centred in it. `onList` as in
-    /// `drawSkinText`.
-    static func draw(_ label: String, isSelected: Bool, in rect: NSRect, boxInsetX: CGFloat, textScale: CGFloat,
-                     colors: PlaylistColors, renderer: SkinRenderer, style: SkinnedSurfaceStyle?, onList: Bool = false,
-                     context: CGContext) {
+    /// `rect` is the tab's slot: the box is inset from it, the label centred in it.
+    static func draw(_ label: String, isSelected: Bool, on ground: SkinElements.TextFont.Ground, in rect: NSRect,
+                     boxInsetX: CGFloat, textScale: CGFloat, colors: PlaylistColors, renderer: SkinRenderer,
+                     style: SkinnedSurfaceStyle?, context: CGContext) {
         let boxPath = NSBezierPath(roundedRect: rect.insetBy(dx: boxInsetX, dy: 3), xRadius: 3, yRadius: 3)
         boxPath.lineWidth = 1
         if isSelected {
@@ -29,8 +29,8 @@ enum ClassicLibraryTab {
         var origin = NSPoint(x: rect.midX - textWidth / 2, y: rect.minY + (rect.height - textHeight) / 2)
         // Round on non-Retina to prevent shimmering.
         if (NSScreen.main?.backingScaleFactor ?? 2.0) < 1.5 { origin = NSPoint(x: round(origin.x), y: round(origin.y)) }
-        drawSkinText(label, at: origin, scale: textScale, white: isSelected, renderer: renderer, style: style,
-                     onList: onList, context: context)
+        drawSkinText(label, at: origin, scale: textScale, white: isSelected, on: ground, renderer: renderer, style: style,
+                     context: context)
     }
 
     /// The colour a tab's label is drawn in, selected or not: the sheet's white or its own text
@@ -50,10 +50,9 @@ enum ClassicLibraryTab {
     /// The skin's text at `scale`, top-left at `position`. `white` is the classic sheet's emphasis;
     /// a surface style draws it in its current-text role. `color` overrides a style's colour for
     /// text on something other than the content background; the bitmap sheet ignores it.
-    /// `onList` leaves the bitmap font's own background out where it would show as a box on the list's.
     static func drawSkinText(_ text: String, at position: NSPoint, scale: CGFloat, white: Bool = false,
-                             color: NSColor? = nil, renderer: SkinRenderer, style: SkinnedSurfaceStyle?,
-                             onList: Bool = false, context: CGContext) {
+                             on ground: SkinElements.TextFont.Ground, color: NSColor? = nil, renderer: SkinRenderer,
+                             style: SkinnedSurfaceStyle?, context: CGContext) {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
         defer { NSGraphicsContext.restoreGraphicsState() }
@@ -66,11 +65,7 @@ enum ClassicLibraryTab {
         context.saveGState()
         context.translateBy(x: position.x, y: position.y)
         context.scaleBy(x: scale, y: scale)
-        if white {
-            renderer.drawSkinTextWhite(text, at: .zero, onList: onList, in: context)
-        } else {
-            renderer.drawSkinText(text, at: .zero, onList: onList, in: context)
-        }
+        renderer.drawSkinText(text, at: .zero, white: white, on: ground, in: context)
         context.restoreGState()
     }
 }

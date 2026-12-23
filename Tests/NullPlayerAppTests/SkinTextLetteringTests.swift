@@ -25,8 +25,34 @@ final class SkinTextLetteringTests: XCTestCase {
         NSColor(deviceRed: CGFloat(rgb[0]) / 255, green: CGFloat(rgb[1]) / 255, blue: CGFloat(rgb[2]) / 255, alpha: 1)
     }
 
-    private func lettering(_ sheet: CGImage, on background: RGB, tint: NSColor? = nil, fallback: RGB = [255, 0, 0]) -> CGImage? {
-        SkinElements.TextFont.lettering(of: sheet, on: color(background), tint: tint, fallbacks: [color(fallback)])
+    private func colors(on background: RGB, text: RGB = [255, 0, 0], current: RGB = [255, 0, 0]) -> PlaylistColors {
+        PlaylistColors(normalText: color(text), currentText: color(current), normalBackground: color(background),
+                       selectedBackground: .blue, font: .systemFont(ofSize: 8))
+    }
+
+    private func lettering(_ sheet: CGImage, on background: RGB, text: RGB = [255, 0, 0]) -> CGImage? {
+        SkinElements.TextFont.lettering(of: sheet, on: colors(on: background, text: text))?.plain
+    }
+
+    private func skin(_ sheet: CGImage, _ colors: PlaylistColors) -> Skin {
+        Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
+             shufrep: nil, text: NSImage(cgImage: sheet, size: NSSize(width: 155, height: 18)), titlebar: nil,
+             volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil, gen: nil, libraryWindow: nil,
+             nullPlayerLogo: nil, playlistColors: colors, visColors: [], regions: nil, cursors: [:])
+    }
+
+    /// `A` as a new renderer of `skin` draws it, one pixel per point.
+    private func drawnA(_ skin: Skin, white: Bool, on ground: SkinElements.TextFont.Ground) throws -> CGImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 5, height: 6, bitsPerComponent: 8, bytesPerRow: 20,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        context.translateBy(x: 0, y: 6)
+        context.scaleBy(x: 1, y: -1)
+        SkinRenderer(skin: skin, smoothPixelArt: false).drawSkinText("A", at: .zero, white: white, on: ground, in: context)
+        return try XCTUnwrap(context.makeImage())
     }
 
     /// The premultiplied RGBA of the pixel at (x, y), from the top left.
@@ -60,14 +86,40 @@ final class SkinTextLetteringTests: XCTestCase {
 
     /// Yufo06: black lettering on yellow, over a black list, would vanish with its box.
     func testLettersThatNeedTheirBoxTakeTheListsColour() throws {
-        let image = lettering(sheet(background: [191, 191, 0], letter: [0, 0, 0]), on: [0, 0, 0], fallback: [200, 180, 0])
+        let image = lettering(sheet(background: [191, 191, 0], letter: [0, 0, 0]), on: [0, 0, 0], text: [200, 180, 0])
         XCTAssertEqual(try pixel(image, 0, 0), [0, 0, 0, 0])
         XCTAssertEqual(try pixel(image, 1, 1), [200, 180, 0, 255])
     }
 
-    func testATintColoursTheLetters() throws {
-        let image = lettering(sheet(background: gray, letter: light), on: olive, tint: .white)
-        XCTAssertEqual(try pixel(image, 1, 1), [255, 255, 255, 255])
+    func testTheWhiteSheetIsWhiteOrTheCurrentTextWhereWhiteCannotBeRead() throws {
+        let font = sheet(background: gray, letter: light)
+        XCTAssertEqual(try pixel(SkinElements.TextFont.lettering(of: font, on: colors(on: olive))?.white, 1, 1),
+                       [255, 255, 255, 255])
+        let onPale = SkinElements.TextFont.lettering(of: font, on: colors(on: [250, 250, 250], current: [0, 0, 90]))
+        XCTAssertEqual(try pixel(onPale?.white, 1, 1), [0, 0, 90, 255])
+    }
+
+    /// The renderer draws from the list sheets on the list only, the marquee from the skin's own.
+    func testOnlyTextOnTheListLosesTheFontsBackground() throws {
+        let skin = skin(sheet(background: gray, letter: light), colors(on: olive))
+        for white in [false, true] {
+            let list = try drawnA(skin, white: white, on: .list), marquee = try drawnA(skin, white: white, on: .marquee)
+            XCTAssertEqual(try pixel(list, 0, 0), [0, 0, 0, 0], "white: \(white)")
+            XCTAssertEqual(try pixel(list, 1, 1), white ? [255, 255, 255, 255] : light + [255])
+            XCTAssertEqual(try pixel(marquee, 0, 0), gray + [255], "white: \(white)")
+            XCTAssertEqual(try pixel(marquee, 1, 1), light + [255])
+        }
+    }
+
+    /// Every renderer of a skin shares its sheets, and the colour is the one the letters are drawn in.
+    func testASkinsSheetsAreMadeOnce() throws {
+        let boxed = skin(sheet(background: [191, 191, 0], letter: [0, 0, 0]), colors(on: [0, 0, 0], text: [200, 180, 0]))
+        let sheets = try XCTUnwrap(ListTextSheets.sheets(for: boxed))
+        XCTAssertTrue(ListTextSheets.sheets(for: boxed) === sheets)
+        XCTAssertEqual(sheets.color, color([200, 180, 0]))
+        let plain = skin(sheet(background: olive, letter: light), colors(on: olive))
+        XCTAssertNil(ListTextSheets.sheets(for: plain))
+        XCTAssertNil(ListTextSheets.sheets(for: plain), "and not made again")
     }
 
     /// A shaded edge halfway to the background becomes half coverage, not a dark fringe.

@@ -841,14 +841,14 @@ class ClassicLibraryBrowserView: NSView {
 
     // MARK: - Content Drawing (in skin coordinates, using skin text font)
     
-    /// The colour the classic sheet's text is drawn in — sampled from `text.bmp` normally, taken
+    /// The colour the classic sheet's text is drawn in — its list sheet's, or sampled from `text.bmp`; taken
     /// from the `.wal` palette inside a modern skin (Phase 16). Used by the callers that tint their
     /// own glyphs rather than going through `drawScaledSkinText`.
     ///
     /// Always in an RGB space: several callers dim it by reading `redComponent` and friends, which
     /// *raise* on a greyscale or catalog colour rather than returning anything.
     private func accentTextColor(_ renderer: SkinRenderer) -> NSColor {
-        let color = winampModernStyle?.text ?? renderer.skinTextColor()
+        let color = winampModernStyle?.text ?? ListTextSheets.sheets(for: renderer.skin)?.color ?? renderer.skinTextColor()
         return color.usingColorSpace(.deviceRGB) ?? WasabiPalette.listTextFallback
     }
 
@@ -864,15 +864,15 @@ class ClassicLibraryBrowserView: NSView {
     /// non-nil in `winampModern` mode; the classic sprite path has no per-call colour and ignores it.
     private func drawScaledSkinText(_ text: String, at position: NSPoint, scale: CGFloat, renderer: SkinRenderer,
                                     in context: CGContext, color: NSColor? = nil) {
-        ClassicLibraryTab.drawSkinText(text, at: position, scale: scale, color: color, renderer: renderer,
-                                       style: winampModernStyle, onList: true, context: context)
+        ClassicLibraryTab.drawSkinText(text, at: position, scale: scale, on: .list, color: color, renderer: renderer,
+                                       style: winampModernStyle, context: context)
     }
 
     /// Helper to draw scaled white skin text. "White" is the classic sheet's emphasis colour; the
     /// skin's own "current" role is the same job done in a `.wal` palette.
     private func drawScaledWhiteSkinText(_ text: String, at position: NSPoint, scale: CGFloat, renderer: SkinRenderer, in context: CGContext) {
-        ClassicLibraryTab.drawSkinText(text, at: position, scale: scale, white: true, renderer: renderer,
-                                       style: winampModernStyle, onList: true, context: context)
+        ClassicLibraryTab.drawSkinText(text, at: position, scale: scale, white: true, on: .list, renderer: renderer,
+                                       style: winampModernStyle, context: context)
     }
     
     /// Draw the List / Flow / Tiles buttons with the source-level controls, before F5. Returns the
@@ -1151,9 +1151,9 @@ class ClassicLibraryBrowserView: NSView {
             tabX += tabWidth
 
             // Boxed toggle outline around each tab, mirroring the modern library tabs.
-            ClassicLibraryTab.draw(labels[index], isSelected: mode == model.browseMode, in: tabRect, boxInsetX: 3 * chromeScale,
-                                   textScale: textScale, colors: colors, renderer: renderer,
-                                   style: winampModernStyle, onList: true, context: context)
+            ClassicLibraryTab.draw(labels[index], isSelected: mode == model.browseMode, on: .list, in: tabRect,
+                                   boxInsetX: 3 * chromeScale, textScale: textScale, colors: colors, renderer: renderer,
+                                   style: winampModernStyle, context: context)
             coordinator.rects.tabs.append(tabRect)
         }
         

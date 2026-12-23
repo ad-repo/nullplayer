@@ -177,7 +177,7 @@ extension StudioFaceplate {
             context.saveGState()
             context.clip(to: rect)
             ClassicLibraryTab.drawSkinText(text, at: CGPoint(x: rect.minX, y: rect.midY - SkinElements.TextFont.charHeight * scale / 2),
-                                           scale: scale, color: wellText, renderer: renderer, style: style, context: context)
+                                           scale: scale, on: .marquee, color: wellText, renderer: renderer, style: style, context: context)
             context.restoreGState()
         }
     }
@@ -334,7 +334,7 @@ enum StudioTab {
             ModernLibraryTab.draw(label, isActive: isSelected, rect: box,
                                   font: ModernLibraryTab.font(skin: skin, scale: scale), skin: skin, context: context)
         case .classic(let renderer, let style, let colors):
-            ClassicLibraryTab.draw(label, isSelected: isSelected, in: box.insetBy(dx: -3 * scale, dy: -3),
+            ClassicLibraryTab.draw(label, isSelected: isSelected, on: .marquee, in: box.insetBy(dx: -3 * scale, dy: -3),
                                    boxInsetX: 3 * scale, textScale: Self.classicTextScale * scale,
                                    colors: colors, renderer: renderer, style: style, context: context)
         }

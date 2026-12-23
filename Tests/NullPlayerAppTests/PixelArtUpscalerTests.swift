@@ -226,18 +226,20 @@ final class PixelArtUpscalerTests: XCTestCase {
                      "drawn as authored instead")
     }
 
-    /// The white text sheet (selected Library tabs, the compact footer's active label) is smoothed
-    /// as the green one is, not left as nearest-neighbour pixels beside it.
-    func testWhiteSkinTextIsSmoothedToo() throws {
-        // A TEXT.BMP whose every cell holds a green staircase, the edge xBR smooths.
-        let sheet = image(155, 18) { x, y in x % 5 > y % 6 ? (0, 255, 0) : (0, 0, 0) }
+    /// The white text sheet (selected Library tabs, the compact footer's active label) and the list
+    /// background's sheets are smoothed as the green one is, not left as nearest-neighbour pixels beside it.
+    func testEverySkinTextSheetIsSmoothed() throws {
+        // A TEXT.BMP whose every cell but the space holds a green staircase, the edge xBR smooths.
+        let sheet = image(155, 18) { x, y in x % 5 > y % 6 && !(x / 5 == 29 && y < 6) ? (0, 255, 0) : (0, 0, 0) }
         let base = SkinLoader.shared.loadDefault()
         let skin = Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil,
                         posbar: nil, shufrep: nil, text: NSImage(cgImage: sheet, size: NSSize(width: 155, height: 18)),
                         titlebar: nil, volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil, gen: nil,
-                        libraryWindow: nil, nullPlayerLogo: nil, playlistColors: base.playlistColors,
+                        libraryWindow: nil, nullPlayerLogo: nil, playlistColors: PlaylistColors(
+                            normalText: .green, currentText: .white, normalBackground: .darkGray,
+                            selectedBackground: .blue, font: .systemFont(ofSize: 8)),
                         visColors: base.visColors, regions: nil, cursors: [:])
-        func drawn(white: Bool, smooth: Bool) throws -> [UInt32] {
+        func drawn(white: Bool, on ground: SkinElements.TextFont.Ground, smooth: Bool) throws -> [UInt32] {
             let renderer = SkinRenderer(skin: skin, smoothPixelArt: smooth)
             let size = 3 * 5 * 4
             var out = [UInt32](repeating: 0, count: size * size)
@@ -250,24 +252,23 @@ final class PixelArtUpscalerTests: XCTestCase {
                 defer { NSGraphicsContext.restoreGraphicsState() }
                 NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
                 context.scaleBy(x: 3, y: 3)
-                if white {
-                    renderer.drawSkinTextWhite("A", at: .zero, in: context)
-                } else {
-                    renderer.drawSkinText("A", at: .zero, in: context)
-                }
+                renderer.drawSkinText("A", at: .zero, white: white, on: ground, in: context)
             }
             return out
         }
-        func changed(white: Bool) throws -> Int {
-            let plain = try drawn(white: white, smooth: false)
+        func changed(white: Bool, on ground: SkinElements.TextFont.Ground) throws -> Int {
+            let plain = try drawn(white: white, on: ground, smooth: false)
             XCTAssertTrue(plain.contains { $0 != 0 }, "the text drew")
-            try landing { XCTAssertEqual(try drawn(white: white, smooth: true), plain, "as authored until it is ready") }
+            try landing { XCTAssertEqual(try drawn(white: white, on: ground, smooth: true), plain, "as authored until it is ready") }
             // One glyph, so that none lands before the next is drawn. Another renderer, as a view that makes one per draw has: it must find the same copies, or
             // every redraw would ask for new ones and be told to redraw again.
-            return zip(plain, try drawn(white: white, smooth: true)).filter { $0 != $1 }.count
+            return zip(plain, try drawn(white: white, on: ground, smooth: true)).filter { $0 != $1 }.count
         }
-        XCTAssertGreaterThan(try changed(white: false), 0, "green text is smoothed")
-        XCTAssertGreaterThan(try changed(white: true), 0, "and so is white")
+        for ground in [SkinElements.TextFont.Ground.marquee, .list] {
+            XCTAssertGreaterThan(try changed(white: false, on: ground), 0, "green text is smoothed on the \(ground)")
+            XCTAssertGreaterThan(try changed(white: true, on: ground), 0, "and so is white")
+        }
+        XCTAssertNotNil(ListTextSheets.sheets(for: skin), "the list's sheets were the ones drawn")
     }
 
     func testARectPastTheImageIsNotMagnified() {

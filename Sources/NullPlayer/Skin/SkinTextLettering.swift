@@ -1,58 +1,107 @@
 import AppKit
 
-/// TEXT.BMP drawn on a skin's list background instead of its marquee display.
 extension SkinElements.TextFont {
-    /// `sheet` with the font's own background made transparent, for text on `background`, where a
-    /// background of another colour would show as a box behind every label. Nil when there is nothing
-    /// to remove, so the sheet is drawn as authored: the font's background looks like `background`, is
-    /// already transparent, or isn't one flat colour, and so can't be told from the lettering.
-    ///
-    /// The lettering is `tint`, or the font's own colours, unless that can't be read on `background`
-    /// without the box: then it is the first of `fallbacks` that can.
-    static func lettering(of sheet: CGImage, on background: NSColor, tint: NSColor? = nil,
-                          fallbacks: [NSColor]) -> CGImage? {
+    /// What text in this font is drawn on: the marquee's display it is authored for, or the skin's list
+    /// background (`PlaylistColors.normalBackground`), where the font's own background may show as a box.
+    enum Ground { case marquee, list }
+}
+
+/// TEXT.BMP drawn on a skin's list background instead of its marquee display: the sheet with the font's
+/// own background made transparent, where that background would show as a box behind every label.
+final class ListTextSheets {
+    /// The lettering in the font's own colours, or `color` where those can't be read without the box.
+    let plain: NSImage
+    /// The lettering in white, or in a playlist colour where white can't be read.
+    let white: NSImage
+    /// The colour of `plain`'s lettering.
+    let color: NSColor
+
+    private static var key: UInt8 = 0
+
+    /// `skin`'s sheets, or nil when its own sheet is to be drawn as authored. Kept with the text image, so
+    /// every renderer of the skin shares them, as `SkinRenderer.whiteTextImage` is.
+    static func sheets(for skin: Skin) -> ListTextSheets? {
+        guard let text = skin.text else { return nil }
+        if let known = objc_getAssociatedObject(text, &key) { return known as? ListTextSheets }
+        let sheets = ListTextSheets(text: text, colors: skin.playlistColors)
+        // NSNull: looked at, and nothing to remove.
+        objc_setAssociatedObject(text, &key, sheets as AnyObject? ?? NSNull(), .OBJC_ASSOCIATION_RETAIN)
+        return sheets
+    }
+
+    private init?(text: NSImage, colors: PlaylistColors) {
+        guard let sheet = text.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let lettering = SkinElements.TextFont.lettering(of: sheet, on: colors) else { return nil }
+        plain = NSImage(cgImage: lettering.plain, size: text.size)
+        white = NSImage(cgImage: lettering.white, size: text.size)
+        color = lettering.color
+    }
+}
+
+extension SkinElements.TextFont {
+    /// `sheet` with the font's own background made transparent, for text on `colors.normalBackground`:
+    /// in the font's own colours (`color` is their main one) and in white, each replaced by a playlist
+    /// text colour if it can't be read there without the box. Nil when there is nothing to remove: the
+    /// font's background looks like the list's, is already transparent, or isn't one flat colour, and so
+    /// can't be told from the lettering.
+    static func lettering(of sheet: CGImage, on colors: PlaylistColors) -> (plain: CGImage, white: CGImage, color: NSColor)? {
         let width = sheet.width, height = sheet.height
-        guard let list = background.usingColorSpace(.deviceRGB),
+        let space = CGColorSpaceCreateDeviceRGB(), layout = CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let list = colors.normalBackground.usingColorSpace(.deviceRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+                                      bytesPerRow: width * 4, space: space, bitmapInfo: layout) else { return nil }
         context.draw(sheet, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        let pixels = [UInt8](UnsafeBufferPointer(start: data, count: width * height * 4))
         func rgba(_ index: Int) -> [Int] { (0..<4).map { Int(pixels[index * 4 + $0]) } }
         func distance(_ a: [Int], _ b: [Int]) -> Int { (0..<3).reduce(0) { $0 + abs(a[$1] - b[$1]) } }
 
-        let space = character(" ")
-        guard Int(space.maxX) <= width, Int(space.maxY) <= height else { return nil }
-        let own = rgba(Int(space.minY) * width + Int(space.minX))
-        let isFlat = (Int(space.minY)..<Int(space.maxY)).allSatisfy { y in
-            (Int(space.minX)..<Int(space.maxX)).allSatisfy { rgba(y * width + $0) == own }
+        let blank = character(" ")
+        guard Int(blank.maxX) <= width, Int(blank.maxY) <= height else { return nil }
+        let own = rgba(Int(blank.minY) * width + Int(blank.minX))
+        let isFlat = (Int(blank.minY)..<Int(blank.maxY)).allSatisfy { y in
+            (Int(blank.minX)..<Int(blank.maxX)).allSatisfy { rgba(y * width + $0) == own }
         }
         let target = [list.redComponent, list.greenComponent, list.blueComponent].map { Int(($0 * 255).rounded()) }
         guard isFlat, own[3] == 255, zip(own, target).contains(where: { abs($0 - $1) > visibleDifference }) else { return nil }
 
-        let letter = glyphColor(in: sheet)
-        let letterRGB = (letter.components ?? [0, 1, 0]).prefix(3).map { Int(($0 * 255).rounded()) }
-        let span = distance(letterRGB, own)
-        guard span > 0, let letterColor = NSColor(cgColor: letter) else { return nil }
-        let wanted = tint ?? letterColor
-        let ink = SkinnedSurfaceStyle.legible(preferring: [wanted] + fallbacks, on: background, threshold: minimumContrast)
-        // The font's own shading is kept unless its colour is replaced.
-        let flatInk = tint == nil && ink == letterColor ? nil : ink.usingColorSpace(.deviceRGB).map {
-            [$0.redComponent, $0.greenComponent, $0.blueComponent].map { Double($0 * 255) }
+        let letter = Array((glyphColor(in: sheet).components ?? [0, 1, 0]).prefix(3))
+        let span = distance(letter.map { Int(($0 * 255).rounded()) }, own)
+        guard span > 0 else { return nil }
+        // Device RGB, as the sheet is drawn: `glyphColor`'s own space would shift the contrast.
+        let letterColor = NSColor(deviceRed: letter[0], green: letter[1], blue: letter[2], alpha: 1)
+        func legible(_ candidates: NSColor...) -> NSColor {
+            SkinnedSurfaceStyle.legible(preferring: candidates, on: colors.normalBackground, threshold: minimumContrast)
         }
 
-        for index in 0..<width * height {
-            let pixel = rgba(index)
-            guard pixel[3] > 0 else { continue }
-            let coverage = min(1, Double(distance(pixel, own)) / Double(span))
-            for channel in 0..<3 {
-                let value = flatInk.map { $0[channel] * coverage }
-                    ?? Double(pixel[channel]) - Double(own[channel]) * (1 - coverage)
-                pixels[index * 4 + channel] = UInt8(min(max(value, 0), 255 * coverage).rounded())
+        /// The lettering in `ink`, or with the font's own shading.
+        func drawn(in ink: NSColor?) -> CGImage? {
+            let flat = ink?.usingColorSpace(.deviceRGB).map {
+                [$0.redComponent, $0.greenComponent, $0.blueComponent].map { Double($0 * 255) }
             }
-            pixels[index * 4 + 3] = UInt8((255 * coverage).rounded())
+            var out = pixels
+            for index in 0..<width * height {
+                let pixel = rgba(index)
+                guard pixel[3] > 0 else { continue }
+                let coverage = min(1, Double(distance(pixel, own)) / Double(span))
+                for channel in 0..<3 {
+                    let value = flat.map { $0[channel] * coverage }
+                        ?? Double(pixel[channel]) - Double(own[channel]) * (1 - coverage)
+                    out[index * 4 + channel] = UInt8(min(max(value, 0), 255 * coverage).rounded())
+                }
+                out[index * 4 + 3] = UInt8((255 * coverage).rounded())
+            }
+            return CGDataProvider(data: Data(out) as CFData).flatMap {
+                CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                        space: space, bitmapInfo: CGBitmapInfo(rawValue: layout), provider: $0, decode: nil,
+                        shouldInterpolate: false, intent: .defaultIntent)
+            }
         }
-        return context.makeImage()
+
+        let color = legible(letterColor, colors.normalText, colors.currentText)
+        guard let plain = drawn(in: color == letterColor ? nil : color),
+              let white = drawn(in: legible(.white, colors.currentText, colors.normalText)) else { return nil }
+        return (plain, white, color)
     }
 
     /// How far apart, in one channel of 255, two backgrounds must be for the box to be seen.

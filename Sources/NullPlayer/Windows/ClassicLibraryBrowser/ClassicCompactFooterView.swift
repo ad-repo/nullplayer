@@ -125,11 +125,7 @@ final class ClassicCompactFooterView: NSView {
         let textWidth = CGFloat(label.count) * charWidth
         let textX = (rect.midX - textWidth / 2).rounded()
         let textY = (rect.midY - charHeight / 2).rounded()
-        if isActive {
-            _ = renderer.drawSkinTextWhite(label, at: NSPoint(x: textX, y: textY), onList: true, in: context)
-        } else {
-            _ = renderer.drawSkinText(label, at: NSPoint(x: textX, y: textY), onList: true, in: context)
-        }
+        renderer.drawSkinText(label, at: NSPoint(x: textX, y: textY), white: isActive, on: .list, in: context)
     }
 
     // MARK: - Mouse

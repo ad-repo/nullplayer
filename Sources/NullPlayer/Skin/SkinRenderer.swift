@@ -26,7 +26,7 @@ class SkinRenderer {
     /// `PixelArtSmoothing.isActive`, and so does `current`; off for a renderer that does not ask.
     var smoothPixelArt: Bool
 
-    /// The skin's sprite sheets, and the white text sheet once cached (`whiteTextImage`): the only
+    /// The skin's sprite sheets, and the white and list text sheets once drawn (`textSheet`): the only
     /// images `smoothPixelArt` magnifies, since an image built during a draw would be magnified anew
     /// every frame.
     private lazy var spriteSheets = Set(skin.spriteSheets.map(ObjectIdentifier.init))
@@ -35,37 +35,6 @@ class SkinRenderer {
     
     /// Cached white-tinted version of the text font image
     private var _whiteTextImage: NSImage?
-
-    /// The text sheets for the skin's list background (`TextFont.lettering`), nil where the skin's own
-    /// sheet needs no change. Kept with the text image, as the white sheet is.
-    private final class ListTextSheets {
-        let plain: NSImage?, white: NSImage?
-        init(plain: NSImage?, white: NSImage?) { (self.plain, self.white) = (plain, white) }
-    }
-
-    private static var listTextSheetsKey: UInt8 = 0
-
-    private lazy var listTextSheets: ListTextSheets? = {
-        guard let text = skin.text else { return nil }
-        let sheets = objc_getAssociatedObject(text, &Self.listTextSheetsKey) as? ListTextSheets
-            ?? createListTextSheets(from: text)
-        objc_setAssociatedObject(text, &Self.listTextSheetsKey, sheets, .OBJC_ASSOCIATION_RETAIN)
-        [sheets.plain, sheets.white].compactMap { $0 }.forEach { spriteSheets.insert(ObjectIdentifier($0)) }
-        return sheets
-    }()
-
-    private func createListTextSheets(from text: NSImage) -> ListTextSheets {
-        guard let sheet = text.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return ListTextSheets(plain: nil, white: nil)
-        }
-        let colors = skin.playlistColors
-        func image(tint: NSColor?, fallbacks: [NSColor]) -> NSImage? {
-            SkinElements.TextFont.lettering(of: sheet, on: colors.normalBackground, tint: tint, fallbacks: fallbacks)
-                .map { NSImage(cgImage: $0, size: text.size) }
-        }
-        return ListTextSheets(plain: image(tint: nil, fallbacks: [colors.normalText, colors.currentText]),
-                              white: image(tint: .white, fallbacks: [colors.currentText, colors.normalText]))
-    }
 
     /// Cached graph curve colors sampled from eqmain.bmp.
     private var _eqGraphGradientColors: [NSColor]?
@@ -503,15 +472,27 @@ class SkinRenderer {
         return NSColor(hex: "#00FF00") ?? .green
     }
     
-    /// Draw text using the skin's text.bmp font at any position
-    /// Returns the width of the drawn text. `onList`: on the skin's list background, where the font's
-    /// own background is left out if it would show as a box.
+    /// The sheet text is cut from: the skin's own or its white one, or on the list background the same
+    /// without the font's own background, where that would show as a box.
+    private func textSheet(white: Bool, on ground: SkinElements.TextFont.Ground) -> NSImage? {
+        guard ground == .list, let sheets = ListTextSheets.sheets(for: skin) else {
+            return white ? whiteTextImage : skin.text
+        }
+        let sheet = white ? sheets.white : sheets.plain
+        spriteSheets.insert(ObjectIdentifier(sheet))
+        return sheet
+    }
+
+    /// Draw text using the skin's text.bmp font at any position, in its own colour or in white, on the
+    /// marquee's display or on the skin's list background.
+    /// Returns the width of the drawn text
     @discardableResult
-    func drawSkinText(_ text: String, at position: NSPoint, onList: Bool = false, in context: CGContext) -> CGFloat {
-        guard let textImage = (onList ? listTextSheets?.plain : nil) ?? skin.text else {
+    func drawSkinText(_ text: String, at position: NSPoint, white: Bool = false,
+                      on ground: SkinElements.TextFont.Ground = .marquee, in context: CGContext) -> CGFloat {
+        guard let textImage = textSheet(white: white, on: ground) else {
             // Fallback to system font
             let attrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.green,
+                .foregroundColor: white ? NSColor.white : NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 6, weight: .regular)
             ]
             text.draw(at: position, withAttributes: attrs)
@@ -529,33 +510,6 @@ class SkinRenderer {
             xPos += charWidth
         }
         
-        return CGFloat(text.count) * charWidth
-    }
-    
-    /// Draw text in white using the cached white-tinted version of the skin's text.bmp font. `onList`
-    /// as in `drawSkinText`.
-    @discardableResult
-    func drawSkinTextWhite(_ text: String, at position: NSPoint, onList: Bool = false, in context: CGContext) -> CGFloat {
-        guard let textImage = (onList ? listTextSheets?.white : nil) ?? whiteTextImage else {
-            let attrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.white,
-                .font: NSFont.monospacedSystemFont(ofSize: 6, weight: .regular)
-            ]
-            text.draw(at: position, withAttributes: attrs)
-            return CGFloat(text.count) * 5
-        }
-
-        let charWidth = SkinElements.TextFont.charWidth
-        let charHeight = SkinElements.TextFont.charHeight
-        var xPos = position.x
-
-        for char in text.uppercased() {
-            let charRect = SkinElements.TextFont.character(char)
-            let destRect = NSRect(x: xPos, y: position.y, width: charWidth, height: charHeight)
-            drawSprite(from: textImage, sourceRect: charRect, to: destRect, in: context)
-            xPos += charWidth
-        }
-
         return CGFloat(text.count) * charWidth
     }
     

@@ -28,7 +28,7 @@
 - **Fixed: no more boxes behind the classic library's text.** In skins whose title font has a background
   unlike the playlist's, such as Militarized, every label in the library and Compact Mode's footer sat in a
   box of the font's colour. Only the letters are drawn now, in the skin's playlist colour where the font's
-  own would be hard to read.
+  own would be hard to read (#1199).
 
 ### AIMP skins
 
