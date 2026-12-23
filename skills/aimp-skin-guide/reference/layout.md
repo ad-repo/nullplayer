@@ -258,7 +258,8 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).
 - A page the window's own size picks does not size the window. Soot's `MainTabbed` reads `AIOMode`, which reads
-  `AioTrigger`, an item `AutoHide` shows from 550 px (`AIMPSkinIndex.pageFollowsWindowSize`): its wide view's width
+  `AioTrigger`, an item `AutoHide` shows from 550 px (`AIMPSkinIndex.pageFollowsWindowSize`; a client its own
+  `Visibility` binding decides does not count): its wide view's width
   is not taken as the least, or the deck could not go back under 550.
 - A page turned in a form the user cannot size keeps the window's size within the limits of the
   pages it then shows (`AIMPSkinSizing.apply(.turned)`): at least their natural size, measured on
@@ -529,8 +530,11 @@ deck's lists are the library the menu ticks and turns, and the narrow deck has n
   puts back its own, at the frame it had (kept across a skin switch and a move). One the deck showed unasked opens
   nothing. The lists must stay half a second: Soot's go in and out four times as it loads.
   A menu close cancels a move still pending. A library the user opened in the deck carries across a skin switch
-  while its page shows, and comes out with the browse mode the native window had (`nativeLibraryBrowseMode`).
+  while its page shows, or while its return to NullPlayer's window is still pending (half a second), and comes out
+  with the browse mode the deck's browser had (else the native window's, `nativeLibraryBrowseMode`). A library form
+  docked in the deck is handed over the same way as its lists, and reopens when a script undocks it.
   A toggle made while a counter turn is out waits for it (`whenCountersLand`), as the page it reads moves with it.
+  A counter turn a skin switch or a handoff sends is not a press: its script may not ask for a user-only action.
 
 List colours come from `Style` (`.acs4`, a nested `Value`) or `StyleContent` (`.acs5`, the value
 itself), ARGB: `RowColor1`/`2`, `RowColorSelected`, `RowColorSelectedText`, `RowColorText`,

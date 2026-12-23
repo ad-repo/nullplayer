@@ -783,7 +783,8 @@ final class AIMPSkinRuntime {
         self.state = state
         for turn in counters {
             counterTurnsOut += 1
-            run(.setCounter(turn.counter, to: turn.position)) { [weak self] _ in self?.counterTurnLanded() }
+            // Not a press: a skin switch or an automatic library handoff turns the page, as the load does (`run`).
+            run(.setCounter(turn.counter, to: turn.position), byUser: false) { [weak self] _ in self?.counterTurnLanded() }
         }
     }
 

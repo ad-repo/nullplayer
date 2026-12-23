@@ -241,7 +241,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // its main window) is part of that skin, not a window the user opened: it carries nothing, unless
         // the user opened its library there (`libraryInDeck`, still shown), which carries as a window would.
         // A window the Mini Player hid is open still: the deck's Mini Player ordered it out, not the user.
-        let libraryOpenInDeck = libraryInDeck != nil && isShowingSurface(.library)
+        // A handoff still pending (the lists just left the deck, NullPlayer's window not yet back: `moveLibrary`) is open too.
+        let libraryOpenInDeck = libraryInDeck != nil && (isShowingSurface(.library) || libraryMove != nil)
         let carried = List.allCases.filter {
             let userOpenedInDeck = $0 == .library && libraryOpenInDeck
             return ($0.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: $0.surface)) || userOpenedInDeck)
@@ -249,9 +250,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         }
         // Taken before the swap closes the outgoing windows: the library's frame, for when it leaves the deck again.
         let libraryFrame = WindowManager.shared.nativeWindow(for: .library)?.frame ?? libraryInDeck?.frame
-        // The browse mode the library takes into the deck: the native browser's, unless the library came from the deck,
-        // whose browser holds the newer one.
-        let libraryMode = libraryOpenInDeck ? nil : nativeLibraryBrowseMode
+        // The browse mode the library takes across the switch: the deck's browser's while the library is in the deck
+        // (the swap tears that browser down), else the native browser's, which is the newer one.
+        let libraryMode = libraryOpenInDeck ? libraryHost.browseModeRawValue : nativeLibraryBrowseMode
         // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
         let equalizerWindow = WindowManager.shared.nativeWindow(for: .equalizer)
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
@@ -277,6 +278,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // The main window may come on screen after the skin does.
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
         nativeOpens.forEach { $0.show() }
+        if nativeOpens.contains(.library), let libraryMode { WindowManager.shared.plexBrowserBrowseMode = libraryMode }
         // Its load scripts say where the skin's lists are (Soot's put the library's in the deck): asked
         // before them, a restored library opened in NullPlayer's window first.
         if let runtime {
@@ -501,7 +503,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private var libraryInDeck: LibraryInDeck?
 
     private func handLibraryToDeck(frame: NSRect? = nil, browseMode: Int? = nil) {
-        guard case .deck = source(.library) else { return }
+        // Its lists in the deck, or its library form docked there: both are the skin's, so both hand over.
+        guard drawsSurface(.library) else { return }
         libraryInDeck = LibraryInDeck(frame: frame)
         if let browseMode { libraryHost.browseModeRawValue = browseMode }
     }

@@ -4,7 +4,7 @@ import XCTest
 /// An AIMP skin's library form never opens a window of its own: NullPlayer's library window serves
 /// (the skin's frame often carries file and transport keys). Docked in the deck now, it stays the skin's.
 final class AIMPSkinLibraryFormTests: XCTestCase {
-    private static func skin(site: String?, controlName: String = "MusicLibraryFrame") throws -> AIMPSkin {
+    static func skin(site: String?, controlName: String = "MusicLibraryFrame") throws -> AIMPSkin {
         let siteItem = site.map { #"<item class="LayoutDockSite" name="LibrarySite"><properties><property name="ControlName" value="\#(controlName)"/>\#($0)</properties></item>"# } ?? ""
         let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item>\#(siteItem)</items></layout>"#
         let library = #"<layout><items><item name="Lists"/><item name="Deck"><properties><property name="Size" value="100,80"/></properties></item></items><controls><control class="Button" name="Open"/><control name="Table" link="MLTable"/></controls></layout>"#

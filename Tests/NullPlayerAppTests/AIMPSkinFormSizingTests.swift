@@ -157,6 +157,29 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertEqual(sizing.canvas.width, 500)
     }
 
+    /// A page follows the window's width through an `AutoHide` client only while its threshold can hide it: a client
+    /// its own `Visibility` binding decides is not hidden by it (`decidesOwnVisibility`), so it does not pick the page.
+    func testABoundClientsThresholdDoesNotPickAPage() throws {
+        func skin(bound: Bool) throws -> AIMPSkin {
+            let gate = bound ? #"<property name="Bindings"><link Source="Gate" SourcePin="Visibility" TargetPin="Visibility"/></property>"# : ""
+            return try AIMPScriptFixtures.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main"><items>
+              <item class="LayoutContainer" name="Side"><properties><property name="Alignment" value="laClient"/>
+                <property name="AutoHide" value="True"/><property name="AutoHideParentSizeThreshold" value="200"/>\(gate)</properties></item>
+              <item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/>
+                <property name="Bindings"><link Source="Side" SourcePin="Visibility" TargetPin="ActivePage"/></property></properties>
+                <items><item class="LayoutContainer" name="One"/><item class="LayoutContainer" name="Two"/></items></item>
+            </items></item></items></layout>
+            """, schema: #"<providers><provider name="Gate" class="LogicalOperatorCounter"/></providers>"#)
+        }
+        let unbound = try skin(bound: false)
+        XCTAssertTrue(unbound.index.pageFollowsWindowSize("Pages"), "an unbound client's threshold hides it: Soot's triggers")
+        let bound = try skin(bound: true)
+        guard case .item(let side)? = bound.index.byName["Side"] else { return XCTFail("no Side item") }
+        XCTAssertFalse(side.gates.isEmpty, "the client is bound")
+        XCTAssertFalse(bound.index.pageFollowsWindowSize("Pages"))
+    }
+
     /// A page the window's own width picks (Soot's wide view, shown from 550 px) never sizes the window: the deck
     /// stays as wide as the user made it, and can be made narrow again.
     func testAPageTheWindowsWidthPicksNeverBecomesItsLeastWidth() throws {

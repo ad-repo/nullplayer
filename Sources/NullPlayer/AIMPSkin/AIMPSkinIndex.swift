@@ -245,7 +245,9 @@ struct AIMPSkinIndex: Sendable {
         var next = [pageLinks[group]?.source].compactMap { $0 }, seen: Set<String> = []
         while let name = next.popLast() {
             guard seen.insert(name).inserted else { continue }
-            if case .item(let item)? = byName[name], item.layout.autoHide, item.layout.autoHideThreshold != nil { return true }
+            // A client its own `Visibility` binding decides is not hidden by its threshold (`decidesOwnVisibility`).
+            if case .item(let item)? = byName[name], item.layout.autoHide, item.layout.autoHideThreshold != nil,
+               !(item.layout.room == .shares && !item.gates.isEmpty) { return true }
             next += providers[name]?.bindings.links.compactMap(\.source) ?? []
         }
         return false
