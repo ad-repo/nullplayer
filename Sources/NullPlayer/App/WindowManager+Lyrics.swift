@@ -7,7 +7,7 @@ extension WindowManager {
 
     func showLyrics(at restoredFrame: NSRect? = nil) {
         showAuxiliaryWindow(.lyrics, hosted: .lyrics, controller: \.lyricsWindowController, make: LyricsWindowController.init,
-                            classicMinSize: LyricsWindowController.minSize, defaultSize: LyricsWindowController.defaultSize,
+                            defaultSize: LyricsWindowController.defaultSize,
                             restoredFrame: restoredFrame)
     }
 

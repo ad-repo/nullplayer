@@ -287,10 +287,12 @@ final class LibraryUISizeTests: XCTestCase {
         player.setFrameTopLeftPoint(NSPoint(x: screen.minX + 20, y: screen.maxY))
         manager.togglePlexBrowser()
         try await lendFrame()
-        // Tall enough for the screen to be the limit on any display.
         manager.uiScaleLevel = .p300
         manager.togglePlexBrowser()
-        XCTAssertEqual(library.frame.height, max(library.minSize.height, screen.height), accuracy: 2)
+        // The default with the lent border, where the screen has room for it.
+        let own = SkinnedSurfaceChrome.paletteMetrics(.plexBrowser)
+        let wanted = ClassicLibraryBrowserWindowController.defaultSize.height * 3 + 80 - own.titleHeight - own.bottomBorder
+        XCTAssertEqual(library.frame.height, min(wanted, screen.height), accuracy: 2)
     }
 
     /// The stored size carries the UI Size it was read at, whether or not there was a window to resize.

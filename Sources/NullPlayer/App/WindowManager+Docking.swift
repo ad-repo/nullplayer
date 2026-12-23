@@ -154,7 +154,7 @@ extension WindowManager {
             return NSRect(x: leftEdgeX - width, y: stackBounds.minY, width: width, height: stackBounds.height)
         }
 
-        let defaultHeight = defaultSideWindowHeight(mainFrame: mainFrame)
+        let defaultHeight = max(defaultSideWindowHeight(mainFrame: mainFrame), window.minSize.height)
         return NSRect(
             x: leftEdgeX - width,
             y: mainFrame.maxY - defaultHeight,
