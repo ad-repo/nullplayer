@@ -126,8 +126,12 @@ enum AIMPSkinSurfaceSource {
     /// playlist), the first holder wins, sited or not, as it always has.
     private static func deckSite(_ flow: AIMPSkinDataflow, sitedFirst: Bool, isSite: (String) -> Bool,
                                  holds: (AIMPControlClass) -> Bool) -> DeckSite? {
-        // `route`: the turned pages above `item`, outermost first.
-        func find(_ item: AIMPSkinItem, route: [String], site: DeckSite?) -> DeckSite? {
+        // `route`: the turned pages above `item`, outermost first. `ancestors`: the items above it, by identity:
+        // a script's `Parent :=` onto a same-named holder can put an item under its own descendant, which a
+        // name-based walk would follow round and round (layout guards the same way, `MeasureCache.laying`).
+        func find(_ item: AIMPSkinItem, route: [String], site: DeckSite?, ancestors: Set<ObjectIdentifier>) -> DeckSite? {
+            guard !ancestors.contains(ObjectIdentifier(item)) else { return nil }
+            let ancestors = ancestors.union([ObjectIdentifier(item)])
             let site = item.name.flatMap { isSite($0) ? DeckSite(site: $0, pages: route) : nil } ?? site
             if flow.controls(in: item, own: item.controls).contains(where: { holds($0.kind) }) {
                 return site ?? DeckSite(site: nil, pages: [])
@@ -135,12 +139,12 @@ enum AIMPSkinSurfaceSource {
             let below = item.name.flatMap { isTurnedPage($0, flow) ? route + [$0] : nil } ?? route
             var siteless: DeckSite?
             for child in flow.items(in: item) {
-                guard let found = find(child, route: below, site: site) else { continue }
+                guard let found = find(child, route: below, site: site, ancestors: ancestors) else { continue }
                 if found.site != nil || !sitedFirst { return found }
                 siteless = siteless ?? found
             }
             return siteless
         }
-        return flow.skin.index.form(nil).flatMap { find($0, route: [], site: nil) }
+        return flow.skin.index.form(nil).flatMap { find($0, route: [], site: nil, ancestors: []) }
     }
 }
