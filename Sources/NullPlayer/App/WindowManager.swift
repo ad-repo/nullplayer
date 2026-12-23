@@ -2619,12 +2619,28 @@ class WindowManager {
                     window.setFrame(newFrame, display: true)
                 }
             }
+            // A frame saved at another UI Size, or the default one, can be too narrow for this one.
+            applyLibraryMinimumSize(atScale: classicScaleMultiplier)
+            if window.frame.width < window.minSize.width {
+                var frame = window.frame
+                frame.size.width = window.minSize.width
+                window.setFrame(frame, display: true)
+            }
         }
         presizeHostedWindow(plexBrowserWindowController?.window)
         plexBrowserWindowController?.showWindow(nil)
         applyAlwaysOnTopToWindow(plexBrowserWindowController?.window)
         plexBrowserWindowController?.refreshLibraryBackdrop()
         postLayoutChangeNotification()
+    }
+
+    /// The Library's minimum follows UI Size: its text does, and at a larger size no longer fits the
+    /// width that was enough at 100%.
+    private func applyLibraryMinimumSize(atScale scale: CGFloat) {
+        guard let controller = plexBrowserWindowController, let window = controller.window else { return }
+        MainActor.assumeIsolated {
+            hostedBorderLayout?.setMinimum(controller.minimumSize(atScale: scale), of: window)
+        }
     }
 
     private func createPlexBrowserWindowController() {
@@ -5431,17 +5447,36 @@ class WindowManager {
         let onlyPlayerChanged = family.shrinksSkinOnly && ratio == 1
         func sideHeight(_ window: NSWindow) -> CGFloat { onlyPlayerChanged ? window.frame.height : stackHeight }
         
-        if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
-            let newWidth = scaledSize(of: plexWindow).width
-            let height = sideHeight(plexWindow)
-            let plexFrame = NSRect(
-                x: onlyPlayerChanged ? columnMaxX : mainDockingFrame.maxX,
-                y: stackTopY - height,
-                width: newWidth,
-                height: height
-            )
-            plexWindow.setFrame(plexFrame, display: true, animate: false)
-            if scalesFreely { unroundedWindowSizes.didResize(plexWindow) }
+        if let plexWindow = plexBrowserWindowController?.window {
+            applyLibraryMinimumSize(atScale: scale)
+            // In every family from the size before the run of changes, so that a step held at a limit
+            // (the minimum, the screen) does not lose the size the window came with.
+            var size = unroundedWindowSizes.size(of: plexWindow, from: previousNativeScale, to: scale)
+            size.width = max(plexWindow.minSize.width, size.width)
+            if onlyPlayerChanged {
+                size.height = plexWindow.frame.height
+            } else if !family.hostsForeignSkin, nextY < mainDockingFrame.minY {
+                size.height = stackHeight
+            } else {
+                // The player alone, or a skin's: no stack for the Library to span (W237).
+                size.height = max(plexWindow.minSize.height,
+                                  clampToScreen(sideWindowHeight: size.height, mainFrame: mainDockingFrame))
+            }
+            // A closed one is resized where it is, for the next time it opens.
+            let topLeft = plexWindow.isVisible
+                ? NSPoint(x: onlyPlayerChanged ? columnMaxX : mainDockingFrame.maxX, y: stackTopY)
+                : NSPoint(x: plexWindow.frame.minX, y: plexWindow.frame.maxY)
+            plexWindow.setFrame(NSRect(x: topLeft.x, y: topLeft.y - size.height, width: size.width, height: size.height),
+                                display: true, animate: false)
+            unroundedWindowSizes.didResize(plexWindow)
+            if !plexWindow.isVisible {
+                if lastPlexBrowserFrame != nil { lastPlexBrowserFrame = plexWindow.frame }
+                MainActor.assumeIsolated { hostedBorderLayout?.rescaleClosed(plexWindow, by: ratio) }
+            }
+        } else if let frame = lastPlexBrowserFrame {
+            // Closed since the launch: no window yet, only the saved frame.
+            lastPlexBrowserFrame = NSRect(x: frame.minX, y: frame.maxY - frame.height * ratio,
+                                          width: frame.width * ratio, height: frame.height * ratio)
         }
 
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {

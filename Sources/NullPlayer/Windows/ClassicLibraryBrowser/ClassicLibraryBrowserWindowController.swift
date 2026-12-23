@@ -100,6 +100,13 @@ class ClassicLibraryBrowserWindowController: NSWindowController, LibraryBrowserW
         return window.frame
     }
     
+    func minimumSize(atScale scale: CGFloat) -> NSSize {
+        // The side borders and the space around the tab names, which UI Size leaves as they are: below
+        // 100% only the rest shrinks, or the names run over their tabs (at 50%, 208 points, not 172).
+        let unscaledWidth: CGFloat = scale < 1 ? 72 : 0
+        return NSSize(width: (Self.minSize.width - unscaledWidth) * scale + unscaledWidth, height: Self.minSize.height * scale)
+    }
+    
     // MARK: - Public Methods
     
     override func showWindow(_ sender: Any?) {
