@@ -28,35 +28,57 @@
 
 ### AIMP skins
 
-- **AIMP skins draw closer to AIMP 5.40.** A stopped deck shows no track, file details, cover art,
-  waveform or seek thumb, and Golden Lady's cover art and visualization show while a track plays;
-  AIMPshield's material plates, the gloss and frames of AIMP 3 skins' cover art, running lines that
-  fade at their ends and search hints in a skin's theme colour are drawn; DEFIX Hi-End's colour
-  picker picks the colour under the pointer (#1144). Euphoria Lux Compact opens at its full width
-  with its running line and time; a search box's text starts clear of the icon drawn in it;
-  windows snapped beside a deck that widens or narrows follow its
-  edge; a Mini Player's restore key brings the deck back; tiled pictures tile as AIMP draws them
-  (#1146). Soot's settings window opens at its full height with every section showing, windows open
-  at the size AIMP gives them, and volume and tone readouts show their value (#1146). Importing one of
-  AIMP's own converted copies of an older skin says to import the original skin instead. Tab rows over
-  a skin's pages are drawn and turn its pages (Bliss_AIO's Now Playing,
-  Playlist and Music Library tabs), DEFIX Hi-End's colour swatches show their colours,
-  and search boxes with no picture of their own are filled with their colour. AimpModern's Mini
-  Player opens at its own size, no longer stretched, and every Mini Player opens where the player
-  stood (#1157, #1163).
-- **Analogue's window stays put.** AIMP skins whose shadow changes with focus no longer jump when
-  clicked or dragged, Analogue's About shows no stray black text, and a Mini Player can be resized
-  where its skin allows it (#1161).
-- **Fixed: AndroEvolution's side panes, lit keys and seek bar.** Its playlist and file-info panes
-  sit on the sides their sidebar keys are on, the key of the pane showing lights blue, and its seek
-  bar's fill meets the thumb with no gap. Every AIMP skin's key now draws its caption in the skin's
-  font for that state (hovered, pressed, turned off: 7themes' open tab is cyan), and M5's top row
-  leaves no empty space between its title and volume (#1168).
-- **Fixed: AIMP 2 skins' playlist colours, Mini Player and sizing.** An AIMP 2 skin's list is drawn in its own
-  background colour, the selection colour only on the selected row (Azenis 2's dark grey list), and its
-  tray control is its Mini Player: Minimize shows it in the deck's place, its info strip opens over it
-  under the pointer, and its restore key brings the deck back. Its deck sizes from its bottom edge, the
-  playlist taking the room, as AIMP does (#1170).
+**New**
+
+- **Show Track Details**, in the skin playlist's right-click menu: turn it off for one-line rows without
+  the track number, second line and rating. Applies to every AIMP skin and is remembered (#1175).
+- **AIMP 2 skins have their Mini Player.** Minimize shows it in the deck's place, and its restore key
+  brings the deck back (#1170).
+- **AIMP 2 version 2 skins (Azenis 2) resize** from the deck's bottom edge; the playlist takes the room (#1170).
+
+**Changed**
+
+- A Mini Player opens where the deck stood, not in the screen's corner (#1163).
+- A stopped deck shows no track, file details, cover art, waveform or seek thumb, as in AIMP (#1144).
+- AIMP's own converted copies of older skins are refused, with a message to import the original (#1146).
+
+**Fixed: playlist**
+
+- AIMP 2: each row shows five rating stars, not a run of them (Aorn AIO) (#1169).
+- AIMP 2: the detached playlist's close and menu keys no longer float over the player (Aorn AIO) (#1169).
+- AIMP 2: the playlist tab is inset and its caption centred (#1169).
+- AIMP 2: the list has its own background colour; the selection colour is only on the selected row (Azenis 2) (#1170).
+
+**Fixed: windows and Mini Player**
+
+- The deck no longer jumps when clicked or dragged in skins whose shadow changes with focus (Analogue) (#1161).
+- A Mini Player can be resized where its skin allows it (Analogue, AimpModern) (#1161).
+- AimpModern's Mini Player opens at its own size, not stretched (#1157).
+- A Mini Player's restore key brings the deck back instead of minimizing everything (7themes) (#1146).
+- Windows docked to the deck's right follow its edge when it changes width (Himera) (#1146).
+- Euphoria Lux Compact opens at full width, with its running line and time (#1146).
+- Soot's settings window opens at full height with every section, and its sliders show their values (#1146).
+
+**Fixed: controls**
+
+- Page tabs are drawn and switch pages (Bliss_AIO) (#1159).
+- AndroEvolution's playlist and file-info panes are on the correct sides, and the open pane's key lights blue (#1168).
+- Key captions use the skin's font for hovered, pressed and turned-off keys (7themes' open tab) (#1168).
+- The seek bar's fill reaches the thumb with no gap (AndroEvolution) (#1168).
+- Search boxes: text starts clear of the icon (A4 Negative) (#1151), the hint shows in a theme colour
+  (Bliss_AIO) (#1144), and a box without a picture gets its fill colour (Equinox) (#1159).
+- DEFIX Hi-End: the colour picker picks the colour under the pointer (#1144), and its swatches show
+  their colours (#1159).
+
+**Fixed: drawing**
+
+- Golden Lady's cover art and visualization show while a track is loaded (#1144).
+- AIMP 3 skins' cover art has its gloss and frame (Ayon Player Black) (#1144).
+- AIMPshield's material plates are drawn (#1144).
+- Running lines fade at their ends where the skin asks for it (#1144).
+- Tiled pictures tile instead of stretching (Trident 4) (#1146).
+- M5's top row has no empty space between the title and volume (#1168).
+- Analogue's About window shows no stray black text (#1161).
 
 ### Local Library
 
