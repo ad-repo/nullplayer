@@ -33,22 +33,16 @@ fresh_size() {  # fresh_size <menu skin name>
   [ ${#EXPECTED[@]} -gt 0 ] || return 0
   awk -F'\t' -v s="$1" -v i="$ITEM" 'FNR>1 && $6=="opened" && $5==i { n=$2; sub(/^[a-z]+:/, "", n); if (n==s) print $11"x"$12 }' "${EXPECTED[@]}" | head -1
 }
-LOG=/tmp/np-switch-test.log
+LOG="$(mktemp -d -t np-switch-test)/np.log"
 BASE=$(mktemp -t np-switch-test-defaults).plist
 PID=""; ROW=""; FAILS=0; CUR_SKIN=""; CUR_SUB=""
 OWN=""   # lines of <skin>|<size>: the size each skin was last left at (bash 3.2 has no maps)
 own_get() { echo "$OWN" | awk -F'|' -v s="$1" '$1==s{v=$2} END{print v}'; }
 
 skills/app-control/scripts/build.sh >/dev/null || { echo "SWITCH-TEST FAIL: winhelper did not build"; exit 1; }
-quit_debug() {
-  [ -n "$PID" ] || return 0
-  kill "$PID" 2>/dev/null
-  for _ in $(seq 40); do kill -0 "$PID" 2>/dev/null || break; sleep 0.25; done
-  kill -9 "$PID" 2>/dev/null
-}
-restore_defaults() { defaults delete NullPlayer 2>/dev/null; defaults import NullPlayer "$BASE"; rm -f "$BASE"; }
-defaults export NullPlayer "$BASE" || { echo "SWITCH-TEST FAIL: could not save the NullPlayer defaults"; exit 1; }
-trap 'quit_debug; restore_defaults' EXIT
+. skills/app-control/scripts/lib/debug_build.sh
+save_debug_defaults "$BASE" || { echo "SWITCH-TEST FAIL: could not save the NullPlayer defaults"; exit 1; }
+trap 'stop_pids "$PID"; restore_debug_defaults "$BASE"; rm -f "$BASE"' EXIT
 die() { echo "ABORT: $*" >&2; echo "SWITCH-TEST FAIL (aborted)"; exit 1; }
 
 # The app is driven through its MCP server; `mcp` refuses unless PID is the server's process.

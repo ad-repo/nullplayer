@@ -94,7 +94,7 @@ quit_app() {     # a real quit, so Remember State saves the session
   wait_until 20 '! kill -0 '"$PID"' 2>/dev/null' || kill -9 "$PID"
   PID=""
 }
-restore_defaults() { defaults delete $D 2>/dev/null; defaults import $D "$OUT/defaults-baseline.plist"; }
+. skills/app-control/scripts/lib/debug_build.sh   # restore_debug_defaults: the $D domain's baseline
 other_app_front() {
   osascript -e 'tell application "Finder" to activate' >/dev/null 2>&1
   wait_until 5 '[ "$(front_pid)" != "$PID" ]'
@@ -175,7 +175,7 @@ default_scenarios() {
 # FILES, XENV and XARGS. Sets PID, OPEN_RC and MARK (the log line count before the open).
 cold() {
   kill_app
-  [ "${1:-1}" = 1 ] && restore_defaults
+  [ "${1:-1}" = 1 ] && restore_debug_defaults "$OUT/defaults-baseline.plist"
   family_setup
   local cmd=(open -a "$APP") e
   for e in ${FAM_ENV[@]+"${FAM_ENV[@]}"} ${XENV[@]+"${XENV[@]}"}; do cmd+=(--env "$e"); done
@@ -347,10 +347,10 @@ scenario_7() {
 
 # --- setup -----------------------------------------------------------------------------------
 USER_PREFS_BEFORE=$(defaults read com.nullplayer.app uiMode 2>/dev/null)/$(defaults read com.nullplayer.app rememberStateEnabled 2>/dev/null)
-defaults export $D "$OUT/defaults-baseline.plist" || { echo "finder-open-matrix: cannot save the $D domain" >&2; exit 2; }
+save_debug_defaults "$OUT/defaults-baseline.plist" || { echo "finder-open-matrix: cannot save the $D domain" >&2; exit 2; }
 cleanup() {
   kill_app
-  restore_defaults
+  restore_debug_defaults "$OUT/defaults-baseline.plist"
   if [ -d "$APP" ]; then
     "$LSR" -u "$APP" 2>/dev/null
     [ $KEEP = 1 ] || rm -rf "$APP"

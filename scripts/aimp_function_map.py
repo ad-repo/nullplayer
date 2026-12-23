@@ -20,7 +20,10 @@ import fnmatch, sys
 S = "seen 5.40"
 # Where an answered feature with no note of its own is answered.
 HOME = {"action": "`AIMPSkinAudioEngineHost.perform`", "provider": "dataflow (`AIMPSkinSource`)", "menu": "`AIMPSkinPopup`"}
-# (counterpart, status, oracle, note); matched by fnmatch on (kind, name), first wins.
+# (counterpart, status, oracle, note); matched by fnmatch on (kind, name), first wins. A name may
+# appear twice on purpose: lookup() skips a `mapped` row for an unanswered feature, so the first row
+# answers an answered feature and the later one answers an unanswered one (acPlaylistNew,
+# acOptionShutdown, the prvEnhancer* pair).
 NOTES = [
  # Answered, and named by a broader pattern below (an assignment, or its unanswered neighbours): first.
  *[(k, n, (HOME[k], "mapped", "unverified", "")) for k, n in [

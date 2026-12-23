@@ -105,9 +105,9 @@ fi
 # --- quit first, THEN write: a running instance can write its own skin back ------------------
 # A NullPlayer SwiftPM built, never the installed app (its executable is also `NullPlayer`).
 EXE='/\.build/.*/NullPlayer( |$)'
-pkill -f "$EXE" 2>/dev/null || true
-for _ in $(seq 40); do pgrep -f "$EXE" >/dev/null || break; sleep 0.25; done
-pkill -9 -f "$EXE" 2>/dev/null || true
+. skills/app-control/scripts/lib/debug_build.sh
+# shellcheck disable=SC2046  # one pid per word, by design
+stop_pids $(pgrep -f "$EXE")
 
 ARGS=(-uiMode "$FAMILY")
 # Compact Mode is restored from its own saved flag, not from Save State: left on, the launch hides

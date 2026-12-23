@@ -467,8 +467,10 @@ func key(pid: Int, code: CGKeyCode, flags: CGEventFlags) {
 }
 
 func pairs(_ label: String, _ raw: ArraySlice<String>, minimum: Int) -> [CGPoint] {
+    // Every word must be a finite number: NaN and inf parse as Double but are no point.
     let numbers = raw.compactMap(Double.init)
-    guard numbers.count >= minimum, numbers.count % 2 == 0 else {
+    guard numbers.count == raw.count, numbers.allSatisfy(\.isFinite),
+          numbers.count >= minimum, numbers.count % 2 == 0 else {
         FileHandle.standardError.write("usage: winhelper \(label) <x> <y> [<x> <y> …]\n".data(using: .utf8)!)
         exit(1)
     }
@@ -586,10 +588,11 @@ case "rclick":
     // Opens the view's contextual menu, which stays up for Accessibility (app-control § Route C).
     click(x, y, button: .right)
 case "scroll":
+    // Bounded like resizedrag's steps: a negative count traps in `0..<count`, and a huge one posts forever.
     guard args.count >= 6, let x = Double(args[2]), let y = Double(args[3]),
-          let count = Int(args[4]), let delta = Int32(args[5]) else {
+          let count = Int(args[4]), (0...1_000).contains(count), let delta = Int32(args[5]) else {
         FileHandle.standardError.write(
-            "usage: winhelper scroll <x> <y> <count> <delta> [line|precise] [h]\n".data(using: .utf8)!)
+            "usage: winhelper scroll <x> <y> <count 0-1000> <delta> [line|precise] [h]\n".data(using: .utf8)!)
         exit(1)
     }
     requireNullPlayer(at: CGPoint(x: x, y: y), verb: "scroll")
