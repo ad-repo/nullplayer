@@ -65,8 +65,9 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
         let menu = PlaylistMenuBuilder.menu(target: self, clickedRow: clickedRow,
                                             state: .init(selectedRows: selection, hasTracks: !engine.playlist.isEmpty),
                                             autoenablesItems: false)
+        menu.addItem(.separator())
         let details = ClosureMenuItem(title: "Show Track Details") { [weak self] in self?.toggleDetails?() }
-        details.state = runtime?.player.playlistShowsDetails == false ? .off : .on
+        details.state = (runtime?.player.playlistShowsDetails ?? true) ? .on : .off
         menu.addItem(details)
         return menu
     }

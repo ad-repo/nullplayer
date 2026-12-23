@@ -78,7 +78,9 @@ extension AIMPSkinPainter {
         // A skin that indents its rows lights the whole row, its switch inside (Soot in AIMP 5.40);
         // one that does not, from its text, its switches in a column outside (4X).
         let litFrom = { (x: CGFloat) in style.itemIndents == nil ? x - 2 : rect.minX }
-        let selection = flow.state.lists.playlistSelection, details = host.player.playlistShowsDetails
+        let selection = flow.state.lists.playlistSelection
+        // Hidden details take the number, the second line and the rating with them: all three are one flag.
+        let details = host.player.playlistShowsDetails
         for slot in rows.slots {
             if slot.header > 0, let header = headers[slot.row] {
                 let band = CGRect(x: rect.minX, y: rect.minY + slot.top, width: rect.width, height: slot.header)

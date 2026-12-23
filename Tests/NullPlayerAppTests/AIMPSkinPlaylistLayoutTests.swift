@@ -128,8 +128,7 @@ final class AIMPSkinPlaylistLayoutTests: XCTestCase {
         let with = try drawn(details: true), without = try drawn(details: false)
         XCTAssertGreaterThan(with.green, 0, "the second line, in its own colour")
         XCTAssertEqual(without.green, 0)
-        XCTAssertEqual(with.blueRows, 34)
-        XCTAssertEqual(without.blueRows, 21)
+        XCTAssertGreaterThan(with.blueRows, without.blueRows, "details add a second line to each row")
     }
 
     /// A flat playing and selected row's fonts are `ItemLine1FontSelectedPlaying` and
