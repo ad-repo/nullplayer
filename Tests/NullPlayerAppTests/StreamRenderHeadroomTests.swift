@@ -28,7 +28,9 @@ final class StreamRenderHeadroomTests: XCTestCase {
                 let player = AudioPlayer()
                 StreamRenderHeadroom.install(on: player)
                 player.rate = rate
-                XCTAssertEqual(try render(player, frames: frames).overrun, 0, pair)
+                let wrapped = try render(player, frames: frames)
+                XCTAssertEqual(wrapped.overrun, 0, pair)
+                XCTAssertEqual(wrapped.statuses, [noErr, noErr, noErr, noErr], pair)
             }
         }
     }
@@ -37,8 +39,9 @@ final class StreamRenderHeadroomTests: XCTestCase {
         let player = AudioPlayer()
         StreamRenderHeadroom.install(on: player)
         let maximum = try XCTUnwrap(player.outputUnit).auAudioUnit.maximumFramesToRender
-        XCTAssertEqual(try render(player, frames: maximum).status, noErr)
-        XCTAssertEqual(try render(player, frames: maximum + 1).status, kAudioUnitErr_TooManyFramesToProcess)
+        XCTAssertEqual(try render(player, frames: maximum).statuses, [noErr, noErr, noErr, noErr])
+        XCTAssertEqual(try render(player, frames: maximum + 1).statuses,
+                       Array(repeating: kAudioUnitErr_TooManyFramesToProcess, count: 4))
     }
 
     func testARenderThatWritesNothingIsSilent() throws {
@@ -68,24 +71,24 @@ final class StreamRenderHeadroomTests: XCTestCase {
     }
 
     private func render(_ player: AudioPlayer, frames: UInt32) throws
-        -> (output: [Float], overrun: Int, status: OSStatus) {
+        -> (output: [Float], overrun: Int, statuses: [OSStatus]) {
         let unit = try XCTUnwrap(player.outputUnit).auAudioUnit
         let provider = try XCTUnwrap(unit.outputProvider)
         let size = Int(frames) * bytesPerFrame
         let memory = UnsafeMutableRawPointer.allocate(byteCount: size + guardSize, alignment: 16)
         defer { memory.deallocate() }
         memset(memory, Int32(guardByte), size + guardSize)
-        var status = noErr
+        var statuses: [OSStatus] = []
         for _ in 0 ..< 4 {
             var flags = AudioUnitRenderActionFlags()
             var timestamp = AudioTimeStamp()
             var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(
                 mNumberChannels: 2, mDataByteSize: UInt32(size), mData: memory))
-            status = provider(&flags, &timestamp, frames, 0, &list)
+            statuses.append(provider(&flags, &timestamp, frames, 0, &list))
         }
         let tail = UnsafeRawBufferPointer(start: memory + size, count: guardSize)
         let overrun = tail.lastIndex { $0 != guardByte }.map { $0 + 1 } ?? 0
         let output = UnsafeBufferPointer(start: memory.assumingMemoryBound(to: Float.self), count: Int(frames) * 2)
-        return (Array(output), overrun, status)
+        return (Array(output), overrun, statuses)
     }
 }

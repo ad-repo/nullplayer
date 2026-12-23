@@ -18,9 +18,11 @@ enum StreamRenderHeadroom {
                 + "streams can crash when the speed is not 1x")
             return
         }
+        // Read once, before routing: a device can lower the unit's maximum, but AudioStreaming's engine
+        // keeps this one (8192) and renders nothing above it.
         let maxOutputSize = Int(unit.maximumFramesToRender) * bytesPerFrame
         // Room for the fastest speed's input. The engine has only been measured asking for up to half
-        // of maximumFramesToRender at once, but Apple documents no such limit.
+        // of that maximum at once, but Apple documents no such limit.
         let scratch = Scratch(byteCount: maxOutputSize * Int(PitchTuningController.maxRate.rounded(.up)))
 
         unit.outputProvider = { flags, timestamp, frames, bus, output in
