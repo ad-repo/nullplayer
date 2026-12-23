@@ -130,6 +130,27 @@ final class AIMPSkinPaletteTests: XCTestCase {
         }
     }
 
+    /// An unfocused window blends a mark toward the rows. A skin's own dark colour under white rows blended
+    /// into gunmetal's grey and vanished (Audion's Ecks 1.0).
+    func testMarksReadUnfocusedWhateverTheSkinsColours() {
+        for shade in [0.0, 0.1, 0.5, 1.0] {
+            let own = NSColor(deviceWhite: shade, alpha: 1)
+            let skin = SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
+                background: .gray, text: own, currentText: own, selectionBackground: own, selectionText: own,
+                treeText: own, treeSelection: own))
+            for finish in MetalFinish.allCases {
+                let style = skin.wearing(finish)
+                for mark in [style.playlistPlayingText, style.playlistSelectedText] {
+                    let unfocused = UnfocusedSelection.text(mark, toward: style.text)
+                    for color in [mark, unfocused] {
+                        XCTAssertGreaterThanOrEqual(SkinnedSurfaceStyle.contrastRatio(color, style.background),
+                                                    SkinnedSurfaceStyle.sheenContrast, "\(finish) \(shade)")
+                    }
+                }
+            }
+        }
+    }
+
     func testAFlatFaceIsNotMetal() throws {
         let context = try XCTUnwrap(CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

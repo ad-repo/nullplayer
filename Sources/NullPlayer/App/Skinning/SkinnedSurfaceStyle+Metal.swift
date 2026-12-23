@@ -18,9 +18,13 @@ extension SkinnedSurfaceStyle {
         let rows = Self.legible(preferring: [], on: ground)
         // The first stop is the lit top edge, above any row.
         let sheen = finish.material.backgroundStops.dropFirst().map(\.color)
+        // A mark stays on the rows' side of the ground: an unfocused window blends it toward the rows
+        // (`UnfocusedSelection.text`), and from the other side that runs through the metal's own grey.
+        func isLight(_ color: NSColor) -> Bool { Self.relativeLuminance(color) > Self.relativeLuminance(ground) }
         func marks(_ colors: [NSColor]) -> [NSColor] {
             colors.filter { color in
-                Self.contrastRatio(color, ground) >= Self.minimumContrast
+                isLight(color) == isLight(rows)
+                    && Self.contrastRatio(color, ground) >= Self.minimumContrast
                     && sheen.allSatisfy { Self.contrastRatio(color, $0) >= Self.sheenContrast }
                     && Self.contrastRatio(color, rows) >= Self.distinctFromRows
             }
