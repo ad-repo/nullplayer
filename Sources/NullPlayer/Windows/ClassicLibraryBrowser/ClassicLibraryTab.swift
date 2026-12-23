@@ -34,11 +34,12 @@ enum ClassicLibraryTab {
     }
 
     /// The colour a label is drawn in on the list background, selected or not: what the skin's sheet has
-    /// there (`UnboxedTextSheets`), or a surface style's current-text and text roles.
+    /// there (`UnboxedTextSheets`), or a surface style's current-text and text roles. A patterned font has no
+    /// white, but selected stays white here: the Studio's accent can use it, and that font may be dim.
     static func labelColor(isSelected: Bool, renderer: SkinRenderer, style: SkinnedSurfaceStyle?) -> NSColor {
         if let style { return isSelected ? style.currentText : style.text }
         let sheets = UnboxedTextSheets.sheets(for: renderer.skin, on: .list)
-        return (isSelected ? sheets?.whiteColor : sheets?.color) ?? renderer.skinTextColor()
+        return isSelected ? sheets?.whiteColor ?? .white : sheets?.color ?? renderer.skinTextColor()
     }
 
     /// How wide `drawSkinText` draws `text`: `count` bitmap cells, or a surface style's drawn run, which
