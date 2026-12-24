@@ -1777,7 +1777,7 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
       view's becomes the least. Read from code, not traced. **Done when** Soot goes 752 to 410 to 752 to 410 by its edge, and Bento's
       and A4's page turns still size their windows.
 
-- **A186. Row 200, two decks turn to their equalizer page from the menu** (2026-12-24). Kubeba's `B_Menu_3` and Mizizi Twiga
+- **A186. Row 200, two decks turn to their equalizer page from the menu** (2026-12-24, ad-repo/nullplayer#1224). Kubeba's `B_Menu_3` and Mizizi Twiga
   V3's `EQCon` are pages of a group nothing binds; each page's own `Visibility` reads the counter. `counterTurn` now also
   finds that counter (`gateTurn`), only for a page its bindings leave off, so `AIMPSkinEqualizerPlace` takes both decks.
   Corpus: 499 of 791 skins open their own equalizer, only these two changed, and no library or playlist page takes the new path.
