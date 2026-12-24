@@ -64,7 +64,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - **Check for Updates…** in the nullPlayer menu
 - Control from outside the app:
   - Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
-  - MCP server (**nullPlayer ▸ MCP Server**, off by default, local connections only): Claude or another MCP client can play, search, queue, set the EQ, change skins and recommend music
+  - MCP server (**nullPlayer ▸ MCP Server**, off by default, local connections only): Claude or another MCP client can play, search, queue, set the EQ and effects, change skins and recommend music
 
 ### Backend Support
 
@@ -72,7 +72,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - Local media library with metadata parsing, editing, and management
   - With the **Write tags to file** checkbox ticked, Edit Tags also saves changes into the file, not just the library
   - Watch folders update the library within seconds when files change in Finder, with no rescan
-  - Local `.m3u`, `.m3u8` and `.pls` playlists can be added on their own and are listed in the **Plists** tab
+  - Local `.m3u`, `.m3u8` and `.pls` playlists, Windows players' included, can be added on their own and are listed in the **Plists** tab
 - Mixed playlists — combine tracks or video from any sources (local, Plex, Jellyfin, Emby, Subsonic/Navidrome, radio, movies, YouTube) into a single playlist
   - Drag tracks to reorder them (Classic, Original and `.wal` playlists)
   - Right-click ▸ **Show Artist** / **Show Album** chooses what each row shows
@@ -85,7 +85,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 
 ### Skin System Support
 
-- Classic mode: full `.wsz` Winamp 2.X skin support with window snapping and docking; scroll over the main window to step the volume 5%, or over the balance slider to step the balance 10%
+- Classic mode: full `.wsz` Winamp 2.X skin support with window snapping and docking; scroll over the main window to step the volume 5%, or over the balance slider to step the balance 10%; drag the bottom-right corner (⌥-drag an Audion face) to scale the player 50–300%, with optional xBR **UI Size ▸ Smooth Pixel Art**
 - Winamp Modern (`.wal`) skin support (Winamp 5.X and ClassicPro); the ClassicPro Windows plug-in engine is extracted from the user-supplied installer and runs natively on macOS
   - **cPro-Cube** (**Skins ▸ cPro-Cube**): six ClassicPro skins on the faces of a 3D cube; drag or press ⌘-arrow to turn it, and every face keeps playing
   - Click a skin's time readout to switch between elapsed and remaining
@@ -97,7 +97,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - AIMP skins (`.acs5`, `.acs4`, `.acs3`, `.acs`): AIMP 3, 4 and 5 skins and AIMP 2's, drawn from the skin with its scripts running; the deck, playlist, equalizer and library windows drive NullPlayer, checked against real AIMP 5.40. Install and select from **Skins > AIMP**
 - Live skin switching. Cycle through Classic, Modern, Original, Original-Metal, Windows Media Player skins, Audion faces, Sonique and AIMP skins with no restart or interuption in playback. Skin menus with more than 40 skins are grouped A–Z
 - Full development harness for debugging and reverse engineering Winamp 5, ClassicPro, and Windows Media Player skins, and for checking Audion faces against Panic's FaceKit, Sonique skins against real Sonique, and AIMP skins against real AIMP 5.40
-- Native nullplayer windows are themed to the host skin, with a diagonal resize cursor at their corners in every skin family on macOS 15 and later
+- Native nullplayer windows are themed to the host skin (brushed metal beside a metal skin), with a diagonal resize cursor at their corners in every skin family on macOS 15 and later
 
 ### Media Support
 
