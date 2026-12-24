@@ -221,8 +221,12 @@ Periodic updates are sent to Plex every **10 seconds** during playback:
 **A song is never scrobbled.** The server counts the play itself from the timeline updates, about
 halfway through the song; `/:/scrobble` on top counted every song twice (#1235).
 
-Films in the video window are scrobbled, by `PlexVideoPlaybackReporter` (below). A film cast from the
-queue is reported by neither: `castNewTrack` hands it to the video cast path, which calls no reporter.
+Films in the video window are scrobbled, by `PlexVideoPlaybackReporter` (below). A film cast from
+outside that window is not:
+- Reached in the queue during a cast, `castNewTrack` hands it to the video cast path, which calls no reporter.
+- Already current when `castCurrentTrack` starts a cast (Sonos Start Casting, MCP `route`), it is cast as
+  audio and `PlexPlaybackReporter` reports it as `music`, by timeline updates alone. Whether the server
+  then marks it watched is not measured.
 
 ### API Endpoints
 

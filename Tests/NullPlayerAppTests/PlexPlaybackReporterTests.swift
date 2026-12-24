@@ -12,6 +12,7 @@ final class PlexPlaybackReporterTests: XCTestCase {
             let state: PlaybackReportState
             let time: Int
             let duration: Int
+            let type: String
         }
 
         private(set) var reports: [Report] = []
@@ -19,7 +20,7 @@ final class PlexPlaybackReporterTests: XCTestCase {
         func reportPlaybackState(
             ratingKey: String, state: PlaybackReportState, time: Int, duration: Int, type: String
         ) {
-            reports.append(Report(ratingKey: ratingKey, state: state, time: time, duration: duration))
+            reports.append(Report(ratingKey: ratingKey, state: state, time: time, duration: duration, type: type))
         }
     }
 
@@ -38,8 +39,8 @@ final class PlexPlaybackReporterTests: XCTestCase {
         }
         let reports = await server.reports
         XCTAssertEqual(reports.count, 2)
-        XCTAssertTrue(reports.contains(.init(ratingKey: "42", state: .playing, time: 40_000, duration: 200_000)))
-        XCTAssertTrue(reports.contains(.init(ratingKey: "42", state: .stopped, time: 200_000, duration: 200_000)))
+        XCTAssertTrue(reports.contains(.init(ratingKey: "42", state: .playing, time: 40_000, duration: 200_000, type: "music")))
+        XCTAssertTrue(reports.contains(.init(ratingKey: "42", state: .stopped, time: 200_000, duration: 200_000, type: "music")))
     }
 
     private func song() throws -> Track {
