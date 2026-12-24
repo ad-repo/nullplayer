@@ -7475,7 +7475,7 @@ class WindowManager {
         var projectMPresetIndex: Int?
         /// The family the frames were taken in. A frame's size belongs to it (rule 1 of the
         /// size-isolation plan), so a rebuild in another family keeps only the position.
-        var family: PlayerUIControllerFamily?
+        var family: PlayerUIControllerFamily
     }
 
     /// Visibility comes from the canonical getters — the ones the session save uses — because a
@@ -7570,7 +7570,7 @@ class WindowManager {
         // back out into `.wmz` (measured 2026-09-27). A window that was not docked gets its position
         // back from `restoreDetachedWindowFrames`. Within one family — Recreate Windows, the Compact
         // Window round trip — the frame is the user's and is kept.
-        let crossesFamily = snapshot.family.map { $0 != uiMode.controllerFamily } ?? false
+        let crossesFamily = snapshot.family != uiMode.controllerFamily
         func carried(_ frame: NSRect?) -> NSRect? { crossesFamily ? nil : frame }
 
         // Classic stacks main, EQ, playlist. A Classic skin's art often runs across all three as one
@@ -7582,7 +7582,7 @@ class WindowManager {
             if let playlist = snapshot.playlist, playlist.visible { showPlaylist(at: nil) }
         } else {
             if let playlist = snapshot.playlist, playlist.visible {
-                showPlaylist(at: playlist.frame)  // whole frame even across families: M96
+                showPlaylist(at: carried(playlist.frame))
             }
             if let equalizer = snapshot.equalizer, equalizer.visible {
                 showEqualizer(at: carried(equalizer.frame))
@@ -7921,9 +7921,8 @@ class WindowManager {
 
     /// `crossesFamily`: the frames were taken in another family. A window then keeps only its
     /// position — its size belongs to the family that drew it, and the rebuild has already opened
-    /// it at this family's default. A `.wmz`-grown analyser is never docked, so without this its
-    /// 498x278 came back in Classic (measured 2026-09-27). The Playlist is the one exception: it
-    /// still carries its whole frame (M96, `tasks/MISC_TASKS.md`).
+    /// it at this family's default. Without this, a detached window grown in `.wmz` (a `.wmz`-grown
+    /// analyser is never docked) comes back at its grown size in the new family.
     private func restoreDetachedWindowFrames(_ frames: DetachedWindowFrames, crossesFamily: Bool = false) {
         let playlistWindow = playlistWindowController?.window
         let restorations: [(NSRect?, NSWindow?)] = [
@@ -7938,7 +7937,7 @@ class WindowManager {
         withProgrammaticWindowFrameChange {
             for (frame, window) in restorations {
                 guard var frame, let window, window.isVisible else { continue }
-                if crossesFamily && window !== playlistWindow {
+                if crossesFamily {
                     let size = window.frame.size
                     frame = NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
                 }
@@ -8031,6 +8030,14 @@ class WindowManager {
         if restoreScaleLevel != .p100, targetMode.controllerFamily != .wmp {
             uiScaleLevel = restoreScaleLevel.offered(by: targetMode.controllerFamily)
         }
+        // Entering `.wal` from another family: the skin opened its own windows while it loaded, against
+        // a player not yet at its frame, so they sat at the screen's left edge. Lay them out now, as
+        // launch does once it has settled.
+        // The scene sweep also lays out the native fallback windows just placed above (playlist, library),
+        // so it cannot hand one's slot to a skin window.
+        if crossesFamily && targetMode.controllerFamily == .winampModern, let player = mainWindowController?.window {
+            arrangeWinampModernScene(player: player)
+        }
         // A detached Equalizer was opened into the Classic column's slot under main; the restore moves it
         // away, so the slot it vacated is closed and the docked windows beneath it move up. The slot closes
         // first: it selects windows by their geometry, and a restored detached window must not be shifted.
@@ -8040,6 +8047,11 @@ class WindowManager {
             closeClassicEqualizerSlot(vacatedEqualizerSlot, equalizer: equalizer)
         }
         restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
+        // The rebuild linked windows that were docked at their temporary layout; the restore may have
+        // moved them apart, so the links are recomputed. Links only: a full `updateDockedChildWindows()`
+        // would refit a restored detached Library or ProjectM that sits within the dock threshold of a
+        // hidden main window (Compact Window), and overwrite its restored frame.
+        relinkDockedChildWindows()
 
         // Restore Compact Mode last so it captures the freshly rebuilt window set, not stale state.
         if reenterCompact { enterCompactMode() }
@@ -8184,9 +8196,16 @@ class WindowManager {
     /// Update persistent child window relationships so docked windows follow the
     /// main window when it moves across macOS Spaces.
     func updateDockedChildWindows() {
-        guard let mainWindow = mainWindowController?.window else { return }
+        guard mainWindowController?.window != nil else { return }
         refitDockedPlexBrowserToVerticalStack()
         refitDockedProjectMToVerticalStack()
+        relinkDockedChildWindows()
+    }
+
+    /// The child-link half of `updateDockedChildWindows()`, without the refits that move a docked
+    /// Library or ProjectM. For a caller that has just restored frames it must not disturb.
+    func relinkDockedChildWindows() {
+        guard let mainWindow = mainWindowController?.window else { return }
         let docked = findDockedWindows(to: mainWindow)
 
         // Remove children that are no longer docked — except the window's drop shadow, which is a

@@ -18,6 +18,11 @@
   left the playlist under the main window with the EQ below it, and an EQ turned on while the playlist
   was open opened under the playlist, splitting skins whose art runs across all three windows. The EQ
   now opens directly under the main window and moves the playlist down (#1207).
+- **Fixed: the playlist opens at each skin family's own size after a family switch.** It kept the
+  size it had in the family before, so an `Aqua_x1` playlist came back from Classic or Original at
+  344x145 instead of 275x116. A playlist resized in Classic or Original keeps that size within the
+  family. Switching into a `.wal` skin from another family also lays out the skin's own windows as
+  launch does; they had opened at the screen's left edge (#1212).
 
 - **New: NullPlayer's windows match metal skins.** Beside a metal Winamp Modern, Windows Media Player,
   Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer

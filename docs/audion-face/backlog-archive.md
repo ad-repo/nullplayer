@@ -6,7 +6,7 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is A23.** A21 and A22 were issued 2026-12-22 (smoothing redraws, the grip's corner scan; #1142). A20 was issued 2026-12-19 (Osaka's download dialog). A19 was issued 2026-11-27 (Black Bar's Playlist shows no selection). A18 was issued 2026-11-01 (JustApple's clear mask). A12–A17 were issued 2026-11-01 (the `Txtr` fonts work, #640, #641) and closed the same day. A11 was issued 2026-10-13 (the Library Browser opening off-screen). A1–A9 were issued 2026-10-08, seeded from the phased plan; A1–A5
+**The next free number is A24.** A23 was issued 2026-12-23 (a stacked Playlist and Equalizer counted as detached; M96 branch). A21 and A22 were issued 2026-12-22 (smoothing redraws, the grip's corner scan; #1142). A20 was issued 2026-12-19 (Osaka's download dialog). A19 was issued 2026-11-27 (Black Bar's Playlist shows no selection). A18 was issued 2026-11-01 (JustApple's clear mask). A12–A17 were issued 2026-11-01 (the `Txtr` fonts work, #640, #641) and closed the same day. A11 was issued 2026-10-13 (the Library Browser opening off-screen). A1–A9 were issued 2026-10-08, seeded from the phased plan; A1–A5
 closed the same day, A6–A8 on 2026-10-09; all closed rows are archived below. A9 and A10 closed
 2026-10-09 (Phase 7). Check this file before reusing any number — the live
 backlog is a list of *open* work and says nothing about which numbers are spent.
