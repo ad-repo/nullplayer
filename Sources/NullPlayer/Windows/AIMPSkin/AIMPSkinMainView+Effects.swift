@@ -21,7 +21,24 @@ extension AIMPSkinMainView {
             }
             if effects[index].frame != rect { effects[index].frame = rect }
         }
+        layoutEffectsCover()
         updateEffectsActivity()
+    }
+
+    /// The skin's own drawing over the displays, above every surface.
+    private func layoutEffectsCover() {
+        guard let top = effects.last, drawnFrame?.effectsCover != nil else {
+            effectsCover?.removeFromSuperview()
+            effectsCover = nil
+            return
+        }
+        let cover = effectsCover ?? AIMPSkinEffectsCoverView(frame: bounds)
+        effectsCover = cover
+        if let at = subviews.firstIndex(of: cover), let surface = subviews.firstIndex(of: top), at > surface {} else {
+            addSubview(cover, positioned: .above, relativeTo: top)
+        }
+        if cover.frame != bounds { cover.frame = bounds }
+        cover.needsDisplay = true
     }
 
     /// Whether the surfaces draw: a track playing in a window on screen. The runtime calls this on
@@ -34,10 +51,26 @@ extension AIMPSkinMainView {
 
     func updateEffectsSpectrum(_ levels: [Float]) { effects.forEach { $0.updateSpectrum(levels) } }
 
-    /// The effects' own menu (Effect ▸, then the running one's options) of the display at `point`
-    /// (in this view), else the first's; nil with no surface shown.
+    /// The running effect's options, from the display at `point` (in this view), else the first's; nil with
+    /// no surface shown.
     func effectsMenu(at point: NSPoint?) -> NSMenu? {
         let surface = point.flatMap { point in effects.first { $0.frame.contains(point) } } ?? effects.first
-        return surface?.buildMenu()
+        return surface.map { surface in
+            let menu = NSMenu()
+            surface.optionItems().forEach(menu.addItem)
+            return menu
+        }
+    }
+}
+
+/// Draws the skin's `effectsCover` over the effects surfaces, and takes no clicks: the skin's keys under it do.
+final class AIMPSkinEffectsCoverView: NSView {
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let view = superview as? AIMPSkinMainView, let frame = view.drawnFrame, let cover = frame.effectsCover,
+              let context = NSGraphicsContext.current?.cgContext else { return }
+        view.paint(cover, of: frame, in: context)
     }
 }

@@ -14,10 +14,10 @@ final class AIMPVisualModeTests: XCTestCase {
         let target = AIMPSkinPlaylistMenuTarget()
         target.runtime = runtime
         let menu = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.visualization, playlist: target, clickedRow: nil, perform: { _ in }))
-        XCTAssertEqual(menu.items.prefix(5).map(\.title), ["(disabled)", "Spectrum", "Oscilloscope", "VU Meters", "Effects"])
+        XCTAssertEqual(menu.items.prefix(5).map(\.title), ["Off", "Spectrum", "Oscilloscope", "VU Meters", "Effects"])
         XCTAssertEqual(menu.items[0].state, .on)
         XCTAssertTrue(menu.items[5].isSeparatorItem)
-        XCTAssertEqual(menu.items.last?.title, "Visualizations")
+        XCTAssertEqual(menu.items.last?.title, "Visualizations Window")
         XCTAssertNotNil(menu.items.last?.submenu, "NullPlayer's Visualizations menu follows, as a submenu")
         let spectrum = try XCTUnwrap(menu.items[1] as? ClosureMenuItem)
         _ = spectrum.target?.perform(spectrum.action, with: spectrum)
@@ -37,27 +37,57 @@ final class AIMPVisualModeTests: XCTestCase {
         }
     }
 
-    func testStepsWrapBothWays() {
-        XCTAssertEqual(AIMPVisualMode.spectrum.stepped(by: 1), .scope)
-        XCTAssertEqual(AIMPVisualMode.off.stepped(by: 1), .spectrum)
-        XCTAssertEqual(AIMPVisualMode.spectrum.stepped(by: -1), .off)
-        XCTAssertEqual(AIMPVisualMode.vu.stepped(by: 1), .effects)
-        XCTAssertEqual(AIMPVisualMode.effects.stepped(by: 1), .off)
-        XCTAssertEqual(AIMPVisualMode.vu.stepped(by: -6), .scope)
+    /// VisNext and VisPrev stop at every effect, first to last, between the VU meters and off.
+    func testStepsStopAtEachEffectAndWrapBothWays() {
+        func walk(_ step: Int, from start: AIMPVisualMode, effect: Int, stops: Int) -> [String] {
+            var at = (mode: start, effect: effect)
+            return (0..<stops).map { _ in
+                at = at.mode.stepped(by: step, effect: at.effect, of: 3)
+                return at.mode == .effects ? "effect \(at.effect)" : at.mode.rawValue
+            }
+        }
+        XCTAssertEqual(walk(1, from: .off, effect: 2, stops: 7), ["spectrum", "scope", "vu", "effect 0", "effect 1", "effect 2", "off"])
+        XCTAssertEqual(walk(-1, from: .spectrum, effect: 1, stops: 7), ["off", "effect 2", "effect 1", "effect 0", "vu", "scope", "spectrum"])
+        XCTAssertEqual(walk(1, from: .effects, effect: 1, stops: 1), ["effect 2"], "on from the effect chosen in the menu")
     }
 
-    /// While effects run, the effects' own items (the surface's Effect menu) follow the modes, ahead
-    /// of the Visualizations submenu, and act on the display.
-    func testEffectsBringTheirOwnItems() throws {
+    /// Effects ▸ lists every effect; while one runs it is ticked, and its options are a submenu.
+    func testTheMenuListsTheEffectsAndTheRunningOnesOptions() throws {
         let runtime = AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: [:]), player: .probe)
         runtime.setVisual(.effects)
-        let effects = NSMenu()
-        effects.addItem(NSMenuItem(title: "Effect", action: nil, keyEquivalent: ""))
-        let menu = AIMPSkinMainWindowController.visualizationMenu(runtime, effects: effects)
+        let options = NSMenu()
+        options.addItem(NSMenuItem(title: "Next Preset", action: nil, keyEquivalent: ""))
+        let menu = AIMPSkinMainWindowController.visualizationMenu(runtime, effects: options)
         XCTAssertEqual(menu.items[4].state, .on)
-        XCTAssertEqual(menu.items[6].title, "Effect")
-        XCTAssertTrue(menu.items[7].isSeparatorItem)
-        XCTAssertEqual(menu.items.last?.title, "Visualizations")
+        let effects = try XCTUnwrap(menu.items[4].submenu)
+        XCTAssertEqual(effects.items.map(\.title), SkinEffectSelection.catalogue.map(\.title))
+        XCTAssertEqual(effects.items.filter { $0.state == .on }.map(\.title), [SkinEffectSelection.aimp.current.title])
+        XCTAssertEqual(menu.items[6].title, "\(SkinEffectSelection.aimp.current.title) Options")
+        XCTAssertEqual(menu.items[6].submenu?.items.map(\.title), ["Next Preset"])
+        XCTAssertEqual(menu.items.last?.title, "Visualizations Window")
+    }
+
+    /// While effects run, a key drawn over the display goes out again on the cover, clear around it, so the
+    /// window can put it over the effect (ZiX v3.6's arrows were hidden).
+    func testAKeyOverTheDisplayIsOnTheEffectsCover() throws {
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,40"/></properties>
+          <controls><control class="Button" name="Under"><properties><property name="Skin" value="Key"/>
+            <property name="PlaceInfo" margins="40,5,0,0" Size="10,10"/></properties></control>
+          <control class="VisualDisplay" name="Vis"><properties>
+            <property name="PlaceInfo" margins="0,0,0,0" Size="60,30"/></properties></control>
+          <control class="Button" name="Next"><properties><property name="Skin" value="Key"/>
+            <property name="PlaceInfo" margins="5,5,0,0" Size="10,10"/></properties></control></controls>
+        </item></items></layout>
+        """, files: [("Key.img", AIMPTestProject.picture(10, 10, frames: 1))])
+        var state = AIMPSkinState()
+        XCTAssertNil(try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), state: state)).effectsCover)
+        state.script.visualMode = .effects
+        let cover = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), state: state)?.effectsCover)
+        XCTAssertNotEqual(AIMPTestProject.pixel(cover, x: 10, y: 10)?[3], 0, "the key after the display")
+        XCTAssertEqual(AIMPTestProject.pixel(cover, x: 45, y: 10)?[3], 0, "one drawn before it lies under the effect")
+        XCTAssertEqual(AIMPTestProject.pixel(cover, x: 30, y: 25)?[3], 0, "the display itself")
     }
 
     /// A visualization display's rect goes out with the frame, for the effects surface over it.
@@ -83,6 +113,33 @@ final class AIMPVisualModeTests: XCTestCase {
         }
         XCTAssertFalse(displays.isEmpty)
         for display in displays { XCTAssertEqual(display.input.rightClick, .menu(.visualization)) }
+    }
+
+    /// A spectrum's or level meter's `pmDisplay` opens NullPlayer's own menu, as bare skin does: the modes that
+    /// menu lists never draw in it (ZiX v3.6's deck). A left press still moves the window, and a menu of
+    /// another kind stays.
+    func testASpectrumAndALevelMeterOfferNoVisualizationMenu() throws {
+        func control(_ name: String, _ cls: String, _ menu: String, y: Int) -> String {
+            """
+            <control class="\(cls)" name="\(name)"><properties><property name="PopupMenu" value="\(menu)"/>
+              <property name="PlaceInfo" margins="0,\(y),0,0" Size="60,10"/></properties></control>
+            """
+        }
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,60"/></properties>
+          <controls>\(control("Bars", "SpectrumDisplay", "pmDisplay", y: 0))\(control("Level", "Gauge", "pmDisplay", y: 15))
+          \(control("Screen", "VisualDisplay", "pmDisplay", y: 30))\(control("Sorter", "Gauge", "pmSort", y: 45))</controls>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 60)))
+        func target(_ y: CGFloat) throws -> AIMPSkinTarget { try XCTUnwrap(frame.target(at: CGPoint(x: 5, y: y))) }
+        for y in [5.0, 20] {
+            XCTAssertNil(try target(y).rightClick)
+            XCTAssertTrue(try target(y).kind.movesWindow)
+        }
+        XCTAssertEqual(try target(35).rightClick, .menu(.visualization))
+        XCTAssertEqual(try target(50).rightClick, .menu(.sort))
     }
 
     func testAIMPKnowsTheStepActions() {

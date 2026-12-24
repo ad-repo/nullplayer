@@ -658,29 +658,36 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
         }
         effectItem.submenu = effectMenu
         menu.addItem(effectItem)
+        let options = optionItems()
+        if !options.isEmpty { menu.addItem(.separator()) }
+        options.forEach(menu.addItem)
+        return menu
+    }
 
+    /// The running effect's own options, in no menu yet; none for the plain ones.
+    func optionItems() -> [NSMenuItem] {
+        let menu: NSMenu
         switch effect.style {
         case .cava:
-            menu.addItem(.separator())
             // Same presenter and controls as the Cava window; only Close/transparency are omitted
             // because this is a skin-owned display slot.
-            cavaPresenter.buildMenu(showTransparency: false, includeClose: false).items.forEach(menu.addItem)
+            menu = cavaPresenter.buildMenu(showTransparency: false, includeClose: false)
         case .visClassic:
-            menu.addItem(.separator())
-            visClassicOptionsMenu().items.forEach(menu.addItem)
+            menu = visClassicOptionsMenu()
         case .engine:
             // The engine's own menu, through the shared `VisualizationMenuTarget` protocol this
             // view already conforms to — the same presets, cycling and sensitivity items the
             // standalone window offers, minus fullscreen and close, which a slot inside a skin's
             // window has nowhere to go with, and the engine picker, which the Effect menu above is.
-            menu.addItem(.separator())
             let options = VisualizationContextMenu.Options(showsFullscreen: false, showsClose: false,
                                                            showsEnginePicker: false)
-            VisualizationContextMenu.build(target: self, options: options).items.forEach(menu.addItem)
+            menu = VisualizationContextMenu.build(target: self, options: options)
         case .bars, .spikes, .ambience:
-            break
+            return []
         }
-        return menu
+        let items = menu.items
+        menu.removeAllItems()
+        return items
     }
 
     private func visClassicOptionsMenu() -> NSMenu {

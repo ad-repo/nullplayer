@@ -16,8 +16,13 @@ final class AIMPSkinPainter {
     /// one and its quick search is not typed into (`AIMPSkinState.Lists.playlistHasKeyboard`).
     let listFocus: AIMPSkinControl.Playlist.Focus
 
-    init(flow: AIMPSkinDataflow, context: CGContext, windowIsKey: Bool) {
+    /// Whether this paints only what lies over a running effect (`AIMPSkinFrame.effectsCover`): each
+    /// visualization display wipes what was drawn under it.
+    private let coversEffects: Bool
+
+    init(flow: AIMPSkinDataflow, context: CGContext, windowIsKey: Bool, coversEffects: Bool = false) {
         self.flow = flow
+        self.coversEffects = coversEffects
         listFocus = .init(hasKeyboard: flow.state.lists.playlistHasKeyboard(windowIsKey: windowIsKey))
         canvas = AIMPSkinCanvas(context: context, clock: flow.host.feedback.clock, fonts: flow.skin.fontShelf)
     }
@@ -300,7 +305,9 @@ final class AIMPSkinPainter {
     /// (RealPlayer's gloss).
     private func drawVisualization(_ spectrum: AIMPControlClass.Spectrum, cover: Int?, id: AIMPSkinControl.ID, image: AIMPSkinImage?, in rect: CGRect) {
         let mode = flow.state.script.visualMode
-        if mode != .off {
+        if coversEffects {
+            context.clear(rect)
+        } else if mode != .off {
             context.setFillColor(CGColor(gray: 0, alpha: 1))
             context.fill(rect)
         }

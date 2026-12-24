@@ -207,7 +207,8 @@ enum AIMPSkinPopup: Sendable, Equatable {
     /// The visualization display's menu: `pmDisplay`, the `PopupMenu` of a skin's `VisualDisplay`
     /// and level meters (4X, -Flo-4K, Kenwood KX-800), which AIMP 5.40 opens as its visualization
     /// menu, and `prvVisual.ContextMenu`. The display's modes, then NullPlayer's Visualizations menu
-    /// (`AIMPSkinMainWindowController.visualizationMenu`).
+    /// (`AIMPSkinMainWindowController.visualizationMenu`). Not offered on a spectrum or level meter
+    /// (`AIMPSkinControl.rightClick`).
     case visualization
     /// Jumping to a track (`pmJump`): the window's quick search, as `acSearchQuick`.
     case jump

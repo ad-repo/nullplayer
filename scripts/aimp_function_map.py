@@ -93,7 +93,7 @@ NOTES = [
  ("menu", "pmPlayingFileBookmarks", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("menu", "pmUtilities", ("Edit Tags…, Show in Finder", "mapped", S, "the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP's: Tag Editor, Audio Converter")),
  ("menu", "pmJump", ("the window's quick search", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
- ("menu", "pmDisplay", ("the visualization display's menu: its modes, then Visualizations", "mapped", S, "the maintainer's assignment (`docs/aimp/control-assignments.md`), 2026-12-11, corrected: the `PopupMenu` of a skin's `VisualDisplay` and level meters, AIMP 5.40's visualization menu on 4X")),
+ ("menu", "pmDisplay", ("the visualization display's menu: its modes, then Visualizations", "mapped", S, "the maintainer's assignment (`docs/aimp/control-assignments.md`), 2026-12-11, corrected: the `PopupMenu` of a skin's `VisualDisplay` and level meters, AIMP 5.40's visualization menu on 4X; not offered on a spectrum or level meter, 2026-12-23")),
  ("menu", "pmOpenVariants", ("Add Files…, Add Directory…, Open Playlist…", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("menu", "pmQuickOptions", ("NullPlayer's player menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`); questioned in review, kept, may change (`SKILL.md` § *Assigned controls*)")),
  ("action", "acPlayerPlay", ("`AIMPSkinAudioEngineHost.perform`", "mapped", S, "Kenwood KX-800: starts the deck in both")),

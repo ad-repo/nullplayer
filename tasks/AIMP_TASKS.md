@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **198**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **200**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -261,6 +261,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     like the width over the pitch, not `Peaks`: confirm on a third skin before changing the reader.
     Samples: 50daysS v2.11, 220V AIO v1.0.0 (both `pairs/2026-12-19-spectrum-peaks`). Corpus: not
     counted (no sweep).
+198. **A segmented spectrum's solid peak picture draws a one-pixel line, unmeasured in AIMP** (left by the ZiX v3.6
+    peak-line fix, 2026-12-23). With no `PeakColumnsSegmentation`, AIMP 5.40 draws a solid `PeakLimits` as a
+    1-px line (ZiX v3.6, playing `03-funkorama.mp3`), and NullPlayer now does. Eight installed skins pair such
+    a picture with a segmentation of 2 to 10 px (G.O.A.T. 3, Antares 10, kriterya b v3 for v410 2, Arctur b v5
+    10, Fisher Studio Standard 5, koyna b23 10 among them), where AIMP may light a whole segment. Their opening
+    pages in AIMP show no spectrum, so it was not seen. **Done when** one of them is captured in AIMP 5.40 with
+    its spectrum showing and NullPlayer's peak is as thick.
 79. **AIMP 2 (`.acs`) skins: EuphoriaLux opens taller than AIMP 5.40, and T-Black's list is a shade light**
     (ad-repo/nullplayer#1042; left open by A134, restored 2026-12-19). EuphoriaLux v1.0 opens 347 tall at
     1x, AIMP 5.40 310: 37 px too tall, not traced. T-Black NRJ SeReG@ v1.0.1's list paints `#7c7c7c`, its
@@ -285,13 +292,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     has `TCFixFloat` for `PinChildren` and `Form.*` for the main form's pins), so AIMP likely shows
     "Main menu" too; not hovered under Wine (the screen was in use). **Done when** the key is hovered
     in AIMP 5.40's Mini Player and NullPlayer's tooltip matches what it shows.
-159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
-    #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
-    gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
-    `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
-    effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
-    Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
-    controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
+199. **Tabbed windows AIMP may size on one page stay fixed** (2026-12-23, seen fixing ZiX v3.6). A window sizes by
+    its band on a page that locks neither side only where that page holds a `VisualDisplay`
+    (`AIMPSkinIndex.Sizing.pagesLock`). Other windows with one page locking both sides and one locking neither,
+    in a scan of the installed skins: Alchemy `About`, `TrayControlAlbumCover`; Analogue `InfoCard`, `VisualPlayer`;
+    Element 3.0 v2.1 `Main_Cover`; CyberLink PowerPlayer `TOOLS`; Fraus `Splash`; metro_color_desktop `SettingsFrame`; MMD3_Rainbow `EqualizerFrame`, `ColorThemesFrame`. **Done when** two of
+    them are dragged by their edges on each page in AIMP 5.40 and NullPlayer does the same.
 
 118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
     12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150

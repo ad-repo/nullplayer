@@ -290,10 +290,13 @@ protocol AIMPSkinStateRecord: Equatable, Sendable {
 enum AIMPVisualMode: String, CaseIterable, Sendable {
     case spectrum, scope, vu, effects, off
 
-    /// The mode `steps` along the cycle, wrapping.
-    func stepped(by steps: Int) -> AIMPVisualMode {
-        let all = Self.allCases
-        let at = all.firstIndex(of: self) ?? 0
-        return all[((at + steps) % all.count + all.count) % all.count]
+    /// The stop `steps` along the cycle, wrapping, where each of the `count` effects is a stop of its own
+    /// between the VU meters and off: the mode there, and the effect it runs (`effect` unless that is one).
+    func stepped(by steps: Int, effect: Int, of count: Int) -> (mode: AIMPVisualMode, effect: Int) {
+        let stops = Self.allCases.flatMap { mode in
+            mode == .effects ? (0..<count).map { (mode: mode, effect: $0) } : [(mode: mode, effect: effect)]
+        }
+        let at = stops.firstIndex { $0.mode == self && $0.effect == effect } ?? 0
+        return stops[((at + steps) % stops.count + stops.count) % stops.count]
     }
 }

@@ -109,6 +109,13 @@
 
 #### AIMP skins
 
+- Spectrums whose peak picture is one solid block (ZiX v3.6) move again under a thin peak line, and a
+  spectrum set to hang from its top is drawn that way, a mirrored reflection (#1220).
+- The visualization screen's arrows step through every effect, the skin's own keys stay visible over a
+  running effect, and its menu says **Off** and lists the effects once (#1220).
+- Right-clicking a spectrum or level meter opens NullPlayer's menu, not the visualization screen's, which
+  changed nothing there (#1220).
+- A tabbed equalizer window stretches on its visualization tab, as in AIMP (ZiX v3.6) (#1220).
 **Changed**
 
 - A Mini Player opens where the deck stood, not in the screen's corner (#1163).

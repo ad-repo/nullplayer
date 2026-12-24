@@ -227,8 +227,14 @@ final class AIMPSkinRuntime {
         })
     }
 
-    /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) and keeps the choice for the skin.
-    func stepVisual(by steps: Int) { setVisual(state.script.visualMode.stepped(by: steps)) }
+    /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) through its modes and each effect, and
+    /// keeps the choice: the mode for the skin, the effect for the family.
+    @MainActor func stepVisual(by steps: Int) {
+        let effects = SkinEffectSelection.catalogue
+        let next = state.script.visualMode.stepped(by: steps, effect: SkinEffectSelection.aimp.index, of: effects.count)
+        if next.mode == .effects { SkinEffectSelection.aimp.select(effects[next.effect].id) }
+        setVisual(next.mode)
+    }
 
     /// What the visualization screen draws (its right-click menu), kept for the skin.
     func setVisual(_ mode: AIMPVisualMode) {
