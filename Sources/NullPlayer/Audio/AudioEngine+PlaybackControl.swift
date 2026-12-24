@@ -441,66 +441,26 @@ extension AudioEngine {
     }
     
     func previous() {
-        // Cancel any in-progress crossfade
-        cancelCrossfade()
-        
-        guard !playlist.isEmpty else { return }
-        
-        // When casting local files, block rapid clicks - only accept if not already casting
-        if isCastingActive && CastManager.shared.isLocalFileCastInProgress() {
-            NSLog("AudioEngine: previous() blocked - local file cast in progress")
-            return
-        }
-        
-        // Capture previous index before changing (for rollback on cast failure)
-        let previousIndex = currentIndex
-        let previousTrack = currentTrack
-        let shuffleSnapshot = captureShufflePlaybackState()
-        
-        if shuffleEnabled {
-            guard let previousShuffleIndex = previousShuffleIndexForManualNavigation() else { return }
-            currentIndex = previousShuffleIndex
-        } else {
-            currentIndex = (currentIndex - 1 + playlist.count) % playlist.count
-        }
-        
-        // When casting, cast the new track instead of playing locally.
-        // Use isAudioCastRoutingActive so the .loaded phase is included.
-        if isAudioCastRoutingActive {
-            let track = playlist[currentIndex]
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-
-            // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-            // For streaming, update immediately since there's no async delay
-            if !isLocalFile {
-                currentTrack = track
-            }
-
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    // For local files, update UI after successful cast
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("AudioEngine: previous() cast failed: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    await MainActor.run {
-                        self.currentIndex = previousIndex
-                        self.currentTrack = previousTrack
-                        self.restoreShufflePlaybackState(shuffleSnapshot)
-                    }
-                }
-            }
-            return
-        }
-        
-        loadTrack(at: currentIndex, intent: localPlaybackIntent)
+        stepQueue("previous") { previousQueueIndex() }
     }
-    
+
     func next() {
+        stepQueue("next") { nextQueueIndex() }
+    }
+
+    /// The row before the current one in play order, round to the last.
+    func previousQueueIndex() -> Int? {
+        shuffleEnabled ? previousShuffleIndexForManualNavigation() : (currentIndex - 1 + playlist.count) % playlist.count
+    }
+
+    /// The row after the current one in play order, round to the first.
+    func nextQueueIndex() -> Int? {
+        shuffleEnabled ? nextShuffleIndexForManualNavigation() : (currentIndex + 1) % playlist.count
+    }
+
+    /// Makes the row `target` names the current one, and plays, casts or loads it as the current track was.
+    /// `target` may move `currentIndex` and the shuffle position: a cast that fails puts both back.
+    func stepQueue(_ caller: String, to target: () -> Int?) {
         // Cancel any in-progress crossfade
         cancelCrossfade()
         
@@ -508,7 +468,7 @@ extension AudioEngine {
         
         // When casting local files, block rapid clicks - only accept if not already casting
         if isCastingActive && CastManager.shared.isLocalFileCastInProgress() {
-            NSLog("AudioEngine: next() blocked - local file cast in progress")
+            NSLog("AudioEngine: %@() blocked - local file cast in progress", caller)
             return
         }
         
@@ -517,12 +477,8 @@ extension AudioEngine {
         let previousTrack = currentTrack
         let shuffleSnapshot = captureShufflePlaybackState()
         
-        if shuffleEnabled {
-            guard let nextShuffleIndex = nextShuffleIndexForManualNavigation() else { return }
-            currentIndex = nextShuffleIndex
-        } else {
-            currentIndex = (currentIndex + 1) % playlist.count
-        }
+        guard let index = target() else { return }
+        currentIndex = index
         
         // When casting, cast the new track instead of playing locally.
         // Use isAudioCastRoutingActive so the .loaded phase is included.
@@ -546,7 +502,7 @@ extension AudioEngine {
                         }
                     }
                 } catch {
-                    NSLog("AudioEngine: next() cast failed: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
+                    NSLog("AudioEngine: %@() cast failed: %@", caller, error.localizedDescription.redactingSensitiveURLQueryItems)
                     await MainActor.run {
                         self.currentIndex = previousIndex
                         self.currentTrack = previousTrack

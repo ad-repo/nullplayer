@@ -28,6 +28,7 @@
 
 - **Shuffle by Album.** Under **Shuffle** in the right-click and Playback menus: whole albums play in
   random order, each from its first song to its last. It works with every skin's Shuffle button.
+- **Next Album and Previous Album.** In the same menus, with **⌥⌘B** and **⌥⌘Z** in every skin.
 
 #### Classic skins and Audion faces
 

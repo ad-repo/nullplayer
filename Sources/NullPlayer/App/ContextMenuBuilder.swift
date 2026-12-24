@@ -1003,7 +1003,7 @@ class ContextMenuBuilder {
     
     // MARK: - Options Submenu
     
-    /// Repeat, Shuffle and Shuffle by Album, for the player's context menu and the options menu.
+    /// Repeat, the shuffles and the album skips, for the player's context menu and the options menu.
     private static func addRepeatShuffleItems(to menu: NSMenu) {
         let engine = WindowManager.shared.audioEngine
         for (title, action, on) in [
@@ -1014,6 +1014,14 @@ class ContextMenuBuilder {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = MenuActions.shared
             item.state = on ? .on : .off
+            menu.addItem(item)
+        }
+        // The Playback menu's copy answers the keys, so they work whatever skin or window is in front.
+        for (title, action, key) in [("Next Album", #selector(MenuActions.nextAlbum), "b"),
+                                     ("Previous Album", #selector(MenuActions.previousAlbum), "z")] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = [.command, .option]
+            item.target = MenuActions.shared
             menu.addItem(item)
         }
     }
@@ -4200,6 +4208,14 @@ class MenuActions: NSObject {
         let on = !(engine.shuffleEnabled && engine.shuffleByAlbum)
         engine.shuffleByAlbum = on
         if on && !engine.shuffleEnabled { engine.shuffleEnabled = true }
+    }
+
+    @objc func nextAlbum() {
+        WindowManager.shared.audioEngine.nextAlbum()
+    }
+
+    @objc func previousAlbum() {
+        WindowManager.shared.audioEngine.previousAlbum()
     }
     
     @objc func toggleGaplessPlayback() {

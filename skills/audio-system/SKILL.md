@@ -143,6 +143,8 @@ Shuffle-specific behavior in `AudioEngine`:
   album name as a unit, in queue order. An album anchored part-way in goes on from there; its earlier rows
   lie behind the position, so Previous reaches them. It only has an effect with Shuffle on, and is a
   setting of its own: every skin's Shuffle button still switches `shuffleEnabled`.
+- `next()`, `previous()`, `nextAlbum()` and `previousAlbum()` only choose a row; `stepQueue` plays, casts or loads
+  it and puts the index and shuffle position back when a cast fails.
 - Queue replacement, `playNow`, and empty-queue insertion all start playback from the shuffled `currentIndex`, not from index `0`.
 
 ### Track change vs. format fill-in

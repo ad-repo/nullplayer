@@ -1,6 +1,7 @@
 import Foundation
 
-/// Shuffle by Album: with Shuffle on, whole albums play in random order, each in its queue order.
+/// Albums in the queue: Shuffle by Album, which plays whole albums in random order, each in its queue
+/// order, and Next and Previous Album.
 ///
 /// An album is a run of neighbouring queue rows with the same album name. A run rather than every row
 /// with that name, so a compilation stays whole and two albums called "Greatest Hits" stay apart unless
@@ -21,7 +22,11 @@ extension AudioEngine {
 
     /// The rows that shuffle moves together with the one at `index`: its album, or the row alone.
     func shuffleRun(around index: Int) -> Range<Int> {
-        guard shuffleByAlbum else { return index..<(index + 1) }
+        shuffleByAlbum ? albumRun(around: index) : index..<(index + 1)
+    }
+
+    /// The album at `index`, or the row alone when it has none.
+    private func albumRun(around index: Int) -> Range<Int> {
         var start = index, end = index + 1
         while start > 0, isSameAlbum(start - 1, start) { start -= 1 }
         while end < playlist.count, isSameAlbum(end - 1, end) { end += 1 }
@@ -40,6 +45,36 @@ extension AudioEngine {
             }
         }
         return runs.shuffled()
+    }
+
+    /// Skips the rest of the current album: to the next in the queue, or a random one under Shuffle by
+    /// Album. A shuffle of songs has no albums to skip, so there it is Next.
+    func nextAlbum() {
+        stepQueue("nextAlbum") {
+            if let run = steppedRun { currentIndex = run.upperBound - 1 }
+            return nextQueueIndex()
+        }
+    }
+
+    /// To the current album's first song or, from there, the first song of the album played before it.
+    func previousAlbum() {
+        stepQueue("previousAlbum") {
+            guard let run = steppedRun else { return previousQueueIndex() }
+            if currentIndex == run.lowerBound {
+                guard let last = previousQueueIndex() else { return nil }
+                currentIndex = albumRun(around: last).lowerBound
+            } else {
+                currentIndex = run.lowerBound
+            }
+            alignShufflePlaybackPositionForSelectedTrack(currentIndex)
+            return currentIndex
+        }
+    }
+
+    /// The current album when play order keeps albums whole, else nil.
+    private var steppedRun: Range<Int>? {
+        guard playlist.indices.contains(currentIndex), !shuffleEnabled || shuffleByAlbum else { return nil }
+        return albumRun(around: currentIndex)
     }
 
     private func isSameAlbum(_ first: Int, _ second: Int) -> Bool {

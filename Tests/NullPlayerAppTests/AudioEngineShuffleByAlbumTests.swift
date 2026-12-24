@@ -70,6 +70,60 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         XCTAssertEqual(engine.upcomingIndices.first, 2)
     }
 
+    func testAlbumSkipsInAnUnshuffledQueue() {
+        let engine = makeEngine()
+        engine.shuffleEnabled = false
+        func after(_ step: () -> Void, from index: Int) -> Int {
+            engine.debugSelectTrackForShuffleTesting(index)
+            step()
+            return engine.currentIndex
+        }
+        XCTAssertEqual([0, 1, 2, 3, 5, 7, 9].map { after(engine.nextAlbum, from: $0) }, [3, 3, 3, 4, 7, 8, 0])
+        XCTAssertEqual([2, 1, 3, 4, 6, 5, 7, 0].map { after(engine.previousAlbum, from: $0) }, [0, 0, 0, 3, 5, 4, 5, 8])
+    }
+
+    func testAlbumSkipsFollowTheAlbumShuffleAndKeepItsOrder() {
+        let engine = makeEngine()
+        engine.debugSelectTrackForShuffleTesting(1)
+        let order = [0, 1] + engine.upcomingIndices
+        let starts = split(order).map { $0[0] }
+
+        var visited = [0]
+        for _ in 1..<starts.count { engine.nextAlbum(); visited.append(engine.currentIndex) }
+        XCTAssertEqual(visited, starts, "each album once, in the order already drawn")
+
+        for start in starts.dropLast().reversed() {
+            engine.previousAlbum()
+            XCTAssertEqual(engine.currentIndex, start)
+        }
+        engine.nextAlbum()
+        XCTAssertEqual(engine.upcomingIndices, Array(order.drop { $0 != starts[1] }.dropFirst()))
+    }
+
+    func testNextAlbumFromTheLastAlbumDrawsAnotherRound() {
+        let engine = makeEngine()
+        for _ in 0..<20 {
+            engine.debugSelectTrackForShuffleTesting(1)
+            for _ in 1..<runs.count { engine.nextAlbum() }
+            let last = engine.shuffleRun(around: engine.currentIndex)
+            engine.nextAlbum()
+            XCTAssertFalse(last.contains(engine.currentIndex))
+            XCTAssertEqual(engine.upcomingIndices.count + 1, albums.count)
+        }
+    }
+
+    /// A shuffle of songs has no albums to skip.
+    func testAlbumSkipsAreNextAndPreviousInAShuffleOfSongs() throws {
+        let engine = makeEngine()
+        engine.shuffleByAlbum = false
+        engine.debugSelectTrackForShuffleTesting(1)
+        let next = try XCTUnwrap(engine.upcomingIndices.first)
+        engine.nextAlbum()
+        XCTAssertEqual(engine.currentIndex, next)
+        engine.previousAlbum()
+        XCTAssertEqual(engine.currentIndex, 1)
+    }
+
     /// A cue sheet's album is one audio file. Its songs follow each other at their marks; without that,
     /// the first plays on to the end of the file and the second starts over from its mark.
     @MainActor

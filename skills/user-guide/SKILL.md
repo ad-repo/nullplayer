@@ -585,6 +585,9 @@ other local effects are not.
   each in its queue order. An album is neighbouring rows with the same album name. Turning it on turns Shuffle on, and the
   album now playing is finished first; turning it off goes back to shuffling songs. A skin's Shuffle button
   switches it off and on like any shuffle
+- **Next Album** (⌥⌘B) and **Previous Album** (⌥⌘Z), in the same menus: skip the rest of the album, to the next in the
+  queue or a random one under Shuffle by Album; go back to the album's first song or, from there, to the
+  album before. While shuffling songs they are Next and Previous
 - **Gapless Playback**: Seamless track transitions (local files)
 - **Sweet Fades (Crossfade)** submenu, always shown; its options grey out while **Enabled** is off:
   - **Enabled**: crossfade between tracks
@@ -918,6 +921,7 @@ visual mode.
 - **Space**: Play/Pause
 - **X / C / V**: Play / Pause / Stop
 - **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
+- **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%
 - **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
