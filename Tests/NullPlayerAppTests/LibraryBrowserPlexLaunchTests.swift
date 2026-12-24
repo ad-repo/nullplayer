@@ -272,14 +272,30 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         for replaced in [.local, home] {
             let library = WMPLibrarySource()
             replaced.save()
-            let older = Task { await library.rebuild() }
-            await Task.yield()
-            LibraryBrowserSource.radio.save()
-            _ = await library.rebuild()
-            let olderChangedIt = await older.value
+            // Main is not free for the newer one before the older has read its source and waits.
+            let newer = Task {
+                LibraryBrowserSource.radio.save()
+                _ = await library.rebuild()
+            }
+            let olderChangedIt = await library.rebuild()
+            await newer.value
             XCTAssertFalse(olderChangedIt)
             XCTAssertEqual(library.catalog.sourceID, "radio", "\(replaced)")
         }
+    }
+
+    func testAWMPCatalogBeingReplacedIsNotFilledFromTheNewSource() async throws {
+        readLogin()
+        await plex.serverRefreshTask?.value
+        let library = WMPLibrarySource()
+        LibraryBrowserSource.local.save()
+        _ = await library.rebuild()
+        home.save()
+        let demand = Task { await library.fetch("query:search:x") }
+        _ = await library.rebuild()
+        XCTAssertEqual(library.catalog.sourceID, "plex:home")
+        let isFetched = await demand.value
+        XCTAssertFalse(isFetched, "Plex is not asked while the catalog is still Local Files")
     }
 }
 

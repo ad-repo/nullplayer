@@ -20,6 +20,7 @@ final class WMPLibrarySource {
     /// it beachballed the app.
     private var indexByURL: [URL: Int] = [:]
     private var source: LibraryBrowserSource = .local
+    /// Replaced together with `catalog`: a demand during a rebuild is about the old one.
     private var provider: WMPLibraryProvider?
     /// Fetches under way, by demand. A second request for the same playlist — a fast second
     /// click — waits for the first fetch rather than being turned away as a duplicate, which lost
@@ -27,8 +28,8 @@ final class WMPLibrarySource {
     private var inFlight: [String: Task<Bool, Never>] = [:]
 
     /// Rebuild for the browser's current source. Returns true when the playlist list the skin
-    /// fills its chooser from changed — the caller loads those views again. One whose source was
-    /// replaced while it waited changes nothing.
+    /// fills its chooser from changed — the caller loads those views again. One whose source is
+    /// no longer the selected one when it is done changes nothing.
     func rebuild() async -> Bool {
         let selected = LibraryBrowserSource.restored()
         let previousNames = catalog.playlists.map(\.name)
@@ -38,24 +39,25 @@ final class WMPLibrarySource {
         inFlight.removeAll()
         switch selected {
         case .local:
-            provider = nil
             let built = await Task.detached { Self.buildLocal() }.value
             guard source == selected else { return false }
+            provider = nil
             catalog = built.catalog
             catalog.indexPlaylists()
             playables = built.playables
             indexByURL = [:]
         default:
-            provider = WMPLibraryProvider.make(for: selected)
+            let selectedProvider = WMPLibraryProvider.make(for: selected)
             var fresh = WMPLibraryCatalog()
             fresh.sourceID = Self.sourceID(selected)
             fresh.isComplete = false
-            if let provider {
-                let lists = await provider.playlists()
+            if let selectedProvider {
+                let lists = await selectedProvider.playlists()
                 fresh.playlists = lists.map { .init(id: $0.id, name: $0.name, tracks: [], loaded: false) }
-                fresh.strings = await provider.strings()
+                fresh.strings = await selectedProvider.strings()
                 guard source == selected else { return false }
             }
+            provider = selectedProvider
             // Keep what this same server already fetched: a manager refresh re-lists the names,
             // it does not unload the tracks a skin is showing.
             if fresh.sourceID == catalog.sourceID {

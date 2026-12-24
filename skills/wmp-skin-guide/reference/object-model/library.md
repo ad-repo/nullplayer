@@ -46,8 +46,10 @@ Factory player carries (below).
   for Local Files, the server's `libraryContentDidPreloadNotification` for a server, and a change of
   `BrowserSource` in defaults. A source switch is a different library (`catalog.sourceID`): every pane
   goes back to the live queue and every search result is dropped.
-  A rebuild whose source was replaced while it waited is dropped, so a slow read of Local Files cannot land
-  over the server picked meanwhile.
+  A rebuild whose source is no longer the selected one when it is done is dropped, so a slow read of Local
+  Files cannot land over the server picked meanwhile. Until a rebuild is done, the old catalog stays, and what
+  a skin asks for goes to that catalog's provider. Two servers of one kind share a manager, so there the
+  connected one answers.
 
 ### Answered from what is loaded, then refreshed
 
