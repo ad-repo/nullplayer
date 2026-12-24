@@ -296,6 +296,13 @@ enum AIMPVisualMode: String, CaseIterable, Sendable {
         allCases.flatMap { mode in mode == .effects ? (0..<effects).map(AIMPVisualStop.effect) : [.mode(mode)] }
     }
 
+    /// The mode `steps` along the modes, wrapping, an effects screen one mode. What a script's step walks.
+    func stepped(by steps: Int) -> AIMPVisualMode {
+        let all = Self.allCases
+        let at = all.firstIndex(of: self) ?? 0
+        return all[((at + steps) % all.count + all.count) % all.count]
+    }
+
     /// The stop `steps` along the cycle from `stop`, wrapping; `stop` itself when it is not in the cycle.
     static func stepped(from stop: AIMPVisualStop, by steps: Int, effects: Int) -> AIMPVisualStop {
         let stops = cycle(effects: effects)

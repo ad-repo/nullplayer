@@ -344,8 +344,9 @@ struct AIMPSkinSizing {
                 collapsedHeight = held
                 if heldChanged, held != nil { canvas = minimum }
                 // Clamped once the new hold and maximum are both in place: `turn` clamped against the old ones,
-                // and a changed maximum or a released hold can leave the canvas outside them.
-                let fitted = unmaximized == nil ? clamped(canvas) : canvas
+                // and a changed maximum or a released hold can leave the canvas outside them. Maximized, it is
+                // clamped only where the skin bounds it (`toggleMaximized`), else it stays as wide as the screen.
+                let fitted = unmaximized == nil || skinMaximum != nil ? clamped(canvas) : canvas
                 guard turned || heldChanged || fitted != canvas else { return false }
                 canvas = fitted
                 return true

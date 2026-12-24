@@ -148,6 +148,29 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertEqual(sizing.canvas, CGSize(width: 200, height: 150), "the page shown's maximum")
     }
 
+    /// A maximized form is held to the page shown's maximum too: maximized on a larger screen, a turn to a page with a
+    /// smaller maximum clamps the canvas to it, and the restore state is kept.
+    func testAPageTurnWhileMaximizedClampsTheCanvasToTheMaximum() throws {
+        let skin = try tabbedWindow([
+            tabPage("Bands", locks: Self.bothLocked),
+            tabPage("Screen", more: #"<property name="SizeMaximal" value="300,200"/>"#, screen: true),
+            tabPage("Scope", more: #"<property name="SizeMaximal" value="200,150"/>"#, screen: true),
+        ])
+        var sizing = loaded(skin, "Equalizer")
+        func turn(to page: Int) {
+            var state = AIMPSkinState()
+            state.script["Tabs"].activePage = page
+            guard let refit = sizing.refit(skin, form: "Equalizer", state: state, pages: true, shown: false) else { return XCTFail("no refit") }
+            _ = sizing.apply(AIMPSkinSizing.measure(refit))
+        }
+        turn(to: 1)
+        _ = sizing.toggleMaximized(screen: CGRect(x: 0, y: 0, width: 1000, height: 1000), scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 200), "maximized, the page's maximum")
+        turn(to: 2)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 200, height: 150), "the page shown's maximum, while maximized")
+        XCTAssertTrue(sizing.isMaximized, "the restore state is kept")
+    }
+
     /// A held height that a page turn releases: the canvas takes the page's natural height, not the held one it was
     /// clamped to before the release.
     func testReleasingAHeldHeightOnATurnGrowsTheCanvasToTheNaturalHeight() throws {

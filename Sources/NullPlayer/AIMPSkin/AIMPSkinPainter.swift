@@ -113,7 +113,11 @@ final class AIMPSkinPainter {
         // multiplied into it (`bmMultiply`), adds a faint pattern, as AIMP 5.40 shows it, where
         // multiplying the picture into the window lit it up.
         let layered = opacity != nil || blend != nil
-        let grouped = layered && !placed.controls.isEmpty
+        // Not grouped on the cover: a display's clear reaches only its own layer, so a control drawn before a
+        // translucent panel (or blended one) would stay on the cover over the effect. Ungrouped, the opacity
+        // or blend is per control, so overlapping controls of such a group look different from the frame.
+        // ponytail: that overlap is the ceiling; group them again if a skin shows it.
+        let grouped = layered && !placed.controls.isEmpty && !coversEffects
         if layered {
             context.saveGState()
             if let opacity { context.setAlpha(CGFloat(opacity / 255)) }

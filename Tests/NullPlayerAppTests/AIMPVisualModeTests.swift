@@ -94,8 +94,8 @@ final class AIMPVisualModeTests: XCTestCase {
         XCTAssertEqual(AIMPTestProject.pixel(cover, x: 30, y: 25)?[3], 0, "the display itself")
     }
 
-    /// A display inside a panel with its own opacity clears what the skin painted under it, the item's background
-    /// included: that background lies outside the panel's transparency layer, which is all the display clears.
+    /// A display inside a panel with its own opacity clears what the skin painted under it on the cover, the item's
+    /// background included (the cover holds controls only).
     func testADisplayInAPanelWithOpacityLeavesNoBackgroundOnTheCover() throws {
         let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
@@ -113,6 +113,29 @@ final class AIMPVisualModeTests: XCTestCase {
         let cover = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), state: state)?.effectsCover)
         XCTAssertEqual(AIMPTestProject.pixel(cover, x: 30, y: 25)?[3], 0, "the display itself is clear")
         XCTAssertNotEqual(AIMPTestProject.pixel(cover, x: 25, y: 10)?[3], 0, "the key after the display")
+    }
+
+    /// A key drawn before a translucent panel that holds a display is outside the panel's layer, which the display's
+    /// clear cannot reach: it must not stay on the cover over the effect, while a key after the display does.
+    func testAKeyBeforeAPanelWithOpacityIsNotOnTheCover() throws {
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,40"/></properties>
+          <controls><control class="Button" name="Before"><properties><property name="Skin" value="Key"/>
+            <property name="PlaceInfo" margins="40,5,0,0" Size="10,10"/></properties></control>
+          <control class="Panel" name="Panel"><properties><property name="BlendingModeOpacity" value="128"/>
+            <property name="PlaceInfo" margins="0,0,0,0" Size="100,40"/></properties>
+            <controls><control class="VisualDisplay" name="Vis"><properties>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="60,30"/></properties></control>
+            <control class="Button" name="After"><properties><property name="Skin" value="Key"/>
+              <property name="PlaceInfo" margins="5,5,0,0" Size="10,10"/></properties></control></controls></control></controls>
+        </item></items></layout>
+        """, files: [("Key.img", AIMPTestProject.picture(10, 10, frames: 1))])
+        var state = AIMPSkinState()
+        state.script.visualMode = .effects
+        let cover = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), state: state)?.effectsCover)
+        XCTAssertEqual(AIMPTestProject.pixel(cover, x: 45, y: 10)?[3], 0, "the key before the panel lies under the effect")
+        XCTAssertNotEqual(AIMPTestProject.pixel(cover, x: 10, y: 10)?[3], 0, "the key after the display")
     }
 
     /// A visualization display's rect goes out with the frame, for the effects surface over it.
@@ -170,5 +193,21 @@ final class AIMPVisualModeTests: XCTestCase {
     func testAIMPKnowsTheStepActions() {
         XCTAssertEqual(AIMPAction("acVisualNext"), .visualNext)
         XCTAssertEqual(AIMPAction("acVisualPrev"), .visualPrev)
+    }
+
+    /// A script's step walks the skin's own modes, effects included, and never writes the family's effect; a press does.
+    func testAScriptsStepKeepsTheFamilysEffect() throws {
+        let runtime = AIMPSkinRuntime(skin: try AIMPScriptFixtures.skin(scripts: [:]), player: .probe)
+        let family = SkinEffectSelection.aimp.current.id
+        let other = try XCTUnwrap(SkinEffectSelection.catalogue.first { $0.id != family }).id
+        runtime.setVisual(.vu)
+        runtime.stepVisual(by: 1, byUser: false)
+        XCTAssertEqual(runtime.state.script.visualMode, .effects, "the effects screen, one mode on")
+        XCTAssertEqual(SkinEffectSelection.aimp.current.id, family, "no family write")
+        runtime.stepVisual(by: 1, byUser: false)
+        XCTAssertEqual(runtime.state.script.visualMode, .off, "and on from it")
+        runtime.runEffect(other)
+        XCTAssertEqual(SkinEffectSelection.aimp.current.id, other, "a press chooses the family's effect")
+        _ = SkinEffectSelection.aimp.select(family)
     }
 }
