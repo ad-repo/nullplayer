@@ -275,6 +275,12 @@ extension AudioEngine {
             shufflePlaybackOrder = keepingAlbumsWhole(shufflePlaybackOrder.map(remap))
             pendingRepeatShuffleOrder = pendingRepeatShuffleOrder.map { keepingAlbumsWhole($0.map(remap)) }
             ensureShufflePlaybackOrderAligned(anchoredAt: currentIndex)
+            // The next round was drawn to follow this one's last album. It goes when the move leaves another
+            // album last, or puts the current one first in it; else it stays, its first song may be scheduled.
+            if let next = pendingRepeatShuffleOrder?.first,
+               !upcomingIndices.isEmpty || shuffleRun(around: next).contains(currentIndex) {
+                pendingRepeatShuffleOrder = nil
+            }
             clearCrossfadeDeclineLatch()
         } else {
             invalidateShufflePlaybackStateAfterPlaylistMutation()

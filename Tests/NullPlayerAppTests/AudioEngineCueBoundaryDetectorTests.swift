@@ -188,6 +188,23 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
         XCTAssertNil(nextIndex)  // Next track is from a different cue
     }
 
+    /// Rows of one sheet that were moved or removed: the file runs on into another song than the next row's.
+    func testShouldAdvanceCueTrackAtBoundaryNextRowStartsElsewhereReturnsNil() {
+        let cueURL = URL(fileURLWithPath: "/tmp/album.cue")
+        let songs = [(0.0, 120.0), (120.0, 240.0), (240.0, 360.0)].map { start, end in
+            Track(url: URL(fileURLWithPath: "/tmp/backing.flac"), title: "\(start)",
+                  cueStartOffset: start, cueEndOffset: end, cueSourceURL: cueURL)
+        }
+        func next(_ rows: [Int], from index: Int) -> Int? {
+            AudioEngine.shouldAdvanceCueTrackAtBoundary(
+                currentIndex: index, currentTime: 120, currentTrack: songs[rows[index]], playlist: rows.map { songs[$0] })
+        }
+        XCTAssertEqual((0..<2).map { next([0, 2, 1], from: $0) }, [nil, nil], "moved")
+        XCTAssertNil(next([0, 2], from: 0), "removed")
+        XCTAssertNil(next([0, 0], from: 0), "twice in the queue")
+        XCTAssertEqual(next([2, 0, 1], from: 1), 2, "still neighbours after a move")
+    }
+
     func testShouldAdvanceCueTrackAtBoundaryWithoutCueSourceReturnsNil() {
         // Current track is not a cue track (cueSourceURL is nil)
         let track1 = Track(

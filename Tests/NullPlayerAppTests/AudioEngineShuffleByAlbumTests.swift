@@ -206,6 +206,77 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         }
     }
 
+    /// The next round was drawn from the last album of this one. A move that puts another album behind the
+    /// current one leaves it to be played: it ends this round, it does not begin the next.
+    func testAMoveThatPutsAnotherAlbumLastDropsTheNextRound() {
+        for _ in 0..<20 {
+            let engine = makeEngine(["A", "B", "C", "B"].map(track))
+            engine.repeatEnabled = true
+            engine.debugSelectTrackForShuffleTesting(3)
+            engine.shufflePlaybackOrder = [0, 1, 2, 3]
+            engine.pendingRepeatShuffleOrder = [2, 0, 1, 3]
+
+            engine.moveTracks([1], by: 2)
+            XCTAssertEqual(engine.playOrder, [0, 2, 3, 1])
+            engine.nextAlbum()
+            XCTAssertEqual(engine.currentIndex, 1)
+            XCTAssertEqual(engine.upcomingIndices, [], "the last album of this round")
+            XCTAssertNotEqual(engine.debugAdvanceShuffleIndexForPlayback(), 1)
+        }
+    }
+
+    /// Nor does the next round begin with the current album, when the move joined it to the one drawn first.
+    func testAMoveThatJoinsTheNextRoundsFirstAlbumToTheCurrentOneDropsTheNextRound() {
+        let engine = makeEngine(["B", "A", "B"].map(track))
+        engine.repeatEnabled = true
+        engine.debugSelectTrackForShuffleTesting(2)
+        engine.shufflePlaybackOrder = [1, 0, 2]
+        engine.pendingRepeatShuffleOrder = [0, 1, 2]
+
+        engine.moveTracks([1], by: 1)
+        XCTAssertEqual(engine.playOrder, [2, 0, 1])
+        XCTAssertEqual(engine.debugAdvanceShuffleIndexForPlayback(), 2)
+    }
+
+    /// Any other move keeps the round drawn ahead, whose first song may already be scheduled.
+    func testAMoveElsewhereKeepsTheNextRound() {
+        let engine = makeEngine(["A", "B", "C", "D"].map(track))
+        engine.repeatEnabled = true
+        engine.debugSelectTrackForShuffleTesting(3)
+        engine.shufflePlaybackOrder = [0, 1, 2, 3]
+        engine.pendingRepeatShuffleOrder = [2, 0, 1, 3]
+
+        engine.moveTracks([0], by: 1)
+        XCTAssertEqual(engine.pendingRepeatShuffleOrder, [2, 1, 0, 3])
+    }
+
+    /// A failed cast puts the shuffle position back. If Shuffle by Album was switched while it ran, the
+    /// order from before is of the other kind.
+    func testAFailedStepDoesNotBringBackTheOtherKindOfShuffle() {
+        let engine = makeEngine()
+        engine.shuffleByAlbum = false
+        engine.debugSelectTrackForShuffleTesting(1)
+        let songs = [1, 9, 3, 6, 0, 8, 2, 7, 4, 5]
+        engine.shufflePlaybackOrder = songs
+        let snapshot = engine.captureShufflePlaybackState()
+
+        engine.debugSelectTrackForShuffleTesting(9)
+        engine.shuffleByAlbum = true
+        engine.currentIndex = 1
+        engine.restoreShufflePlaybackState(snapshot)
+        assertAlbumsAreWhole(engine)
+        XCTAssertEqual(engine.upcomingIndices.first, 2)
+
+        engine.shuffleByAlbum = false
+        engine.shuffleByAlbum = true
+        let order = engine.playOrder
+        let albums = engine.captureShufflePlaybackState()
+        engine.nextAlbum()
+        engine.currentIndex = 1
+        engine.restoreShufflePlaybackState(albums)
+        XCTAssertEqual(engine.playOrder, order, "nothing was switched")
+    }
+
     /// Play Now puts a song of the playing album behind it, and its cycle starts there: the album is then
     /// in pieces in play order, and a skip steps over the piece that plays, not over the queue's album.
     func testAlbumSkipsAfterPlayNowSplitsAnAlbum() {
@@ -249,10 +320,19 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         engine.shuffleEnabled = true
         engine.playTrack(at: 0)
         defer { engine.stop() }
+        // What the sleep timer's End of Current Track waits for.
+        var finished: [String?] = []
+        let observer = NotificationCenter.default.addObserver(
+            forName: .audioTrackDidFinishNaturally, object: engine, queue: nil) { note in
+            XCTAssertEqual((note.userInfo?["track"] as? Track)?.id, engine.currentTrack?.id, "before the next is current")
+            finished.append(engine.currentTrack?.title)
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
 
         for _ in 0..<60 where engine.currentIndex < 2 { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(engine.currentIndex, 2)
         XCTAssertEqual(engine.upcomingIndices, [])
+        XCTAssertEqual(finished, ["Song 0", "Song 1"])
     }
 
     /// The audio runs on into the next row at a mark, so only where that row is the one that plays next.

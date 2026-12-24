@@ -248,6 +248,7 @@ class AudioEngine {
         let order: [Int]
         let position: Int
         let pendingRepeatOrder: [Int]?
+        let byAlbum: Bool
     }
 
     struct RadioSession {
@@ -1117,11 +1118,15 @@ class AudioEngine {
         ShufflePlaybackStateSnapshot(
             order: shufflePlaybackOrder,
             position: shufflePlaybackPosition,
-            pendingRepeatOrder: pendingRepeatShuffleOrder
+            pendingRepeatOrder: pendingRepeatShuffleOrder,
+            byAlbum: shuffleByAlbum
         )
     }
 
+    /// Puts back the order a failed cast moved on from, once `currentIndex` is back. If Shuffle by Album
+    /// was switched meanwhile, that order is of the other kind and a new one is drawn instead.
     func restoreShufflePlaybackState(_ snapshot: ShufflePlaybackStateSnapshot) {
+        guard snapshot.byAlbum == shuffleByAlbum else { return rebuildShufflePlaybackOrder(anchoredAt: currentIndex) }
         shufflePlaybackOrder = snapshot.order
         shufflePlaybackPosition = snapshot.position
         pendingRepeatShuffleOrder = snapshot.pendingRepeatOrder

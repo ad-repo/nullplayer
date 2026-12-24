@@ -379,9 +379,11 @@ extension AudioEngine {
 
         let nextTrack = playlist[currentIndex + 1]
 
-        // Only advance if next track is from the same backing file (same cueSourceURL)
+        // Only advance if the next row goes on where this one ends: the same sheet, so the same backing
+        // file, and its next song, which it is not after a move or a removal of rows
         guard let currentCueSourceURL = currentTrack?.cueSourceURL,
-              nextTrack.cueSourceURL == currentCueSourceURL else {
+              nextTrack.cueSourceURL == currentCueSourceURL,
+              nextTrack.cueStartOffset == cueEnd else {
             return nil
         }
 
@@ -415,6 +417,10 @@ extension AudioEngine {
         // Repeat One, nor where a shuffle goes elsewhere. Then this is asked on every tick up to the end
         // of the file, so it reads the order without realigning it.
         guard upcomingIndices.first == nextIndex else { return }
+        // The song ended, though its file did not: End of Current Track in the sleep timer waits for this.
+        if let finishedTrack = currentTrack {
+            NotificationCenter.default.post(name: .audioTrackDidFinishNaturally, object: self, userInfo: ["track": finishedTrack])
+        }
         commitShufflePlaybackAdvance(to: nextIndex)
 
         // Advance to next cue track and reset time tracking
