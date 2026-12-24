@@ -32,25 +32,6 @@
   and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
   text labels are unchanged (#1141).
 
-#### Sound Effects
-
-- **A window for each sound effect.** **Playback ▸ Effects ▸ DSP ▸ Echo…, Reverb…, Flanger…,
-  Chorus…** each open a small window with an On switch and a row per setting — type a value, step it,
-  or drag a slider over the whole range — in place of the menu's fixed steps. Each window has
-  built-in presets and your own: Save… keeps the values shown under a name, Delete removes one.
-  With Save State on Quit enabled, the windows open at quit reopen in place, in every skin family;
-  with it disabled, they are neither saved nor restored (#1167).
-- **Changed: the MCP `eq` tool is now `effects`** and also sets echo, reverb, flanger and chorus
-  (`effects {effect:"reverb", mix:40}`); clients calling `eq` still reach it (#1167).
-
-#### AIMP skins
-
-- **Show Track Details**, in the skin playlist's right-click menu: turn it off for one-line rows without
-  the track number, second line and rating. Applies to every AIMP skin and is remembered (#1175).
-- **AIMP 2 skins have their Mini Player.** Minimize shows it in the deck's place, and its restore key
-  brings the deck back (#1170).
-- **AIMP 2 version 2 skins (Azenis 2) resize** from the deck's bottom edge; the playlist takes the room (#1170).
-
 ### Fixes and improvements
 
 #### Skins
@@ -111,6 +92,11 @@
 
 **Changed**
 
+- **Show Track Details**, in the skin playlist's right-click menu: turn it off for one-line rows without
+  the track number, second line and rating. Applies to every AIMP skin and is remembered (#1175).
+- **AIMP 2 skins have their Mini Player.** Minimize shows it in the deck's place, and its restore key
+  brings the deck back (#1170).
+- **AIMP 2 version 2 skins (Azenis 2) resize** from the deck's bottom edge; the playlist takes the room (#1170).
 - A Mini Player opens where the deck stood, not in the screen's corner (#1163).
 - A stopped deck shows no track, file details, cover art, waveform or seek thumb, as in AIMP (#1144).
 - AIMP's own converted copies of older skins are refused, with a message to import the original (#1146).
@@ -156,6 +142,17 @@
 - Tiled pictures tile instead of stretching (Trident 4) (#1146).
 - M5's top row has no empty space between the title and volume (#1168).
 - Analogue's About window shows no stray black text (#1161).
+
+#### Sound Effects
+
+- **Changed: a window for each sound effect.** **Playback ▸ Effects ▸ DSP ▸ Echo…, Reverb…, Flanger…,
+  Chorus…** each open a small window with an On switch and a row per setting — type a value, step it,
+  or drag a slider over the whole range — in place of the menu's fixed steps. Each window has
+  built-in presets and your own: Save… keeps the values shown under a name, Delete removes one.
+  With Save State on Quit enabled, the windows open at quit reopen in place, in every skin family;
+  with it disabled, they are neither saved nor restored (#1167).
+- **Changed: the MCP `eq` tool is now `effects`** and also sets echo, reverb, flanger and chorus
+  (`effects {effect:"reverb", mix:40}`); clients calling `eq` still reach it (#1167).
 
 #### Local Library
 
