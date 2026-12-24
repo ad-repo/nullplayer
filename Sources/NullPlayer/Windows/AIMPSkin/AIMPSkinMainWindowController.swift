@@ -253,10 +253,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // The browse mode the library takes across the switch: the deck's browser's while the library is in the deck
         // (the swap tears that browser down), else the native browser's, which is the newer one.
         let libraryMode = libraryOpenInDeck ? libraryHost.browseModeRawValue : nativeLibraryBrowseMode
-        // The equalizer likewise: the outgoing skin's own, or NullPlayer's window beside it.
+        // The equalizer likewise: the outgoing skin's own window, or NullPlayer's. One drawn in the
+        // deck is part of that skin and carries nothing.
         let equalizerWindow = WindowManager.shared.nativeWindow(for: .equalizer)
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
-            || WindowManager.shared.isEqualizerVisible || isHeldByMiniPlayer(equalizerWindow)
+            || (toggleClosesSurface(.equalizer) && isShowingSurface(.equalizer))
+            || equalizerWindow?.isVisible == true || isHeldByMiniPlayer(equalizerWindow)
         swapRuntime(to: shown)
         // No skin draws no frame: the style is the neutral one now.
         if shown == nil { updateSurfaceStyle() } else { requestSurfaceStyleRead() }
@@ -267,8 +269,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         if carried.contains(.library) { handLibraryToDeck(frame: libraryFrame, browseMode: libraryMode) }
         followLibraryLists()
         // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
-        // another equalizer panel is the skin's own keys' to show, and NullPlayer's window stays
-        // beside it. A closed one closes every equalizer form, whatever `InitialVisible` says.
+        // another equalizer panel is the skin's own keys' to show. A closed one closes every
+        // equalizer form, whatever `InitialVisible` says.
         let equalizer = source(.equalizer)
         runtime?.setVisible(carriedForms(equalizerOpen ? equalizer.forms : equalizerForms, open: equalizerOpen))
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
@@ -468,7 +470,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             // the skin's key hides (an AIMP 3.0 deck's dock site) is only ever opened, as a docked form.
             case .deck(let site, let pages):
                 if let site, open.contains(list) { decks.append((site, pages, true)) }
-            case .none:
+            case .equalizer, .none:
                 if open.contains(list), !list.isOpen { nativeOpens.append(list) }
             }
         }
@@ -491,6 +493,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     private func source(_ surface: SkinSurface) -> AIMPSkinSurfaceSource { AIMPSkinSurfaceSource(surface, flow: runtime?.flow) }
 
     func drawsSurface(_ surface: SkinSurface) -> Bool { source(surface).drawsSurface }
+
+    func toggleClosesSurface(_ surface: SkinSurface) -> Bool { source(surface).toggleCloses }
 
     /// The skin's equalizer forms, which a skin switch opens or closes as the equalizer was, not by
     /// the incoming skin's `InitialVisible` or its last record: a switch popped an equalizer open
@@ -586,7 +590,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         case .forms(let forms):
             let shown = forms.filter { flow.isVisible($0.name) }
             return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
-        case .none: return false
+        case .equalizer, .none: return false
         }
     }
 
@@ -611,6 +615,14 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         case .forms(let forms): runtime?.setVisible(forms.map { ($0.name, open) })
         // The deck's own playlist or library: its key's show and hide (Crysis 2 Nanosuite's `PlaylistFrame`).
         case .deck(let site, let pages): if let site { runtime?.setVisible([], decks: [(site, pages, open)]) }
+        case .equalizer(let place):
+            guard let flow = runtime?.flow else { break }
+            if open || !place.closes {
+                let shown = place.reveal(flow)
+                runtime?.setVisible(shown.changes, decks: shown.decks)
+            } else if let form = place.form {
+                runtime?.setVisible(form.name, false)
+            }
         case .none: break
         }
         if surface == .library {
@@ -624,16 +636,14 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         }
     }
 
-    /// A playlist or library show waits for the first skin: until it is up, nothing says whether the
-    /// skin draws its own (a launch restores the playlist before the skin has loaded), so NullPlayer's
-    /// would open and then close again. The equalizer does not wait: a skin's own is an AIMP 3.0
-    /// skin's floating one only, and a switch to it closes NullPlayer's
-    /// (`dismissFallbackSurfacesTheSkinProvides`).
+    /// A playlist, library or equalizer show waits for the first skin: until it is up, nothing says
+    /// whether the skin draws its own (a launch restores the playlist before the skin has loaded), so
+    /// NullPlayer's would open and then close again.
     func deferUntilSkinLoads(_ surface: SkinSurface, _ open: @escaping () -> Void) -> Bool {
         // A library on its way out of the deck opens in NullPlayer's window shortly (`followLibraryLists`): what is
         // asked of it meanwhile (a restored session's browse mode, in a narrow Soot) waits for that window.
         let libraryIsLeaving = surface == .library && libraryMove != nil && libraryInDeck != nil && !drawsSurface(.library)
-        guard List.allCases.contains(where: { $0.surface == surface }), !skinPresented || libraryIsLeaving else { return false }
+        guard surface != .video, !skinPresented || libraryIsLeaving else { return false }
         opensAwaitingSkin.append(open)
         return true
     }

@@ -60,7 +60,7 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         guard case .none = AIMPSkinSurfaceSource(.equalizer, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())) else { return XCTFail("NullPlayer's equalizer serves") }
     }
 
-    /// An AIMP 4 skin's equalizer form is its keys' to show: NullPlayer's equalizer serves beside it.
+    /// An AIMP 4 skin's equalizer form with no band sliders does not stand for the equalizer: NullPlayer's serves.
     func testMarkupEqualizerFormDoesNotStandForTheEqualizer() throws {
         let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
         let eq = #"<layout><items><item name="Bands"><properties><property name="Size" value="80,30"/></properties></item></items></layout>"#

@@ -14,6 +14,8 @@ enum AIMPSkinSurfaceSource {
     /// pages around `site`, outermost first, that must be on for it to show (empty for a site on the
     /// main form's own pages).
     case deck(site: String?, pages: [String])
+    /// The skin's own band sliders, in a form or the deck.
+    case equalizer(AIMPSkinEqualizerPlace)
     /// The skin draws none: NullPlayer's window serves.
     case none
 
@@ -36,9 +38,9 @@ enum AIMPSkinSurfaceSource {
             let own = skin.companions(.library).filter { flow.isDocked($0.name) }
             if !own.isEmpty { self = .forms(own); return }
             self = Self.deckLibrary(flow).map { .deck(site: $0.site, pages: $0.pages) } ?? .none
-        // Only the form AIMP's equalizer action shows: other skins' equalizer forms are their own keys'
-        // to show, NullPlayer's window beside them.
+        // The band sliders wherever the skin has them, else the form AIMP's equalizer action shows.
         case .equalizer:
+            if let place = AIMPSkinEqualizerPlace(flow) { self = .equalizer(place); return }
             let own = skin.companions.filter(\.standsForEqualizer)
             self = own.isEmpty ? .none : .forms(own)
         case .video:
@@ -46,10 +48,19 @@ enum AIMPSkinSurfaceSource {
         }
     }
 
-    /// The skin's forms for it; none for one in the deck.
+    /// The skin's forms for it; none for one in the deck, or an equalizer on another list's form.
     var forms: [AIMPSkin.Companion] {
-        if case .forms(let forms) = self { return forms }
-        return []
+        switch self {
+        case .forms(let forms): return forms
+        case .equalizer(let place): return place.closes ? [place.form].compactMap { $0 } : []
+        case .deck, .none: return []
+        }
+    }
+
+    /// Whether a toggle of it, shown, puts it away.
+    var toggleCloses: Bool {
+        if case .equalizer(let place) = self { return place.closes }
+        return true
     }
 
     var drawsSurface: Bool {
@@ -66,6 +77,7 @@ enum AIMPSkinSurfaceSource {
         case .deck(let site, let pages):
             guard let site else { return true }
             return (pages + [site]).allSatisfy { flow.isOnActivePage($0) } && flow.value(site, "Visibility") != 0
+        case .equalizer(let place): return place.isShown(flow)
         case .none: return false
         }
     }

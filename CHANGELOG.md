@@ -109,6 +109,8 @@
 
 #### AIMP skins
 
+- A skin with an equalizer of its own (ZEN, WebPlayer) uses it: NullPlayer's Equalizer window no longer
+  opens beside it from the menu, the E key, a skin switch or a restored session (#1222).
 **Changed**
 
 - A Mini Player opens where the deck stood, not in the screen's corner (#1163).

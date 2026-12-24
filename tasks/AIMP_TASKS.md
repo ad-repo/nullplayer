@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **198**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **201**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -454,6 +454,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     row (`AIMPSkinRuntime.update`), and the menu's removals clear the selection first. **Done when**
     a removal leaves the row in the first removed one's place selected and focused, checked against
     AIMP on CT 107 for one row, several rows, and the last row.
+
+200. **The Equalizer menu item and E key do not turn two decks to their equalizer page** (2026-12-23).
+    Kubeba (`B_Menu_3`) and Mizizi_Twiga_V3 (`EQCon`) gate the page on `SwitchCoverVisualisation.Position`
+    `[Value = 2]`, a counter that `AIMPSkinDataflow.counterTurn` does not see, as the group itself has no
+    `ActivePage` binding: `AIMPSkinEqualizerPlace.reveal` turns the group and the gate still hides the
+    page, so nothing opens. The other 497 corpus skins with band sliders show theirs. **Done when** both
+    open it from the menu, by moving the counter.
 
 ## Waiting on the maintainer (no code until decided)
 

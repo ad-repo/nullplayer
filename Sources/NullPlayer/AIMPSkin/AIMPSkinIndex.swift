@@ -311,6 +311,8 @@ struct AIMPSkinIndex: Sendable {
         self.holders = holders
         // In document order, as the skin wrote them: the first of a name is the one found.
         var order: [String: Int] = [:]
+        // The form being walked and the named items around the element being read, outermost first.
+        var form = "", path: [String] = []
         func walk(_ element: Element, in parent: String?) {
             let name = element.name.flatMap { $0.isEmpty ? nil : $0 }
             if let name, byName[name] == nil {
@@ -323,9 +325,15 @@ struct AIMPSkinIndex: Sendable {
             if case .control(let control) = element {
                 controls.append(control)
                 if control.animator != nil { animatorList.append(control) }
-                if case .equalizerBand(let aimp)? = control.input.moves { controlledBands.insert(aimp) }
+                if case .equalizerBand(let aimp)? = control.input.moves {
+                    controlledBands.insert(aimp)
+                    if equalizerPaths[form]?.contains(path) != true { equalizerPaths[form, default: []].append(path) }
+                }
             }
+            let around = path
+            if let name, case .item = element { path.append(name) }
             held(element, in: name ?? parent)
+            path = around
         }
         func held(_ element: Element, in holder: String?) {
             switch element {
@@ -336,9 +344,14 @@ struct AIMPSkinIndex: Sendable {
                 for each in control.controls { walk(.control(each), in: holder) }
             }
         }
-        for root in [forms[""]] + companions.map({ forms[$0.name] }) + movable {
-            if let root { held(.item(root), in: nil) }
+        for name in [""] + companions.map(\.name) {
+            form = name
+            if let root = forms[name] { held(.item(root), in: nil) }
         }
+        // No form shows a movable one's items until a script moves them: its sliders are no equalizer's.
+        let shownPaths = equalizerPaths
+        for root in movable { held(.item(root), in: nil) }
+        equalizerPaths = shownPaths
         var fixed: [AIMPSkinItem] = forms.filter { sizing[$0.key] == nil }.map(\.value)
             + holders.compactMap { site, holder in sites[site].flatMap { sizing[$0.form] == nil ? holder : nil } }
         while let item = fixed.popLast() {
@@ -360,6 +373,9 @@ struct AIMPSkinIndex: Sendable {
 
     /// The AIMP equalizer bands a control moves itself (a slider bound to `prvEqualizer.Band<n>`).
     private(set) var controlledBands: Set<Int> = []
+    /// Where each form (the main one's name empty) holds band sliders: the named items around them,
+    /// outermost first, once per place (`AIMPSkinEqualizerPlace`).
+    private(set) var equalizerPaths: [String: [[String]]] = [:]
 
     /// Whether a script's write to AIMP band `aimp` lands on NullPlayer band `band` only as a band a
     /// control holds: the in-between band the script works out is that control's, not a new value.
