@@ -2346,8 +2346,9 @@ class SpectrumAnalyzerView: NSView {
                 mipmapped: false
             )
             descriptor.usage = [.shaderRead]
-            // .managed: the CPU rewrites this texture every frame via replace(), as BloomPostProcessor does
-            descriptor.storageMode = .managed
+            // Leave storageMode at its default, managed for textures on macOS. Never .shared: the
+            // CPU writes this texture every frame with replace(), and shared textures are not the
+            // path this code takes on Intel Macs.
             visClassicFrameTexture = device.makeTexture(descriptor: descriptor)
         }
 

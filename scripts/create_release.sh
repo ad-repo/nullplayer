@@ -2,6 +2,11 @@
 # Create or update a GitHub release with human-friendly download assets.
 #
 # Usage: ./scripts/create_release.sh [--skip-build] [--draft] [--prerelease] [--dry-run] [--replace-versioned] [--skip-tap]
+#
+# Builds both DMG pairs (Apple Silicon and experimental Intel), checks the Homebrew cask layout before
+# building when this run could update the tap (not with --skip-tap, --draft or --prerelease), then uploads.
+# --dry-run builds, prints the release notes and exits: it uploads nothing and edits nothing; the cask
+# layout check is read-only and still runs when the tap would be updated.
 
 set -eo pipefail
 
@@ -128,12 +133,53 @@ require_release_source() {
     log_info "Release source: main@$RELEASE_TARGET"
 }
 
+# Read the cask from the tap, read-only, in one API response: its blob sha and its content.
+# Sets CASK_BLOB_SHA and CASK_OLD_CONTENT. Fails when the cask is not in the per-architecture layout,
+# so a run that would update the tap stops before it builds or publishes anything.
+fetch_homebrew_cask() {
+    local cask_meta content_b64
+
+    # Fetch the blob sha and content from one API response. Two separate calls
+    # could race a concurrent edit to the tap and PUT a newer sha with older
+    # content, silently clobbering the intervening change. gsub flattens the
+    # base64 (GitHub wraps it in newlines) so it reads back as a single line.
+    if ! cask_meta=$(gh api "repos/$TAP_REPO/contents/$CASK_PATH" --jq '.sha, (.content | gsub("\n"; ""))'); then
+        log_error "Could not read $CASK_PATH from $TAP_REPO; update the cask manually"
+        return 1
+    fi
+    CASK_BLOB_SHA=${cask_meta%%$'\n'*}
+    content_b64=${cask_meta#*$'\n'}
+    CASK_OLD_CONTENT=$(base64 -d <<<"$content_b64")
+
+    if ! grep -Eq '^[[:space:]]*sha256 arm: "' <<<"$CASK_OLD_CONTENT"; then
+        log_error "$CASK_PATH in $TAP_REPO is not in the per-architecture layout (sha256 arm: ..., intel: ...)"
+        log_error "Convert the cask to the per-architecture layout first (see docs/development-workflow.md)"
+        return 1
+    fi
+}
+
+# True when this run would point the tap at a new version: the same condition the tap step uses below.
+tap_update_possible() {
+    [[ "$SKIP_TAP" != true && "$DRAFT_OR_PRERELEASE" != true ]]
+}
+
 if [[ ! -f "$RELEASE_TEMPLATE" ]]; then
     log_error "Missing release template: $RELEASE_TEMPLATE"
     exit 1
 fi
 
 require_release_source
+
+# Check the tap's cask layout before anything is built or published, read-only, whenever this run
+# could update the tap. update_homebrew_tap checks again when it writes.
+if tap_update_possible; then
+    log_info "Checking $CASK_PATH layout in $TAP_REPO (read-only)"
+    if ! fetch_homebrew_cask; then
+        log_error "Nothing was built or published"
+        exit 1
+    fi
+    log_success "Homebrew cask is in the per-architecture layout"
+fi
 
 if [[ "$SKIP_BUILD" == true ]]; then
     log_info "Using existing DMG build"
@@ -198,7 +244,7 @@ log_info "Stable Intel asset: $STABLE_DMG_INTEL"
 log_info "Release notes: $NOTES_FILE"
 
 if [[ "$DRY_RUN" == true ]]; then
-    log_info "Dry run requested; not calling GitHub"
+    log_info "Dry run requested; no uploads and no tap edits"
     echo ""
     cat "$NOTES_FILE"
     exit 0
@@ -260,46 +306,35 @@ log_success "Release $TAG is ready"
 # explicit --replace-versioned) so brew users on an untouched asset aren't
 # disturbed, and never for drafts/prereleases whose download URL isn't live yet.
 update_homebrew_tap() {
-    local sha sha_intel old_content blob_sha new_content commit_url cask_file
-    cask_file=$(mktemp "${TMPDIR:-/tmp}/nullplayer-cask-$VERSION.XXXXXX")
+    local sha sha_intel new_content commit_url cask_file
 
     log_info "Updating Homebrew cask $CASK_PATH in $TAP_REPO"
 
     sha=$(shasum -a 256 "$VERSIONED_DMG" | awk '{print $1}')
     sha_intel=$(shasum -a 256 "$VERSIONED_DMG_INTEL" | awk '{print $1}')
 
-    # Fetch the blob sha and content from one API response. Two separate calls
-    # could race a concurrent edit to the tap and PUT a newer sha with older
-    # content, silently clobbering the intervening change. gsub flattens the
-    # base64 (GitHub wraps it in newlines) so it reads back as a single line.
-    local cask_meta content_b64
-    if ! cask_meta=$(gh api "repos/$TAP_REPO/contents/$CASK_PATH" --jq '.sha, (.content | gsub("\n"; ""))'); then
-        log_error "Could not read $CASK_PATH from $TAP_REPO; update the cask manually"
-        rm -f "$cask_file"
+    if ! fetch_homebrew_cask; then
         return 1
     fi
-    blob_sha=${cask_meta%%$'\n'*}
-    content_b64=${cask_meta#*$'\n'}
-    old_content=$(base64 -d <<<"$content_b64")
 
-    printf '%s\n' "$old_content" > "$cask_file"
+    cask_file=$(mktemp "${TMPDIR:-/tmp}/nullplayer-cask-$VERSION.XXXXXX")
+    printf '%s\n' "$CASK_OLD_CONTENT" > "$cask_file"
 
     # Only version and the per-architecture sha256 line change; the cask url is templated on #{version}
-    # and #{arch}. A cask still in the old single-checksum layout has no match, so nothing is written.
+    # and #{arch}. A cask that slipped past the layout check has no match, so nothing is written.
     sed -i '' -E "s/version \"[^\"]*\"/version \"$VERSION\"/" "$cask_file"
     sed -i '' -E "s/^([[:space:]]*)sha256 arm: \"[^\"]*\", intel: \"[^\"]*\"/\1sha256 arm: \"$sha\", intel: \"$sha_intel\"/" "$cask_file"
 
     if ! grep -q "version \"$VERSION\"" "$cask_file" \
         || ! grep -q "sha256 arm: \"$sha\", intel: \"$sha_intel\"" "$cask_file"; then
         log_error "Could not rewrite version or the per-architecture sha256 in $CASK_PATH; leaving the tap untouched"
-        log_error "The cask must use: sha256 arm: \"...\", intel: \"...\""
         rm -f "$cask_file"
         return 1
     fi
 
     new_content=$(cat "$cask_file")
-    if [[ "$new_content" == "$old_content" ]]; then
-        log_info "Homebrew cask already at $VERSION with a matching sha256; nothing to update"
+    if [[ "$new_content" == "$CASK_OLD_CONTENT" ]]; then
+        log_info "Homebrew cask already at $VERSION with matching sha256 values; nothing to update"
         rm -f "$cask_file"
         return 0
     fi
@@ -307,7 +342,7 @@ update_homebrew_tap() {
     commit_url=$(gh api -X PUT "repos/$TAP_REPO/contents/$CASK_PATH" \
         -f message="Update NullPlayer to $VERSION" \
         -f content="$(base64 -i "$cask_file")" \
-        -f sha="$blob_sha" -q '.commit.html_url')
+        -f sha="$CASK_BLOB_SHA" -q '.commit.html_url')
 
     rm -f "$cask_file"
     log_success "Homebrew cask updated: $commit_url"
