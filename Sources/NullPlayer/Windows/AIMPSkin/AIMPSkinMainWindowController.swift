@@ -268,11 +268,17 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let nativeOpens = carry(carried)
         if carried.contains(.library) { handLibraryToDeck(frame: libraryFrame, browseMode: libraryMode) }
         followLibraryLists()
-        // An open equalizer opens only the form that stands for NullPlayer's (`source(.equalizer)`):
-        // another equalizer panel is the skin's own keys' to show. A closed one closes every
-        // equalizer form, whatever `InitialVisible` says.
+        // An open equalizer opens the incoming skin's own placement (`source(.equalizer)`), or only the
+        // form that stands for NullPlayer's: another equalizer panel is the skin's own keys' to show. A
+        // closed one closes every equalizer form, whatever `InitialVisible` says.
         let equalizer = source(.equalizer)
-        runtime?.setVisible(carriedForms(equalizerOpen ? equalizer.forms : equalizerForms, open: equalizerOpen))
+        if equalizerOpen, case .equalizer(let place) = equalizer, let flow = runtime?.flow {
+            // Its deck or page is turned on as a toggle turns it, which its forms alone would not do.
+            let shown = place.reveal(flow)
+            runtime?.setVisible(shown.changes, decks: shown.decks)
+        } else {
+            runtime?.setVisible(carriedForms(equalizerOpen ? equalizer.forms : equalizerForms, open: equalizerOpen))
+        }
         WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
         fitWindow()
         // A skin's window shows at its first frame (`firstFrameShown`); with none, now.

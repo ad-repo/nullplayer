@@ -313,7 +313,7 @@ struct AIMPSkinIndex: Sendable {
         var order: [String: Int] = [:]
         // `form`: the form whose items are walked, nil for a movable one (no form shows it until a script
         // moves its items in, so its sliders are no equalizer's). `path`: the named items around the
-        // element, outermost first.
+        // element, items and controls alike, outermost first.
         func walk(_ element: Element, in parent: String?, form: String?, path: [String]) {
             let name = element.name.flatMap { $0.isEmpty ? nil : $0 }
             if let name, byName[name] == nil {
@@ -331,9 +331,7 @@ struct AIMPSkinIndex: Sendable {
                     if let form, equalizerPaths[form]?.contains(path) != true { equalizerPaths[form, default: []].append(path) }
                 }
             }
-            let inside: [String]
-            if let name, case .item = element { inside = path + [name] } else { inside = path }
-            held(element, in: name ?? parent, form: form, path: inside)
+            held(element, in: name ?? parent, form: form, path: name.map { path + [$0] } ?? path)
         }
         func held(_ element: Element, in holder: String?, form: String?, path: [String]) {
             switch element {

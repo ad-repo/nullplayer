@@ -44,6 +44,15 @@ extension AIMPSkinDataflow {
     }
     private static let mostPagePositions = 64
 
+    /// Whether a counter turn to `page` also opens the page's own gates: a counter that selects a page
+    /// whose `Visibility` gate reads off shows nothing.
+    func counterOpensPage(_ group: String, page: Int) -> Bool {
+        guard let turn = counterTurn(group, to: page) else { return false }
+        var state = self.state
+        state.script[turn.counter].counter = turn.position
+        return AIMPSkinDataflow(skin: skin, host: host, state: state).pageIsOn(group, page: page)
+    }
+
     /// A counter kept across launches: one the skin declares, bound to nothing. A name a skin update
     /// dropped is not one; nor is a bound counter, which takes its binding's value as the skin loads
     /// (AIMP 5.40 sets Denon Classic Style's `Speakers_Counter` back to its commutator's), and held

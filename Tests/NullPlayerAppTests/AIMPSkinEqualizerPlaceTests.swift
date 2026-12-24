@@ -87,4 +87,86 @@ final class AIMPSkinEqualizerPlaceTests: XCTestCase {
         defer { controller.prepareForUITeardown() }
         XCTAssertFalse(controller.drawsSurface(.equalizer), "its bands cannot be moved")
     }
+
+    /// A band slider in a panel the skin hides until a key shows it: the panel is on the way to the sliders, so
+    /// the page's equalizer shows it, and turning to the page reveals it.
+    func testAHiddenPanelOnADeckPageIsRevealedWithIt() throws {
+        let panel = #"<controls><control class="Panel" name="Holder"><properties><property name="InitialVisible" value="False"/></properties>\#(Self.slider)</control></controls>"#
+        let deck = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playing"/><item class="LayoutContainer" name="EQ">\(panel)</item></items></item></items></layout>
+        """
+        let deckSkin = try skin(main: deck)
+        guard case .equalizer(let place) = AIMPSkinSurfaceSource(.equalizer, flow: AIMPSkinDataflow(skin: deckSkin, host: .init(), state: .init())) else {
+            return XCTFail("the deck's sliders are the equalizer")
+        }
+        XCTAssertEqual(place.path.last, "Holder")
+        XCTAssertEqual(place.reveal(AIMPSkinDataflow(skin: deckSkin, host: .init(), state: .init())).changes.map(\.name), ["Holder"])
+        let controller = try controller(deckSkin)
+        defer { controller.prepareForUITeardown() }
+        controller.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
+        XCTAssertTrue(controller.isShowingSurface(.equalizer))
+    }
+
+    /// A counter that selects a page whose own gate stays shut turns nothing on: the page never shows, so
+    /// NullPlayer's equalizer serves.
+    func testACounterThatSelectsAGatedPageIsNoEqualizer() throws {
+        let screens = """
+        <layout><items><item class="LayoutTabbedGroup" name="Screens"><properties><property name="Alignment" value="laClient"/>
+          <property name="Bindings"><link Source="Playing" SourcePin="Position" TargetPin="ActivePage"/></property></properties>
+          <items><item class="LayoutContainer" name="NowPlaying"/><item class="LayoutContainer" name="EQ"><properties><property name="Bindings"><link Source="Gate" SourcePin="Visibility" TargetPin="Visibility"/></property></properties>\(Self.slider)</item></items></item>
+          <item name="Gate"><properties><property name="InitialVisible" value="False"/></properties></item></items></layout>
+        """
+        let schema = #"<providers><provider name="Playing" class="ScriptableOperatorCounter"><properties><property name="Module" value="2"/></properties></provider></providers>"#
+        let controller = try controller(AIMPScriptFixtures.skin(form: screens, schema: schema))
+        defer { controller.prepareForUITeardown() }
+        XCTAssertFalse(controller.drawsSurface(.equalizer), "the counter reaches the page, its gate does not open")
+    }
+
+    /// A band-slider form docked in the deck is open-only, as the deck's own are: a toggle does not put it away.
+    func testADockedEqualizerFormIsOpenOnly() throws {
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item><item class="LayoutDockSite" name="EqualizerSite"><properties><property name="ControlName" value="EqualizerFrame"/></properties></item></items></layout>"#
+        let eq = #"<layout><items><item name="Bands"><properties><property name="Size" value="80,30"/></properties>\#(Self.slider)</item></items></layout>"#
+        let schema = #"<schema><forms/></schema>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("EqualizerFrame.xml", eq)]))
+        let controller = try controller(skin)
+        defer { controller.prepareForUITeardown() }
+        XCTAssertTrue(controller.drawsSurface(.equalizer))
+        XCTAssertFalse(controller.toggleClosesSurface(.equalizer))
+    }
+
+    /// A skin switch with the equalizer open turns the incoming skin's own equalizer page on, rather than leaving it
+    /// shut for the fallback to close NullPlayer's window.
+    func testASkinSwitchOpensTheIncomingEqualizerPage() throws {
+        let controller = try controller(skin(form: Self.slider))
+        defer { controller.prepareForUITeardown() }
+        controller.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
+        controller.forms.materializedAuxiliaryWindows.forEach { $0.makeUnseen() }
+        XCTAssertTrue(controller.isShowingSurface(.equalizer))
+
+        let deck = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playing"/><item class="LayoutContainer" name="EQ">\(Self.slider)</item></items></item></items></layout>
+        """
+        let incoming = try skin(main: deck)
+        controller.present((incoming, FileManager.default.temporaryDirectory.appendingPathComponent("Incoming.acs5")), error: nil)
+        XCTAssertTrue(controller.isShowingSurface(.equalizer), "the incoming page is on")
+    }
+
+    /// A band-slider form docked on the deck's second page is drawn only while that page shows: it is not the
+    /// equalizer until the page turns to it, and the equalizer's toggle turns the page.
+    func testADockedEqualizerFormOnADeckPageIsShownWithItsPage() throws {
+        let main = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playing"/><item class="LayoutContainer" name="EQ"><items><item class="LayoutDockSite" name="EqualizerSite"><properties><property name="ControlName" value="EqualizerFrame"/></properties></item></items></item></items></item></items></layout>
+        """
+        let eq = #"<layout><items><item name="Bands"><properties><property name="Size" value="80,30"/></properties>\#(Self.slider)</item></items></layout>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", #"<schema><forms/></schema>"#), ("EqualizerFrame.xml", eq)]))
+        let controller = try controller(skin)
+        defer { controller.prepareForUITeardown() }
+        XCTAssertTrue(controller.drawsSurface(.equalizer))
+        XCTAssertFalse(controller.isShowingSurface(.equalizer), "its page is not on")
+        controller.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
+        XCTAssertTrue(controller.isShowingSurface(.equalizer))
+    }
 }
