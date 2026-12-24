@@ -13,11 +13,10 @@ assemble_app() {
     local MACOS_DIR="$CONTENTS_DIR/MacOS"
     local FRAMEWORKS_DIR="$CONTENTS_DIR/Frameworks"
     local RESOURCES_DIR="$CONTENTS_DIR/Resources"
-    local HOMEBREW_REF_PATTERN='^(/opt/homebrew|/usr/local)/'
 
     # Step 1: Check frameworks exist
     log_info "Checking required frameworks..."
-    if [[ ! -d "$REPO_ROOT/Frameworks/VLCKit.framework" ]] || [[ ! -f "$REPO_ROOT/Frameworks/libprojectM-4.dylib" ]] || [[ ! -f "$REPO_ROOT/Frameworks/libaubio.5.dylib" ]]; then
+    if [[ ! -d "$REPO_ROOT/Frameworks/VLCKit.framework" ]] || [[ ! -f "$REPO_ROOT/Frameworks/libprojectM-4.dylib" ]]; then
         log_error "Required frameworks not found. Run ./scripts/bootstrap.sh first."
         exit 1
     fi
@@ -54,97 +53,6 @@ assemble_app() {
     cp "$REPO_ROOT/Frameworks/libprojectM-4.dylib" "$FRAMEWORKS_DIR/"
     ln -sf "libprojectM-4.dylib" "$FRAMEWORKS_DIR/libprojectM-4.4.dylib"
 
-    # Copy libaubio (BPM detection) and all its transitive Homebrew dependencies
-    if [[ -f "$REPO_ROOT/Frameworks/libaubio.5.dylib" ]]; then
-        cp "$REPO_ROOT/Frameworks/libaubio.5.dylib" "$FRAMEWORKS_DIR/"
-        ln -sf "libaubio.5.dylib" "$FRAMEWORKS_DIR/libaubio.dylib"
-        log_success "libaubio copied"
-
-        # Recursively bundle all Homebrew dylib dependencies
-        # libaubio depends on libsndfile which depends on libogg, libvorbis, libFLAC, etc.
-        # Lower a bundled Mach-O's minimum-OS to macOS 14 (the app's deployment
-        # target). Homebrew dylibs are built for the builder's current SDK (e.g.
-        # macOS 26), which makes dyld refuse to load them -- and therefore the
-        # whole app, since they are on libaubio's launch-time load chain -- on any
-        # older system. Re-stamp each slice's LC_BUILD_VERSION down to 14.0; these
-        # are leaf codec/DSP libs that use no newer APIs, so this is safe. The
-        # final codesign pass in build_dmg/build_mas re-signs afterward.
-        #
-        # Any failure is fatal: a silently-skipped re-stamp would ship a macOS-26
-        # dylib and recreate the launch failure this is meant to prevent. Each
-        # step's status is checked, and the result is verified before returning.
-        restamp_min_os() {
-            local dylib="$1" target="14.0" a
-            local archs; archs=$(lipo -archs "$dylib" 2>/dev/null) || return 0
-            [[ -z "$archs" ]] && return 0
-            chmod u+w "$dylib" 2>/dev/null || true
-            local tmp; tmp=$(mktemp -d)
-            local single=0; [[ $(echo $archs | wc -w) -eq 1 ]] && single=1
-            for a in $archs; do
-                if [[ $single -eq 1 ]]; then
-                    cp "$dylib" "$tmp/$a"
-                elif ! lipo "$dylib" -thin "$a" -output "$tmp/$a"; then
-                    log_error "restamp: lipo -thin $a failed for $(basename "$dylib")"; rm -rf "$tmp"; return 1
-                fi
-                if ! xcrun vtool -arch "$a" -set-build-version macos "$target" "$target" -replace -output "$tmp/$a.r" "$tmp/$a"; then
-                    log_error "restamp: vtool failed for $(basename "$dylib") ($a)"; rm -rf "$tmp"; return 1
-                fi
-                mv "$tmp/$a.r" "$tmp/$a"
-            done
-            if [[ $single -eq 1 ]]; then
-                cp "$tmp/$archs" "$dylib"
-            else
-                local slices=""; for a in $archs; do slices="$slices $tmp/$a"; done
-                if ! lipo -create $slices -output "$dylib"; then
-                    log_error "restamp: lipo -create failed for $(basename "$dylib")"; rm -rf "$tmp"; return 1
-                fi
-            fi
-            rm -rf "$tmp"
-            codesign --force --sign - "$dylib" 2>/dev/null || true
-            # Verify: require exactly one LC_BUILD_VERSION at the target minimum
-            # per architecture. Counting matches (rather than only flagging
-            # mismatches) also catches a slice that ended up with NO minos record
-            # at all -- which would otherwise silently pass.
-            local nslices; nslices=$(echo $archs | wc -w | tr -d ' ')
-            local nok; nok=$(otool -l "$dylib" 2>/dev/null | awk -v t="$target" '/LC_BUILD_VERSION/{f=1} f&&/minos/{if($2==t) n++; f=0} END{print n+0}')
-            if [[ "$nok" -ne "$nslices" ]]; then
-                log_error "restamp: $(basename "$dylib") verification failed -- $nok/$nslices slice(s) at minos $target"
-                return 1
-            fi
-        }
-
-        bundle_homebrew_deps() {
-            local binary="$1"
-            local deps
-            deps=$(otool -L "$binary" 2>/dev/null | awk '{print $1}' | grep -E "$HOMEBREW_REF_PATTERN" || true)
-            for dep in $deps; do
-                local dep_name
-                dep_name=$(basename "$dep")
-                if [[ ! -f "$FRAMEWORKS_DIR/$dep_name" ]]; then
-                    if [[ -f "$dep" ]]; then
-                        cp "$dep" "$FRAMEWORKS_DIR/"
-                        chmod 755 "$FRAMEWORKS_DIR/$dep_name"
-                        restamp_min_os "$FRAMEWORKS_DIR/$dep_name"
-                        log_info "  Bundled transitive dep: $dep_name"
-                        # Recurse into this dependency's own deps
-                        bundle_homebrew_deps "$FRAMEWORKS_DIR/$dep_name"
-                    else
-                        log_warning "  Homebrew dep not found: $dep"
-                    fi
-                fi
-            done
-        }
-
-        # The vendored libaubio.5.dylib is already stamped at minos 14, but
-        # re-stamp defensively so a future drop-in copy can't silently reintroduce
-        # a too-new minimum OS.
-        restamp_min_os "$FRAMEWORKS_DIR/libaubio.5.dylib"
-        log_info "Bundling libaubio transitive dependencies..."
-        bundle_homebrew_deps "$FRAMEWORKS_DIR/libaubio.5.dylib"
-    else
-        log_warning "libaubio.5.dylib not found - BPM detection will not work"
-    fi
-
     # Copy ogg and vorbis frameworks from xcframework artifacts
     OGG_FRAMEWORK="$REPO_ROOT/.build/artifacts/ogg-binary-xcframework/ogg/ogg.xcframework/macos-arm64_x86_64/ogg.framework"
     VORBIS_FRAMEWORK="$REPO_ROOT/.build/artifacts/vorbis-binary-xcframework/vorbis/vorbis.xcframework/macos-arm64_x86_64/vorbis.framework"
@@ -160,6 +68,29 @@ assemble_app() {
     else
         log_warning "vorbis.framework not found - app may not run"
     fi
+
+    # Step 5b: Thin the bundled binaries to the executable's architectures. VLCKit, projectM and
+    # ogg/vorbis are universal, and the app runs on one slice. Every bundled Mach-O must carry each
+    # of the executable's architectures or the build fails; files that already have only those
+    # are left alone. Runs before signing, which re-signs everything it changed.
+    log_info "Thinning bundled binaries to the executable's architectures..."
+    local exe_archs arch f archs
+    exe_archs=$(lipo -archs "$MACOS_DIR/NullPlayer") || { log_error "lipo failed on the executable"; exit 1; }
+    local -a extract_args=()
+    for arch in $exe_archs; do extract_args+=(-extract "$arch"); done
+    while IFS= read -r -d '' f; do
+        archs=$(lipo -archs "$f" 2>/dev/null) || continue
+        for arch in $exe_archs; do
+            if [[ " $archs " != *" $arch "* ]]; then
+                log_error "$(basename "$f") has no $arch slice, which the executable needs"
+                exit 1
+            fi
+        done
+        if [[ $(echo $archs | wc -w) -gt $(echo $exe_archs | wc -w) ]]; then
+            lipo "$f" "${extract_args[@]}" -output "$f.thin" && mv "$f.thin" "$f"
+        fi
+    done < <(find "$FRAMEWORKS_DIR" -type f -print0)
+    log_success "Bundled binaries are $exe_archs"
 
     # Step 6: Copy resources from the build output
     log_info "Copying resources..."
@@ -252,40 +183,23 @@ assemble_app() {
     # Update libprojectM's own install name
     install_name_tool -id "@executable_path/../Frameworks/libprojectM-4.dylib" "$FRAMEWORKS_DIR/libprojectM-4.dylib" 2>/dev/null || true
 
-    # Fix libaubio reference in executable
-    if [[ -f "$FRAMEWORKS_DIR/libaubio.5.dylib" ]]; then
-        for aubio_ref in \
-            "/opt/homebrew/opt/aubio/lib/libaubio.5.dylib" \
-            "/opt/homebrew/lib/libaubio.5.dylib" \
-            "/usr/local/opt/aubio/lib/libaubio.5.dylib" \
-            "/usr/local/lib/libaubio.5.dylib"; do
-            install_name_tool -change "$aubio_ref" "@executable_path/../Frameworks/libaubio.5.dylib" "$MACOS_DIR/NullPlayer" 2>/dev/null || true
-        done
-        install_name_tool -id "@executable_path/../Frameworks/libaubio.5.dylib" "$FRAMEWORKS_DIR/libaubio.5.dylib" 2>/dev/null || true
-    fi
-
-    # Fix ALL Homebrew references in ALL bundled dylibs (transitive dependency chain)
-    # This rewrites Homebrew paths to @executable_path/../Frameworks/... in every dylib.
-    log_info "Fixing Homebrew references in bundled dylibs..."
-    for dylib in "$FRAMEWORKS_DIR/"*.dylib; do
-        if [[ -f "$dylib" && ! -L "$dylib" ]]; then
-            local_name=$(basename "$dylib")
-            # Update the dylib's own install name
-            install_name_tool -id "@executable_path/../Frameworks/$local_name" "$dylib" 2>/dev/null || true
-            # Find and rewrite all Homebrew references
-            homebrew_refs=$(otool -L "$dylib" 2>/dev/null | awk '{print $1}' | grep -E "$HOMEBREW_REF_PATTERN" || true)
-            for ref in $homebrew_refs; do
-                ref_name=$(basename "$ref")
-                install_name_tool -change "$ref" "@executable_path/../Frameworks/$ref_name" "$dylib" 2>/dev/null || true
-            done
+    # Fail the build if the executable or any bundled binary still links or searches a Homebrew or
+    # /usr/local path: that library would be missing on a user's Mac.
+    log_info "Checking for Homebrew references..."
+    local bad=0 bin
+    while IFS= read -r -d '' bin; do
+        if otool -L "$bin" 2>/dev/null | grep -Eq '^[[:space:]]+(/opt/homebrew|/usr/local)/' \
+           || otool -l "$bin" 2>/dev/null | grep -Eq '^[[:space:]]+path (/opt/homebrew|/usr/local)/'; then
+            log_error "$(basename "$bin") references a Homebrew or /usr/local path:"
+            otool -L "$bin" | grep -E '^[[:space:]]+(/opt/homebrew|/usr/local)/' >&2 || true
+            bad=1
         fi
-    done
-    # Also fix Homebrew references in the main executable
-    homebrew_refs=$(otool -L "$MACOS_DIR/NullPlayer" 2>/dev/null | awk '{print $1}' | grep -E "$HOMEBREW_REF_PATTERN" || true)
-    for ref in $homebrew_refs; do
-        ref_name=$(basename "$ref")
-        install_name_tool -change "$ref" "@executable_path/../Frameworks/$ref_name" "$MACOS_DIR/NullPlayer" 2>/dev/null || true
-    done
+    done < <({ printf '%s\0' "$MACOS_DIR/NullPlayer"; find "$FRAMEWORKS_DIR" -type f -print0; })
+    if [[ $bad -ne 0 ]]; then
+        log_error "Bundle still depends on Homebrew. Fix the build so it links only vendored or system libraries."
+        exit 1
+    fi
+    log_success "No Homebrew references"
 }
 
 # Sign an assembled bundle inside-out (frameworks and dylibs, then the bundle) and verify it.

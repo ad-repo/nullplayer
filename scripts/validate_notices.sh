@@ -124,7 +124,7 @@ if [[ -d "$FRAMEWORKS_DIR" ]]; then
     for path in "$FRAMEWORKS_DIR"/*; do
         [[ -e "$path" ]] || continue
         base="$(basename "$path")"
-        # Skip symlinks (e.g. libaubio.dylib -> libaubio.5.dylib): the real
+        # Skip symlinks (e.g. libprojectM-4.4.dylib -> libprojectM-4.dylib): the real
         # file is validated on its own iteration.
         [[ -L "$path" ]] && continue
         # Only frameworks and dylibs need notices.
