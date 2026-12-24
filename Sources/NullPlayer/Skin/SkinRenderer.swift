@@ -1463,54 +1463,15 @@ class SkinRenderer {
         }
         let totalWidth = glyphs.reduce(0) { $0 + $1.width }
         
-        // Add padding around text for the background gap
-        let padding: CGFloat = 10
-        let capWidth: CGFloat = 4  // Width of rounded end caps
-        let gapWidth = totalWidth + padding * 2 + capWidth * 2
-        // At the largest UI sizes the letters are taller than the plate.
-        let gapHeight = max(14, charHeight)
-        
-        // Center the gap in the title bar
-        let gapX = (bounds.width - gapWidth) / 2
-        let gapY = (titleHeight - gapHeight) / 2
-        
-        // Draw solid dark background (the "gap" in decorative lines)
-        let gapColor = isActive 
-            ? NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.18, alpha: 1.0)
-            : NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.12, alpha: 1.0)
-        gapColor.setFill()
-        context.fill(NSRect(x: gapX + capWidth, y: gapY, width: gapWidth - capWidth * 2, height: gapHeight))
-        
-        // Draw rounded end caps (tapered edges)
-        let capColor = isActive
-            ? NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0)
-            : NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.18, alpha: 1.0)
-        
-        // Left cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(Int(capWidth) - 1 - i)
-            let capX = gapX + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(i + 1) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Right cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(i)
-            let capX = gapX + gapWidth - capWidth + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(Int(capWidth) - i) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Draw text centered in the gap (account for caps)
-        var xPos = gapX + capWidth + padding
-        let textY = gapY + (gapHeight - charHeight) / 2
+        let textRect = drawTitlePlate(textSize: NSSize(width: totalWidth, height: charHeight), in: context,
+                                      bounds: bounds, titleHeight: titleHeight, dimmed: !isActive)
+        var xPos = textRect.minX
         
         for (letter, width) in glyphs {
             if let letter {
                 // Draw scaled with vertical flip for NSView (bottom-left origin)
                 context.saveGState()
-                context.translateBy(x: xPos, y: textY + charHeight)
+                context.translateBy(x: xPos, y: textRect.maxY)
                 context.scaleBy(x: 1, y: -1)
                 context.interpolationQuality = .none  // Keep pixel-perfect look
                 context.draw(letter, in: CGRect(x: 0, y: 0, width: width, height: charHeight))
@@ -1521,232 +1482,59 @@ class SkinRenderer {
     }
     
     /// Draw title text using TEXT.BMP font (fallback when GEN.BMP lacks letters)
-    /// Uses the same dark background gap styling as drawGenFontTitleText
     private func drawTextBmpTitleText(_ text: String, in context: CGContext, bounds: NSRect, titleHeight: CGFloat, fontScale: CGFloat = Skin.scaleFactor) {
-        let charWidth = SkinElements.TextFont.charWidth * fontScale
-        let charHeight = SkinElements.TextFont.charHeight * fontScale
-        let charSpacing: CGFloat = 0
-        
-        // Calculate total text width
-        let totalWidth = CGFloat(text.count) * (charWidth + charSpacing) - charSpacing
-        
-        // Add padding around text for the background gap
-        let padding: CGFloat = 10
-        let capWidth: CGFloat = 4  // Width of rounded end caps
-        let gapWidth = totalWidth + padding * 2 + capWidth * 2
-        // At the largest UI sizes the letters are taller than the plate they are coloured for.
-        let gapHeight = max(14, charHeight)
-        
-        // Center the gap in the title bar
-        let gapX = (bounds.width - gapWidth) / 2
-        let gapY = (titleHeight - gapHeight) / 2
-        
-        // Draw solid dark background (the "gap" in decorative lines)
-        SkinElements.TextFont.Ground.titlePlateColor.setFill()
-        context.fill(NSRect(x: gapX + capWidth, y: gapY, width: gapWidth - capWidth * 2, height: gapHeight))
-        
-        // Draw rounded end caps (tapered edges)
-        let capColor = NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0)
-        
-        // Left cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(Int(capWidth) - 1 - i)
-            let capX = gapX + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(i + 1) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Right cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(i)
-            let capX = gapX + gapWidth - capWidth + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(Int(capWidth) - i) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Draw text centered in the gap using TEXT.BMP
-        var xPos = gapX + capWidth + padding
-        let textY = gapY + (gapHeight - charHeight) / 2
+        // As in drawGenFontTitleText, the letters stop growing at the title bar's height
+        let scale = min(fontScale, titleHeight / SkinElements.TextFont.charHeight)
+        let charSize = NSSize(width: SkinElements.TextFont.charWidth * scale, height: SkinElements.TextFont.charHeight * scale)
+        let textRect = drawTitlePlate(textSize: NSSize(width: CGFloat(text.count) * charSize.width, height: charSize.height),
+                                      in: context, bounds: bounds, titleHeight: titleHeight, dimmed: false)
         
         guard let textImage = textSheet(white: false, on: .titlePlate) else {
             // Final fallback: use system font
-            drawTitleBarTextFallback(text, centeredIn: NSRect(x: gapX, y: gapY, width: gapWidth, height: gapHeight), in: context)
+            drawTitleBarTextFallback(text, centeredIn: textRect, in: context)
             return
         }
         
+        var xPos = textRect.minX
         for char in text.uppercased() {
-            let sourceRect = SkinElements.TextFont.character(char)
-            let destRect = NSRect(x: xPos, y: textY, width: charWidth, height: charHeight)
-            drawSprite(from: textImage, sourceRect: sourceRect, to: destRect, in: context)
-            xPos += charWidth + charSpacing
+            drawSprite(from: textImage, sourceRect: SkinElements.TextFont.character(char),
+                       to: NSRect(origin: NSPoint(x: xPos, y: textRect.minY), size: charSize), in: context)
+            xPos += charSize.width
         }
     }
     
-    /// Draw GEN.BMP title bar (three-part: left corner, tiled middle, right corner)
-    private func drawGenTitleBar(cgImage: CGImage, in context: CGContext, bounds: NSRect, isActive: Bool) {
-        let titleHeight = SkinElements.GenWindow.titleBarHeight
+    /// Draw the dark plate with tapered ends behind a title, centered in the title bar.
+    /// - Parameter dimmed: An unfocused window's darker plate. Only for GEN.BMP's letters: TEXT.BMP's are coloured
+    ///   to be read on `titlePlateColor`.
+    /// - Returns: Where the text goes
+    private func drawTitlePlate(textSize: NSSize, in context: CGContext, bounds: NSRect, titleHeight: CGFloat, dimmed: Bool) -> NSRect {
+        let padding: CGFloat = 10
+        let capWidth = 4
+        // At the largest UI sizes the letters are taller than the plate.
+        let height = max(14, textSize.height)
+        let textRect = NSRect(x: (bounds.width - textSize.width) / 2, y: (titleHeight - textSize.height) / 2,
+                              width: textSize.width, height: textSize.height)
+        let plate = NSRect(x: textRect.minX - padding, y: (titleHeight - height) / 2,
+                           width: textSize.width + padding * 2, height: height)
         
-        // Select active or inactive sprites
-        let leftCorner: NSRect
-        let tile: NSRect
-        let rightCorner: NSRect
+        let plateColor = dimmed
+            ? NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.12, alpha: 1.0)
+            : SkinElements.TextFont.Ground.titlePlateColor
+        plateColor.setFill()
+        context.fill(plate)
         
-        if isActive {
-            leftCorner = SkinElements.GenWindow.TitleBarActive.leftCorner
-            tile = SkinElements.GenWindow.TitleBarActive.tile
-            rightCorner = SkinElements.GenWindow.TitleBarActive.rightCorner
-        } else {
-            leftCorner = SkinElements.GenWindow.TitleBarInactive.leftCorner
-            tile = SkinElements.GenWindow.TitleBarInactive.tile
-            rightCorner = SkinElements.GenWindow.TitleBarInactive.rightCorner
-        }
-        
-        // Draw left corner
-        drawSprite(from: cgImage, sourceRect: leftCorner,
-                  destRect: NSRect(x: 0, y: 0, width: leftCorner.width, height: titleHeight),
-                  in: context)
-        
-        // Draw right corner
-        let rightCornerX = bounds.width - rightCorner.width
-        drawSprite(from: cgImage, sourceRect: rightCorner,
-                  destRect: NSRect(x: rightCornerX, y: 0, width: rightCorner.width, height: titleHeight),
-                  in: context)
-        
-        // Draw tiled middle section between left and right corners
-        let middleX = leftCorner.width
-        let middleWidth = bounds.width - leftCorner.width - rightCorner.width
-        if middleWidth > 0 {
-            drawTiledSprite(from: cgImage, sourceRect: tile,
-                           destRect: NSRect(x: middleX, y: 0, width: middleWidth, height: titleHeight),
-                           in: context, tileVertically: false)
-        }
-    }
-    
-    /// Draw GEN.BMP bottom bar (three-part: left corner, tiled middle, right corner).
-    /// When `height` is provided, the sprite is vertically squashed to that height.
-    private func drawGenBottomBar(cgImage: CGImage, in context: CGContext, bounds: NSRect, height: CGFloat? = nil) {
-        let bottomLeftCorner = SkinElements.GenWindow.Chrome.bottomLeftCorner
-        let bottomTile = SkinElements.GenWindow.Chrome.bottomTile
-        let bottomRightCorner = SkinElements.GenWindow.Chrome.bottomRightCorner
-
-        let drawHeight = height ?? bottomLeftCorner.height
-        let bottomY = bounds.height - drawHeight
-
-        drawSprite(from: cgImage, sourceRect: bottomLeftCorner,
-                  destRect: NSRect(x: 0, y: bottomY, width: bottomLeftCorner.width, height: drawHeight),
-                  in: context)
-
-        let rightCornerX = bounds.width - bottomRightCorner.width
-        drawSprite(from: cgImage, sourceRect: bottomRightCorner,
-                  destRect: NSRect(x: rightCornerX, y: bottomY, width: bottomRightCorner.width, height: drawHeight),
-                  in: context)
-
-        let middleX = bottomLeftCorner.width
-        let middleWidth = bounds.width - bottomLeftCorner.width - bottomRightCorner.width
-        if middleWidth > 0 {
-            drawTiledSprite(from: cgImage, sourceRect: bottomTile,
-                           destRect: NSRect(x: middleX, y: bottomY, width: middleWidth, height: drawHeight),
-                           in: context, tileVertically: false)
-        }
-    }
-    
-    /// Draw a sprite from source image to destination
-    /// CGImage cropping uses top-left origin (same as sprite sheet coordinates)
-    /// Not a substitute for the NSImage overload: its `.none` CGImage draw brings back the 1x
-    /// title-bar lines (non-retina-fixes §2), which is why that overload crops itself (#612).
-    private func drawSprite(from cgImage: CGImage, sourceRect: NSRect, destRect: NSRect, in context: CGContext) {
-        // Crop the source image to get the sprite - CGImage uses top-left origin for cropping
-        let cropRect = CGRect(x: sourceRect.origin.x, y: sourceRect.origin.y,
-                             width: sourceRect.width, height: sourceRect.height)
-        
-        guard let croppedImage = cgImage.cropping(to: cropRect) else { return }
-        
-        // Draw the cropped sprite - flip for top-down skin coordinates
-        // Context is already flipped (skin Y=0 at top), so we need to flip the sprite
-        context.saveGState()
-        context.translateBy(x: destRect.origin.x, y: destRect.origin.y + destRect.height)
-        context.scaleBy(x: 1, y: -1)
-        context.interpolationQuality = .none  // Pixel-perfect rendering
-        context.draw(croppedImage, in: CGRect(x: 0, y: 0, width: destRect.width, height: destRect.height))
-        context.restoreGState()
-    }
-    
-    /// Draw a tiled sprite from source image to fill destination area
-    private func drawTiledSprite(from cgImage: CGImage, sourceRect: NSRect, destRect: NSRect, 
-                                  in context: CGContext, tileVertically: Bool) {
-        // Crop the source image to get the tile sprite - CGImage uses top-left origin for cropping
-        let cropRect = CGRect(x: sourceRect.origin.x, y: sourceRect.origin.y,
-                             width: sourceRect.width, height: sourceRect.height)
-        
-        guard let tileImage = cgImage.cropping(to: cropRect) else { return }
-        
-        context.saveGState()
-        context.clip(to: destRect)
-        context.interpolationQuality = .none
-        
-        if tileVertically {
-            // Tile vertically
-            var y = destRect.origin.y
-            while y < destRect.origin.y + destRect.height {
-                let tileHeight = min(sourceRect.height, destRect.origin.y + destRect.height - y)
-                
-                // Flip for drawing
-                context.saveGState()
-                context.translateBy(x: destRect.origin.x, y: y + tileHeight)
-                context.scaleBy(x: 1, y: -1)
-                context.draw(tileImage, in: CGRect(x: 0, y: 0, width: destRect.width, height: tileHeight))
-                context.restoreGState()
-                
-                y += sourceRect.height
-            }
-        } else {
-            // Tile horizontally
-            var x = destRect.origin.x
-            while x < destRect.origin.x + destRect.width {
-                let tileWidth = min(sourceRect.width, destRect.origin.x + destRect.width - x)
-                
-                // Flip for drawing
-                context.saveGState()
-                context.translateBy(x: x, y: destRect.origin.y + destRect.height)
-                context.scaleBy(x: 1, y: -1)
-                context.draw(tileImage, in: CGRect(x: 0, y: 0, width: tileWidth, height: destRect.height))
-                context.restoreGState()
-                
-                x += sourceRect.width
+        // Each end fades and narrows away from the plate
+        let capColor = dimmed
+            ? NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.18, alpha: 1.0)
+            : NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0)
+        for i in 0..<capWidth {
+            let inset = CGFloat(i)
+            capColor.withAlphaComponent(CGFloat(capWidth - i) / CGFloat(capWidth)).setFill()
+            for x in [plate.minX - inset - 1, plate.maxX + inset] {
+                context.fill(NSRect(x: x, y: plate.minY + inset, width: 1, height: height - inset * 2))
             }
         }
-        
-        context.restoreGState()
-    }
-    
-    /// Fallback chrome drawing when GEN.BMP is not available
-    private func drawFallbackProjectMChrome(in context: CGContext, bounds: NSRect, isActive: Bool,
-                                            pressedButton: ProjectMButtonType?) {
-        let titleHeight = SkinElements.GenWindow.titleBarHeight
-        let borderWidth: CGFloat = 11
-        let bottomHeight: CGFloat = 14
-        
-        // Dark border colors
-        let borderColor = NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.18, alpha: 1.0)
-        
-        // Draw title bar background
-        drawFallbackProjectMTitleBar(in: context, bounds: bounds, isActive: isActive,
-                                     title: "VISUALIZATIONS")
-        
-        // Draw side borders
-        borderColor.setFill()
-        context.fill(NSRect(x: 0, y: titleHeight, width: borderWidth, height: bounds.height - titleHeight - bottomHeight))
-        context.fill(NSRect(x: bounds.width - borderWidth, y: titleHeight, width: borderWidth, height: bounds.height - titleHeight - bottomHeight))
-        
-        // Draw bottom bar
-        context.fill(NSRect(x: 0, y: bounds.height - bottomHeight, width: bounds.width, height: bottomHeight))
-        
-        // Draw close button highlight when pressed
-        if pressedButton == .close {
-            let closeRect = NSRect(x: bounds.width - 25, y: 0, width: 25, height: titleHeight)
-            NSColor(calibratedWhite: 1.0, alpha: 0.3).setFill()
-            context.fill(closeRect)
-        }
+        return textRect
     }
     
     /// Fallback title bar for ProjectM window when image not available

@@ -567,6 +567,9 @@ and 96 (not), and the colour at a row's top left separates them, in its top line
 whose letters can't be read on their own background (`TextFont.minimumContrast`), has no font, and the title is in
 TEXT.BMP's letters instead.
 
+The title bar is 20 pt at every UI Size, so in either font the letters stop growing at that height. `drawTitlePlate`
+draws the dark plate behind both.
+
 ## Common Pitfalls
 
 1. **Using `bounds` instead of `drawBounds`** after scaling transform
