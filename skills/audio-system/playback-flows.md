@@ -197,7 +197,7 @@ When playing Plex content, NullPlayer reports playback activity back to the Plex
 
 ### PlexPlaybackReporter
 
-The `PlexPlaybackReporter` singleton manages all Plex reporting:
+The `PlexPlaybackReporter` singleton reports songs, played here or cast:
 
 ```swift
 // Automatic integration - no manual calls needed
@@ -221,11 +221,8 @@ Periodic updates are sent to Plex every **10 seconds** during playback:
 **A song is never scrobbled.** The server counts the play itself from the timeline updates, about
 halfway through the song; `/:/scrobble` on top counted every song twice (#1235).
 
-A **video cast from the queue** is marked as "played" (scrobbled) when it:
-1. Reaches **90% completion**, OR
-2. Finishes naturally (reaches the end)
-
-**AND** at least **30 seconds** have been played (prevents accidental scrobbles from quick skips).
+Films in the video window are scrobbled, by `PlexVideoPlaybackReporter` (below). A film cast from the
+queue is reported by neither: `castNewTrack` hands it to the video cast path, which calls no reporter.
 
 ### API Endpoints
 

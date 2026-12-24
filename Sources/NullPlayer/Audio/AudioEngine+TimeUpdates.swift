@@ -282,7 +282,7 @@ extension AudioEngine {
             self.delegate?.audioEngineDidUpdateTime(current: current, duration: trackDuration)
             self.checkpointActiveRadioSessionIfNeeded()
             
-            // Update Plex playback position (for timeline updates, and a cast video's scrobble)
+            // Update Plex playback position (for the timeline updates)
             PlexPlaybackReporter.shared.updatePosition(current)
             
             // Update Subsonic playback position (for scrobbling)
