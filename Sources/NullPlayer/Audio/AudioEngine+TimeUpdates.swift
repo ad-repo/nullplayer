@@ -355,22 +355,15 @@ extension AudioEngine {
         timeUpdateTimer = timer
     }
 
-    /// Pure logic to determine if a cue boundary should be crossed.
-    /// Separated from audio state for testability.
+    /// Pure logic to determine if the current track has reached the mark where the next row's begins.
+    /// Separated from audio state for testability. Whether that row plays next is the caller's to check.
     /// Returns the next index if a boundary crossing should occur, or nil if not.
     static func shouldAdvanceCueTrackAtBoundary(
         currentIndex: Int,
         currentTime: TimeInterval,
         currentTrack: Track?,
-        playlist: [Track],
-        shuffleEnabled: Bool,
-        repeatEnabled: Bool
+        playlist: [Track]
     ) -> Int? {
-        // Guard: shuffle and repeat-single disable gapless within cues
-        guard !shuffleEnabled && !repeatEnabled else {
-            return nil
-        }
-
         // Guard: current track must have cue offsets. `currentTime` is track-relative
         // (reset to 0 on each cue advance), but cueEndOffset/cueStartOffset are absolute
         // positions in the backing file — so compare against the track-relative length.
@@ -414,15 +407,14 @@ extension AudioEngine {
             currentIndex: currentIndex,
             currentTime: currentTime,
             currentTrack: currentTrack,
-            playlist: playlist,
-            shuffleEnabled: shuffleEnabled && !shuffleByAlbum,
-            repeatEnabled: repeatEnabled && !shuffleEnabled
+            playlist: playlist
         ) else {
             return
         }
-        // Shuffled by album, the next cue track follows only inside its album. Past the album's end this
-        // is asked on every tick, so it reads the order without realigning it.
-        guard !shuffleEnabled || upcomingIndices.first == nextIndex else { return }
+        // The audio runs on into the next row, so that row must be the one play order names: not under
+        // Repeat One, nor where a shuffle goes elsewhere. Then this is asked on every tick up to the end
+        // of the file, so it reads the order without realigning it.
+        guard upcomingIndices.first == nextIndex else { return }
         commitShufflePlaybackAdvance(to: nextIndex)
 
         // Advance to next cue track and reset time tracking

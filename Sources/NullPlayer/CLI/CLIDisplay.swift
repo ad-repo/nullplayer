@@ -193,7 +193,8 @@ class CLIDisplay {
                                         playback flags are given)
 
         OPTIONS:
-            --shuffle                   Enable shuffle
+            --shuffle                   Enable shuffle (of whole albums, if Shuffle by
+                                        Album was last on in the app)
             --repeat-all                Repeat entire playlist
             --repeat-one                Repeat current track
             --volume <0-100>            Set volume

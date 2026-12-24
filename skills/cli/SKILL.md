@@ -86,7 +86,7 @@ NullPlayer.app/Contents/MacOS/NullPlayer --cli [OPTIONS]
 | `--json` | JSON output for all queries/status |
 | `--help` | Show help text and exit 0 |
 | `--version` | Show version string and exit 0 |
-| `--shuffle` | Enable shuffle mode |
+| `--shuffle` | Enable shuffle mode. It shuffles whole albums when **Shuffle by Album** was last on in the app |
 | `--repeat-all` | Repeat entire playlist (CLIPlayer-managed; restarts on `.stopped`) |
 | `--repeat-one` | Repeat current track (`AudioEngine.repeatEnabled = true`) |
 | `--no-art` | Disable album art entirely (art is shown by default) |

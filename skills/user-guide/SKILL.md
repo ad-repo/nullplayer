@@ -582,9 +582,11 @@ other local effects are not.
 
 ### Playback Options
 - **Shuffle by Album** (under **Shuffle** in the right-click and Playback menus): plays whole albums in random order,
-  each in its queue order. An album is neighbouring rows with the same album name. Turning it on turns Shuffle on, and the
-  album now playing is finished first; turning it off goes back to shuffling songs. A skin's Shuffle button
-  switches it off and on like any shuffle
+  each in its queue order. Turning it on turns Shuffle on, and the album now playing is finished first; turning it
+  off goes back to shuffling songs. A skin's Shuffle button switches it off and on like any shuffle.
+  An album is neighbouring rows with the same album name, from the same server. Files added with Play File, Play Folder,
+  the playlist's Add or a saved playlist carry no album name, so each counts by itself; dropped files and those from
+  the library or a server have one
 - **Next Album** (⌥⌘B) and **Previous Album** (⌥⌘Z), in the same menus: skip the rest of the album, to the next in the
   queue or a random one under Shuffle by Album; go back to the album's first song or, from there, to the
   album before. While shuffling songs they are Next and Previous

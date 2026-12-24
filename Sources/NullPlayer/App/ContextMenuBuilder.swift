@@ -1009,7 +1009,7 @@ class ContextMenuBuilder {
         for (title, action, on) in [
             ("Repeat", #selector(MenuActions.toggleRepeat), engine.repeatEnabled),
             ("Shuffle", #selector(MenuActions.toggleShuffle), engine.shuffleEnabled),
-            ("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), engine.shuffleEnabled && engine.shuffleByAlbum)
+            ("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), engine.isShufflingAlbums)
         ] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = MenuActions.shared
@@ -4202,12 +4202,8 @@ class MenuActions: NSObject {
         WindowManager.shared.audioEngine.shuffleEnabled.toggle()
     }
 
-    /// Choosing it with Shuffle off turns both on; unticking it leaves a shuffle of songs.
     @objc func toggleShuffleByAlbum() {
-        let engine = WindowManager.shared.audioEngine
-        let on = !(engine.shuffleEnabled && engine.shuffleByAlbum)
-        engine.shuffleByAlbum = on
-        if on && !engine.shuffleEnabled { engine.shuffleEnabled = true }
+        WindowManager.shared.audioEngine.isShufflingAlbums.toggle()
     }
 
     @objc func nextAlbum() {

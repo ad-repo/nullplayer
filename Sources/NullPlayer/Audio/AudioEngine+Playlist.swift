@@ -257,7 +257,7 @@ extension AudioEngine {
     /// playlist drag moves its selection (M69). The offset is clamped so no row leaves the queue.
     /// Returns the rows' new indices. The current index and the shuffle order are carried through
     /// the move rather than rebuilt, so a drag that crosses many rows leaves the upcoming shuffle
-    /// order as it was.
+    /// order as it was, but for the albums the move joins or parts under Shuffle by Album.
     @discardableResult
     func moveTracks(_ indices: Set<Int>, by offset: Int) -> Set<Int> {
         let moving = indices.filter { playlist.indices.contains($0) }
@@ -272,8 +272,9 @@ extension AudioEngine {
         playlist = order.map { playlist[$0] }
         currentIndex = remap(currentIndex)
         if isValidShuffleOrder(shufflePlaybackOrder, count: playlist.count) {
-            shufflePlaybackOrder = shufflePlaybackOrder.map(remap)
-            pendingRepeatShuffleOrder = pendingRepeatShuffleOrder.map { $0.map(remap) }
+            shufflePlaybackOrder = keepingAlbumsWhole(shufflePlaybackOrder.map(remap))
+            pendingRepeatShuffleOrder = pendingRepeatShuffleOrder.map { keepingAlbumsWhole($0.map(remap)) }
+            ensureShufflePlaybackOrderAligned(anchoredAt: currentIndex)
             clearCrossfadeDeclineLatch()
         } else {
             invalidateShufflePlaybackStateAfterPlaylistMutation()

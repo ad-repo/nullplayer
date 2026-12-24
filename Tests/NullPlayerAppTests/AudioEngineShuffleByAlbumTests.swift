@@ -33,7 +33,7 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
             engine.debugSelectTrackForShuffleTesting(1)
             XCTAssertEqual(engine.upcomingIndices.first, 2)
             XCTAssertEqual(Set(engine.upcomingIndices), Set(2..<10), "row 0 is behind, as in an unshuffled queue")
-            XCTAssertEqual(engine.previousShuffleIndexForManualNavigation(), 0)
+            XCTAssertEqual(engine.previousShuffleIndexForManualNavigation(from: 1), 0)
         }
     }
 
@@ -124,12 +124,163 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         XCTAssertEqual(engine.currentIndex, 1)
     }
 
+    /// The menu item's state and action.
+    func testShufflingAlbumsTurnsShuffleOnAndLeavesAShuffleOfSongs() {
+        let engine = makeEngine()
+        engine.shuffleEnabled = false
+        XCTAssertFalse(engine.isShufflingAlbums, "the kind used last, while Shuffle is off")
+
+        engine.isShufflingAlbums = true
+        XCTAssertTrue(engine.shuffleEnabled)
+        XCTAssertEqual(Set(split(engine.upcomingIndices)), runs)
+
+        engine.isShufflingAlbums = false
+        XCTAssertTrue(engine.shuffleEnabled)
+        XCTAssertFalse(engine.shuffleByAlbum)
+    }
+
+    func testAlbumsOfOneNameFromTwoServersStayApart() {
+        let url = URL(string: "about:blank")!
+        let engine = makeEngine([
+            Track(url: url, title: "0", album: "A"),
+            Track(url: url, title: "1", album: "A", plexServerId: "p"),
+            Track(url: url, title: "2", album: "A", subsonicServerId: "s1"),
+            Track(url: url, title: "3", album: "A", subsonicServerId: "s2"),
+            Track(url: url, title: "4", album: "A", subsonicServerId: "s2"),
+            Track(url: url, title: "5", album: "A", jellyfinServerId: "j"),
+            Track(url: url, title: "6", album: "A", embyServerId: "e")
+        ])
+        XCTAssertEqual(engine.playlist.indices.map(engine.shuffleRun), [0..<1, 1..<2, 2..<3, 3..<5, 3..<5, 5..<6, 6..<7])
+    }
+
+    /// A row dragged inside its album plays where it was dropped, and the album is still one to skip.
+    func testAMoveInsideAnAlbumKeepsItInQueueOrder() {
+        for _ in 0..<20 {
+            let engine = makeEngine()
+            engine.debugSelectTrackForShuffleTesting(0)
+            let others = Array(engine.upcomingIndices.dropFirst(2))
+
+            engine.moveTracks([1], by: 1)
+            XCTAssertEqual(engine.upcomingIndices, [1, 2] + others, "the other albums keep their places")
+
+            engine.nextAlbum()
+            XCTAssertEqual(engine.currentIndex, others[0])
+        }
+    }
+
+    /// Rows dragged out of an album and into one, step by step as a drag moves them. Whatever the queue
+    /// holds then, every album in it is whole, and the current song keeps its place.
+    func testMovesBetweenAlbumsKeepEveryAlbumWhole() {
+        for _ in 0..<20 {
+            let engine = makeEngine()
+            engine.debugSelectTrackForShuffleTesting(1)
+            let current = engine.playlist[1].id
+            var rows: Set<Int> = [7]
+            for _ in 0..<3 {
+                rows = engine.moveTracks(rows, by: -1)
+                assertAlbumsAreWhole(engine)
+            }
+            for _ in 0..<4 {
+                engine.moveTracks([0], by: 1)
+                engine.moveTracks([2], by: 5)
+                assertAlbumsAreWhole(engine)
+            }
+            XCTAssertEqual(engine.playlist[engine.currentIndex].id, current)
+        }
+    }
+
+    /// The round drawn ahead for Repeat is carried through a move too.
+    func testAMoveKeepsAlbumsWholeInTheNextRound() throws {
+        let engine = makeEngine()
+        engine.repeatEnabled = true
+        for _ in 0..<20 {
+            engine.debugSelectTrackForShuffleTesting(0)
+            while !engine.upcomingIndices.isEmpty { _ = engine.debugAdvanceShuffleIndexForPlayback() }
+            _ = engine.debugPeekNextShuffleIndexForPlayback()
+            let row = engine.currentIndex == 0 ? 1 : 0
+            engine.moveTracks([row], by: 1)
+            let next = try XCTUnwrap(engine.debugAdvanceShuffleIndexForPlayback())
+            XCTAssertEqual(engine.upcomingIndices.count + 1, albums.count)
+            XCTAssertEqual(engine.shuffleRun(around: next).lowerBound, next)
+            assertAlbumsAreWhole(engine)
+        }
+    }
+
+    /// Play Now puts a song of the playing album behind it, and its cycle starts there: the album is then
+    /// in pieces in play order, and a skip steps over the piece that plays, not over the queue's album.
+    func testAlbumSkipsAfterPlayNowSplitsAnAlbum() {
+        for _ in 0..<40 {
+            let engine = makeEngine(["A", "A", "A", "A", "B", "B", "C"].map(track))
+            XCTAssertEqual(engine.debugStartPreferredShuffleCycleForTesting([1]), 1)
+            let order = engine.playOrder
+            var starts = [1]
+            for (previous, row) in zip(order, order.dropFirst())
+            where !(previous + 1 == row && engine.shuffleRun(around: previous).contains(row)) { starts.append(row) }
+
+            var visited = [1]
+            for _ in 1..<starts.count { engine.nextAlbum(); visited.append(engine.currentIndex) }
+            XCTAssertEqual(visited, starts)
+            for start in starts.dropLast().reversed() {
+                engine.previousAlbum()
+                XCTAssertEqual(engine.currentIndex, start)
+            }
+            XCTAssertEqual(engine.playOrder, order)
+        }
+    }
+
+    /// Previous from the last song stays in this round, though the next one, already drawn, begins with
+    /// the row it goes to.
+    func testPreviousFromTheLastSongKeepsTheOrder() {
+        let engine = makeEngine(["A", "B", "C"].map(track))
+        engine.debugSelectTrackForShuffleTesting(1)
+        engine.shufflePlaybackOrder = [2, 0, 1]
+        engine.pendingRepeatShuffleOrder = [0, 1, 2]
+        engine.previousAlbum()
+        XCTAssertEqual(engine.currentIndex, 0)
+        XCTAssertEqual(engine.playOrder, [2, 0, 1])
+        XCTAssertEqual(engine.upcomingIndices, [1])
+    }
+
     /// A cue sheet's album is one audio file. Its songs follow each other at their marks; without that,
     /// the first plays on to the end of the file and the second starts over from its mark.
     @MainActor
     func testACueSheetsSongsFollowEachOtherInsideTheFile() async throws {
+        let engine = try makeCueEngine()
+        engine.shuffleEnabled = true
+        engine.playTrack(at: 0)
+        defer { engine.stop() }
+
+        for _ in 0..<60 where engine.currentIndex < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(engine.currentIndex, 2)
+        XCTAssertEqual(engine.upcomingIndices, [])
+    }
+
+    /// The audio runs on into the next row at a mark, so only where that row is the one that plays next.
+    @MainActor
+    func testACueMarkIsCrossedOnlyIntoTheRowThatPlaysNext() async throws {
+        let engine = try makeCueEngine()
+        engine.shuffleByAlbum = false
+        engine.shuffleEnabled = true
+        engine.playTrack(at: 0)
+        engine.shufflePlaybackOrder = [0, 2, 1]
+        defer { engine.stop() }
+
+        for _ in 0..<60 where engine.currentTime < 0.8 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertGreaterThanOrEqual(engine.currentTime, 0.8)
+        XCTAssertEqual(engine.currentIndex, 0, "another song comes next")
+
+        engine.shuffleEnabled = false
+        engine.repeatEnabled = true
+        engine.playTrack(at: 0)
+        for _ in 0..<60 where engine.currentTime < 0.8 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertGreaterThanOrEqual(engine.currentTime, 0.8)
+        XCTAssertEqual(engine.currentIndex, 0, "Repeat One")
+    }
+
+    /// Three songs of one cue sheet, marked at 0, 0.5 and 1 s of a silent 10 s file.
+    private func makeCueEngine() throws -> AudioEngine {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
-        defer { try? FileManager.default.removeItem(at: url) }
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2))
         let silence = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 441_000))
         silence.frameLength = 441_000
@@ -141,22 +292,30 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
             Track(url: url, title: "Song \(index)", album: "Cue", cueStartOffset: mark,
                   cueEndOffset: index + 1 < marks.count ? marks[index + 1] : nil, cueSourceURL: url)
         })
-        engine.shuffleEnabled = true
-        engine.playTrack(at: 0)
-        defer { engine.stop() }
-
-        for _ in 0..<60 where engine.currentIndex < 2 { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertEqual(engine.currentIndex, 2)
-        XCTAssertEqual(engine.upcomingIndices, [])
+        return engine
     }
 
-    private func makeEngine() -> AudioEngine {
+    private func track(album: String?) -> Track {
+        Track(url: URL(string: "about:blank")!, title: "Track", album: album)
+    }
+
+    private func makeEngine(_ tracks: [Track]? = nil) -> AudioEngine {
         let engine = AudioEngine()
-        engine.setPlaylistTracks(albums.enumerated().map { index, album in
-            Track(url: URL(string: "about:blank")!, title: "Track \(index)", album: album)
-        })
+        engine.setPlaylistTracks(tracks ?? albums.map(track))
         engine.shuffleEnabled = true
         return engine
+    }
+
+    /// Every album of the queue is one unbroken piece of the play order, and the current song has its place.
+    private func assertAlbumsAreWhole(_ engine: AudioEngine, line: UInt = #line) {
+        let order = engine.playOrder
+        XCTAssertEqual(Set(order), Set(engine.playlist.indices), line: line)
+        for (position, row) in order.enumerated() {
+            let run = engine.shuffleRun(around: row), start = position - (row - run.lowerBound)
+            guard start >= 0, start + run.count <= order.count else { return XCTFail("\(order)", line: line) }
+            XCTAssertEqual(Array(order[start..<(start + run.count)]), Array(run), line: line)
+        }
+        XCTAssertEqual(order[order.count - engine.upcomingIndices.count - 1], engine.currentIndex, line: line)
     }
 
     /// `order` cut where a row does not follow the one before it, or starts another run.

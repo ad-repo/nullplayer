@@ -441,26 +441,27 @@ extension AudioEngine {
     }
     
     func previous() {
-        stepQueue("previous") { previousQueueIndex() }
+        stepQueue("previous", forward: false) { previousQueueIndex(from: currentIndex) }
     }
 
     func next() {
-        stepQueue("next") { nextQueueIndex() }
+        stepQueue("next", forward: true) { nextQueueIndex(from: currentIndex) }
     }
 
-    /// The row before the current one in play order, round to the last.
-    func previousQueueIndex() -> Int? {
-        shuffleEnabled ? previousShuffleIndexForManualNavigation() : (currentIndex - 1 + playlist.count) % playlist.count
+    /// The row before `index` in play order, round to the last.
+    func previousQueueIndex(from index: Int) -> Int? {
+        shuffleEnabled ? previousShuffleIndexForManualNavigation(from: index) : (index - 1 + playlist.count) % playlist.count
     }
 
-    /// The row after the current one in play order, round to the first.
-    func nextQueueIndex() -> Int? {
-        shuffleEnabled ? nextShuffleIndexForManualNavigation() : (currentIndex + 1) % playlist.count
+    /// The row after `index` in play order, round to the first.
+    func nextQueueIndex(from index: Int) -> Int? {
+        shuffleEnabled ? nextShuffleIndexForManualNavigation(from: index) : (index + 1) % playlist.count
     }
 
     /// Makes the row `target` names the current one, and plays, casts or loads it as the current track was.
-    /// `target` may move `currentIndex` and the shuffle position: a cast that fails puts both back.
-    func stepQueue(_ caller: String, to target: () -> Int?) {
+    /// `target` only looks the row up: the index and the shuffle position move here, and a cast that fails
+    /// puts both back. Only a step `forward` can run into the next round of the shuffle.
+    func stepQueue(_ caller: String, forward: Bool, to target: () -> Int?) {
         // Cancel any in-progress crossfade
         cancelCrossfade()
         
@@ -478,6 +479,7 @@ extension AudioEngine {
         let shuffleSnapshot = captureShufflePlaybackState()
         
         guard let index = target() else { return }
+        if forward { commitShufflePlaybackAdvance(to: index) } else { alignShufflePlaybackPositionForSelectedTrack(index) }
         currentIndex = index
         
         // When casting, cast the new track instead of playing locally.

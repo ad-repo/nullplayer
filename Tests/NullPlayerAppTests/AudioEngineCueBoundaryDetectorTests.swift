@@ -34,9 +34,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: currentIndex,
             currentTime: 120.0,  // Reached cue end
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertEqual(nextIndex, 1)
@@ -69,79 +67,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 119.9,
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
-        )
-
-        XCTAssertNil(nextIndex)
-    }
-
-    func testShouldAdvanceCueTrackAtBoundaryShuffleEnabledReturnsNil() {
-        let cueURL = URL(fileURLWithPath: "/tmp/album.cue")
-        let backingURL = URL(fileURLWithPath: "/tmp/backing.flac")
-
-        let track1 = Track(
-            url: backingURL,
-            title: "Track 1",
-            cueStartOffset: 0.0,
-            cueEndOffset: 120.0,
-            cueSourceURL: cueURL
-        )
-
-        let track2 = Track(
-            url: backingURL,
-            title: "Track 2",
-            cueStartOffset: 120.0,
-            cueEndOffset: 240.0,
-            cueSourceURL: cueURL
-        )
-
-        let playlist = [track1, track2]
-
-        // Boundary crossed, but shuffle is enabled
-        let nextIndex = AudioEngine.shouldAdvanceCueTrackAtBoundary(
-            currentIndex: 0,
-            currentTime: 120.0,
-            currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: true,  // SHUFFLE ON
-            repeatEnabled: false
-        )
-
-        XCTAssertNil(nextIndex)
-    }
-
-    func testShouldAdvanceCueTrackAtBoundaryRepeatSingleReturnsNil() {
-        let cueURL = URL(fileURLWithPath: "/tmp/album.cue")
-        let backingURL = URL(fileURLWithPath: "/tmp/backing.flac")
-
-        let track1 = Track(
-            url: backingURL,
-            title: "Track 1",
-            cueStartOffset: 0.0,
-            cueEndOffset: 120.0,
-            cueSourceURL: cueURL
-        )
-
-        let track2 = Track(
-            url: backingURL,
-            title: "Track 2",
-            cueStartOffset: 120.0,
-            cueEndOffset: 240.0,
-            cueSourceURL: cueURL
-        )
-
-        let playlist = [track1, track2]
-
-        // Boundary crossed, but repeat-single is enabled
-        let nextIndex = AudioEngine.shouldAdvanceCueTrackAtBoundary(
-            currentIndex: 0,
-            currentTime: 120.0,
-            currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: true  // REPEAT ON (assume repeat-single)
+            playlist: playlist
         )
 
         XCTAssertNil(nextIndex)
@@ -174,9 +100,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 1,  // Already on last track
             currentTime: 240.0,
             currentTrack: track2,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertNil(nextIndex)  // No next entry
@@ -201,9 +125,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 120.0,
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertNil(nextIndex)  // No room for next
@@ -225,9 +147,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 120.0,
             currentTrack: normalTrack,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertNil(nextIndex)  // Current track has no cue end offset
@@ -262,9 +182,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 120.0,
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertNil(nextIndex)  // Next track is from a different cue
@@ -291,9 +209,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 100.0,
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertNil(nextIndex)  // Current track has no cueSourceURL
@@ -335,9 +251,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 120.0,
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
         XCTAssertEqual(nextIndex, 1)
 
@@ -348,9 +262,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 1,
             currentTime: 120.0,
             currentTrack: track2,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
         XCTAssertEqual(nextIndex, 2)
 
@@ -359,9 +271,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 2,
             currentTime: 120.0,
             currentTrack: track3,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
         XCTAssertNil(nextIndex)
     }
@@ -394,9 +304,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 123.456,
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertEqual(nextIndex, 1)
@@ -430,9 +338,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 120.001,
             currentTrack: track1,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertEqual(nextIndex, 1)
@@ -451,9 +357,7 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
             currentIndex: 0,
             currentTime: 120.0,
             currentTrack: nil,
-            playlist: playlist,
-            shuffleEnabled: false,
-            repeatEnabled: false
+            playlist: playlist
         )
 
         XCTAssertNil(nextIndex)  // currentTrack is nil, guard fails
