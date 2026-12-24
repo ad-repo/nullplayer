@@ -90,6 +90,12 @@ class ModernProjectMWindowController: NSWindowController, ProjectMWindowProvidin
         }
     }
     
+    var minimumSize: NSSize {
+        // As wide as UI Size makes it already; the height is the one at 100%.
+        let size = ModernSkinElements.projectMMinSize
+        return NSSize(width: size.width, height: size.height * ModernSkinElements.sizeMultiplier)
+    }
+
     // MARK: - Window Display
     
     override func showWindow(_ sender: Any?) {

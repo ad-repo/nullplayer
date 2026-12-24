@@ -53,6 +53,11 @@ class ProjectMWindowController: NSWindowController, ProjectMWindowProviding {
         window.setAccessibilityLabel("Visualization Window")
     }
     
+    var minimumSize: NSSize {
+        let size = SkinElements.ProjectM.minSize, scale = WindowManager.shared.classicScaleMultiplier
+        return NSSize(width: size.width * scale, height: size.height * scale)
+    }
+
     // MARK: - Window Display
     
     override func showWindow(_ sender: Any?) {

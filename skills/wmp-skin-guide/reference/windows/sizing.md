@@ -273,7 +273,7 @@ guard reads `!isRunningModernUI` and is therefore **true** in a WMP session. **A
 guard is an open door into WMP** (W214); when a geometry rule reaches a `.wmz` window through one,
 gate the rule itself on `isRunningWMPUI` rather than teaching the four-family predicate a new answer.
 The reopen path is gated the same way, through the pure
-`WindowManager.dockedLibraryReopenFrame(reDerived:remembered:preservingRememberedHeight:)`, which
+`WindowManager.dockedSideWindowReopenFrame(reDerived:remembered:preservingRememberedHeight:)`, which
 re-derives the dock edge and keeps the remembered height, top-anchored.
 
 **Verify it the way it was verified: two modes in one binary, frames read back, never by eye.**

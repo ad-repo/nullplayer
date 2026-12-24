@@ -13,6 +13,9 @@ protocol ProjectMWindowProviding: ModeDependentWindow {
     /// Whether the window is in custom fullscreen mode
     var isFullscreen: Bool { get }
 
+    /// The window's least size at the current UI Size.
+    var minimumSize: NSSize { get }
+
     /// Show the window
     func showWindow(_ sender: Any?)
 

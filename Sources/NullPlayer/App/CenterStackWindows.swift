@@ -29,6 +29,21 @@ extension WindowManager {
             }
         }
 
+        /// The least size at 100% in every family but Original, whose sizes are `ModernSkinElements`'s. The
+        /// equalizer and the playlist set their own minimum; they are here for the switch to be exhaustive.
+        var classicMinimumSize: NSSize {
+            switch self {
+            case .equalizer: Skin.eqWindowSize
+            case .playlist: Skin.playlistMinSize
+            case .waveform: SkinElements.WaveformWindow.minSize
+            case .peppyMeter: SkinElements.PeppyMeterWindow.minSize
+            case .sonos: NSSize(width: 250, height: 160)
+            case .lyrics: LyricsWindowController.minSize
+            case .rip: NSSize(width: 300, height: 300)
+            case .spectrum, .audioAnalysis, .art, .networkMonitor, .cava: SkinElements.SpectrumWindow.minSize
+            }
+        }
+
         /// Whether a reflow keeps the window's content height (its title bars are added or removed
         /// around it) instead of retargeting it.
         var keepsContentHeightOnReflow: Bool {

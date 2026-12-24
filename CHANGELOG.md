@@ -40,6 +40,11 @@
   its tabs and buttons no longer run into each other. Going to another size and back gives it the width and
   height it had, and a library closed during the change, or never opened, opens at the new size. Beside a
   `.wal`, `.wmz`, Audion, Sonique or AIMP skin it scales its own height instead of taking the player's (#1200).
+- **Fixed: every NullPlayer window's smallest size follows UI Size.** The spectrum analyzer, Cava, waveform, VU
+  meter and the other windows went back to the smallest size they have at 100%, so at a larger UI Size they
+  could be dragged too small. The Visualizations window now follows UI Size as the library does. At 300% the
+  library's smallest height is no more than the screen's, and a window saved on a taller display reopens with
+  its title bar on the screen.
 
 ### PeppyMeter
 
