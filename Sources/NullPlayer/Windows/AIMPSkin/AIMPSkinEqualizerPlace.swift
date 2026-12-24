@@ -67,10 +67,11 @@ struct AIMPSkinEqualizerPlace {
     }
 
     /// Whether a named item or control around the sliders shows. `Visibility` reads items by name only, so a
-    /// control is asked for its own `isShown` (its `InitialVisible` and bindings).
+    /// control is asked for its own `isShown` (its `InitialVisible` and bindings), as the script restyled it:
+    /// the copy layout draws, whose `InitialVisible` a script may have set.
     private func shows(_ name: String, _ flow: AIMPSkinDataflow) -> Bool {
         guard case .control(let control)? = flow.skin.index.byName[name] else { return flow.value(name, "Visibility") != 0 }
-        return flow.isShown(control)
+        return flow.isShown(flow.skin.index.control(control, restyledBy: flow.state.script))
     }
 
     /// What `AIMPSkinRuntime.setVisible` changes to show it: its form, or the deck's hidden items

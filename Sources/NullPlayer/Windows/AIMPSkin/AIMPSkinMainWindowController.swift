@@ -256,7 +256,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // The equalizer likewise: the outgoing skin's own window, or NullPlayer's. One drawn in the
         // deck is part of that skin and carries nothing.
         let equalizerWindow = WindowManager.shared.nativeWindow(for: .equalizer)
-        let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true }
+        // A docked one stays `Visible` off its page, so only a window of its own counts.
+        let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true && runtime?.flow.isDocked($0.name) == false }
             || (toggleClosesSurface(.equalizer) && isShowingSurface(.equalizer))
             || equalizerWindow?.isVisible == true || isHeldByMiniPlayer(equalizerWindow)
         swapRuntime(to: shown)

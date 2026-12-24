@@ -169,4 +169,40 @@ final class AIMPSkinEqualizerPlaceTests: XCTestCase {
         controller.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
         XCTAssertTrue(controller.isShowingSurface(.equalizer))
     }
+
+    /// A panel a script hides as the skin loads (`InitialVisible` False in its restyled properties) hides its sliders,
+    /// so the placement is not shown: the check reads the control as layout draws it.
+    func testAPanelAScriptHidesHidesItsSliders() throws {
+        let panel = #"<controls><control class="Panel" name="Holder">\#(Self.slider)</control></controls>"#
+        let deckSkin = try skin(main: #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties>\#(panel)</item></items></layout>"#)
+        var state = AIMPSkinState()
+        state.script["Holder"].properties["InitialVisible"] = "False"
+        let flow = AIMPSkinDataflow(skin: deckSkin, host: .init(), state: state)
+        guard case .equalizer(let place) = AIMPSkinSurfaceSource(.equalizer, flow: flow) else {
+            return XCTFail("the deck's sliders are the equalizer")
+        }
+        XCTAssertEqual(place.path.last, "Holder")
+        XCTAssertFalse(place.isShown(flow))
+    }
+
+    /// A band-slider form docked on a deck page that is not on screen is no open equalizer: a skin switch does not
+    /// carry it, so the incoming skin's equalizer page stays shut.
+    func testASkinSwitchDoesNotCarryAnOutgoingDockedEqualizerForm() throws {
+        let main = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playing"/><item class="LayoutContainer" name="EQ"><items><item class="LayoutDockSite" name="EqualizerSite"><properties><property name="ControlName" value="EqualizerFrame"/></properties></item></items></item></items></item></items></layout>
+        """
+        let eq = #"<layout><items><item name="Bands"><properties><property name="Size" value="80,30"/></properties>\#(Self.slider)</item></items></layout>"#
+        let outgoing = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", #"<schema><forms/></schema>"#), ("EqualizerFrame.xml", eq)]))
+        let controller = try controller(outgoing)
+        defer { controller.prepareForUITeardown() }
+        XCTAssertFalse(controller.isShowingSurface(.equalizer), "its page is not on")
+
+        let deck = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playing"/><item class="LayoutContainer" name="EQ">\(Self.slider)</item></items></item></items></layout>
+        """
+        controller.present((try skin(main: deck), FileManager.default.temporaryDirectory.appendingPathComponent("Incoming.acs5")), error: nil)
+        XCTAssertFalse(controller.isShowingSurface(.equalizer), "an outgoing deck equalizer is not carried")
+    }
 }
