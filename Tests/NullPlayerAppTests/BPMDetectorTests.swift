@@ -80,16 +80,15 @@ final class BPMDetectorTests: XCTestCase {
         return bpmReadings.last
     }
 
-    func testClickTrackAt120BPMReportsTempoAndPostsBeats() {
+    func testClickTrackAt120BPMReportsTempoAndPostsBeats() throws {
         let detector = BPMDetector()
         let bpm = feed(detector, clickTrack(bpm: 120, sampleRate: 44_100, seconds: 20), sampleRate: 44_100)
 
         let beats = beatHops.filter { $0 }.count
         // aubio marks only some clicks as beats (10 of 40 here, on 0.5 s multiples), so this is a floor.
         XCTAssertGreaterThanOrEqual(beats, 8, "a 120 BPM click train over 20 s must post beats")
-        let reported = try? XCTUnwrap(bpm)
-        XCTAssertNotNil(reported, "a confident 120 BPM reading should be posted")
-        XCTAssertEqual(Double(reported ?? 0), 120, accuracy: 3)
+        let reported = try XCTUnwrap(bpm, "a confident 120 BPM reading should be posted")
+        XCTAssertEqual(Double(reported), 120, accuracy: 3)
     }
 
     func testSilenceReportsNoBPM() {

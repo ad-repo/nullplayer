@@ -292,7 +292,6 @@ let package = Package(
         // build it replaces. -O2 in debug too: it runs on the audio thread.
         .target(
             name: "CAubio",
-            dependencies: [],
             path: "Sources/CAubio",
             exclude: ["upstream/COPYING"],
             publicHeadersPath: "include",

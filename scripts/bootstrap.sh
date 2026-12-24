@@ -20,7 +20,6 @@ PROJECTM_FILE="libprojectM-4.1.8-macos.tar.gz"
 PROJECTM_SHA256="cfc0f1db6c64b1036b94b43afb7acd077a21076a9b65414e7cb7a225e000562c"
 PROJECTM_TARGET="Frameworks/libprojectM-4.dylib"
 
-
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -218,8 +217,8 @@ main() {
     fi
 
     # libprojectM -- re-download when missing, forced, or the on-disk dylib's
-    # version does not match the pinned archive. This dylib is not tracked in git,
-    # so a checkout that already bootstrapped an older release
+    # version does not match the pinned archive. This dylib is
+    # not tracked in git, so a checkout that already bootstrapped an older release
     # would otherwise keep building the stale dylib -- with the crash fix absent --
     # even though the committed headers and notices claim the new version.
     PROJECTM_EXPECTED_VERSION="$(printf '%s' "$PROJECTM_FILE" | sed -E 's/^libprojectM-([0-9][0-9.]*)-macos.*/\1/')"

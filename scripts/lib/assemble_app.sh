@@ -69,39 +69,8 @@ assemble_app() {
         log_warning "vorbis.framework not found - app may not run"
     fi
 
-    # Step 5b: Thin the bundled binaries to the executable's architectures. VLCKit, projectM and
-    # ogg/vorbis are universal, and the app runs on one slice. Every bundled Mach-O must carry each
-    # of the executable's architectures or the build fails; files that already have only those
-    # are left alone. Runs before signing, which re-signs everything it changed.
-    log_info "Thinning bundled binaries to the executable's architectures..."
-    local exe_archs arch f archs
-    exe_archs=$(lipo -archs "$MACOS_DIR/NullPlayer") || { log_error "lipo failed on the executable"; exit 1; }
-    # One architecture: -thin writes a plain single-arch file. Several: -extract keeps a universal
-    # file holding exactly the executable's slices.
-    local -a thin_args=()
-    if [[ $(echo $exe_archs | wc -w) -eq 1 ]]; then
-        thin_args=(-thin "$exe_archs")
-    else
-        for arch in $exe_archs; do thin_args+=(-extract "$arch"); done
-    fi
-    while IFS= read -r -d '' f; do
-        archs=$(lipo -archs "$f" 2>/dev/null) || continue
-        for arch in $exe_archs; do
-            if [[ " $archs " != *" $arch "* ]]; then
-                log_error "$(basename "$f") has no $arch slice, which the executable needs"
-                exit 1
-            fi
-        done
-        if [[ $(echo $archs | wc -w) -gt $(echo $exe_archs | wc -w) ]]; then
-            local mode; mode=$(stat -f %Lp "$f")
-            if ! lipo "$f" "${thin_args[@]}" -output "$f.thin"; then
-                log_error "lipo could not thin $(basename "$f") to $exe_archs"
-                exit 1
-            fi
-            chmod "$mode" "$f.thin" && mv "$f.thin" "$f" || { log_error "could not replace $(basename "$f") with its thinned copy"; exit 1; }
-        fi
-    done < <(find "$FRAMEWORKS_DIR" -type f -print0)
-    log_success "Bundled binaries are $exe_archs"
+    # Step 5b: Thin the bundled binaries to the executable's architectures.
+    thin_bundled_binaries "$MACOS_DIR" "$FRAMEWORKS_DIR"
 
     # Step 6: Copy resources from the build output
     log_info "Copying resources..."
@@ -211,6 +180,46 @@ assemble_app() {
         exit 1
     fi
     log_success "No Homebrew references"
+}
+
+# Thin every Mach-O under the frameworks directory to the executable's architectures. VLCKit,
+# projectM and ogg/vorbis are universal, and the app runs on one slice. Every bundled Mach-O must
+# carry each of the executable's architectures or the build fails; files that already have only
+# those are left alone. Runs before signing, which re-signs everything it changed.
+# Usage: thin_bundled_binaries <macos dir> <frameworks dir>
+thin_bundled_binaries() {
+    local macos_dir="$1" frameworks_dir="$2"
+    local exe_archs arch f archs
+    exe_archs=$(lipo -archs "$macos_dir/NullPlayer") || { log_error "lipo failed on the executable"; exit 1; }
+    local -a exe_list=($exe_archs)
+    log_info "Thinning bundled binaries to the executable's architectures..."
+    # One architecture: -thin writes a plain single-arch file. Several: -extract keeps a universal
+    # file holding exactly the executable's slices.
+    local -a thin_args=()
+    if [[ ${#exe_list[@]} -eq 1 ]]; then
+        thin_args=(-thin "$exe_archs")
+    else
+        for arch in "${exe_list[@]}"; do thin_args+=(-extract "$arch"); done
+    fi
+    while IFS= read -r -d '' f; do
+        archs=$(lipo -archs "$f" 2>/dev/null) || continue
+        local -a have=($archs)
+        for arch in "${exe_list[@]}"; do
+            if [[ " $archs " != *" $arch "* ]]; then
+                log_error "$(basename "$f") has no $arch slice, which the executable needs"
+                exit 1
+            fi
+        done
+        if [[ ${#have[@]} -gt ${#exe_list[@]} ]]; then
+            local mode; mode=$(stat -f %Lp "$f")
+            if ! lipo "$f" "${thin_args[@]}" -output "$f.thin"; then
+                log_error "lipo could not thin $(basename "$f") to $exe_archs"
+                exit 1
+            fi
+            chmod "$mode" "$f.thin" && mv "$f.thin" "$f" || { log_error "could not replace $(basename "$f") with its thinned copy"; exit 1; }
+        fi
+    done < <(find "$frameworks_dir" -type f -print0)
+    log_success "Bundled binaries are $exe_archs"
 }
 
 # Sign an assembled bundle inside-out (frameworks and dylibs, then the bundle) and verify it.

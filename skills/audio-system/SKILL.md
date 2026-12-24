@@ -739,8 +739,8 @@ Real-time BPM detection using **aubio** 0.4.9's tempo code, compiled into the ap
 4. Posts `.bpmUpdated` notification (throttled to 1/second)
 5. Displays only when confidence >= 0.05
 
-**Source (`Sources/CAubio/`):** the 16 upstream 0.4.9 files that tempo detection needs, unedited, under
-`upstream/` with `COPYING` (GPL-3.0). `include/` holds the public headers and the `CAubio` module map.
+**Source (`Sources/CAubio/`):** the 16 upstream 0.4.9 `.c` files that tempo detection needs, and their headers, unedited, under
+`upstream/` with `COPYING` (GPL-3.0). `include/` holds only the `CAubio` module map, which points at those headers.
 Built with Accelerate and single precision (`HAVE_ACCELERATE`), the setup of the Homebrew dylib it
 replaced. Do not add `io/`: it needs libsndfile. **To update:** take the new upstream tarball, check its
 SHA-256, copy the same files, and confirm beat hops and BPM match the previous version on the click and
