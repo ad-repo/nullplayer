@@ -46,6 +46,14 @@
   library's smallest height is no more than the screen's, and a window saved on a taller display reopens with
   its title bar on the screen.
 
+### PeppyMeter
+
+- **Fixed: the needle's base no longer shows under the meter.** In a window of another shape than the meter,
+  Rainbow, Orange, Blue, Black White, White Red, Red and Tube drew the bottom of the needle in the bar
+  below the picture, and Vertical Circular drew its needles in the bars beside it (#1156).
+- **Fixed: Relax and Fantasy show both channels.** Relax drew its left bar on top of the right one, and
+  Fantasy drew its right bar past the picture's edge (#1156).
+
 ### Classic skins and Audion faces
 
 - **New: drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an

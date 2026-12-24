@@ -40,7 +40,10 @@ enum PeppyMeterRenderer {
             context.draw(bgr, in: CGRect(x: 0, y: 0, width: native.width, height: native.height))
         }
 
-        // Needles / indicators
+        // Needles / indicators, cut off at the picture's edge: PeppyMeter's screen ends there, and many
+        // needles turn on a point below it, so a window with bars around the picture showed their base.
+        context.saveGState()
+        context.clip(to: CGRect(origin: .zero, size: native))
         switch template.type {
         case .circular:
             if template.channels == 2 {
@@ -60,6 +63,7 @@ enum PeppyMeterRenderer {
                 ctx.drawLinear(volume: leftVolume, pos: template.leftPos, flip: template.flipLeftX, isLeft: true)
             }
         }
+        context.restoreGState()
 
         // Foreground overlay
         if let fgrName = template.fgrFilename, let fgr = library.image(named: fgrName, for: template) {
@@ -127,7 +131,11 @@ enum PeppyMeterRenderer {
             if template.indicatorSingle {
                 drawSingle(image: baseImage, iw: iw, ih: ih, destX: destX, destY: destY, reveal: reveal, dir: dir)
             } else {
-                drawGrowing(image: baseImage, iw: iw, ih: ih, destX: destX, destY: destY, reveal: reveal, dir: dir)
+                // A symmetric meter gives the edge its mirrored bar grows from, which is that bar's right edge.
+                // A plain right-left bar gives its left edge.
+                let symmetric = template.direction == .centerEdges || template.direction == .edgesCenter
+                let barX = symmetric && dir == .rightLeft ? destX - iw : destX
+                drawGrowing(image: baseImage, iw: iw, ih: ih, destX: barX, destY: destY, reveal: reveal, dir: dir)
             }
         }
 
