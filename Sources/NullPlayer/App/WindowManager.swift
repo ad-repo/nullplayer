@@ -8042,7 +8042,11 @@ class WindowManager {
         // Entering `.wal` from another family: the skin opened its own windows while it loaded, against
         // a player not yet at its frame, so they sat at the screen's left edge. Lay them out now, as
         // launch does once it has settled.
-        if crossesFamily && targetMode.controllerFamily == .winampModern { arrangeWinampModernWindows() }
+        // The scene sweep also lays out the native fallback windows just placed above (playlist, library),
+        // so it cannot hand one's slot to a skin window.
+        if crossesFamily && targetMode.controllerFamily == .winampModern, let player = mainWindowController?.window {
+            arrangeWinampModernScene(player: player)
+        }
         // A detached Equalizer was opened into the Classic column's slot under main; the restore moves it
         // away, so the slot it vacated is closed and the docked windows beneath it move up. The slot closes
         // first: it selects windows by their geometry, and a restored detached window must not be shifted.
@@ -8053,8 +8057,10 @@ class WindowManager {
         }
         restoreDetachedWindowFrames(preservedDetachedFrames, crossesFamily: crossesFamily)
         // The rebuild linked windows that were docked at their temporary layout; the restore may have
-        // moved them apart, so the child links are recomputed from the final arrangement.
-        updateDockedChildWindows()
+        // moved them apart, so the links are recomputed. Links only: a full `updateDockedChildWindows()`
+        // would refit a restored detached Library or ProjectM that sits within the dock threshold of a
+        // hidden main window (Compact Window), and overwrite its restored frame.
+        relinkDockedChildWindows()
 
         // Restore Compact Mode last so it captures the freshly rebuilt window set, not stale state.
         if reenterCompact { enterCompactMode() }
@@ -8199,9 +8205,16 @@ class WindowManager {
     /// Update persistent child window relationships so docked windows follow the
     /// main window when it moves across macOS Spaces.
     func updateDockedChildWindows() {
-        guard let mainWindow = mainWindowController?.window else { return }
+        guard mainWindowController?.window != nil else { return }
         refitDockedPlexBrowserToVerticalStack()
         refitDockedProjectMToVerticalStack()
+        relinkDockedChildWindows()
+    }
+
+    /// The child-link half of `updateDockedChildWindows()`, without the refits that move a docked
+    /// Library or ProjectM. For a caller that has just restored frames it must not disturb.
+    func relinkDockedChildWindows() {
+        guard let mainWindow = mainWindowController?.window else { return }
         let docked = findDockedWindows(to: mainWindow)
 
         // Remove children that are no longer docked — except the window's drop shadow, which is a
