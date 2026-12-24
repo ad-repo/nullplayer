@@ -168,10 +168,13 @@ assemble_app() {
     log_info "Checking for Homebrew references..."
     local bad=0 bin
     while IFS= read -r -d '' bin; do
-        if otool -L "$bin" 2>/dev/null | grep -Eq '^[[:space:]]+(/opt/homebrew|/usr/local)/' \
-           || otool -l "$bin" 2>/dev/null | grep -Eq '^[[:space:]]+path (/opt/homebrew|/usr/local)/'; then
+        # grep -c, not grep -q: -q exits at the first match, and under pipefail otool's SIGPIPE
+        # would then read as "clean". grep -c reads all of otool's output.
+        # -arch all: otool documents the host's slice alone as its default for a universal file.
+        if [[ $(otool -arch all -L "$bin" 2>/dev/null | grep -cE '^[[:space:]]+(/opt/homebrew|/usr/local)/' || true) -gt 0 ]] \
+           || [[ $(otool -arch all -l "$bin" 2>/dev/null | grep -cE '^[[:space:]]+path (/opt/homebrew|/usr/local)/' || true) -gt 0 ]]; then
             log_error "$(basename "$bin") references a Homebrew or /usr/local path:"
-            otool -L "$bin" | grep -E '^[[:space:]]+(/opt/homebrew|/usr/local)/' >&2 || true
+            otool -arch all -L "$bin" | grep -E '^[[:space:]]+(/opt/homebrew|/usr/local)/' >&2 || true
             bad=1
         fi
     done < <({ printf '%s\0' "$MACOS_DIR/NullPlayer"; find "$FRAMEWORKS_DIR" -type f -print0; })

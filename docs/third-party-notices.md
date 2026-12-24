@@ -89,6 +89,3 @@ validation.
 - `Frameworks/libkeyfinder/` exists in the tree but is **not** linked or
   bundled (no `CKeyFinder` target, no references in `Sources/`). If it is ever
   wired into the build, add a manifest entry for it.
-- The bundled Homebrew dylib versions are whatever `scripts/build_dmg.sh` copies
-  from `/opt/homebrew` on the build host; keep the manifest `version` column in
-  sync with the build machine's Homebrew versions when they move.
