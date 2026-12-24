@@ -129,7 +129,7 @@ final class EmbyManager {
 
     // MARK: - Server Persistence
 
-    private func loadSavedServers() {
+    func loadSavedServers() {
         let credentials = KeychainHelper.shared.getEmbyServers()
         servers = credentials.map { cred in
             EmbyServer(

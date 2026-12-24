@@ -67,6 +67,20 @@
 - **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app
   quit as soon as a server track or radio station started playing; nearer 1.0× it could quit later (#1177).
 
+#### Library
+
+- **Fixed: the library reopens on Plex.** Quit with the library open on Plex, it usually came back on Local Files
+  and stayed there on later launches. It now stays on Plex and says it is loading while Plex connects. A server that
+  can't be reached, or a Plex login that can't be read, no longer changes the saved source, and the library goes back
+  to Plex once the account is linked again (#1232).
+- **Fixed: a Plex server that is off shows an error in the library.** The library connected to it again and again,
+  many times a second, and only ever said it was loading. **F5** now tries again, also when the server answered but could
+  not list its libraries, and lists the account's servers when the launch could not (#1232).
+- **Added: Refresh Plex Servers in the library's source menu,** shown when a Plex account is linked but its servers
+  could not be listed, as after a launch without a network (#1232).
+- **Fixed: an Emby server that is off no longer keeps the library connecting.** With the library on Emby it connected
+  again after every failure, thousands of times a second when the server refused it. It now shows the error (#1232).
+
 #### UI Size
 
 - **Changed: UI Size below 100% shrinks only the skin.** With a Modern (`.wal`), Media Player, Audion,

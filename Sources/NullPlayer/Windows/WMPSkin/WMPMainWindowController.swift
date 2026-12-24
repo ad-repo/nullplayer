@@ -431,7 +431,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             ) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, let runtime = self.scriptRuntime,
-                          concerns(LibraryBrowserSource.load() ?? .local) else { return }
+                          concerns(LibraryBrowserSource.restored()) else { return }
                     Task { await self.refreshLibrary(runtime) }
                 }
             })
@@ -441,7 +441,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         ) { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self, let runtime = self.scriptRuntime,
-                      (LibraryBrowserSource.load() ?? .local) != self.libraryBuiltFor else { return }
+                      LibraryBrowserSource.restored() != self.libraryBuiltFor else { return }
                 Task { await self.refreshLibrary(runtime) }
             }
         })
@@ -504,7 +504,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
     /// Hand the script runtime the library the browser's selected source holds (W136). `initial`
     /// is the skin's first load, which has no windows to refresh yet: its `onLoad` is still to run.
     private func refreshLibrary(_ runtime: WMPScriptRuntime, initial: Bool = false) async {
-        libraryBuiltFor = LibraryBrowserSource.load() ?? .local
+        libraryBuiltFor = LibraryBrowserSource.restored()
         let playlistsChanged = await librarySource.rebuild()
         await runtime.setLibrary(librarySource.catalog)
         guard !initial else { return }
