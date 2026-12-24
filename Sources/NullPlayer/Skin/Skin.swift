@@ -57,6 +57,9 @@ struct Skin {
     
     /// Generic window sprites including font (gen.bmp)
     let gen: NSImage?
+
+    /// The letters of `gen`, or nil without all of them
+    let genFont: SkinElements.GenFont?
     
     // MARK: - NullPlayer Custom Assets (loaded from .wsz if present)
     

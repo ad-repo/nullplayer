@@ -9,6 +9,7 @@ extension SkinElements {
     struct GenFont {
         static let charHeight = 7
         private static let activeY = 88, inactiveY = 96
+        private static let letterI = 8
 
         private let active: [CGImage], inactive: [CGImage]
 
@@ -46,37 +47,26 @@ extension SkinElements {
             let letters = cells.prefix(26)
             guard !letters.contains(where: \.isEmpty) else { return nil }
 
+            func isDarker(_ a: NSColor, _ b: NSColor) -> Bool {
+                SkinnedSurfaceStyle.relativeLuminance(a) < SkinnedSurfaceStyle.relativeLuminance(b)
+            }
             /// Whether some line of the letter has enough contrast between its darkest and lightest pixel.
             func isLegible(_ cell: Range<Int>) -> Bool {
                 (0..<charHeight).contains { y in
                     let shades = cell.map { x in
                         let c = rgba(x, y).map { CGFloat($0) / 255 }
                         return NSColor(deviceRed: c[0], green: c[1], blue: c[2], alpha: 1)
-                    }.sorted { SkinnedSurfaceStyle.relativeLuminance($0) < SkinnedSurfaceStyle.relativeLuminance($1) }
-                    return SkinnedSurfaceStyle.contrastRatio(shades[0], shades[shades.count - 1]) >= TextFont.minimumContrast
+                    }
+                    guard let darkest = shades.min(by: isDarker), let lightest = shades.max(by: isDarker) else { return false }
+                    return SkinnedSurfaceStyle.contrastRatio(darkest, lightest) >= TextFont.minimumContrast
                 }
             }
             // An `I` may fill its cell.
-            guard letters.enumerated().allSatisfy({ $0.offset == 8 || isLegible($0.element) }) else { return nil }
+            guard letters.enumerated().allSatisfy({ $0.offset == letterI || isLegible($0.element) }) else { return nil }
             let images = letters.compactMap { cell in
                 row.cropping(to: CGRect(x: cell.lowerBound, y: 0, width: cell.count, height: charHeight))
             }
             return images.count == 26 ? images : nil
         }
-    }
-}
-
-extension Skin {
-    private final class ReadFont { let font: SkinElements.GenFont?; init(_ font: SkinElements.GenFont?) { self.font = font } }
-    private static var genFontKey: UInt8 = 0
-
-    /// The letters of the skin's GEN.BMP, or nil without all of them. Kept with the image, as
-    /// `UnboxedTextSheets` are: views make a renderer per draw.
-    var genFont: SkinElements.GenFont? {
-        guard let gen else { return nil }
-        if let read = objc_getAssociatedObject(gen, &Self.genFontKey) as? ReadFont { return read.font }
-        let font = gen.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(SkinElements.GenFont.init)
-        objc_setAssociatedObject(gen, &Self.genFontKey, ReadFont(font), .OBJC_ASSOCIATION_RETAIN)
-        return font
     }
 }

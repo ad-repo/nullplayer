@@ -1439,9 +1439,8 @@ class SkinRenderer {
     }
     
     /// Draw title text in the skin's GEN.BMP letters, or TEXT.BMP's without them, with a dark background gap
-    /// Reusable across all window title bars (main, playlist, EQ, library, ProjectM, analyzer)
-    /// - Parameter fontScale: Font scale factor. Use 1.0 for views that already apply context scaling
-    ///   (main window, EQ, playlist). Views that draw at actual window size (ProjectM, analyzer,
+    /// For the windows a skin has no artwork for: Library, ProjectM, the analyzer and those that share its chrome
+    /// - Parameter fontScale: Font scale factor. Views that draw at actual window size (ProjectM, analyzer,
     ///   PeppyMeter, Flow) should pass their `controlScale` (= `playlistChromeScale`) so the title
     ///   text follows UI Size in lock-step with the title-bar buttons. The default `Skin.scaleFactor`
     ///   is the fixed 100% value used only where no UI-Size-aware scale is available.
@@ -1454,24 +1453,14 @@ class SkinRenderer {
         
         let scale = fontScale
         let charHeight = CGFloat(SkinElements.GenFont.charHeight) * scale
-        let charSpacing: CGFloat = 0
         let spaceWidth: CGFloat = 4
         
-        // Calculate total text width (scaled width, tight spacing)
-        var totalWidth: CGFloat = 0
-        for (i, char) in text.enumerated() {
-            if char == " " {
-                totalWidth += spaceWidth
-            } else if let letter = font.letter(char, active: isActive) {
-                totalWidth += CGFloat(letter.width) * scale
-                if i < text.count - 1 {
-                    let nextChar = text[text.index(text.startIndex, offsetBy: i + 1)]
-                    if nextChar != " " {
-                        totalWidth += charSpacing
-                    }
-                }
-            }
+        // Each character's letter, nil for a space, and its scaled width; the font has nothing for others
+        let glyphs: [(letter: CGImage?, width: CGFloat)] = text.compactMap { char in
+            if char == " " { return (nil, spaceWidth) }
+            return font.letter(char, active: isActive).map { ($0, CGFloat($0.width) * scale) }
         }
+        let totalWidth = glyphs.reduce(0) { $0 + $1.width }
         
         // Add padding around text for the background gap
         let padding: CGFloat = 10
@@ -1516,29 +1505,17 @@ class SkinRenderer {
         var xPos = gapX + capWidth + padding
         let textY = gapY + (gapHeight - charHeight) / 2
         
-        let chars = Array(text)
-        for (i, char) in chars.enumerated() {
-            if char == " " {
-                xPos += spaceWidth
-                continue
-            }
-            
-            if let letter = font.letter(char, active: isActive) {
-                let scaledWidth = CGFloat(letter.width) * scale
-                
+        for (letter, width) in glyphs {
+            if let letter {
                 // Draw scaled with vertical flip for NSView (bottom-left origin)
                 context.saveGState()
                 context.translateBy(x: xPos, y: textY + charHeight)
                 context.scaleBy(x: 1, y: -1)
                 context.interpolationQuality = .none  // Keep pixel-perfect look
-                context.draw(letter, in: CGRect(x: 0, y: 0, width: scaledWidth, height: charHeight))
+                context.draw(letter, in: CGRect(x: 0, y: 0, width: width, height: charHeight))
                 context.restoreGState()
-                
-                xPos += scaledWidth
-                if i < chars.count - 1 && chars[i + 1] != " " {
-                    xPos += charSpacing
-                }
             }
+            xPos += width
         }
     }
     
@@ -2384,7 +2361,7 @@ class SkinRenderer {
         drawSprite(from: image, sourceRect: layout.leftCorner, to: rightMirrorRect, in: context)
         context.restoreGState()
 
-        // Draw "NULLPLAYER LIBRARY" text using GenFont with proper active/inactive colors
+        // Draw the "LIBRARY" title
         drawLibraryTitleText(in: context, bounds: bounds, titleHeight: titleHeight, isActive: isActive)
         
         drawLibraryWindowTitleSideRails(from: image, in: context, bounds: bounds, titleHeight: titleHeight)

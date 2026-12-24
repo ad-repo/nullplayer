@@ -52,8 +52,8 @@ final class SkinTextLetteringTests: XCTestCase {
     private func skin(_ text: NSImage, _ colors: PlaylistColors, pledit: NSImage? = nil) -> Skin {
         Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
              shufrep: nil, text: text, titlebar: nil,
-             volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: pledit, gen: nil, libraryWindow: nil,
-             nullPlayerLogo: nil, playlistColors: colors, visColors: [], regions: nil, cursors: [:])
+             volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: pledit, gen: nil, genFont: nil,
+             libraryWindow: nil, nullPlayerLogo: nil, playlistColors: colors, visColors: [], regions: nil, cursors: [:])
     }
 
     /// `A` as a new renderer of `skin` draws it, one pixel per point.

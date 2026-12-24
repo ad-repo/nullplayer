@@ -234,7 +234,7 @@ final class PixelArtUpscalerTests: XCTestCase {
         let base = SkinLoader.shared.loadDefault()
         let skin = Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil,
                         posbar: nil, shufrep: nil, text: NSImage(cgImage: sheet, size: NSSize(width: 155, height: 18)),
-                        titlebar: nil, volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil, gen: nil,
+                        titlebar: nil, volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil, gen: nil, genFont: nil,
                         libraryWindow: nil, nullPlayerLogo: nil, playlistColors: PlaylistColors(
                             normalText: .green, currentText: .white, normalBackground: .darkGray,
                             selectedBackground: .blue, font: .systemFont(ofSize: 8)),

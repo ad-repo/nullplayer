@@ -60,13 +60,25 @@ final class ClassicGenFontTests: XCTestCase {
         }
     }
 
+    /// The skin the app starts with keeps its own letters.
+    func testTheBundledSilverSkinHasItsLetters() throws {
+        let url = try XCTUnwrap(BundleHelper.url(forResource: "NullPlayer-Silver", withExtension: "wsz",
+                                                 subdirectory: "Resources/Skins"))
+        let font = try XCTUnwrap(try SkinLoader.shared.load(from: url).genFont)
+        let widths = [6, 7, 7, 6, 6, 6, 7, 6, 4, 6, 7, 5, 8, 6, 6, 6, 7, 7, 6, 5, 6, 6, 8, 7, 6, 5]
+        for active in [true, false] {
+            XCTAssertEqual(alphabet.map { font.letter($0, active: active)?.width }, widths, "active \(active)")
+        }
+    }
+
     func testOnlyLettersAreInTheFont() throws {
         let font = try XCTUnwrap(SkinElements.GenFont(sheet: sheet(widths: Array(repeating: 5, count: 26))))
         XCTAssertNotNil(font.letter("a", active: true))
         for character in " 1é[@" as String { XCTAssertNil(font.letter(character, active: true), "\(character)") }
     }
 
-    /// Technics SL1200 Turntables: no separator after the Z. Bento Classified: a sheet narrower than the default's.
+    /// The shape of Technics SL1200 Turntables' sheet: it ends with the Z, with no separator after it. (That skin's
+    /// letters are too faint to be used.)
     func testTheLastLetterMayEndAtTheSheetsEdge() throws {
         let font = try XCTUnwrap(SkinElements.GenFont(sheet: sheet(widths: Array(repeating: 5, count: 26), width: 156, height: 103)))
         XCTAssertEqual(font.letter("Z", active: true)?.width, 5)

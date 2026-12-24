@@ -309,7 +309,7 @@ let genFontPatterns: [(Character, Int, [String])] = [
     ("Z", 5, ["#####", "   # ", "  #  ", " #   ", "#####", "     "]),
 ]
 
-// GenFont charPositions (x, width) for A-Z as specified in SkinElements
+// GenFont cells (x, width) for A-Z, one separator column apart
 let genFontCharPositions: [(Int, Int)] = [
     (1, 6),    // A
     (8, 7),    // B
@@ -1219,10 +1219,16 @@ func generateGen(dir: String) {
     for py in 72..<86 { setPixel(rep, x: 52, y: py, r: C.shadow.0, g: C.shadow.1, b: C.shadow.2) }
     for px in 42..<53 { setPixel(rep, x: px, y: 85, r: C.shadow.0, g: C.shadow.1, b: C.shadow.2) }
 
-    // --- GenFont Active alphabet at y=89, 6px tall ---
+    // --- GenFont alphabets: 7px cells at y=88 (active) and y=96 (inactive), letters from their 2nd line ---
     // Dark LCD background with bright text for maximum readability
     fillRect(rep, x: 0, y: 87, w: 194, h: 8, C.insetBG)
     fillRect(rep, x: 0, y: 95, w: 194, h: 8, C.insetBG)
+
+    // The colour at a row's top left separates the letters: a column before the A and after each letter
+    for x in [0] + genFontCharPositions.map({ $0.0 + $0.1 }) {
+        fillRect(rep, x: x, y: 88, w: 1, h: 7, (0, 198, 255))
+        fillRect(rep, x: x, y: 96, w: 1, h: 7, (0, 198, 255))
+    }
 
     // Draw each letter at exact x positions from genFontCharPositions
     for (i, entry) in genFontPatterns.enumerated() {
