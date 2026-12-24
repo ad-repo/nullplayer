@@ -9,7 +9,6 @@ extension SkinElements {
     struct GenFont {
         static let charHeight = 7
         private static let activeY = 88, inactiveY = 96
-        private static let letterI = 8
 
         private let active: [CGImage], inactive: [CGImage]
 
@@ -58,8 +57,7 @@ extension SkinElements {
                     return SkinnedSurfaceStyle.contrastRatio(darkest, lightest) >= TextFont.minimumContrast
                 }
             }
-            // An `I` may fill its cell.
-            guard letters.enumerated().allSatisfy({ $0.offset == letterI || isLegible($0.element) }) else { return nil }
+            guard letters.allSatisfy(isLegible) else { return nil }
             let images = letters.compactMap { cell in
                 row.cropping(to: CGRect(x: cell.lowerBound, y: 0, width: cell.count, height: charHeight))
             }

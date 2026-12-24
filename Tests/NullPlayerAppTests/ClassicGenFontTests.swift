@@ -104,10 +104,12 @@ final class ClassicGenFontTests: XCTestCase {
         XCTAssertEqual(font.letter("Z", active: false)?.width, 5)
     }
 
-    func testAnIMayFillItsCell() throws {
-        var widths = Array(repeating: 5, count: 26)
-        widths[8] = 1
-        XCTAssertEqual(try XCTUnwrap(SkinElements.GenFont(sheet: sheet(widths: widths))).letter("I", active: true)?.width, 1)
+    func testAnEmptyICellIsNotALetter() {
+        // The I, from x 49, has only its background.
+        for (top, active) in [(88, true), (96, false)] {
+            let empty = (top..<top + 7).map { (x: 49, y: $0, rgb: box) }
+            XCTAssertNil(SkinElements.GenFont(sheet: sheet(widths: Array(repeating: 5, count: 26), extra: empty)), "active \(active)")
+        }
     }
 
     /// Winamp's own skin: a separator is told by its top pixel, whatever is below it.

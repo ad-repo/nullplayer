@@ -90,8 +90,8 @@
 - **Fixed: garbled window titles in classic skins such as Winamp5 Classified, Onkyo Integra and Technics SL1200.**
   The titles of the Library, Visualizations, Waveform and other windows are cut from the skin's own letters where
   it has them, not where Winamp's default skin does, and no longer lose their top row. Where those are too faint to
-  read, as in Onkyo Integra and Technics SL1200, the titles are in the skin's marquee font. The letters stay inside
-  the title bar at large UI Sizes, and the default skin's M and W lose a stray stroke (#1226).
+  read, as in Onkyo Integra and Technics SL1200, the titles are in the skin's marquee font. The skin's own letters
+  stay inside the title bar at large UI Sizes, and the default skin's M and W lose a stray stroke (#1226).
 
 #### AIMP skins
 
