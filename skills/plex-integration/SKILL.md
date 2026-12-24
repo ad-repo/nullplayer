@@ -45,6 +45,14 @@ At launch `PlexManager.serverListTask` finishes once `servers` is set, and `serv
 after the selected server has connected or failed to, 5 seconds or more for each address that does
 not answer. Await the first to reach a server by ID, the second to use `serverClient`.
 
+The library browser restored on Plex is created before that list arrives, so
+`LibraryBrowserModel.restoredSource()` keeps a linked account's saved server as the source, and the list says it is
+loading. `PlexManager.connect(toServerID:)` waits for the launch's own listing and connection instead of making a
+second one. When the connection fails, `plexStateDidChange` shows the error and must not reload: a reload connects
+again, which fails again, without end. Refresh (F5) is the retry; it lists the servers first when there are none.
+Local shown because a server or its login is missing is not saved over the saved source.
+`.wmz` skins read the same `restoredSource()`. Tests: `LibraryBrowserPlexLaunchTests`, which answer for plex.tv.
+
 ### Many tracks by rating key
 
 `GET /library/metadata/<id>,<id>,…` answers 200 without the IDs the server does not have, and 404

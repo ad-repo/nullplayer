@@ -46,33 +46,36 @@ extension LibraryBrowserModel {
     @objc private func plexStateDidChange() {
         DispatchQueue.main.async { [weak self] in
             guard let self, case .plex = self.currentSource else { return }
-            if case .connecting = PlexManager.shared.connectionState {
+            switch PlexManager.shared.connectionState {
+            case .connecting:
                 self.loadState = .loading
-                return
+            // Not reloaded: that would connect again, fail again and so on without end.
+            case .error(let error) where self.needsPlexConnection:
+                self.loadState = .failed(error.localizedDescription)
+            case .disconnected where self.needsPlexConnection:
+                self.loadState = .failed(PlexServerError.serverOffline.localizedDescription)
+            default:
+                self.reloadData()
             }
-            self.reloadData()
         }
     }
 
     @objc private func plexServerDidChange() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            // The source's server is not on the account's list: show the first that is.
+            if self.currentSource.isPlex, let listed = Self.configuredSource(for: self.currentSource),
+               listed != self.currentSource {
+                self.currentSource = listed
+                return
+            }
             if case .connecting = PlexManager.shared.connectionState {
                 // The server list changed mid-connect; the link state may have, too.
                 self.onChange?(.listState)
                 return
             }
-            guard self.currentSource.isPlex || self.pendingSourceRestore != nil else { return }
-            // A server source saved before its server list loaded: the saved server, else the
-            // first of its kind.
-            if let pending = self.pendingSourceRestore {
-                self.pendingSourceRestore = nil
-                if pending != .local, let restored = Self.configuredSource(for: pending) {
-                    NSLog("LibraryBrowserModel: Restoring pending source")
-                    self.currentSource = restored
-                    return
-                }
-            }
+            // Without a connection, `plexStateDidChange` says what the list shows.
+            guard self.currentSource.isPlex, !self.needsPlexConnection else { return }
             NSLog("LibraryBrowserModel: Server changed, clearing cache and reloading")
             self.clearAllCachedData()
             self.reloadData()

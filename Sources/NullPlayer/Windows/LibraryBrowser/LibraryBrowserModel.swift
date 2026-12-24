@@ -50,8 +50,6 @@ final class LibraryBrowserModel: NSObject {
             sourceDidChange()
         }
     }
-    /// A saved server source whose server list had not loaded yet; restored on `serversDidChange`.
-    var pendingSourceRestore: LibraryBrowserSource?
 
     var browseMode: LibraryBrowseMode = .artists {
         didSet {
@@ -273,8 +271,9 @@ final class LibraryBrowserModel: NSObject {
         super.init()
         loadColumns()
         // Set directly, so `currentSource`'s observer does not start a load before the view listens.
-        (currentSource, pendingSourceRestore) = Self.restoredSource()
-        currentSource.save()
+        currentSource = Self.restoredSource()
+        // Local in place of a saved server that is not available now is not saved over it.
+        if !currentSource.isLocal || LibraryBrowserSource.load() == nil { currentSource.save() }
         // Internet Radio and YouTube list their content on the Radio tab.
         if currentSource.usesRadioTab { browseMode = .radio }
         observeNotifications()
@@ -285,18 +284,17 @@ final class LibraryBrowserModel: NSObject {
         NotificationCenter.default.removeObserver(self)
     }
 
-    /// The saved source when its server is still configured. A server source saved before the
-    /// server list has loaded is returned as pending, with Local shown meanwhile.
-    private static func restoredSource() -> (LibraryBrowserSource, pending: LibraryBrowserSource?) {
+    /// The saved source, or Local when its server is not configured. Plex lists its servers only after
+    /// launch: until then a linked account's saved server stands (`plexServerDidChange`).
+    static func restoredSource() -> LibraryBrowserSource {
         guard let saved = LibraryBrowserSource.load() else {
             if PlexManager.shared.isLinked, let first = PlexManager.shared.servers.first {
-                return (.plex(serverId: first.id), nil)
+                return .plex(serverId: first.id)
             }
-            return (.local, nil)
+            return .local
         }
-        if saved.isPlex && !PlexManager.shared.isLinked { return (.local, nil) }
-        if let source = configuredSource(for: saved) { return (source, nil) }
-        return (.local, saved)
+        if saved.isPlex && !PlexManager.shared.isLinked { return .local }
+        return configuredSource(for: saved) ?? (saved.isPlex ? saved : .local)
     }
 
     /// `source` if its server is configured, else the first configured server of its kind; nil

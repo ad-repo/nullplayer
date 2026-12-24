@@ -29,7 +29,7 @@ final class WMPLibrarySource {
     /// Rebuild for the browser's current source. Returns true when the playlist list the skin
     /// fills its chooser from changed — the caller loads those views again.
     func rebuild() async -> Bool {
-        let selected = LibraryBrowserSource.load() ?? .local
+        let selected = LibraryBrowserModel.restoredSource()
         let previousNames = catalog.playlists.map(\.name)
         let previousSource = catalog.sourceID
         source = selected

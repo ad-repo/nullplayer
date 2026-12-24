@@ -128,7 +128,7 @@ class PlexManager {
     
     // MARK: - Private Properties
     
-    private let authClient: PlexAuthClient
+    let authClient: PlexAuthClient
     private var linkingTask: Task<Bool, Error>?
     
     /// Flag to prevent concurrent server refreshes
@@ -143,7 +143,7 @@ class PlexManager {
     
     // MARK: - Account Persistence
     
-    private func loadSavedAccount() {
+    func loadSavedAccount() {
         guard let savedAccount = KeychainHelper.shared.getPlexAccount() else {
             NSLog("PlexManager: No saved account found in keychain")
             return
@@ -277,16 +277,6 @@ class PlexManager {
             }
             onServersListed()
             
-            // Determine which server to connect to
-            var serverToConnect: PlexServer? = nil
-            
-            if let savedServerID = UserDefaults.standard.string(forKey: "PlexCurrentServerID"),
-               let savedServer = fetchedServers.first(where: { $0.id == savedServerID }) {
-                serverToConnect = savedServer
-            } else if let firstServer = fetchedServers.first {
-                serverToConnect = firstServer
-            }
-            
             // Connect to the server using the full connection logic (tries all connections)
             if let server = serverToConnect {
                 do {
@@ -305,6 +295,12 @@ class PlexManager {
         }
     }
     
+    /// The server `refreshServers` connects to: the last one used, else the first.
+    private var serverToConnect: PlexServer? {
+        let lastUsed = UserDefaults.standard.string(forKey: "PlexCurrentServerID")
+        return servers.first { $0.id == lastUsed } ?? servers.first
+    }
+
     /// Refresh servers without throwing (for background refresh)
     private func refreshServersInBackground(onServersListed: () -> Void) async {
         do {
@@ -437,6 +433,22 @@ class PlexManager {
         NSLog("PlexManager: Connected to server '%@'", server.name)
     }
     
+    /// Connect to the account's server with this ID, listing the servers first when none are. At launch it
+    /// waits for the list, and for the launch's own connection when that is to the same server.
+    @MainActor
+    func connect(toServerID id: String) async throws {
+        await serverListTask?.value
+        if serverToConnect?.id == id { await serverRefreshTask?.value }
+        try Task.checkCancellation()
+        if servers.isEmpty {
+            // In a task of its own: cancelled halfway, it would leave "cancelled" as the connection's error.
+            try await Task { try await refreshServers() }.value
+        }
+        guard currentServer?.id != id || serverClient == nil else { return }
+        guard let server = servers.first(where: { $0.id == id }) else { throw PlexServerError.serverNotFound }
+        try await connect(to: server)
+    }
+
     /// The connected client when `server` is the current one, else a `workingClient(for:)`.
     func client(for server: PlexServer) async throws -> PlexServerClient {
         // On main, where `connect(to:)` sets the two together: a launch may still be connecting.
