@@ -60,6 +60,7 @@ tmp/
 # Binary frameworks (downloaded by scripts/bootstrap.sh)
 Frameworks/VLCKit.framework/
 Frameworks/libprojectM-4.dylib
+# No longer used; checkouts from before aubio was built from source still have these
 Frameworks/libaubio.5.dylib
 Frameworks/libaubio.dylib
 

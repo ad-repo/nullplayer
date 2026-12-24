@@ -37,6 +37,13 @@
 
 ### Fixes and improvements
 
+- **BPM detection builds from source.** aubio's tempo code (0.4.9) is compiled into NullPlayer, so a
+  source build no longer needs `brew install aubio`, and the app links for Intel Macs (#1060, M82). The
+  bundle no longer carries libsndfile, FLAC, Opus, LAME or mpg123, which only aubio used. The app
+  now builds for x86_64 (Intel), tested under Rosetta only.
+- **Smaller app and download.** The app bundle carries only the code its own architecture runs. The
+  video, MilkDrop, Ogg and Vorbis libraries no longer bring their unused Intel half to Apple Silicon.
+
 #### Skins
 
 - **Fixed: Classic always stacks main window, EQ, playlist.** Switching to Classic from another family

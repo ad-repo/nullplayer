@@ -11,8 +11,8 @@
 #
 # Why a script: the manual route has three traps, each of which fails as something other than itself.
 #
-#   * `Frameworks/` is only partly tracked (libaubio/, libkeyfinder/, libprojectm-4/, libaubio.5.dylib
-#     are in git), so a fresh worktree has no VLCKit and fails with `no such module 'VLCKit'`.
+#   * `Frameworks/` is only partly tracked (libkeyfinder/, libprojectm-4/ are in git; aubio is
+#     built from source under Sources/CAubio), so a fresh worktree has no VLCKit and fails with `no such module 'VLCKit'`.
 #   * Linking the whole directory lands the link *inside* the tracked one as `Frameworks/Frameworks`
 #     (the same error), or, replacing it, deletes tracked files so `capture` refuses the tree. So
 #     this links each untracked **entry**, never the directory.

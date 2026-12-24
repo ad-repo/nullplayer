@@ -56,7 +56,7 @@ AVS is exempt from CLAUDE.md's Winamp-source rule: it is a BSD-licensed visualiz
   - The `.patch` files and licences.
 - **Not vendored:** `e_example_effect` and the ffmpeg video reader (`video_libav`, hence `NO_FFMPEG`). Upstream's library comments Text out of `effect_library.cpp`; NullPlayer builds its own (`upstream_port/e_text.cpp`).
 
-**x86_64** uses EEL2's portable bytecode interpreter (`EEL_TARGET_PORTABLE`, set in `ns-eel.h`), because EEL2's x64 JIT needs a NASM object. The whole app does not link for x86_64 yet: the committed `libaubio` is arm64-only (M82). The port was verified there with a standalone clang harness under Rosetta, and every preset loaded except Spacefolding (since fixed by the APE aliases). The x86-only code paths that now have C ports (Texer II, Convolution) still compile there and keep their asm on i386 only.
+**x86_64** uses EEL2's portable bytecode interpreter (`EEL_TARGET_PORTABLE`, set in `ns-eel.h`), because EEL2's x64 JIT needs a NASM object. The app links for x86_64: aubio is compiled from source in `Sources/CAubio`, so the arm64-only `libaubio` of M82 is gone. The port was verified there with a standalone clang harness under Rosetta, and every preset loaded except Spacefolding (since fixed by the APE aliases). The x86-only code paths that now have C ports (Texer II, Convolution) still compile there and keep their asm on i386 only.
 
 ## Patches to upstream
 
@@ -204,7 +204,7 @@ The read-only arrays are effect output and are not shown.
 
 ## Gaps (tasks/MISC_TASKS.md)
 
-- M82: no x86_64 app link (arm64-only `libaubio`).
+- None open.
 
 ## Licensing
 

@@ -20,10 +20,6 @@ PROJECTM_FILE="libprojectM-4.1.8-macos.tar.gz"
 PROJECTM_SHA256="cfc0f1db6c64b1036b94b43afb7acd077a21076a9b65414e7cb7a225e000562c"
 PROJECTM_TARGET="Frameworks/libprojectM-4.dylib"
 
-AUBIO_FILE="libaubio-macos.tar.gz"
-AUBIO_SHA256="1f0ac265a1ee674b9d721ae598c8aca15fe98e78bd680ce3d462504cd5d9c78b"
-AUBIO_TARGET="Frameworks/libaubio.5.dylib"
-
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -182,14 +178,6 @@ install_framework() {
         log_info "Created symlink: libprojectM-4.4.dylib -> $dylib_name"
     fi
     
-    # Create unversioned symlink for libaubio (linker looks for libaubio.dylib)
-    if [[ "$target" == *"libaubio"* ]]; then
-        local dylib_dir=$(dirname "${REPO_ROOT}/${target}")
-        local dylib_name=$(basename "${REPO_ROOT}/${target}")
-        ln -sf "$dylib_name" "${dylib_dir}/libaubio.dylib"
-        log_info "Created symlink: libaubio.dylib -> $dylib_name"
-    fi
-    
     rm -f "$tmpfile"
     log_success "${name} installed successfully"
     return 0
@@ -229,7 +217,7 @@ main() {
     fi
 
     # libprojectM -- re-download when missing, forced, or the on-disk dylib's
-    # version does not match the pinned archive. Unlike libaubio, this dylib is
+    # version does not match the pinned archive. This dylib is
     # not tracked in git, so a checkout that already bootstrapped an older release
     # would otherwise keep building the stale dylib -- with the crash fix absent --
     # even though the committed headers and notices claim the new version.
@@ -266,16 +254,6 @@ main() {
         echo ""
     else
         log_success "libprojectM already installed (${PROJECTM_EXPECTED_VERSION})"
-    fi
-    
-    # libaubio
-    if [[ "$FORCE" == true ]] || [[ ! -e "${REPO_ROOT}/${AUBIO_TARGET}" ]]; then
-        if ! install_framework "libaubio" "$AUBIO_FILE" "$AUBIO_SHA256" "$AUBIO_TARGET"; then
-            failed=1
-        fi
-        echo ""
-    else
-        log_success "libaubio already installed"
     fi
     
     # Summary
