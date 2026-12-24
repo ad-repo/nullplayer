@@ -379,8 +379,8 @@ final class WinampModernAudioEngineHost: WinampModernHost {
     /// a needle behaves identically wherever it is drawn. Registered alongside the spectrum consumer
     /// and released with it, so the stereo tap is idle when no `.wal` skin is loaded.
     /// The `.wal` VU tap. Its own meter, on Winamp's linear scale — not PeppyMeter's, whose model
-    /// measures the same audio for artwork calibrated differently (`WinampModernLevelMeter`).
-    private lazy var levelMeter = WinampModernLevelMeter(consumerId: consumerID + ".vu")
+    /// measures the same audio for artwork calibrated differently (`BlockLevelMeter`).
+    private lazy var levelMeter = BlockLevelMeter(consumerId: consumerID + ".vu", measure: .peak)
     var vuLevels: (left: Double, right: Double) { levelMeter.levels }
 
     /// The oscilloscope's PCM. Lazy beside `levelMeter`, but unlike it **not** started with the rest
@@ -447,7 +447,7 @@ final class WinampModernAudioEngineHost: WinampModernHost {
 
     /// What the skin's window installs to hear that the audio went quiet — the one clock that can
     /// get a paused analyzer's bars and a scope's flat line actually *painted*
-    /// (`WinampModernLevelMeter.onSilence`). On the host because the meter is the host's.
+    /// (`BlockLevelMeter.onSilence`). On the host because the meter is the host's.
     var visualizationSilenceHandler: (() -> Void)? {
         get { levelMeter.onSilence }
         set { levelMeter.onSilence = newValue }

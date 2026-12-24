@@ -1,8 +1,16 @@
 import Foundation
 import NullPlayerCore
 
-/// Program level per channel for a `.wal` skin's VU meters — what `System.getLeftVUMeter()` and
-/// `getRightVUMeter()` answer with.
+/// Program level per channel, measured over ~13 ms blocks played out in step with the audio. Two
+/// families read it, each on its own player's scale (`Measure`):
+///
+/// - a `.wal` skin's VU meters (`.peak`), what `System.getLeftVUMeter()` and `getRightVUMeter()`
+///   answer with — everything below is that family's measurement history;
+/// - an AIMP skin's meters (`.rms`). They read the raw block through `level(at:)`, not `levels`:
+///   the skin's gauges own the ballistics, so the falloff below must not apply to them. AIMP's level
+///   is about 200 × a block's RMS (`AIMPSkinFrameFeedback.level(rms:)`, #1238).
+///
+/// For a `.wal` skin:
 ///
 /// **Linear peak amplitude**, which is Winamp's own scale. A skin does the perceptual conversion
 /// itself: Defix maps the byte through `73.813 · x^¼ − 100` and then applies its own attack/decay
@@ -43,8 +51,23 @@ import NullPlayerCore
 /// calibration (Phase 27.5 → Phase 28).
 ///
 /// The measurement runs on the **posting thread**; the main thread only reads the played-out block.
-final class WinampModernLevelMeter {
+final class BlockLevelMeter {
+    /// What a block measures: its peak absolute amplitude (Winamp's VU byte) or its RMS amplitude
+    /// (AIMP's level). Both 0…1 linear.
+    enum Measure {
+        case peak, rms
+
+        /// This measurement of a slice of samples, in dBFS.
+        func dbfs(_ slice: [Float]) -> Float {
+            switch self {
+            case .peak: return AudioAnalysisDSP.peakDBFS(slice)
+            case .rms: return AudioAnalysisDSP.rmsDBFS(slice)
+            }
+        }
+    }
+
     private let consumerId: String
+    private let measure: Measure
     private var observer: NSObjectProtocol?
     private var running = false
 
@@ -85,8 +108,9 @@ final class WinampModernLevelMeter {
     static let maximumInterval: TimeInterval = 0.25
     static let maximumBlocks = 32
 
-    init(consumerId: String) {
+    init(consumerId: String, measure: Measure) {
         self.consumerId = consumerId
+        self.measure = measure
     }
 
     /// Latest level per channel, 0…1 linear, with a VU's falloff. Read on the main thread, once per
@@ -161,7 +185,7 @@ final class WinampModernLevelMeter {
     /// queue, never the audio thread; one callback per transition into silence, cleared when the next
     /// buffer arrives, so a paused player costs four wakeups a second and nothing else.
     private func startSilenceWatch() {
-        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "winampModern.silenceWatch"))
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "levelMeter.silenceWatch"))
         timer.schedule(deadline: .now() + Self.silenceWatchInterval,
                        repeating: Self.silenceWatchInterval, leeway: .milliseconds(50))
         timer.setEventHandler { [weak self] in
@@ -211,8 +235,8 @@ final class WinampModernLevelMeter {
         let measured = previous.map { now - $0 } ?? Self.blockTarget * 4
         let interval = min(Self.maximumInterval, max(Self.minimumInterval, measured))
         let count = min(Self.maximumBlocks, max(1, Int((interval / Self.blockTarget).rounded())))
-        let leftBlocks = Self.blockPeaks(left, count: count)
-        let rightBlocks = Self.blockPeaks(right, count: count)
+        let leftBlocks = Self.blockLevels(left, count: count, measure: measure)
+        let rightBlocks = Self.blockLevels(right, count: count, measure: measure)
         let measuredBlocks = (0..<count).map {
             Level(left: leftBlocks[$0], right: rightBlocks[$0])
         }
@@ -227,9 +251,9 @@ final class WinampModernLevelMeter {
         lock.unlock()
     }
 
-    /// Peak absolute amplitude of each of `count` equal slices, 0…1. A slice with no samples in it
-    /// inherits the one before rather than reading as a hole in the audio.
-    static func blockPeaks(_ samples: [Float], count: Int) -> [Double] {
+    /// The `measure` (peak or RMS amplitude) of each of `count` equal slices, 0…1. A slice with no
+    /// samples in it inherits the one before rather than reading as a hole in the audio.
+    static func blockLevels(_ samples: [Float], count: Int, measure: Measure) -> [Double] {
         guard count > 0 else { return [] }
         guard !samples.isEmpty else { return Array(repeating: 0, count: count) }
         var peaks = [Double](repeating: 0, count: count)
@@ -241,7 +265,7 @@ final class WinampModernLevelMeter {
                 continue
             }
             let slice = Array(samples[start..<min(samples.count, end)])
-            peaks[index] = amplitude(dbfs: Double(AudioAnalysisDSP.peakDBFS(slice)))
+            peaks[index] = amplitude(dbfs: Double(measure.dbfs(slice)))
         }
         return peaks
     }

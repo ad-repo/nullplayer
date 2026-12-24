@@ -157,8 +157,9 @@ made shareable in its own change, naming the families it touches:
 - `TrackArtworkLoader` (`Utilities/`, WMP's loader moved there) for the cover-art displays;
 - `EQPreset.apply(to:)` (WMP's `eq.currentPreset`) for the EQ popup's presets;
 - `ClosureMenuItem` (`Utilities/`, as `TrackVerb`'s menu) for the popups and context menu;
-- `PeppyMeterLevels.dbfs(fromVolume:floor:)` for the meters' level, so the host no longer re-derives
-  PeppyMeter's mapping;
+- `BlockLevelMeter` (`Visualization/`, the `.wal` family's meter moved there, #1238) for the meters'
+  level: RMS over ~13 ms blocks, where a `.wal` skin reads their peak, and AIMP's level is 200 × it
+  (`AIMPSkinFrameFeedback.level(rms:)`);
 - `PlaylistDrop` (`Utilities/`, the classic and Modern windows') for dropped files, cue sheets read
   off the main thread;
 - `INIFile` (`Utilities/`, Sonique's reader) with `repeatedSections: .continued` for `.lng` files

@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **201**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **203**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -32,6 +32,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     test a sender's `Tag` against `null`. **Done when** a `Tag` nobody set reads as `null` there, a
     test runs `SbtnOnUp` through `ActiveHandlerMain` with no action asked, Soot's transport keys still
     work, and the settings window opens with the track unchanged.
+201. **The level meters' extremes are wider than AIMP's** (left by #1238, 2026-12-24). The meters read AIMP's level,
+    200 × the RMS of ~13 ms blocks (`AIMPSkinFrameFeedback.level(rms:)`, `BlockLevelMeter`). Measured on 220V AIO's
+    bars, 240 readings a track in each player: on `01-hackbeat.mp3` the median matches (NullPlayer 38%, AIMP 43%),
+    but NullPlayer is full 8% of the time where AIMP is full 2%, and its p90 is 91–95% against 78%. On
+    `04-local-forecast-elevator.mp3` the meters are dark 42% of the time against 24%, with a mean of 5% against 10%.
+    Offline, the same model on the full-rate track fits AIMP on both (p90 82% and 16% against 78% and 19%). The
+    likely cause: the tap thins each buffer to 512 samples, so a block's RMS rests on about 64 of them. Not tried:
+    `.audioStereoPCMFullDataUpdated` as the meter's source (shared with the `.wal` meter: needs the maintainer's
+    yes). **Done when** 220V AIO's bars on both tracks fall within 5 points of AIMP's median, p90 and dark/full
+    shares, by the same capture method (`scripts/aimp_oracle.sh` plus 120 window captures at 0.25 s).
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
     reads the target's own value. **Still open:** Pioneer RT-707's `AutomataReverse` (`currentvalue+value`) did not move
@@ -372,6 +382,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
 
 ## P4 — users never see it: code quality, tests, tooling
+
+202. **`AIMPSkinMainWindowController.swift` is 977 lines** (seen by #1238's review, 2026-12-24), so the next AIMP
+    change that adds a concern there crosses CLAUDE.md's ~1,000-line limit. The candidate to move out first is
+    `makeRuntime`, which wires the runtime's callbacks (`onStateChange`, `refreshPlayer`, `levels`,
+    `onClockChange`, `onAction`). **Done when** the file is well under 1,000 lines with no change in behaviour.
 
 180. **The playlist painter branches on whether a skin wrote its indents** (pre-PR review of the Soot
     fix, ad-repo/nullplayer#1040, 2026-12-20). `AIMPSkinPainter+Lists.drawGroupedRows` keys `headerTextX`,

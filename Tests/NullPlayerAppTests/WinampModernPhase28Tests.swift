@@ -384,8 +384,8 @@ final class WinampModernPhase28Tests: XCTestCase {
         // A sparse transient: one full-scale sample in a quiet buffer.
         var samples = [Float](repeating: 0.02, count: 512)
         samples[100] = 1.0
-        let peak = WinampModernLevelMeter.amplitude(dbfs: Double(AudioAnalysisDSP.peakDBFS(samples)))
-        let rms = WinampModernLevelMeter.amplitude(dbfs: Double(AudioAnalysisDSP.rmsDBFS(samples)))
+        let peak = BlockLevelMeter.amplitude(dbfs: Double(AudioAnalysisDSP.peakDBFS(samples)))
+        let rms = BlockLevelMeter.amplitude(dbfs: Double(AudioAnalysisDSP.rmsDBFS(samples)))
         XCTAssertEqual(peak, 1.0, accuracy: 1e-6)
         XCTAssertLessThan(rms, 0.06, "the RMS of the same buffer is what pinned the needle to its rest")
     }
@@ -394,11 +394,11 @@ final class WinampModernPhase28Tests: XCTestCase {
     /// dense music — the buffer is 50–100 ms and something in it is always loud — which is why the
     /// needle sat high and still. Split into Winamp-sized blocks, the same buffer has a quiet half
     /// and a loud half, and that difference is what the needle is supposed to show.
-    func testBlockPeaksSeeWhatTheWholeBufferPeakHides() {
+    func testBlockLevelsSeeWhatTheWholeBufferPeakHides() {
         var samples = [Float](repeating: 0.02, count: 512)
         for index in 256..<512 { samples[index] = 0.8 }
-        let whole = WinampModernLevelMeter.amplitude(dbfs: Double(AudioAnalysisDSP.peakDBFS(samples)))
-        let blocks = WinampModernLevelMeter.blockPeaks(samples, count: 4)
+        let whole = BlockLevelMeter.amplitude(dbfs: Double(AudioAnalysisDSP.peakDBFS(samples)))
+        let blocks = BlockLevelMeter.blockLevels(samples, count: 4, measure: .peak)
 
         XCTAssertEqual(whole, 0.8, accuracy: 1e-3, "one number for the buffer, and it is the loud half")
         XCTAssertEqual(blocks.count, 4)
@@ -409,7 +409,7 @@ final class WinampModernPhase28Tests: XCTestCase {
     /// An arriving buffer is handed out one block at a time as real time passes, so a skin polling
     /// every 17 ms sees successive blocks instead of the same number five times over.
     func testBlocksArePlayedOutInStepWithTheAudio() {
-        let meter = WinampModernLevelMeter(consumerId: "test.playout")
+        let meter = BlockLevelMeter(consumerId: "test.playout", measure: .peak)
         var samples = [Float](repeating: 0, count: 400)
         for index in 200..<400 { samples[index] = 1.0 }
         // Two arrivals 40 ms apart: the second one is the buffer whose cadence is measurable.
@@ -427,7 +427,7 @@ final class WinampModernPhase28Tests: XCTestCase {
     /// the needles hung wherever the music left them. Running off the end of the played-out blocks is
     /// the silence signal, after a short hold for the jitter between two taps.
     func testTheMeterFallsToSilenceWhenTheTapStops() {
-        let meter = WinampModernLevelMeter(consumerId: "test.silence")
+        let meter = BlockLevelMeter(consumerId: "test.silence", measure: .peak)
         let loud = [Float](repeating: 1, count: 256)
         meter.receive(left: loud, right: loud, at: 200)
         meter.receive(left: loud, right: loud, at: 200.04)
@@ -442,11 +442,11 @@ final class WinampModernPhase28Tests: XCTestCase {
     /// Silence is zero and nothing is ever out of range, whatever the measurement answers — a `-inf`
     /// dBFS for a digitally silent buffer used to come through as a `nan` level.
     func testAmplitudeIsBoundedAndSilenceIsZero() {
-        XCTAssertEqual(WinampModernLevelMeter.amplitude(dbfs: -.infinity), 0)
-        XCTAssertEqual(WinampModernLevelMeter.amplitude(dbfs: .nan), 0)
-        XCTAssertEqual(WinampModernLevelMeter.amplitude(dbfs: 0), 1)
-        XCTAssertEqual(WinampModernLevelMeter.amplitude(dbfs: 12), 1, "no headroom above full scale")
-        XCTAssertEqual(WinampModernLevelMeter.amplitude(dbfs: -6), 0.501, accuracy: 0.001)
+        XCTAssertEqual(BlockLevelMeter.amplitude(dbfs: -.infinity), 0)
+        XCTAssertEqual(BlockLevelMeter.amplitude(dbfs: .nan), 0)
+        XCTAssertEqual(BlockLevelMeter.amplitude(dbfs: 0), 1)
+        XCTAssertEqual(BlockLevelMeter.amplitude(dbfs: 12), 1, "no headroom above full scale")
+        XCTAssertEqual(BlockLevelMeter.amplitude(dbfs: -6), 0.501, accuracy: 0.001)
     }
 
     // MARK: - Fixtures

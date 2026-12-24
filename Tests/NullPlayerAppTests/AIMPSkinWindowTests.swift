@@ -6,15 +6,19 @@ import XCTest
 @MainActor
 final class AIMPSkinWindowTests: XCTestCase {
 
-    /// The level model's 0–100 above its floor as the host's 0–1. The 0–145 scale with 100 at 0 dB is
-    /// the skin guide's reading (`skills/aimp-skin-guide/reference/layout.md`, "about 0–145"), not a
-    /// measurement this test makes: RMS at −8 dBFS stands on that mark under that reading.
-    func testMeterLevelPutsMinusEightDBFSOnTheZeroDBMark() {
-        let floor = -42.0
-        XCTAssertEqual(AIMPSkinAudioEngineHost.meterLevel(0, floor: floor), 0)
-        let minusEight = (1 - 8 / 42.0) * 100
-        XCTAssertEqual(AIMPSkinAudioEngineHost.meterLevel(minusEight, floor: floor), 100.0 / 145, accuracy: 0.01)
-        XCTAssertEqual(AIMPSkinAudioEngineHost.meterLevel(100, floor: floor), 1, "full scale pins the needle")
+    /// AIMP's level is about 200 × a ~13 ms block's RMS amplitude, not its peak as a `.wal` skin's
+    /// (AIMP 5.40's 220V AIO bars on two tracks, #1238): a full-scale sine's 0.707 reads 141 of AIMP's
+    /// "about 145", a quarter-scale one 35; the host's 0–1 is that over 145.
+    func testTheMetersLevelIsTwoHundredTimesEachBlocksRMS() {
+        let sine = (0..<2048).map { Float(sin(Double($0) * 2 * .pi * 1_000 / 44_100)) }
+        for (scale, aimp) in [(Float(1), 141.4), (0.25, 35.4)] {
+            let blocks = BlockLevelMeter.blockLevels(sine.map { $0 * scale }, count: 4, measure: .rms)
+            for rms in blocks { XCTAssertEqual(AIMPSkinFrameFeedback.level(rms: rms) * 145, aimp, accuracy: 1.5) }
+            XCTAssertEqual(BlockLevelMeter.blockLevels(sine.map { $0 * scale }, count: 4, measure: .peak).first ?? 0,
+                           Double(scale), accuracy: 0.01, "a .wal skin's peak")
+        }
+        XCTAssertEqual(AIMPSkinFrameFeedback.level(rms: 1), 1, "full scale is full")
+        XCTAssertEqual(AIMPSkinFrameFeedback.level(rms: 0), 0)
     }
 
     /// A counter key's or tab selector's `Expression`, sorted once: whether the wheel steps it one

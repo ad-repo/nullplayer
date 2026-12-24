@@ -185,7 +185,8 @@
 - M5's top row has no empty space between the title and volume (#1168).
 - Analogue's About window shows no stray black text (#1161).
 - Level meters move with the music in AIMP 2 and 3 skins (Gentator v1.0), and bar meters light as far as the
-  level, from the side the skin sets, instead of all or nothing, in every AIMP skin (220V AIO, CYBERWAVE) (#1238).
+  level, from the side the skin sets, instead of all or nothing, in every AIMP skin (220V AIO, CYBERWAVE). AIMP
+  skins' meters no longer run hot: they read the level as AIMP does, and swing with each beat (#1238).
 
 #### Sound Effects
 

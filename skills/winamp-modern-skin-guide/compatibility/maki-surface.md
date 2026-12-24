@@ -490,7 +490,7 @@ By area:
   Defix: mean 4, max 39 out of 255, its 25-frame cone on frame 0 for 96.5% of a track), so the
   magnitude is mapped through `20·log10` over a 60 dB window. Same material after: mean 139, max 232
 - **`System.getLeftVUMeter()` / `getRightVUMeter()`** — program level per channel as a vis byte
-  (0…255), measured by `WinampModernLevelMeter` as **linear peak amplitude** with a VU falloff, off the
+  (0…255), measured by `BlockLevelMeter` as **linear peak amplitude** with a VU falloff, off the
   main thread. **Not the spectrum**, and not a perceptual value: the skin owns the curve and the
   ballistics. Defix maps the byte through `73.813 · x^¼ − 100`, clamps at 0, and applies its own
   attack and decay before it turns a needle, so the host's only job is to hand over the same
@@ -528,7 +528,7 @@ By area:
   - **Raw blocks twitch a needle that has no ballistics** (2026-10-21). On real music consecutive
     ~13 ms peaks swing by two-thirds of a sweep, and about half the VU skins (wTunes, BLAKK,
     WMP11-BlueVU, Zygote) draw the byte as is. The read (`levels`) therefore applies **instant attack
-    and a 300 ms exponential release** (`WinampModernLevelMeter.falloff`). The 90th-percentile needle
+    and a 300 ms exponential release** (`BlockLevelMeter.falloff`). The 90th-percentile needle
     step on wTunes fell from 0.40 to 0.08 rad. Skins with their own ballistics (Defix, mmd3) keep their
     attack and decay a little slower, which the user checked on Defix. Silence detection reads the raw
     block, so a pause still drops the needle at once. Measure needle motion with **real music** (the
