@@ -4,6 +4,9 @@
 #
 # Usage: ./scripts/build_dmg.sh
 #        ./scripts/build_dmg.sh --skip-build  (use existing release build)
+#        ./scripts/build_dmg.sh --arch x86_64 (Intel build: NullPlayer-Intel.dmg, experimental)
+#
+# Without --arch the build is Apple Silicon (arm64) and writes NullPlayer.dmg as before.
 
 set -eo pipefail
 
@@ -34,16 +37,47 @@ BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$INFO_PLIST")
 
 # Directories
 DIST_DIR="$REPO_ROOT/dist"
-APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
-CONTENTS_DIR="$APP_BUNDLE/Contents"
-MACOS_DIR="$CONTENTS_DIR/MacOS"
-RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 # Parse arguments
 SKIP_BUILD=false
-if [[ "${1:-}" == "--skip-build" ]]; then
-    SKIP_BUILD=true
-fi
+ARCH="arm64"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --skip-build)
+            SKIP_BUILD=true
+            ;;
+        --arch)
+            ARCH="${2:-}"
+            shift
+            ;;
+        *)
+            log_error "Unknown argument: $1"
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+# Each architecture gets its own app and staging folders, so the two builds never overwrite each other
+# (the Apple Silicon app stays at dist/ and the Intel app at dist/intel/)
+case "$ARCH" in
+    arm64)
+        ARCH_SUFFIX=""
+        APP_DIR="$DIST_DIR"
+        ;;
+    x86_64)
+        ARCH_SUFFIX="-Intel"
+        APP_DIR="$DIST_DIR/intel"
+        ;;
+    *)
+        log_error "Unsupported --arch '$ARCH' (use arm64 or x86_64)"
+        exit 1
+        ;;
+esac
+APP_BUNDLE="$APP_DIR/$APP_NAME.app"
+CONTENTS_DIR="$APP_BUNDLE/Contents"
+MACOS_DIR="$CONTENTS_DIR/MacOS"
+RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 # Notarizing needs a Developer ID signature; fail before the build rather than ship ad-hoc
 if [[ -n "${NOTARY_PROFILE:-}" && -z "${DEVELOPER_ID:-}" ]]; then
@@ -54,6 +88,9 @@ fi
 # Release products directory, as SwiftPM reports it for the build system assemble_app uses
 # (see scripts/lib/swiftpm.sh)
 source "$(dirname "$0")/lib/swiftpm.sh"
+if [[ "$ARCH" == "x86_64" ]]; then
+    SWIFTPM_ARGS+=(--arch x86_64)
+fi
 BUILD_DIR=$(swiftpm_bin_path release 2>/dev/null)
 
 echo ""
@@ -85,11 +122,11 @@ log_success "App bundle created at $APP_BUNDLE"
 # Step 11: Create DMG
 log_info "Creating DMG..."
 
-DMG_NAME="$APP_NAME-$VERSION.dmg"
+DMG_NAME="$APP_NAME-$VERSION$ARCH_SUFFIX.dmg"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
-STABLE_DMG_NAME="$APP_NAME.dmg"
+STABLE_DMG_NAME="$APP_NAME$ARCH_SUFFIX.dmg"
 STABLE_DMG_PATH="$DIST_DIR/$STABLE_DMG_NAME"
-STAGING_DIR="$DIST_DIR/dmg_staging"
+STAGING_DIR="$APP_DIR/dmg_staging"
 
 # Create staging directory
 rm -rf "$STAGING_DIR"
@@ -120,7 +157,7 @@ fi
 # Create the DMG
 rm -f "$DMG_PATH"
 hdiutil create \
-    -volname "$APP_NAME" \
+    -volname "$APP_NAME$ARCH_SUFFIX" \
     -srcfolder "$STAGING_DIR" \
     -ov \
     -format UDZO \

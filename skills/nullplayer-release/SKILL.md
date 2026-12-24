@@ -72,6 +72,7 @@ export NOTARY_PROFILE=nullplayer   # notarytool keychain profile
 The helper prints the versioned/stable asset paths, the SHA256, and — after publishing — the Homebrew cask commit URL. It:
 
 - extracts the `## $V` section from `CHANGELOG.md` (falling back to a placeholder with a warning if missing) and merges it into `.github/release_template.md`,
+- builds the Intel DMG too (`build_dmg.sh --arch x86_64`), and uploads `NullPlayer-$V-Intel.dmg` and `NullPlayer-Intel.dmg` beside the Apple Silicon pair. The Intel build is experimental: it has never run on Intel hardware, so the release notes and download page say so.
 - uploads `NullPlayer-$V.dmg` (versioned, what Homebrew pins to) and `NullPlayer.dmg` (stable, `releases/latest/download`),
 - hashes the versioned DMG and rewrites `version` + `sha256` in `Casks/nullplayer.rb` via the GitHub API.
 

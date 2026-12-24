@@ -175,7 +175,14 @@ Download the latest DMG:
 
 https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer.dmg
 
-Requires macOS 14 Sonoma or newer.
+Requires macOS 14 Sonoma or newer. This DMG is for Apple Silicon Macs.
+
+**Intel Mac (experimental, not tested on Intel hardware):** `NullPlayer-Intel.dmg` is built for Intel Macs
+and has been checked only under Rosetta on Apple Silicon:
+
+https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer-Intel.dmg
+
+If you try it, please report what happens at https://github.com/ad-repo/nullplayer/issues (related request: #463).
 
 NullPlayer is signed with an Apple Developer ID and notarized by Apple, so it passes Gatekeeper's developer and notarization checks. macOS may still ask you to confirm the first launch.
 

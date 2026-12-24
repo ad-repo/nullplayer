@@ -4,6 +4,10 @@
 
 ### New features
 
+#### Intel Macs (experimental)
+
+- **Intel build.** `NullPlayer-Intel.dmg` is a separate download for Intel Macs, with its own versioned copy. It is **experimental and not tested on Intel hardware**: it was checked only under Rosetta on Apple Silicon. Report problems at https://github.com/ad-repo/nullplayer/issues (related request: #463). The Apple Silicon `NullPlayer.dmg` keeps its name and stays Apple Silicon only. The update check offers each Mac its own DMG.
+
 #### Skins
 
 - **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family. **This

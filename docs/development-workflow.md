@@ -58,12 +58,14 @@ The terminal file shows `exit_code: 0` after the build script completes, but new
 ```bash
 ./scripts/build_dmg.sh           # Full release build + DMG
 ./scripts/build_dmg.sh --skip-build  # Use existing release build
+./scripts/build_dmg.sh --arch x86_64  # Experimental Intel build: dist/NullPlayer-Intel.dmg (untested on Intel hardware)
 ```
 
 Output:
 - `dist/NullPlayer.app` — Application bundle
 - `dist/NullPlayer-X.Y.Z.dmg` — Immutable, versioned DMG for archives, checksums, and Homebrew
 - `dist/NullPlayer.dmg` — Stable-name copy for human-facing download links
+- `dist/NullPlayer-X.Y.Z-Intel.dmg` and `dist/NullPlayer-Intel.dmg` — the experimental Intel build (`--arch x86_64`), built from `dist/intel/`; the Apple Silicon files are unchanged
 
 The script builds a release binary, creates the app bundle, copies VLCKit.framework and libprojectM-4.dylib, fixes rpaths, creates the versioned DMG, and copies it to the stable `NullPlayer.dmg` filename. The final summary prints the versioned DMG's SHA256 — copy this value into the Homebrew cask on each release.
 

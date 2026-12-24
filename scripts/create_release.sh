@@ -30,8 +30,11 @@ CASK_PATH="Casks/nullplayer.rb"
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$INFO_PLIST")
 TAG="$VERSION"
+# Apple Silicon keeps the original asset names; the Intel build is NullPlayer-Intel.dmg (experimental)
 VERSIONED_DMG="$DIST_DIR/NullPlayer-$VERSION.dmg"
 STABLE_DMG="$DIST_DIR/NullPlayer.dmg"
+VERSIONED_DMG_INTEL="$DIST_DIR/NullPlayer-$VERSION-Intel.dmg"
+STABLE_DMG_INTEL="$DIST_DIR/NullPlayer-Intel.dmg"
 NOTES_FILE=$(mktemp "${TMPDIR:-/tmp}/nullplayer-release-$VERSION.XXXXXX")
 CHANGELOG_FILE=$(mktemp "${TMPDIR:-/tmp}/nullplayer-changelog-$VERSION.XXXXXX")
 
@@ -138,23 +141,32 @@ if [[ "$SKIP_BUILD" == true ]]; then
         log_error "Missing versioned DMG: $VERSIONED_DMG"
         exit 1
     fi
+    if [[ ! -f "$VERSIONED_DMG_INTEL" ]]; then
+        log_error "Missing versioned Intel DMG: $VERSIONED_DMG_INTEL"
+        exit 1
+    fi
     cp "$VERSIONED_DMG" "$STABLE_DMG"
+    cp "$VERSIONED_DMG_INTEL" "$STABLE_DMG_INTEL"
 else
-    log_info "Building release DMG"
+    log_info "Building release DMGs (Apple Silicon, then Intel)"
     ./scripts/build_dmg.sh
+    ./scripts/build_dmg.sh --arch x86_64
 fi
 
-if [[ ! -f "$VERSIONED_DMG" || ! -f "$STABLE_DMG" ]]; then
+if [[ ! -f "$VERSIONED_DMG" || ! -f "$STABLE_DMG" || ! -f "$VERSIONED_DMG_INTEL" || ! -f "$STABLE_DMG_INTEL" ]]; then
     log_error "Expected release assets were not created"
     exit 1
 fi
 
 # The download docs promise a Developer ID signed, notarized DMG; refuse to ship anything else.
-if ! xcrun stapler validate -q "$VERSIONED_DMG" \
-    || ! spctl --assess --type open --context context:primary-signature "$VERSIONED_DMG"; then
-    log_error "DMG is not Developer ID signed and notarized; build with DEVELOPER_ID and NOTARY_PROFILE set"
-    exit 1
-fi
+for dmg in "$VERSIONED_DMG" "$VERSIONED_DMG_INTEL"; do
+    if ! xcrun stapler validate -q "$dmg" \
+        || ! spctl --assess --type open --context context:primary-signature "$dmg"; then
+        log_error "DMG is not Developer ID signed and notarized: $dmg"
+        log_error "Build with DEVELOPER_ID and NOTARY_PROFILE set"
+        exit 1
+    fi
+done
 
 awk -v version="$VERSION" '
     $0 == "## " version { found = 1; next }
@@ -181,6 +193,8 @@ awk -v changelog_file="$CHANGELOG_FILE" '
 log_info "Release tag: $TAG"
 log_info "Versioned asset: $VERSIONED_DMG"
 log_info "Stable asset: $STABLE_DMG"
+log_info "Versioned Intel asset: $VERSIONED_DMG_INTEL"
+log_info "Stable Intel asset: $STABLE_DMG_INTEL"
 log_info "Release notes: $NOTES_FILE"
 
 if [[ "$DRY_RUN" == true ]]; then
@@ -206,16 +220,23 @@ if gh release view "$TAG" >/dev/null 2>&1; then
     log_info "Updating existing GitHub release $TAG"
     gh release edit "$TAG" --title "$VERSION" --notes-file "$NOTES_FILE" "${RELEASE_FLAGS[@]}"
 
-    gh release upload "$TAG" "$STABLE_DMG#Download for macOS" --clobber
+    gh release upload "$TAG" "$STABLE_DMG#Download for macOS" "$STABLE_DMG_INTEL#Download for macOS (Intel, experimental)" --clobber
 
     if [[ "$REPLACE_VERSIONED" == true ]]; then
-        log_warning "Replacing versioned release asset; the Homebrew cask SHA256 may change"
-        gh release upload "$TAG" "$VERSIONED_DMG#Versioned archive / Homebrew" --clobber
+        log_warning "Replacing versioned release assets; the Homebrew cask SHA256 values may change"
+        gh release upload "$TAG" "$VERSIONED_DMG#Versioned archive / Homebrew" \
+            "$VERSIONED_DMG_INTEL#Versioned archive / Homebrew (Intel, experimental)" --clobber
         VERSIONED_PUBLISHED=true
-    elif release_asset_exists "$TAG" "NullPlayer-$VERSION.dmg"; then
-        log_info "Versioned asset already exists; leaving it unchanged"
+    elif release_asset_exists "$TAG" "NullPlayer-$VERSION.dmg" && release_asset_exists "$TAG" "NullPlayer-$VERSION-Intel.dmg"; then
+        log_info "Versioned assets already exist; leaving them unchanged"
     else
-        gh release upload "$TAG" "$VERSIONED_DMG#Versioned archive / Homebrew"
+        # Upload only what is missing, so an existing asset keeps its checksum
+        if ! release_asset_exists "$TAG" "NullPlayer-$VERSION.dmg"; then
+            gh release upload "$TAG" "$VERSIONED_DMG#Versioned archive / Homebrew"
+        fi
+        if ! release_asset_exists "$TAG" "NullPlayer-$VERSION-Intel.dmg"; then
+            gh release upload "$TAG" "$VERSIONED_DMG_INTEL#Versioned archive / Homebrew (Intel, experimental)"
+        fi
         VERSIONED_PUBLISHED=true
     fi
 else
@@ -223,6 +244,8 @@ else
     gh release create "$TAG" \
         "$STABLE_DMG#Download for macOS" \
         "$VERSIONED_DMG#Versioned archive / Homebrew" \
+        "$STABLE_DMG_INTEL#Download for macOS (Intel, experimental)" \
+        "$VERSIONED_DMG_INTEL#Versioned archive / Homebrew (Intel, experimental)" \
         --title "$VERSION" \
         --target "$RELEASE_TARGET" \
         --notes-file "$NOTES_FILE" \
@@ -237,12 +260,13 @@ log_success "Release $TAG is ready"
 # explicit --replace-versioned) so brew users on an untouched asset aren't
 # disturbed, and never for drafts/prereleases whose download URL isn't live yet.
 update_homebrew_tap() {
-    local sha old_content blob_sha new_content commit_url cask_file
+    local sha sha_intel old_content blob_sha new_content commit_url cask_file
     cask_file=$(mktemp "${TMPDIR:-/tmp}/nullplayer-cask-$VERSION.XXXXXX")
 
     log_info "Updating Homebrew cask $CASK_PATH in $TAP_REPO"
 
     sha=$(shasum -a 256 "$VERSIONED_DMG" | awk '{print $1}')
+    sha_intel=$(shasum -a 256 "$VERSIONED_DMG_INTEL" | awk '{print $1}')
 
     # Fetch the blob sha and content from one API response. Two separate calls
     # could race a concurrent edit to the tap and PUT a newer sha with older
@@ -260,12 +284,15 @@ update_homebrew_tap() {
 
     printf '%s\n' "$old_content" > "$cask_file"
 
-    # Only version and sha256 change; the cask url is templated on #{version}.
+    # Only version and the per-architecture sha256 line change; the cask url is templated on #{version}
+    # and #{arch}. A cask still in the old single-checksum layout has no match, so nothing is written.
     sed -i '' -E "s/version \"[^\"]*\"/version \"$VERSION\"/" "$cask_file"
-    sed -i '' -E "s/sha256 \"[^\"]*\"/sha256 \"$sha\"/" "$cask_file"
+    sed -i '' -E "s/^([[:space:]]*)sha256 arm: \"[^\"]*\", intel: \"[^\"]*\"/\1sha256 arm: \"$sha\", intel: \"$sha_intel\"/" "$cask_file"
 
-    if ! grep -q "version \"$VERSION\"" "$cask_file" || ! grep -q "sha256 \"$sha\"" "$cask_file"; then
-        log_error "Could not rewrite version/sha256 in $CASK_PATH; leaving the tap untouched"
+    if ! grep -q "version \"$VERSION\"" "$cask_file" \
+        || ! grep -q "sha256 arm: \"$sha\", intel: \"$sha_intel\"" "$cask_file"; then
+        log_error "Could not rewrite version or the per-architecture sha256 in $CASK_PATH; leaving the tap untouched"
+        log_error "The cask must use: sha256 arm: \"...\", intel: \"...\""
         rm -f "$cask_file"
         return 1
     fi
