@@ -76,8 +76,14 @@ assemble_app() {
     log_info "Thinning bundled binaries to the executable's architectures..."
     local exe_archs arch f archs
     exe_archs=$(lipo -archs "$MACOS_DIR/NullPlayer") || { log_error "lipo failed on the executable"; exit 1; }
-    local -a extract_args=()
-    for arch in $exe_archs; do extract_args+=(-extract "$arch"); done
+    # One architecture: -thin writes a plain single-arch file. Several: -extract keeps a universal
+    # file holding exactly the executable's slices.
+    local -a thin_args=()
+    if [[ $(echo $exe_archs | wc -w) -eq 1 ]]; then
+        thin_args=(-thin "$exe_archs")
+    else
+        for arch in $exe_archs; do thin_args+=(-extract "$arch"); done
+    fi
     while IFS= read -r -d '' f; do
         archs=$(lipo -archs "$f" 2>/dev/null) || continue
         for arch in $exe_archs; do
@@ -87,7 +93,12 @@ assemble_app() {
             fi
         done
         if [[ $(echo $archs | wc -w) -gt $(echo $exe_archs | wc -w) ]]; then
-            lipo "$f" "${extract_args[@]}" -output "$f.thin" && mv "$f.thin" "$f"
+            local mode; mode=$(stat -f %Lp "$f")
+            if ! lipo "$f" "${thin_args[@]}" -output "$f.thin"; then
+                log_error "lipo could not thin $(basename "$f") to $exe_archs"
+                exit 1
+            fi
+            chmod "$mode" "$f.thin" && mv "$f.thin" "$f" || { log_error "could not replace $(basename "$f") with its thinned copy"; exit 1; }
         fi
     done < <(find "$FRAMEWORKS_DIR" -type f -print0)
     log_success "Bundled binaries are $exe_archs"
