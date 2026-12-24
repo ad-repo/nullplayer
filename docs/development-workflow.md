@@ -140,15 +140,9 @@ Before anything is built or published, a run that could update the tap reads the
 
 The automatic update runs only when the versioned asset actually changed — a fresh release, a first upload, or an explicit `--replace-versioned` — and never for `--draft`/`--prerelease` builds, whose download URL is not live yet. Pass `--skip-tap` to publish the release without touching the cask.
 
-To update the cask by hand (e.g. after `--skip-tap`, or if the automatic update fails):
+To update the cask by hand (e.g. after `--skip-tap`, or if the automatic update fails), use the **Fallback** in `skills/nullplayer-release/SKILL.md`. It hashes the published versioned archives and stops before its single cask write unless both are readable and notarized. Do not take the checksums from `dist/`: after a partial retry the retained archive is an earlier upload and differs from the local rebuild.
 
-1. Note the SHA256 printed by `./scripts/build_dmg.sh` for `dist/NullPlayer-X.Y.Z.dmg`.
-2. In the `ad-repo/homebrew-nullplayer` repo, update `Casks/nullplayer.rb`:
-   - Bump `version "X.Y.Z"`.
-   - Replace the `sha256 arm: "...", intel: "..."` line with the values from `dist/NullPlayer-X.Y.Z.dmg` and `dist/NullPlayer-X.Y.Z-Intel.dmg`.
-   - Keep the cask URL pointed at the versioned DMG, not `NullPlayer.dmg`.
-   - Commit and push.
-3. Verify locally:
+Then verify locally:
    ```bash
    brew update
    brew install --cask ad-repo/nullplayer/nullplayer
