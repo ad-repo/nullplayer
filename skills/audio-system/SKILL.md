@@ -853,7 +853,9 @@ AIMP's Record key (`acPlayerRadioCapture`) is a tape deck: it records whatever t
 
 ### Plex
 - Timeline updates every 10 seconds
-- Scrobble at 90% or end (min 30 seconds)
+- **Music is never scrobbled**: the server counts the play itself from the timeline updates, about
+  halfway through the song. `/:/scrobble` on top counted every song twice
+- Video is scrobbled at 90% or the end, from the video window and when cast from the queue
 - Supports both audio (`PlexPlaybackReporter`) and video (`PlexVideoPlaybackReporter`)
 
 ### Subsonic/Navidrome

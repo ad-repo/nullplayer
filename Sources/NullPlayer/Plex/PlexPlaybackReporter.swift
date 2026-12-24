@@ -1,7 +1,17 @@
 import Foundation
 
-/// Manages reporting playback state and scrobbling to Plex
-/// Handles periodic timeline updates and automatic scrobbling when tracks finish
+/// What `PlexPlaybackReporter` sends to a Plex server.
+protocol PlexPlaybackReporting {
+    func reportPlaybackState(ratingKey: String, state: PlaybackReportState, time: Int, duration: Int, type: String) async throws
+    func scrobble(ratingKey: String) async throws
+}
+
+extension PlexServerClient: PlexPlaybackReporting {}
+
+/// Reports playback state to Plex with periodic timeline updates.
+///
+/// A song gets timeline updates only: the server counts the play itself, about halfway through, and a
+/// scrobble on top counts it a second time. A video cast from the queue is still scrobbled.
 class PlexPlaybackReporter {
     
     // MARK: - Singleton
@@ -13,7 +23,7 @@ class PlexPlaybackReporter {
     /// How often to send timeline updates (in seconds)
     private let timelineUpdateInterval: TimeInterval = 10.0
     
-    /// Percentage of track that must be played to count as "played" (0.0 - 1.0)
+    /// Percentage of a video that must be played to count as "played" (0.0 - 1.0)
     /// Plex typically uses 90% or reaching the end
     private let scrobbleThreshold: Double = 0.90
     
@@ -50,9 +60,13 @@ class PlexPlaybackReporter {
     /// Last reported position (to avoid duplicate reports)
     private var lastReportedPosition: Int = 0
     
+    /// The server to report to, read for each report
+    private let client: () -> PlexPlaybackReporting?
+
     // MARK: - Initialization
     
-    private init() {
+    init(client: @escaping () -> PlexPlaybackReporting? = { PlexManager.shared.serverClient }) {
+        self.client = client
         NSLog("PlexPlaybackReporter: Initialized")
     }
     
@@ -206,7 +220,7 @@ class PlexPlaybackReporter {
     
     private func reportState(_ state: PlaybackReportState, at position: TimeInterval) {
         guard let ratingKey = currentRatingKey,
-              let client = PlexManager.shared.serverClient else { return }
+              let client = client() else { return }
         
         let positionMs = Int(position * 1000)
         let durationMs = currentDurationMs
@@ -227,11 +241,12 @@ class PlexPlaybackReporter {
         }
     }
     
+    /// Marks a video as played. A song never is: the server has counted it from the timeline updates.
     private func scrobble(ratingKey: String) {
-        guard !hasScrobbled else { return }
+        guard currentTrack?.mediaType == .video, !hasScrobbled else { return }
         hasScrobbled = true
         
-        guard let client = PlexManager.shared.serverClient else { return }
+        guard let client = client() else { return }
         
         Task {
             do {
@@ -263,7 +278,7 @@ class PlexPlaybackReporter {
     private func sendTimelineUpdate() {
         guard let ratingKey = currentRatingKey,
               currentState == .playing,
-              let client = PlexManager.shared.serverClient else { return }
+              let client = client() else { return }
         
         let positionMs = lastReportedPosition
         let durationMs = currentDurationMs

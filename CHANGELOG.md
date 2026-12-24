@@ -51,6 +51,9 @@
 
 #### Playback
 
+- **Fixed: Plex counts a song once.** Every song played from Plex added two plays on the server: one the
+  server counts itself about halfway through, and one NullPlayer sent at 90%. Plays already counted
+  twice stay as they are.
 - **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app
   quit as soon as a server track or radio station started playing; nearer 1.0× it could quit later (#1177).
 

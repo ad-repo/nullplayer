@@ -411,7 +411,7 @@ The page is a dark-themed sortable table (Track / Artist / Album / Track ID / Pl
 | `Plex/PlexManager.swift` | Singleton managing connections, caching, track conversion |
 | `Plex/PlexServerClient.swift` | HTTP client for Plex REST API |
 | `Plex/PlexModels.swift` | Domain models (Server, Artist, Album, Track, etc.) |
-| `Plex/PlexPlaybackReporter.swift` | Audio scrobbling and "now playing" reporting |
+| `Plex/PlexPlaybackReporter.swift` | "Now playing" timeline updates; the server counts a song's play from them (no scrobble) |
 | `Plex/PlexVideoPlaybackReporter.swift` | Video scrobbling with periodic timeline updates |
 | `Plex/PlexRadioHistory.swift` | SQLite-backed play history for Plex Radio — recording, filtering, web UI |
 
