@@ -909,14 +909,6 @@ struct SkinElements {
         }
     }
 
-    // MARK: - Generic window (Visualizations and those that share its chrome)
-    
-    /// The title bar drawn without skin art, when a skin has no PLEDIT.BMP
-    struct GenWindow {
-        /// Title bar height
-        static let titleBarHeight: CGFloat = 20
-    }
-    
     // MARK: - Title Bar Font
     
     /// Character sources for title bar text

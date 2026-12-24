@@ -1461,86 +1461,98 @@ class SkinRenderer {
             if char == " " { return (nil, spaceWidth) }
             return font.letter(char, active: isActive).map { ($0, CGFloat($0.width) * scale) }
         }
-        let totalWidth = glyphs.reduce(0) { $0 + $1.width }
-        
-        let textRect = drawTitlePlate(textSize: NSSize(width: totalWidth, height: charHeight), in: context,
-                                      bounds: bounds, titleHeight: titleHeight, dimmed: !isActive)
-        var xPos = textRect.minX
-        
-        for (letter, width) in glyphs {
-            if let letter {
-                // Draw scaled with vertical flip for NSView (bottom-left origin)
-                context.saveGState()
-                context.translateBy(x: xPos, y: textRect.maxY)
-                context.scaleBy(x: 1, y: -1)
-                context.interpolationQuality = .none  // Keep pixel-perfect look
-                context.draw(letter, in: CGRect(x: 0, y: 0, width: width, height: charHeight))
-                context.restoreGState()
-            }
-            xPos += width
+        drawTitleText(glyphWidths: glyphs.map(\.width), height: charHeight, in: context, bounds: bounds,
+                      titleHeight: titleHeight, style: isActive ? .genActive : .genInactive) { index, cell in
+            guard let letter = glyphs[index].letter else { return }
+            // Draw scaled with vertical flip for NSView (bottom-left origin)
+            context.saveGState()
+            context.translateBy(x: cell.minX, y: cell.maxY)
+            context.scaleBy(x: 1, y: -1)
+            context.interpolationQuality = .none  // Keep pixel-perfect look
+            context.draw(letter, in: CGRect(x: 0, y: 0, width: cell.width, height: cell.height))
+            context.restoreGState()
         }
     }
     
     /// Draw title text using TEXT.BMP font (fallback when GEN.BMP lacks letters)
     private func drawTextBmpTitleText(_ text: String, in context: CGContext, bounds: NSRect, titleHeight: CGFloat, fontScale: CGFloat = Skin.scaleFactor) {
-        // As in drawGenFontTitleText, the letters stop growing at the title bar's height
+        // As with the GEN.BMP letters, the letters stop growing at the title bar's height
         let scale = min(fontScale, titleHeight / SkinElements.TextFont.charHeight)
-        let charSize = NSSize(width: SkinElements.TextFont.charWidth * scale, height: SkinElements.TextFont.charHeight * scale)
-        let textRect = drawTitlePlate(textSize: NSSize(width: CGFloat(text.count) * charSize.width, height: charSize.height),
-                                      in: context, bounds: bounds, titleHeight: titleHeight, dimmed: false)
-        
-        guard let textImage = textSheet(white: false, on: .titlePlate) else {
-            // Final fallback: use system font
-            drawTitleBarTextFallback(text, centeredIn: textRect, in: context)
-            return
+        let charWidth = SkinElements.TextFont.charWidth * scale
+        let charHeight = SkinElements.TextFont.charHeight * scale
+        let letters = Array(text.uppercased())
+        let textImage = textSheet(white: false, on: .titlePlate)
+        let plate = drawTitleText(glyphWidths: letters.map { _ in charWidth }, height: charHeight, in: context,
+                                  bounds: bounds, titleHeight: titleHeight, style: .text) { index, cell in
+            guard let textImage else { return }
+            drawSprite(from: textImage, sourceRect: SkinElements.TextFont.character(letters[index]), to: cell, in: context)
         }
-        
-        var xPos = textRect.minX
-        for char in text.uppercased() {
-            drawSprite(from: textImage, sourceRect: SkinElements.TextFont.character(char),
-                       to: NSRect(origin: NSPoint(x: xPos, y: textRect.minY), size: charSize), in: context)
-            xPos += charSize.width
-        }
+        guard textImage == nil else { return }
+        // Final fallback: use system font
+        drawTitleBarTextFallback(text, centeredIn: plate, in: context)
     }
     
-    /// Draw the dark plate with tapered ends behind a title, centered in the title bar.
-    /// - Parameter dimmed: An unfocused window's darker plate. Only for GEN.BMP's letters: TEXT.BMP's are coloured
-    ///   to be read on `titlePlateColor`.
-    /// - Returns: Where the text goes
-    private func drawTitlePlate(textSize: NSSize, in context: CGContext, bounds: NSRect, titleHeight: CGFloat, dimmed: Bool) -> NSRect {
-        let padding: CGFloat = 10
-        let capWidth = 4
-        // At the largest UI sizes the letters are taller than the plate.
-        let height = max(14, textSize.height)
-        let textRect = NSRect(x: (bounds.width - textSize.width) / 2, y: (titleHeight - textSize.height) / 2,
-                              width: textSize.width, height: textSize.height)
-        let plate = NSRect(x: textRect.minX - padding, y: (titleHeight - height) / 2,
-                           width: textSize.width + padding * 2, height: height)
+    /// The colours of a title's plate: its dark gap, and the tapered ends on either side of it
+    private struct TitlePlateStyle {
+        let plate: NSColor
+        let cap: NSColor
         
-        let plateColor = dimmed
-            ? NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.12, alpha: 1.0)
-            : SkinElements.TextFont.Ground.titlePlateColor
-        plateColor.setFill()
+        /// Behind GEN.BMP's letters, by focus
+        static let genActive = TitlePlateStyle(plate: NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.18, alpha: 1.0),
+                                               cap: NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0))
+        static let genInactive = TitlePlateStyle(plate: NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.12, alpha: 1.0),
+                                                 cap: NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.18, alpha: 1.0))
+        /// Behind TEXT.BMP's letters, which are coloured to read on the plate
+        static let text = TitlePlateStyle(plate: SkinElements.TextFont.Ground.titlePlateColor,
+                                          cap: NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0))
+    }
+    
+    /// Draw the dark plate with tapered ends behind a title, centered in the title bar, then each glyph into its cell.
+    /// - Parameters:
+    ///   - glyphWidths: One width per glyph, left to right; the cells are `height` tall.
+    ///   - drawGlyph: Draws the glyph at `index` into its cell (called even for a space, which the caller skips).
+    /// - Returns: The plate's rect
+    @discardableResult
+    private func drawTitleText(glyphWidths: [CGFloat], height: CGFloat, in context: CGContext, bounds: NSRect,
+                               titleHeight: CGFloat, style: TitlePlateStyle,
+                               drawGlyph: (_ index: Int, _ cell: NSRect) -> Void) -> NSRect {
+        let padding: CGFloat = 10
+        let capWidth: CGFloat = 4
+        // At the largest UI sizes the letters are taller than the plate.
+        let plateHeight = max(14, height)
+        let textWidth = glyphWidths.reduce(0, +)
+        let textRect = NSRect(x: (bounds.width - textWidth) / 2, y: (titleHeight - height) / 2,
+                              width: textWidth, height: height)
+        let plate = NSRect(x: textRect.minX - padding, y: (titleHeight - plateHeight) / 2,
+                           width: textWidth + padding * 2, height: plateHeight)
+        
+        style.plate.setFill()
         context.fill(plate)
         
         // Each end fades and narrows away from the plate
-        let capColor = dimmed
-            ? NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.18, alpha: 1.0)
-            : NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0)
-        for i in 0..<capWidth {
+        for i in 0..<Int(capWidth) {
             let inset = CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(capWidth - i) / CGFloat(capWidth)).setFill()
-            for x in [plate.minX - inset - 1, plate.maxX + inset] {
-                context.fill(NSRect(x: x, y: plate.minY + inset, width: 1, height: height - inset * 2))
-            }
+            style.cap.withAlphaComponent((capWidth - inset) / capWidth).setFill()
+            context.fill(NSRect(x: plate.minX - inset - 1, y: plate.minY + inset, width: 1, height: plateHeight - inset * 2))
         }
-        return textRect
+        for i in 0..<Int(capWidth) {
+            let inset = CGFloat(i)
+            style.cap.withAlphaComponent((capWidth - inset) / capWidth).setFill()
+            context.fill(NSRect(x: plate.maxX + inset, y: plate.minY + inset, width: 1, height: plateHeight - inset * 2))
+        }
+        
+        var x = textRect.minX
+        for (index, width) in glyphWidths.enumerated() {
+            drawGlyph(index, NSRect(x: x, y: textRect.minY, width: width, height: height))
+            x += width
+        }
+        return plate
     }
     
     /// Fallback title bar for ProjectM window when image not available
     private func drawFallbackProjectMTitleBar(in context: CGContext, bounds: NSRect,
                                               isActive: Bool, title: String) {
-        let titleHeight = SkinElements.GenWindow.titleBarHeight
+        let titleHeight = SkinElements.Playlist.titleHeight
         let titleRect = NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight)
         
         // Gradient background
