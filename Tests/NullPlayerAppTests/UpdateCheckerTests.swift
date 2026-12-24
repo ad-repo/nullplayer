@@ -34,6 +34,16 @@ final class UpdateCheckerTests: XCTestCase {
                        .failed("Release 0.35.0 has no NullPlayer.dmg."))
     }
 
+    /// The compiled build must ask for its own DMG. The other tests pass the name in, so only this one
+    /// fails if `assetName` picks the wrong architecture.
+    func testCompiledBuildAsksForItsOwnDMG() {
+        #if arch(x86_64)
+        XCTAssertEqual(UpdateChecker.assetName, "NullPlayer-Intel.dmg")
+        #else
+        XCTAssertEqual(UpdateChecker.assetName, "NullPlayer.dmg")
+        #endif
+    }
+
     func testEachArchitectureGetsItsOwnDMG() {
         XCTAssertEqual(UpdateChecker.outcome(data: release("0.35.0"), statusCode: 200, current: "0.34.2", asset: "NullPlayer-Intel.dmg"),
                        .available(tag: "0.35.0", dmg: URL(string: "https://example.com/NullPlayer-Intel.dmg")!))
