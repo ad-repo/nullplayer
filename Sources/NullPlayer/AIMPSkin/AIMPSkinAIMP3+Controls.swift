@@ -100,12 +100,8 @@ extension AIMPSkinAIMP3.Shape {
             cover.type = .coverArt
             cover.picture = spec.picture
             return [cover]
-        case .levelGauge(let pin, let reaction):
-            // As the Mini Player's level meters: the visualization menu on a right click.
-            spec.type = .gauge
-            spec.reaction = reaction
-            spec.popupMenu = Self.visualizationMenu
-            spec.bind("prvVisual", pin, "DisplayValue")
+        case .levelGauge(let channel, let reaction):
+            Self.levelMeter(&spec, channel: channel, reaction: reaction)
         case .rating(let indent):
             // Bound as AIMP's conversion binds it: the playing file's mark, shown while the file can carry one.
             spec.type = .rating
@@ -179,11 +175,8 @@ extension AIMPSkinAIMP3.Shape {
             case .restore:
                 // The Mini Player's key back to the deck.
                 spec.bind(AIMPFormRole.miniPlayerForm, "RestoreFromTray", "Action")
-            case .level(let pin):
-                // A level meter, the visualization menu on a right click.
-                spec.type = .gauge
-                spec.popupMenu = Self.visualizationMenu
-                spec.bind("prvVisual", pin, "DisplayValue")
+            case .level(let channel):
+                Self.levelMeter(&spec, channel: channel, reaction: nil)
             case .runningLine:
                 // The playing file's line, as the player's `Infobar` shows, with no action of its own.
                 spec.type = .runningLine
@@ -248,14 +241,23 @@ extension AIMPSkinAIMP3.Shape {
     /// The Mini Player's own objects (AIMP 2's tray control), by key: its switches of itself (on top,
     /// its strip pinned open), its key back to the deck, its level meters and its running line.
     private enum MiniPlayerPart: Equatable {
-        case toggle(pin: String), restore, level(pin: String), runningLine
+        case toggle(pin: String), restore, level(AIMPSkinAIMP3.Kind.Channel), runningLine
     }
     private static let miniPlayer: [String: MiniPlayerPart] = [
         "traysot": .toggle(pin: "StayOnTop"), "traydhfi": .toggle(pin: "PinChildren"), "trayroll": .restore,
-        "traylc": .level(pin: "LevelL"), "trayrc": .level(pin: "LevelR"), "trayrs": .runningLine,
+        "traylc": .level(.left), "trayrc": .level(.right), "trayrs": .runningLine,
     ]
     /// The visualization menu, a visualization's right click opens it.
     private static let visualizationMenu = "pmDisplay"
+    /// A level meter on `channel`'s `prvVisual` pin, eased at `reaction` if it has one; the
+    /// visualization menu on a right click. Shared by AIMP 3's `ClassLevelGauge` and the Mini Player's meters.
+    private static func levelMeter(_ spec: inout AIMPSkinAIMP3.Spec, channel: AIMPSkinAIMP3.Kind.Channel,
+                                   reaction: (up: Double, down: Double)?) {
+        spec.type = .gauge
+        spec.reaction = reaction
+        spec.popupMenu = visualizationMenu
+        spec.bind("prvVisual", channel.pin, "DisplayValue")
+    }
     private static let sliders = ["volumebar": "prvVolume", "balanceslider": "prvBalance", "speedslider": "prvSpeed",
                                   "temposlider": "prvTempo", "pitchslider": "prvPitch", "trayvol": "prvVolume"]
     /// AIMP's sound-effect sliders: NullPlayer's effects (`AIMPSkinProvider.soundEffect`).

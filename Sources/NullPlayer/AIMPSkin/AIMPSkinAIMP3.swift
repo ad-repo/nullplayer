@@ -158,10 +158,16 @@ extension AIMPSkinAIMP3 {
         /// peak lines' colour (Delphi), nil with `DisablePeaks` 1.
         case spectrum(peaks: String, indent: String, colour: Int64?, hangs: Bool, masked: Bool, peakColour: Int64?)
         case coverArt
-        /// `ClassLevelGauge`: a filmstrip VU meter on `pin` (`Source` 0 the left level, 1 the right),
+        /// A level meter's channel: the `prvVisual` pin it shows (`LevelL`, `LevelR`).
+        enum Channel: Equatable {
+            case left, right
+
+            var pin: String { self == .left ? "LevelL" : "LevelR" }
+        }
+        /// `ClassLevelGauge`: a filmstrip VU meter on `channel` (`Source` 0 the left level, 1 the right),
         /// eased at its `ReactionSpeedLevelUp`/`Down` (Gentator v1.0's two 16-frame meters, `Style=3`;
         /// `Style` not read).
-        case levelGauge(pin: String, reaction: (up: Double, down: Double)?)
+        case levelGauge(channel: Channel, reaction: (up: Double, down: Double)?)
         /// `ClassRating`: the playing track's rating, five stars of its picture `indent` apart (AIMP's
         /// conversion makes it a `Rating`, `IndentBetweenDigits` its `IndentBetweenFrames`; hm Touch's
         /// 60x12 strip of 12-px stars, MESS v1.1's 150-px strip of 38-px stars 10 px over each other).
@@ -202,8 +208,8 @@ extension AIMPSkinAIMP3 {
             case "ClassLevelGauge":
                 let up = setting("ReactionSpeedLevelUp").flatMap(Double.init) ?? 0
                 let down = setting("ReactionSpeedLevelDown").flatMap(Double.init) ?? 0
-                self = .levelGauge(pin: setting("Source") == "1" ? "LevelR" : "LevelL",
-                                   reaction: up > 0 && down > 0 ? (up, down) : nil)
+                self = .levelGauge(channel: setting("Source") == "1" ? .right : .left,
+                                   reaction: AIMPControlClass.gaugeReaction(up: up, down: down))
             case "ClassRating": self = .rating(indent: setting("IndentBetweenDigits"))
             default:
                 func colour(_ key: String) -> Int64? { setting(key).flatMap { UInt32($0) }.map(Int64.init) }

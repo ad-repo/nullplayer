@@ -66,6 +66,12 @@ enum AIMPControlClass: Sendable {
     /// `PlaylistBox`, the playlist chooser: `.acs3`'s one-value `Font`, and `TextAlign` centred.
     case playlistBox(font: AIMPSkinFont?, centred: Bool)
 
+    /// A `Gauge`'s reaction speeds, `ReactionSpeedLevelUp`/`Down`, when both are above zero; else nil,
+    /// and the gauge shows its value as it is.
+    static func gaugeReaction(up: Double, down: Double) -> (up: Double, down: Double)? {
+        up > 0 && down > 0 ? (up, down) : nil
+    }
+
     /// What a control the renderer draws as its picture is: a key with hot, pressed and disabled
     /// frames (`Button`; `Switch` with a run of them per state), a display of text, or any other.
     struct Key: Sendable {

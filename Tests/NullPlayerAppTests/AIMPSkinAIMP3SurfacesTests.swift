@@ -164,6 +164,27 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         }
     }
 
+    /// The Mini Player's own level meters, `TrayLC` and `TrayRC`, are plain gauges on the left and right
+    /// levels (the same wiring `ClassLevelGauge` takes, with no reaction speeds).
+    func testTheMiniPlayersLevelMetersAreGaugesOnTheirChannels() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("TrayLC", nil), ("TrayRC", nil)])
+        for (name, pin) in [("TrayLC", "LevelL"), ("TrayRC", "LevelR")] {
+            guard case .control(let gauge)? = skin.index.byName[name] else { return XCTFail("no \(name)") }
+            guard case .gauge(nil) = gauge.kind else { return XCTFail("\(name) a \(gauge.kind), not a plain gauge") }
+            XCTAssertEqual(gauge.bindings["DisplayValue"]?.source, "prvVisual")
+            XCTAssertEqual(gauge.bindings["DisplayValue"]?.pin, pin)
+        }
+    }
+
+    /// A `ClassLevelGauge` with no reaction speeds (or a zero one) shows its value as it is: no eased reaction.
+    func testALevelGaugeWithoutReactionSpeedsHasNoReaction() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("Meter", "ClassLevelGauge")],
+                                                 objectSettings: "ReactionSpeedLevelUp=15\r\nReactionSpeedLevelDown=0\r\n",
+                                                 pictureSettings: "[Meter]\r\nSource=0\r\n")
+        guard case .control(let gauge)? = skin.index.byName["Meter"] else { return XCTFail("no Meter") }
+        guard case .gauge(nil) = gauge.kind else { return XCTFail("Meter a \(gauge.kind), not a plain gauge") }
+    }
+
     /// AIMP's own `Spectrum` is a spectrum, read as `ClassSpectrum` is (ABP Black AIO's, drawn as a
     /// key before, so only its hanging clone showed); its bars are `<name>Peaks` where the skin has
     /// that picture, else `Color`; `Orientation=1` hangs them without flipping the picture (AIMP 5.40).
