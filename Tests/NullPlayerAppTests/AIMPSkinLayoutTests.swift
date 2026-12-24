@@ -202,6 +202,22 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(bar.rect, CGRect(x: 5, y: 5, width: 190, height: 20), "the bar keeps its 20 px inside its margins")
     }
 
+    /// An item that keeps its size (`AutoSize` False) but gives no height stands as tall as what it holds over
+    /// the client beside it, as AIMP 5.40 draws Mizizi Twiga V3's deck over its playlist, which covered it.
+    @MainActor func testAnItemWithNoHeightOfItsOwnStandsOverTheClient() throws {
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items>
+          <item name="Deck"><properties><property name="AutoSize" value="False"/><property name="SizeMinimal" value="200,0"/></properties><items>
+            <item name="Face"><properties><property name="Alignment" value="laTop"/><property name="Size" value="200,60"/></properties></item>
+          </items></item>
+          <item name="List"><properties><property name="Alignment" value="laClient"/></properties></item>
+        </items></layout>
+        """)
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+        let items = try XCTUnwrap(layout.tree(size: CGSize(width: 200, height: 150))).root.items
+        XCTAssertEqual(items.map(\.rect), [CGRect(x: 0, y: 0, width: 200, height: 60), CGRect(x: 0, y: 60, width: 200, height: 90)])
+    }
+
     /// An item whose negative margins leave it a slot of 0 or less still sits at its margins at its
     /// own size, and the run moves on by the slot: hm Touch's 30-px title-bar fill, 227 px above its
     /// display, stood 424 px tall over the display instead. Seen in AIMP 5.40 on `laTop` and with no

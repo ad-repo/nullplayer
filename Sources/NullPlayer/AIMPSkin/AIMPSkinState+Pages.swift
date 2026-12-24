@@ -31,18 +31,43 @@ extension AIMPSkinDataflow {
     func isTurnedByUser(_ group: String) -> Bool { pageLink(group) == nil || pageCounter(group) != nil }
 
     /// The counter and the position of it that turn `group` to `page`; nil for a group no counter of
-    /// the user's turns, or a page none of its positions reads as.
+    /// the user's turns, or a page none of its positions reads as. A group no `ActivePage` binds has no
+    /// counter of its own to bind: it is turned by the counter its page's gates read (`gateTurn`).
     func counterTurn(_ group: String, to page: Int) -> (counter: String, position: Int)? {
-        guard let counter = pageCounter(group), let positions = skin.index.counterModule(counter) else { return nil }
-        var state = self.state
-        // The first positions only: a skin may declare any `Module`, and a group has few pages.
-        let position = (0..<min(positions, Self.mostPagePositions)).first { position in
-            state.script[counter].counter = position
-            return AIMPSkinDataflow(skin: skin, host: host, state: state).boundPage(group) == page
-        }
-        return position.map { (counter, $0) }
+        if pageLink(group) == nil { return gateTurn(group, to: page) }
+        guard let counter = pageCounter(group),
+              let position = firstPosition(of: counter, in: self.state, accepts: { $0.boundPage(group) == page }) else { return nil }
+        return (counter, position)
     }
     private static let mostPagePositions = 64
+
+    /// The first position of `counter` at which `base`, with the counter there, passes `accepts`. The first
+    /// positions only: a skin may declare any `Module`, and a group has few pages.
+    private func firstPosition(of counter: String, in base: AIMPSkinState, accepts: (AIMPSkinDataflow) -> Bool) -> Int? {
+        guard let positions = skin.index.counterModule(counter) else { return nil }
+        var state = base
+        return (0..<min(positions, Self.mostPagePositions)).first { position in
+            state.script[counter].counter = position
+            return accepts(AIMPSkinDataflow(skin: skin, host: host, state: state))
+        }
+    }
+
+    /// `counterTurn` for a group no `ActivePage` turns, to a page its own `Visibility` bindings leave off:
+    /// the counter one of them reads (Kubeba's `B_Menu_3`, on at `SwitchCoverVisualisation` 2). A page
+    /// already on needs none: the group is turned to it.
+    private func gateTurn(_ group: String, to page: Int) -> (counter: String, position: Int)? {
+        guard !pageIsOn(group, page: page), let gates = skin.index.pageGates[group]?[page] else { return nil }
+        var state = self.state
+        // As the turn leaves it: the group's page is the one its bindings show.
+        state.release(.page, of: group)
+        for gate in gates where gate.pin == "Position" {
+            guard let counter = gate.source, keepsCounter(counter),
+                  let position = firstPosition(of: counter, in: state, accepts: { $0.pageIsOn(group, page: page) && $0.activePage(group) == page })
+            else { continue }
+            return (counter, position)
+        }
+        return nil
+    }
 
     /// Whether a counter turn to `page` also opens the page's own gates: a counter that selects a page
     /// whose `Visibility` gate reads off shows nothing.

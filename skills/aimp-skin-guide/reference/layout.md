@@ -81,7 +81,9 @@ bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475)
    its children laid out: bars stack, side panels and shared clients sit in a row.
 2. Items with no `Alignment` run down from the top with the `laTop` bars, one queue, whatever the
    `LayoutDirection` (Soot's caption bar over its transport keys), so over the side panels too
-   (BLACK ONIX's title row); a zero height falls through to step 3.
+   (BLACK ONIX's title row); a zero height falls through to step 3, but one whose `AutoSize` is False,
+   over a client, is as tall as what it holds (Mizizi Twiga V3's deck, 158 px over its playlist as in
+   AIMP 5.40; the only one of 791 corpus skins it moves, 2026-12-24).
 3. `laClient` items get what remains, none where the bars overflow the item (the layout keeps what
    is left as four edges, not a `CGRect`, which reads a negative height flipped: Gilly AIO's
    playlist read 190 px tall in a 94-px window while its size was searched, and bars after an
@@ -479,20 +481,21 @@ docked bars' `SizeMinimal`, and leave their list at least 160 px (`AIMPSkinPolic
 other measuring thresholds sit beside it).
 
 **The equalizer is the skin's wherever it holds band sliders** (`AIMPSkinEqualizerPlace`, over
-`AIMPSkinIndex.equalizerPaths`; 497 of 791 corpus skins, 2026-12-23): in an equalizer form (ZEN's
+`AIMPSkinIndex.equalizerPaths`; 499 of 791 corpus skins, 2026-12-24): in an equalizer form (ZEN's
 `EquaForm`), in the deck, or on a page of another form, in that order. NullPlayer's Equalizer window
 then never opens, whoever asks (menu, E key, the skin's `acEqualizerShow` or curve). An undocked
 window of its own toggles; one docked in the deck, or on a page of the playlist's form, is only ever
 opened, its menu item ticked and inert while it shows, as a `.wmz` skin's is, and a skin switch does
 not carry an outgoing one (an open incoming one is revealed with its page or form). A page in the
-deck or a playlist form's is turned only by a counter that the group's `ActivePage` binds and that
-opens the page's own gates (`AIMPSkinState+Pages` `counterOpensPage`). A named panel between the
+deck or a playlist form's whose gates read off is turned only by a counter that opens them
+(`AIMPSkinState+Pages` `counterOpensPage`): one the group's `ActivePage` binds, or, in a group with
+none, one the page's own `Visibility` reads (Kubeba, Mizizi Twiga V3). A named panel between the
 window and the sliders must show: `isShown` and the reveal check it, except in a window of its own,
 whose sliders a skin may hide while its equalizer is off (CD-BOX). A docked form's placement starts
 at its dock site: the site's deck tabs turn to it, and a hidden item around the site is revealed
 with it. A form with the curve and no sliders (Prolux's `EqualizerFrame`) is none, as its bands
-cannot be moved, nor is a page the menu cannot turn to (Kubeba, Mizizi Twiga V3:
-`tasks/AIMP_TASKS.md` row 200), except an AIMP 3.0 skin's floating one (`standsForEqualizer`).
+cannot be moved, nor is a page the menu cannot turn to, except an AIMP 3.0 skin's floating one
+(`standsForEqualizer`).
 
 The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,
 as `.wal` layouts and `.wmz` views are (`AIMPSkinIndex.sizing(main:companions:forms:schema:)`): one

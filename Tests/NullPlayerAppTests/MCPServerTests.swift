@@ -448,6 +448,59 @@ final class MCPServerTests: XCTestCase {
         XCTAssertEqual(stuckReply, "Nothing changed. Not changed: Surface.")
     }
 
+    /// A skin that draws the equalizer in place greys its row while it shows. A request naming it is answered
+    /// from that row, never by firing Equalizer Studio, which still answers to its own name.
+    func testAGreyedWindowRowIsAnsweredAndNeverStandsForAnother() async throws {
+        _ = NSApplication.shared
+        final class Windows: NSObject {
+            var fired: [String] = []
+            var equalizerShows = false
+            var greyed = false
+            @objc func fire(_ sender: NSMenuItem) {
+                fired.append(sender.title)
+                if sender.title == "Equalizer" { equalizerShows = true }
+            }
+        }
+        let windows = Windows()
+        let menu: @MainActor () -> NSMenu = {
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            for title in ["Equalizer", "Equalizer Studio"] {
+                let item = NSMenuItem(title: title, action: #selector(Windows.fire(_:)), keyEquivalent: "")
+                item.target = windows
+                menu.addItem(item)
+            }
+            menu.items[0].state = windows.equalizerShows ? .on : .off
+            menu.items[0].isEnabled = !windows.equalizerShows && !windows.greyed
+            return menu
+        }
+        let window = MCPMenu.tool(menu: .init(tool: "window", settle: { _ in "" }, menu: menu),
+                                  description: "", noun: "window", toggle: "show")
+        let opened = try await window.run(MCPArgs(["name": "equalizer", "show": true]))
+        XCTAssertEqual(opened, "Done: Equalizer ✓", "greyed as it opened, and still read back")
+        for name in ["equalizer", "eq"] {
+            let again = try await window.run(MCPArgs(["name": name, "show": true]))
+            XCTAssertEqual(again, "Equalizer is already on.", name)
+        }
+        for args: [String: Any] in [["name": "equalizer", "show": false], ["name": "equalizer"]] {
+            do {
+                let reply = try await window.run(MCPArgs(args))
+                XCTFail("a greyed row cannot be changed: \(reply)")
+            } catch let error as MCPToolError {
+                XCTAssertTrue("\(error)".contains("greyed out"), "\(error)")
+            }
+        }
+        XCTAssertEqual(windows.fired, ["Equalizer"])
+        // Off and greyed: the already-off answer comes first, as it does on an enabled row.
+        windows.equalizerShows = false
+        windows.greyed = true
+        let alreadyOff = try await window.run(MCPArgs(["name": "equalizer", "show": false]))
+        XCTAssertEqual(alreadyOff, "Equalizer is already off.")
+        XCTAssertEqual(windows.fired, ["Equalizer"])
+        _ = try await window.run(MCPArgs(["name": "equalizer studio", "show": true]))
+        XCTAssertEqual(windows.fired, ["Equalizer", "Equalizer Studio"])
+    }
+
     func testMenuRowsSkipDialogsAndFilterByTextOrTick() {
         let menu = NSMenu()
         let skins = NSMenuItem(title: "Skins", action: nil, keyEquivalent: "")
