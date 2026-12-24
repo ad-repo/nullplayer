@@ -201,13 +201,19 @@ enum MCPMenu {
             if let listedRef, !all.contains(where: { $0.path == wanted }) {
                 throw MCPToolError("#\(listedRef) (\(wanted)) is no longer in the \(noun) list. Call \(name) {} to list them again.")
             }
-            guard let entry = all.first(where: { $0.path == wanted }) ?? match(wanted, in: all) else {
+            // Matched among the greyed rows too: a skin that draws a window in place greys its row while it
+            // shows, and the enabled rows alone would answer with another (Equalizer Studio for Equalizer).
+            let named = entries(menu(), includeDisabled: true)
+            guard let entry = named.first(where: { $0.path == wanted }) ?? match(wanted, in: named) else {
                 let near = MCPMatch.suggestions(wanted, in: all.map(\.path))
                 throw MCPToolError("No \(noun) \"\(typed)\"." + (near.isEmpty ? " Call \(name) {} to list them." : " Did you mean: \(near.joined(separator: "; "))?")
                                    + elsewhere(typed, besides: name))
             }
             if let toggle, let want = try args.bool(toggle), (entry.item.state == .on) == want {
                 return "\(entry.path) is already \(want ? "on" : "off")."
+            }
+            guard entry.item.isEnabled else {
+                throw MCPToolError("\(entry.path) is greyed out in the app's menu right now (\(entry.item.state == .on ? "on" : "off")), so it can't be changed.")
             }
             return try await fire(entry, menu: menu, settle: settle)
         }
@@ -254,7 +260,8 @@ enum MCPMenu {
                      settle: @MainActor (Entry) async throws -> String) async throws -> String {
         NSApp.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
         let settled = try await settle(entry)
-        let after = entries(menu()).first { $0.path == entry.path }
+        // A row can grey out as it turns on: a window the skin draws in place.
+        let after = entries(menu(), includeDisabled: true).first { $0.path == entry.path }
         return "Done: \(entry.path)" + (after.map { $0.item.state == .on ? " ✓" : "" } ?? "") + settled
     }
 }

@@ -70,6 +70,29 @@ final class AIMPSkinEqualizerPlaceTests: XCTestCase {
         XCTAssertFalse(controller.drawsSurface(.equalizer))
     }
 
+    /// On a page whose own binding reads a counter, the group having no `ActivePage` (Kubeba, Mizizi Twiga V3):
+    /// the counter turns it, so what else reads the counter follows.
+    func testBandSlidersOnAPageItsGatesCounterTurnsOnAreTheEqualizer() throws {
+        func page(_ name: String, at position: Int, _ body: String = "") -> String {
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Bindings"><link Expression="Value = \#(position)" Source="Switch" SourcePin="Position" TargetPin="Visibility"/></property></properties>\#(body)</item>"#
+        }
+        let deck = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items>\(page("Cover", at: 0))\(page("Vis", at: 1))\(page("EQ", at: 2, Self.slider))</items></item></items></layout>
+        """
+        let schema = #"<schema><forms/><providers><provider class="LogicalOperatorCounter" name="Switch"><properties><property name="Module" value="3"/></properties></provider></providers></schema>"#
+        let controller = try controller(AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", deck), ("Schema.xml", schema)])))
+        defer { controller.prepareForUITeardown() }
+        XCTAssertTrue(controller.drawsSurface(.equalizer))
+        XCTAssertFalse(controller.isShowingSurface(.equalizer))
+        controller.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
+        let landed = expectation(description: "the counter's turn landed")
+        controller.runtime?.whenCountersLand { landed.fulfill() }
+        wait(for: [landed], timeout: 10)
+        XCTAssertTrue(controller.isShowingSurface(.equalizer))
+        XCTAssertEqual(controller.runtime?.flow.value("Switch", "Position"), 2)
+    }
+
     /// The same gated page in a window of its own is still the skin's: the window opens, and its keys turn it (Alchemy).
     func testAGatedPageInItsOwnWindowIsStillTheEqualizer() throws {
         let pages = """

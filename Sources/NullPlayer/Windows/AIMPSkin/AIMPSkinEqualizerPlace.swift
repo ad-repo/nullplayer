@@ -48,9 +48,9 @@ struct AIMPSkinEqualizerPlace {
         closes = form.map { $0.role == .other && $0.ownWindow && !flow.isDocked($0.name) } ?? false
     }
 
-    /// Whether its pages can turn on. A page whose gate reads off turns on only by a counter that the
-    /// group's `ActivePage` binds; Kubeba's `B_Menu_3` page is gated by a counter that binds nothing, so
-    /// it never opens and NullPlayer's window serves (AIMP_TASKS row 200). A window of its own opens
+    /// Whether its pages can turn on. A page whose gate reads off turns on only by a counter, one the
+    /// group's `ActivePage` binds or the gate itself reads (Kubeba's `B_Menu_3`); with neither it never
+    /// opens, and NullPlayer's window serves. A window of its own opens
     /// whatever page it is on, and its own keys turn it (Alchemy's `Equalizer`).
     private func turnable(_ flow: AIMPSkinDataflow) -> Bool {
         closes || path.allSatisfy { name in

@@ -414,11 +414,17 @@ final class AIMPSkinLayout {
                 // its slot is 0 or less: it is placed all the same, sits at its margins (`inSlot`), and the run
                 // moves on by the slot. A `laTop` bar, in the same queue, keeps its own height: the growth
                 // below and the fill are seen only on items with no `Alignment`.
-                let ih = size(child).height
+                var ih = size(child).height, run = h
+                // One that keeps its size (`AutoSize` False) but gives no height, over a client, is as tall as
+                // what it holds, not laid under the client: AIMP 5.40 stands Mizizi Twiga V3's deck
+                // (`MainObject`, `SizeMinimal` 400,0) 158 px tall over its playlist.
+                if ih <= 0, !layout(of: child).autoSize, items.contains(where: { layout(of: $0).room == .shares }) {
+                    let held = openingSize(child)
+                    (ih, run) = (held.height, layout(of: child).slot(held).height)
+                }
                 // Once a page down it has been turned, at least as tall as what it then holds needs:
                 // Kantaris-Teyp's 37-px `Ana2` holds its cassette page, and the track-info and wave
                 // bars its settings show under it; at 37 px those piled up over the cassette.
-                var run = h
                 if run > 0, ih > 0, holdsTurnedPage(child) {
                     let least = leastSize(child).height
                     if least > ih { run += least - ih }

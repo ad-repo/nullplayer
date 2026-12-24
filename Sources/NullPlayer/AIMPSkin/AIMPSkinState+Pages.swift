@@ -33,6 +33,7 @@ extension AIMPSkinDataflow {
     /// The counter and the position of it that turn `group` to `page`; nil for a group no counter of
     /// the user's turns, or a page none of its positions reads as.
     func counterTurn(_ group: String, to page: Int) -> (counter: String, position: Int)? {
+        if pageLink(group) == nil { return gateTurn(group, to: page) }
         guard let counter = pageCounter(group), let positions = skin.index.counterModule(counter) else { return nil }
         var state = self.state
         // The first positions only: a skin may declare any `Module`, and a group has few pages.
@@ -43,6 +44,26 @@ extension AIMPSkinDataflow {
         return position.map { (counter, $0) }
     }
     private static let mostPagePositions = 64
+
+    /// `counterTurn` for a group no `ActivePage` turns, to a page its own `Visibility` bindings leave off:
+    /// the counter one of them reads (Kubeba's `B_Menu_3`, on at `SwitchCoverVisualisation` 2). A page
+    /// already on needs none: the group is turned to it.
+    private func gateTurn(_ group: String, to page: Int) -> (counter: String, position: Int)? {
+        guard !pageIsOn(group, page: page), let gates = skin.index.pageGates[group]?[page] else { return nil }
+        var state = self.state
+        // As the turn leaves it: the group's page is the one its bindings show.
+        state.release(.page, of: group)
+        for gate in gates where gate.pin == "Position" {
+            guard let counter = gate.source, keepsCounter(counter), let positions = skin.index.counterModule(counter) else { continue }
+            for position in 0..<min(positions, Self.mostPagePositions) {
+                var turned = state
+                turned.script[counter].counter = position
+                let flow = AIMPSkinDataflow(skin: skin, host: host, state: turned)
+                if flow.pageIsOn(group, page: page), flow.activePage(group) == page { return (counter, position) }
+            }
+        }
+        return nil
+    }
 
     /// Whether a counter turn to `page` also opens the page's own gates: a counter that selects a page
     /// whose `Visibility` gate reads off shows nothing.
