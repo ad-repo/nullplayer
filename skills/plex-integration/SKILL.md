@@ -45,6 +45,24 @@ At launch `PlexManager.serverListTask` finishes once `servers` is set, and `serv
 after the selected server has connected or failed to, 5 seconds or more for each address that does
 not answer. Await the first to reach a server by ID, the second to use `serverClient`.
 
+`PlexManager` keeps one listing and one connection in flight. `refreshServers()`, `connect(to:)` and
+`connect(toServerID:)` join the one that is running. A connection to another server replaces it at once, without waiting
+for addresses that do not answer: the older one sets nothing, and its callers wait for the newer. Each runs in a task of
+its own, so cancelling a caller (a tab click, a second F5) does not cancel it. `connect(to:)` sets the server, its client
+and its libraries together, after `/library/sections` has answered: until then the server is not connected, and a retry
+connects again. A failure stays `.error`; `.disconnected` means nothing was tried. Unlinking, or linking again, drops
+what is in flight.
+
+The library browser restored on Plex is created before the server list arrives, so
+`LibraryBrowserSource.restored()` keeps a linked account's saved server as the source, and the list says it is
+loading. When the connection fails, `plexStateDidChange` shows the error and must not reload: a reload connects
+again, which fails again, without end. Refresh (F5) is the retry; it lists the servers first when there are none.
+On another source F5 does not, so the source menu then offers **Refresh Plex Servers**.
+Local shown because a server or its login is missing is not saved over the saved source, and gives way when it is
+back (`LibraryBrowserModel.standsInForSavedSource`). `.wmz` skins read the same `restored()`. A saved server
+missing from a list that has others gives way to the first listed, which is saved.
+Tests: `LibraryBrowserPlexLaunchTests`, which answer for plex.tv.
+
 ### Many tracks by rating key
 
 `GET /library/metadata/<id>,<id>,…` answers 200 without the IDs the server does not have, and 404
