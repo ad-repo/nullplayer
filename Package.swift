@@ -30,6 +30,11 @@ let avsRenames = [("FFT", "AvsFFT"), ("Effect", "AvsEffect")]
 // -O2 in debug too: libavs is a software renderer, and at -O0 a 524x550 frame took 55 ms
 // (13 fps) against 1 ms optimised.
 let avsFlags = ["-O2", "-fno-strict-aliasing", "-fwrapv", "-w"]
+// CAubio's build settings: the Accelerate FFT path, the HAVE_* symbols aubio tests for.
+let aubioDefines = [
+    "HAVE_ACCELERATE", "HAVE_STDLIB_H", "HAVE_STDIO_H", "HAVE_MATH_H", "HAVE_STRING_H",
+    "HAVE_ERRNO_H", "HAVE_LIMITS_H", "HAVE_STDARG_H", "HAVE_COMPLEX_H",
+]
 
 let package = Package(
     name: "NullPlayer",
@@ -282,12 +287,18 @@ let package = Package(
             pkgConfig: nil,
             providers: []
         ),
-        // System library target for libaubio (BPM/tempo detection)
-        .systemLibrary(
+        // aubio 0.4.9's tempo detection (BPM), built from its source (GPL-3.0-or-later); see
+        // skills/audio-system § BPM Detection. Accelerate FFT, single precision, as the Homebrew
+        // build it replaces. -O2 in debug too: it runs on the audio thread.
+        .target(
             name: "CAubio",
-            path: "Frameworks/libaubio",
-            pkgConfig: nil,
-            providers: []
+            dependencies: [],
+            path: "Sources/CAubio",
+            exclude: ["upstream/COPYING"],
+            publicHeadersPath: "include",
+            cSettings: [.headerSearchPath("upstream")] + aubioDefines.map { .define($0) }
+                + [.unsafeFlags(["-O2", "-Wno-deprecated-declarations"])],
+            linkerSettings: [.linkedFramework("Accelerate")]
         ),
         .executableTarget(
             name: "NullPlayer",
@@ -332,7 +343,6 @@ let package = Package(
                 .linkedFramework("JavaScriptCore"),
                 .unsafeFlags([
                     "-L", frameworksPath,
-                    "-L", "/opt/homebrew/lib",
                     // Link the vendored VLCKit.framework (LGPL video engine).
                     "-F", frameworksPath,
                     "-framework", "VLCKit",
@@ -358,7 +368,7 @@ let package = Package(
             // by path (so an update run rewrites them in place), not from a resource bundle.
             exclude: ["Fixtures", "Goldens"],
             swiftSettings: [vlcKitSearchPath],
-            // The test bundle links NullPlayer's vendored libraries (VLCKit, projectM, aubio);
+            // The test bundle links NullPlayer's vendored libraries (VLCKit, projectM);
             // let it load them from Frameworks/ instead of from a hand-made build-dir symlink.
             linkerSettings: [
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", Context.packageDirectory + "/Frameworks"]),
