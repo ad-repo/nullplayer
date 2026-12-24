@@ -279,8 +279,14 @@ class PlexManager {
     /// Set `servers`, joining a listing in flight. `connectionState` stays `.connecting`: a connection follows.
     @MainActor
     private func listServers(_ answer: Task<[PlexServer], Error>? = nil) async throws {
-        if let listing { return try await listing.value }
         guard let token = account?.authToken else { throw PlexAuthError.unauthorized }
+        try await (listing ?? startListing(answer, token: token)).value
+        // The account can change between the listing's end and here.
+        guard account?.authToken == token else { throw CancellationError() }
+    }
+
+    @MainActor
+    private func startListing(_ answer: Task<[PlexServer], Error>?, token: String) -> Task<Void, Error> {
         connectionState = .connecting
         let task = Task { @MainActor in
             do {
@@ -299,7 +305,7 @@ class PlexManager {
             }
         }
         listing = task
-        try await task.value
+        return task
     }
 
     /// The account changed: what is in flight for the old one no longer sets anything.

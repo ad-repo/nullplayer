@@ -21,6 +21,8 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
     override func tearDown() async throws {
         await plex.serverRefreshTask?.value
         plex.unlinkAccount()
+        // The preload that follows a connection still finishes; one not yet begun finds no server.
+        try await wait("preload") { !self.plex.isPreloading }
         PlexStub.exchangeDefaultConfiguration()
         plex.authClient.session = realSession
         (savedSource ?? .local).save()
@@ -215,6 +217,23 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         guard case .disconnected = plex.connectionState else { return XCTFail("\(plex.connectionState)") }
     }
 
+    func testUnlinkingAsTheServersArriveIsNotAnError() async throws {
+        let model = launch(on: home)
+        var isUnlinked = false
+        let observer = NotificationCenter.default.addObserver(
+            forName: PlexManager.serversDidChangeNotification, object: plex, queue: nil
+        ) { _ in
+            // After the listing, before whoever waits for it.
+            DispatchQueue.main.async { if !isUnlinked { isUnlinked = true; self.plex.unlinkAccount() } }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try await wait("unlinked") { isUnlinked }
+        await plex.serverRefreshTask?.value
+        try await settle()
+        XCTAssertNil(model.errorMessage)
+        guard case .disconnected = plex.connectionState else { return XCTFail("\(plex.connectionState)") }
+    }
+
     func testAnotherSourcePickedWhilePlexConnectsStays() async throws {
         let model = launch(on: home)
         model.currentSource = .radio
@@ -245,6 +264,22 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         try await wait("loaded") { model.currentSource == self.home && model.loadState == .idle && self.isHomeConnected }
         XCTAssertEqual(LibraryBrowserSource.restored(), home, "what a .wmz skin shows")
         XCTAssertEqual(picked.currentSource, .local, "Local picked by the user stays")
+    }
+
+    func testAWMPCatalogWhoseSourceWasReplacedMeanwhileIsDropped() async throws {
+        readLogin()
+        await plex.serverRefreshTask?.value
+        for replaced in [.local, home] {
+            let library = WMPLibrarySource()
+            replaced.save()
+            let older = Task { await library.rebuild() }
+            await Task.yield()
+            LibraryBrowserSource.radio.save()
+            _ = await library.rebuild()
+            let olderChangedIt = await older.value
+            XCTAssertFalse(olderChangedIt)
+            XCTAssertEqual(library.catalog.sourceID, "radio", "\(replaced)")
+        }
     }
 }
 

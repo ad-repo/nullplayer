@@ -27,7 +27,8 @@ final class WMPLibrarySource {
     private var inFlight: [String: Task<Bool, Never>] = [:]
 
     /// Rebuild for the browser's current source. Returns true when the playlist list the skin
-    /// fills its chooser from changed — the caller loads those views again.
+    /// fills its chooser from changed — the caller loads those views again. One whose source was
+    /// replaced while it waited changes nothing.
     func rebuild() async -> Bool {
         let selected = LibraryBrowserSource.restored()
         let previousNames = catalog.playlists.map(\.name)
@@ -39,6 +40,7 @@ final class WMPLibrarySource {
         case .local:
             provider = nil
             let built = await Task.detached { Self.buildLocal() }.value
+            guard source == selected else { return false }
             catalog = built.catalog
             catalog.indexPlaylists()
             playables = built.playables
@@ -48,17 +50,15 @@ final class WMPLibrarySource {
             var fresh = WMPLibraryCatalog()
             fresh.sourceID = Self.sourceID(selected)
             fresh.isComplete = false
-            let keptPlayables = playables
-            playables = []
             if let provider {
                 let lists = await provider.playlists()
                 fresh.playlists = lists.map { .init(id: $0.id, name: $0.name, tracks: [], loaded: false) }
                 fresh.strings = await provider.strings()
+                guard source == selected else { return false }
             }
             // Keep what this same server already fetched: a manager refresh re-lists the names,
             // it does not unload the tracks a skin is showing.
-            if fresh.sourceID == previousSource {
-                playables = keptPlayables
+            if fresh.sourceID == catalog.sourceID {
                 fresh.tracks = catalog.tracks
                 fresh.libraryTracks = catalog.libraryTracks
                 // An empty answer may be a fetch that failed before the server was up, so only a

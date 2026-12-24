@@ -46,6 +46,8 @@ Factory player carries (below).
   for Local Files, the server's `libraryContentDidPreloadNotification` for a server, and a change of
   `BrowserSource` in defaults. A source switch is a different library (`catalog.sourceID`): every pane
   goes back to the live queue and every search result is dropped.
+  A rebuild whose source was replaced while it waited is dropped, so a slow read of Local Files cannot land
+  over the server picked meanwhile.
 
 ### Answered from what is loaded, then refreshed
 
