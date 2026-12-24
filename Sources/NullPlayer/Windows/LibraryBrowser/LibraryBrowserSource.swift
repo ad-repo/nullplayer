@@ -66,4 +66,34 @@ enum LibraryBrowserSource: Equatable, Codable {
         }
         return source
     }
+
+    /// The saved source, or Local when its server is not configured: what the library browser opens on, and
+    /// what a `.wmz` skin's catalog holds. Plex lists its servers only after launch: until then a linked
+    /// account's saved server stands (`plexServerDidChange`).
+    static func restored() -> LibraryBrowserSource {
+        guard let saved = load() else {
+            if PlexManager.shared.isLinked, let first = PlexManager.shared.servers.first {
+                return .plex(serverId: first.id)
+            }
+            return .local
+        }
+        if saved.isPlex && !PlexManager.shared.isLinked { return .local }
+        return saved.configured() ?? (saved.isPlex ? saved : .local)
+    }
+
+    /// This source if its server is configured, else the first configured server of its kind; nil
+    /// when there is none. Local, Internet Radio and YouTube are always configured.
+    func configured() -> LibraryBrowserSource? {
+        let servers: [String]
+        let first: (String) -> LibraryBrowserSource
+        switch self {
+        case .local, .radio, .youtube: return self
+        case .plex: servers = PlexManager.shared.servers.map(\.id); first = LibraryBrowserSource.plex
+        case .subsonic: servers = SubsonicManager.shared.servers.map(\.id); first = LibraryBrowserSource.subsonic
+        case .jellyfin: servers = JellyfinManager.shared.servers.map(\.id); first = LibraryBrowserSource.jellyfin
+        case .emby: servers = EmbyManager.shared.servers.map(\.id); first = LibraryBrowserSource.emby
+        }
+        if let serverId, servers.contains(serverId) { return self }
+        return servers.first.map(first)
+    }
 }

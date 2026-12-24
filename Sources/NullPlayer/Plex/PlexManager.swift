@@ -128,11 +128,15 @@ class PlexManager {
     
     // MARK: - Private Properties
     
-    private let authClient: PlexAuthClient
+    let authClient: PlexAuthClient
     private var linkingTask: Task<Bool, Error>?
     
-    /// Flag to prevent concurrent server refreshes
-    private var isRefreshing: Bool = false
+    /// The server listing and the connection in flight, used on main only. Whoever wants the same one waits for
+    /// it. Each is a task of its own, so cancelling a caller does not cancel it.
+    private var listing: Task<Void, Error>?
+    private var connecting: (serverID: String, task: Task<Void, Error>)?
+    /// The newest connection's number: an older one sets nothing.
+    private var connectionNumber = 0
     
     // MARK: - Initialization
     
@@ -143,7 +147,7 @@ class PlexManager {
     
     // MARK: - Account Persistence
     
-    private func loadSavedAccount() {
+    func loadSavedAccount() {
         guard let savedAccount = KeychainHelper.shared.getPlexAccount() else {
             NSLog("PlexManager: No saved account found in keychain")
             return
@@ -152,12 +156,12 @@ class PlexManager {
         self.account = savedAccount
         
         // Restore servers and selection in background
-        let (listing, listed) = AsyncStream.makeStream(of: Void.self)
-        serverListTask = Task { for await _ in listing {} }
-        serverRefreshTask = Task {
-            await refreshServersInBackground(onServersListed: { listed.finish() })
-            listed.finish()  // also when they could not be listed
+        // Asked for off main, which launch keeps busy.
+        let answer = Task.detached { [authClient] in
+            try await authClient.fetchResources(token: savedAccount.authToken)
         }
+        serverListTask = Task { _ = try? await listServers(answer) }
+        serverRefreshTask = Task { await refreshServersInBackground(answer) }
     }
     
     private func saveAccount() {
@@ -205,6 +209,7 @@ class PlexManager {
             
             // Update state on main thread
             await MainActor.run {
+                self.abandonConnections()
                 self.account = userAccount
                 self.saveAccount()
             }
@@ -230,6 +235,7 @@ class PlexManager {
         // Cancel any operations
         linkingTask?.cancel()
         linkingTask = nil
+        abandonConnections()
         
         // Clear state
         account = nil
@@ -251,64 +257,70 @@ class PlexManager {
     
     // MARK: - Server Management
     
-    /// Refresh the list of available servers, then connect to the selected one.
-    /// `onServersListed` is called between the two, once `servers` is set.
-    func refreshServers(onServersListed: () -> Void = {}) async throws {
-        guard let token = account?.authToken else {
-            throw PlexAuthError.unauthorized
-        }
-        
-        // Skip if already refreshing to prevent race conditions
-        guard !isRefreshing else {
-            NSLog("PlexManager: Already refreshing servers, skipping duplicate request")
+    /// Refresh the list of available servers, then connect to the last one used, else the first.
+    /// `answer` is plex.tv's, when it has been asked already.
+    @MainActor
+    func refreshServers(_ answer: Task<[PlexServer], Error>? = nil) async throws {
+        try await listServers(answer)
+        // A connection already under way is what the user, or the library, asked for.
+        let wanted = connecting?.serverID ?? UserDefaults.standard.string(forKey: "PlexCurrentServerID")
+        guard let server = servers.first(where: { $0.id == wanted }) ?? servers.first else {
+            connectionState = .error(PlexServerError.serverNotFound)
             return
         }
-        
-        isRefreshing = true
-        defer { isRefreshing = false }
-        
-        connectionState = .connecting
-        
         do {
-            let fetchedServers = try await authClient.fetchResources(token: token)
-            
-            await MainActor.run {
-                self.servers = fetchedServers
-            }
-            onServersListed()
-            
-            // Determine which server to connect to
-            var serverToConnect: PlexServer? = nil
-            
-            if let savedServerID = UserDefaults.standard.string(forKey: "PlexCurrentServerID"),
-               let savedServer = fetchedServers.first(where: { $0.id == savedServerID }) {
-                serverToConnect = savedServer
-            } else if let firstServer = fetchedServers.first {
-                serverToConnect = firstServer
-            }
-            
-            // Connect to the server using the full connection logic (tries all connections)
-            if let server = serverToConnect {
-                do {
-                    try await connect(to: server)
-                } catch {
-                    NSLog("PlexManager: Failed to connect to server %@: %@", server.name, error.localizedDescription.redactingSensitiveURLQueryItems)
-                    // Don't throw - we still have the server list, just no active connection
-                    connectionState = .disconnected
-                }
-            } else {
-                connectionState = .disconnected
-            }
+            try await connect(to: server)
         } catch {
-            connectionState = .error(error)
-            throw error
+            // Don't throw - we still have the server list, just no active connection
+            NSLog("PlexManager: Failed to connect to server %@: %@", server.name, error.localizedDescription.redactingSensitiveURLQueryItems)
         }
     }
-    
+
+    /// Set `servers`, joining a listing in flight. `connectionState` stays `.connecting`: a connection follows.
+    @MainActor
+    private func listServers(_ answer: Task<[PlexServer], Error>? = nil) async throws {
+        guard let token = account?.authToken else { throw PlexAuthError.unauthorized }
+        try await (listing ?? startListing(answer, token: token)).value
+        // The account can change between the listing's end and here.
+        guard account?.authToken == token else { throw CancellationError() }
+    }
+
+    @MainActor
+    private func startListing(_ answer: Task<[PlexServer], Error>?, token: String) -> Task<Void, Error> {
+        connectionState = .connecting
+        let task = Task { @MainActor in
+            do {
+                let fetchedServers = if let answer { try await answer.value } else {
+                    try await authClient.fetchResources(token: token)
+                }
+                try Task.checkCancellation()
+                listing = nil
+                servers = fetchedServers
+            } catch {
+                if !Task.isCancelled {
+                    listing = nil
+                    connectionState = .error(error)
+                }
+                throw error
+            }
+        }
+        listing = task
+        return task
+    }
+
+    /// The account changed: what is in flight for the old one no longer sets anything.
+    private func abandonConnections() {
+        listing?.cancel()
+        listing = nil
+        connecting?.task.cancel()
+        connecting = nil
+        connectionNumber += 1
+    }
+
     /// Refresh servers without throwing (for background refresh)
-    private func refreshServersInBackground(onServersListed: () -> Void) async {
+    private func refreshServersInBackground(_ answer: Task<[PlexServer], Error>) async {
         do {
-            try await refreshServers(onServersListed: onServersListed)
+            try await refreshServers(answer)
 
             // Preload library content in the background without blocking the refresh
             // task itself. Callers that await serverRefreshTask (e.g. the CLI) only need
@@ -411,32 +423,65 @@ class PlexManager {
         isContentPreloaded = false
     }
     
-    /// Connect to a specific server
+    /// Connect to a specific server, joining a connection to it in flight. One to another server is given up,
+    /// and its callers wait for this one. The server, its client and its libraries are set together, once it has
+    /// answered for all of them: one that cannot list its libraries is not connected, so a retry connects again.
+    @MainActor
     func connect(to server: PlexServer) async throws {
-        guard account?.authToken != nil else {
-            throw PlexAuthError.unauthorized
-        }
+        if let connecting, connecting.serverID == server.id { return try await finish(connecting.task) }
+        guard account?.authToken != nil else { throw PlexAuthError.unauthorized }
+        connecting?.task.cancel()
+        connectionNumber += 1
+        let number = connectionNumber
         connectionState = .connecting
-        let client: PlexServerClient
-        do {
-            client = try await workingClient(for: server)
-        } catch {
-            connectionState = .error(PlexServerError.serverOffline)
-            throw error
+        let task = Task { @MainActor in
+            do {
+                let client = try await workingClient(for: server)
+                let libraries = try await client.fetchLibraries()
+                guard number == connectionNumber else { throw CancellationError() }
+                currentServer = server
+                serverClient = client
+                setLibraries(libraries)
+                connecting = nil
+                connectionState = .connected
+                NSLog("PlexManager: Connected to server '%@'", server.name)
+            } catch {
+                guard number == connectionNumber else { throw CancellationError() }
+                connecting = nil
+                connectionState = .error(error)
+                throw error
+            }
         }
-        
-        await MainActor.run {
-            self.currentServer = server
-            self.serverClient = client
-        }
-        
-        // Fetch libraries
-        try await refreshLibraries()
-        
-        connectionState = .connected
-        NSLog("PlexManager: Connected to server '%@'", server.name)
+        connecting = (server.id, task)
+        try await finish(task)
     }
-    
+
+    /// Waits for a connection, or for the one it was given up for.
+    @MainActor
+    private func finish(_ connection: Task<Void, Error>) async throws {
+        do {
+            try await connection.value
+        } catch is CancellationError {
+            guard let newer = connecting?.task else { throw CancellationError() }
+            try await finish(newer)
+        }
+    }
+
+    /// Connect to the account's server with this ID, listing the servers first when none are.
+    @MainActor
+    func connect(toServerID id: String) async throws {
+        if servers.isEmpty { try await listServers() }
+        guard currentServer?.id != id || serverClient == nil else { return }
+        guard let server = servers.first(where: { $0.id == id }) else {
+            // No connection follows the listing to end its `.connecting`.
+            if connecting == nil, case .connecting = connectionState {
+                connectionState = .error(PlexServerError.serverNotFound)
+            }
+            throw PlexServerError.serverNotFound
+        }
+        try await connect(to: server)
+    }
+
     /// The connected client when `server` is the current one, else a `workingClient(for:)`.
     func client(for server: PlexServer) async throws -> PlexServerClient {
         // On main, where `connect(to:)` sets the two together: a launch may still be connecting.
@@ -518,36 +563,26 @@ class PlexManager {
     
     // MARK: - Library Management
     
-    /// Refresh available libraries on the current server
-    func refreshLibraries() async throws {
-        guard let client = serverClient else {
-            throw PlexServerError.invalidURL
-        }
-        
-        // Fetch all libraries (music, movies, shows)
-        let allLibraries = try await client.fetchLibraries()
+    /// Set the current server's libraries, and select the last one used, else the first with music.
+    @MainActor
+    private func setLibraries(_ allLibraries: [PlexLibrary]) {
         for lib in allLibraries {
             NSLog("  Library: %@ (type: %@, id: %@)", lib.title, lib.type, lib.id)
         }
+        availableLibraries = allLibraries
         
-        await MainActor.run {
-            self.availableLibraries = allLibraries
-            
-            // Restore previous library selection, or default to first music library, or first library
-            if let savedLibraryID = UserDefaults.standard.string(forKey: "PlexCurrentLibraryID"),
-               let savedLibrary = allLibraries.first(where: { $0.id == savedLibraryID }) {
-                // Restore saved library
-                self.currentLibrary = savedLibrary
-            } else if let firstMusicLibrary = allLibraries.first(where: { $0.isMusicLibrary }) {
-                // Default to first music library
-                self.currentLibrary = firstMusicLibrary
-                NSLog("PlexManager: Defaulting to music library: %@", firstMusicLibrary.title)
-            } else if let firstLibrary = allLibraries.first {
-                // Fall back to first available library
-                self.currentLibrary = firstLibrary
-                NSLog("PlexManager: Defaulting to first library: %@", firstLibrary.title)
-            }
-            
+        if let savedLibraryID = UserDefaults.standard.string(forKey: "PlexCurrentLibraryID"),
+           let savedLibrary = allLibraries.first(where: { $0.id == savedLibraryID }) {
+            // Restore saved library
+            currentLibrary = savedLibrary
+        } else if let firstMusicLibrary = allLibraries.first(where: { $0.isMusicLibrary }) {
+            // Default to first music library
+            currentLibrary = firstMusicLibrary
+            NSLog("PlexManager: Defaulting to music library: %@", firstMusicLibrary.title)
+        } else if let firstLibrary = allLibraries.first {
+            // Fall back to first available library
+            currentLibrary = firstLibrary
+            NSLog("PlexManager: Defaulting to first library: %@", firstLibrary.title)
         }
     }
     

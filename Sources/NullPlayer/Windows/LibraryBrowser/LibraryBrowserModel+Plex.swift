@@ -17,11 +17,18 @@ extension LibraryBrowserModel {
         let load: @MainActor () -> Void = { [weak self] in
             self?.loadPlexDataForCurrentMode(serverId: serverId, generation: generation, expectedSource: expectedSource)
         }
-        guard manager.currentServer?.id != serverId || manager.serverClient == nil else { load(); return }
-        let server = manager.servers.first { $0.id == serverId }
+        guard needsPlexConnection else { load(); return }
         connectThenLoad(generation: generation, source: expectedSource,
-                        connect: server.map { server in { try await manager.connect(to: server) } },
+                        connect: { try await manager.connect(toServerID: serverId) },
                         isConnected: { manager.currentServer?.id == serverId }, load: load)
+    }
+
+    /// Whether the current tab reads a linked account's Plex server that is not connected. Radio and Data
+    /// need no connection.
+    var needsPlexConnection: Bool {
+        guard case .plex(let serverId) = currentSource, PlexManager.shared.isLinked,
+              browseMode != .radio, !browseMode.isHistoryMode else { return false }
+        return PlexManager.shared.currentServer?.id != serverId || PlexManager.shared.serverClient == nil
     }
 
     private func loadPlexDataForCurrentMode(serverId: String, generation: Int, expectedSource: LibraryBrowserSource) {
