@@ -886,6 +886,9 @@ class ContextMenuBuilder {
                                      keyEquivalent: "")
         searchSkins.target = MenuActions.shared
         uiMenu.addItem(searchSkins)
+        MainActor.assumeIsolated {
+            uiMenu.addItem(favoriteSkinsMenuItem(skins: SkinCatalog.localSkins(), favorites: SkinFavorites()))
+        }
         uiMenu.addItem(.separator())
         if AppCapabilities.supports(.classicMode) {
             uiMenu.addItem(skinFamilyItem(.classic, menu: buildClassicSkinsMenu()))

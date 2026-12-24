@@ -694,10 +694,16 @@ extension MenuActions {
     /// so it switches exactly as picking the row from the Skins menu does.
     private func stepSkin(by step: Int) {
         let skins = ContextMenuBuilder.skinRows(for: WindowManager.shared.uiMode)
-        guard !skins.isEmpty else { return }
-        let current = skins.firstIndex { $0.state == .on } ?? (step > 0 ? -1 : skins.count)
-        let next = skins[(current + step + skins.count) % skins.count]
-        NSApp.sendAction(next.action!, to: next.target, from: next)
+        guard let index = Self.index(steppingBy: step, from: skins.firstIndex { $0.state == .on }, count: skins.count)
+        else { return }
+        NSApp.sendAction(skins[index].action!, to: skins[index].target, from: skins[index])
+    }
+
+    /// The row `step` (1 or -1) from `current` in a list of `count`, wrapping; without a current one, the
+    /// first or the last. Nil in an empty list.
+    static func index(steppingBy step: Int, from current: Int?, count: Int) -> Int? {
+        guard count > 0 else { return nil }
+        return ((current ?? (step > 0 ? -1 : count)) + step + count) % count
     }
 }
 
