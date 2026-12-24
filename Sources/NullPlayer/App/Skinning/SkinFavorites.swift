@@ -11,7 +11,8 @@ struct SkinFavorites {
 
     private var ids: [String] { defaults.stringArray(forKey: Self.defaultsKey) ?? [] }
 
-    private static func id(_ skin: SkinCatalog.LocalSkin) -> String { "\(skin.mode.rawValue)/\(skin.name)" }
+    /// The name in lowercase: installing `aqua.wsz` over `Aqua.wsz` renames the skin, which keeps its star.
+    private static func id(_ skin: SkinCatalog.LocalSkin) -> String { "\(skin.mode.rawValue)/\(skin.name.lowercased())" }
 
     func contains(_ skin: SkinCatalog.LocalSkin) -> Bool { ids.contains(Self.id(skin)) }
 
@@ -67,7 +68,9 @@ extension ContextMenuBuilder {
 
 extension MenuActions {
     @MainActor @objc func toggleFavoriteSkin() {
-        if let shown = SkinCatalog.localSkins().first(where: \.isShown) { SkinFavorites().toggle(shown) }
+        // The bundled NullPlayer-Silver, an unskinned window and cPro-Cube have no row to star.
+        guard let shown = SkinCatalog.localSkins().first(where: \.isShown) else { return NSSound.beep() }
+        SkinFavorites().toggle(shown)
     }
 
     @MainActor @objc func selectNextFavoriteSkin() { Self.pick(Self.favoriteSkinRow(steppingBy: 1)) }

@@ -31,6 +31,16 @@ final class SkinFavoritesTests: XCTestCase {
         XCTAssertEqual(favorites.among([kept, skin("Other"), removed]).map(\.name), ["Kept", "Removed"], "in the installed list's order")
     }
 
+    /// A star is read back by a new store, as after a relaunch, and by a skin reinstalled in another case.
+    func testAStarIsReadBackWhateverTheNamesCase() {
+        favorites.toggle(skin("Aqua"))
+        let relaunched = SkinFavorites(defaults: UserDefaults(suiteName: suite)!)
+        XCTAssertTrue(relaunched.contains(skin("Aqua")))
+        XCTAssertEqual(relaunched.among([skin("aqua")]).map(\.name), ["aqua"])
+        relaunched.toggle(skin("aqua"))
+        XCTAssertFalse(favorites.contains(skin("Aqua")))
+    }
+
     func testSteppingWrapsAndStartsAtAnEndWithoutACurrentSkin() {
         func step(_ by: Int, _ current: Int?, _ count: Int) -> Int? {
             MenuActions.index(steppingBy: by, from: current, count: count)
