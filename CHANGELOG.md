@@ -41,6 +41,11 @@
 
 ### Fixes and improvements
 
+- **Spectrum Analyzer vis_classic passes Metal validation.** Its frame is copied into the window's drawable, which the
+  analyzer's layer now allows. This applies to the embedded and windowed Spectrum Analyzer in every skin family that
+  shows it, on Apple silicon and Intel. No visible fault is known on Apple silicon, where the Metal debug layer reported
+  the copy repeatedly; the Intel build aborted under the debug layer (found with the Intel DMG work, #463).
+
 - **BPM detection builds from source.** aubio's tempo code (0.4.9) is compiled into NullPlayer, so a
   source build no longer needs `brew install aubio`, and the app links for Intel Macs (#1060, M82). The
   bundle no longer carries libsndfile, FLAC, Opus, LAME or mpg123, which only aubio used. The app

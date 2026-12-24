@@ -941,7 +941,10 @@ class SpectrumAnalyzerView: NSView {
         metalLayer = CAMetalLayer()
         metalLayer.device = device
         metalLayer.pixelFormat = .bgra8Unorm
-        metalLayer.framebufferOnly = true
+        // false, not true: the vis_classic mode blits its frame into drawable.texture (renderVisClassicExact),
+        // and Metal rejects a blit into a framebufferOnly texture ("destinationTexture must not be a
+        // framebufferOnly texture"). The Apple GPU tolerated it without validation; the debug layer does not.
+        metalLayer.framebufferOnly = false
         metalLayer.isOpaque = true
         layer?.isOpaque = true
         metalLayer.frame = bounds
