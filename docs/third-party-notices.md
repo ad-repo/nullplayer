@@ -30,7 +30,7 @@ under `ThirdPartyLicenses/` ends up at `Contents/Resources/ThirdPartyLicenses/`.
   `ogg-binary-xcframework`) so validation can detect unacknowledged Swift
   package pins.
 - **bundle_glob** — basename glob matched against the real files in
-  `Contents/Frameworks` (e.g. `libaubio*.dylib`, `VLCKit.framework`). Use `-`
+  `Contents/Frameworks` (e.g. `ogg.framework`, `VLCKit.framework`). Use `-`
   for components compiled into the `NullPlayer` binary with no standalone
   bundled artifact. `validate_notices.sh` requires **every** non-symlink
   framework/dylib in `Contents/Frameworks` to match at least one glob.
@@ -52,8 +52,8 @@ validation.
 
 ## When dependencies change
 
-1. **A new bundled dylib/framework appears** (e.g. `bundle_homebrew_deps` pulls
-   in a new transitive library, or a new SPM binary target is added):
+1. **A new bundled dylib/framework appears** (e.g. a new prebuilt framework is
+   copied in, or a new SPM binary target is added):
    - `validate_notices.sh` will fail the build with
      *"Bundled binary has NO notice in manifest"*.
    - Find the library's upstream license + copyright, add the license text under
@@ -89,6 +89,3 @@ validation.
 - `Frameworks/libkeyfinder/` exists in the tree but is **not** linked or
   bundled (no `CKeyFinder` target, no references in `Sources/`). If it is ever
   wired into the build, add a manifest entry for it.
-- The bundled Homebrew dylib versions are whatever `scripts/build_dmg.sh` copies
-  from `/opt/homebrew` on the build host; keep the manifest `version` column in
-  sync with the build machine's Homebrew versions when they move.

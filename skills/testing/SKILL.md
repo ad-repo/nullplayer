@@ -20,6 +20,16 @@ swift test --filter "testTrackCreation"
 swift test list
 ```
 
+**x86_64 tests on Apple Silicon.** `swift test --arch x86_64` cannot run here: SwiftPM's arm64
+`swiftpm-xctest-helper` fails to `dlopen` the x86_64 bundle before any test runs. Build the bundle, then
+run it under Rosetta with the XCTest runner (`arch -x86_64 xcrun xctest`):
+
+```bash
+swift build --build-tests --arch x86_64 --build-system native
+arch -x86_64 xcrun xctest -XCTest GeissEngineSmokeTests .build/x86_64-apple-macosx/debug/NullPlayerPackageTests.xctest
+arch -x86_64 xcrun xctest .build/x86_64-apple-macosx/debug/NullPlayerPackageTests.xctest   # the whole suite
+```
+
 These run under either build system: Swift 6.4's default `swiftbuild` (products in `.build/out/`)
 or `--build-system native`. `NullPlayerAppTests` gets the vendored frameworks from `Package.swift`
 (`-F Frameworks` and an rpath to `Frameworks/`), not from build-directory symlinks. The sweep

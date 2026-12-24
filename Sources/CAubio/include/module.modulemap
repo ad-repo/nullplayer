@@ -1,0 +1,6 @@
+module CAubio [system] {
+    header "../upstream/types.h"
+    header "../upstream/fvec.h"
+    header "../upstream/tempo/tempo.h"
+    export *
+}
