@@ -100,8 +100,8 @@ struct AIMPSkinHostState: Sendable {
         case .stream: return player.isStream ? 1 : 0
         case .equalizerPreset: return 0
         // AIMP's level runs to about 145 (Cassette-3D scales it by 0.69 to its 0–100 gauge).
-        case .levelL: return feedback.levelL * 145
-        case .levelR: return feedback.levelR * 145
+        case .levelL: return feedback.levelL * AIMPSkinFrameFeedback.levelFullScale
+        case .levelR: return feedback.levelR * AIMPSkinFrameFeedback.levelFullScale
         case .nightMode: return player.nightMode ? 1 : 0
         case .shuffle: return player.shuffle ? 1 : 0
         case .repeatAll: return player.repeatAll ? 1 : 0
@@ -381,10 +381,17 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
 struct AIMPSkinFrameFeedback: Sendable {
     /// Seconds on a free-running clock, for animators and timers.
     var clock = 0.0
-    /// 0…1 output level per channel, for meters, and the spectrum, 0…1 per band, for
-    /// visualization handlers and spectrum displays.
+    /// 0…1 output level per channel (AIMP's `LevelL`/`LevelR` over 145: `level(rms:)`), for meters, and
+    /// the spectrum, 0…1 per band, for visualization handlers and spectrum displays.
     var levelL = 0.0
     var levelR = 0.0
+
+    /// AIMP's `LevelL`/`LevelR` runs to this value; the 0–1 feedback is that over it.
+    static let levelFullScale = 145.0
+
+    /// A channel's 0–1 level from a `BlockLevelMeter` `.rms` block: AIMP's level is about 200 × RMS.
+    /// The fit and its evidence are in `AIMPSkinWindowTests.testTheMetersLevelIsTwoHundredTimesEachBlocksRMS`.
+    static func level(rms: Double) -> Double { min(1, rms * 200 / levelFullScale) }
     /// The mono mix, and each channel alone for a spectrum whose `Source` names one (`spectra[source]`).
     var spectra = AIMPSkinAnalyzer.Spectra.empty
     /// The spectrum over the last seconds, for spectrograms; empty unless the skin has one.

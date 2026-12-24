@@ -39,8 +39,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     /// How long the first skin may load before the window shows anyway, saying so: IZOT loads in
     /// about 5 s, and a load that hangs must not leave the window invisible.
     static let loadWait: TimeInterval = 30
-    /// The skin's level meters: each channel's RMS with VU ballistics, from the stereo tap.
-    private let levelModel = PeppyMeterLevelModel(consumerId: "aimpSkinLevels")
+    /// The skin's level meters: each channel's RMS over ~13 ms blocks, AIMP's level (`BlockLevelMeter`).
+    private let levelMeter = BlockLevelMeter(consumerId: "aimpSkinLevels", measure: .rms)
     /// The player as this skin session sees it; a file size, the library's scan or a track's
     /// details fetched off the main thread refresh the skin.
     private lazy var engineHost: AIMPSkinAudioEngineHost = {
@@ -127,11 +127,6 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             self.skinView.reportLibraryArea()
             self.forms.reportLibraryAreas()
         }
-        levelModel.onLevels = { [weak self] left, right in
-            guard let self else { return }
-            let floor = self.levelModel.floorDB
-            self.runtime?.levels = (AIMPSkinAudioEngineHost.meterLevel(left, floor: floor), AIMPSkinAudioEngineHost.meterLevel(right, floor: floor))
-        }
         // Unseen until the first skin (or the unskinned panel) is presented: the loader stands in,
         // not the empty panel.
         window.alphaValue = 0
@@ -158,10 +153,16 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             if self.runtime?.state.script.resourceLinks != self.surfaceStyleLinks { self.requestSurfaceStyleRead() }
         }
         runtime.refreshPlayer = { [weak self] in self?.refreshHostState() }
+        // Silent once the clock stops: `onClockChange(false)` below calls `levelMeter.stop()`, which clears
+        // its blocks, so `level(at:)` then reads `.silence`.
+        runtime.levels = { [levelMeter] in
+            let level = levelMeter.level(at: ProcessInfo.processInfo.systemUptime)
+            return (AIMPSkinFrameFeedback.level(rms: level.left), AIMPSkinFrameFeedback.level(rms: level.right))
+        }
         // The meters run with the skin's clock: playing, and on screen.
         runtime.onClockChange = { [weak self] running in
             guard let self else { return }
-            running ? self.levelModel.start() : self.levelModel.stop()
+            running ? self.levelMeter.start() : self.levelMeter.stop()
         }
         runtime.onAction = { [weak self] action in
             guard let self else { return }
@@ -869,7 +870,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         runtime?.keepRecords()
         runtime?.stop()
         libraryHost.teardown()
-        levelModel.stop()
+        levelMeter.stop()
         skinLoad.cancel()
         holdLoaderUntilFirstFrame(false)
         artworkTask?.cancel()

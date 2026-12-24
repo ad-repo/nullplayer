@@ -315,16 +315,6 @@ final class AIMPSkinAudioEngineHost {
     /// File-system reads and library lookups, in order, off the main thread.
     static let background = DispatchQueue(label: "com.nullplayer.aimp-host", qos: .utility)
 
-    /// A `PeppyMeterLevelModel` level, 0–100 (dB-linear above its `floor`), as the host's 0–1, which
-    /// `pin` scales to AIMP's linear 0–145, where 100 is a meter's 0 dB mark: the level's dBFS
-    /// (`PeppyMeterLevels.dbfs`) as an amplitude. RMS at −8 dBFS, a loud master, reads 0 dB; the
-    /// spectrum's mean, used before, held most needles in the red. Silence reads 0, not the floor.
-    static func meterLevel(_ volume: Double, floor: Double) -> Double {
-        guard volume > 0 else { return 0 }
-        let amplitude = pow(10, PeppyMeterLevels.dbfs(fromVolume: volume, floor: floor) / 20)
-        return min(1, amplitude * 250 / 145)
-    }
-
     /// Runs a command; `window` is the skin's, for the window actions. An AIMP action NullPlayer
     /// has no counterpart for is logged once.
     func perform(_ command: AIMPSkinCommand, window: NSWindow?) {

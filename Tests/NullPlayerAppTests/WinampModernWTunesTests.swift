@@ -39,14 +39,14 @@ final class WinampModernWTunesTests: XCTestCase {
 
     /// A VU rises at once and falls back over `releaseTime`, per channel.
     func testVUFalloffAttacksInstantlyAndReleasesSlowly() {
-        let held = WinampModernLevelMeter.Level(left: 0.8, right: 0.2)
-        let raw = WinampModernLevelMeter.Level(left: 0.1, right: 0.9)
-        let step = WinampModernLevelMeter.releaseTime
-        let next = WinampModernLevelMeter.falloff(from: held, toward: raw, elapsed: step)
+        let held = BlockLevelMeter.Level(left: 0.8, right: 0.2)
+        let raw = BlockLevelMeter.Level(left: 0.1, right: 0.9)
+        let step = BlockLevelMeter.releaseTime
+        let next = BlockLevelMeter.falloff(from: held, toward: raw, elapsed: step)
 
         XCTAssertEqual(next.right, 0.9, "a louder block is shown at once")
         XCTAssertEqual(next.left, 0.8 * exp(-1), accuracy: 1e-9, "a quieter one decays, not drops")
-        XCTAssertEqual(WinampModernLevelMeter.falloff(from: held, toward: .silence, elapsed: 10 * step).left,
+        XCTAssertEqual(BlockLevelMeter.falloff(from: held, toward: .silence, elapsed: 10 * step).left,
                        0, accuracy: 1e-3, "silence still reaches zero")
     }
 }

@@ -131,10 +131,17 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   White: their dark and pale gradients, never the orange `Color`; AIMP's own `Spectrum` object is
   read the same way; with `SkinHitTestMask=1` its own picture is the bars, unless that picture
   draws nothing: aero_style's all-key-colour `Spectrum` lights `SpectrumPeaks`, as its catalogue
-  screenshot shows, A146); `ClassCoverArt`; `ClassRating` the playing track's rating, five
-  stars of its picture `IndentBetweenDigits` apart (AIMP's `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
-  `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its
-  unrated sample's five empty stars), else `[Clones]` (a copy of AIMP's object), else
+  screenshot shows, A146); `ClassCoverArt`; `ClassLevelGauge`, and the Mini Player's `TrayLC`/`TrayRC`
+  with the same keys, a level meter: a `Gauge` on `prvVisual.LevelL` (`Source=0`) or `LevelR` (`1`;
+  with no `Source`, a Mini Player meter's name says), its `Style` the gauge's `Kind` (0 a bar from the
+  left, 1 from the right, 2 from the bottom, 3 a filmstrip: `layout.md` § Controls), eased at its
+  `ReactionSpeedLevelUp`/`Down`, as AIMP's conversions make them (Gentator v1.0's needles, 220V AIO's
+  and A simple series' bars; 189 objects in 48 of the 359 AIMP 3.0 and AIMP 2 skins installed,
+  2026-12-24, and the Mini Player meters of 318 of them); `ClassRating`
+  the playing track's rating, five stars of its picture `IndentBetweenDigits` apart (AIMP's
+  `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
+  `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its unrated sample's
+  five empty stars), else `[Clones]` (a copy of AIMP's object), else
   AIMP's object by name: `PlayPauseBtn` (play's four frames, then pause's), `PrevBtn`, `Shuffle`
   (a switch: three frames off, three on, a mask), `VolumeBar` (`Orientation` 0 upright, 1 across,
   2 a knob through its frames), `MenuBtn`, `AddBtn` and the other popup keys, `AIMPOptions`,

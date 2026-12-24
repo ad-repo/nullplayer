@@ -147,6 +147,79 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertNil(try look(.unavailable), "a stream has no rating to show")
     }
 
+    /// A `ClassLevelGauge` is a level meter on the channel its `Source` names, in its `Style`, eased at
+    /// its reaction speeds, as AIMP 5.40's conversions make it (Gentator v1.0's `Gauge`s on
+    /// `prvVisual.LevelL`/`LevelR`, `Kind` 3, 15 up, 5 down); read as a key before, it never moved.
+    func testALevelGaugeIsAMeterOnItsChannelInItsStyle() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("Left", "ClassLevelGauge"), ("Right", "ClassLevelGauge")],
+                                                 objectSettings: "ReactionSpeedLevelUp=15\r\nReactionSpeedLevelDown=5\r\n",
+                                                 pictureSettings: "[Left]\r\nSource=0\r\nStyle=3\r\n[Right]\r\nSource=1\r\nStyle=1\r\n")
+        for (name, pin, look) in [("Left", "LevelL", AIMPControlClass.Gauge.Look.sequence), ("Right", "LevelR", .bar(.right))] {
+            guard case .control(let control)? = skin.index.byName[name] else { return XCTFail("no \(name)") }
+            guard case .gauge(let gauge) = control.kind, let reaction = gauge.reaction else { return XCTFail("\(name) a \(control.kind), not an eased gauge") }
+            XCTAssertEqual(gauge.look, look, name)
+            XCTAssertEqual(reaction.up, 15)
+            XCTAssertEqual(reaction.down, 5)
+            XCTAssertEqual(control.bindings["DisplayValue"]?.source, "prvVisual")
+            XCTAssertEqual(control.bindings["DisplayValue"]?.pin, pin)
+        }
+    }
+
+    /// The Mini Player's level meters, `TrayLC` and `TrayRC`, take `ClassLevelGauge`'s keys (A simple
+    /// series' upright pair, `Style=2`, 100 up and down); with no `Source`, the channel their name says.
+    func testTheMiniPlayersLevelMetersTakeTheLevelGaugesKeys() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("TrayLC", nil), ("TrayRC", nil)],
+                                                 pictureSettings: "[TrayLC]\r\nSource=0\r\nStyle=2\r\nReactionSpeedLevelUp=100\r\nReactionSpeedLevelDown=100\r\n")
+        guard case .control(let left)? = skin.index.byName["TrayLC"], case .gauge(let leftGauge) = left.kind,
+              case .control(let right)? = skin.index.byName["TrayRC"], case .gauge(let rightGauge) = right.kind else {
+            return XCTFail("the Mini Player's meters are not gauges")
+        }
+        XCTAssertEqual(leftGauge.look, .bar(.bottom))
+        XCTAssertEqual(leftGauge.reaction?.up, 100)
+        XCTAssertEqual(left.bindings["DisplayValue"]?.pin, "LevelL")
+        XCTAssertEqual(rightGauge.look, .bar(.left), "no Style: gkHorizontal")
+        XCTAssertNil(rightGauge.reaction)
+        XCTAssertEqual(right.bindings["DisplayValue"]?.pin, "LevelR")
+    }
+
+    /// A `ClassLevelGauge` with no reaction speeds (or a zero one) shows its value as it is: no eased reaction.
+    func testALevelGaugeWithoutReactionSpeedsHasNoReaction() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("Meter", "ClassLevelGauge")],
+                                                 objectSettings: "ReactionSpeedLevelUp=15\r\nReactionSpeedLevelDown=0\r\n",
+                                                 pictureSettings: "[Meter]\r\nSource=0\r\n")
+        guard case .control(let control)? = skin.index.byName["Meter"] else { return XCTFail("no Meter") }
+        guard case .gauge(let gauge) = control.kind else { return XCTFail("Meter a \(control.kind), not a gauge") }
+        XCTAssertNil(gauge.reaction)
+    }
+
+    /// A bar gauge is lit as far as its value, not snapped between its two frames (Quiant's and 220V
+    /// AIO's meters lit wholly or not at all before); a filmstrip still picks a frame.
+    func testABarGaugeIsLitAsFarAsItsLevel() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("Bar", "ClassLevelGauge"), ("Needle", "ClassLevelGauge")],
+                                                 pictureSettings: "[Bar]\r\nStyle=2\r\n[Needle]\r\nStyle=3\r\n")
+        var host = AIMPSkinHostState()
+        host.feedback.levelL = 0.4
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
+        let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 40, height: 50)))
+        guard case .bar(let fraction, .bottom)? = layoutControl(named: "Bar", in: tree.root)?.look else { return XCTFail("not an upright bar") }
+        XCTAssertEqual(fraction, 0.58, accuracy: 0.001, "AIMP's level, 0.4 of 145, out of 100")
+        guard case .frame? = layoutControl(named: "Needle", in: tree.root)?.look else { return XCTFail("a filmstrip picks a frame") }
+    }
+
+    /// Where each bar is lit from: AIMP 5.40 lights A simple series' `gkHorizontal` meter from its left
+    /// and its `gkHorizontalI` from its right, and 220V AIO's `gkVertical` pair from the bottom.
+    func testABarIsLitFromItsKindsEdge() {
+        let rect = CGRect(x: 10, y: 20, width: 100, height: 40)
+        XCTAssertEqual(AIMPSkinPainter.barRect(in: rect, fraction: 0.25, edge: .left), CGRect(x: 10, y: 20, width: 25, height: 40))
+        XCTAssertEqual(AIMPSkinPainter.barRect(in: rect, fraction: 0.25, edge: .right), CGRect(x: 85, y: 20, width: 25, height: 40))
+        XCTAssertEqual(AIMPSkinPainter.barRect(in: rect, fraction: 0.25, edge: .bottom), CGRect(x: 10, y: 50, width: 100, height: 10))
+        for (kind, look) in [(nil, AIMPControlClass.Gauge.Look.bar(.left)), ("gkHorizontal", .bar(.left)), ("0", .bar(.left)),
+                             ("gkHorizontalI", .bar(.right)), ("1", .bar(.right)), ("gkVertical", .bar(.bottom)), ("2", .bar(.bottom)),
+                             ("gkSequence", .sequence), ("3", .sequence)] {
+            XCTAssertEqual(AIMPControlClass.Gauge.Look(kind: kind), look, kind ?? "no Kind")
+        }
+    }
+
     /// AIMP's own `Spectrum` is a spectrum, read as `ClassSpectrum` is (ABP Black AIO's, drawn as a
     /// key before, so only its hanging clone showed); its bars are `<name>Peaks` where the skin has
     /// that picture, else `Color`; `Orientation=1` hangs them without flipping the picture (AIMP 5.40).

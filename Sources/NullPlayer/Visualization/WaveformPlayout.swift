@@ -22,7 +22,7 @@ final class WaveformPlayout {
     /// How long the last chunk is held after the buffers stop before the read is silence — the
     /// same window the VU meter holds its last block for, and for the same reason: long enough to
     /// ride out the jitter between two taps, short enough that a paused track flattens immediately.
-    static let silenceTimeout = WinampModernLevelMeter.silenceTimeout
+    static let silenceTimeout = BlockLevelMeter.silenceTimeout
     /// The most audio that may wait to be shown, so the most the picture can lag the sound: a little
     /// over one 100 ms tap buffer, at any sample rate (a count cut for 44.1 kHz dropped a chunk of
     /// every 48 kHz buffer). Past it the oldest go and the clock resynchronises: better a skipped
