@@ -415,11 +415,15 @@ extension AudioEngine {
             currentTime: currentTime,
             currentTrack: currentTrack,
             playlist: playlist,
-            shuffleEnabled: shuffleEnabled,
-            repeatEnabled: repeatEnabled
+            shuffleEnabled: shuffleEnabled && !shuffleByAlbum,
+            repeatEnabled: repeatEnabled && !shuffleEnabled
         ) else {
             return
         }
+        // Shuffled by album, the next cue track follows only inside its album. Past the album's end this
+        // is asked on every tick, so it reads the order without realigning it.
+        guard !shuffleEnabled || upcomingIndices.first == nextIndex else { return }
+        commitShufflePlaybackAdvance(to: nextIndex)
 
         // Advance to next cue track and reset time tracking
         currentIndex = nextIndex

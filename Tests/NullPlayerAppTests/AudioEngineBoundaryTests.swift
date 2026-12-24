@@ -27,7 +27,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "replaceTrack", "resetCastTime", "restoreEQGains", "resumeCastPlayback", "reversePlaylist",
         "seek", "seekBy", "setClassicEQ", "setEQBand", "setEQEnabled", "setOutputDevice",
         "setPlaybackSpeed", "setPlaylistTracks", "setPreamp", "setTuningEnabled",
-        "setTuningOffsetCents", "setTuningPreset", "shuffleEnabled", "shufflePlaylist",
+        "setTuningOffsetCents", "setTuningPreset", "shuffleByAlbum", "shuffleEnabled", "shufflePlaylist",
         "skipTracks", "sortPlaylist", "spectrumData", "spectrumNeeded", "startCastPlayback",
         "state", "stereoNeeded", "stop", "stopCastPlayback", "stopCount", "stopLocalForCasting",
         "sweetFadeDuration", "sweetFadeEnabled", "sweetFadeOutOnly", "tracksForCueOrSibling",

@@ -24,6 +24,11 @@
   windows wear brushed metal like its face:
   steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
 
+#### Playback
+
+- **Shuffle by Album.** Under **Shuffle** in the right-click and Playback menus: whole albums play in
+  random order, each from its first song to its last. It works with every skin's Shuffle button.
+
 #### Classic skins and Audion faces
 
 - **Drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an

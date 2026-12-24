@@ -38,15 +38,7 @@ class ContextMenuBuilder {
         menu.addItem(NSMenuItem.separator())
 
         if includeRepeatShuffle {
-            let repeatItem = NSMenuItem(title: "Repeat", action: #selector(MenuActions.toggleRepeat), keyEquivalent: "")
-            repeatItem.target = MenuActions.shared
-            repeatItem.state = wm.audioEngine.repeatEnabled ? .on : .off
-            menu.addItem(repeatItem)
-
-            let shuffleItem = NSMenuItem(title: "Shuffle", action: #selector(MenuActions.toggleShuffle), keyEquivalent: "")
-            shuffleItem.target = MenuActions.shared
-            shuffleItem.state = wm.audioEngine.shuffleEnabled ? .on : .off
-            menu.addItem(shuffleItem)
+            addRepeatShuffleItems(to: menu)
             menu.addItem(NSMenuItem.separator())
         }
 
@@ -1011,6 +1003,21 @@ class ContextMenuBuilder {
     
     // MARK: - Options Submenu
     
+    /// Repeat, Shuffle and Shuffle by Album, for the player's context menu and the options menu.
+    private static func addRepeatShuffleItems(to menu: NSMenu) {
+        let engine = WindowManager.shared.audioEngine
+        for (title, action, on) in [
+            ("Repeat", #selector(MenuActions.toggleRepeat), engine.repeatEnabled),
+            ("Shuffle", #selector(MenuActions.toggleShuffle), engine.shuffleEnabled),
+            ("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), engine.shuffleEnabled && engine.shuffleByAlbum)
+        ] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = MenuActions.shared
+            item.state = on ? .on : .off
+            menu.addItem(item)
+        }
+    }
+
     /// Internal, not private: the MCP `option` tool lists and fires this menu.
     static func buildOptionsMenu() -> NSMenu {
         let optionsMenu = NSMenu()
@@ -1023,16 +1030,7 @@ class ContextMenuBuilder {
         
         optionsMenu.addItem(NSMenuItem.separator())
         
-        // Repeat/Shuffle
-        let repeatItem = NSMenuItem(title: "Repeat", action: #selector(MenuActions.toggleRepeat), keyEquivalent: "")
-        repeatItem.target = MenuActions.shared
-        repeatItem.state = engine.repeatEnabled ? .on : .off
-        optionsMenu.addItem(repeatItem)
-        
-        let shuffleItem = NSMenuItem(title: "Shuffle", action: #selector(MenuActions.toggleShuffle), keyEquivalent: "")
-        shuffleItem.target = MenuActions.shared
-        shuffleItem.state = engine.shuffleEnabled ? .on : .off
-        optionsMenu.addItem(shuffleItem)
+        addRepeatShuffleItems(to: optionsMenu)
 
         let radioItem = NSMenuItem(title: "Radio", action: nil, keyEquivalent: "")
         let radioMenu = NSMenu()
@@ -4194,6 +4192,14 @@ class MenuActions: NSObject {
     
     @objc func toggleShuffle() {
         WindowManager.shared.audioEngine.shuffleEnabled.toggle()
+    }
+
+    /// Choosing it with Shuffle off turns both on; unticking it leaves a shuffle of songs.
+    @objc func toggleShuffleByAlbum() {
+        let engine = WindowManager.shared.audioEngine
+        let on = !(engine.shuffleEnabled && engine.shuffleByAlbum)
+        engine.shuffleByAlbum = on
+        if on && !engine.shuffleEnabled { engine.shuffleEnabled = true }
     }
     
     @objc func toggleGaplessPlayback() {

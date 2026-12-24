@@ -298,7 +298,7 @@ and Stop or a new selection cancels superseded work. This needs temporary disk s
 your playlist and library, and seeking, EQ, visualizations, gapless and Sweet Fades remain available.
 
 ### .cue Sheets
-Open a `.cue` file (File → Open, drag-drop, or double-click), or open an audio file that has a sibling `.cue` next to it, and the single backing file is **virtually split** into its cue tracks — one row per track in the now-playing playlist, with correct titles/durations. Prev/Next move per cue track, seek stays within the current track, and playback crosses track boundaries **gaplessly** (shuffle and repeat-single still advance correctly, but a small gap is expected in those modes). Nothing is written to disk and nothing is added to the library.
+Open a `.cue` file (File → Open, drag-drop, or double-click), or open an audio file that has a sibling `.cue` next to it, and the single backing file is **virtually split** into its cue tracks — one row per track in the now-playing playlist, with correct titles/durations. Prev/Next move per cue track, seek stays within the current track, and playback crosses track boundaries **gaplessly** (also with **Shuffle by Album**; shuffling songs and repeat-single still advance correctly, but a small gap is expected in those modes). Nothing is written to disk and nothing is added to the library.
 
 Optionally, **Library → Split .cue Albums on Import** (off by default) makes the library scan physically split a backing file into per-track FLACs (via `ffmpeg`) when it finds a `.cue`; the split tracks are added to the library and the original is hidden. With it off, the `.cue` is ignored and the backing file imports as one track. If `ffmpeg` isn't installed, splitting is skipped with a one-time notice and the original imports normally. Takes effect on the next scan. See the **cue-sheets** skill for internals.
 
@@ -581,6 +581,10 @@ other local effects are not.
   being cast.
 
 ### Playback Options
+- **Shuffle by Album** (under **Shuffle** in the right-click and Playback menus): plays whole albums in random order,
+  each in its queue order. An album is neighbouring rows with the same album name. Turning it on turns Shuffle on, and the
+  album now playing is finished first; turning it off goes back to shuffling songs. A skin's Shuffle button
+  switches it off and on like any shuffle
 - **Gapless Playback**: Seamless track transitions (local files)
 - **Sweet Fades (Crossfade)** submenu, always shown; its options grey out while **Enabled** is off:
   - **Enabled**: crossfade between tracks

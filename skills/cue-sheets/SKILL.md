@@ -44,7 +44,7 @@ The two paths share only the parser. Part A is unaffected by the Part B toggle.
 - **Seek:** clamps to `[0, duration]`, then offsets by `cueStart` and reschedules to EOF.
 - **Gapless boundary detector** `advanceCueTrackIfBoundaryCrossed()` (called from the 0.1 s time-update timer) wraps the pure, unit-tested decision `shouldAdvanceCueTrackAtBoundary(...)`. When `currentTime >= cueEnd` and the next playlist entry is a **same-`cueSourceURL`** cue track, it advances `currentIndex`/`currentTrack`, resets `_currentTime`/`lastReportedTime`, and **resets `playbackStartDate = Date()`** (without this the 0-relative clock keeps climbing). Audio is untouched → no gap; `currentTrack` didSet posts the change so title/seek-bar/Now Playing update.
 
-  **Gapless is provided only with shuffle off and repeat-single off.** The detector returns early under shuffle or repeat-single (it assumes the next track is `playlist[currentIndex+1]`, which is false under shuffle) and guards `currentIndex+1 < playlist.count`. In those modes the schedule runs to real EOF and the normal `trackDidFinish` path advances (a gap is acceptable — documented limitation).
+  **Gapless is provided only with shuffle off or by album, and repeat-single off.** Shuffled by album, the detector advances while the shuffle order's next row is the next cue track. It returns early under a shuffle of songs or repeat-single (it assumes the next track is `playlist[currentIndex+1]`, which is false under shuffle) and guards `currentIndex+1 < playlist.count`. In those modes the schedule runs to real EOF and the normal `trackDidFinish` path advances (a gap is acceptable — documented limitation).
 
 ## Part B — library split (`CueAlbumSplitter.swift`, off by default)
 

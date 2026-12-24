@@ -1144,15 +1144,14 @@ class AudioEngine {
             return
         }
 
-        var indices = Array(0..<playlist.count)
-        if let index, index >= 0, index < playlist.count {
-            indices.removeAll { $0 == index }
-            indices.shuffle()
-            shufflePlaybackOrder = [index] + indices
-            shufflePlaybackPosition = 0
+        if let index, playlist.indices.contains(index) {
+            // An album anchored part-way in goes on from there; the rows before it are behind the position.
+            let run = shuffleRun(around: index)
+            let others = playlist.indices.filter { !run.contains($0) }
+            shufflePlaybackOrder = Array(run) + shuffledRuns(of: others).flatMap { $0 }
+            shufflePlaybackPosition = index - run.lowerBound
         } else {
-            indices.shuffle()
-            shufflePlaybackOrder = indices
+            shufflePlaybackOrder = shuffledRuns(of: Array(playlist.indices)).flatMap { $0 }
             shufflePlaybackPosition = -1
         }
 
@@ -1166,21 +1165,13 @@ class AudioEngine {
             .filter { $0 >= 0 && $0 < playlist.count }
         let deduplicatedPreferredIndices = Array(NSOrderedSet(array: validPreferredIndices)) as? [Int] ?? validPreferredIndices
         let preferredPool = deduplicatedPreferredIndices.isEmpty ? Array(playlist.indices) : deduplicatedPreferredIndices
-        guard let startIndex = preferredPool.randomElement() else { return nil }
-
         let preferredSet = Set(preferredPool)
-        var remainingPreferred = preferredPool.filter { $0 != startIndex }
-        remainingPreferred.shuffle()
+        let others = playlist.indices.filter { !preferredSet.contains($0) }
 
-        var remainingOther = playlist.indices.filter { index in
-            index != startIndex && !preferredSet.contains(index)
-        }
-        remainingOther.shuffle()
-
-        shufflePlaybackOrder = [startIndex] + remainingPreferred + remainingOther
+        shufflePlaybackOrder = (shuffledRuns(of: preferredPool) + shuffledRuns(of: others)).flatMap { $0 }
         shufflePlaybackPosition = 0
         pendingRepeatShuffleOrder = nil
-        return startIndex
+        return shufflePlaybackOrder.first
     }
 
     func invalidateShufflePlaybackStateAfterPlaylistMutation() {
@@ -1224,15 +1215,11 @@ class AudioEngine {
     }
 
     private func makeRepeatedShuffleOrder(avoidingImmediateRepeatOf index: Int?) -> [Int] {
-        var order = Array(0..<playlist.count)
-        order.shuffle()
-
-        if let index, order.count > 1, order.first == index {
-            let swapIndex = Int.random(in: 1..<order.count)
-            order.swapAt(0, swapIndex)
+        var runs = shuffledRuns(of: Array(playlist.indices))
+        if let index, runs.count > 1, runs[0].contains(index) {
+            runs.swapAt(0, Int.random(in: 1..<runs.count))
         }
-
-        return order
+        return runs.flatMap { $0 }
     }
 
     private func preparedRepeatShuffleOrder() -> [Int] {
