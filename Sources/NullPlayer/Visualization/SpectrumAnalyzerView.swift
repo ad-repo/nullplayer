@@ -2346,9 +2346,8 @@ class SpectrumAnalyzerView: NSView {
                 mipmapped: false
             )
             descriptor.usage = [.shaderRead]
-            // Leave storageMode at its default, managed for textures on macOS. Never .shared: the
-            // CPU writes this texture every frame with replace(), and shared textures are not the
-            // path this code takes on Intel Macs.
+            // Leave storageMode at the macOS default, managed. Not .shared: Intel Macs' GPUs may not
+            // support shared textures, so this texture must use the default storage on every Mac.
             visClassicFrameTexture = device.makeTexture(descriptor: descriptor)
         }
 
