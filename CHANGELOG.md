@@ -170,6 +170,7 @@
 - Tiled pictures tile instead of stretching (Trident 4) (#1146).
 - M5's top row has no empty space between the title and volume (#1168).
 - Analogue's About window shows no stray black text (#1161).
+- AIMP 3 skins' VU meters move with the music (Gentator v1.0) (#1238).
 
 #### Sound Effects
 

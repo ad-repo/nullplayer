@@ -131,7 +131,9 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   White: their dark and pale gradients, never the orange `Color`; AIMP's own `Spectrum` object is
   read the same way; with `SkinHitTestMask=1` its own picture is the bars, unless that picture
   draws nothing: aero_style's all-key-colour `Spectrum` lights `SpectrumPeaks`, as its catalogue
-  screenshot shows, A146); `ClassCoverArt`; `ClassRating` the playing track's rating, five
+  screenshot shows, A146); `ClassCoverArt`; `ClassLevelGauge` a VU filmstrip, a `Gauge` on
+  `prvVisual.LevelL` (`Source=0`) or `LevelR` (`1`) eased at its `ReactionSpeedLevelUp`/`Down`, as AIMP's
+  conversion of Gentator v1.0 makes it (its `Style` becomes `Kind`, not read); `ClassRating` the playing track's rating, five
   stars of its picture `IndentBetweenDigits` apart (AIMP's `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
   `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its
   unrated sample's five empty stars), else `[Clones]` (a copy of AIMP's object), else

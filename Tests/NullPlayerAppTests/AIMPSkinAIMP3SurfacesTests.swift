@@ -147,6 +147,23 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertNil(try look(.unavailable), "a stream has no rating to show")
     }
 
+    /// A `ClassLevelGauge` is a VU filmstrip on the channel its `Source` names, eased at its reaction
+    /// speeds, as AIMP 5.40's conversion of Gentator v1.0 makes it (a `Gauge` on `prvVisual.LevelL`/`LevelR`,
+    /// 15 up, 5 down); read as a key before, its needles never moved.
+    func testALevelGaugeIsAVUMeterOnItsChannel() throws {
+        let skin = try AIMPSkinTestFixtures.skin(objects: [("Left", "ClassLevelGauge"), ("Right", "ClassLevelGauge")],
+                                                 objectSettings: "ReactionSpeedLevelUp=15\r\nReactionSpeedLevelDown=5\r\n",
+                                                 pictureSettings: "[Left]\r\nSource=0\r\n[Right]\r\nSource=1\r\n")
+        for (name, pin) in [("Left", "LevelL"), ("Right", "LevelR")] {
+            guard case .control(let gauge)? = skin.index.byName[name] else { return XCTFail("no \(name)") }
+            guard case .gauge(let reaction?) = gauge.kind else { return XCTFail("\(name) a \(gauge.kind), not an eased gauge") }
+            XCTAssertEqual(reaction.up, 15)
+            XCTAssertEqual(reaction.down, 5)
+            XCTAssertEqual(gauge.bindings["DisplayValue"]?.source, "prvVisual")
+            XCTAssertEqual(gauge.bindings["DisplayValue"]?.pin, pin)
+        }
+    }
+
     /// AIMP's own `Spectrum` is a spectrum, read as `ClassSpectrum` is (ABP Black AIO's, drawn as a
     /// key before, so only its hanging clone showed); its bars are `<name>Peaks` where the skin has
     /// that picture, else `Color`; `Orientation=1` hangs them without flipping the picture (AIMP 5.40).

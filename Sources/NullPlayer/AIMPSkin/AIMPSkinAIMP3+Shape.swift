@@ -92,6 +92,8 @@ extension AIMPSkinAIMP3 {
         var curve: UInt32?
         var preamp: UInt32?
         var popupMenu: String?
+        /// A gauge's `ReactionSpeedLevelUp`/`Down`; nil shows its value as it is.
+        var reaction: (up: Double, down: Double)?
         /// The playlist's `Resources`, flat, as AIMP 4 names them.
         var playlist: [String: String]?
         /// A playlist's `link`.

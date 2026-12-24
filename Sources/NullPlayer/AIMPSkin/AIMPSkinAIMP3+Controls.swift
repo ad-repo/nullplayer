@@ -100,6 +100,12 @@ extension AIMPSkinAIMP3.Shape {
             cover.type = .coverArt
             cover.picture = spec.picture
             return [cover]
+        case .levelGauge(let pin, let reaction):
+            // As the Mini Player's level meters: the visualization menu on a right click.
+            spec.type = .gauge
+            spec.reaction = reaction
+            spec.popupMenu = Self.visualizationMenu
+            spec.bind("prvVisual", pin, "DisplayValue")
         case .rating(let indent):
             // Bound as AIMP's conversion binds it: the playing file's mark, shown while the file can carry one.
             spec.type = .rating
