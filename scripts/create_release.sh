@@ -235,7 +235,7 @@ awk -v changelog_file="$CHANGELOG_FILE" '
         next
     }
     { print }
-' "$RELEASE_TEMPLATE" > "$NOTES_FILE"
+' "$RELEASE_TEMPLATE" | sed "s|{{TAG}}|$TAG|g" > "$NOTES_FILE"
 
 log_info "Release tag: $TAG"
 log_info "Versioned asset: $VERSIONED_DMG"

@@ -93,43 +93,54 @@ LOCAL_DMG="dist/NullPlayer-$V.dmg"
 fail=0
 note() { [[ $1 == 0 ]] && printf 'PASS %s\n' "$2" || { printf 'FAIL %s\n' "$2"; fail=1; }; }
 
+LOCAL_DMG_INTEL="dist/NullPlayer-$V-Intel.dmg"
 [[ -f "$LOCAL_DMG" ]] || { echo "FAIL missing $LOCAL_DMG (build or --skip-build first)"; exit 1; }
+[[ -f "$LOCAL_DMG_INTEL" ]] || { echo "FAIL missing $LOCAL_DMG_INTEL (build or --skip-build first)"; exit 1; }
 EXPECTED=$(shasum -a 256 "$LOCAL_DMG" | awk '{print $1}')
+EXPECTED_INTEL=$(shasum -a 256 "$LOCAL_DMG_INTEL" | awk '{print $1}')
 
-# --- GitHub release ---
+# --- GitHub release: both architectures ---
 [[ "$(gh release view "$V" -R "$REPO" --json isDraft -q .isDraft)" == false ]]
 note $? "release $V is published (not a draft)"
 
 assets=$(gh release view "$V" -R "$REPO" --json assets -q '.assets[].name')
-grep -qx "NullPlayer-$V.dmg" <<<"$assets"; note $? "versioned asset NullPlayer-$V.dmg attached"
-grep -qx "NullPlayer.dmg"    <<<"$assets"; note $? "stable asset NullPlayer.dmg attached"
-
-for url in \
-  "https://github.com/$REPO/releases/download/$V/NullPlayer-$V.dmg" \
-  "https://github.com/$REPO/releases/latest/download/NullPlayer.dmg"; do
-    tmp=$(mktemp)
-    code=$(curl -sL -w '%{http_code}' -o "$tmp" "$url")
-    got=$(shasum -a 256 "$tmp" | awk '{print $1}')
-    rm -f "$tmp"
-    [[ "$code" == 200 && "$got" == "$EXPECTED" ]]
-    note $? "HTTP 200 + sha256 matches: $url"
+for asset in "NullPlayer-$V.dmg" "NullPlayer.dmg" "NullPlayer-$V-Intel.dmg" "NullPlayer-Intel.dmg"; do
+    grep -qx "$asset" <<<"$assets"; note $? "asset $asset attached"
 done
 
-# --- Homebrew cask ---
-gh api "repos/$TAP/contents/Casks/nullplayer.rb" -q .content | base64 -d > /tmp/cask-verify.rb
-grep -q "version \"$V\""       /tmp/cask-verify.rb; note $? "cask pins version $V"
-grep -q "sha256 \"$EXPECTED\"" /tmp/cask-verify.rb; note $? "cask pins the matching sha256"
-rm -f /tmp/cask-verify.rb
+check_download() { # $1 = URL, $2 = expected sha256 of that asset
+    local tmp code got
+    tmp=$(mktemp)
+    code=$(curl -sL -w '%{http_code}' -o "$tmp" "$1")
+    got=$(shasum -a 256 "$tmp" | awk '{print $1}')
+    rm -f "$tmp"
+    [[ "$code" == 200 && "$got" == "$2" ]]
+    note $? "HTTP 200 + sha256 matches: $1"
+}
+check_download "https://github.com/$REPO/releases/download/$V/NullPlayer-$V.dmg" "$EXPECTED"
+check_download "https://github.com/$REPO/releases/latest/download/NullPlayer.dmg" "$EXPECTED"
+check_download "https://github.com/$REPO/releases/download/$V/NullPlayer-$V-Intel.dmg" "$EXPECTED_INTEL"
+check_download "https://github.com/$REPO/releases/latest/download/NullPlayer-Intel.dmg" "$EXPECTED_INTEL"
+
+# --- Homebrew cask: the per-architecture layout pins both checksums ---
+CASK_CHECK=$(mktemp)
+gh api "repos/$TAP/contents/Casks/nullplayer.rb" -q .content | base64 -d > "$CASK_CHECK"
+grep -q "version \"$V\"" "$CASK_CHECK"; note $? "cask pins version $V"
+grep -Eq "^[[:space:]]*sha256 arm: \"$EXPECTED\", intel: \"$EXPECTED_INTEL\"" "$CASK_CHECK"
+note $? "cask pins the matching arm and intel sha256"
+rm -f "$CASK_CHECK"
 
 brew tap "$REPO" >/dev/null 2>&1
 brew update >/dev/null 2>&1
-brew fetch --cask "$REPO/nullplayer" --force >/dev/null 2>&1
-note $? "brew fetch downloads and checksum-verifies the cask artifact"
+brew fetch --cask --arch=arm "$REPO/nullplayer" --force >/dev/null 2>&1
+note $? "brew fetch (arm) downloads and checksum-verifies the cask artifact"
+brew fetch --cask --arch=intel "$REPO/nullplayer" --force >/dev/null 2>&1
+note $? "brew fetch (intel) downloads and checksum-verifies the cask artifact"
 
 if [[ $fail == 0 ]]; then echo "ALL CHECKS PASSED"; else echo "SOME CHECKS FAILED"; exit 1; fi
 ```
 
-`brew fetch` (rather than `brew install`) verifies the cask URL is live and its `sha256` matches the actual download **without** mutating the machine's installed apps — a non-zero exit means either the URL is wrong or the checksum drifted. If any line reports `FAIL`, do not announce the release; fix the failing asset/cask first (usually a stale `--replace-versioned` sha or a draft that was never published).
+`brew fetch` (rather than `brew install`) verifies the cask URL is live and its `sha256` matches the actual download **without** mutating the machine's installed apps — a non-zero exit means either the URL is wrong or the checksum drifted. If any line reports `FAIL`, do not announce the release; fix the failing asset/cask first (usually a stale `--replace-versioned` sha, a cask whose arm or intel checksum is stale, or a draft that was never published).
 
 ### 5. Report
 
@@ -137,28 +148,46 @@ Give the user the release URL (`gh release view "$V" -R ad-repo/nullplayer --jso
 
 ## Fallback: update the Homebrew cask by hand
 
-Only if `create_release.sh` published the release but the cask step failed (or you ran `--skip-tap`). The cask pins both `version` and the DMG's `sha256`. Hash the **exact DMG that was uploaded**, then edit `Casks/nullplayer.rb` via the API — the tap isn't cloned locally:
+Only if `create_release.sh` published the release but the cask step failed (or you ran `--skip-tap`). The cask pins `version` and one `sha256` per architecture (`sha256 arm: "...", intel: "..."`). Hash the **exact DMGs that were uploaded**, check that both published archives match them, then edit `Casks/nullplayer.rb` via the API — the tap isn't cloned locally. Set `V` first, as in step 2:
 
 ```bash
-shasum -a 256 dist/NullPlayer-$V.dmg            # the new sha256
+V=0.26.1
+SHA=$(shasum -a 256 "dist/NullPlayer-$V.dmg" | awk '{print $1}')                 # arm, the new sha256
+SHA_INTEL=$(shasum -a 256 "dist/NullPlayer-$V-Intel.dmg" | awk '{print $1}')     # intel, the new sha256
+
+# The published versioned archives must match the local DMGs before the cask points at them
+for pair in "NullPlayer-$V.dmg:$SHA" "NullPlayer-$V-Intel.dmg:$SHA_INTEL"; do
+  name=${pair%%:*}; want=${pair#*:}
+  tmp=$(mktemp)
+  curl -sL -o "$tmp" "https://github.com/ad-repo/nullplayer/releases/download/$V/$name"
+  [[ "$(shasum -a 256 "$tmp" | awk '{print $1}')" == "$want" ]] || { echo "FAIL published $name does not match dist/"; rm -f "$tmp"; exit 1; }
+  rm -f "$tmp"
+done
 
 # Fetch the cask + its blob sha (needed to commit an update)
-gh api repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb -q .content | base64 -d > /tmp/cask.rb
+CASK_TMP=$(mktemp)
+gh api repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb -q .content | base64 -d > "$CASK_TMP"
 BLOBSHA=$(gh api repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb -q .sha)
 
-# Replace the OLD version and OLD sha256 (read them out of /tmp/cask.rb first; sed needs exact old strings)
-sed -i '' 's/version "0.26.0"/version "0.26.1"/' /tmp/cask.rb
-sed -i '' 's/sha256 "<OLD_SHA>"/sha256 "<NEW_SHA>"/' /tmp/cask.rb
-grep -E 'version |sha256 ' /tmp/cask.rb          # sanity check both changed
+# Replace the version and both sha256 values in the per-architecture line (no old values needed)
+sed -i '' -E "s/version \"[^\"]*\"/version \"$V\"/" "$CASK_TMP"
+sed -i '' -E "s/^([[:space:]]*)sha256 arm: \"[^\"]*\", intel: \"[^\"]*\"/\1sha256 arm: \"$SHA\", intel: \"$SHA_INTEL\"/" "$CASK_TMP"
+
+# Stop before the PUT unless both edits landed (a non-matching sed writes nothing)
+grep -q "version \"$V\"" "$CASK_TMP" \
+  && grep -q "sha256 arm: \"$SHA\", intel: \"$SHA_INTEL\"" "$CASK_TMP" \
+  || { echo "FAIL cask edit did not match; nothing committed"; rm -f "$CASK_TMP"; exit 1; }
+grep -E 'version |sha256 ' "$CASK_TMP"          # sanity check: version and both checksums changed
 
 # Commit the update
 gh api -X PUT repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb \
   -f message="Update NullPlayer to $V" \
-  -f content="$(base64 -i /tmp/cask.rb)" \
+  -f content="$(base64 -i "$CASK_TMP")" \
   -f sha="$BLOBSHA" -q '.commit.html_url'
+rm -f "$CASK_TMP"
 ```
 
-Only `version` and `sha256` change. The `url` line is templated on `#{version}` and needs no edit. Leave the `postflight` xattr block, `zap`, and keychain note alone.
+Only `version` and the two `sha256` values change. The `url` line is templated on `#{version}` and `#{arch}` and needs no edit. Leave the `postflight` xattr block, `zap`, and keychain note alone.
 
 ## Gotchas
 
