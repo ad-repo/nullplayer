@@ -18,7 +18,7 @@
   The nullplayer.fyi tab now lists every family but Classic (#1207).
 - **Favorite skins.** **Skins ▸ Favorites** holds the skins you star, of every family. **⌘D** adds or
   removes the skin on screen, and **⇧⌘]** and **⇧⌘[** step through the favorites, switching family where
-  needed. In Search Skins, the star on an installed skin does the same, and **Favorites** lists only those.
+  needed. In Search Skins, the star on an installed skin does the same, and **Favorites** lists only those (#1228).
 - **NullPlayer's windows match metal skins.** Beside a metal Winamp Modern, Windows Media Player,
   Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer
   windows wear brushed metal like its face:

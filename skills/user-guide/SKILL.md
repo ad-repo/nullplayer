@@ -800,10 +800,14 @@ visual mode.
   **Remove** appears only while the current skin is one the user installed; it moves the file to the
   Trash (WMP deletes its installed copy) and falls back to the family's built-in skin, which has no
   menu entry of its own.
+- **Skins > Favorites** lists the starred skins of every family, each picked as in its own family's list, with
+  **Add/Remove "<skin>"** for the one on screen and **Next / Previous Favorite**. A star is kept by family and
+  name: a deleted skin leaves the list and is starred again when a skin of that name is installed. cPro-Cube has none.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
   searches every family's installed skins by name. Clicking a card applies that skin exactly as its
-  family's menu row does, switching family first. The card of the skin on screen is outlined. Its
-  preview is a snapshot of the main window, saved to
+  family's menu row does, switching family first. The card of the skin on screen is outlined. The
+  star on an installed skin's card adds it to Favorites or removes it, and the **Favorites** tab shows only
+  those. A card's preview is a snapshot of the main window, saved to
   `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>.png` (family-qualified,
   so an Original and a Metal skin of one name stay apart) whenever the window comes to the
   front, else the nullplayer.fyi thumbnail, else an icon. A thumbnail is downloaded only once
@@ -1028,6 +1032,8 @@ These keys apply in the Visualizations window. In a `.wmz` or Sonique effects ar
 
 ### Skins
 - **Cmd+] / Cmd+[**: Next / Previous skin in the on-screen family's list, wrapping (Skins menu; never changes family)
+- **Cmd+Shift+] / Cmd+Shift+[**: Next / Previous favorite skin, of any family, wrapping (Skins > Favorites)
+- **Cmd+D**: Add the skin on screen to Favorites, or remove it
 
 ### Playlist
 - **Enter**: Play selected track
