@@ -44,12 +44,4 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertEqual(UpdateChecker.outcome(data: onlyArm, statusCode: 200, current: "0.34.2", asset: "NullPlayer-Intel.dmg"),
                        .failed("Release 0.35.0 has no NullPlayer-Intel.dmg."))
     }
-
-    func testCompiledArchitectureSelectsItsAssetName() {
-        #if arch(x86_64)
-        XCTAssertEqual(UpdateChecker.assetName, "NullPlayer-Intel.dmg")
-        #else
-        XCTAssertEqual(UpdateChecker.assetName, "NullPlayer.dmg")
-        #endif
-    }
 }

@@ -158,7 +158,8 @@ fetch_homebrew_cask() {
     fi
 }
 
-# True when this run would point the tap at a new version: the same condition the tap step uses below.
+# True when this run could point the tap at a new version. The tap step below also needs both versioned
+# assets uploaded by this run (VERSIONED_PUBLISHED), which is only known after the upload.
 tap_update_possible() {
     [[ "$SKIP_TAP" != true && "$DRAFT_OR_PRERELEASE" != true ]]
 }
@@ -276,14 +277,26 @@ if gh release view "$TAG" >/dev/null 2>&1; then
     elif release_asset_exists "$TAG" "NullPlayer-$VERSION.dmg" && release_asset_exists "$TAG" "NullPlayer-$VERSION-Intel.dmg"; then
         log_info "Versioned assets already exist; leaving them unchanged"
     else
-        # Upload only what is missing, so an existing asset keeps its checksum
-        if ! release_asset_exists "$TAG" "NullPlayer-$VERSION.dmg"; then
+        # Upload only what is missing, so an existing asset keeps its checksum. A local rebuild does not
+        # match a kept asset's checksum, so the cask is only pointed at this run's files when both were uploaded.
+        arm_present=false
+        intel_present=false
+        if release_asset_exists "$TAG" "NullPlayer-$VERSION.dmg"; then
+            arm_present=true
+        else
             gh release upload "$TAG" "$VERSIONED_DMG#Versioned archive / Homebrew"
         fi
-        if ! release_asset_exists "$TAG" "NullPlayer-$VERSION-Intel.dmg"; then
+        if release_asset_exists "$TAG" "NullPlayer-$VERSION-Intel.dmg"; then
+            intel_present=true
+        else
             gh release upload "$TAG" "$VERSIONED_DMG_INTEL#Versioned archive / Homebrew (Intel, experimental)"
         fi
-        VERSIONED_PUBLISHED=true
+        if [[ "$arm_present" == false && "$intel_present" == false ]]; then
+            VERSIONED_PUBLISHED=true
+        else
+            log_warning "Only part of the versioned set was already on the release; leaving the Homebrew cask as-is"
+            log_warning "Update the cask by hand with the published sha256 values, or re-run with --replace-versioned"
+        fi
     fi
 else
     log_info "Creating GitHub release $TAG"

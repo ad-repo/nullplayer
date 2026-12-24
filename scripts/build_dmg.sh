@@ -88,9 +88,8 @@ fi
 # Release products directory, as SwiftPM reports it for the build system assemble_app uses
 # (see scripts/lib/swiftpm.sh)
 source "$(dirname "$0")/lib/swiftpm.sh"
-if [[ "$ARCH" == "x86_64" ]]; then
-    SWIFTPM_ARGS+=(--arch x86_64)
-fi
+# Always pass the arch: without it an Intel host builds x86_64 under the arm64 name
+SWIFTPM_ARGS+=(--arch "$ARCH")
 BUILD_DIR=$(swiftpm_bin_path release 2>/dev/null)
 
 echo ""
