@@ -28,7 +28,7 @@ final class SkinFavoritesTests: XCTestCase {
         let kept = skin("Kept"), removed = skin("Removed")
         [removed, kept].forEach(favorites.toggle)
         XCTAssertEqual(favorites.among([kept]).map(\.name), ["Kept"])
-        XCTAssertEqual(favorites.among([kept, skin("Other"), removed]).map(\.name), ["Kept", "Removed"], "in the menu's order")
+        XCTAssertEqual(favorites.among([kept, skin("Other"), removed]).map(\.name), ["Kept", "Removed"], "in the installed list's order")
     }
 
     func testSteppingWrapsAndStartsAtAnEndWithoutACurrentSkin() {
@@ -43,7 +43,9 @@ final class SkinFavoritesTests: XCTestCase {
     func testTheMenuNamesEachStarredSkinsFamily() throws {
         let skins = [skin("Aqua"), skin("Bento", .winampModern), skin("Plain")]
         let empty = try XCTUnwrap(ContextMenuBuilder.favoriteSkinsMenuItem(skins: skins, favorites: favorites).submenu)
-        XCTAssertEqual(empty.items.filter(\.isEnabled).filter { !$0.isSeparatorItem }.map(\.title), [], "nothing to add, step to or pick")
+        XCTAssertEqual(empty.items.filter { !$0.isSeparatorItem && $0.isEnabled }.map(\.title),
+                       ["Add to Favorites", "Next Favorite", "Previous Favorite"],
+                       "no favorites to pick; the commands stay enabled, or their keys are dead until the menu is next opened")
         skins.prefix(2).forEach(favorites.toggle)
         let menu = try XCTUnwrap(ContextMenuBuilder.favoriteSkinsMenuItem(skins: skins, favorites: favorites).submenu)
         XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "---" : $0.title },
@@ -63,7 +65,7 @@ final class SkinFavoritesTests: XCTestCase {
         func wire(_ menu: NSMenu) {
             for item in menu.items {
                 if let submenu = item.submenu { wire(submenu) } else if !item.keyEquivalent.isEmpty {
-                    (item.target, item.action, item.isEnabled) = (recorder, #selector(Recorder.record), true)
+                    (item.target, item.action) = (recorder, #selector(Recorder.record))
                 }
             }
         }
@@ -77,5 +79,49 @@ final class SkinFavoritesTests: XCTestCase {
             XCTAssertTrue(menu.performKeyEquivalent(with: event), character)
         }
         XCTAssertEqual(recorder.fired, ["Next Skin", "Previous Skin", "Next Favorite", "Previous Favorite"])
+    }
+
+    /// The MCP `skin` tool matches loosely: "next" still means Next Skin, and part of the shown skin's name
+    /// that skin's own row, not the row that removes its star.
+    func testFavoritesLoseTiesToTheSkinRowsInTheMCPTool() throws {
+        let menu = ContextMenuBuilder.buildMenuBarUIMenu()
+        let shown = skin("Big Zqxbento", WindowManager.shared.uiMode)
+        shown.row.state = .on
+        favorites.toggle(shown)
+        let index = menu.indexOfItem(withTitle: "Favorites")
+        menu.removeItem(at: index)
+        menu.insertItem(ContextMenuBuilder.favoriteSkinsMenuItem(skins: [shown], favorites: favorites), at: index)
+        try XCTUnwrap(menu.items.first { $0.submenu != nil }?.submenu).addItem(shown.row)
+        let entries = MCPMenu.entries(menu, includeDisabled: true)
+        XCTAssertTrue(entries.contains { $0.path == "Favorites › Remove “Big Zqxbento” from Favorites" })
+        let picked = try XCTUnwrap(MCPMenu.match("zqxbento", in: entries))
+        XCTAssertTrue(picked.item === shown.row, picked.path)
+        // The skins installed on this Mac are left out: one may be called Next.
+        let commands = entries.filter { !MCPSkinLoad.isSkinRow($0.item) && $0.item !== shown.row }
+        XCTAssertEqual(MCPMenu.match("next", in: commands)?.path, "Next Skin")
+        XCTAssertEqual(MCPMenu.match("previous", in: commands)?.path, "Previous Skin")
+    }
+
+    private final class SkinPicker: NSObject {
+        var picked: [String] = []
+        @objc func selectClassicSkin(_ item: NSMenuItem) { picked.append(item.title) }
+        @objc func command(_ item: NSMenuItem) { picked.append(item.title) }
+    }
+
+    /// A random pick in Favorites is a skin, never the row that removes a star.
+    func testARandomPickIsNeverACommandBesideTheSkins() async throws {
+        _ = NSApplication.shared
+        let picker = SkinPicker()
+        let tool = MCPMenu.tool(menu: .init(tool: "skin", settle: { _ in "" }) {
+            let menu = NSMenu(), submenu = NSMenu()
+            for n in 1...7 { submenu.addItem(ContextMenuBuilder.skinMenuItem("Command \(n)", #selector(SkinPicker.command), target: picker)) }
+            submenu.addItem(ContextMenuBuilder.skinMenuItem("Aqua", #selector(MenuActions.selectClassicSkin(_:)), target: picker))
+            let item = NSMenuItem(title: "Favorites", action: nil, keyEquivalent: "")
+            item.submenu = submenu
+            menu.addItem(item)
+            return menu
+        }, description: "", noun: "skin", toggle: nil)
+        for _ in 1...5 { _ = try await tool.run(MCPArgs(["name": "random"])) }
+        XCTAssertEqual(picker.picked, Array(repeating: "Aqua", count: 5))
     }
 }

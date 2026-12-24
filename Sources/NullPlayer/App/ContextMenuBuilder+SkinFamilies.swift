@@ -122,8 +122,8 @@ extension ContextMenuBuilder {
     }
 
     /// Every family's skin rows with the family each belongs to, for the families the Skins menu
-    /// lists (`buildUIMenu`): Skin Search's local list. Original and Metal come per family here,
-    /// where `skinRows(for:)` gives them as one list.
+    /// lists (`buildUIMenu`): the local list of Skin Search and Favorites. Original and Metal
+    /// come per family here, where `skinRows(for:)` gives them as one list.
     static func allSkinRows() -> [(mode: PlayerUIMode, row: NSMenuItem)] {
         let fileFamilies: [(PlayerUIMode, AppFeature)] = [
             (.classic, .classicMode), (.winampModern, .winampModernMode), (.wmp, .wmpSkinMode),
@@ -694,9 +694,14 @@ extension MenuActions {
     /// so it switches exactly as picking the row from the Skins menu does.
     private func stepSkin(by step: Int) {
         let skins = ContextMenuBuilder.skinRows(for: WindowManager.shared.uiMode)
-        guard let index = Self.index(steppingBy: step, from: skins.firstIndex { $0.state == .on }, count: skins.count)
-        else { return }
-        NSApp.sendAction(skins[index].action!, to: skins[index].target, from: skins[index])
+        self.step(through: skins, from: skins.firstIndex { $0.state == .on }, by: step)
+    }
+
+    /// Sends the action of the row `step` from `current`, as picking it from the menu does.
+    func step(through rows: [NSMenuItem], from current: Int?, by step: Int) {
+        guard let index = Self.index(steppingBy: step, from: current, count: rows.count),
+              let action = rows[index].action else { return }
+        NSApp.sendAction(action, to: rows[index].target, from: rows[index])
     }
 
     /// The row `step` (1 or -1) from `current` in a list of `count`, wrapping; without a current one, the

@@ -428,7 +428,9 @@ private final class SkinCardItem: NSCollectionViewItem {
         view = card
     }
 
-    @objc private func toggleFavorite() { skin.map(SkinFavorites().toggle) }
+    @objc private func toggleFavorite() {
+        if let skin { SkinFavorites().toggle(skin) }
+    }
 
     @MainActor
     /// `notesInstalled`: a server's tab, where a skin installed here says so; every card on This Mac is.
