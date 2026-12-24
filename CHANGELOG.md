@@ -87,6 +87,10 @@
 - **Fixed: the library's selected tab and source name were black on black in classic skins with a red font**,
   such as B&O Beocenter, and gray or in a gray box in many others. They are white now, or a playlist colour
   where white can't be read; with a patterned font they are in the font's own colour (#1199).
+- **Fixed: garbled window titles in classic skins such as Winamp5 Classified, Onkyo Integra and Technics SL1200.**
+  The titles of the Library, Visualizations, Waveform and other windows are cut from the skin's own letters where
+  it has them, not where Winamp's default skin does, and no longer lose their top row. Letters too faint to read
+  give way to the skin's marquee font (#1226).
 
 #### AIMP skins
 

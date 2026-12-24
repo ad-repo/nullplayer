@@ -109,10 +109,6 @@ struct Skin {
     /// Get the NullPlayer logo icon from this skin instance (loaded from .wsz)
     /// Returns nil if not present in the skin package
     var nullPlayerLogoImage: NSImage? { nullPlayerLogo }
-    
-    /// Get the gen window image from this skin instance (loaded from .wsz as gen.bmp/gen.png)
-    /// Returns nil if not present in the skin package
-    var genWindowImage: NSImage? { gen }
 
     /// The sprite sheets above that the skin has: what `SkinRenderer` cuts sprites from.
     var spriteSheets: [NSImage] {

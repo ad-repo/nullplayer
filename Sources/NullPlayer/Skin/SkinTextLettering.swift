@@ -207,5 +207,5 @@ extension SkinElements.TextFont {
     private static let smallestLetter = 4
 
     /// Below `SkinnedSurfaceStyle.minimumContrast`: skins write their own playlist text at 2.6:1.
-    private static let minimumContrast: CGFloat = 2.5
+    static let minimumContrast: CGFloat = 2.5
 }

@@ -558,6 +558,15 @@ authored, it is the font's own colour.
 
 The main window, the playlist's counters and a title in GEN.BMP's font don't use it.
 
+## Titles in GEN.BMP's Letters
+
+`SkinRenderer.drawGenFontTitleText` titles the windows a skin has no artwork for (Library, Visualizations, Waveform,
+PeppyMeter and others) in the letters of its GEN.BMP: `Skin.genFont`, a `SkinElements.GenFont`, read once per skin.
+Every skin has its own letter widths, so there is no table of positions: the letters are 7 px rows at y 88 (focused)
+and 96 (not), and the colour at a row's top left separates them, in its top line only. A sheet without all 26, or
+whose letters can't be read on their own background (`TextFont.minimumContrast`), has no font, and the title is in
+TEXT.BMP's letters instead.
+
 ## Common Pitfalls
 
 1. **Using `bounds` instead of `drawBounds`** after scaling transform
