@@ -61,22 +61,22 @@ extension AIMPSkinMainView {
 
     /// One of the window's actions (`AIMPAction.performer`) a script, timer or held key asks for:
     /// done as a click does, a menu opening at the pointer.
-    func perform(_ action: AIMPAction) {
+    func perform(_ action: AIMPAction, byUser: Bool = true) {
         // A menu opens only over a window on screen (the probe's views have none).
         if action.performer == .windowMenu, window?.isVisible != true { return }
-        perform(action, at: convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil))
+        perform(action, at: convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil), byUser: byUser)
     }
 
     /// An AIMP action a click asks for: the window's own here (`AIMPAction.performer`), any other
     /// the player's. NullPlayer's settings live in its menu, so AIMP's options open it; AIMP's skin
     /// browser is NullPlayer's AIMP skins menu; the quick search key types into the window's search
     /// box, when it has one; the playlist's actions take the skin's playlist selection.
-    func perform(_ action: AIMPAction, at point: NSPoint) {
+    func perform(_ action: AIMPAction, at point: NSPoint, byUser: Bool = true) {
         let commands = delegate?.playlistCommands
         switch action {
         case .options: contextMenu().popUp(positioning: nil, at: point, in: self)
         case .optionSkins: ContextMenuBuilder.buildAIMPSkinsMenu().popUp(positioning: nil, at: point, in: self)
-        case .visualNext, .visualPrev: runtime?.stepVisual(by: action == .visualNext ? 1 : -1)
+        case .visualNext, .visualPrev: runtime?.stepVisual(by: action == .visualNext ? 1 : -1, byUser: byUser)
         // With no search box in this window, the playlist's, in whichever window draws the playlist.
         case .searchQuick, .searchAdvanced:
             if !beginSearch() { _ = runtime?.beginPlaylistSearch(except: self) }

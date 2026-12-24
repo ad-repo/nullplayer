@@ -189,20 +189,39 @@ extension AIMPSkinPainter {
         guard let color = argb(spectrum.peakColor) else { return }
         context.setFillColor(AIMPSkinText.color(color))
         let levels = host.feedback.spectra[spectrum.source]
-        // A `PeakLimits` picture's first lit cell is the marker, drawn at its own size (7themes: 5 x 2 px, A133).
-        let marker = image(spectrum.peakLimits)?.firstLitCell(Self.peakCell)
+        // A `PeakLimits` picture is a ladder of dashes, one of which is the marker, drawn at its own size
+        // (7themes: 5 x 2 px, A133), or the whole display lit (ZiX v3.6: 300 x 40, solid), of which each line
+        // reveals its own slice, as the bars do `PeakColumns`: one pixel, in AIMP 5.40.
+        let limits = image(spectrum.peakLimits)
+        let marker = limits?.firstLitCell(Self.peakCell)
+        let display = marker == nil && limits?.firstFrameDrawsNothing == false ? limits?.frame(0) : nil
         let thickness = marker.map { CGFloat($0.height) } ?? Self.peakThickness
+        var solid: [CGRect] = []
         for column in 0..<spectrum.columns {
             let level = max(Self.band(column, of: spectrum.columns, in: levels), host.feedback.gaugeLevels[id.peak(column)] ?? 0)
             guard level > 0 else { continue }
             let bar = Self.columnRect(column, of: spectrum, level: level, in: rect, width: width, lit: false)
             let line = Self.peakLine(over: bar, hangs: spectrum.hangs, within: rect, thickness: thickness)
-            if let marker { canvas.drawUpright(marker, in: line) } else { context.fill(line) }
+            if let marker {
+                canvas.drawUpright(marker, in: line)
+            } else if display != nil {
+                solid.append(line)
+            } else {
+                context.fill(line)
+            }
+        }
+        // The whole display, once, clipped to the lines: each reveals its own slice of it.
+        if let display, !solid.isEmpty {
+            context.saveGState()
+            context.clip(to: solid)
+            canvas.drawUpright(display, in: rect)
+            context.restoreGState()
         }
     }
 
     /// A `PeakLimits` picture's first lit cell: its first run of opaque rows, cut out whole (7themes' is a clear
-    /// row, then two lit ones, then a clear one, repeated down the picture). Nil when it has none.
+    /// row, then two lit ones, then a clear one, repeated down the picture). Nil when no second run follows the
+    /// first: such a picture is no ladder, and its run can be the display's whole height.
     static func peakCell(_ picture: CGImage) -> CGImage? {
         let (w, h) = (picture.width, picture.height)
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
@@ -214,7 +233,7 @@ extension AIMPSkinPainter {
             return (0..<h).map { row in (0..<w).contains { raw[(row * w + $0) * 4 + 3] != 0 } }
         }
         guard let lit, let top = lit.firstIndex(of: true) else { return nil }
-        let bottom = lit[top...].firstIndex(of: false) ?? h
+        guard let bottom = lit[top...].firstIndex(of: false), lit[bottom...].contains(true) else { return nil }
         return picture.cropping(to: CGRect(x: 0, y: top, width: w, height: bottom - top))
     }
 

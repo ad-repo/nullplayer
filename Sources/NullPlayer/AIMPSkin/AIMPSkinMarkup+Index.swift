@@ -236,6 +236,10 @@ extension AIMPSkinIndex {
     /// its natural size. Without a maximum it keeps its size: the photo-real decks' speakers and
     /// amplifiers, one picture each.
     ///
+    /// A window with a page that locks both sides, and one with a visualization screen that locks neither, is
+    /// sizable by its band alone on the pages that do not lock it, up to what they hold (`Sizing.pagesLock`): AIMP 5.40 sizes ZiX v3.6's
+    /// equalizer window on its Visualization page, to 670 wide, and not on its other two.
+    ///
     /// The Mini Player is sizable by its band alone, less the sides its root item or its start page
     /// locks: AIMP 5.40 sizes Analogue's and AimpModern's across (239 to 539, 596 to 746) and not
     /// down, which their start pages lock; the photo-real decks' trays lock both sides (#1161).
@@ -259,10 +263,26 @@ extension AIMPSkinIndex {
         }
         /// A deck window's own sizing, from its root item: nil where the skin does not say it grows.
         func declared(_ name: String) -> Sizing? {
-            guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }),
-                  let maximum = AIMPNode.size(root.properties["SizeMaximal"]?.reference),
-                  maximum.width > 0 || maximum.height > 0 else { return nil }
-            return sized(name, lockItems: [root], maximum: maximum)
+            guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }) else { return nil }
+            if let maximum = AIMPNode.size(root.properties["SizeMaximal"]?.reference), maximum.width > 0 || maximum.height > 0 {
+                return sized(name, lockItems: [root], maximum: maximum)
+            }
+            guard forms[name]?.descendants().contains(where: pagesLock) == true else { return nil }
+            var sizing = sized(name, lockItems: [root], maximum: nil)
+            sizing?.pagesLock = true
+            return sizing
+        }
+        /// Whether `node` is a tabbed group with a named page that locks both sides, and one with a
+        /// visualization screen that locks neither.
+        func pagesLock(_ node: AIMPNode) -> Bool {
+            guard node.tag == "item", AIMPSkinItem.Layout(node, parentIsRow: true).isTabbedGroup else { return false }
+            let pages = (node.child("items")?.children("item") ?? []).filter { $0["name"] != nil }
+            func locks(_ page: AIMPNode) -> Int {
+                ["AllowResizeByWidth", "AllowResizeByHeight"].filter { page.properties[$0]?.reference == "False" }.count
+            }
+            return pages.contains { locks($0) == 2 } && pages.contains { page in
+                locks(page) == 0 && page.descendants().contains { $0["class"] == "VisualDisplay" }
+            }
         }
         func miniPlayer(_ name: String) -> Sizing? {
             guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }) else { return nil }

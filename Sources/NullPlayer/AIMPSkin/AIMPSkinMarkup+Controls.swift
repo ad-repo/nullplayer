@@ -251,6 +251,8 @@ extension AIMPControlClass {
                                 color: AIMPSkinColor(props["Color"], delphi: dialect.delphiFlatColors),
                                 peakColumns: props["PeakColumns"]?.reference,
                                 peakSegment: CGFloat(max(1, integer("PeakColumnsSegmentation") ?? 1)),
+                                // `asoBottom` hangs the bars from the top: ZiX v3.6's reflection, a mirror in AIMP 5.40.
+                                hangs: props["Orientation"]?.reference == "asoBottom",
                                 // AIMP 4's `SpectrumDisplay` binds `PeakColor`, which its peak lines need; `DisablePeaks` turns them off.
                                 peakColor: AIMPControlClass.Spectrum.peaksDisabled(props["DisablePeaks"]?.reference) ? nil
                                     : AIMPSkinColor(props["PeakColor"], delphi: dialect.delphiFlatColors),

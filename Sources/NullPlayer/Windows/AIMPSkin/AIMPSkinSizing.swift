@@ -36,6 +36,8 @@ struct AIMPSkinSizing {
     private var skinMaximum: CGSize?
     private var locksWidth = false
     private var locksHeight = false
+    /// Whether the page shown decides whether the form is sized (`AIMPSkinIndex.Sizing.pagesLock`).
+    private var pagesLock = false
     /// The height a form the user sizes is held to while nothing it shows takes more
     /// (`AIMPSkinRenderer.collapsedHeight`), and the height it had before, to go back to.
     private var collapsedHeight: CGFloat?
@@ -96,6 +98,7 @@ struct AIMPSkinSizing {
         skinMaximum = declared?.maximum
         locksWidth = declared?.locksWidth ?? false
         locksHeight = declared?.locksHeight ?? false
+        pagesLock = declared?.pagesLock ?? false
         shownWidth = nil
         collapsedHeight = nil
         heldHeight = nil
@@ -108,6 +111,7 @@ struct AIMPSkinSizing {
         unmaximized = nil
         drag = nil
         fixedWidth = skin.flatMap { AIMPSkinRenderer.fixedWidth($0, form: formName, state: AIMPSkinState()) }
+        if pagesLock { collapsedHeight = pagesHeight(fixed: fixedWidth) }
         // Read only where it opens: a fixed form, or a sized one with nothing saved. A form not yet open
         // has no live script state, so `AIMPSkinState()` is its state, as `fixedWidth`'s is above.
         let initial = edge == nil || saved == nil
@@ -220,8 +224,9 @@ struct AIMPSkinSizing {
     enum Measure: Sendable {
         /// A form the user sizes: its natural size on the pages `state` shows (nil: none), the width
         /// those pages draw at side by side, the width its start pages draw at (when asked), the
-        /// width the view shown holds it to (nil: free), and the height it is held to (`collapse`).
-        case pages(natural: CGSize?, shownWidth: CGFloat, startWidth: CGFloat?, fixedWidth: CGFloat?, collapsed: CGFloat?)
+        /// width the view shown holds it to (nil: free), the height it is held to (`collapse`), and the
+        /// most those pages take (a `pagesLock` form takes it as its maximum).
+        case pages(natural: CGSize?, shownWidth: CGFloat, startWidth: CGFloat?, fixedWidth: CGFloat?, collapsed: CGFloat?, most: CGSize? = nil)
         /// A form the user sizes: the height it is held to while nothing it shows takes more (nil:
         /// none, the user's height).
         case collapse(CGFloat?)
@@ -245,10 +250,14 @@ struct AIMPSkinSizing {
         if edge != nil {
             guard pages || shown else { return nil }
             let shownNow = itemNames.map { state.script[$0].visible }
+            let firstLook = shownMeasured == nil
             defer { shownMeasured = shownNow }
             // An item a script moved in (`Parent :=`) may come from anywhere: every show is measured.
             guard pages || shownNow != shownMeasured || !state.script.parents.isEmpty else { return nil }
-            return Refit(skin: skin, form: formName, state: state, kind: pages ? .pages(measuresStartWidth: shownWidth == nil) : .collapse)
+            // A pages-locked form's first look measures the page the runtime restored, not the default one
+            // `load` read: a `.collapse` alone would be discarded for it (`apply`).
+            let measuresPages = pages || (pagesLock && firstLook)
+            return Refit(skin: skin, form: formName, state: state, kind: measuresPages ? .pages(measuresStartWidth: shownWidth == nil) : .collapse)
         }
         // Looked at on every refit, whatever it was asked for: one asked for an item shown may be the
         // first to see a turn, which the refit asked for the turn would then find already measured.
@@ -295,7 +304,8 @@ struct AIMPSkinSizing {
                 ? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).size(form).width : nil
             return .pages(natural: AIMPSkinRenderer.naturalSize(skin, form: refit.form, state: refit.state), shownWidth: shown,
                           startWidth: start, fixedWidth: AIMPSkinRenderer.fixedWidth(skin, form: refit.form, state: refit.state),
-                          collapsed: AIMPSkinRenderer.collapsedHeight(skin, form: refit.form, state: refit.state))
+                          collapsed: AIMPSkinRenderer.collapsedHeight(skin, form: refit.form, state: refit.state),
+                          most: AIMPSkinRenderer.mostSize(skin, form: refit.form, state: refit.state))
         }
     }
 
@@ -320,10 +330,27 @@ struct AIMPSkinSizing {
             scriptedSize = scriptedSize.map(atMost)
             return fit(measured, keeping: turnedAt.map(atMost))
         case .collapse(let collapsed):
-            guard edge != nil else { return false }
+            guard edge != nil, !pagesLock else { return false }
             return collapse(to: collapsed, from: canvas.height)
-        case .pages(let natural, let shown, let start, let fixed, let collapsed):
+        case .pages(let natural, let shown, let start, let fixed, let collapsed, let most):
             guard edge != nil else { return false }
+            if pagesLock {
+                // A page that locks the form takes it to its natural size, which it keeps when a page that
+                // does not is shown again, as AIMP 5.40 does ZiX v3.6's equalizer window.
+                skinMaximum = most.map { CGSize(width: $0.width.isFinite ? $0.width : 0, height: $0.height.isFinite ? $0.height : 0) }
+                let turned = turn(natural: natural, shown: shown, start: start, fixed: fixed)
+                let held = pagesHeight(fixed: fixed)
+                let heldChanged = held != collapsedHeight
+                collapsedHeight = held
+                if heldChanged, held != nil { canvas = minimum }
+                // Clamped once the new hold and maximum are both in place: `turn` clamped against the old ones,
+                // and a changed maximum or a released hold can leave the canvas outside them. Maximized, it is
+                // clamped only where the skin bounds it (`toggleMaximized`), else it stays as wide as the screen.
+                let fitted = unmaximized == nil || skinMaximum != nil ? clamped(canvas) : canvas
+                guard turned || heldChanged || fitted != canvas else { return false }
+                canvas = fitted
+                return true
+            }
             let height = canvas.height, least = minimum.height
             let turned = turn(natural: natural, shown: shown, start: start, fixed: fixed)
             // The height to go back to moves with the turn's least height, as the window would
@@ -335,6 +362,10 @@ struct AIMPSkinSizing {
             return turned || collapsedNow
         }
     }
+
+    /// The height a `pagesLock` form is held to: its natural height, while its width is held to `fixed` (a
+    /// fixed width, the form a fixed-width view); nil while the width is free.
+    private func pagesHeight(fixed: CGFloat?) -> CGFloat? { fixed == nil ? nil : minimum.height }
 
     /// A fixed form at `measured` (`AIMPSkinRenderer.fittedSize`), grown to a script's size and to
     /// the size `kept` through a page turn, within its pages' limits. True when the canvas changed.

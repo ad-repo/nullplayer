@@ -76,6 +76,8 @@ final class AIMPSkinMainView: NSView {
     private var libraryRowPadding: CGFloat = 0
     /// The effects surfaces over the last frame's visualization displays (`AIMPSkinMainView+Effects`).
     var effects: [SkinEffectsSurfaceView] = []
+    /// What the skin draws over them, on top; there only while they are.
+    var effectsCover: AIMPSkinEffectsCoverView?
 
     /// Window points per skin pixel.
     /// A change draws the skin again at the new scale (text and meters sharp, not the old frame
@@ -544,7 +546,11 @@ final class AIMPSkinMainView: NSView {
             if runtime == nil { drawUnskinned() }
             return
         }
-        let image = frame.image
+        paint(frame.image, of: frame, in: context)
+    }
+
+    /// One of `frame`'s pictures, cropped and scaled to this view.
+    func paint(_ image: CGImage, of frame: AIMPSkinFrame, in context: CGContext) {
         context.saveGState()
         context.translateBy(x: 0, y: bounds.height)
         context.scaleBy(x: 1, y: -1)
@@ -645,7 +651,8 @@ final class AIMPSkinMainView: NSView {
         guard let local = superview.map({ convert(point, from: $0) }), bounds.contains(local) else { return super.hitTest(point) }
         // The quick search field while it types takes its own clicks, and the library browser over
         // the lists its clicks, scrolls and drags.
-        if search.isTyping(at: local) || subviews.contains(where: { !$0.isHidden && $0.frame.contains(local) }) {
+        // The effects cover spans the whole view and takes no clicks itself, so it is not an interactive subview.
+        if search.isTyping(at: local) || subviews.contains(where: { $0 !== effectsCover && !$0.isHidden && $0.frame.contains(local) }) {
             return super.hitTest(point)
         }
         return isInside(local) ? self : nil

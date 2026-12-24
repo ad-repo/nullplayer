@@ -31,7 +31,23 @@ enum AIMPSkinRenderer {
         let width = Int((size.width * scale).rounded(.up)), height = Int((size.height * scale).rounded(.up))
         guard width > 0, height > 0, width * height <= AIMPSkinPolicy.decodedPixels,
               let layout = AIMPSkinLayout(flow: flow, interaction: interaction).tree(size: size, item: rootName, form: formName),
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+              let context = canvas(width: width, height: height, scale: scale) else { return nil }
+        AIMPSkinPainter(flow: flow, context: context, windowIsKey: windowIsKey).paint(layout.root, asItem: layout.rootIsItem)
+        guard var frame = context.makeImage().map({ AIMPSkinFrame(image: $0, layout: layout, scale: scale) }) else { return nil }
+        // A running effect is drawn by the window over the display: what the skin draws over the display
+        // is painted again, alone, to go over the effect.
+        if state.script.visualMode == .effects, !frame.visualizations.isEmpty, let context = canvas(width: width, height: height, scale: scale) {
+            context.clip(to: frame.visualizations)
+            AIMPSkinPainter(flow: flow, context: context, windowIsKey: windowIsKey, coversEffects: true)
+                .paint(layout.root, asItem: layout.rootIsItem)
+            frame.effectsCover = context.makeImage()
+        }
+        return frame
+    }
+
+    /// A clear canvas of `width` x `height` device pixels, drawn on in skin pixels from its top left.
+    private static func canvas(width: Int, height: Int, scale: CGFloat) -> CGContext? {
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.translateBy(x: 0, y: CGFloat(height))
@@ -39,7 +55,6 @@ enum AIMPSkinRenderer {
         // The skin's pictures keep their pixels at a whole-number scale, as the window showed them
         // scaled up before; smoothed in between.
         context.interpolationQuality = scale == 1 || scale != scale.rounded() ? .high : .none
-        AIMPSkinPainter(flow: flow, context: context, windowIsKey: windowIsKey).paint(layout.root, asItem: layout.rootIsItem)
-        return context.makeImage().map { AIMPSkinFrame(image: $0, layout: layout, scale: scale) }
+        return context
     }
 }

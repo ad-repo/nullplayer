@@ -26,12 +26,20 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
     }
 
     /// A `SpectrumDisplay`'s `Source` as the markup reader takes it (7themes: `ssLeft` and `ssRight`).
-    private func source(_ properties: String) throws -> AIMPControlClass.Spectrum.Source {
+    private func source(_ properties: String) throws -> AIMPControlClass.Spectrum.Source { try display(properties).source }
+
+    private func display(_ properties: String) throws -> AIMPControlClass.Spectrum {
         let node = try AIMPTestProject.node(#"<control class="SpectrumDisplay" name="S"><properties>\#(properties)</properties></control>"#)
         let kind = AIMPControlClass(node, bindings: AIMPSkinBindings(node, names: .init()), resources: [:],
                                     dialect: AIMPSkinDialect(delphiColors: false, delphiFlatColors: true))
         guard case .spectrum(let spectrum) = kind else { throw AIMPSkinTestFixtures.Missing(name: "SpectrumDisplay") }
-        return spectrum.source
+        return spectrum
+    }
+
+    /// `Orientation="asoBottom"` hangs the bars from the top of the display (ZiX v3.6's reflection); absent, they stand.
+    func testABottomOrientationHangsTheBars() throws {
+        XCTAssertTrue(try display(#"<property name="Orientation" value="asoBottom"/>"#).hangs)
+        XCTAssertFalse(try display("").hangs)
     }
 
     func testSourceNamesOneChannelAndAbsentIsTheMix() throws {
@@ -139,5 +147,38 @@ final class AIMPSkinSpectrumPeakTests: XCTestCase {
         let spec = AIMPControlClass.Spectrum(columns: 4, indent: 1, color: nil, peakColumns: nil, peakSegment: 1, peakColor: .argb(0xFFFF_FFFF))
         let bar = AIMPSkinPainter.columnRect(1, of: spec, level: 0.5, in: rect, width: 4, lit: false)
         XCTAssertEqual(AIMPSkinPainter.peakLine(over: bar, hangs: false, within: rect, thickness: 2), CGRect(x: 5, y: 3, width: 4, height: 2))
+    }
+
+    /// A `PeakLimits` picture lit from top to bottom is the whole display, not a marker (ZiX v3.6: 300 x 40): taken
+    /// for one, its peak line was the display's height and every bar stood full.
+    func testASolidPeakPictureIsNoMarker() throws {
+        func cell(lit rows: Range<Int>) throws -> CGImage? {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 5, height: 40, bitsPerComponent: 8, bytesPerRow: 20,
+                                                  space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 40 - rows.upperBound, width: 5, height: rows.count))
+            return AIMPSkinPainter.peakCell(try XCTUnwrap(context.makeImage()))
+        }
+        XCTAssertNil(try cell(lit: 0..<40))
+        XCTAssertNil(try cell(lit: 0..<39), "a clear last row does not make it a ladder (Tristania_AIO)")
+    }
+
+    /// ZiX v3.6's deck, every band a quarter up its 40-px display: the display's upper half stays unlit, as in AIMP 5.40.
+    func testZiXBarsStandAtTheirLevel() throws {
+        let skin = try AIMPCorpusSkin.load("ZiX v3.6.acs3")
+        func upperHalf(level: Double) throws -> Data {
+            var host = AIMPSkinHostState()
+            host.player.playState = .playing
+            let bands = [Double](repeating: level, count: AIMPSkinAnalyzer.bandCount)
+            host.feedback.spectra = .init(mix: bands, left: bands, right: bands)
+            let image = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 441, height: 465), host: host)?.image)
+            let scale = image.width / 441
+            // `Spectrum1_1` is at 149,117, 300 x 40.
+            let part = try XCTUnwrap(image.cropping(to: CGRect(x: 149 * scale, y: 117 * scale, width: 280 * scale, height: 20 * scale)))
+            return try XCTUnwrap(NSBitmapImageRep(cgImage: part).representation(using: .png, properties: [:]))
+        }
+        XCTAssertEqual(try upperHalf(level: 0.25), try upperHalf(level: 0))
+        XCTAssertNotEqual(try upperHalf(level: 1), try upperHalf(level: 0), "a full bar does reach it")
     }
 }

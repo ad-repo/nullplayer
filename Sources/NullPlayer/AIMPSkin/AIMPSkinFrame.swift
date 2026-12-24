@@ -40,6 +40,9 @@ struct AIMPSkinFrame: Sendable {
     var autoHidden: Set<String> = []
     /// The visualization displays' rects, where an effects surface goes (`AIMPVisualMode.effects`).
     var visualizations: [CGRect] = []
+    /// While effects run, what the skin draws over its visualization displays (ZiX v3.6's arrows and menu
+    /// key, a display's `CoverFrame`), clear elsewhere, at `image`'s size: it goes over the effects surfaces.
+    var effectsCover: CGImage?
     /// Pixels of `image` per skin pixel (the window's UI size times the screen's); every rect and
     /// point here is in skin pixels.
     var scale: CGFloat = 1

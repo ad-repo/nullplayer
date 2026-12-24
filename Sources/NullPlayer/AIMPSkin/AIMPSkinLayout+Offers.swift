@@ -94,11 +94,11 @@ extension AIMPSkinLayout {
                 // with none (a visualization display whose `ContextMenu` is `prvVisual`'s) takes the
                 // right-click as its bare face (`face`), a left press moving the window as before.
                 if let index = targets.lastIndex(where: { $0.control == control.id }) {
-                    if let click = input.rightClick { targets[index].rightClick = click }
+                    if let click = control.rightClick { targets[index].rightClick = click }
                     if let wheel = input.wheel { targets[index].wheel = wheel }
-                } else if let click = input.rightClick, !placed.disabled {
+                } else if input.rightClick != nil, !placed.disabled {
                     var face = AIMPSkinTarget(control: control.id, name: name, kind: .face, rect: placed.rect)
-                    face.rightClick = click
+                    face.rightClick = control.rightClick
                     targets += placed.cut.map { Self.clipped([face], to: $0) } ?? [face]
                 }
             }

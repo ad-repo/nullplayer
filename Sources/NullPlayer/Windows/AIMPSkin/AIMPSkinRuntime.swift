@@ -227,8 +227,24 @@ final class AIMPSkinRuntime {
         })
     }
 
-    /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) and keeps the choice for the skin.
-    func stepVisual(by steps: Int) { setVisual(state.script.visualMode.stepped(by: steps)) }
+    /// Steps the visualization screen (`acVisualNext`, `acVisualPrev`) through its modes and each effect, and
+    /// keeps the choice: the mode for the skin, the effect for the family. A script's step (`byUser` false)
+    /// walks the modes only, keeping the skin's mode: the family's effect is the user's to choose.
+    @MainActor func stepVisual(by steps: Int, byUser: Bool = true) {
+        let mode = state.script.visualMode
+        guard byUser else { return setVisual(mode.stepped(by: steps)) }
+        let current: AIMPVisualStop = mode == .effects ? .effect(SkinEffectSelection.aimp.index) : .mode(mode)
+        switch AIMPVisualMode.stepped(from: current, by: steps, effects: SkinEffectSelection.catalogue.count) {
+        case .mode(let mode): setVisual(mode)
+        case .effect(let index): runEffect(SkinEffectSelection.catalogue[index].id)
+        }
+    }
+
+    /// Runs the catalogue effect `id` on the visualization screen, kept for the family (`SkinEffectSelection.aimp`).
+    @MainActor func runEffect(_ id: String) {
+        SkinEffectSelection.aimp.select(id)
+        setVisual(.effects)
+    }
 
     /// What the visualization screen draws (its right-click menu), kept for the skin.
     func setVisual(_ mode: AIMPVisualMode) {
@@ -663,7 +679,7 @@ final class AIMPSkinRuntime {
     func perform(_ command: AIMPSkinCommand, byUser: Bool = true) {
         if case .action(let action) = command, action.performer != .player,
            let deck = views.first(where: { $0.formName == nil }) {
-            return deck.perform(action)
+            return deck.perform(action, byUser: byUser)
         }
         sendToPlayer(command, byUser: byUser)
     }

@@ -334,3 +334,15 @@ extension AIMPSkinControl {
         return true
     }
 }
+
+extension AIMPSkinControl {
+    /// What a right-click on it does: `input`'s, but for a spectrum or level meter asking for the visualization
+    /// menu. The menu's modes draw only in a `VisualDisplay`, never in these, so NullPlayer's own menu opens
+    /// there instead (the maintainer's call, 2026-12-23; AIMP 5.40 opens its visualization menu).
+    var rightClick: AIMPSkinTarget.Kind? {
+        switch kind {
+        case .spectrum, .spectrogram, .gauge: input.rightClick == .menu(.visualization) ? nil : input.rightClick
+        default: input.rightClick
+        }
+    }
+}

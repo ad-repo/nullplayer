@@ -142,6 +142,9 @@ struct AIMPSkinIndex: Sendable {
         var maximum: CGSize?
         var locksWidth = false
         var locksHeight = false
+        /// Whether the tab shown decides it: some of the form's pages lock both sides and some neither
+        /// (ZiX v3.6's equalizer window sizes on its Visualization page only).
+        var pagesLock = false
     }
 
     /// `Schema.xml`'s resources by `ID`, and the `.lng` strings, which controls' fonts and texts
