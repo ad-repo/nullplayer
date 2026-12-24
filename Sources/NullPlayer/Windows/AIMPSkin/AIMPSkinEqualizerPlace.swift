@@ -53,10 +53,20 @@ struct AIMPSkinEqualizerPlace {
     /// with neither it never opens, and NullPlayer's window serves. A window of its own opens whatever
     /// page it is on, and its own keys turn it (Alchemy's `Equalizer`).
     private func turnable(_ flow: AIMPSkinDataflow) -> Bool {
-        closes || path.allSatisfy { name in
+        closes || (path.allSatisfy { name in
             guard let tab = flow.skin.index.tabOf[name], !flow.pageIsOn(tab.group, page: tab.index) else { return true }
             return flow.counterOpensPage(tab.group, page: tab.index)
+        } && turnsAgree(flow))
+    }
+
+    /// Each page is turned from the state as it stands, so nested pages that need two positions of one counter
+    /// would each pass alone; the route opens in one state, which holds one position, or not at all.
+    private func turnsAgree(_ flow: AIMPSkinDataflow) -> Bool {
+        let turns = path.compactMap { name -> (counter: String, position: Int)? in
+            guard let tab = flow.skin.index.tabOf[name], !flow.pageIsOn(tab.group, page: tab.index) else { return nil }
+            return flow.counterTurn(tab.group, to: tab.index)
         }
+        return turns.allSatisfy { turn in turns.allSatisfy { $0.counter != turn.counter || $0.position == turn.position } }
     }
 
     func isShown(_ flow: AIMPSkinDataflow) -> Bool {

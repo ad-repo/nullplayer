@@ -93,6 +93,23 @@ final class AIMPSkinEqualizerPlaceTests: XCTestCase {
         XCTAssertEqual(controller.runtime?.flow.value("Switch", "Position"), 2)
     }
 
+    /// Two nested pages each turned by one counter, at positions the route cannot both hold: each passes alone,
+    /// so the route must be refused as a whole, or the later turn hides the ancestor page.
+    func testNestedPagesNeedingDifferentPositionsOfOneCounterAreNoEqualizer() throws {
+        func page(_ name: String, at position: Int, _ body: String = "") -> String {
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Bindings"><link Expression="Value = \#(position)" Source="Switch" SourcePin="Position" TargetPin="Visibility"/></property></properties>\#(body)</item>"#
+        }
+        let inner = #"<item class="LayoutTabbedGroup" name="Inner"><properties><property name="Alignment" value="laClient"/></properties><items>\#(page("Plain", at: 0))\#(page("EQ", at: 2, Self.slider))</items></item>"#
+        let deck = """
+        <layout><items><item class="LayoutTabbedGroup" name="Outer"><properties><property name="Alignment" value="laClient"/></properties>
+          <items>\(page("Cover", at: 0))\(page("Vis", at: 1, "<items>\(inner)</items>"))</items></item></items></layout>
+        """
+        let schema = #"<schema><forms/><providers><provider class="LogicalOperatorCounter" name="Switch"><properties><property name="Module" value="3"/></properties></provider></providers></schema>"#
+        let controller = try controller(AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", deck), ("Schema.xml", schema)])))
+        defer { controller.prepareForUITeardown() }
+        XCTAssertFalse(controller.drawsSurface(.equalizer), "no one position of the counter opens both pages")
+    }
+
     /// The same gated page in a window of its own is still the skin's: the window opens, and its keys turn it (Alchemy).
     func testAGatedPageInItsOwnWindowIsStillTheEqualizer() throws {
         let pages = """
