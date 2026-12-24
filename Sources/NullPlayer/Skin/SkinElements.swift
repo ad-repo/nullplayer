@@ -909,64 +909,6 @@ struct SkinElements {
         }
     }
 
-    // MARK: - GEN.BMP (Generic/AVS/ProjectM window)
-    
-    /// Sprites from GEN.BMP - used for AVS/ProjectM window chrome
-    /// GEN.BMP layout (194x109):
-    /// - Y=0-19: Active title bar (20px) - left corner (25px), tile (29px at x=26), right corner (41px at x=153)
-    /// - Y=21-40: Inactive title bar (20px) - same structure as active
-    /// - Y=42-70: Side borders (29px) - left border (11px at x=0), right border (11px at x=12)
-    /// - Y=72-85: Bottom bar (14px) - left corner (11px), tile (29px at x=12), right corner (11px at x=42)
-    /// - Y=88-93: Alphabet A-Z (5x6 pixels each, 1px spacing between)
-    /// - Y=96-101: Numbers 0-9 and symbols (5x6 pixels each)
-    struct GenWindow {
-        /// GEN.BMP dimensions
-        static let imageWidth: CGFloat = 194
-        static let imageHeight: CGFloat = 109
-        
-        /// Title bar height
-        static let titleBarHeight: CGFloat = 20
-        
-        // MARK: - Title Bar Active (y=0-19)
-        struct TitleBarActive {
-            /// Left corner (grip area)
-            static let leftCorner = NSRect(x: 0, y: 0, width: 25, height: 20)
-            /// Tileable middle section
-            static let tile = NSRect(x: 26, y: 0, width: 29, height: 20)
-            /// Right corner (contains window buttons)
-            static let rightCorner = NSRect(x: 153, y: 0, width: 41, height: 20)
-        }
-        
-        // MARK: - Title Bar Inactive (y=21-40)
-        struct TitleBarInactive {
-            /// Left corner (grip area)
-            static let leftCorner = NSRect(x: 0, y: 21, width: 25, height: 20)
-            /// Tileable middle section
-            static let tile = NSRect(x: 26, y: 21, width: 29, height: 20)
-            /// Right corner (contains window buttons)
-            static let rightCorner = NSRect(x: 153, y: 21, width: 41, height: 20)
-        }
-        
-        // MARK: - Window Chrome (y=42-71)
-        struct Chrome {
-            /// Left border tile (for vertical tiling)
-            static let leftBorder = NSRect(x: 0, y: 42, width: 11, height: 29)
-            /// Right border tile
-            static let rightBorder = NSRect(x: 12, y: 42, width: 11, height: 29)
-            /// Bottom left corner
-            static let bottomLeftCorner = NSRect(x: 0, y: 72, width: 11, height: 14)
-            /// Bottom tile (for horizontal tiling)
-            static let bottomTile = NSRect(x: 12, y: 72, width: 29, height: 14)
-            /// Bottom right corner
-            static let bottomRightCorner = NSRect(x: 42, y: 72, width: 11, height: 14)
-        }
-        
-        // MARK: - Window Button Positions (relative to right edge)
-        struct Buttons {
-            static let closeOffset: CGFloat = 9
-        }
-    }
-    
     // MARK: - Title Bar Font
     
     /// Character sources for title bar text
