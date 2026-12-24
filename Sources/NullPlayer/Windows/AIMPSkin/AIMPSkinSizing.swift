@@ -250,10 +250,14 @@ struct AIMPSkinSizing {
         if edge != nil {
             guard pages || shown else { return nil }
             let shownNow = itemNames.map { state.script[$0].visible }
+            let firstLook = shownMeasured == nil
             defer { shownMeasured = shownNow }
             // An item a script moved in (`Parent :=`) may come from anywhere: every show is measured.
             guard pages || shownNow != shownMeasured || !state.script.parents.isEmpty else { return nil }
-            return Refit(skin: skin, form: formName, state: state, kind: pages ? .pages(measuresStartWidth: shownWidth == nil) : .collapse)
+            // A pages-locked form's first look measures the page the runtime restored, not the default one
+            // `load` read: a `.collapse` alone would be discarded for it (`apply`).
+            let measuresPages = pages || (pagesLock && firstLook)
+            return Refit(skin: skin, form: formName, state: state, kind: measuresPages ? .pages(measuresStartWidth: shownWidth == nil) : .collapse)
         }
         // Looked at on every refit, whatever it was asked for: one asked for an item shown may be the
         // first to see a turn, which the refit asked for the turn would then find already measured.
@@ -336,9 +340,14 @@ struct AIMPSkinSizing {
                 skinMaximum = most.map { CGSize(width: $0.width.isFinite ? $0.width : 0, height: $0.height.isFinite ? $0.height : 0) }
                 let turned = turn(natural: natural, shown: shown, start: start, fixed: fixed)
                 let held = pagesHeight(fixed: fixed)
-                guard held != collapsedHeight else { return turned }
+                let heldChanged = held != collapsedHeight
                 collapsedHeight = held
-                if held != nil { canvas = minimum }
+                if heldChanged, held != nil { canvas = minimum }
+                // Clamped once the new hold and maximum are both in place: `turn` clamped against the old ones,
+                // and a changed maximum or a released hold can leave the canvas outside them.
+                let fitted = unmaximized == nil ? clamped(canvas) : canvas
+                guard turned || heldChanged || fitted != canvas else { return false }
+                canvas = fitted
                 return true
             }
             let height = canvas.height, least = minimum.height

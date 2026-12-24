@@ -1781,17 +1781,8 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
   key, drawn after its `VisualDisplay`, were hidden by a running effect. While effects run the painter draws a second
   picture, only what comes after each display (`AIMPSkinFrame.effectsCover`), which `AIMPSkinEffectsCoverView` puts over the
   surfaces. Seen live on ZiX v3.6 with Corona, Smear, NullPlayer-Fractal and NullPlayer-Fluid, not on RealPlayer 11.
-  Test: `testAKeyOverTheDisplayIsOnTheEffectsCover`.
-
-  Verbatim:
-
-  159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
-      #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
-      gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
-      `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
-      effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
-      Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
-      controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
+  Test: `testAKeyOverTheDisplayIsOnTheEffectsCover`. Row 159 is not closed: it is back open in `tasks/AIMP_TASKS.md`
+  (its RealPlayer 11 check with Geiss is not run, and the test above checks a later key, not a `CoverFrame`).
 
 - **A183. Row 196, Luminescence AIO v2.9's library is turned from the menu** (2026-12-23, ad-repo/nullplayer#1201). Its
   library tree sits in `Library_Tab`, a side panel that follows the `LIBRARY` page of `PLS_COV_EQ`, and is written before

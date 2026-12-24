@@ -45,7 +45,9 @@ final class AIMPSkinPainter {
     /// Draws `tree` in both passes; `asItem`: its root is an item of the form, drawn with its own
     /// picture, rather than the form itself.
     func paint(_ tree: AIMPSkinLayout.Item, asItem: Bool) {
-        for layer in [Layer.pictures, .controls] {
+        // The cover holds only controls: items' pictures lie under every control, and an opaque one left
+        // in an enclosing transparency layer would survive a display's clear (`drawVisualization`).
+        for layer in coversEffects ? [Layer.controls] : [.pictures, .controls] {
             if asItem { item(tree, layer) } else { children(of: tree, layer) }
         }
     }

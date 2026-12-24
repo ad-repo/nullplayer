@@ -651,7 +651,8 @@ final class AIMPSkinMainView: NSView {
         guard let local = superview.map({ convert(point, from: $0) }), bounds.contains(local) else { return super.hitTest(point) }
         // The quick search field while it types takes its own clicks, and the library browser over
         // the lists its clicks, scrolls and drags.
-        if search.isTyping(at: local) || subviews.contains(where: { !$0.isHidden && $0.frame.contains(local) }) {
+        // The effects cover spans the whole view and takes no clicks itself, so it is not an interactive subview.
+        if search.isTyping(at: local) || subviews.contains(where: { $0 !== effectsCover && !$0.isHidden && $0.frame.contains(local) }) {
             return super.hitTest(point)
         }
         return isInside(local) ? self : nil

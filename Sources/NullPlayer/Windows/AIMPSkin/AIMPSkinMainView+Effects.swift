@@ -21,13 +21,13 @@ extension AIMPSkinMainView {
             }
             if effects[index].frame != rect { effects[index].frame = rect }
         }
-        layoutEffectsCover()
         updateEffectsActivity()
     }
 
-    /// The skin's own drawing over the displays, above every surface.
+    /// The skin's own drawing over the displays, above every surface: only while a surface draws. Paused,
+    /// the base frame already holds the display's art, and a cover would paint it a second time.
     private func layoutEffectsCover() {
-        guard !effects.isEmpty, drawnFrame?.effectsCover != nil else {
+        guard !effects.isEmpty, effects.contains(where: \.isActive), drawnFrame?.effectsCover != nil else {
             effectsCover?.removeFromSuperview()
             effectsCover = nil
             return
@@ -46,6 +46,7 @@ extension AIMPSkinMainView {
     func updateEffectsActivity() {
         let active = runtime?.player.playState == .playing && window != nil && isSeen
         effects.forEach { $0.setActive(active) }
+        layoutEffectsCover()
     }
 
     func updateEffectsSpectrum(_ levels: [Float]) { effects.forEach { $0.updateSpectrum(levels) } }

@@ -94,6 +94,27 @@ final class AIMPVisualModeTests: XCTestCase {
         XCTAssertEqual(AIMPTestProject.pixel(cover, x: 30, y: 25)?[3], 0, "the display itself")
     }
 
+    /// A display inside a panel with its own opacity clears what the skin painted under it, the item's background
+    /// included: that background lies outside the panel's transparency layer, which is all the display clears.
+    func testADisplayInAPanelWithOpacityLeavesNoBackgroundOnTheCover() throws {
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,40"/><property name="Color" value="-16777216"/></properties>
+          <controls><control class="Panel" name="Panel"><properties><property name="BlendingModeOpacity" value="128"/>
+            <property name="PlaceInfo" margins="0,0,0,0" Size="100,40"/></properties>
+            <controls><control class="VisualDisplay" name="Vis"><properties>
+              <property name="PlaceInfo" margins="0,0,0,0" Size="60,30"/></properties></control>
+            <control class="Button" name="Next"><properties><property name="Skin" value="Key"/>
+              <property name="PlaceInfo" margins="20,5,0,0" Size="10,10"/></properties></control></controls></control></controls>
+        </item></items></layout>
+        """, files: [("Key.img", AIMPTestProject.picture(10, 10, frames: 1))])
+        var state = AIMPSkinState()
+        state.script.visualMode = .effects
+        let cover = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 100, height: 40), state: state)?.effectsCover)
+        XCTAssertEqual(AIMPTestProject.pixel(cover, x: 30, y: 25)?[3], 0, "the display itself is clear")
+        XCTAssertNotEqual(AIMPTestProject.pixel(cover, x: 25, y: 10)?[3], 0, "the key after the display")
+    }
+
     /// A visualization display's rect goes out with the frame, for the effects surface over it.
     func testTheFrameCarriesTheDisplaysRect() throws {
         let skin = try AIMPScriptFixtures.skin(form: """

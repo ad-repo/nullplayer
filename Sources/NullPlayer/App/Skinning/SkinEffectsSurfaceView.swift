@@ -23,7 +23,7 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
     /// The family's selection: what the surface draws, and whose Cava and vis_classic settings.
     private let selection: SkinEffectSelection
     private var levels: [Float] = []
-    private var isActive = false
+    private(set) var isActive = false
     private var effect: SkinEffectSelection.Effect
     private var appliedPreset = -1
     private var engineView: VisualizationGLView?

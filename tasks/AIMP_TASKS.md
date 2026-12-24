@@ -82,6 +82,14 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P2 — users see it: a few skins, or a less common action
 
+159. **The Effects mode covers the artwork a skin draws over its visualization display** (CodeRabbit on
+    #1056, 2026-12-18; read from code). The painter draws the display's `CoverFrame` (RealPlayer 11's
+    gloss) and the controls after it into the skin's frame, and `AIMPVisualMode.effects` puts a
+    `SkinEffectsSurfaceView` subview over the whole frame (`AIMPSkinMainView+Effects`), so a running
+    effect hides them; Spectrum, Oscilloscope and VU Meters, drawn by the painter, keep them on top.
+    Reach not measured. **Done when** an effect sits under the display's `CoverFrame` and later
+    controls, as the painter's modes do, checked on RealPlayer 11 with Geiss running.
+
 193. **A playlist row's height is up to 2 px off AIMP's in some skins** (found closing A173, 2026-12-22). Lit row, AIMP
     5.40 against NullPlayer (`Flags` 2047, then 983): Analogue 42 against 40 with two
     lines, 25 against 25 with one; 4X 30 against 32, and 17 against 19; Soot's one line 33 against 33. So the
