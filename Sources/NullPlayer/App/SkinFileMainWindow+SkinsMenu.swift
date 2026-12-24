@@ -48,6 +48,7 @@ extension SkinFileMainWindow {
             do {
                 try await importer().removeSkin(named: name)
                 shown?.resetToUnskinned()
+                NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil)
             } catch {
                 NSAlert(error: error).runModal()
             }

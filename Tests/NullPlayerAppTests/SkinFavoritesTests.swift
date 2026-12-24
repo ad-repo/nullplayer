@@ -44,12 +44,12 @@ final class SkinFavoritesTests: XCTestCase {
         let skins = [skin("Aqua"), skin("Bento", .winampModern), skin("Plain")]
         let empty = try XCTUnwrap(ContextMenuBuilder.favoriteSkinsMenuItem(skins: skins, favorites: favorites).submenu)
         XCTAssertEqual(empty.items.filter { !$0.isSeparatorItem && $0.isEnabled }.map(\.title),
-                       ["Add to Favorites", "Next Favorite", "Previous Favorite"],
+                       ["This Skin Can’t Be a Favorite", "Next Favorite", "Previous Favorite"],
                        "no favorites to pick; the commands stay enabled, or their keys are dead until the menu is next opened")
         skins.prefix(2).forEach(favorites.toggle)
         let menu = try XCTUnwrap(ContextMenuBuilder.favoriteSkinsMenuItem(skins: skins, favorites: favorites).submenu)
         XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "---" : $0.title },
-                       ["Add to Favorites", "---", "Next Favorite", "Previous Favorite", "---", "Aqua (Classic)", "Bento (Modern)"])
+                       ["This Skin Can’t Be a Favorite", "---", "Next Favorite", "Previous Favorite", "---", "Aqua (Classic)", "Bento (Modern)"])
         XCTAssertEqual(menu.items.last?.action, #selector(MenuActions.selectNextSkin), "picks the skin as its family's row does")
     }
 
@@ -100,6 +100,25 @@ final class SkinFavoritesTests: XCTestCase {
         let commands = entries.filter { !MCPSkinLoad.isSkinRow($0.item) && $0.item !== shown.row }
         XCTAssertEqual(MCPMenu.match("next", in: commands)?.path, "Next Skin")
         XCTAssertEqual(MCPMenu.match("previous", in: commands)?.path, "Previous Skin")
+    }
+
+    /// The MCP `skin` tool fires a step as the skin it lands on, so it waits for that skin and names it.
+    func testAStepIsFiredAsTheSkinItLandsOnInTheMCPTool() throws {
+        let standard = UserDefaults.standard, saved = standard.stringArray(forKey: SkinFavorites.defaultsKey)
+        defer { standard.set(saved, forKey: SkinFavorites.defaultsKey) }
+        standard.removeObject(forKey: SkinFavorites.defaultsKey)
+        func entry(_ action: Selector) -> MCPMenu.Entry {
+            MCPMenu.Entry(path: "Next Favorite", item: NSMenuItem(title: "Next Favorite", action: action, keyEquivalent: ""), isCurrent: false)
+        }
+        let next = entry(#selector(MenuActions.selectNextFavoriteSkin))
+        XCTAssertThrowsError(try MCPSkinLoad.stepped(next), "no favorites")
+        let installed = try XCTUnwrap(SkinCatalog.localSkins().first { $0.mode == .metal })
+        SkinFavorites().toggle(installed)
+        let landed = try MCPSkinLoad.stepped(next)
+        XCTAssertEqual(landed.path, "Next Favorite: \(installed.name)")
+        XCTAssertTrue(MCPSkinLoad.isSkinRow(landed.item))
+        let other = entry(#selector(MenuActions.toggleFavoriteSkin))
+        XCTAssertTrue(try MCPSkinLoad.stepped(other).item === other.item)
     }
 
     private final class SkinPicker: NSObject {

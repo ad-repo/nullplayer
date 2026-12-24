@@ -264,6 +264,7 @@ enum MCPMenu {
     @MainActor
     static func fire(_ entry: Entry, menu: @MainActor () -> NSMenu,
                      settle: @MainActor (Entry) async throws -> String) async throws -> String {
+        let entry = try MCPSkinLoad.stepped(entry)
         NSApp.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
         let settled = try await settle(entry)
         // A row can grey out as it turns on: a window the skin draws in place.

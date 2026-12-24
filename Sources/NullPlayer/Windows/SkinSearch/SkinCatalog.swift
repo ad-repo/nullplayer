@@ -6,6 +6,9 @@ import AppKit
 /// which switches to the family first when another is on screen. Preview pictures live in `SkinPreviewStore`.
 @MainActor
 enum SkinCatalog {
+    /// Posted once a skin's removal is done, which can be after the menu command returns.
+    nonisolated static let didRemoveSkin = Notification.Name("SkinCatalogDidRemoveSkin")
+
     struct LocalSkin {
         let mode: PlayerUIMode
         let row: NSMenuItem

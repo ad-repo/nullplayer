@@ -802,7 +802,8 @@ visual mode.
   menu entry of its own.
 - **Skins > Favorites** lists the starred skins of every family, each picked as in its own family's list, with
   **Add/Remove "<skin>"** for the one on screen and **Next / Previous Favorite**. A star is kept by family and
-  name: a deleted skin leaves the list and is starred again when a skin of that name is installed. cPro-Cube has none.
+  name: a deleted skin leaves the list and is starred again when a skin of that name is installed. A look
+  without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
   searches every family's installed skins by name. Clicking a card applies that skin exactly as its
   family's menu row does, switching family first. The card of the skin on screen is outlined. The

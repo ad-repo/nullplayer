@@ -81,9 +81,17 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         window.center()
         NotificationCenter.default.addObserver(self, selector: #selector(favoritesChanged),
                                                name: SkinFavorites.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(skinRemoved),
+                                               name: SkinCatalog.didRemoveSkin, object: nil)
     }
 
     @objc private func favoritesChanged() { refresh() }
+
+    /// The window is key again before the removal its alert confirmed has started, so that reload still lists the skin.
+    @objc private func skinRemoved() {
+        reloadInstalled()
+        refresh()
+    }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 

@@ -31,14 +31,15 @@ struct SkinFavorites {
 extension ContextMenuBuilder {
     /// The Skins menu's Favorites: star the skin on screen, step through the starred skins, or pick one.
     /// The commands are never greyed: the menu bar rebuilds this menu only when it opens, so a greyed row's
-    /// shortcut would stay dead after the first star. Each reads the current state and may do nothing.
+    /// shortcut would stay dead after the first star. Each reads the current state and may do nothing; the
+    /// first row says so for a skin without a row to star (NullPlayer-Silver, an unskinned player, cPro-Cube).
     @MainActor
     static func favoriteSkinsMenuItem(skins: [SkinCatalog.LocalSkin], favorites: SkinFavorites) -> NSMenuItem {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let shown = skins.first(where: \.isShown)
         let title = shown.map { favorites.contains($0) ? "Remove “\($0.name)” from Favorites" : "Add “\($0.name)” to Favorites" }
-        let star = skinMenuItem(title ?? "Add to Favorites", #selector(MenuActions.toggleFavoriteSkin))
+        let star = skinMenuItem(title ?? "This Skin Can’t Be a Favorite", #selector(MenuActions.toggleFavoriteSkin))
         star.keyEquivalent = "d"
         menu.addItem(star)
         menu.addItem(.separator())
@@ -69,13 +70,13 @@ extension MenuActions {
         if let shown = SkinCatalog.localSkins().first(where: \.isShown) { SkinFavorites().toggle(shown) }
     }
 
-    @MainActor @objc func selectNextFavoriteSkin() { stepFavoriteSkin(by: 1) }
-    @MainActor @objc func selectPreviousFavoriteSkin() { stepFavoriteSkin(by: -1) }
+    @MainActor @objc func selectNextFavoriteSkin() { Self.pick(Self.favoriteSkinRow(steppingBy: 1)) }
+    @MainActor @objc func selectPreviousFavoriteSkin() { Self.pick(Self.favoriteSkinRow(steppingBy: -1)) }
 
-    /// Steps through the starred skins of every family, wrapping; from a skin without a star, to the
-    /// first or the last.
-    @MainActor private func stepFavoriteSkin(by step: Int) {
+    /// The row `step` from the skin on screen among the starred skins of every family, wrapping; from a
+    /// skin without a star, the first or the last. Nil without favorites.
+    @MainActor static func favoriteSkinRow(steppingBy step: Int) -> NSMenuItem? {
         let starred = SkinFavorites().among(SkinCatalog.localSkins())
-        self.step(through: starred.map(\.row), from: starred.firstIndex(where: \.isShown), by: step)
+        return index(steppingBy: step, from: starred.firstIndex(where: \.isShown), count: starred.count).map { starred[$0].row }
     }
 }

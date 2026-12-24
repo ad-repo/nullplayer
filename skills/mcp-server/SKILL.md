@@ -207,6 +207,9 @@ Two hooks on `MCPMenu.Source` keep tool-specific behaviour out of the shared men
   AIMP) is waited for until no load holds `SkinLoadingOverlay` and `WindowManager.hostedSkinIdentity`
   is the file picked, up to 60 s, then `Done: … ✓ (loaded)`; a timeout is an error naming what is on
   screen. It reads shared state only, so no family's load path changes. A family switch does not wait.
+  Next/Previous Skin and Next/Previous Favorite are fired as the row they step to
+  (`MCPSkinLoad.stepped`), so they wait and answer alike: `Done: Next Skin: Bento (loaded)`. With
+  nothing to step to they are an error.
 - **`all`**, the rows `name:"all"` sets at once with the toggle (`setAll`, each row fired at most
   once on a fresh menu). `window` uses the Windows-menu rows tagged `ContextMenuBuilder.windowToggleTag`
   except Main Window, so `window {name:"all", show:false}` never touches Window Shadows or UI Size.
