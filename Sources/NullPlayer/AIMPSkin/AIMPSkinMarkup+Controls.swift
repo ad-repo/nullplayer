@@ -286,7 +286,7 @@ extension AIMPControlClass {
                                 centred: AIMPSkinTextAlign(props["TextAlign"]?.reference) == .center)
         case "Gauge":
             let up = node.number("ReactionSpeedLevelUp") ?? 0, down = node.number("ReactionSpeedLevelDown") ?? 0
-            self = .gauge(reaction: AIMPControlClass.gaugeReaction(up: up, down: down))
+            self = .gauge(Gauge(kind: props["Kind"]?.reference, up: up, down: down))
         case "Animator": self = .animator(Animator(interval: node.number("AnimationInterval"), reversed: props["AnimationReversed"]?.reference == "True"))
         case "TimeDisplay": self = .time(digits)
         case "DigitsDisplay": self = .digits(digits)

@@ -164,10 +164,11 @@ extension AIMPSkinAIMP3 {
 
             var pin: String { self == .left ? "LevelL" : "LevelR" }
         }
-        /// `ClassLevelGauge`: a filmstrip VU meter on `channel` (`Source` 0 the left level, 1 the right),
-        /// eased at its `ReactionSpeedLevelUp`/`Down` (Gentator v1.0's two 16-frame meters, `Style=3`;
-        /// `Style` not read).
-        case levelGauge(channel: Channel, reaction: (up: Double, down: Double)?)
+        /// `ClassLevelGauge`, and the Mini Player's `TrayLC`/`TrayRC`: a level meter on `channel`
+        /// (`Source` 0 the left level, 1 the right), drawn as its `Style` says and eased at its
+        /// `ReactionSpeedLevelUp`/`Down` (`AIMPControlClass.Gauge`; Gentator v1.0's 16-frame needles,
+        /// `Style=3`; 220V AIO's bars).
+        case levelGauge(channel: Channel, gauge: AIMPControlClass.Gauge)
         /// `ClassRating`: the playing track's rating, five stars of its picture `indent` apart (AIMP's
         /// conversion makes it a `Rating`, `IndentBetweenDigits` its `IndentBetweenFrames`; hm Touch's
         /// 60x12 strip of 12-px stars, MESS v1.1's 150-px strip of 38-px stars 10 px over each other).
@@ -205,11 +206,7 @@ extension AIMPSkinAIMP3 {
             case "ClassAnimator": self = .animator(interval: setting("AnimationInterval") ?? "50")
             case "ClassSpectrum": self = Self.classSpectrum(setting)
             case "ClassCoverArt": self = .coverArt
-            case "ClassLevelGauge":
-                let up = setting("ReactionSpeedLevelUp").flatMap(Double.init) ?? 0
-                let down = setting("ReactionSpeedLevelDown").flatMap(Double.init) ?? 0
-                self = .levelGauge(channel: setting("Source") == "1" ? .right : .left,
-                                   reaction: AIMPControlClass.gaugeReaction(up: up, down: down))
+            case "ClassLevelGauge": self = Self.levelGauge(setting, right: false)
             case "ClassRating": self = .rating(indent: setting("IndentBetweenDigits"))
             default:
                 func colour(_ key: String) -> Int64? { setting(key).flatMap { UInt32($0) }.map(Int64.init) }
@@ -220,9 +217,22 @@ extension AIMPSkinAIMP3 {
                 // AIMP's own `Spectrum` takes `ClassSpectrum`'s settings, as AIMP 2's does (ABP Black's
                 // rising bars, its `Orientation=1` clone under them their reflection).
                 case "spectrum": self = Self.classSpectrum(setting)
+                // The Mini Player's level meters take `ClassLevelGauge`'s keys (220V AIO's bars, A
+                // simple series' upright pair); with no `Source`, the channel their name says.
+                case "traylc": self = Self.levelGauge(setting, right: false)
+                case "trayrc": self = Self.levelGauge(setting, right: true)
                 default: self = .object(base)
                 }
             }
+        }
+
+        /// A level meter read from the object's own keys; `right` the channel when it names no `Source`.
+        private static func levelGauge(_ setting: (String) -> String?, right: Bool) -> Kind {
+            func speed(_ key: String) -> Double { setting(key).flatMap(Double.init) ?? 0 }
+            let channelIsRight = setting("Source").map { $0 == "1" } ?? right
+            return .levelGauge(channel: channelIsRight ? .right : .left,
+                               gauge: AIMPControlClass.Gauge(kind: setting("Style"), up: speed("ReactionSpeedLevelUp"),
+                                                             down: speed("ReactionSpeedLevelDown")))
         }
 
         /// `ClassSpectrum`'s bars, read from the object's own keys.

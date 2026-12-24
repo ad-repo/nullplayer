@@ -198,6 +198,7 @@ final class AIMPSkinPainter {
             drawKey(control, key, image: image, frame: frame, caption: caption.text, captionFont: caption.font, glyphFirst: caption.glyphFirst, in: rect)
         case .picture: paint(image, in: rect)
         case .frame(let frame): paint(image, in: rect, frame: frame)
+        case .bar(let fraction, let edge): drawBar(image, fraction: fraction, edge: edge, in: rect)
         case .digits(let value, let digits): drawDigits(image, value: value, digits: digits, in: rect)
         case .time(let seconds, let digits, let colons): drawTime(image, seconds: seconds, digits: digits, colons: colons, in: rect)
         case .slider(let slider, let fraction, let thumb): drawSlider(slider, image: image, fraction: fraction, thumb: thumb, in: rect)

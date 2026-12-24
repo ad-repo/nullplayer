@@ -14,8 +14,8 @@ enum AIMPControlClass: Sendable {
     /// `DigitsDisplay`, and `TimeDisplay`'s 13-frame strip.
     case digits(Digits)
     case time(Digits)
-    /// `Gauge`: a filmstrip of needle positions, eased by the window where it gives reaction speeds.
-    case gauge(reaction: (up: Double, down: Double)?)
+    /// `Gauge`: a bar or a filmstrip showing its `DisplayValue` (`Gauge`).
+    case gauge(Gauge)
     case animator(Animator)
     /// `StateDisplay`: the frame its `State` names (Teac V-8BL 4K's counter drums).
     case stateDisplay
@@ -66,10 +66,41 @@ enum AIMPControlClass: Sendable {
     /// `PlaylistBox`, the playlist chooser: `.acs3`'s one-value `Font`, and `TextAlign` centred.
     case playlistBox(font: AIMPSkinFont?, centred: Bool)
 
-    /// A `Gauge`'s reaction speeds, `ReactionSpeedLevelUp`/`Down`, when both are above zero; else nil,
-    /// and the gauge shows its value as it is.
-    static func gaugeReaction(up: Double, down: Double) -> (up: Double, down: Double)? {
-        up > 0 && down > 0 ? (up, down) : nil
+    /// A `Gauge` (AIMP 3.0's `ClassLevelGauge` and Mini Player meters too): how it shows its
+    /// `DisplayValue` (0–100), and the reaction speeds the window eases it at.
+    struct Gauge: Sendable {
+        /// The edge a bar is lit from: the left (`gkHorizontal`, 0, the default), the right
+        /// (`gkHorizontalI`, 1) or the bottom (`gkVertical`, 2).
+        enum Edge: Sendable, Equatable { case left, right, bottom }
+
+        /// Its `Kind` (AIMP 3.0's `Style`; AIMP's conversions write the number). A bar draws frame 0
+        /// whole and reveals frame 1, its lit twin, up to the value, never squeezed (a one-frame
+        /// picture is the lit bar alone). `gkSequence` (3) is a filmstrip, a frame per position (VU
+        /// needles). AIMP 5.40 playing music: A simple series' two horizontal meters, 220V AIO's
+        /// vertical pair.
+        enum Look: Sendable, Equatable {
+            case bar(Edge)
+            case sequence
+
+            init(kind: String?) {
+                switch kind {
+                case "gkHorizontalI", "1": self = .bar(.right)
+                case "gkVertical", "2": self = .bar(.bottom)
+                case "gkSequence", "3": self = .sequence
+                default: self = .bar(.left)
+                }
+            }
+        }
+
+        let look: Look
+        /// `ReactionSpeedLevelUp`/`Down` when both are above zero; else nil, and the gauge shows its
+        /// value as it is.
+        let reaction: (up: Double, down: Double)?
+
+        init(kind: String?, up: Double, down: Double) {
+            look = Look(kind: kind)
+            reaction = up > 0 && down > 0 ? (up, down) : nil
+        }
     }
 
     /// What a control the renderer draws as its picture is: a key with hot, pressed and disabled

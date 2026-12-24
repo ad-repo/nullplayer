@@ -71,6 +71,8 @@ final class AIMPSkinLayout {
         /// One frame of its filmstrip: a gauge's needle, an animator's step, a selector's position,
         /// a state display's state, a digit key held down.
         case frame(Int)
+        /// A bar gauge lit `fraction` (0–1) of the way from its `edge`.
+        case bar(fraction: Double, AIMPControlClass.Gauge.Edge)
         case digits(value: Double, AIMPControlClass.Digits)
         /// A time display's value; `colons` false while its `Flashing` reads non-zero.
         case time(seconds: Int, AIMPControlClass.Digits, colons: Bool)
