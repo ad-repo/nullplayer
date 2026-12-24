@@ -290,10 +290,29 @@ protocol AIMPSkinStateRecord: Equatable, Sendable {
 enum AIMPVisualMode: String, CaseIterable, Sendable {
     case spectrum, scope, vu, effects, off
 
-    /// The mode `steps` along the cycle, wrapping.
+    /// The cycle VisNext and VisPrev walk: each mode, with each of the `effects` effects where `.effects` is,
+    /// between the VU meters and off.
+    static func cycle(effects: Int) -> [AIMPVisualStop] {
+        allCases.flatMap { mode in mode == .effects ? (0..<effects).map(AIMPVisualStop.effect) : [.mode(mode)] }
+    }
+
+    /// The mode `steps` along the modes, wrapping, an effects screen one mode. What a script's step walks.
     func stepped(by steps: Int) -> AIMPVisualMode {
         let all = Self.allCases
         let at = all.firstIndex(of: self) ?? 0
         return all[((at + steps) % all.count + all.count) % all.count]
     }
+
+    /// The stop `steps` along the cycle from `stop`, wrapping; `stop` itself when it is not in the cycle.
+    static func stepped(from stop: AIMPVisualStop, by steps: Int, effects: Int) -> AIMPVisualStop {
+        let stops = cycle(effects: effects)
+        guard let at = stops.firstIndex(of: stop) else { return stop }
+        return stops[((at + steps) % stops.count + stops.count) % stops.count]
+    }
+}
+
+/// One stop of the visualization screen's cycle: a mode, or an effect by its place in the catalogue.
+enum AIMPVisualStop: Equatable, Sendable {
+    case mode(AIMPVisualMode)
+    case effect(Int)
 }

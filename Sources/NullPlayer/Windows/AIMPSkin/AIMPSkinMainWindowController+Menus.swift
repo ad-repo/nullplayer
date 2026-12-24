@@ -74,29 +74,38 @@ extension AIMPSkinMainWindowController {
 
     /// A skin's visualization display's right-click menu (`pmDisplay`, `prvVisual.ContextMenu`): what
     /// the display draws, off (the skin's own picture, AIMP 5.40's default, its "(disabled)"), one of
-    /// NullPlayer's analysers or its visual effects; while effects run, theirs (`effects`: Effect ▸ and
-    /// the running one's options), which act on the display. Then NullPlayer's Visualizations menu, a
-    /// submenu, since it acts on the Visualizations window, not the display (ad-repo/nullplayer#1044).
+    /// NullPlayer's analysers or one of its visual effects; while one runs, its options (`effects`). Then
+    /// NullPlayer's Visualizations menu, a submenu named for the window it acts on, not the display
+    /// (ad-repo/nullplayer#1044).
     @MainActor static func visualizationMenu(_ runtime: AIMPSkinRuntime?, effects: NSMenu? = nil) -> NSMenu {
         let menu = NSMenu()
         if let runtime {
-            let modes: [(AIMPVisualMode, String)] = [(.off, "(disabled)"), (.spectrum, "Spectrum"), (.scope, "Oscilloscope"),
-                                                    (.vu, "VU Meters"), (.effects, "Effects")]
+            let modes: [(AIMPVisualMode, String)] = [(.off, "Off"), (.spectrum, "Spectrum"), (.scope, "Oscilloscope"), (.vu, "VU Meters")]
             for (mode, title) in modes {
                 let item = ClosureMenuItem(title: title) { [weak runtime] in runtime?.setVisual(mode) }
                 item.state = runtime.state.script.visualMode == mode ? .on : .off
                 menu.addItem(item)
             }
+            let running = runtime.state.script.visualMode == .effects, current = SkinEffectSelection.aimp.current
+            let choices = NSMenuItem(title: "Effects", action: nil, keyEquivalent: "")
+            choices.state = running ? .on : .off
+            let list = NSMenu()
+            for effect in SkinEffectSelection.catalogue {
+                let item = ClosureMenuItem(title: effect.title) { [weak runtime] in runtime?.runEffect(effect.id) }
+                item.state = running && effect.id == current.id ? .on : .off
+                list.addItem(item)
+            }
+            choices.submenu = list
+            menu.addItem(choices)
             menu.addItem(.separator())
-            if runtime.state.script.visualMode == .effects, let effects, !effects.items.isEmpty {
-                effects.items.forEach { item in
-                    effects.removeItem(item)
-                    menu.addItem(item)
-                }
+            if running, let effects, !effects.items.isEmpty {
+                let options = NSMenuItem(title: "\(current.title) Options", action: nil, keyEquivalent: "")
+                options.submenu = effects
+                menu.addItem(options)
                 menu.addItem(.separator())
             }
         }
-        let window = NSMenuItem(title: "Visualizations", action: nil, keyEquivalent: "")
+        let window = NSMenuItem(title: "Visualizations Window", action: nil, keyEquivalent: "")
         window.submenu = ContextMenuBuilder.buildVisualizationsMenu()
         menu.addItem(window)
         return menu

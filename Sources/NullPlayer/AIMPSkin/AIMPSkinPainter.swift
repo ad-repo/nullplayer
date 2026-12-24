@@ -16,8 +16,13 @@ final class AIMPSkinPainter {
     /// one and its quick search is not typed into (`AIMPSkinState.Lists.playlistHasKeyboard`).
     let listFocus: AIMPSkinControl.Playlist.Focus
 
-    init(flow: AIMPSkinDataflow, context: CGContext, windowIsKey: Bool) {
+    /// Whether this paints only what lies over a running effect (`AIMPSkinFrame.effectsCover`): each
+    /// visualization display wipes what was drawn under it.
+    private let coversEffects: Bool
+
+    init(flow: AIMPSkinDataflow, context: CGContext, windowIsKey: Bool, coversEffects: Bool = false) {
         self.flow = flow
+        self.coversEffects = coversEffects
         listFocus = .init(hasKeyboard: flow.state.lists.playlistHasKeyboard(windowIsKey: windowIsKey))
         canvas = AIMPSkinCanvas(context: context, clock: flow.host.feedback.clock, fonts: flow.skin.fontShelf)
     }
@@ -40,7 +45,9 @@ final class AIMPSkinPainter {
     /// Draws `tree` in both passes; `asItem`: its root is an item of the form, drawn with its own
     /// picture, rather than the form itself.
     func paint(_ tree: AIMPSkinLayout.Item, asItem: Bool) {
-        for layer in [Layer.pictures, .controls] {
+        // The cover holds only controls: items' pictures lie under every control, and an opaque one left
+        // in an enclosing transparency layer would survive a display's clear (`drawVisualization`).
+        for layer in coversEffects ? [Layer.controls] : [.pictures, .controls] {
             if asItem { item(tree, layer) } else { children(of: tree, layer) }
         }
     }
@@ -106,7 +113,11 @@ final class AIMPSkinPainter {
         // multiplied into it (`bmMultiply`), adds a faint pattern, as AIMP 5.40 shows it, where
         // multiplying the picture into the window lit it up.
         let layered = opacity != nil || blend != nil
-        let grouped = layered && !placed.controls.isEmpty
+        // Not grouped on the cover: a display's clear reaches only its own layer, so a control drawn before a
+        // translucent panel (or blended one) would stay on the cover over the effect. Ungrouped, the opacity
+        // or blend is per control, so overlapping controls of such a group look different from the frame.
+        // ponytail: that overlap is the ceiling; group them again if a skin shows it.
+        let grouped = layered && !placed.controls.isEmpty && !coversEffects
         if layered {
             context.saveGState()
             if let opacity { context.setAlpha(CGFloat(opacity / 255)) }
@@ -300,7 +311,9 @@ final class AIMPSkinPainter {
     /// (RealPlayer's gloss).
     private func drawVisualization(_ spectrum: AIMPControlClass.Spectrum, cover: Int?, id: AIMPSkinControl.ID, image: AIMPSkinImage?, in rect: CGRect) {
         let mode = flow.state.script.visualMode
-        if mode != .off {
+        if coversEffects {
+            context.clear(rect)
+        } else if mode != .off {
             context.setFillColor(CGColor(gray: 0, alpha: 1))
             context.fill(rect)
         }

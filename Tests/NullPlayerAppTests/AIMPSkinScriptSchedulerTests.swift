@@ -49,9 +49,8 @@ final class AIMPSkinScriptSchedulerTests: XCTestCase {
         deck.runtime = runtime
         var asked: [AIMPSkinCommand] = []
         runtime.onAction = { asked.append($0) }
-        let before = runtime.state.script.visualMode
         runtime.runHandler("Visual", sender: "Visual", byUser: false)
-        XCTAssertEqual(runtime.state.script.visualMode, before.stepped(by: 1))
+        XCTAssertEqual(runtime.state.script.visualMode, .spectrum, "on from off")
         XCTAssertEqual(asked, [], "not the player's to drop")
     }
 

@@ -6,13 +6,13 @@ import XCTest
 final class AIMPSkinFormSizingTests: XCTestCase {
     /// A skin whose every form carries a 4-px band (as Gilly's schema does), and a companion `name`
     /// whose root item has `root` properties.
-    private func skin(_ name: String, root: String, content: String = "") throws -> AIMPSkin {
+    private func skin(_ name: String, root: String, content: String = "", size: String = "Size") throws -> AIMPSkin {
         let main = """
         <layout><items><item name="Deck"><properties><property name="Size" value="100,40"/>
           <property name="Color" value="-1"/></properties></item></items></layout>
         """
         let form = """
-        <layout><items><item name="Root"><properties><property name="Size" value="100,50"/>
+        <layout><items><item name="Root"><properties><property name="\(size)" value="100,50"/>
           <property name="Color" value="-1"/>\(root)</properties>\(content)</item></items></layout>
         """
         let band = #"<property name="SizingHitTestAreaWidth" value="4"/>"#
@@ -51,6 +51,140 @@ final class AIMPSkinFormSizingTests: XCTestCase {
     func testAZeroSideOfTheMaximumIsUnbounded() throws {
         let sizing = loaded(try skin("VIS", root: #"<property name="SizeMaximal" value="600,0"/>"#), "VIS")
         XCTAssertEqual(sizing.maximum, CGSize(width: 600, height: sizing.minimum.height * 4))
+    }
+
+    /// ZiX v3.6's equalizer window: a band, no maximum on its root, one page that locks both sides and one
+    /// that locks neither. AIMP 5.40 sizes it on the second only, to what that page holds, and takes it back
+    /// to its natural size on the first.
+    func testAWindowIsSizedOnThePagesThatDoNotLockIt() throws {
+        func page(_ name: String, _ more: String, controls: String = "") -> String {
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/>"#
+                + #"<property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/>\#(more)</properties>\#(controls)</item>"#
+        }
+        let screen = #"<controls><control class="VisualDisplay" name="Vis"><properties><property name="PlaceInfo" margins="0,0,0,0" Size="100,50"/></properties></control></controls>"#
+        let locks = #"<property name="AllowResizeByWidth" value="False"/><property name="AllowResizeByHeight" value="False"/>"#
+        func group(_ controls: String) -> String {
+            #"<items><item class="LayoutTabbedGroup" name="Tabs"><properties><property name="Alignment" value="laClient"/></properties><items>"#
+                + page("Bands", locks) + page("Screen", #"<property name="SizeMaximal" value="300,200"/>"#, controls: controls) + "</items></item></items>"
+        }
+        let fills = #"<property name="Alignment" value="laClient"/>"#
+        XCTAssertNil(try skin("Equalizer", root: fills, content: group(""), size: "SizeMinimal").index.sizing["Equalizer"], "no visualization screen: fixed")
+        let skin = try skin("Equalizer", root: fills, content: group(screen), size: "SizeMinimal")
+        var sizing = loaded(skin, "Equalizer")
+        let natural = sizing.canvas
+        func turn(to page: Int) {
+            var state = AIMPSkinState()
+            state.script["Tabs"].activePage = page
+            guard let refit = sizing.refit(skin, form: "Equalizer", state: state, pages: true, shown: false) else { return XCTFail("no refit") }
+            _ = sizing.apply(AIMPSkinSizing.measure(refit))
+        }
+        func edges() -> (right: Bool, bottom: Bool)? {
+            sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1)
+        }
+        XCTAssertNil(edges(), "the page it opens on locks it")
+        turn(to: 1)
+        XCTAssertEqual(sizing.canvas, natural)
+        XCTAssertEqual(edges()?.right, true)
+        XCTAssertEqual(edges()?.bottom, true)
+        sizing.canvas = sizing.clamped(CGSize(width: 900, height: 900))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 200), "the page's own maximum")
+        turn(to: 0)
+        XCTAssertEqual(sizing.canvas, natural)
+        XCTAssertNil(edges())
+        turn(to: 1)
+        XCTAssertEqual(sizing.canvas, natural)
+        XCTAssertEqual(edges()?.right, true)
+    }
+
+    /// One page of a tabbed window (`tabbedWindow`) of `size`, locking the sides `locks` names, holding a display when
+    /// `screen`.
+    private func tabPage(_ name: String, size: String = "100,50", locks: String = "", more: String = "", screen: Bool = false) -> String {
+        let display = screen ? #"<controls><control class="VisualDisplay" name="Vis"><properties><property name="PlaceInfo" margins="0,0,0,0" Size="100,50"/></properties></control></controls>"# : ""
+        return #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/>"#
+            + #"<property name="SizeMinimal" value="\#(size)"/><property name="Color" value="-1"/>\#(locks)\#(more)</properties>\#(display)</item>"#
+    }
+
+    /// A tabbed window, as ZiX v3.6's equalizer: its `pages` in order, the first opened.
+    private func tabbedWindow(_ pages: [String]) throws -> AIMPSkin {
+        let group = #"<items><item class="LayoutTabbedGroup" name="Tabs"><properties><property name="Alignment" value="laClient"/></properties><items>"#
+            + pages.joined() + "</items></item></items>"
+        return try skin("Equalizer", root: #"<property name="Alignment" value="laClient"/>"#, content: group, size: "SizeMinimal")
+    }
+
+    private static let bothLocked = #"<property name="AllowResizeByHeight" value="False"/><property name="AllowResizeByWidth" value="False"/>"#
+    private static let neitherLocked = ""
+
+    /// A window opened on a page that does not lock it, but restored to one: its first refit measures the page
+    /// restored, so the window takes that page's maximum at once (`refit`'s first look at a pages-locked form).
+    func testAFirstRefitMeasuresTheRestoredPageOfAPagesLockedWindow() throws {
+        let skin = try tabbedWindow([tabPage("Bands", locks: Self.bothLocked), tabPage("Screen", more: #"<property name="SizeMaximal" value="300,200"/>"#, screen: true)])
+        var sizing = loaded(skin, "Equalizer")
+        var state = AIMPSkinState()
+        state.script["Tabs"].activePage = 1
+        let refit = try XCTUnwrap(sizing.refit(skin, form: "Equalizer", state: state, pages: false, shown: true))
+        _ = sizing.apply(AIMPSkinSizing.measure(refit))
+        XCTAssertEqual(sizing.clamped(CGSize(width: 900, height: 900)), CGSize(width: 300, height: 200), "the restored page's own maximum")
+    }
+
+    /// Two pages that do not lock the window, with equal natural sizes and different maxima: the canvas is clamped to
+    /// the page shown, though the turn moves no size.
+    func testAPageTurnToAPageWithASmallerMaximumClampsTheCanvas() throws {
+        let skin = try tabbedWindow([
+            tabPage("Bands", locks: Self.bothLocked),
+            tabPage("Screen", more: #"<property name="SizeMaximal" value="300,200"/>"#, screen: true),
+            tabPage("Scope", more: #"<property name="SizeMaximal" value="200,150"/>"#, screen: true),
+        ])
+        var sizing = loaded(skin, "Equalizer")
+        func turn(to page: Int) {
+            var state = AIMPSkinState()
+            state.script["Tabs"].activePage = page
+            guard let refit = sizing.refit(skin, form: "Equalizer", state: state, pages: true, shown: false) else { return XCTFail("no refit") }
+            _ = sizing.apply(AIMPSkinSizing.measure(refit))
+        }
+        turn(to: 1)
+        sizing.canvas = sizing.clamped(CGSize(width: 900, height: 900))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 200))
+        turn(to: 2)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 200, height: 150), "the page shown's maximum")
+    }
+
+    /// A maximized form is held to the page shown's maximum too: maximized on a larger screen, a turn to a page with a
+    /// smaller maximum clamps the canvas to it, and the restore state is kept.
+    func testAPageTurnWhileMaximizedClampsTheCanvasToTheMaximum() throws {
+        let skin = try tabbedWindow([
+            tabPage("Bands", locks: Self.bothLocked),
+            tabPage("Screen", more: #"<property name="SizeMaximal" value="300,200"/>"#, screen: true),
+            tabPage("Scope", more: #"<property name="SizeMaximal" value="200,150"/>"#, screen: true),
+        ])
+        var sizing = loaded(skin, "Equalizer")
+        func turn(to page: Int) {
+            var state = AIMPSkinState()
+            state.script["Tabs"].activePage = page
+            guard let refit = sizing.refit(skin, form: "Equalizer", state: state, pages: true, shown: false) else { return XCTFail("no refit") }
+            _ = sizing.apply(AIMPSkinSizing.measure(refit))
+        }
+        turn(to: 1)
+        _ = sizing.toggleMaximized(screen: CGRect(x: 0, y: 0, width: 1000, height: 1000), scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 200), "maximized, the page's maximum")
+        turn(to: 2)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 200, height: 150), "the page shown's maximum, while maximized")
+        XCTAssertTrue(sizing.isMaximized, "the restore state is kept")
+    }
+
+    /// A held height that a page turn releases: the canvas takes the page's natural height, not the held one it was
+    /// clamped to before the release.
+    func testReleasingAHeldHeightOnATurnGrowsTheCanvasToTheNaturalHeight() throws {
+        let skin = try tabbedWindow([
+            tabPage("Bands", locks: Self.bothLocked),
+            tabPage("Screen", size: "100,80", more: #"<property name="SizeMaximal" value="300,200"/>"#, screen: true),
+        ])
+        var sizing = loaded(skin, "Equalizer")
+        XCTAssertEqual(sizing.canvas, CGSize(width: 100, height: 50), "the locked page holds its height")
+        var state = AIMPSkinState()
+        state.script["Tabs"].activePage = 1
+        let refit = try XCTUnwrap(sizing.refit(skin, form: "Equalizer", state: state, pages: true, shown: false))
+        _ = sizing.apply(AIMPSkinSizing.measure(refit))
+        XCTAssertEqual(sizing.canvas.height, 80, "the unheld page's natural height")
     }
 
     /// A photo-real deck's speaker: the schema's default band, no maximum: it keeps its size.
