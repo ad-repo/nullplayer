@@ -37,6 +37,11 @@
 
 ### Fixes and improvements
 
+- **BPM detection builds from source.** aubio's tempo code (0.4.9) is compiled into NullPlayer, so a
+  source build no longer needs `brew install aubio`, and the app links for Intel Macs (#1060, M82). The
+  bundle no longer carries libsndfile, FLAC, Opus, LAME or mpg123, which only aubio used.
+  Apple-silicon DMGs are unchanged in behaviour.
+
 #### Skins
 
 - **Fixed: Classic always stacks main window, EQ, playlist.** Switching to Classic from another family

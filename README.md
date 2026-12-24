@@ -790,8 +790,8 @@ Bundled third-party components:
 **Bundled frameworks / dynamic libraries**
 - **VLCKit / libVLC** (LGPL-2.1+) — video playback engine (MKV/MP4/etc.)
 - **libprojectM** (LGPL-2.1) — ProjectM/MilkDrop visualizations
-- **aubio** (GPL-3.0) — BPM/tempo detection
-- **libsndfile** (LGPL-2.1), **FLAC** (BSD-3), **libogg** (BSD-3), **libvorbis** (BSD-3), **Opus** (BSD-3), **LAME** (LGPL-2.0+), **mpg123** (LGPL-2.1) — audio codecs
+- **aubio** (GPL-3.0) — BPM/tempo detection, compiled into the app from source
+- **libogg** (BSD-3), **libvorbis** (BSD-3) — audio codecs
 
 **Native ports (compiled into the binary)**
 - **vis_classic** (MIT) — Winamp AVS classic port
