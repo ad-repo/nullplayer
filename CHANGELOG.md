@@ -102,6 +102,8 @@
 
 **Changed**
 
+- A skin with an equalizer of its own (ZEN, WebPlayer) uses it: NullPlayer's Equalizer window no longer
+  opens beside it from the menu, the E key, a skin switch or a restored session (#1222).
 - **Show Track Details**, in the skin playlist's right-click menu: turn it off for one-line rows without
   the track number, second line and rating. Applies to every AIMP skin and is remembered (#1175).
 - **AIMP 2 skins have their Mini Player.** Minimize shows it in the deck's place, and its restore key

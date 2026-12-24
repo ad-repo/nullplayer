@@ -130,9 +130,10 @@ measuring budget applies unchanged: § *Do not over-measure*.
     hides by turning its group, hidden to the group's next page; lists a script moved in, Soot's,
     are the deck's while they are there: `reference/layout.md` § *Playlist and library windows*), answer the app's
     through the shared surface route: the controller is a `SkinSurfaceRouter`, as Sonique's is
-    (`drawsSurface` where the skin has a form of that role; NullPlayer's EQ window serves beside every
-    skin). On a skin switch the carry reads the routed answer before the outgoing skin stops, sets
-    the incoming skin's forms to it, opens NullPlayer's window for a surface it has none of, and
+    (`drawsSurface` where the skin has a form of that role; the equalizer is the skin's wherever it
+    has band sliders: `reference/layout.md` § *Playlist and library windows*). On a skin switch the carry
+    reads the routed answer before the outgoing skin stops, sets the incoming skin's forms to it, opens
+    NullPlayer's window for a surface it has none of, and
     closes NullPlayer's beside the skin's own (`dismissFallbackSurfacesTheSkinProvides`). Its other
     windows join docking, snapping, the raise order and Snap To Default through `WindowManager`'s
     AIMP branches (`materializedAuxiliaryWindows`): AIMP is a multi-window family, not a single

@@ -314,7 +314,10 @@ struct AIMPSkinIndex: Sendable {
         self.holders = holders
         // In document order, as the skin wrote them: the first of a name is the one found.
         var order: [String: Int] = [:]
-        func walk(_ element: Element, in parent: String?) {
+        // `form`: the form whose items are walked, nil for a movable one (no form shows it until a script
+        // moves its items in, so its sliders are no equalizer's). `path`: the named items around the
+        // element, items and controls alike, outermost first.
+        func walk(_ element: Element, in parent: String?, form: String?, path: [String]) {
             let name = element.name.flatMap { $0.isEmpty ? nil : $0 }
             if let name, byName[name] == nil {
                 byName[name] = element
@@ -326,22 +329,28 @@ struct AIMPSkinIndex: Sendable {
             if case .control(let control) = element {
                 controls.append(control)
                 if control.animator != nil { animatorList.append(control) }
-                if case .equalizerBand(let aimp)? = control.input.moves { controlledBands.insert(aimp) }
+                if case .equalizerBand(let aimp)? = control.input.moves {
+                    controlledBands.insert(aimp)
+                    if let form, equalizerPaths[form]?.contains(path) != true { equalizerPaths[form, default: []].append(path) }
+                }
             }
-            held(element, in: name ?? parent)
+            held(element, in: name ?? parent, form: form, path: name.map { path + [$0] } ?? path)
         }
-        func held(_ element: Element, in holder: String?) {
+        func held(_ element: Element, in holder: String?, form: String?, path: [String]) {
             switch element {
             case .item(let item):
                 let items = item.items.map(Element.item), controls = item.controls.map(Element.control)
-                for each in item.itemsFirst ? items + controls : controls + items { walk(each, in: holder) }
+                for each in item.itemsFirst ? items + controls : controls + items {
+                    walk(each, in: holder, form: form, path: path)
+                }
             case .control(let control):
-                for each in control.controls { walk(.control(each), in: holder) }
+                for each in control.controls { walk(.control(each), in: holder, form: form, path: path) }
             }
         }
-        for root in [forms[""]] + companions.map({ forms[$0.name] }) + movable {
-            if let root { held(.item(root), in: nil) }
+        for name in [""] + companions.map(\.name) {
+            if let root = forms[name] { held(.item(root), in: nil, form: name, path: []) }
         }
+        for root in movable { held(.item(root), in: nil, form: nil, path: []) }
         var fixed: [AIMPSkinItem] = forms.filter { sizing[$0.key] == nil }.map(\.value)
             + holders.compactMap { site, holder in sites[site].flatMap { sizing[$0.form] == nil ? holder : nil } }
         while let item = fixed.popLast() {
@@ -363,6 +372,9 @@ struct AIMPSkinIndex: Sendable {
 
     /// The AIMP equalizer bands a control moves itself (a slider bound to `prvEqualizer.Band<n>`).
     private(set) var controlledBands: Set<Int> = []
+    /// Where each form (the main one's name empty) holds band sliders: the named items around them,
+    /// outermost first, once per place (`AIMPSkinEqualizerPlace`).
+    private(set) var equalizerPaths: [String: [[String]]] = [:]
 
     /// Whether a script's write to AIMP band `aimp` lands on NullPlayer band `band` only as a band a
     /// control holds: the in-between band the script works out is that control's, not a new value.

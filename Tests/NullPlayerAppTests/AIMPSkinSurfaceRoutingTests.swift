@@ -21,7 +21,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         controller.present((try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist()), url), error: nil)
         XCTAssertTrue(controller.drawsSurface(.playlist))
         XCTAssertFalse(controller.drawsSurface(.library))
-        XCTAssertFalse(controller.drawsSurface(.equalizer), "NullPlayer's EQ serves beside every skin")
+        XCTAssertFalse(controller.drawsSurface(.equalizer), "no band sliders: NullPlayer's EQ serves")
 
         controller.revealSurface(.playlist, toggle: true, restoredFrame: nil)
         controller.forms.materializedAuxiliaryWindows.forEach { $0.makeUnseen() }
@@ -66,7 +66,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
     }
 
     /// A launch restores the playlist before the selected skin has loaded: the show waits for it,
-    /// then runs once, after the skin is up. The equalizer never waits.
+    /// then runs once, after the skin is up. So does the equalizer.
     func testAListShowWaitsForTheFirstSkin() throws {
         let folder = try temporaryFolder()
         let importer = self.importer(folder)
@@ -76,7 +76,7 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         defer { controller.prepareForUITeardown() }
 
         var opened: [Bool] = []
-        XCTAssertFalse(controller.deferUntilSkinLoads(.equalizer) { XCTFail("the EQ is NullPlayer's") })
+        XCTAssertTrue(controller.deferUntilSkinLoads(.equalizer) {})
         XCTAssertTrue(controller.deferUntilSkinLoads(.playlist) { opened.append(controller.drawsSurface(.playlist)) })
         XCTAssertEqual(opened, [])
 

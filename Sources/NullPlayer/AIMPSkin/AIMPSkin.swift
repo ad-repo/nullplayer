@@ -24,8 +24,8 @@ struct AIMPSkin: Sendable {
         /// a window for is stood in for by that window (`AIMPSkinDataflow.standIn`).
         var ownWindow = true
         /// The form AIMP's equalizer action shows, which then stands for NullPlayer's equalizer
-        /// window: an AIMP 3.0 skin's floating `EqualizerFrame` (Crysis 2 Nanosuite). Other skins'
-        /// equalizer forms are their keys' to show, NullPlayer's window beside them.
+        /// window: an AIMP 3.0 skin's floating `EqualizerFrame` (Crysis 2 Nanosuite), whatever it
+        /// holds. Other skins' stand for it by their band sliders (`AIMPSkinEqualizerPlace`).
         var standsForEqualizer = false
         /// Where `Schema.xml` opens it beside its master (`Placement`), when it says.
         var declaredPlacement: DeclaredPlacement?

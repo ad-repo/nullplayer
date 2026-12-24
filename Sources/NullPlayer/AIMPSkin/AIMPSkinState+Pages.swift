@@ -21,7 +21,7 @@ extension AIMPSkinDataflow {
 
     /// The counter `group`'s `ActivePage` binding reads, where only a key or a script moves it
     /// (`keepsCounter`): Soot's `liAioContent` on `AIONowPlayingScreen`.
-    private func pageCounter(_ group: String) -> String? {
+    func pageCounter(_ group: String) -> String? {
         guard let link = pageLink(group), link.pin == "Position", let counter = link.source, keepsCounter(counter) else { return nil }
         return counter
     }
@@ -43,6 +43,15 @@ extension AIMPSkinDataflow {
         return position.map { (counter, $0) }
     }
     private static let mostPagePositions = 64
+
+    /// Whether a counter turn to `page` also opens the page's own gates: a counter that selects a page
+    /// whose `Visibility` gate reads off shows nothing.
+    func counterOpensPage(_ group: String, page: Int) -> Bool {
+        guard let turn = counterTurn(group, to: page) else { return false }
+        var state = self.state
+        state.script[turn.counter].counter = turn.position
+        return AIMPSkinDataflow(skin: skin, host: host, state: state).pageIsOn(group, page: page)
+    }
 
     /// A counter kept across launches: one the skin declares, bound to nothing. A name a skin update
     /// dropped is not one; nor is a bound counter, which takes its binding's value as the skin loads
