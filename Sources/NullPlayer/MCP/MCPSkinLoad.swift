@@ -30,6 +30,22 @@ enum MCPSkinLoad {
         throw MCPToolError("\(entry.path) did not load within \(Int(limit)) s; on screen: \(onScreen).")
     }
 
+    /// For Next/Previous Skin and Next/Previous Favorite, the skin row the command steps to, chosen before it is
+    /// fired, so `settle` waits for that skin and the answer names it. Any other entry as it is.
+    @MainActor
+    static func stepped(_ entry: MCPMenu.Entry) throws -> MCPMenu.Entry {
+        let row: NSMenuItem?
+        switch entry.item.action {
+        case #selector(MenuActions.selectNextSkin): row = MenuActions.skinRow(steppingBy: 1)
+        case #selector(MenuActions.selectPreviousSkin): row = MenuActions.skinRow(steppingBy: -1)
+        case #selector(MenuActions.selectNextFavoriteSkin): row = MenuActions.favoriteSkinRow(steppingBy: 1)
+        case #selector(MenuActions.selectPreviousFavoriteSkin): row = MenuActions.favoriteSkinRow(steppingBy: -1)
+        default: return entry
+        }
+        guard let row else { throw MCPToolError("\(entry.path): there is no skin to step to.") }
+        return MCPMenu.Entry(path: "\(entry.path): \(row.title)", item: row, isCurrent: false)
+    }
+
     /// Whether `item` is a skin pick whose load `settle` waits for.
     @MainActor
     static func isSkinPick(_ item: NSMenuItem) -> Bool { picked(item) != nil }

@@ -184,7 +184,12 @@ enum MCPMenu {
                 let groups = Dictionary(grouping: rows) { entry -> String in
                     entry.path.components(separatedBy: " › ").dropLast().filter { $0.count != 1 }.joined(separator: " › ")
                 }
-                guard let entry = groups.values.filter({ $0.count >= 8 }).joined().filter({ $0.item.state != .on }).randomElement() else {
+                // In a group that lists skins only a skin is a choice, never a command beside them (Remove from Favorites).
+                let choices = groups.values.filter { $0.count >= 8 }.flatMap { group in
+                    let skins = group.filter { MCPSkinLoad.isSkinRow($0.item) }
+                    return skins.isEmpty ? group : skins
+                }
+                guard let entry = choices.filter({ $0.item.state != .on }).randomElement() else {
                     throw MCPToolError("Nothing to pick at random\(args.string("filter").map { " among rows matching \"\($0)\"" } ?? ""). Pass a filter such as \"Face 2\".")
                 }
                 return try await fire(entry, menu: menu, settle: settle)
@@ -259,6 +264,7 @@ enum MCPMenu {
     @MainActor
     static func fire(_ entry: Entry, menu: @MainActor () -> NSMenu,
                      settle: @MainActor (Entry) async throws -> String) async throws -> String {
+        let entry = try MCPSkinLoad.stepped(entry)
         NSApp.sendAction(entry.item.action!, to: entry.item.target, from: entry.item)
         let settled = try await settle(entry)
         // A row can grey out as it turns on: a window the skin draws in place.

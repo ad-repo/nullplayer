@@ -1,11 +1,14 @@
 import AppKit
 
-/// Skin Search's data: every skin installed on this Mac and nullplayer.fyi's catalog of certified
-/// skins. It knows nothing of any one family: a local skin is its family's own Skins-menu row
-/// (`ContextMenuBuilder.allSkinRows`), applied by sending that row's action, which switches to the
-/// family first when another is on screen. Preview pictures live in `SkinPreviewStore`.
+/// The skins Skin Search and Favorites list: every skin installed on this Mac and, for Skin Search,
+/// nullplayer.fyi's catalog of certified skins. It knows nothing of any one family: a local skin is its
+/// family's own Skins-menu row (`ContextMenuBuilder.allSkinRows`), applied by sending that row's action,
+/// which switches to the family first when another is on screen. Preview pictures live in `SkinPreviewStore`.
 @MainActor
 enum SkinCatalog {
+    /// Posted once a skin's removal is done, which can be after the menu command returns.
+    nonisolated static let didRemoveSkin = Notification.Name("SkinCatalogDidRemoveSkin")
+
     struct LocalSkin {
         let mode: PlayerUIMode
         let row: NSMenuItem

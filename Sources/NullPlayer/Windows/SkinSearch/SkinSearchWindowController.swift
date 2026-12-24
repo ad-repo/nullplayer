@@ -20,7 +20,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     }
 
     enum Source: Int {
-        case mac, site, webamp
+        case mac, favorites, site, webamp
     }
 
     struct Card {
@@ -39,7 +39,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     }
 
     private let searchField = NSSearchField()
-    private let sourcePicker = NSSegmentedControl(labels: ["This Mac", "nullplayer.fyi", "Webamp Classic"],
+    private let sourcePicker = NSSegmentedControl(labels: ["This Mac", "Favorites", "nullplayer.fyi", "Webamp Classic"],
                                                   trackingMode: .selectOne, target: nil, action: nil)
     private let status = NSTextField(labelWithString: "")
     private let loadMore = NSButton(title: "Load More", target: nil, action: nil)
@@ -73,12 +73,24 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
                               styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "Search Skins"
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 480, height: 300)
+        window.minSize = NSSize(width: 600, height: 300)
         window.setAccessibilityIdentifier("SkinSearchWindow")
         super.init(window: window)
         window.delegate = self
         buildContent()
         window.center()
+        NotificationCenter.default.addObserver(self, selector: #selector(favoritesChanged),
+                                               name: SkinFavorites.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(skinRemoved),
+                                               name: SkinCatalog.didRemoveSkin, object: nil)
+    }
+
+    @objc private func favoritesChanged() { refresh() }
+
+    /// The window is key again before the removal its alert confirmed has started, so that reload still lists the skin.
+    @objc private func skinRemoved() {
+        reloadInstalled()
+        refresh()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -145,9 +157,11 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     private func refresh() {
         let catalog = serverSkins ?? []
         switch source {
-        case .mac:
-            cards = Self.localCards(installed, serverSlugs: Set(catalog.map(\.slug)), matching: query)
-            status.stringValue = Self.count(cards.count)
+        case .mac, .favorites:
+            let skins = source == .mac ? installed : SkinFavorites().among(installed)
+            cards = Self.localCards(skins, serverSlugs: Set(catalog.map(\.slug)), matching: query)
+            status.stringValue = source == .favorites && skins.isEmpty ? "Click the star on a skin to add it here."
+                : Self.count(cards.count)
         case .site:
             cards = Self.serverCards(catalog, installed: installed, matching: query)
             status.stringValue = serverSkins == nil ? catalogError ?? "Loading nullplayer.fyi…" : Self.count(cards.count)
@@ -198,7 +212,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     @objc private func sourceChanged() {
         if source != .webamp { cancelMuseumSearch() }
         switch source {
-        case .mac: break
+        case .mac, .favorites: break
         case .site: if serverSkins == nil, serverFetch == nil { fetchServerCatalog() }
         case .webamp:
             refreshInstalledHashes()
@@ -350,7 +364,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
     func collectionView(_ collectionView: NSCollectionView,
                         itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: SkinCardItem.identifier, for: indexPath)
-        (item as? SkinCardItem)?.show(cards[indexPath.item], notesInstalled: source != .mac)
+        (item as? SkinCardItem)?.show(cards[indexPath.item], notesInstalled: source == .site || source == .webamp)
         return item
     }
 
@@ -376,6 +390,9 @@ private final class SkinCardItem: NSCollectionViewItem {
     private let picture = NSImageView()
     private let name = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
+    /// Stars an installed skin; hidden on the others.
+    private let star = NSButton()
+    private var skin: SkinCatalog.LocalSkin?
     /// The card last shown: a preview that arrives after the item was reused for another card is dropped.
     private var previewKey = ""
 
@@ -393,7 +410,10 @@ private final class SkinCardItem: NSCollectionViewItem {
         detail.font = .systemFont(ofSize: 10)
         detail.textColor = .secondaryLabelColor
         detail.lineBreakMode = .byTruncatingTail
-        for view in [picture, name, detail] {
+        star.isBordered = false
+        star.target = self
+        star.action = #selector(toggleFavorite)
+        for view in [picture, name, detail, star] {
             view.translatesAutoresizingMaskIntoConstraints = false
             card.addSubview(view)
         }
@@ -403,19 +423,33 @@ private final class SkinCardItem: NSCollectionViewItem {
             picture.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -6),
             picture.bottomAnchor.constraint(equalTo: name.topAnchor, constant: -4),
             name.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 6),
-            name.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -6),
+            name.trailingAnchor.constraint(equalTo: star.leadingAnchor),
             detail.topAnchor.constraint(equalTo: name.bottomAnchor),
             detail.leadingAnchor.constraint(equalTo: name.leadingAnchor),
-            detail.trailingAnchor.constraint(equalTo: name.trailingAnchor),
+            detail.trailingAnchor.constraint(equalTo: star.leadingAnchor),
             detail.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -6),
+            star.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -4),
+            star.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -4),
+            star.widthAnchor.constraint(equalToConstant: 24),
+            star.heightAnchor.constraint(equalToConstant: 24),
         ])
         view = card
+    }
+
+    @objc private func toggleFavorite() {
+        if let skin { SkinFavorites().toggle(skin) }
     }
 
     @MainActor
     /// `notesInstalled`: a server's tab, where a skin installed here says so; every card on This Mac is.
     func show(_ card: SkinSearchWindowController.Card, notesInstalled: Bool) {
         previewKey = card.previewKey
+        skin = card.local
+        let starred = card.local.map(SkinFavorites().contains) ?? false
+        star.isHidden = card.local == nil
+        star.toolTip = starred ? "Remove from Favorites" : "Add to Favorites"
+        star.image = NSImage(systemSymbolName: starred ? "star.fill" : "star", accessibilityDescription: star.toolTip)
+        star.contentTintColor = starred ? .systemYellow : .tertiaryLabelColor
         name.stringValue = card.name
         detail.stringValue = notesInstalled && card.installed ? "\(card.family) · Installed" : card.family
         view.toolTip = card.installed ? "\(card.name) — click to apply"

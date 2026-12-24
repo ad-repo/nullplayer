@@ -126,7 +126,8 @@ each family's remembered skin; at a menu's top level "current" follows only the 
 choice: the cube ticks the face in front, and all six faces stay current.
 
 - `name:"random"` fires an unticked row among `filter`'s, drawn only from groups of 8+ choices (a
-  family's or a face's skins, letter groups pooled), never a setting group like `cPro-Cube › Size`.
+  family's or a face's skins, letter groups pooled), never a setting group like `cPro-Cube › Size`,
+  nor a command listed beside skins (`Favorites › Remove …`).
 - A filter or a missed name in one menu tool lists the other menu tools with matches
   (`MCPMenu.elsewhere`). "make a cpro cube with random skins" once went to `visualization` (Viz
   Cube) because nothing pointed at `skin`; with the hint, the family list in `skin`'s description and
@@ -206,6 +207,9 @@ Two hooks on `MCPMenu.Source` keep tool-specific behaviour out of the shared men
   AIMP) is waited for until no load holds `SkinLoadingOverlay` and `WindowManager.hostedSkinIdentity`
   is the file picked, up to 60 s, then `Done: … ✓ (loaded)`; a timeout is an error naming what is on
   screen. It reads shared state only, so no family's load path changes. A family switch does not wait.
+  Next/Previous Skin and Next/Previous Favorite are fired as the row they step to
+  (`MCPSkinLoad.stepped`), so they wait and answer alike: `Done: Next Skin: Bento (loaded)`. With
+  nothing to step to they are an error.
 - **`all`**, the rows `name:"all"` sets at once with the toggle (`setAll`, each row fired at most
   once on a fresh menu). `window` uses the Windows-menu rows tagged `ContextMenuBuilder.windowToggleTag`
   except Main Window, so `window {name:"all", show:false}` never touches Window Shadows or UI Size.

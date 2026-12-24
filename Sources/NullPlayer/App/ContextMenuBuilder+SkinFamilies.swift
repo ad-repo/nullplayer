@@ -122,8 +122,8 @@ extension ContextMenuBuilder {
     }
 
     /// Every family's skin rows with the family each belongs to, for the families the Skins menu
-    /// lists (`buildUIMenu`): Skin Search's local list. Original and Metal come per family here,
-    /// where `skinRows(for:)` gives them as one list.
+    /// lists (`buildUIMenu`): the local list of Skin Search and Favorites. Original and Metal
+    /// come per family here, where `skinRows(for:)` gives them as one list.
     static func allSkinRows() -> [(mode: PlayerUIMode, row: NSMenuItem)] {
         let fileFamilies: [(PlayerUIMode, AppFeature)] = [
             (.classic, .classicMode), (.winampModern, .winampModernMode), (.wmp, .wmpSkinMode),
@@ -687,17 +687,26 @@ extension MenuActions {
 
 extension MenuActions {
 
-    @objc func selectNextSkin() { stepSkin(by: 1) }
-    @objc func selectPreviousSkin() { stepSkin(by: -1) }
+    @objc func selectNextSkin() { Self.pick(Self.skinRow(steppingBy: 1)) }
+    @objc func selectPreviousSkin() { Self.pick(Self.skinRow(steppingBy: -1)) }
 
-    /// Steps through the on-screen family's skin list, wrapping, by sending that row's own action —
-    /// so it switches exactly as picking the row from the Skins menu does.
-    private func stepSkin(by step: Int) {
+    /// The row `step` from the current one in the on-screen family's skin list, wrapping; nil when it has none.
+    static func skinRow(steppingBy step: Int) -> NSMenuItem? {
         let skins = ContextMenuBuilder.skinRows(for: WindowManager.shared.uiMode)
-        guard !skins.isEmpty else { return }
-        let current = skins.firstIndex { $0.state == .on } ?? (step > 0 ? -1 : skins.count)
-        let next = skins[(current + step + skins.count) % skins.count]
-        NSApp.sendAction(next.action!, to: next.target, from: next)
+        return index(steppingBy: step, from: skins.firstIndex { $0.state == .on }, count: skins.count).map { skins[$0] }
+    }
+
+    /// Sends a skin row's own action, so it switches exactly as picking the row from the Skins menu does.
+    static func pick(_ row: NSMenuItem?) {
+        guard let row, let action = row.action else { return }
+        NSApp.sendAction(action, to: row.target, from: row)
+    }
+
+    /// The row `step` (1 or -1) from `current` in a list of `count`, wrapping; without a current one, the
+    /// first or the last. Nil in an empty list.
+    static func index(steppingBy step: Int, from current: Int?, count: Int) -> Int? {
+        guard count > 0 else { return nil }
+        return ((current ?? (step > 0 ? -1 : count)) + step + count) % count
     }
 }
 
@@ -772,6 +781,8 @@ extension MenuActions {
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
+        // The families whose removal finishes later post it again then.
+        defer { NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil) }
         let wm = WindowManager.shared
         let isOnScreen = wm.uiMode == mode
         do {
@@ -814,6 +825,7 @@ extension MenuActions {
                     // starts from the app's defaults rather than inheriting a stale record.
                     WMPVisualizationSettingsStore(defaults: importer.defaults).forget(skin: name)
                     (WindowManager.shared.mainWindowController as? WMPMainWindowController)?.resetToUnskinned()
+                    NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil)
                 }
             } catch {
                 _ = await MainActor.run { NSAlert(error: error).runModal() }

@@ -429,6 +429,8 @@ NullPlayer has seven looks — Modern, Classic, Original, Original-Metal, Window
 
 **Skins ▸ Search Skins...** finds a skin by name across every family at once, with a preview of each, and applies it with one click, switching family if needed; its **nullplayer.fyi** tab searches the site's certified skins and shows their thumbnails, and its **Webamp Classic** tab searches the [Webamp Skin Museum](https://skins.webamp.org/)'s Classic skins and installs one with a click.
 
+**Skins ▸ Favorites** holds the skins you star, of any family: **⌘D** adds or removes the one on screen, and **⇧⌘]** and **⇧⌘[** step through them.
+
 At the bottom of the Skins menu, **Browse NullPlayer Certified Skins** opens the [nullplayer.fyi skin gallery](https://nullplayer.fyi/skins/), the record of every skin tested working on NullPlayer, and **Report a Skin Bug** opens the [bug report page](https://nullplayer.fyi/report-a-bug/) for a skin that draws or behaves wrong.
 
 ### Winamp Modern (`.wal`) / ClassicPro
