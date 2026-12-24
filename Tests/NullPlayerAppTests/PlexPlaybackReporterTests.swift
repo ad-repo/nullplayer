@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class PlexPlaybackReporterTests: XCTestCase {
     /// Records what the reporter sends instead of sending it.
-    private actor Server: PlexPlaybackReporting {
+    private actor Server: PlexPlaybackServer {
         private(set) var states: [(state: PlaybackReportState, time: Int, duration: Int)] = []
         private(set) var scrobbles: [String] = []
 
@@ -15,8 +15,17 @@ final class PlexPlaybackReporterTests: XCTestCase {
             states.append((state, time, duration))
         }
 
-        func scrobble(ratingKey: String) {
+        /// The item whose scrobble hangs until `failHeldScrobble()`, then fails.
+        private var heldKey: String?
+
+        func holdScrobble(of ratingKey: String) { heldKey = ratingKey }
+        func failHeldScrobble() { heldKey = nil }
+
+        func scrobble(ratingKey: String) async throws {
             scrobbles.append(ratingKey)
+            guard ratingKey == heldKey else { return }
+            while heldKey != nil { try await Task.sleep(for: .milliseconds(5)) }
+            throw URLError(.timedOut)
         }
     }
 
@@ -26,9 +35,10 @@ final class PlexPlaybackReporterTests: XCTestCase {
     func testASongPlayedToItsEndIsNotScrobbled() async throws {
         try await play(.audio, stopAt: 200, finished: true)
 
-        let last = await server.states.last
-        XCTAssertEqual(last?.time, 200_000, "the server counts a play from the position it is told")
-        XCTAssertEqual(last?.duration, 200_000)
+        // Each report is its own task, so the stop need not arrive last.
+        let stop = await server.states.first { $0.state == .stopped }
+        XCTAssertEqual(stop?.time, 200_000, "the server counts a play from the position it is told")
+        XCTAssertEqual(stop?.duration, 200_000)
         let scrobbles = await server.scrobbles
         XCTAssertEqual(scrobbles, [])
     }
@@ -47,13 +57,37 @@ final class PlexPlaybackReporterTests: XCTestCase {
         XCTAssertEqual(scrobbles, ["42"])
     }
 
+    func testALateFailureDoesNotScrobbleTheNextVideoTwice() async throws {
+        await server.holdScrobble(of: "1")
+        reporter.trackDidStart(try item(.video, key: "1"), at: 40)
+        reporter.updatePosition(185)
+        reporter.trackDidStart(try item(.video, key: "2"), at: 40)
+        reporter.updatePosition(185)
+        for _ in 0..<200 {
+            if await server.scrobbles.count == 2 { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        await server.failHeldScrobble()
+        try await Task.sleep(for: .milliseconds(100))
+        reporter.updatePosition(186)
+        try await Task.sleep(for: .milliseconds(50))
+        reporter.stopTracking()
+
+        let scrobbles = await server.scrobbles
+        XCTAssertEqual(scrobbles.sorted(), ["1", "2"])
+    }
+
+    private func item(_ mediaType: MediaType, key: String = "42") throws -> Track {
+        Track(
+            url: try XCTUnwrap(URL(string: "http://127.0.0.1/\(key)")), title: "Item", duration: 200,
+            plexRatingKey: key, mediaType: mediaType
+        )
+    }
+
     /// Plays a 200 s item from 0:40, so the 30 s least play time is already met, past 90%, and stops it.
     private func play(_ mediaType: MediaType, stopAt position: TimeInterval, finished: Bool) async throws {
-        let track = Track(
-            url: try XCTUnwrap(URL(string: "http://127.0.0.1/42")), title: "Item", duration: 200,
-            plexRatingKey: "42", mediaType: mediaType
-        )
-        reporter.trackDidStart(track, at: 40)
+        reporter.trackDidStart(try item(mediaType), at: 40)
         reporter.updatePosition(120)
         reporter.updatePosition(185)
         reporter.trackDidStop(at: position, finished: finished)

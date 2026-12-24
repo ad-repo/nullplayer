@@ -218,9 +218,12 @@ Periodic updates are sent to Plex every **10 seconds** during playback:
 
 ### Scrobbling
 
-A track is marked as "played" (scrobbled) when:
-1. Track reaches **90% completion**, OR
-2. Track finishes naturally (reaches the end)
+**A song is never scrobbled.** The server counts the play itself from the timeline updates, about
+halfway through the song; `/:/scrobble` on top counted every song twice (#1235).
+
+A **video cast from the queue** is marked as "played" (scrobbled) when it:
+1. Reaches **90% completion**, OR
+2. Finishes naturally (reaches the end)
 
 **AND** at least **30 seconds** have been played (prevents accidental scrobbles from quick skips).
 

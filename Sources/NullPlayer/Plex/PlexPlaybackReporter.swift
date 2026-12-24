@@ -1,22 +1,23 @@
 import Foundation
 
-/// What `PlexPlaybackReporter` sends to a Plex server.
-protocol PlexPlaybackReporting {
+/// The Plex server as `PlexPlaybackReporter` sees it: what it can be sent.
+protocol PlexPlaybackServer {
     func reportPlaybackState(ratingKey: String, state: PlaybackReportState, time: Int, duration: Int, type: String) async throws
     func scrobble(ratingKey: String) async throws
 }
 
-extension PlexServerClient: PlexPlaybackReporting {}
+extension PlexServerClient: PlexPlaybackServer {}
 
 /// Reports playback state to Plex with periodic timeline updates.
 ///
 /// A song gets timeline updates only: the server counts the play itself, about halfway through, and a
-/// scrobble on top counts it a second time. A video cast from the queue is still scrobbled.
+/// scrobble on top counts it a second time. A video cast from the queue is still scrobbled; whether the
+/// server counts that twice too has not been measured (M163).
 class PlexPlaybackReporter {
     
     // MARK: - Singleton
     
-    static let shared = PlexPlaybackReporter()
+    static let shared = PlexPlaybackReporter(client: { PlexManager.shared.serverClient })
     
     // MARK: - Configuration
     
@@ -61,11 +62,11 @@ class PlexPlaybackReporter {
     private var lastReportedPosition: Int = 0
     
     /// The server to report to, read for each report
-    private let client: () -> PlexPlaybackReporting?
+    private let client: () -> PlexPlaybackServer?
 
     // MARK: - Initialization
     
-    init(client: @escaping () -> PlexPlaybackReporting? = { PlexManager.shared.serverClient }) {
+    init(client: @escaping () -> PlexPlaybackServer?) {
         self.client = client
         NSLog("PlexPlaybackReporter: Initialized")
     }
@@ -145,23 +146,11 @@ class PlexPlaybackReporter {
     ///   - position: Final position in seconds
     ///   - finished: Whether the track finished naturally (vs user stopped)
     func trackDidStop(at position: TimeInterval, finished: Bool) {
-        guard let ratingKey = currentRatingKey else { return }
+        guard currentRatingKey != nil else { return }
         
         NSLog("PlexPlaybackReporter: Track stopped at %.1fs (finished: %d)", position, finished)
         
-        // Update total play time
-        if let startTime = playbackStartTime {
-            totalPlayTime += Date().timeIntervalSince(startTime)
-        }
-        playbackStartTime = nil
-        
-        // Check if we should scrobble
-        if !hasScrobbled {
-            let shouldScrobble = finished || shouldScrobbleAtPosition(position)
-            if shouldScrobble && totalPlayTime >= minimumPlayTime {
-                scrobble(ratingKey: ratingKey)
-            }
-        }
+        scrobbleIfDue(at: position, finished: finished)
         
         // Report stopped state
         reportState(.stopped, at: position)
@@ -175,25 +164,10 @@ class PlexPlaybackReporter {
     func updatePosition(_ position: TimeInterval) {
         guard currentRatingKey != nil, currentState == .playing else { return }
         
-        let positionMs = Int(position * 1000)
-        
-        // Check if we should scrobble
-        if !hasScrobbled && shouldScrobbleAtPosition(position) {
-            // Calculate current total play time
-            var currentPlayTime = totalPlayTime
-            if let startTime = playbackStartTime {
-                currentPlayTime += Date().timeIntervalSince(startTime)
-            }
-            
-            if currentPlayTime >= minimumPlayTime {
-                if let ratingKey = currentRatingKey {
-                    scrobble(ratingKey: ratingKey)
-                }
-            }
-        }
+        scrobbleIfDue(at: position, finished: false)
         
         // Timeline updates are handled by the timer, not every position update
-        lastReportedPosition = positionMs
+        lastReportedPosition = Int(position * 1000)
     }
     
     /// Force stop tracking (e.g., when switching to non-Plex content)
@@ -241,21 +215,27 @@ class PlexPlaybackReporter {
         }
     }
     
-    /// Marks a video as played. A song never is: the server has counted it from the timeline updates.
-    private func scrobble(ratingKey: String) {
-        guard currentTrack?.mediaType == .video, !hasScrobbled else { return }
+    /// Marks a video as played once it has finished or passed the threshold, and has played long enough.
+    /// A song never is: the server counts it from the timeline updates.
+    private func scrobbleIfDue(at position: TimeInterval, finished: Bool) {
+        guard let track = currentTrack, track.mediaType == .video, !hasScrobbled,
+              let ratingKey = currentRatingKey,
+              finished || shouldScrobbleAtPosition(position) else { return }
+
+        let playTime = totalPlayTime + (playbackStartTime.map { Date().timeIntervalSince($0) } ?? 0)
+        guard playTime >= minimumPlayTime else { return }
         hasScrobbled = true
         
         guard let client = client() else { return }
         
-        Task {
+        Task { @MainActor in
             do {
                 try await client.scrobble(ratingKey: ratingKey)
                 NSLog("PlexPlaybackReporter: Scrobbled track (key: %@)", ratingKey)
             } catch {
                 NSLog("PlexPlaybackReporter: Failed to scrobble: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                // Reset flag so we can try again
-                hasScrobbled = false
+                // Try again on a later update, unless another item has started since
+                if self.currentTrack == track { self.hasScrobbled = false }
             }
         }
     }
