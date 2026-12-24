@@ -26,6 +26,10 @@ extension LibraryBrowserModel {
             (#selector(embyConnectionStateDidChange), EmbyManager.connectionStateDidChangeNotification),
             (#selector(subsonicMusicFolderDidChange), SubsonicManager.musicFolderDidChangeNotification),
             (#selector(playHistoryDidChange), MediaLibraryStore.playHistoryDidChangeNotification),
+            (#selector(savedServerMayBeBack), PlexManager.accountDidChangeNotification),
+            (#selector(savedServerMayBeBack), SubsonicManager.serversDidChangeNotification),
+            (#selector(savedServerMayBeBack), JellyfinManager.serversDidChangeNotification),
+            (#selector(savedServerMayBeBack), EmbyManager.serversDidChangeNotification),
             // External source selection (e.g. Subsonic/Jellyfin menu > Show in Library Browser)
             (#selector(handleSetBrowserSource(_:)), NSNotification.Name("SetBrowserSource")),
         ]
@@ -41,6 +45,14 @@ extension LibraryBrowserModel {
         }
     }
 
+    @objc private func savedServerMayBeBack() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.standsInForSavedSource else { return }
+            let restored = LibraryBrowserSource.restored()
+            if !restored.isLocal { self.currentSource = restored }
+        }
+    }
+
     // MARK: - Plex
 
     @objc private func plexStateDidChange() {
@@ -52,8 +64,6 @@ extension LibraryBrowserModel {
             // Not reloaded: that would connect again, fail again and so on without end.
             case .error(let error) where self.needsPlexConnection:
                 self.loadState = .failed(error.localizedDescription)
-            case .disconnected where self.needsPlexConnection:
-                self.loadState = .failed(PlexServerError.serverOffline.localizedDescription)
             default:
                 self.reloadData()
             }
@@ -64,7 +74,7 @@ extension LibraryBrowserModel {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             // The source's server is not on the account's list: show the first that is.
-            if self.currentSource.isPlex, let listed = Self.configuredSource(for: self.currentSource),
+            if self.currentSource.isPlex, let listed = self.currentSource.configured(),
                listed != self.currentSource {
                 self.currentSource = listed
                 return

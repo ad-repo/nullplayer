@@ -46,10 +46,14 @@ final class LibraryBrowserModel: NSObject {
 
     var currentSource: LibraryBrowserSource = .local {
         didSet {
+            standsInForSavedSource = false
             currentSource.save()
             sourceDidChange()
         }
     }
+    /// Local, in place of a saved server that is not configured now. It is not saved over it, and gives way
+    /// when the server is back (`savedServerMayBeBack`).
+    private(set) var standsInForSavedSource = false
 
     var browseMode: LibraryBrowseMode = .artists {
         didSet {
@@ -271,9 +275,9 @@ final class LibraryBrowserModel: NSObject {
         super.init()
         loadColumns()
         // Set directly, so `currentSource`'s observer does not start a load before the view listens.
-        currentSource = Self.restoredSource()
-        // Local in place of a saved server that is not available now is not saved over it.
-        if !currentSource.isLocal || LibraryBrowserSource.load() == nil { currentSource.save() }
+        currentSource = .restored()
+        standsInForSavedSource = currentSource.isLocal && LibraryBrowserSource.load().map { !$0.isLocal } ?? false
+        if !standsInForSavedSource { currentSource.save() }
         // Internet Radio and YouTube list their content on the Radio tab.
         if currentSource.usesRadioTab { browseMode = .radio }
         observeNotifications()
@@ -282,35 +286,6 @@ final class LibraryBrowserModel: NSObject {
     deinit {
         localLibraryReloadWorkItem?.cancel()
         NotificationCenter.default.removeObserver(self)
-    }
-
-    /// The saved source, or Local when its server is not configured. Plex lists its servers only after
-    /// launch: until then a linked account's saved server stands (`plexServerDidChange`).
-    static func restoredSource() -> LibraryBrowserSource {
-        guard let saved = LibraryBrowserSource.load() else {
-            if PlexManager.shared.isLinked, let first = PlexManager.shared.servers.first {
-                return .plex(serverId: first.id)
-            }
-            return .local
-        }
-        if saved.isPlex && !PlexManager.shared.isLinked { return .local }
-        return configuredSource(for: saved) ?? (saved.isPlex ? saved : .local)
-    }
-
-    /// `source` if its server is configured, else the first configured server of its kind; nil
-    /// when there is none. Local, Internet Radio and YouTube are always configured.
-    static func configuredSource(for source: LibraryBrowserSource) -> LibraryBrowserSource? {
-        let servers: [String]
-        let first: (String) -> LibraryBrowserSource
-        switch source {
-        case .local, .radio, .youtube: return source
-        case .plex: servers = PlexManager.shared.servers.map(\.id); first = LibraryBrowserSource.plex
-        case .subsonic: servers = SubsonicManager.shared.servers.map(\.id); first = LibraryBrowserSource.subsonic
-        case .jellyfin: servers = JellyfinManager.shared.servers.map(\.id); first = LibraryBrowserSource.jellyfin
-        case .emby: servers = EmbyManager.shared.servers.map(\.id); first = LibraryBrowserSource.emby
-        }
-        if let serverId = source.serverId, servers.contains(serverId) { return source }
-        return servers.first.map(first)
     }
 
     /// The tab a restored session was on. Folders belongs to the Local source; elsewhere its slot
@@ -658,8 +633,11 @@ final class LibraryBrowserModel: NSObject {
             guard let self, self.isLoadContextActive(generation, source: expectedSource) else { return }
             do {
                 try await connect()
-                guard self.isLoadContextActive(generation, source: expectedSource), isConnected() else { return }
+                guard !Task.isCancelled, self.isLoadContextActive(generation, source: expectedSource),
+                      isConnected() else { return }
                 load()
+            } catch is CancellationError {
+            } catch where Task.isCancelled {
             } catch {
                 self.setLoadErrorIfActive(error.localizedDescription, generation: generation, source: expectedSource)
             }

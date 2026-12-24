@@ -118,27 +118,6 @@ class ClassicLibraryBrowserWindowController: NSWindowController, LibraryBrowserW
         // Positioning is WindowManager.showPlexBrowser's job, and it has already happened: restored,
         // remembered, or docked right of the stack. Re-docking here overwrote the remembered frame.
         super.showWindow(sender)
-        
-        // Only refresh servers if we're linked, have no servers, and not already connecting
-        // This prevents race conditions with the startup preload
-        let plexManager = PlexManager.shared
-        if plexManager.isLinked && plexManager.servers.isEmpty {
-            if case .connecting = plexManager.connectionState {
-                NSLog("ClassicLibraryBrowserWindowController: Already connecting, skipping refresh")
-            } else {
-                Task {
-                    do {
-                        NSLog("ClassicLibraryBrowserWindowController: No servers cached, refreshing...")
-                        try await plexManager.refreshServers()
-                        await MainActor.run {
-                            self.browserView.model.reloadData()
-                        }
-                    } catch {
-                        NSLog("ClassicLibraryBrowserWindowController: Failed to refresh servers: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    }
-                }
-            }
-        }
     }
     
     func skinDidChange() {

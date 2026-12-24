@@ -58,10 +58,11 @@
 
 - **Fixed: the library reopens on Plex.** Quit with the library open on Plex, it usually came back on Local Files
   and stayed there on later launches. It now stays on Plex and says it is loading while Plex connects. A server that
-  can't be reached, or a Plex login that can't be read, no longer changes the saved source (#ISSUE).
+  can't be reached, or a Plex login that can't be read, no longer changes the saved source, and the library goes back
+  to Plex once the account is linked again (#1232).
 - **Fixed: a Plex server that is off shows an error in the library.** The library connected to it again and again,
-  many times a second, and only ever said it was loading. **F5** now tries again, and also lists the account's servers when
-  the launch could not (#ISSUE).
+  many times a second, and only ever said it was loading. **F5** now tries again, also when the server answered but could
+  not list its libraries, and lists the account's servers when the launch could not (#1232).
 
 #### UI Size
 
