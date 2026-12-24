@@ -70,6 +70,10 @@
 - **Fixed: a Plex server that is off shows an error in the library.** The library connected to it again and again,
   many times a second, and only ever said it was loading. **F5** now tries again, also when the server answered but could
   not list its libraries, and lists the account's servers when the launch could not (#1232).
+- **Added: Refresh Plex Servers in the library's source menu,** shown when a Plex account is linked but its servers
+  could not be listed, as after a launch without a network (#1232).
+- **Fixed: an Emby server that is off no longer keeps the library connecting.** With the library on Emby it connected
+  again after every failure, thousands of times a second when the server refused it. It now shows the error (#1232).
 
 #### UI Size
 

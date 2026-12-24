@@ -195,7 +195,11 @@ extension LibraryBrowserModel {
     @objc private func embyConnectionStateDidChange() {
         DispatchQueue.main.async { [weak self] in
             guard let self, case .emby = self.currentSource else { return }
-            self.reloadData()
+            switch EmbyManager.shared.connectionState {
+            // `connectThenLoad` shows these. A reload would connect again, fail again and so on without end.
+            case .connecting, .error: break
+            case .connected, .disconnected: self.reloadData()
+            }
         }
     }
 

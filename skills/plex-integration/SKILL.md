@@ -57,6 +57,7 @@ The library browser restored on Plex is created before the server list arrives, 
 `LibraryBrowserSource.restored()` keeps a linked account's saved server as the source, and the list says it is
 loading. When the connection fails, `plexStateDidChange` shows the error and must not reload: a reload connects
 again, which fails again, without end. Refresh (F5) is the retry; it lists the servers first when there are none.
+On another source F5 does not, so the source menu then offers **Refresh Plex Servers**.
 Local shown because a server or its login is missing is not saved over the saved source, and gives way when it is
 back (`LibraryBrowserModel.standsInForSavedSource`). `.wmz` skins read the same `restored()`. A saved server
 missing from a list that has others gives way to the first listed, which is saved.

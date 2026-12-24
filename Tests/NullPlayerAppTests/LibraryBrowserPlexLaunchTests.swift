@@ -138,6 +138,24 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         XCTAssertEqual(PlexStub.connections, 1)
     }
 
+    /// Refresh on Local Files scans folders, so there the source menu is the way back to the servers.
+    func testTheSourceMenuListsTheServersWhenTheLaunchCouldNot() async throws {
+        PlexStub.plexTVIsUp = false
+        let model = launch(on: .local)
+        await plex.serverRefreshTask?.value
+        let actions = LibraryBrowserActions(
+            model: model, host: .init(view: { NSView() }, presentLinkSheet: {}, ratingStarColor: { .yellow }, busyChanged: {}))
+        PlexStub.plexTVIsUp = true
+        let refresh = try XCTUnwrap(actions.sourceMenu().item(withTitle: "Refresh Plex Servers"))
+        _ = refresh.target?.perform(refresh.action, with: refresh)
+        try await wait("connected") { self.isHomeConnected }
+
+        let refreshed = actions.sourceMenu()
+        XCTAssertNotNil(refreshed.item(withTitle: "home"))
+        XCTAssertNil(refreshed.item(withTitle: "Refresh Plex Servers"))
+        XCTAssertEqual(model.currentSource, .local)
+    }
+
     func testAnotherTabPickedWhilePlexConnectsWaitsForTheSameConnection() async throws {
         PlexStub.offServers = ["home"]
         let model = launch(on: home)
