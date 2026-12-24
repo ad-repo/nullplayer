@@ -39,16 +39,20 @@ final class AIMPVisualModeTests: XCTestCase {
 
     /// VisNext and VisPrev stop at every effect, first to last, between the VU meters and off.
     func testStepsStopAtEachEffectAndWrapBothWays() {
-        func walk(_ step: Int, from start: AIMPVisualMode, effect: Int, stops: Int) -> [String] {
-            var at = (mode: start, effect: effect)
+        let count = SkinEffectSelection.catalogue.count
+        let effects = (0..<count).map(AIMPVisualStop.effect)
+        func walk(_ step: Int, from start: AIMPVisualStop, stops: Int) -> [AIMPVisualStop] {
+            var at = start
             return (0..<stops).map { _ in
-                at = at.mode.stepped(by: step, effect: at.effect, of: 3)
-                return at.mode == .effects ? "effect \(at.effect)" : at.mode.rawValue
+                at = AIMPVisualMode.stepped(from: at, by: step, effects: count)
+                return at
             }
         }
-        XCTAssertEqual(walk(1, from: .off, effect: 2, stops: 7), ["spectrum", "scope", "vu", "effect 0", "effect 1", "effect 2", "off"])
-        XCTAssertEqual(walk(-1, from: .spectrum, effect: 1, stops: 7), ["off", "effect 2", "effect 1", "effect 0", "vu", "scope", "spectrum"])
-        XCTAssertEqual(walk(1, from: .effects, effect: 1, stops: 1), ["effect 2"], "on from the effect chosen in the menu")
+        XCTAssertEqual(walk(1, from: .mode(.vu), stops: count + 1), effects + [.mode(.off)])
+        XCTAssertEqual(walk(1, from: .mode(.off), stops: 4), [.mode(.spectrum), .mode(.scope), .mode(.vu), effects[0]])
+        XCTAssertEqual(walk(-1, from: .mode(.off), stops: count + 1), effects.reversed() + [.mode(.vu)])
+        XCTAssertEqual(walk(1, from: .effect(count - 1), stops: 2), [.mode(.off), .mode(.spectrum)], "wraps past the last effect")
+        XCTAssertEqual(AIMPVisualMode.stepped(from: .effect(1), by: 1, effects: count), .effect(2), "on from the effect chosen in the menu")
     }
 
     /// Effects ▸ lists every effect; while one runs it is ticked, and its options are a submenu.

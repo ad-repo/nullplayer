@@ -16,7 +16,7 @@ extension AIMPSkinMainView {
         for (index, rect) in rects.enumerated() {
             if index == effects.count {
                 let surface = SkinEffectsSurfaceView(frame: rect, selection: .aimp)
-                addSubview(surface)
+                addSubview(surface, positioned: .below, relativeTo: effectsCover)
                 effects.append(surface)
             }
             if effects[index].frame != rect { effects[index].frame = rect }
@@ -27,16 +27,15 @@ extension AIMPSkinMainView {
 
     /// The skin's own drawing over the displays, above every surface.
     private func layoutEffectsCover() {
-        guard let top = effects.last, drawnFrame?.effectsCover != nil else {
+        guard !effects.isEmpty, drawnFrame?.effectsCover != nil else {
             effectsCover?.removeFromSuperview()
             effectsCover = nil
             return
         }
         let cover = effectsCover ?? AIMPSkinEffectsCoverView(frame: bounds)
         effectsCover = cover
-        if let at = subviews.firstIndex(of: cover), let surface = subviews.firstIndex(of: top), at > surface {} else {
-            addSubview(cover, positioned: .above, relativeTo: top)
-        }
+        // Once: this runs on every drawn frame, and a surface made later goes in below it.
+        if cover.superview == nil { addSubview(cover) }
         if cover.frame != bounds { cover.frame = bounds }
         cover.needsDisplay = true
     }

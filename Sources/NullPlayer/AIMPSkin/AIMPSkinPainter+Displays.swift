@@ -196,6 +196,7 @@ extension AIMPSkinPainter {
         let marker = limits?.firstLitCell(Self.peakCell)
         let display = marker == nil && limits?.firstFrameDrawsNothing == false ? limits?.frame(0) : nil
         let thickness = marker.map { CGFloat($0.height) } ?? Self.peakThickness
+        var solid: [CGRect] = []
         for column in 0..<spectrum.columns {
             let level = max(Self.band(column, of: spectrum.columns, in: levels), host.feedback.gaugeLevels[id.peak(column)] ?? 0)
             guard level > 0 else { continue }
@@ -203,14 +204,18 @@ extension AIMPSkinPainter {
             let line = Self.peakLine(over: bar, hangs: spectrum.hangs, within: rect, thickness: thickness)
             if let marker {
                 canvas.drawUpright(marker, in: line)
-            } else if let display {
-                context.saveGState()
-                context.clip(to: line)
-                canvas.drawUpright(display, in: rect)
-                context.restoreGState()
+            } else if display != nil {
+                solid.append(line)
             } else {
                 context.fill(line)
             }
+        }
+        // The whole display, once, clipped to the lines: each reveals its own slice of it.
+        if let display, !solid.isEmpty {
+            context.saveGState()
+            context.clip(to: solid)
+            canvas.drawUpright(display, in: rect)
+            context.restoreGState()
         }
     }
 

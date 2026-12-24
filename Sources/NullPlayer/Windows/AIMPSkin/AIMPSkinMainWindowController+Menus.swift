@@ -91,10 +91,7 @@ extension AIMPSkinMainWindowController {
             choices.state = running ? .on : .off
             let list = NSMenu()
             for effect in SkinEffectSelection.catalogue {
-                let item = ClosureMenuItem(title: effect.title) { [weak runtime] in
-                    SkinEffectSelection.aimp.select(effect.id)
-                    runtime?.setVisual(.effects)
-                }
+                let item = ClosureMenuItem(title: effect.title) { [weak runtime] in runtime?.runEffect(effect.id) }
                 item.state = running && effect.id == current.id ? .on : .off
                 list.addItem(item)
             }
