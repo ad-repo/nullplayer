@@ -41,6 +41,14 @@
   height it had, and a library closed during the change, or never opened, opens at the new size. Beside a
   `.wal`, `.wmz`, Audion, Sonique or AIMP skin it scales its own height instead of taking the player's (#1200).
 
+### PeppyMeter
+
+- **Fixed: the needle's base no longer shows under the meter.** In a window of another shape than the meter,
+  Rainbow, Orange, Blue, Black White, White Red, Red and Tube drew the bottom of the needle in the bar
+  below the picture, and Vertical Circular drew its needles in the bars beside it (#1156).
+- **Fixed: Relax and Fantasy show both channels.** Relax drew its left bar on top of the right one, and
+  Fantasy drew its right bar past the picture's edge (#1156).
+
 ### Classic skins and Audion faces
 
 - **New: drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
