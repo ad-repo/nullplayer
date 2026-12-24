@@ -2,18 +2,59 @@
 
 ## Unreleased
 
-### Skins
+### New features
 
-- **New: Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family. **This
+#### Skins
+
+- **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family. **This
   Mac** lists every installed skin, searchable by name, each with a preview; clicking one applies it,
   switching family first if another is on screen. **nullplayer.fyi** lists the site's certified skins
   with their thumbnails, and one installed here is marked **Installed** and applies on click. A
   preview is a snapshot of the player taken when the Search window comes to the front while the skin
   is on screen, else the site's thumbnail (#1198).
-- **New: Search Skins' Webamp Classic tab.** It searches the Webamp Skin Museum's Classic skins (about
+- **Search Skins' Webamp Classic tab.** It searches the Webamp Skin Museum's Classic skins (about
   106,000) and shows each one's screenshot. Clicking a skin applies it from any family; one not
   installed is downloaded into the Skins folder first, after checking it is the file the museum lists.
   The nullplayer.fyi tab now lists every family but Classic (#1207).
+- **NullPlayer's windows match metal skins.** Beside a metal Winamp Modern, Windows Media Player,
+  Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer
+  windows wear brushed metal like its face:
+  steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
+
+#### Classic skins and Audion faces
+
+- **Drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
+  Audion face (or drag the resize grip at its bottom-right edge), to scale the player anywhere from
+  50% to 300%, aspect kept; the docked windows follow. It snaps to a UI Size step within 2% of it,
+  and a size between steps shows in **UI Size** as **Custom (N%)**. Remember State restores it (#1141).
+- **Smooth Pixel Art.** **UI Size ▸ Smooth Pixel Art** (off by default) draws a classic skin's
+  or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
+  and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
+  text labels are unchanged (#1141).
+
+#### Sound Effects
+
+- **A window for each sound effect.** **Playback ▸ Effects ▸ DSP ▸ Echo…, Reverb…, Flanger…,
+  Chorus…** each open a small window with an On switch and a row per setting — type a value, step it,
+  or drag a slider over the whole range — in place of the menu's fixed steps. Each window has
+  built-in presets and your own: Save… keeps the values shown under a name, Delete removes one.
+  With Save State on Quit enabled, the windows open at quit reopen in place, in every skin family;
+  with it disabled, they are neither saved nor restored (#1167).
+- **Changed: the MCP `eq` tool is now `effects`** and also sets echo, reverb, flanger and chorus
+  (`effects {effect:"reverb", mix:40}`); clients calling `eq` still reach it (#1167).
+
+#### AIMP skins
+
+- **Show Track Details**, in the skin playlist's right-click menu: turn it off for one-line rows without
+  the track number, second line and rating. Applies to every AIMP skin and is remembered (#1175).
+- **AIMP 2 skins have their Mini Player.** Minimize shows it in the deck's place, and its restore key
+  brings the deck back (#1170).
+- **AIMP 2 version 2 skins (Azenis 2) resize** from the deck's bottom edge; the playlist takes the room (#1170).
+
+### Fixes and improvements
+
+#### Skins
+
 - **Fixed: Classic always stacks main window, EQ, playlist.** Switching to Classic from another family
   left the playlist under the main window with the EQ below it, and an EQ turned on while the playlist
   was open opened under the playlist, splitting skins whose art runs across all three windows. The EQ
@@ -24,17 +65,12 @@
   family. Switching into a `.wal` skin from another family also lays out the skin's own windows as
   launch does; they had opened at the screen's left edge (#1212).
 
-- **New: NullPlayer's windows match metal skins.** Beside a metal Winamp Modern, Windows Media Player,
-  Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer
-  windows wear brushed metal like its face:
-  steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
-
-### Playback
+#### Playback
 
 - **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app
   quit as soon as a server track or radio station started playing; nearer 1.0× it could quit later (#1177).
 
-### UI Size
+#### UI Size
 
 - **Changed: UI Size below 100% shrinks only the skin.** With a Modern (`.wal`), Media Player, Audion,
   Sonique or AIMP skin, sizes below 100% shrink the player and the skin's own windows, and NullPlayer's
@@ -51,7 +87,7 @@
   library's smallest height is no more than the screen's, and a window saved on a taller display reopens with
   its title bar on the screen.
 
-### PeppyMeter
+#### PeppyMeter
 
 - **Fixed: the needle's base no longer shows under the meter.** In a window of another shape than the meter,
   Rainbow, Orange, Blue, Black White, White Red, Red and Tube drew the bottom of the needle in the bar
@@ -59,16 +95,8 @@
 - **Fixed: Relax and Fantasy show both channels.** Relax drew its left bar on top of the right one, and
   Fantasy drew its right bar past the picture's edge (#1156).
 
-### Classic skins and Audion faces
+#### Classic skins
 
-- **New: drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
-  Audion face (or drag the resize grip at its bottom-right edge), to scale the player anywhere from
-  50% to 300%, aspect kept; the docked windows follow. It snaps to a UI Size step within 2% of it,
-  and a size between steps shows in **UI Size** as **Custom (N%)**. Remember State restores it (#1141).
-- **New: Smooth Pixel Art.** **UI Size ▸ Smooth Pixel Art** (off by default) draws a classic skin's
-  or Audion face's artwork through xBR pixel-art scaling, so diagonals and curves stay clean at large
-  and in-between sizes instead of turning blocky. The classic marquee title is smoothed too; Audion
-  text labels are unchanged (#1141).
 - **Fixed: no more boxes behind text in classic skins.** A skin's title font carries the background of the
   main window's display. Where NullPlayer draws its text on another colour, that showed as a box: behind the
   library's labels, Compact Mode's bars, the Equalizer Studio's profile name and buttons, and the titles of the
@@ -79,15 +107,7 @@
   such as B&O Beocenter, and gray or in a gray box in many others. They are white now, or a playlist colour
   where white can't be read; with a patterned font they are in the font's own colour (#1199).
 
-### AIMP skins
-
-**New**
-
-- **Show Track Details**, in the skin playlist's right-click menu: turn it off for one-line rows without
-  the track number, second line and rating. Applies to every AIMP skin and is remembered (#1175).
-- **AIMP 2 skins have their Mini Player.** Minimize shows it in the deck's place, and its restore key
-  brings the deck back (#1170).
-- **AIMP 2 version 2 skins (Azenis 2) resize** from the deck's bottom edge; the playlist takes the room (#1170).
+#### AIMP skins
 
 **Changed**
 
@@ -137,7 +157,7 @@
 - M5's top row has no empty space between the title and volume (#1168).
 - Analogue's About window shows no stray black text (#1161).
 
-### Local Library
+#### Local Library
 
 - **Playlists from Windows players load.** A relative entry written with backslashes
   (`sub\track.m4a`) resolves, and a playlist saved as Windows-1252 loads its entries instead of being
@@ -153,18 +173,7 @@
 - **A movie poster lookup keeps a title with "&" whole** (#1147).
 - A file reached through a symbolic link inside a watch folder is not imported, by decision (#1147).
 
-### Sound Effects
-
-- **New: a window for each sound effect.** **Playback ▸ Effects ▸ DSP ▸ Echo…, Reverb…, Flanger…,
-  Chorus…** each open a small window with an On switch and a row per setting — type a value, step it,
-  or drag a slider over the whole range — in place of the menu's fixed steps. Each window has
-  built-in presets and your own: Save… keeps the values shown under a name, Delete removes one.
-  With Save State on Quit enabled, the windows open at quit reopen in place, in every skin family;
-  with it disabled, they are neither saved nor restored (#1167).
-- **Changed: the MCP `eq` tool is now `effects`** and also sets echo, reverb, flanger and chorus
-  (`effects {effect:"reverb", mix:40}`); clients calling `eq` still reach it (#1167).
-
-### Playlist
+#### Playlist
 
 - **A large Plex queue is ready sooner after launch.** The restored tracks are looked up 100 at a
   time instead of one by one (7,641 tracks: about 9 seconds, was 34), and the playlist no longer
@@ -173,7 +182,7 @@
 - **Playing a restored track from a Plex server other than the selected one** works when that
   server's preferred address does not answer but another, such as its remote one, does (#1158).
 
-### Audion faces
+#### Audion faces
 
 - **A face's text in the font its author shipped sits where Audion put it.** Display's two text
   lines were 2–3 pixels too high and drawn solid; they now line up with the readout above them as
