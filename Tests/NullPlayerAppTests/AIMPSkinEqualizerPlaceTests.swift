@@ -58,6 +58,30 @@ final class AIMPSkinEqualizerPlaceTests: XCTestCase {
         }
     }
 
+    /// On a page gated by an item nothing shows and no counter turns: the page never opens, so NullPlayer's serves.
+    func testBandSlidersOnAPageNoCounterCanTurnOnAreNoEqualizer() throws {
+        let deck = """
+        <layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties>
+          <items><item class="LayoutContainer" name="Playing"/><item class="LayoutContainer" name="EQ"><properties><property name="Bindings"><link Source="Gate" SourcePin="Visibility" TargetPin="Visibility"/></property></properties>\(Self.slider)</item></items></item>
+          <item name="Gate"><properties><property name="InitialVisible" value="False"/></properties></item></items></layout>
+        """
+        let controller = try controller(skin(main: deck))
+        defer { controller.prepareForUITeardown() }
+        XCTAssertFalse(controller.drawsSurface(.equalizer))
+    }
+
+    /// The same gated page in a window of its own is still the skin's: the window opens, and its keys turn it (Alchemy).
+    func testAGatedPageInItsOwnWindowIsStillTheEqualizer() throws {
+        let pages = """
+        <items><item class="LayoutTabbedGroup" name="Pages"><items><item class="LayoutContainer" name="About"/>
+          <item class="LayoutContainer" name="EQ"><properties><property name="Bindings"><link Source="Gate" SourcePin="Visibility" TargetPin="Visibility"/></property></properties>\(Self.slider)</item></items></item>
+          <item name="Gate"><properties><property name="InitialVisible" value="False"/></properties></item></items>
+        """
+        let controller = try controller(skin(form: pages))
+        defer { controller.prepareForUITeardown() }
+        XCTAssertTrue(controller.drawsSurface(.equalizer))
+    }
+
     func testACurveAloneLeavesNullPlayersEqualizer() throws {
         let controller = try controller(skin(form: Self.curve))
         defer { controller.prepareForUITeardown() }

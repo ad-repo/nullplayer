@@ -479,12 +479,13 @@ docked bars' `SizeMinimal`, and leave their list at least 160 px (`AIMPSkinPolic
 other measuring thresholds sit beside it).
 
 **The equalizer is the skin's wherever it holds band sliders** (`AIMPSkinEqualizerPlace`, over
-`AIMPSkinIndex.equalizerPaths`; 499 of 791 corpus skins, 2026-12-23): in an equalizer form (ZEN's
+`AIMPSkinIndex.equalizerPaths`; 497 of 791 corpus skins, 2026-12-23): in an equalizer form (ZEN's
 `EquaForm`), in the deck, or on a page of another form, in that order. NullPlayer's Equalizer window
 then never opens, whoever asks (menu, E key, the skin's `acEqualizerShow` or curve). A window of its own
 toggles; one in the deck or on a page of the playlist's form is only ever opened, its menu item ticked
 and inert while it shows, as a `.wmz` skin's is, and a skin switch does not carry it. A form with the
-curve and no sliders (Prolux's `EqualizerFrame`) is none, as its bands cannot be moved, except an AIMP
+curve and no sliders (Prolux's `EqualizerFrame`) is none, as its bands cannot be moved, nor is a page the menu cannot turn to
+(Kubeba, Mizizi Twiga V3: `tasks/AIMP_TASKS.md` row 200), except an AIMP
 3.0 skin's floating one (`standsForEqualizer`).
 
 The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,

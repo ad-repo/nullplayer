@@ -470,6 +470,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
             // the skin's key hides (an AIMP 3.0 deck's dock site) is only ever opened, as a docked form.
             case .deck(let site, let pages):
                 if let site, open.contains(list) { decks.append((site, pages, true)) }
+            // `.equalizer` is never a playlist's or library's source: the arm only completes the switch.
             case .equalizer, .none:
                 if open.contains(list), !list.isOpen { nativeOpens.append(list) }
             }
@@ -590,6 +591,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         case .forms(let forms):
             let shown = forms.filter { flow.isVisible($0.name) }
             return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
+        // Never a list's source (`List` has no equalizer): the arm only completes the switch.
         case .equalizer, .none: return false
         }
     }
@@ -643,7 +645,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // A library on its way out of the deck opens in NullPlayer's window shortly (`followLibraryLists`): what is
         // asked of it meanwhile (a restored session's browse mode, in a narrow Soot) waits for that window.
         let libraryIsLeaving = surface == .library && libraryMove != nil && libraryInDeck != nil && !drawsSurface(.library)
-        guard surface != .video, !skinPresented || libraryIsLeaving else { return false }
+        guard [SkinSurface.playlist, .library, .equalizer].contains(surface), !skinPresented || libraryIsLeaving else { return false }
         opensAwaitingSkin.append(open)
         return true
     }

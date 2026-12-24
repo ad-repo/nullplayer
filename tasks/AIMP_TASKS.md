@@ -457,10 +457,10 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 200. **The Equalizer menu item and E key do not turn two decks to their equalizer page** (2026-12-23).
     Kubeba (`B_Menu_3`) and Mizizi_Twiga_V3 (`EQCon`) gate the page on `SwitchCoverVisualisation.Position`
-    `[Value = 2]`, a counter that `AIMPSkinDataflow.counterTurn` does not see, as the group itself has no
-    `ActivePage` binding: `AIMPSkinEqualizerPlace.reveal` turns the group and the gate still hides the
-    page, so nothing opens. The other 497 corpus skins with band sliders show theirs. **Done when** both
-    open it from the menu, by moving the counter.
+    `[Value = 2]`, a counter that binds no `ActivePage`, so `AIMPSkinDataflow.pageCounter` finds nothing to
+    turn it with and `AIMPSkinEqualizerPlace` skips the place: NullPlayer's Equalizer window serves them
+    until the gate is fixed. The other 497 corpus skins with band sliders show theirs. **Done when** both
+    open it from the menu, by moving the counter, and the place is taken again.
 
 ## Waiting on the maintainer (no code until decided)
 

@@ -21,7 +21,7 @@ extension AIMPSkinDataflow {
 
     /// The counter `group`'s `ActivePage` binding reads, where only a key or a script moves it
     /// (`keepsCounter`): Soot's `liAioContent` on `AIONowPlayingScreen`.
-    private func pageCounter(_ group: String) -> String? {
+    func pageCounter(_ group: String) -> String? {
         guard let link = pageLink(group), link.pin == "Position", let counter = link.source, keepsCounter(counter) else { return nil }
         return counter
     }

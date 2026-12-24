@@ -311,9 +311,10 @@ struct AIMPSkinIndex: Sendable {
         self.holders = holders
         // In document order, as the skin wrote them: the first of a name is the one found.
         var order: [String: Int] = [:]
-        // The form being walked and the named items around the element being read, outermost first.
-        var form = "", path: [String] = []
-        func walk(_ element: Element, in parent: String?) {
+        // `form`: the form whose items are walked, nil for a movable one (no form shows it until a script
+        // moves its items in, so its sliders are no equalizer's). `path`: the named items around the
+        // element, outermost first.
+        func walk(_ element: Element, in parent: String?, form: String?, path: [String]) {
             let name = element.name.flatMap { $0.isEmpty ? nil : $0 }
             if let name, byName[name] == nil {
                 byName[name] = element
@@ -327,31 +328,28 @@ struct AIMPSkinIndex: Sendable {
                 if control.animator != nil { animatorList.append(control) }
                 if case .equalizerBand(let aimp)? = control.input.moves {
                     controlledBands.insert(aimp)
-                    if equalizerPaths[form]?.contains(path) != true { equalizerPaths[form, default: []].append(path) }
+                    if let form, equalizerPaths[form]?.contains(path) != true { equalizerPaths[form, default: []].append(path) }
                 }
             }
-            let around = path
-            if let name, case .item = element { path.append(name) }
-            held(element, in: name ?? parent)
-            path = around
+            let inside: [String]
+            if let name, case .item = element { inside = path + [name] } else { inside = path }
+            held(element, in: name ?? parent, form: form, path: inside)
         }
-        func held(_ element: Element, in holder: String?) {
+        func held(_ element: Element, in holder: String?, form: String?, path: [String]) {
             switch element {
             case .item(let item):
                 let items = item.items.map(Element.item), controls = item.controls.map(Element.control)
-                for each in item.itemsFirst ? items + controls : controls + items { walk(each, in: holder) }
+                for each in item.itemsFirst ? items + controls : controls + items {
+                    walk(each, in: holder, form: form, path: path)
+                }
             case .control(let control):
-                for each in control.controls { walk(.control(each), in: holder) }
+                for each in control.controls { walk(.control(each), in: holder, form: form, path: path) }
             }
         }
         for name in [""] + companions.map(\.name) {
-            form = name
-            if let root = forms[name] { held(.item(root), in: nil) }
+            if let root = forms[name] { held(.item(root), in: nil, form: name, path: []) }
         }
-        // No form shows a movable one's items until a script moves them: its sliders are no equalizer's.
-        let shownPaths = equalizerPaths
-        for root in movable { held(.item(root), in: nil) }
-        equalizerPaths = shownPaths
+        for root in movable { held(.item(root), in: nil, form: nil, path: []) }
         var fixed: [AIMPSkinItem] = forms.filter { sizing[$0.key] == nil }.map(\.value)
             + holders.compactMap { site, holder in sites[site].flatMap { sizing[$0.form] == nil ? holder : nil } }
         while let item = fixed.popLast() {
