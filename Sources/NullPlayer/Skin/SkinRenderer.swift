@@ -1451,7 +1451,8 @@ class SkinRenderer {
             return
         }
         
-        let scale = fontScale
+        // The title bar keeps its height at every UI Size: past about 230% the letters would be cut by its edge
+        let scale = min(fontScale, titleHeight / CGFloat(SkinElements.GenFont.charHeight))
         let charHeight = CGFloat(SkinElements.GenFont.charHeight) * scale
         let spaceWidth: CGFloat = 4
         

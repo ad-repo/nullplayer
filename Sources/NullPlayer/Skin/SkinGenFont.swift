@@ -38,14 +38,11 @@ extension SkinElements {
             guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
             func rgba(_ x: Int, _ y: Int) -> [UInt8] { (0..<4).map { pixels[(y * row.width + x) * 4 + $0] } }
 
-            // Past the first separator, column 0. The last letter may end at the sheet's edge, or where a
-            // compressed sheet skips the rest of the line, as Winamp's own does: those pixels are transparent.
-            let cells = (1..<row.width).split(maxSplits: 26, omittingEmptySubsequences: false) {
-                rgba($0, 0) == rgba(0, 0) || rgba($0, 0)[3] == 0
-            }
-            guard cells.count >= 26 else { return nil }
-            let letters = cells.prefix(26)
-            guard !letters.contains(where: \.isEmpty) else { return nil }
+            // Some gaps are two columns wide (Dizzyamp's between its J and K). The last letter may end at the sheet's
+            // edge, or where a compressed sheet skips the rest of the line, as Winamp's own does: those pixels are
+            // transparent.
+            let letters = (0..<row.width).split { rgba($0, 0) == rgba(0, 0) || rgba($0, 0)[3] == 0 }.prefix(26)
+            guard letters.count == 26 else { return nil }
 
             func isDarker(_ a: NSColor, _ b: NSColor) -> Bool {
                 SkinnedSurfaceStyle.relativeLuminance(a) < SkinnedSurfaceStyle.relativeLuminance(b)

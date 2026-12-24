@@ -92,6 +92,18 @@ final class ClassicGenFontTests: XCTestCase {
         XCTAssertEqual(font.letter("Z", active: true)?.width, 5)
     }
 
+    /// Dizzyamp V3.5 and Adriana Sklenarikova: two separator columns between some letters.
+    func testAGapMayBeTwoColumnsWide() throws {
+        // The B, from x 7, starts a column later.
+        var changed: [(x: Int, y: Int, rgb: RGB)] = []
+        for y in 88..<95 { changed += [(7, y, separator), (8, y, ink)] }
+        for y in 96..<103 { changed += [(7, y, separator), (8, y, dim)] }
+        let font = try XCTUnwrap(SkinElements.GenFont(sheet: sheet(widths: Array(repeating: 5, count: 26), extra: changed)))
+        XCTAssertEqual(font.letter("A", active: true)?.width, 5)
+        XCTAssertEqual(font.letter("B", active: true)?.width, 4)
+        XCTAssertEqual(font.letter("Z", active: false)?.width, 5)
+    }
+
     func testAnIMayFillItsCell() throws {
         var widths = Array(repeating: 5, count: 26)
         widths[8] = 1
