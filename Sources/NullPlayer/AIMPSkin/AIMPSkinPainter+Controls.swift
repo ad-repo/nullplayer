@@ -231,6 +231,32 @@ extension AIMPSkinPainter {
         return CGRect(x: rect.minX, y: share == 0.5 ? rect.midY - (thickness / 2).rounded() : rect.minY + offset, width: rect.width, height: thickness)
     }
 
+    /// A bar gauge: frame 0 whole, and frame 1, its lit twin, revealed `fraction` of the way from its
+    /// `edge`, as a slider's progress frame is; a one-frame picture is the lit bar alone, over
+    /// whatever lies under it.
+    func drawBar(_ image: AIMPSkinImage?, fraction: Double, edge: AIMPControlClass.Gauge.Edge, in rect: CGRect) {
+        guard let image else { return }
+        let twoFrames = image.frameCount > 1
+        if twoFrames { paint(image, in: rect, frame: 0) }
+        let shown = Self.barRect(in: rect, fraction: fraction, edge: edge)
+        guard shown.width > 0, shown.height > 0 else { return }
+        context.saveGState()
+        context.clip(to: shown)
+        paint(image, in: rect, frame: twoFrames ? 1 : 0)
+        context.restoreGState()
+    }
+
+    /// The part of a bar gauge lit at `fraction`, from its left, right or bottom edge (top-left origin).
+    static func barRect(in rect: CGRect, fraction: Double, edge: AIMPControlClass.Gauge.Edge) -> CGRect {
+        switch edge {
+        case .right:
+            let reach = (rect.width * fraction).rounded()
+            return CGRect(x: rect.maxX - reach, y: rect.minY, width: reach, height: rect.height)
+        case .bottom: return filledRect(in: rect, thumb: nil, fraction: fraction, vertical: true)
+        case .left: return filledRect(in: rect, thumb: nil, fraction: fraction, vertical: false)
+        }
+    }
+
     /// The part of a slider's track its lit frame shows at `fraction`, from the start (the bottom when
     /// upright): to the middle of a thumb riding the track, so a thumb that is the fill's end cap meets
     /// it (AIMP 5.40 draws AndroEvolution's seek fill unbroken into its 18-px thumb's cap, columns

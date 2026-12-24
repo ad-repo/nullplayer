@@ -88,7 +88,7 @@ extension AIMPSkinLayout {
         let disabled = control.kind.key?.isKey == true && flow.boundValue(control, "Accessibility") == 0
         let (look, targets) = look(control, image: image, in: rect, turnedOff: disabled)
         var gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge] = [:]
-        if case .gauge(let reaction?) = control.kind {
+        if case .gauge(let gauge) = control.kind, let reaction = gauge.reaction {
             // At the speeds a script set, where it did (Kenwood KX-4520's MONITOR key: 20 or 70 up).
             let set = control.name.map { flow.state.script[$0].properties } ?? [:]
             func speed(_ key: String, _ declared: Double) -> Double { set[key].flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil } ?? declared }
@@ -292,12 +292,17 @@ extension AIMPSkinLayout {
             return pageTabs(tabs, group: group, control: control, in: rect)
         case .playlistBox(let font, let centred):
             return (.playlistBox(font: font, centred: centred), [])
-        // A filmstrip of needle positions; `DisplayValue` runs 0–100. Where the skin gives it
-        // reaction speeds the window eases it (Denon Classic Style's peak bars fall slowly).
-        case .gauge:
+        // `DisplayValue` runs 0–100: a bar lit that far, or a filmstrip's frame for it (needle
+        // positions). Where the skin gives it reaction speeds the window eases it (Denon Classic
+        // Style's peak bars fall slowly).
+        case .gauge(let gauge):
             let value = host.feedback.gaugeLevels[control.id] ?? flow.boundValue(control, "DisplayValue") ?? 0
-            let index = (value / 100 * Double(frames - 1)).rounded()
-            return (.frame(AIMPSkinFormat.integer(min(max(index, 0), Double(frames - 1)))), [])
+            switch gauge.look {
+            case .bar(let edge): return (.bar(fraction: min(max(value / 100, 0), 1), edge), [])
+            case .sequence:
+                let index = (value / 100 * Double(frames - 1)).rounded()
+                return (.frame(AIMPSkinFormat.integer(min(max(index, 0), Double(frames - 1)))), [])
+            }
         case .animator:
             // A free-running animator's flat last frame is its mask, not a picture (RealPlayer 11's
             // cover-column glows: a picture and a solid block, which cycled as a white flash).

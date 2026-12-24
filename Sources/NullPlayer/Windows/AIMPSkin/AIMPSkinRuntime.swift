@@ -26,7 +26,8 @@ final class AIMPSkinRuntime {
         let spectra = spectrumOverride.map { AIMPSkinAnalyzer.Spectra(mix: $0, left: $0, right: $0) }
             ?? (features.analyzes ? analyzer.bands(at: clock) : .silent)
         if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
-        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectra: spectra,
+        let level = levels()
+        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: level.left, levelR: level.right, spectra: spectra,
                                              spectrogram: spectrogram,
                                              pointer: view.pointer, hoverRects: view.hoverRects,
                                              playlistRowsShown: view.playlistViewportShown?.rows,
@@ -116,8 +117,9 @@ final class AIMPSkinRuntime {
         }
     })
 
-    /// The latest output levels, drawn on the next animation frame.
-    var levels = (left: 0.0, right: 0.0)
+    /// The output levels a frame draws, 0–1 each (AIMP's `LevelL`/`LevelR` over 145,
+    /// `AIMPSkinFrameFeedback.level(rms:)`): the window's meter, silent once its clock stops; a probe's own.
+    var levels: () -> (left: Double, right: Double) = { (0, 0) }
     /// The skin's own analysis of the PCM, read at each frame (`host(drawnBy:clock:)`); running only
     /// while a window with a spectrum, spectrogram, waveform or visualization handler is seen and playing (`updateClock`).
     private lazy var analyzer = AIMPSkinAnalyzer()
@@ -522,7 +524,6 @@ final class AIMPSkinRuntime {
             RunLoop.main.add(timer, forMode: .common)
             clock = timer
         } else {
-            levels = (0, 0)
             scheduleTick()
         }
         onClockChange?(wanted)

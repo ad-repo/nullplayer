@@ -2656,7 +2656,7 @@ final class WinampModernMainView: NSView {
     /// decay has finished — and it does not fire at all for a cast.
     ///
     /// So the host's level meter, the one tap that runs for **every** `.wal` skin, reports the
-    /// transition (`WinampModernLevelMeter.onSilence`, on the main thread, once), and this zeroes the
+    /// transition (`BlockLevelMeter.onSilence`, on the main thread, once), and this zeroes the
     /// input. The clock then paints the fall out at the skin's own `falloff` and stops itself when
     /// nothing is left above the floor.
     func beginVisualizationSilenceDecay() {

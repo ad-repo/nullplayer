@@ -92,6 +92,8 @@ extension AIMPSkinAIMP3 {
         var curve: UInt32?
         var preamp: UInt32?
         var popupMenu: String?
+        /// A level meter's look and reaction speeds; unused by any other type.
+        var gauge = AIMPControlClass.Gauge(kind: nil, up: 0, down: 0)
         /// The playlist's `Resources`, flat, as AIMP 4 names them.
         var playlist: [String: String]?
         /// A playlist's `link`.

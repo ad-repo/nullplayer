@@ -664,7 +664,7 @@ class StreamingAudioPlayer {
             // produced while main was stalled was **discarded rather than queued**, and exactly one
             // got through each time main came back. Measured on WMP11-BlueVU, whose beat layers stall
             // main for hundreds of ms (B117): arrivals alternating `gap=2430ms` / `gap=323ms`, median
-            // 318 ms against `WinampModernLevelMeter.silenceTimeout` of 150 ms — so 58% of analyzer
+            // 318 ms against `BlockLevelMeter.silenceTimeout` of 150 ms — so 58% of analyzer
             // reads returned all-zero bands on a track that was playing fine, and the spectrum
             // slammed between full scale and the floor several times a second. It also put the
             // analyzer's 2048-point FFT on the main thread, on top of whatever stalled it.
