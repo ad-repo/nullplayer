@@ -57,6 +57,9 @@ struct Skin {
     
     /// Generic window sprites including font (gen.bmp)
     let gen: NSImage?
+
+    /// The letters of `gen`, or nil without all of them
+    let genFont: SkinElements.GenFont?
     
     // MARK: - NullPlayer Custom Assets (loaded from .wsz if present)
     
@@ -109,10 +112,6 @@ struct Skin {
     /// Get the NullPlayer logo icon from this skin instance (loaded from .wsz)
     /// Returns nil if not present in the skin package
     var nullPlayerLogoImage: NSImage? { nullPlayerLogo }
-    
-    /// Get the gen window image from this skin instance (loaded from .wsz as gen.bmp/gen.png)
-    /// Returns nil if not present in the skin package
-    var genWindowImage: NSImage? { gen }
 
     /// The sprite sheets above that the skin has: what `SkinRenderer` cuts sprites from.
     var spriteSheets: [NSImage] {

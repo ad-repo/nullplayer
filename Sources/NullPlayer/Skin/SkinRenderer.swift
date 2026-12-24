@@ -36,149 +36,6 @@ class SkinRenderer {
     /// Cached graph curve colors sampled from eqmain.bmp.
     private var _eqGraphGradientColors: [NSColor]?
     
-    /// Cached result of gen.bmp font validation (nil = not yet checked)
-    private var _genFontValidationResult: Bool?
-    
-    /// Check if the skin's gen.bmp has a valid font at the expected location
-    /// Caches the result for performance
-    private var isGenFontValid: Bool {
-        if let cached = _genFontValidationResult {
-            return cached
-        }
-        let result = validateGenFont()
-        _genFontValidationResult = result
-        return result
-    }
-    
-    /// Validate that gen.bmp contains a usable font at the expected coordinates
-    /// Returns false if the image is missing, too small, or doesn't have valid font data
-    private func validateGenFont() -> Bool {
-        guard let genImage = skin.genWindowImage,
-              let cgImage = genImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return false
-        }
-        
-        // Check minimum dimensions - gen.bmp must be at least 194x103 to contain font rows
-        // Font is at Y=89-94 (active) and Y=97-102 (inactive), so need at least 103 pixels height
-        let minWidth: CGFloat = 190
-        let minHeight: CGFloat = 103
-        
-        if CGFloat(cgImage.width) < minWidth || CGFloat(cgImage.height) < minHeight {
-            return false
-        }
-        
-        // Sample pixels from the font area to check for valid font data
-        // A valid font should have:
-        // 1. A consistent background color (usually cyan #00C6FF or similar)
-        // 2. Character pixels that differ from the background
-        
-        let fontY = Int(SkinElements.GenFont.activeAlphabetY)
-        let fontHeight = Int(SkinElements.GenFont.charHeight)
-        
-        // Create a bitmap context to sample pixels
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let bytesPerPixel = 4
-        let bytesPerRow = cgImage.width * bytesPerPixel
-        var pixelData = [UInt8](repeating: 0, count: cgImage.width * cgImage.height * bytesPerPixel)
-        
-        guard let context = CGContext(
-            data: &pixelData,
-            width: cgImage.width,
-            height: cgImage.height,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            return false
-        }
-        
-        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
-        
-        // Sample the background color from the left edge of the font row (before any characters)
-        let bgX = 0
-        let bgY = fontY
-        let bgIndex = (bgY * cgImage.width + bgX) * bytesPerPixel
-        
-        guard bgIndex + 3 < pixelData.count else { return false }
-        
-        let bgR = pixelData[bgIndex]
-        let bgG = pixelData[bgIndex + 1]
-        let bgB = pixelData[bgIndex + 2]
-        
-        // Check if background is the typical cyan color (#00C6FF or similar)
-        // Classic Winamp gen.bmp uses cyan as the transparency/background color
-        let isCyanBackground = bgR < 50 && bgG > 150 && bgB > 200
-        
-        // Sample a few character positions to see if they have different pixels
-        // Check the 'A' character area (first character)
-        let charAPos = SkinElements.GenFont.charPositions[0]  // A
-        let charMPos = SkinElements.GenFont.charPositions[12] // M (middle of alphabet)
-        
-        var foundNonBackgroundPixels = 0
-        
-        // Sample pixels from character 'A' area
-        for dy in 0..<fontHeight {
-            for dx in 0..<Int(charAPos.width) {
-                let x = Int(charAPos.x) + dx
-                let y = fontY + dy
-                let index = (y * cgImage.width + x) * bytesPerPixel
-                
-                guard index + 2 < pixelData.count else { continue }
-                
-                let r = pixelData[index]
-                let g = pixelData[index + 1]
-                let b = pixelData[index + 2]
-                
-                // Check if this pixel differs significantly from background
-                let diffR = abs(Int(r) - Int(bgR))
-                let diffG = abs(Int(g) - Int(bgG))
-                let diffB = abs(Int(b) - Int(bgB))
-                
-                if diffR > 30 || diffG > 30 || diffB > 30 {
-                    foundNonBackgroundPixels += 1
-                }
-            }
-        }
-        
-        // Sample pixels from character 'M' area
-        for dy in 0..<fontHeight {
-            for dx in 0..<Int(charMPos.width) {
-                let x = Int(charMPos.x) + dx
-                let y = fontY + dy
-                let index = (y * cgImage.width + x) * bytesPerPixel
-                
-                guard index + 2 < pixelData.count else { continue }
-                
-                let r = pixelData[index]
-                let g = pixelData[index + 1]
-                let b = pixelData[index + 2]
-                
-                let diffR = abs(Int(r) - Int(bgR))
-                let diffG = abs(Int(g) - Int(bgG))
-                let diffB = abs(Int(b) - Int(bgB))
-                
-                if diffR > 30 || diffG > 30 || diffB > 30 {
-                    foundNonBackgroundPixels += 1
-                }
-            }
-        }
-        
-        // A valid font should have some non-background pixels (the actual letter shapes)
-        // but not too many (which would indicate random graphics, not a font)
-        // Typical 6-pixel tall font characters have ~15-30 pixels per character
-        let totalSampledPixels = (Int(charAPos.width) + Int(charMPos.width)) * fontHeight
-        let nonBgRatio = Double(foundNonBackgroundPixels) / Double(totalSampledPixels)
-        
-        // Valid font: 10-70% of pixels should be non-background (letter shapes)
-        // Too few = empty/blank area, too many = solid block or random graphics
-        let hasValidFontPattern = nonBgRatio > 0.10 && nonBgRatio < 0.70
-        
-        // Also check: if background is cyan, it's more likely to be a valid Winamp gen.bmp
-        // If not cyan but has valid pattern, still accept it (some skins use different colors)
-        return hasValidFontPattern || (isCyanBackground && foundNonBackgroundPixels > 5)
-    }
-    
     // MARK: - Initialization
     
     init(skin: Skin, smoothPixelArt: Bool = false) {
@@ -1456,102 +1313,6 @@ class SkinRenderer {
 
     }
 
-    /// Draw "PROJECTM" text using GenFont from gen.png
-    /// Creates a solid background gap in the title bar decorations for the text
-    private func drawProjectMTitleText(in context: CGContext, bounds: NSRect, titleHeight: CGFloat, isActive: Bool = true) {
-        // Load gen.png from skin or bundle
-        let genImage = skin.genWindowImage
-        guard let genImage = genImage,
-              let cgImage = genImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return  // GenFont required - no fallback
-        }
-        
-        let text = "PROJECTM"
-        let scale = Skin.scaleFactor  // 1.25 - match other windows
-        let charHeight = SkinElements.GenFont.charHeight * scale  // 6px * 1.25 = 7.5px
-        let charSpacing: CGFloat = 0  // No extra spacing between letters
-        
-        // Calculate total text width (scaled width, tight spacing)
-        var totalWidth: CGFloat = 0
-        for (i, char) in text.enumerated() {
-            if let charInfo = SkinElements.GenFont.character(char, active: true) {
-                totalWidth += charInfo.width * scale
-                if i < text.count - 1 {
-                    totalWidth += charSpacing
-                }
-            }
-        }
-        
-        // Add padding around text for the background gap
-        let padding: CGFloat = 10
-        let capWidth: CGFloat = 4  // Width of rounded end caps
-        let gapWidth = totalWidth + padding * 2 + capWidth * 2
-        let gapHeight: CGFloat = 14
-        
-        // Center the gap in the title bar
-        let gapX = (bounds.width - gapWidth) / 2
-        let gapY = (titleHeight - gapHeight) / 2
-        
-        // Draw solid dark background (the "gap" in decorative lines)
-        let gapColor = isActive 
-            ? NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.18, alpha: 1.0)
-            : NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.12, alpha: 1.0)
-        gapColor.setFill()
-        context.fill(NSRect(x: gapX + capWidth, y: gapY, width: gapWidth - capWidth * 2, height: gapHeight))
-        
-        // Draw rounded end caps (tapered edges like library window)
-        let capColor = isActive
-            ? NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0)
-            : NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.18, alpha: 1.0)
-        
-        // Left cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(Int(capWidth) - 1 - i)
-            let capX = gapX + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(i + 1) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Right cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(i)
-            let capX = gapX + gapWidth - capWidth + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(Int(capWidth) - i) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Draw text centered in the gap (account for caps)
-        var xPos = gapX + capWidth + padding
-        let textY = gapY + (gapHeight - charHeight) / 2
-        
-        let chars = Array(text)
-        for (i, char) in chars.enumerated() {
-            if let charInfo = SkinElements.GenFont.character(char, active: isActive) {
-                let sourceRect = charInfo.rect
-                let scaledWidth = charInfo.width * scale
-                
-                // CGImage uses top-left origin - use source coordinates directly (no flip needed)
-                let cropRect = CGRect(x: sourceRect.origin.x, y: sourceRect.origin.y,
-                                     width: sourceRect.width, height: sourceRect.height)
-                
-                if let croppedChar = cgImage.cropping(to: cropRect) {
-                    // Draw scaled with vertical flip for NSView (bottom-left origin)
-                    context.saveGState()
-                    context.translateBy(x: xPos, y: textY + charHeight)
-                    context.scaleBy(x: 1, y: -1)
-                    context.interpolationQuality = .none  // Keep pixel-perfect look
-                    context.draw(croppedChar, in: CGRect(x: 0, y: 0, width: scaledWidth, height: charHeight))
-                    context.restoreGState()
-                }
-                
-                xPos += scaledWidth
-                if i < chars.count - 1 {
-                    xPos += charSpacing
-                }
-            }
-        }
-    }
-    
     // MARK: - Spectrum Analyzer Window
     
     /// Draw spectrum analyzer window chrome
@@ -1671,168 +1432,43 @@ class SkinRenderer {
         // Note: Custom text removed - let the skin's title bar show through
     }
 
-    /// Draw "NULLPLAYER ANALYZER" text using GenFont from gen.png
-    private func drawSpectrumAnalyzerTitleText(in context: CGContext, bounds: NSRect, titleHeight: CGFloat, isActive: Bool = true) {
-        // Load gen.png from skin or bundle
-        let genImage = skin.genWindowImage
-        guard let genImage = genImage,
-              let cgImage = genImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return  // GenFont required - no fallback
-        }
-        
-        let text = "NULLPLAYER ANALYZER"
-        let scale = Skin.scaleFactor  // 1.25 - match other windows
-        let charHeight = SkinElements.GenFont.charHeight * scale  // 6px * 1.25 = 7.5px
-        let charSpacing: CGFloat = 0  // No extra spacing between letters
-        
-        // Calculate total text width (scaled width, tight spacing)
-        var totalWidth: CGFloat = 0
-        for (i, char) in text.enumerated() {
-            if let charInfo = SkinElements.GenFont.character(char, active: true) {
-                totalWidth += charInfo.width * scale
-                if i < text.count - 1 {
-                    totalWidth += charSpacing
-                }
-            } else if char == " " {
-                totalWidth += 4 * scale  // Space width
-                if i < text.count - 1 {
-                    totalWidth += charSpacing
-                }
-            }
-        }
-        
-        // Add padding around text for the background gap
-        let padding: CGFloat = 10
-        let capWidth: CGFloat = 4  // Width of rounded end caps
-        let gapWidth = totalWidth + padding * 2 + capWidth * 2
-        let gapHeight: CGFloat = 14
-        
-        // Center the gap in the title bar
-        let gapX = (bounds.width - gapWidth) / 2
-        let gapY = (titleHeight - gapHeight) / 2
-        
-        // Draw solid dark background (the "gap" in decorative lines)
-        let gapColor = isActive 
-            ? NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.18, alpha: 1.0)
-            : NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.12, alpha: 1.0)
-        gapColor.setFill()
-        context.fill(NSRect(x: gapX + capWidth, y: gapY, width: gapWidth - capWidth * 2, height: gapHeight))
-        
-        // Draw rounded end caps (tapered edges like library window)
-        let capColor = isActive
-            ? NSColor(calibratedRed: 0.16, green: 0.16, blue: 0.24, alpha: 1.0)
-            : NSColor(calibratedRed: 0.12, green: 0.12, blue: 0.18, alpha: 1.0)
-        
-        // Left cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(Int(capWidth) - 1 - i)
-            let capX = gapX + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(i + 1) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Right cap - tapered inward
-        for i in 0..<Int(capWidth) {
-            let inset = CGFloat(i)
-            let capX = gapX + gapWidth - capWidth + CGFloat(i)
-            capColor.withAlphaComponent(CGFloat(Int(capWidth) - i) / capWidth).setFill()
-            context.fill(NSRect(x: capX, y: gapY + inset, width: 1, height: gapHeight - inset * 2))
-        }
-        
-        // Draw text centered in the gap (account for caps)
-        var xPos = gapX + capWidth + padding
-        let textY = gapY + (gapHeight - charHeight) / 2
-        
-        let chars = Array(text)
-        for (i, char) in chars.enumerated() {
-            if char == " " {
-                // Handle space character
-                xPos += 4 * scale
-                if i < chars.count - 1 {
-                    xPos += charSpacing
-                }
-            } else if let charInfo = SkinElements.GenFont.character(char, active: isActive) {
-                let sourceRect = charInfo.rect
-                let scaledWidth = charInfo.width * scale
-                
-                // CGImage uses top-left origin - use source coordinates directly (no flip needed)
-                let cropRect = CGRect(x: sourceRect.origin.x, y: sourceRect.origin.y,
-                                     width: sourceRect.width, height: sourceRect.height)
-                
-                if let croppedChar = cgImage.cropping(to: cropRect) {
-                    // Draw scaled with vertical flip for NSView (bottom-left origin)
-                    context.saveGState()
-                    context.translateBy(x: xPos, y: textY + charHeight)
-                    context.scaleBy(x: 1, y: -1)
-                    context.interpolationQuality = .none  // Keep pixel-perfect look
-                    context.draw(croppedChar, in: CGRect(x: 0, y: 0, width: scaledWidth, height: charHeight))
-                    context.restoreGState()
-                }
-                
-                xPos += scaledWidth
-                if i < chars.count - 1 {
-                    xPos += charSpacing
-                }
-            }
-        }
-    }
-    
-    /// Draw the Library title using GenFont from gen.png.
+    /// Draw the Library title in the skin's GEN.BMP letters.
     private func drawLibraryTitleText(in context: CGContext, bounds: NSRect, titleHeight: CGFloat, isActive: Bool = true) {
         drawGenFontTitleText("LIBRARY", in: context, bounds: bounds,
                              titleHeight: titleHeight, isActive: isActive)
     }
     
-    /// Draw title text using GenFont from gen.png with a dark background gap
-    /// Reusable across all window title bars (main, playlist, EQ, library, ProjectM, analyzer)
-    /// - Parameter fontScale: Font scale factor. Use 1.0 for views that already apply context scaling
-    ///   (main window, EQ, playlist). Views that draw at actual window size (ProjectM, analyzer,
+    /// Draw title text in the skin's GEN.BMP letters, or TEXT.BMP's without them, with a dark background gap
+    /// For the windows a skin has no artwork for: Library, ProjectM, the analyzer and those that share its chrome
+    /// - Parameter fontScale: Font scale factor. Views that draw at actual window size (ProjectM, analyzer,
     ///   PeppyMeter, Flow) should pass their `controlScale` (= `playlistChromeScale`) so the title
     ///   text follows UI Size in lock-step with the title-bar buttons. The default `Skin.scaleFactor`
     ///   is the fixed 100% value used only where no UI-Size-aware scale is available.
     private func drawGenFontTitleText(_ text: String, in context: CGContext, bounds: NSRect, titleHeight: CGFloat, isActive: Bool = true, fontScale: CGFloat = Skin.scaleFactor) {
-        // Check if gen.bmp has a valid font - if not, fall back to TEXT.BMP
-        if !isGenFontValid {
+        guard let font = skin.genFont else {
             // Use TEXT.BMP font (same as marquee) with dark background
             drawTextBmpTitleText(text, in: context, bounds: bounds, titleHeight: titleHeight, fontScale: fontScale)
             return
         }
         
-        // Load gen.png from skin or bundle
-        let genImage = skin.genWindowImage
-        guard let genImage = genImage,
-              let cgImage = genImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            // Fallback to TEXT.BMP if gen image can't be loaded
-            drawTextBmpTitleText(text, in: context, bounds: bounds, titleHeight: titleHeight, fontScale: fontScale)
-            return
-        }
-        
-        let scale = fontScale
-        let charHeight = SkinElements.GenFont.charHeight * scale
-        let charSpacing: CGFloat = 0
+        // The title bar keeps its height at every UI Size: past about 230% the letters would be cut by its edge
+        let scale = min(fontScale, titleHeight / CGFloat(SkinElements.GenFont.charHeight))
+        let charHeight = CGFloat(SkinElements.GenFont.charHeight) * scale
         let spaceWidth: CGFloat = 4
         
-        // Calculate total text width (scaled width, tight spacing)
-        var totalWidth: CGFloat = 0
-        for (i, char) in text.enumerated() {
-            if char == " " {
-                totalWidth += spaceWidth
-            } else if let charInfo = SkinElements.GenFont.character(char, active: true) {
-                totalWidth += charInfo.width * scale
-                if i < text.count - 1 {
-                    let nextChar = text[text.index(text.startIndex, offsetBy: i + 1)]
-                    if nextChar != " " {
-                        totalWidth += charSpacing
-                    }
-                }
-            }
+        // Each character's letter, nil for a space, and its scaled width; the font has nothing for others
+        let glyphs: [(letter: CGImage?, width: CGFloat)] = text.compactMap { char in
+            if char == " " { return (nil, spaceWidth) }
+            return font.letter(char, active: isActive).map { ($0, CGFloat($0.width) * scale) }
         }
+        let totalWidth = glyphs.reduce(0) { $0 + $1.width }
         
         // Add padding around text for the background gap
         let padding: CGFloat = 10
         let capWidth: CGFloat = 4  // Width of rounded end caps
         let gapWidth = totalWidth + padding * 2 + capWidth * 2
-        let gapHeight: CGFloat = 14
+        // At the largest UI sizes the letters are taller than the plate.
+        let gapHeight = max(14, charHeight)
         
         // Center the gap in the title bar
         let gapX = (bounds.width - gapWidth) / 2
@@ -1870,40 +1506,21 @@ class SkinRenderer {
         var xPos = gapX + capWidth + padding
         let textY = gapY + (gapHeight - charHeight) / 2
         
-        let chars = Array(text)
-        for (i, char) in chars.enumerated() {
-            if char == " " {
-                xPos += spaceWidth
-                continue
+        for (letter, width) in glyphs {
+            if let letter {
+                // Draw scaled with vertical flip for NSView (bottom-left origin)
+                context.saveGState()
+                context.translateBy(x: xPos, y: textY + charHeight)
+                context.scaleBy(x: 1, y: -1)
+                context.interpolationQuality = .none  // Keep pixel-perfect look
+                context.draw(letter, in: CGRect(x: 0, y: 0, width: width, height: charHeight))
+                context.restoreGState()
             }
-            
-            if let charInfo = SkinElements.GenFont.character(char, active: isActive) {
-                let sourceRect = charInfo.rect
-                let scaledWidth = charInfo.width * scale
-                
-                // CGImage uses top-left origin - use source coordinates directly (no flip needed)
-                let cropRect = CGRect(x: sourceRect.origin.x, y: sourceRect.origin.y,
-                                     width: sourceRect.width, height: sourceRect.height)
-                
-                if let croppedChar = cgImage.cropping(to: cropRect) {
-                    // Draw scaled with vertical flip for NSView (bottom-left origin)
-                    context.saveGState()
-                    context.translateBy(x: xPos, y: textY + charHeight)
-                    context.scaleBy(x: 1, y: -1)
-                    context.interpolationQuality = .none  // Keep pixel-perfect look
-                    context.draw(croppedChar, in: CGRect(x: 0, y: 0, width: scaledWidth, height: charHeight))
-                    context.restoreGState()
-                }
-                
-                xPos += scaledWidth
-                if i < chars.count - 1 && chars[i + 1] != " " {
-                    xPos += charSpacing
-                }
-            }
+            xPos += width
         }
     }
     
-    /// Draw title text using TEXT.BMP font (fallback when gen.bmp font is invalid)
+    /// Draw title text using TEXT.BMP font (fallback when GEN.BMP lacks letters)
     /// Uses the same dark background gap styling as drawGenFontTitleText
     private func drawTextBmpTitleText(_ text: String, in context: CGContext, bounds: NSRect, titleHeight: CGFloat, fontScale: CGFloat = Skin.scaleFactor) {
         let charWidth = SkinElements.TextFont.charWidth * fontScale
@@ -2030,29 +1647,6 @@ class SkinRenderer {
             drawTiledSprite(from: cgImage, sourceRect: bottomTile,
                            destRect: NSRect(x: middleX, y: bottomY, width: middleWidth, height: drawHeight),
                            in: context, tileVertically: false)
-        }
-    }
-    
-    /// Draw title text using GenFont alphabet sprites from GEN.BMP (variable width)
-    private func drawGenTitleText(cgImage: CGImage, text: String, in context: CGContext, bounds: NSRect, titleHeight: CGFloat, isActive: Bool = true) {
-        let charHeight = SkinElements.GenFont.charHeight
-        let charSpacing = SkinElements.GenFont.charSpacing
-        
-        let totalWidth = SkinElements.GenFont.textWidth(text)
-        let startX = (bounds.width - totalWidth) / 2
-        let startY = (titleHeight - charHeight) / 2
-        
-        let chars = Array(text)
-        var xPos = startX
-        for (i, char) in chars.enumerated() {
-            if let charInfo = SkinElements.GenFont.character(char, active: isActive) {
-                let destRect = NSRect(x: xPos, y: startY, width: charInfo.width, height: charHeight)
-                drawSprite(from: cgImage, sourceRect: charInfo.rect, destRect: destRect, in: context)
-                xPos += charInfo.width
-                if i < chars.count - 1 {
-                    xPos += charSpacing
-                }
-            }
         }
     }
     
@@ -2768,7 +2362,7 @@ class SkinRenderer {
         drawSprite(from: image, sourceRect: layout.leftCorner, to: rightMirrorRect, in: context)
         context.restoreGState()
 
-        // Draw "NULLPLAYER LIBRARY" text using GenFont with proper active/inactive colors
+        // Draw the "LIBRARY" title
         drawLibraryTitleText(in: context, bounds: bounds, titleHeight: titleHeight, isActive: isActive)
         
         drawLibraryWindowTitleSideRails(from: image, in: context, bounds: bounds, titleHeight: titleHeight)

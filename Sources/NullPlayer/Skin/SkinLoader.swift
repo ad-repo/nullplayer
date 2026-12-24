@@ -53,6 +53,7 @@ class SkinLoader {
             eqEx: nil,
             pledit: nil,
             gen: nil,
+            genFont: nil,
             libraryWindow: nil,
             nullPlayerLogo: nil,
             playlistColors: .default,
@@ -91,6 +92,8 @@ class SkinLoader {
         let libraryWindow = loadPNG(named: "library-window", from: skinDirectory, fileIndex: fileIndex)
         let nullPlayerLogo = loadPNG(named: "null_outline", from: skinDirectory, fileIndex: fileIndex)
         
+        let gen = loadImage("gen") ?? loadPNG(named: "gen", from: skinDirectory, fileIndex: fileIndex)
+        
         return Skin(
             main: loadImage("main"),
             cbuttons: loadImage("cbuttons"),
@@ -107,7 +110,8 @@ class SkinLoader {
             eqmain: loadImage("eqmain"),
             eqEx: loadImage("eq_ex"),
             pledit: loadImage("pledit"),
-            gen: loadImage("gen") ?? loadPNG(named: "gen", from: skinDirectory, fileIndex: fileIndex),
+            gen: gen,
+            genFont: gen?.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(SkinElements.GenFont.init),
             libraryWindow: libraryWindow,
             nullPlayerLogo: nullPlayerLogo,
             playlistColors: playlistColors,
