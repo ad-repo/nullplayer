@@ -455,6 +455,7 @@ final class MCPServerTests: XCTestCase {
         final class Windows: NSObject {
             var fired: [String] = []
             var equalizerShows = false
+            var greyed = false
             @objc func fire(_ sender: NSMenuItem) {
                 fired.append(sender.title)
                 if sender.title == "Equalizer" { equalizerShows = true }
@@ -470,7 +471,7 @@ final class MCPServerTests: XCTestCase {
                 menu.addItem(item)
             }
             menu.items[0].state = windows.equalizerShows ? .on : .off
-            menu.items[0].isEnabled = !windows.equalizerShows
+            menu.items[0].isEnabled = !windows.equalizerShows && !windows.greyed
             return menu
         }
         let window = MCPMenu.tool(menu: .init(tool: "window", settle: { _ in "" }, menu: menu),
@@ -489,6 +490,12 @@ final class MCPServerTests: XCTestCase {
                 XCTAssertTrue("\(error)".contains("greyed out"), "\(error)")
             }
         }
+        XCTAssertEqual(windows.fired, ["Equalizer"])
+        // Off and greyed: the already-off answer comes first, as it does on an enabled row.
+        windows.equalizerShows = false
+        windows.greyed = true
+        let alreadyOff = try await window.run(MCPArgs(["name": "equalizer", "show": false]))
+        XCTAssertEqual(alreadyOff, "Equalizer is already off.")
         XCTAssertEqual(windows.fired, ["Equalizer"])
         _ = try await window.run(MCPArgs(["name": "equalizer studio", "show": true]))
         XCTAssertEqual(windows.fired, ["Equalizer", "Equalizer Studio"])
