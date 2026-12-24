@@ -477,8 +477,10 @@ final class MCPServerTests: XCTestCase {
                                   description: "", noun: "window", toggle: "show")
         let opened = try await window.run(MCPArgs(["name": "equalizer", "show": true]))
         XCTAssertEqual(opened, "Done: Equalizer ✓", "greyed as it opened, and still read back")
-        let again = try await window.run(MCPArgs(["name": "equalizer", "show": true]))
-        XCTAssertEqual(again, "Equalizer is already on.")
+        for name in ["equalizer", "eq"] {
+            let again = try await window.run(MCPArgs(["name": name, "show": true]))
+            XCTAssertEqual(again, "Equalizer is already on.", name)
+        }
         for args: [String: Any] in [["name": "equalizer", "show": false], ["name": "equalizer"]] {
             do {
                 let reply = try await window.run(MCPArgs(args))

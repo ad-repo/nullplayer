@@ -49,9 +49,9 @@ struct AIMPSkinEqualizerPlace {
     }
 
     /// Whether its pages can turn on. A page whose gate reads off turns on only by a counter, one the
-    /// group's `ActivePage` binds or the gate itself reads (Kubeba's `B_Menu_3`); with neither it never
-    /// opens, and NullPlayer's window serves. A window of its own opens
-    /// whatever page it is on, and its own keys turn it (Alchemy's `Equalizer`).
+    /// group's `ActivePage` binds or the gate itself reads (Kubeba's `B_Menu_3`, A186);
+    /// with neither it never opens, and NullPlayer's window serves. A window of its own opens whatever
+    /// page it is on, and its own keys turn it (Alchemy's `Equalizer`).
     private func turnable(_ flow: AIMPSkinDataflow) -> Bool {
         closes || path.allSatisfy { name in
             guard let tab = flow.skin.index.tabOf[name], !flow.pageIsOn(tab.group, page: tab.index) else { return true }

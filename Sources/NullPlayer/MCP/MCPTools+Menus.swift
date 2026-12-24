@@ -162,7 +162,9 @@ enum MCPMenu {
             params.insert(.init(name: toggle, kind: .boolean, description: "true or false; omit to flip"), at: 1)
         }
         return MCPTool(name: name, description: description, params: params) { args in
-            let all = entries(menu())
+            // One walk: the greyed rows too, and `all` the enabled ones.
+            let named = entries(menu(), includeDisabled: true)
+            let all = named.filter { $0.item.isEnabled }
             let rows = filtered(all, by: args.string("filter"))
             guard let typed = args.string("name") ?? args.string("ref") else {
                 let list = try MCPRefs.list(rows.map { (label($0), MCPRefTarget.menuItem($0.path)) }, args: args,
@@ -201,9 +203,8 @@ enum MCPMenu {
             if let listedRef, !all.contains(where: { $0.path == wanted }) {
                 throw MCPToolError("#\(listedRef) (\(wanted)) is no longer in the \(noun) list. Call \(name) {} to list them again.")
             }
-            // Matched among the greyed rows too: a skin that draws a window in place greys its row while it
-            // shows, and the enabled rows alone would answer with another (Equalizer Studio for Equalizer).
-            let named = entries(menu(), includeDisabled: true)
+            // A name means the same row whether or not it is greyed: a skin that draws a window in place greys its
+            // row while it shows, and the enabled rows alone would answer with another (Equalizer Studio for "eq").
             guard let entry = named.first(where: { $0.path == wanted }) ?? match(wanted, in: named) else {
                 let near = MCPMatch.suggestions(wanted, in: all.map(\.path))
                 throw MCPToolError("No \(noun) \"\(typed)\"." + (near.isEmpty ? " Call \(name) {} to list them." : " Did you mean: \(near.joined(separator: "; "))?")
@@ -213,7 +214,7 @@ enum MCPMenu {
                 return "\(entry.path) is already \(want ? "on" : "off")."
             }
             guard entry.item.isEnabled else {
-                throw MCPToolError("\(entry.path) is greyed out in the app's menu right now (\(entry.item.state == .on ? "on" : "off")), so it can't be changed.")
+                throw MCPToolError("\(entry.path) is greyed out in the app's menu right now, so it can't be changed.")
             }
             return try await fire(entry, menu: menu, settle: settle)
         }

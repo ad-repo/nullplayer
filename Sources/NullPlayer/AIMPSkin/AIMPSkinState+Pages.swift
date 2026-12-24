@@ -31,7 +31,8 @@ extension AIMPSkinDataflow {
     func isTurnedByUser(_ group: String) -> Bool { pageLink(group) == nil || pageCounter(group) != nil }
 
     /// The counter and the position of it that turn `group` to `page`; nil for a group no counter of
-    /// the user's turns, or a page none of its positions reads as.
+    /// the user's turns, or a page none of its positions reads as. A group no `ActivePage` binds has no
+    /// counter of its own to bind: it is turned by the counter its page's gates read (`gateTurn`).
     func counterTurn(_ group: String, to page: Int) -> (counter: String, position: Int)? {
         if pageLink(group) == nil { return gateTurn(group, to: page) }
         guard let counter = pageCounter(group), let positions = skin.index.counterModule(counter) else { return nil }

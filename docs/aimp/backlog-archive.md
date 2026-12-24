@@ -1780,11 +1780,14 @@ backlog is a list of *open* work and says nothing about which numbers are spent.
 - **A186. Row 200, two decks turn to their equalizer page from the menu** (2026-12-24, ad-repo/nullplayer#1224). Kubeba's `B_Menu_3` and Mizizi Twiga
   V3's `EQCon` are pages of a group nothing binds; each page's own `Visibility` reads the counter. `counterTurn` now also
   finds that counter (`gateTurn`), only for a page its bindings leave off, so `AIMPSkinEqualizerPlace` takes both decks.
-  Corpus: 499 of 791 skins open their own equalizer, only these two changed, and no library or playlist page takes the new path.
+  Measured 2026-12-24 by a temporary test over the 791 installed skins under 300 MB, revealing each one's equalizer headless:
+  499 have band sliders and all open their own (497 before); no library or playlist page found a counter this way.
   Mizizi's page turned but stayed unseen: its playlist was laid over its whole deck. An item with `AutoSize` False and no
-  height, over a client, now stands as tall as what it holds (158 px, as AIMP 5.40 draws it; no other corpus skin moves).
-  Its window opens 374 px tall where AIMP's is 265, as NullPlayer keeps 160 px for a list (`AIMPSkinPolicy.listRoom`).
-  Seen live on both. Tests: `testBandSlidersOnAPageItsGatesCounterTurnsOnAreTheEqualizer`,
+  height, over a client, now stands as tall as what it holds (158 px, as AIMP 5.40 draws it in
+  `AIMPOracle/pairs/2026-12-11-corpus`; the same test found no other skin it moves). Its window opens 374 px tall, AIMP's 265, as NullPlayer keeps 160 px for a list (`AIMPSkinPolicy.listRoom`).
+  Seen live on both. The MCP `window` row this run also closed (MISC M159, an Equalizer already showing) answers
+  `Equalizer is already on.` for a greyed row in the asked state, not `Done`: nothing was done, and that reply is what
+  `testAGreyedWindowRowIsAnsweredAndNeverStandsForAnother` pins. Tests: `testBandSlidersOnAPageItsGatesCounterTurnsOnAreTheEqualizer`,
   `testAnItemWithNoHeightOfItsOwnStandsOverTheClient`.
 
   Verbatim:
