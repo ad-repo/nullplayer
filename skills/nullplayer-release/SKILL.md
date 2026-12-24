@@ -72,6 +72,7 @@ export NOTARY_PROFILE=nullplayer   # notarytool keychain profile
 The helper prints the versioned/stable asset paths, the SHA256, and — after publishing — the Homebrew cask commit URL. It:
 
 - extracts the `## $V` section from `CHANGELOG.md` (falling back to a placeholder with a warning if missing) and merges it into `.github/release_template.md`,
+- builds the Intel DMG too (`build_dmg.sh --arch x86_64`), and uploads `NullPlayer-$V-Intel.dmg` and `NullPlayer-Intel.dmg` beside the Apple Silicon pair. The Intel build is experimental: it has never run on Intel hardware, so the release notes and download page say so.
 - uploads `NullPlayer-$V.dmg` (versioned, what Homebrew pins to) and `NullPlayer.dmg` (stable, `releases/latest/download`),
 - hashes the versioned DMG and rewrites `version` + `sha256` in `Casks/nullplayer.rb` via the GitHub API.
 
@@ -81,7 +82,7 @@ The cask update runs automatically only when the versioned asset actually change
 
 ### 4. Verify the release is live and downloadable (deterministic)
 
-Run this **after** the helper reports success. It is deterministic: every check is an exact assertion (published state, asset names, HTTP 200, byte-for-byte sha256, cask contents, `brew fetch` checksum), it prints `PASS`/`FAIL` per line, and it exits non-zero if anything fails — so it is safe to gate a release on. The canonical checksum is the local DMG that was uploaded; everything downloadable must match it.
+Run this **after** the helper reports success. It is deterministic: every check is an exact assertion (published state, asset names, HTTP 200, byte-for-byte sha256, cask contents, `brew fetch` checksum), it prints `PASS`/`FAIL` per line, and it exits non-zero if anything fails — so it is safe to gate a release on. The stable downloads must match the local DMG this run uploaded; each versioned download must match the cask's pinned sha256 (the published bytes Homebrew pins, which after a partial retry can differ from a local rebuild).
 
 ```bash
 V=0.26.1                       # the released version
@@ -92,43 +93,56 @@ LOCAL_DMG="dist/NullPlayer-$V.dmg"
 fail=0
 note() { [[ $1 == 0 ]] && printf 'PASS %s\n' "$2" || { printf 'FAIL %s\n' "$2"; fail=1; }; }
 
+LOCAL_DMG_INTEL="dist/NullPlayer-$V-Intel.dmg"
 [[ -f "$LOCAL_DMG" ]] || { echo "FAIL missing $LOCAL_DMG (build or --skip-build first)"; exit 1; }
+[[ -f "$LOCAL_DMG_INTEL" ]] || { echo "FAIL missing $LOCAL_DMG_INTEL (build or --skip-build first)"; exit 1; }
 EXPECTED=$(shasum -a 256 "$LOCAL_DMG" | awk '{print $1}')
+EXPECTED_INTEL=$(shasum -a 256 "$LOCAL_DMG_INTEL" | awk '{print $1}')
 
-# --- GitHub release ---
+# --- GitHub release: both architectures ---
 [[ "$(gh release view "$V" -R "$REPO" --json isDraft -q .isDraft)" == false ]]
 note $? "release $V is published (not a draft)"
 
 assets=$(gh release view "$V" -R "$REPO" --json assets -q '.assets[].name')
-grep -qx "NullPlayer-$V.dmg" <<<"$assets"; note $? "versioned asset NullPlayer-$V.dmg attached"
-grep -qx "NullPlayer.dmg"    <<<"$assets"; note $? "stable asset NullPlayer.dmg attached"
-
-for url in \
-  "https://github.com/$REPO/releases/download/$V/NullPlayer-$V.dmg" \
-  "https://github.com/$REPO/releases/latest/download/NullPlayer.dmg"; do
-    tmp=$(mktemp)
-    code=$(curl -sL -w '%{http_code}' -o "$tmp" "$url")
-    got=$(shasum -a 256 "$tmp" | awk '{print $1}')
-    rm -f "$tmp"
-    [[ "$code" == 200 && "$got" == "$EXPECTED" ]]
-    note $? "HTTP 200 + sha256 matches: $url"
+for asset in "NullPlayer-$V.dmg" "NullPlayer.dmg" "NullPlayer-$V-Intel.dmg" "NullPlayer-Intel.dmg"; do
+    grep -qx "$asset" <<<"$assets"; note $? "asset $asset attached"
 done
 
-# --- Homebrew cask ---
-gh api "repos/$TAP/contents/Casks/nullplayer.rb" -q .content | base64 -d > /tmp/cask-verify.rb
-grep -q "version \"$V\""       /tmp/cask-verify.rb; note $? "cask pins version $V"
-grep -q "sha256 \"$EXPECTED\"" /tmp/cask-verify.rb; note $? "cask pins the matching sha256"
-rm -f /tmp/cask-verify.rb
+check_download() { # $1 = URL, $2 = expected sha256 of that asset
+    local tmp code got
+    tmp=$(mktemp)
+    code=$(curl -sL -w '%{http_code}' -o "$tmp" "$1")
+    got=$(shasum -a 256 "$tmp" | awk '{print $1}')
+    rm -f "$tmp"
+    [[ "$code" == 200 && "$got" == "$2" ]]
+    note $? "HTTP 200 + sha256 matches: $1"
+}
+check_download "https://github.com/$REPO/releases/latest/download/NullPlayer.dmg" "$EXPECTED"
+check_download "https://github.com/$REPO/releases/latest/download/NullPlayer-Intel.dmg" "$EXPECTED_INTEL"
+
+# --- Homebrew cask: the per-architecture layout pins both checksums ---
+# Each versioned archive must match the cask's pin, not the local build: after a partial retry the
+# retained archive is an earlier upload and differs from dist/.
+CASK_CHECK=$(mktemp)
+gh api "repos/$TAP/contents/Casks/nullplayer.rb" -q .content | base64 -d > "$CASK_CHECK"
+grep -q "version \"$V\"" "$CASK_CHECK"; note $? "cask pins version $V"
+read -r PIN_ARM PIN_INTEL < <(sed -n -E 's/^[[:space:]]*sha256 arm: "([0-9a-f]{64})", intel: "([0-9a-f]{64})".*/\1 \2/p' "$CASK_CHECK")
+rm -f "$CASK_CHECK"
+[[ -n "$PIN_ARM" && -n "$PIN_INTEL" ]]; note $? "cask pins a sha256 for each architecture"
+check_download "https://github.com/$REPO/releases/download/$V/NullPlayer-$V.dmg" "$PIN_ARM"
+check_download "https://github.com/$REPO/releases/download/$V/NullPlayer-$V-Intel.dmg" "$PIN_INTEL"
 
 brew tap "$REPO" >/dev/null 2>&1
 brew update >/dev/null 2>&1
-brew fetch --cask "$REPO/nullplayer" --force >/dev/null 2>&1
-note $? "brew fetch downloads and checksum-verifies the cask artifact"
+brew fetch --cask --arch=arm "$REPO/nullplayer" --force >/dev/null 2>&1
+note $? "brew fetch (arm) downloads and checksum-verifies the cask artifact"
+brew fetch --cask --arch=intel "$REPO/nullplayer" --force >/dev/null 2>&1
+note $? "brew fetch (intel) downloads and checksum-verifies the cask artifact"
 
 if [[ $fail == 0 ]]; then echo "ALL CHECKS PASSED"; else echo "SOME CHECKS FAILED"; exit 1; fi
 ```
 
-`brew fetch` (rather than `brew install`) verifies the cask URL is live and its `sha256` matches the actual download **without** mutating the machine's installed apps — a non-zero exit means either the URL is wrong or the checksum drifted. If any line reports `FAIL`, do not announce the release; fix the failing asset/cask first (usually a stale `--replace-versioned` sha or a draft that was never published).
+`brew fetch` (rather than `brew install`) verifies the cask URL is live and its `sha256` matches the actual download **without** mutating the machine's installed apps — a non-zero exit means either the URL is wrong or the checksum drifted. If any line reports `FAIL`, do not announce the release; fix the failing asset/cask first (usually a stale `--replace-versioned` sha, a cask whose arm or intel checksum is stale, or a draft that was never published).
 
 ### 5. Report
 
@@ -136,32 +150,53 @@ Give the user the release URL (`gh release view "$V" -R ad-repo/nullplayer --jso
 
 ## Fallback: update the Homebrew cask by hand
 
-Only if `create_release.sh` published the release but the cask step failed (or you ran `--skip-tap`). The cask pins both `version` and the DMG's `sha256`. Hash the **exact DMG that was uploaded**, then edit `Casks/nullplayer.rb` via the API — the tap isn't cloned locally:
+Only if `create_release.sh` published the release but the cask step failed (or you ran `--skip-tap`). The cask pins `version` and one `sha256` per architecture (`sha256 arm: "...", intel: "..."`). Pin the **published versioned archives**, the bytes Homebrew downloads, not `dist/`: after a partial retry the retained archive is an earlier upload and differs from a local rebuild. Hash both, stop unless both are readable and notarized, then edit `Casks/nullplayer.rb` via the API with a single PUT — the tap isn't cloned locally. Set `V` first, as in step 2:
 
 ```bash
-shasum -a 256 dist/NullPlayer-$V.dmg            # the new sha256
+V=0.26.1
+published_sha() { # $1 = versioned asset name; prints the published archive's sha256, fails unless it is notarized
+  local tmp sha
+  tmp=$(mktemp -d)/$1   # stapler needs the .dmg name
+  curl -sfL -o "$tmp" "https://github.com/ad-repo/nullplayer/releases/download/$V/$1" || { rm -f "$tmp"; return 1; }
+  xcrun stapler validate -q "$tmp" >&2 && spctl --assess --type open --context context:primary-signature "$tmp" \
+    || { rm -f "$tmp"; return 1; }
+  sha=$(shasum -a 256 "$tmp" | awk '{print $1}')
+  rm -f "$tmp"
+  printf '%s' "$sha"
+}
+SHA=$(published_sha "NullPlayer-$V.dmg") && SHA_INTEL=$(published_sha "NullPlayer-$V-Intel.dmg") \
+  || { echo "FAIL a published versioned archive is missing or not notarized; nothing committed"; exit 1; }
+echo "published arm sha256:   $SHA"
+echo "published intel sha256: $SHA_INTEL"
 
 # Fetch the cask + its blob sha (needed to commit an update)
-gh api repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb -q .content | base64 -d > /tmp/cask.rb
+CASK_TMP=$(mktemp)
+gh api repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb -q .content | base64 -d > "$CASK_TMP"
 BLOBSHA=$(gh api repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb -q .sha)
 
-# Replace the OLD version and OLD sha256 (read them out of /tmp/cask.rb first; sed needs exact old strings)
-sed -i '' 's/version "0.26.0"/version "0.26.1"/' /tmp/cask.rb
-sed -i '' 's/sha256 "<OLD_SHA>"/sha256 "<NEW_SHA>"/' /tmp/cask.rb
-grep -E 'version |sha256 ' /tmp/cask.rb          # sanity check both changed
+# Replace the version and both sha256 values in the per-architecture line (no old values needed)
+sed -i '' -E "s/version \"[^\"]*\"/version \"$V\"/" "$CASK_TMP"
+sed -i '' -E "s/^([[:space:]]*)sha256 arm: \"[^\"]*\", intel: \"[^\"]*\"/\1sha256 arm: \"$SHA\", intel: \"$SHA_INTEL\"/" "$CASK_TMP"
+
+# Stop before the PUT unless both edits landed (a non-matching sed writes nothing)
+grep -q "version \"$V\"" "$CASK_TMP" \
+  && grep -q "sha256 arm: \"$SHA\", intel: \"$SHA_INTEL\"" "$CASK_TMP" \
+  || { echo "FAIL cask edit did not match; nothing committed"; rm -f "$CASK_TMP"; exit 1; }
+grep -E 'version |sha256 ' "$CASK_TMP"          # sanity check: version and both checksums changed
 
 # Commit the update
 gh api -X PUT repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb \
   -f message="Update NullPlayer to $V" \
-  -f content="$(base64 -i /tmp/cask.rb)" \
+  -f content="$(base64 -i "$CASK_TMP")" \
   -f sha="$BLOBSHA" -q '.commit.html_url'
+rm -f "$CASK_TMP"
 ```
 
-Only `version` and `sha256` change. The `url` line is templated on `#{version}` and needs no edit. Leave the `postflight` xattr block, `zap`, and keychain note alone.
+Only `version` and the two `sha256` values change. The `url` line is templated on `#{version}` and `#{arch}` and needs no edit. Leave the `postflight` xattr block, `zap`, and keychain note alone.
 
 ## Gotchas
 
-- **sha256 must match the uploaded DMG byte-for-byte.** The script hashes the same file it uploads; if you update the cask by hand, hash the same file too — a stale or rebuilt DMG produces a different hash and `brew install` fails with a checksum mismatch.
+- **sha256 must match the published versioned archive byte-for-byte.** Homebrew downloads the versioned asset, so the cask pins its bytes. After a partial retry the retained archive can differ from `dist/`; a cask pinned to a local rebuild fails with a checksum mismatch.
 - **Tag scheme is bare** (no `v`). The script tags with `CFBundleShortVersionString`; `gh release list` is the source of truth. Older tags used `v` prefixes, don't copy those.
 - **The tap is a separate repo** with its own commit history — the cask change does NOT go in the app repo, and the script edits it via `gh api`, not by committing to this working copy.
 - **GitHub blob `sha`** in the PUT call is the existing file's blob sha (from the GET), not the DMG hash — they're unrelated. Omitting it on an update fails.

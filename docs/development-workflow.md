@@ -58,12 +58,14 @@ The terminal file shows `exit_code: 0` after the build script completes, but new
 ```bash
 ./scripts/build_dmg.sh           # Full release build + DMG
 ./scripts/build_dmg.sh --skip-build  # Use existing release build
+./scripts/build_dmg.sh --arch x86_64  # Experimental Intel build: dist/NullPlayer-Intel.dmg (untested on Intel hardware)
 ```
 
 Output:
 - `dist/NullPlayer.app` — Application bundle
 - `dist/NullPlayer-X.Y.Z.dmg` — Immutable, versioned DMG for archives, checksums, and Homebrew
 - `dist/NullPlayer.dmg` — Stable-name copy for human-facing download links
+- `dist/NullPlayer-X.Y.Z-Intel.dmg` and `dist/NullPlayer-Intel.dmg` — the experimental Intel build (`--arch x86_64`), built from `dist/intel/`; the Apple Silicon files are unchanged
 
 The script builds a release binary, creates the app bundle, copies VLCKit.framework and libprojectM-4.dylib, fixes rpaths, creates the versioned DMG, and copies it to the stable `NullPlayer.dmg` filename. The final summary prints the versioned DMG's SHA256 — copy this value into the Homebrew cask on each release.
 
@@ -122,19 +124,25 @@ When updating an existing release, the helper always refreshes `NullPlayer.dmg` 
 
 ### Homebrew Cask
 
-NullPlayer is distributed via a personal tap at `ad-repo/homebrew-nullplayer` (`Casks/nullplayer.rb`). `create_release.sh` updates this cask automatically once the release is published: it hashes the versioned DMG it just uploaded and edits `version` and `sha256` in the cask via the GitHub API (the tap is a separate repo and is **not** cloned locally). The cask `url` is templated on `#{version}` and is left untouched.
+NullPlayer is distributed via a personal tap at `ad-repo/homebrew-nullplayer` (`Casks/nullplayer.rb`). `create_release.sh` updates this cask automatically once the release is published: it hashes the versioned DMGs it just uploaded and edits `version` and the `sha256` line in the cask via the GitHub API (the tap is a separate repo and is **not** cloned locally). The cask `url` is templated on `#{version}` and `#{arch}` and is left untouched.
+
+The cask must use the per-architecture layout, with one checksum for each DMG:
+
+```ruby
+cask "nullplayer" do
+  arch arm: "", intel: "-Intel"
+  version "X.Y.Z"
+  sha256 arm: "...", intel: "..."
+  url "https://github.com/ad-repo/nullplayer/releases/download/#{version}/NullPlayer-#{version}#{arch}.dmg"
+```
+
+Before anything is built or published, a run that could update the tap reads the cask (read-only) and stops if it is still in the old single-checksum layout. Convert the cask first, then release. `--dry-run` runs the same read-only check, and nothing is uploaded or edited.
 
 The automatic update runs only when the versioned asset actually changed — a fresh release, a first upload, or an explicit `--replace-versioned` — and never for `--draft`/`--prerelease` builds, whose download URL is not live yet. Pass `--skip-tap` to publish the release without touching the cask.
 
-To update the cask by hand (e.g. after `--skip-tap`, or if the automatic update fails):
+To update the cask by hand (e.g. after `--skip-tap`, or if the automatic update fails), use the **Fallback** in `skills/nullplayer-release/SKILL.md`. It hashes the published versioned archives and stops before its single cask write unless both are readable and notarized. Do not take the checksums from `dist/`: after a partial retry the retained archive is an earlier upload and differs from the local rebuild.
 
-1. Note the SHA256 printed by `./scripts/build_dmg.sh` for `dist/NullPlayer-X.Y.Z.dmg`.
-2. In the `ad-repo/homebrew-nullplayer` repo, update `Casks/nullplayer.rb`:
-   - Bump `version "X.Y.Z"`.
-   - Replace `sha256 "..."` with the value from step 1.
-   - Keep the cask URL pointed at the versioned DMG, not `NullPlayer.dmg`.
-   - Commit and push.
-3. Verify locally:
+Then verify locally:
    ```bash
    brew update
    brew install --cask ad-repo/nullplayer/nullplayer

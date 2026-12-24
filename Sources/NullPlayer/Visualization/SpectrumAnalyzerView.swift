@@ -132,6 +132,7 @@ class SpectrumAnalyzerView: NSView {
     /// Quality mode (Classic discrete vs Enhanced smooth vs Ultra high-quality)
     var qualityMode: SpectrumQualityMode = .classic {
         didSet {
+            syncFramebufferOnly()
             if !isEmbedded {
                 UserDefaults.standard.set(qualityMode.rawValue, forKey: "spectrumQualityMode")
             }
@@ -941,7 +942,7 @@ class SpectrumAnalyzerView: NSView {
         metalLayer = CAMetalLayer()
         metalLayer.device = device
         metalLayer.pixelFormat = .bgra8Unorm
-        metalLayer.framebufferOnly = true
+        syncFramebufferOnly()
         metalLayer.isOpaque = true
         layer?.isOpaque = true
         metalLayer.frame = bounds
@@ -2291,8 +2292,23 @@ class SpectrumAnalyzerView: NSView {
         return ekgTraceSourceIsA ? (a, b) : (b, a)
     }
 
+    /// framebufferOnly is off only while vis_classic is the mode. vis_classic copies its frame into the
+    /// drawable (renderVisClassicExact), and Metal rejects that copy into a framebufferOnly texture
+    /// ("destinationTexture must not be a framebufferOnly texture"); the debug layer aborts on it. Every other
+    /// mode only renders into the drawable, so it keeps the framebufferOnly layer. Called wherever qualityMode
+    /// changes; metalLayer may not exist yet (commonInit runs before setupMetal, which calls this again).
+    private func syncFramebufferOnly() {
+        metalLayer?.framebufferOnly = qualityMode != .visClassicExact
+    }
+
     /// Render vis_classic exact mode: CPU frame generation in C++ core, then blit to drawable.
     private func renderVisClassicExact(drawable: CAMetalDrawable) {
+        // A drawable vended before the switch to vis_classic is still framebufferOnly, and the blit below
+        // would fail on it. Skip that one frame; the next drawable is not framebufferOnly.
+        guard !drawable.texture.isFramebufferOnly else {
+            inFlightSemaphore.signal()
+            return
+        }
         guard let device = device,
               let commandQueue = commandQueue else {
             inFlightSemaphore.signal()
@@ -2346,7 +2362,11 @@ class SpectrumAnalyzerView: NSView {
                 mipmapped: false
             )
             descriptor.usage = [.shaderRead]
+            // Intel Macs' GPUs may not support shared textures, so the Intel build leaves storageMode at the
+            // macOS default (managed). Apple silicon keeps .shared; managed is deprecated there.
+            #if !arch(x86_64)
             descriptor.storageMode = .shared
+            #endif
             visClassicFrameTexture = device.makeTexture(descriptor: descriptor)
         }
 

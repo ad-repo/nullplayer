@@ -1,7 +1,7 @@
 import AppKit
 
 /// "Check for Updates…": compares the latest GitHub release with this build and, when it is newer,
-/// downloads its `NullPlayer.dmg` to Downloads and opens it. The user drags the app across themselves.
+/// downloads this architecture's DMG to Downloads and opens it. The user drags the app across themselves.
 @MainActor
 enum UpdateChecker {
     enum Outcome: Equatable {
@@ -19,6 +19,15 @@ enum UpdateChecker {
         let assets: [Asset]
     }
 
+    /// The DMG for the architecture this build was compiled for. Apple Silicon keeps the stable
+    /// `NullPlayer.dmg` name; the Intel build never falls back to it.
+    #if arch(x86_64)
+    private static let archSuffix = "-Intel"
+    #else
+    private static let archSuffix = ""
+    #endif
+    static let assetName = "NullPlayer\(archSuffix).dmg"
+
     private static let latestReleaseURL = URL(string: "https://api.github.com/repos/ad-repo/nullplayer/releases/latest")!
     private static let activityID = "update-download"
     /// Covers the check and any download it starts, so a second click can't stack alerts or downloads.
@@ -35,7 +44,7 @@ enum UpdateChecker {
             do {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                result = outcome(data: data, statusCode: status, current: BundleHelper.appVersion)
+                result = outcome(data: data, statusCode: status, current: BundleHelper.appVersion, asset: assetName)
             } catch {
                 result = .failed(error.localizedDescription)
             }
@@ -44,7 +53,7 @@ enum UpdateChecker {
     }
 
     /// The pure decision behind the alert, from GitHub's `releases/latest` reply.
-    nonisolated static func outcome(data: Data, statusCode: Int, current: String) -> Outcome {
+    nonisolated static func outcome(data: Data, statusCode: Int, current: String, asset: String) -> Outcome {
         guard statusCode == 200 else { return .failed("GitHub answered with HTTP \(statusCode).") }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -52,8 +61,8 @@ enum UpdateChecker {
             return .failed("GitHub's reply could not be read.")
         }
         guard isNewer(release.tagName, than: current) else { return .upToDate }
-        guard let dmg = release.assets.first(where: { $0.name == "NullPlayer.dmg" }) else {
-            return .failed("Release \(release.tagName) has no NullPlayer.dmg.")
+        guard let dmg = release.assets.first(where: { $0.name == asset }) else {
+            return .failed("Release \(release.tagName) has no \(asset).")
         }
         return .available(tag: release.tagName, dmg: dmg.browserDownloadUrl)
     }
@@ -88,7 +97,7 @@ enum UpdateChecker {
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let downloads = try FileManager.default.url(for: .downloadsDirectory, in: .userDomainMask,
                                                         appropriateFor: nil, create: true)
-            let target = downloads.appendingPathComponent("NullPlayer-\(tag).dmg")
+            let target = downloads.appendingPathComponent("NullPlayer-\(tag)\(archSuffix).dmg")
             try? FileManager.default.removeItem(at: target)  // an earlier download of this same release
             try FileManager.default.moveItem(at: temp, to: target)
             NSWorkspace.shared.open(target)
