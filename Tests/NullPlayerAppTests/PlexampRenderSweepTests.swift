@@ -9,7 +9,12 @@ import XCTest
 /// into `PLEXAMP_RENDER_OUT` (default: a temporary folder, printed).
 final class PlexampRenderSweepTests: XCTestCase {
     func testEveryCorpusSkinRenders() throws {
-        let urls = try PlexampCorpus.skinURLs()
+        // `PLEXAMP_RENDER_SKINS` (comma-separated names) limits the sweep; `PLEXAMP_RENDER_FRAMES` (2 by
+        // default) draws that many frames a size, the clock moving a 60th each, so a feedback trail builds.
+        let env = ProcessInfo.processInfo.environment
+        let only = env["PLEXAMP_RENDER_SKINS"].map { Set($0.split(separator: ",").map(String.init)) }
+        let frames = max(2, Int(env["PLEXAMP_RENDER_FRAMES"] ?? "") ?? 2)
+        let urls = try PlexampCorpus.skinURLs().filter { only?.contains($0.deletingPathExtension().lastPathComponent) ?? true }
         let out = ProcessInfo.processInfo.environment["PLEXAMP_RENDER_OUT"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.temporaryDirectory.appendingPathComponent("PlexampRenderSweep")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -25,7 +30,11 @@ final class PlexampRenderSweepTests: XCTestCase {
                 PlexampFixture.apply(to: stage)
                 for (label, size) in [("portrait", CGSize(width: 390, height: 844)), ("landscape", CGSize(width: 844, height: 390))] {
                     // The first frame publishes the `as` nodes' geometry the second reads.
-                    _ = stage.frame(window: size, pixelRatio: 2)
+                    for k in 0..<(frames - 1) {
+                        PlexampFixture.advance(stage, frame: k)
+                        _ = stage.frame(window: size, pixelRatio: 2)
+                    }
+                    PlexampFixture.advance(stage, frame: frames - 1)
                     guard let image = stage.frame(window: size, pixelRatio: 2) else {
                         failures.append("\(name) \(label): no frame"); continue
                     }
@@ -120,6 +129,12 @@ enum PlexampFixture {
         m.inputs["spectrum"] = .array((0..<64).map { 0.7 * exp(-Double($0) / 18) + 0.1 })
         m.inputs["seekprint"] = .array((0..<64).map { 0.35 + 0.3 * sin(Double($0) * 0.4) * sin(Double($0) * 0.13) })
         m.queueEntry = { content.record($0) }
+    }
+
+    /// The clock at frame `k`: a 60th of a second a frame from the fixture's 12 s.
+    static func advance(_ stage: PlexampSkinStage, frame k: Int) {
+        let t = 12 + Double(k) / 60
+        for name in ["time", "realTime", "changed"] { stage.machine.inputs[name] = .float(t) }
     }
 
     static func writePNG(_ image: CGImage, to url: URL) throws {

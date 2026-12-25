@@ -56,4 +56,4 @@ that touches shared code, gated on `.plexamp`.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P8 | **feedback, post, seekprint, dial** (particles draw: `Render/PlexampParticles.swift`; what they still lack is the waveform and chroma inputs, P10, and a node's `blur`) | 18/12/7/4 | each draws in the skins that use it, checked against the oracle |
+| P8 | **post, seekprint, dial, and the rest of feedback** (particles drawn: `Render/PlexampParticles.swift`; feedback, warp, `blur` and `backdropBlur` drawn: `format.md` § *Feedback, warp and blur*; `settle` and a feedback's `persist` still read as nothing; blur uncached) | 12/7/4 | each draws in the skins that use it, checked against the oracle |

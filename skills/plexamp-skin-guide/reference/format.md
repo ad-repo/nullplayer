@@ -82,3 +82,15 @@ and `system` 1, and own `.ttf` faces 2. Icons: 25 names, most `source`, `more` (
 `next`, `prev` (47), `play`, `menu` (46), `signalPath` (43), `cast` (41), `queue` (40), `speakers`
 (39), `repeat`, `shuffle` (30), `close` (29), then `rate`, `rate:<n>`, `showAlbum`, `showArtist`,
 `mute`, `dj`, `eq`, `flip:`, `cycle:`.
+
+## Feedback, warp and blur as drawn here
+
+`PlexampRenderer+Effects.swift`. Each `feedback` node keeps its last frame (its result with its
+children drawn over it) at its `density` in the renderer's `PlexampEffectsStore`, by tree node and
+queue entry; a resize or a skin switch starts it afresh. `decay`, `zoom` (about the centre) and `spin`
+(turns) are per frame at 60 fps on the skin's clock (`dt`), so a trail holds still while paused. A
+`shader` gets it as `previous`, run `iterations` times; a `warp` runs `item()` at each grid point on
+the CPU and moves the frame by the grid, bilinearly, in an engine shader written in the skin language.
+`blur` is a Gaussian of that many points' standard deviation over the node and its children, padded
+three deviations; `backdropBlur` blurs the drawing under the node and draws it inside its shape.
+Not done: `settle`, `persist` on a feedback node (read as nothing).
