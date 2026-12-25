@@ -2,13 +2,11 @@ import Foundation
 
 /// A playlist of a library source, as a skin's own playlist chooser lists it (a `.wmz`'s
 /// `playlistCollection`, an AIMP skin's playlist tabs).
-struct LibrarySourcePlaylist: Equatable, Sendable {
+struct LibrarySourcePlaylist: Sendable {
     /// The source's own id for it: a server's playlist id, a local playlist's file URL.
     let id: String
     let name: String
     let playable: LibraryPlayable
-
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id && lhs.name == rhs.name }
 
     /// `source`'s playlists. A server's are its manager's cache, or a fetch when nothing has cached
     /// them yet: Plex fills its cache only when the browser's Playlists tab is opened. None when the
@@ -30,12 +28,11 @@ struct LibrarySourcePlaylist: Equatable, Sendable {
             // for its items and 404 for its query (measured 2026-09-24). Listing it gave
             // the skin a playlist that could never play.
             let section = manager.currentLibrary?.id
-            // Plex sometimes returns a playlist twice under different ids: once by title, as the browser lists it.
-            var seenTitles = Set<String>()
             return cached.filter { playlist in
                 guard playlist.isAudioPlaylist else { return false }
-                if playlist.smart, let section, let owner = smartPlaylistSection(playlist.content), owner != section { return false }
-                return seenTitles.insert(playlist.title.lowercased()).inserted
+                guard playlist.smart, let section,
+                      let owner = smartPlaylistSection(playlist.content) else { return true }
+                return owner == section
             }.map { .init(id: $0.id, name: $0.title, playable: .plexPlaylist($0)) }
         case .subsonic:
             let manager = SubsonicManager.shared

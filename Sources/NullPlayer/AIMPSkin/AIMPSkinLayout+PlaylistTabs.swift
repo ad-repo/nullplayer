@@ -1,10 +1,8 @@
 import CoreGraphics
 
 extension AIMPSkinLayout {
-    /// How a control's playlist tabs run: down a column or along a row, a gap apart, and how big each is.
+    /// How big a control's playlist tabs are, and their fonts.
     private struct TabMeasure {
-        let isVertical: Bool
-        let spacing: CGFloat
         /// A tab's size, by its caption and font and whether it is lit.
         let size: (String, AIMPSkinFont, Bool) -> CGSize
         let litFont: AIMPSkinFont
@@ -26,18 +24,18 @@ extension AIMPSkinLayout {
         if library {
             // As wide as NullPlayer's own caption needs, `AutoSize` or not.
             let caption = tabs.listsSources ? "Local files" : "Music Library", font = resolved(tabs.font)
-            let tab = size(width: max(tabWidth(tabs, caption: caption, font: font, lit: true, picture: picture.width),
+            let tab = size(width: max(tabWidth(tabs, caption: caption, font: font, offsets: tabs.offsets, picture: picture.width),
                                       AIMPSkinText.width(caption, font: font, shelf: skin.fontShelf) + 24))
-            return (.pageTabs(tabs, [AIMPSkinPageTab(rect: CGRect(origin: row.origin, size: tab), caption: caption, font: font, lit: true)]), [])
+            return (.pageTabs(tabs, [AIMPSkinTab(rect: CGRect(origin: row.origin, size: tab), caption: caption, font: font,
+                                                 lit: true, offsets: tabs.offsets)]), [])
         }
         // A row's tab is its picture's width, a longer name cut short, unless it is `AutoSize`: AIMP
         // 5.40 draws Glass AIMP's all 94 px, W10's up to 200.
         func measured(_ caption: String, _ font: AIMPSkinFont, lit: Bool) -> CGSize {
-            size(width: tabs.autoSizes ? tabWidth(tabs, caption: caption, font: font, lit: lit, picture: picture.width) : picture.width)
+            size(width: tabs.autoSizes ? tabWidth(tabs, caption: caption, font: font, offsets: tabs.captionOffsets(lit: lit), picture: picture.width) : picture.width)
         }
-        let (shown, targets) = playlistTabs(TabMeasure(isVertical: tabs.isVertical, spacing: tabs.spacing, size: measured(_:_:lit:),
-                                                       litFont: resolved(isPlaying ? tabs.playingFont : tabs.font),
-                                                       idleFont: resolved(tabs.idleFont ?? tabs.font)),
+        let (shown, targets) = playlistTabs(tabs, TabMeasure(size: measured(_:_:lit:), litFont: resolved(isPlaying ? tabs.playingFont : tabs.font),
+                                                             idleFont: resolved(tabs.idleFont ?? tabs.font)),
                                             control: control, row: row, in: rect)
         return (.pageTabs(tabs, shown), targets)
     }
@@ -47,9 +45,8 @@ extension AIMPSkinLayout {
         guard let row = tabs.row(in: rect) else { return (.playlistTabs(tabs, []), []) }
         let picture = flow.image(tabs.optionsPicture)?.frameSize ?? CGSize(width: min(row.width, 100), height: min(row.height, 20))
         let size = CGSize(width: tabs.isVertical ? row.width : picture.width, height: picture.height)
-        let (shown, targets) = playlistTabs(TabMeasure(isVertical: tabs.isVertical, spacing: tabs.spacing, size: { _, _, _ in size },
-                                                       litFont: resolved(isPlaying ? tabs.playingFont : tabs.activeFont),
-                                                       idleFont: resolved(tabs.idleFont ?? tabs.activeFont)),
+        let (shown, targets) = playlistTabs(tabs, TabMeasure(size: { _, _, _ in size }, litFont: resolved(isPlaying ? tabs.playingFont : tabs.activeFont),
+                                                             idleFont: resolved(tabs.idleFont ?? tabs.activeFont)),
                                             control: control, row: row, in: rect)
         return (.playlistTabs(tabs, shown), targets)
     }
@@ -61,31 +58,31 @@ extension AIMPSkinLayout {
     /// playlists: from the start of the row or the top of the column, only those that fit whole,
     /// scrolled to the lit one, which lies over its neighbours where they overlap. The queue's alone
     /// takes no clicks: a press on it moves the window.
-    private func playlistTabs(_ measure: TabMeasure, control: AIMPSkinControl, row: CGRect, in rect: CGRect) -> ([AIMPSkinPageTab], [AIMPSkinTarget]) {
-        let playlists = flow.host.player.playlistTabs
-        let tabs = playlists.map { playlist in
-            let font = playlist.lit ? measure.litFont : measure.idleFont
-            return AIMPSkinPageTab(rect: CGRect(origin: row.origin, size: measure.size(playlist.name, font, playlist.lit)), caption: playlist.name, font: font,
-                                   lit: playlist.lit, isLoading: playlist.isLoading)
+    private func playlistTabs(_ tabs: AIMPSkinControl.Tabs, _ measure: TabMeasure, control: AIMPSkinControl, row: CGRect,
+                              in rect: CGRect) -> ([AIMPSkinTab], [AIMPSkinTarget]) {
+        let playlists = flow.host.player.playlistTabs, vertical = tabs.isVertical
+        func font(_ playlist: AIMPSkinPlayerSnapshot.PlaylistTab) -> AIMPSkinFont { playlist.lit ? measure.litFont : measure.idleFont }
+        func size(_ playlist: AIMPSkinPlayerSnapshot.PlaylistTab) -> CGSize { measure.size(playlist.name, font(playlist), playlist.lit) }
+        let scroll = AIMPSkinTabScroll(count: playlists.count, spacing: tabs.spacing, room: vertical ? row.height : row.width,
+                                       top: flow.state.lists.playlistTabsTop, lit: playlists.firstIndex(where: \.lit) ?? 0) {
+            let size = size(playlists[$0])
+            return vertical ? size.height : size.width
         }
-        let lengths = tabs.map { measure.isVertical ? $0.rect.height : $0.rect.width }
-        let scroll = AIMPSkinTabScroll(lengths: lengths, spacing: measure.spacing, room: measure.isVertical ? row.height : row.width,
-                                       top: flow.state.lists.playlistTabsTop, lit: tabs.firstIndex(where: \.lit) ?? 0)
         if let name = control.name { tabScrolls[name] = scroll }
         var along: CGFloat = 0
-        var shown: [(tab: AIMPSkinPageTab, id: String?)] = []
-        for i in scroll.shown {
-            let origin = measure.isVertical ? CGPoint(x: row.minX, y: row.minY + along) : CGPoint(x: row.minX + along, y: row.minY)
-            along += lengths[i] + measure.spacing
-            shown.append((AIMPSkinPageTab(rect: CGRect(origin: origin, size: tabs[i].rect.size), caption: tabs[i].caption, font: tabs[i].font,
-                                          lit: tabs[i].lit, isLoading: tabs[i].isLoading),
-                          playlists[i].id))
+        var shown: [(tab: AIMPSkinTab, id: String?)] = []
+        for playlist in playlists[scroll.shown] {
+            let origin = vertical ? CGPoint(x: row.minX, y: row.minY + along) : CGPoint(x: row.minX + along, y: row.minY)
+            let box = CGRect(origin: origin, size: size(playlist))
+            along += (vertical ? box.height : box.width) + tabs.spacing
+            shown.append((AIMPSkinTab(rect: box, caption: playlist.name, font: font(playlist), lit: playlist.lit,
+                                      offsets: tabs.captionOffsets(lit: playlist.lit), isLoading: playlist.isLoading), playlist.id))
         }
         shown = shown.filter { !$0.tab.lit } + shown.filter(\.tab.lit)
         guard playlists.count > 1 else { return (shown.map(\.tab), []) }
-        // The control's own right-click (`PopupMenu`) is over all of it, tabs or none (`Offers`).
-        let face = control.rightClick == nil ? [] : Self.offer(control, control.name ?? "", .face, rect: rect)
-        return (shown.map(\.tab), face + shown.flatMap {
+        // The bare row beside the tabs, a window's own in AIMP: the wheel scrolls them over it, and the
+        // control's right-click (`PopupMenu`) is over all of it (`Offers`).
+        return (shown.map(\.tab), Self.offer(control, control.name ?? "", .face, rect: rect) + shown.flatMap {
             Self.tabTarget(control, .playlistTab(id: $0.id, scroll: scroll), tab: $0.tab.rect, row: row, in: rect)
         })
     }
@@ -108,23 +105,26 @@ struct AIMPSkinTabScroll: Equatable, Sendable {
     let shown: Range<Int>
     let maxTop: Int
 
-    /// Tabs `lengths` long, `spacing` apart, in a row with `room` for them, from tab `top` on; with no
-    /// `top`, from the first that leaves tab `lit` in view.
-    init(lengths: [CGFloat], spacing: CGFloat = 0, room: CGFloat, top: Int?, lit: Int) {
+    /// `count` tabs, `spacing` apart, in a row with `room` for them, from tab `top` on; with no `top`,
+    /// from the first that leaves tab `lit` in view. `length` gives a tab's, asked only of those near
+    /// what shows: a server may have hundreds of playlists, their names measured each frame.
+    init(count: Int, spacing: CGFloat = 0, room: CGFloat, top: Int?, lit: Int, length: (Int) -> CGFloat) {
         /// The first tab from which every one through `last` fits.
         func first(through last: Int) -> Int {
-            var first = last, taken = lengths[last]
-            while first > 0, taken + spacing + lengths[first - 1] <= room {
+            var first = last, taken = length(last)
+            while first > 0 {
+                taken += spacing + length(first - 1)
+                guard taken <= room else { break }
                 first -= 1
-                taken += spacing + lengths[first]
             }
             return first
         }
-        maxTop = first(through: lengths.count - 1)
+        maxTop = first(through: count - 1)
         let top = min(max(0, top ?? first(through: lit)), maxTop)
-        var end = top + 1, taken = lengths[top]
-        while end < lengths.count, taken + spacing + lengths[end] <= room {
-            taken += spacing + lengths[end]
+        var end = top + 1, taken = length(top)
+        while end < count {
+            taken += spacing + length(end)
+            guard taken <= room else { break }
             end += 1
         }
         shown = top..<end

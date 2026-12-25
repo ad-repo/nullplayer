@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **204**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **205**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -301,6 +301,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Analogue's `tcCoverArt` page locks neither side and still sizes only across. The least and most
     width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
     locks, and both limits are measured in AIMP 5.40.
+
+204. **A playlist saved to a server gets no tab until the source reloads** (review of #1240, 2026-12-25; read from
+    code). `createPlaylist` in `SubsonicManager`, `JellyfinManager` and `EmbyManager`, `SubsonicManager.deletePlaylist`
+    and `PlexManager.fetchPlaylists` set `cachedPlaylists` and post nothing, so `LibrarySourceObserver` never hears
+    and the skin's playlist tabs keep the old list. A WMP skin's playlist chooser has the same gap and shares the
+    observer, so a fix there changes both families and needs the maintainer's say. **Done when** each manager says
+    its playlists changed, the tabs list a playlist just saved, and what WMP skins do about it is decided.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 

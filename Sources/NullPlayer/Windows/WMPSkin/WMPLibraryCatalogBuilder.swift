@@ -52,7 +52,7 @@ final class WMPLibrarySource {
             fresh.sourceID = Self.sourceID(selected)
             fresh.isComplete = false
             if let selectedProvider {
-                let lists = await selectedProvider.playlists()
+                let lists = await LibrarySourcePlaylist.list(of: selected)
                 fresh.playlists = lists.map { .init(id: $0.id, name: $0.name, tracks: [], loaded: false) }
                 fresh.strings = await selectedProvider.strings()
                 guard source == selected else { return false }
@@ -207,12 +207,11 @@ final class WMPLibrarySource {
     }
 }
 
-/// One media server's answers to the questions a skin asks, from its manager's caches and fetches.
-/// The same five questions for every server; only the manager calls differ.
+/// One media server's answers to the questions a skin asks, from its manager's caches and fetches;
+/// its playlists are `LibrarySourcePlaylist.list(of:)`. The same questions for every server; only the
+/// manager calls differ.
 @MainActor
 struct WMPLibraryProvider {
-    /// The server's playlists.
-    let playlists: () async -> [LibrarySourcePlaylist]
     let strings: () async -> [String: [String]]
     let loadPlaylist: (_ playlistID: String) async -> [Track]
     let loadQuery: (_ attribute: String, _ value: String) async -> [Track]
@@ -238,7 +237,6 @@ struct WMPLibraryProvider {
         case .plex:
             let manager = PlexManager.shared
             return .init(
-                playlists: { await LibrarySourcePlaylist.list(of: source) },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.title)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.title)),
@@ -277,7 +275,6 @@ struct WMPLibraryProvider {
         case .subsonic:
             let manager = SubsonicManager.shared
             return .init(
-                playlists: { await LibrarySourcePlaylist.list(of: source) },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),
@@ -310,7 +307,6 @@ struct WMPLibraryProvider {
         case .jellyfin:
             let manager = JellyfinManager.shared
             return .init(
-                playlists: { await LibrarySourcePlaylist.list(of: source) },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),
@@ -343,7 +339,6 @@ struct WMPLibraryProvider {
         case .emby:
             let manager = EmbyManager.shared
             return .init(
-                playlists: { await LibrarySourcePlaylist.list(of: source) },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),

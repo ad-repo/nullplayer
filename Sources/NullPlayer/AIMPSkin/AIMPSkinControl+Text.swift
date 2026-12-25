@@ -269,8 +269,8 @@ extension AIMPSkinControl {
         }
     }
 
-    /// NullPlayer's one playlist as the skin draws its tabs: AIMP 4's `TabControl` over
-    /// `prvPlaylistManager` (or the library's), and `PlaylistTabs`.
+    /// How a skin draws its tabs: AIMP 4's `TabControl` over `prvPlaylistManager` (the playlists), the
+    /// library or a tabbed group's pages, and `PlaylistTabs`.
     struct Tabs: Sendable {
         /// The manager a `TabControl` is bound to; one bound to neither is a picture.
         let source: String?
@@ -305,7 +305,7 @@ extension AIMPSkinControl {
         /// `IndentBetweenTabs`: the gap between two tabs, an overlap where negative.
         var spacing: CGFloat = 0
 
-        /// How far a tab's caption is set in from its edges.
+        /// How far a playlist tab's caption is set in from its edges.
         func captionOffsets(lit: Bool) -> AIMPSkinImage.Margins? { lit ? offsets : idleOffsets ?? offsets }
 
         /// Where the row of tabs lies in `control`: set in by `rowOffsets`, which may reach above it

@@ -24,7 +24,7 @@ What `AIMPSkinRenderer` implements, and what it does not yet.
    drawing order, resolving how each looks (`AIMPSkinLayout.Look`: everything the painter needs,
    from a key's frame and caption to a list's rows in view) and what it offers the pointer. It
    measures each item once a frame. Once laid out, each playlist scroll bar is sized by the
-   playlist laid out last before it (`withScrollBars`): its thumb in proportion to the rows in
+   playlist laid out last before it (`withScrolling`): its thumb in proportion to the rows in
    view, but a thumb picture with nothing to stretch by (no slice margins, no stretch rows) keeps
    its own height (`AIMPSkinLayout.thumb`; AIMP 5.40 draws CyberLink PowerPlayer's 31-px thumb 31
    px over a 42-row playlist, and the same picture sliced 6 and 6 about twice that).

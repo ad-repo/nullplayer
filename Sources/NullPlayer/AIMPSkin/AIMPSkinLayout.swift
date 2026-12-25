@@ -36,7 +36,7 @@ final class AIMPSkinLayout {
         var look: Look
         /// Its click targets, topmost last, and its tooltip.
         var targets: [AIMPSkinTarget]
-        /// Its item's rect, which a view scroll bar's clicks stop at once `withScrollBars` gives it
+        /// Its item's rect, which a view scroll bar's clicks stop at once `withScrolling` gives it
         /// its target (`controls(of:in:)`).
         var hitClip: CGRect? = nil
         let hint: String?
@@ -97,10 +97,10 @@ final class AIMPSkinLayout {
         /// Left-aligned text starts `indent` in from the box's left edge.
         case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, indent: CGFloat = AIMPSkinLayout.searchMinIndent)
         /// `PlaylistTabs`' tabs, those in view.
-        case playlistTabs(AIMPSkinControl.Tabs, [AIMPSkinPageTab])
+        case playlistTabs(AIMPSkinControl.Tabs, [AIMPSkinTab])
         /// A `TabControl`'s tabs in view: over a tabbed group's pages (`AIMPControlClass.pageTabs`), the
         /// playlists or the library.
-        case pageTabs(AIMPSkinControl.Tabs, [AIMPSkinPageTab])
+        case pageTabs(AIMPSkinControl.Tabs, [AIMPSkinTab])
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
         case coverArt(AIMPControlClass.Cover)
@@ -189,9 +189,9 @@ final class AIMPSkinLayout {
     /// Items this layout hid by their `AutoHide` (`autoHides`).
     private(set) var autoHidden: Set<String> = []
     /// Each scroll view laid out, by name: how far it is scrolled, how far it can be, how much of
-    /// it is in sight and how tall its content is (`withScrollBars` sizes its bar by it).
+    /// it is in sight and how tall its content is (`withScrolling` sizes its bar by it).
     private(set) var scrolls: [String: Scroll] = [:]
-    /// Each playlist tab control laid out, by name: which of its tabs are in view (`withScrollBars`
+    /// Each playlist tab control laid out, by name: which of its tabs are in view (`withScrolling`
     /// turns on the keys that scroll them where some are not).
     var tabScrolls: [String: AIMPSkinTabScroll] = [:]
 
@@ -280,7 +280,7 @@ final class AIMPSkinLayout {
         } else {
             root = form
         }
-        return Tree(root: withScrollBars(tree(root, in: CGRect(origin: .zero, size: size))), rootIsItem: rootName != nil,
+        return Tree(root: withScrolling(tree(root, in: CGRect(origin: .zero, size: size))), rootIsItem: rootName != nil,
                     autoHidden: autoHidden)
     }
 

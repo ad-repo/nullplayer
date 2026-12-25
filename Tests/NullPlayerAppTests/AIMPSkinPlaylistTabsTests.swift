@@ -43,7 +43,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         """, files: [("Tab.img", AIMPTestProject.picture(60, 40, frames: 2)), ("Key.img", AIMPTestProject.picture(10, 40, frames: 4))])
     }
 
-    private func laidOut(_ skin: AIMPSkin, _ player: AIMPSkinPlayerSnapshot, top: Int? = nil) throws -> (tabs: [AIMPSkinPageTab], targets: [AIMPSkinTarget]) {
+    private func laidOut(_ skin: AIMPSkin, _ player: AIMPSkinPlayerSnapshot, top: Int? = nil) throws -> (tabs: [AIMPSkinTab], targets: [AIMPSkinTarget]) {
         var host = AIMPSkinHostState()
         host.player = player
         var state = AIMPSkinState()
@@ -105,7 +105,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
 
     func testTheRowScrollsWholeTabsToTheLitOne() {
         func scroll(_ lengths: [CGFloat], room: CGFloat, spacing: CGFloat = 0, top: Int? = nil, lit: Int = 0) -> [Int] {
-            let scroll = AIMPSkinTabScroll(lengths: lengths, spacing: spacing, room: room, top: top, lit: lit)
+            let scroll = AIMPSkinTabScroll(count: lengths.count, spacing: spacing, room: room, top: top, lit: lit) { lengths[$0] }
             return [scroll.shown.lowerBound, scroll.shown.upperBound, scroll.maxTop]
         }
         let five: [CGFloat] = [20, 20, 20, 20, 20]
@@ -117,9 +117,12 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(scroll(five, room: 65, spacing: 5), [0, 2, 3], "gaps take room")
         XCTAssertEqual(scroll(five, room: 65, spacing: -8), [0, 4, 1], "overlaps give it")
         XCTAssertEqual(scroll([20, 90, 20], room: 65, lit: 1), [1, 2, 2], "one longer than the row shows alone")
-        let end = AIMPSkinTabScroll(lengths: five, room: 65, top: 2, lit: 0)
+        let end = AIMPSkinTabScroll(count: 5, room: 65, top: 2, lit: 0) { five[$0] }
         XCTAssertEqual([end.top(movedBy: 1, from: nil), end.top(movedBy: -1, from: nil), end.top(movedBy: -5, from: 2)], [2, 1, 0])
         XCTAssertEqual(end.top(movedBy: 1, from: 0), 1, "scrolled again before a redraw")
+        var measured = Set<Int>()
+        _ = AIMPSkinTabScroll(count: 1000, room: 65, top: nil, lit: 500) { measured.insert($0); return 20 }
+        XCTAssertLessThan(measured.count, 10, "only the tabs near those in view")
     }
 
     // MARK: Drawn and clicked
@@ -134,7 +137,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(tabs[0].font, tabs[1].font)
         XCTAssertNotEqual(tabs[0].font, tabs[2].font, "the lit one's own font")
         XCTAssertEqual(opens(targets), ["id-Blues", "id-Jazz", "id-Rock"])
-        XCTAssertEqual(targets.filter { $0.name == "Tabs" }.map(\.rect), tabs.map(\.rect))
+        XCTAssertEqual(targets.filter { $0.name == "Tabs" && $0.kind != .face }.map(\.rect), tabs.map(\.rect))
 
         // The lit one drawn last.
         var player = player(["Blues"])
@@ -164,7 +167,6 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(try widths(auto), [65, 65, 60], "the queue's own, drawn last, at its picture's")
     }
 
-    /// `PlaylistTabs` in a row, the lit tab over its neighbours where they overlap.
     /// A4 3.2's script turns it on with a number: `Set('TabsOptions.AutoSize', 1)`.
     func testAScriptTurnsAutoSizeOnWithANumber() throws {
         let skin = try skin(vertical: false, size: "190,20", options: #"<property name="AutoSize" value="1"/>"#)
@@ -172,6 +174,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(tabs.first { $0.rect.width > 0 && $0.caption.hasPrefix("A name") }).rect.width, 60)
     }
 
+    /// `PlaylistTabs` in a row, the lit tab over its neighbours where they overlap.
     func testARowOfOverlappingTabsLaysTheLitOneOnTop() throws {
         let overlap = #"<property name="IndentBetweenTabs" value="-10"/>"#
         let (tabs, targets) = try laidOut(try skin("PlaylistTabs", vertical: false, size: "180,20", options: overlap),
@@ -202,7 +205,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         let (tabs, targets) = try laidOut(try skin("PlaylistTabs", vertical: false, size: "180,20",
                                                 extra: #"<property name="FlipHorizontally" value="True"/>"#), player(["Blues"]))
         XCTAssertEqual(tabs.map(\.caption), ["Blues", "Queue"])
-        XCTAssertEqual(targets.filter { $0.name == "Tabs" }.map(\.rect.maxX), [130, 190], "from the control's right end")
+        XCTAssertEqual(targets.filter { $0.name == "Tabs" && $0.kind != .face }.map(\.rect.maxX), [130, 190], "from the control's right end")
     }
 
     /// The control's `PopupMenu` is a right-click away over every tab and the row beside them.
@@ -226,6 +229,8 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
             let skin = try skin(className)
             XCTAssertEqual(try steps(skin, player(["A", "B"])), [:], "\(className): all in view")
             XCTAssertEqual(try steps(skin, player(["A", "B", "C"])), ["Up": -1, "Down": 1], className)
+            guard case .control(let key)? = skin.index.byName["Up"] else { return XCTFail("no key") }
+            XCTAssertFalse(AIMPSkinLayout.unavailable(key, index: skin.index), "\(className): off while all fit, not \"Not available\"")
         }
     }
 
@@ -264,10 +269,10 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         view.activate(down, at: .zero)
         XCTAssertEqual(runtime.state.lists.playlistTabsTop, 1)
         /// A wheel's notches, or a trackpad's points, over the column.
-        func scroll(_ y: Int32, _ x: Int32 = 0, precise: Bool = false) throws {
-            let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0))
+        func scroll(_ notches: Int32, _ x: Int32 = 0, precise: Bool = false, y: CGFloat = 35) throws {
+            let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line, wheelCount: 2, wheel1: notches, wheel2: x, wheel3: 0))
             if precise { event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) }
-            let point = view.convert(NSPoint(x: 40, y: view.isFlipped ? 35 : 65), to: nil)
+            let point = view.convert(NSPoint(x: 40, y: view.isFlipped ? y : 100 - y), to: nil)
             event.location = CGPoint(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).height - point.y)
             view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: event)))
         }
@@ -278,6 +283,9 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(runtime.state.lists.playlistTabsTop, 2, "no further than the last")
         try scroll(0, 40, precise: true)
         XCTAssertEqual(runtime.state.lists.playlistTabsTop, 1, "a sideways swipe")
+        try scroll(-1, y: 68)
+        XCTAssertEqual(runtime.state.lists.playlistTabsTop, 2, "over the bare part of the column too, with no menu of its own")
+        try scroll(1)
         XCTAssertEqual(performed.count, sent, "the wheel over the tabs leaves the volume")
 
         runtime.update(player: player(["A", "B", "C", "D"], open: "B", queue: "B"))
@@ -365,11 +373,67 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(playlists.openingID, "B")
         TrackVerb.supersedePendingPlays()
         XCTAssertNil(playlists.openingID, "a play from the library")
+        playlists.open("A")
+        playlists.isShown = false
+        XCTAssertNil(playlists.openingID, "a skin without tabs has none to spin")
+    }
+
+    /// The queue replaced by its tracks and named after it: what it holds now, though it was listed before
+    /// under the same name (a smart playlist's query changed).
+    func testOpeningReplacesAndNamesTheQueue() async throws {
+        _ = NSApplication.shared
+        let wav = try TestAudioFile.temporaryWAV(seconds: 0.05)
+        defer { try? FileManager.default.removeItem(at: wav) }
+        let engine = AudioEngine(), volume = engine.volume
+        engine.volume = 0
+        defer { engine.stop(); engine.volume = volume }
+        var lists = 0
+        var changed: XCTestExpectation?
+        let listed = expectation(description: "listed again")
+        let playlists = AIMPSkinSourcePlaylists(engine: engine, list: { _ in
+            lists += 1
+            if lists == 2 { listed.fulfill() }
+            return [.init(id: "A", name: "A", playable: .tracks(lists == 1 ? [] : [Track(url: wav, title: "New")]))]
+        }, onChange: { changed?.fulfill() })
+        changed = expectation(description: "listed")
+        playlists.isShown = true
+        await fulfillment(of: [try XCTUnwrap(changed)], timeout: 2)
+
+        changed = expectation(description: "the same names")
+        changed?.isInverted = true
+        playlists.refresh()
+        await fulfillment(of: [listed, try XCTUnwrap(changed)], timeout: 0.3)
+
+        changed = expectation(description: "opening, then ended")
+        changed?.expectedFulfillmentCount = 2
+        playlists.open("A")
+        await fulfillment(of: [try XCTUnwrap(changed)], timeout: 2)
+        engine.stop()
+        XCTAssertEqual(engine.playlist.map(\.title), ["New"])
+        XCTAssertEqual(engine.playlistName, "A")
+        XCTAssertEqual(playlists.openID, "A")
+        XCTAssertNil(playlists.openingID)
+    }
+
+    /// Plex sometimes returns a playlist twice under different ids; another source's are as they come.
+    func testAPlexPlaylistReturnedTwiceIsListedOnce() {
+        let found = ["Rock", "blues", "ROCK"].enumerated().map { LibrarySourcePlaylist(id: "\($0)", name: $1, playable: .tracks([])) }
+        XCTAssertEqual(AIMPSkinSourcePlaylists.listed(found, of: .plex(serverId: "s")).map(\.id), ["1", "0"])
+        XCTAssertEqual(AIMPSkinSourcePlaylists.listed(found, of: .subsonic(serverId: "s")).count, 3)
     }
 
     func testOnlyASkinThatDrawsPlaylistTabsShowsThem() throws {
         XCTAssertTrue(try skin().index.showsPlaylists)
         XCTAssertTrue(try skin("PlaylistTabs").index.showsPlaylists)
         XCTAssertFalse(try AIMPScriptFixtures.skin().index.showsPlaylists)
+        // A key or display that lists them, by either button, has them looked up, with no tab to spin.
+        for (className, button) in [("Button", "left"), ("Label", "right")] {
+            let index = try AIMPScriptFixtures.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main"><controls><control class="\(className)" name="List"><properties>
+              <property name="PopupMenu" value="pmPlaylistList"/></properties></control></controls></item></items></layout>
+            """).index
+            XCTAssertTrue(index.showsPlaylists, "on a \(button) click")
+            XCTAssertFalse(index.drawsPlaylistTabs)
+        }
     }
 }

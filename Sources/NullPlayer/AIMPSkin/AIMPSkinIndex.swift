@@ -203,10 +203,12 @@ struct AIMPSkinIndex: Sendable {
         return controls.contains { reads($0.bindings) } || providers.values.contains { reads($0.bindings) }
             || forms.values.contains(where: readsItem)
     }
-    /// Whether a control draws the playlists as tabs or a key lists them (`pmPlaylistList`). A skin
-    /// without either never has the library source's looked up, which for a server is a request.
+    /// Whether a control draws the playlists as tabs.
+    var drawsPlaylistTabs: Bool { controls.contains { $0.kind.showsPlaylists } }
+    /// Whether one does, or a click on one lists them (`pmPlaylistList`). A skin without either never
+    /// has the library source's looked up, which for a server is a request.
     var showsPlaylists: Bool {
-        controls.contains { $0.kind.showsPlaylists || $0.input.press == .menu(.playlistList) }
+        drawsPlaylistTabs || controls.contains { [$0.input.press, $0.input.rightClick].contains(.menu(.playlistList)) }
     }
     /// Controls a script restyled, read again once per set of properties (`control(_:restyledBy:)`):
     /// a theme a script picked stays picked frame after frame (Unsquareable's light theme), and is

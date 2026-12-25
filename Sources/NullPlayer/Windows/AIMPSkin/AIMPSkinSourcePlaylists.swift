@@ -33,7 +33,8 @@ final class AIMPSkinSourcePlaylists {
         }
     }
 
-    var names: [AIMPSkinPlayerSnapshot.SourcePlaylist] { playlists.map { .init(id: $0.id, name: $0.name) } }
+    /// `playlists` as a snapshot carries them, made once per list.
+    private(set) var names: [AIMPSkinPlayerSnapshot.SourcePlaylist] = []
 
     /// The playlist the queue was loaded from: the one opened here while the queue keeps its name (a
     /// replaced queue drops it, `AudioEngine.replaceQueue`), else the first of the queue's name (one
@@ -51,41 +52,59 @@ final class AIMPSkinSourcePlaylists {
     /// was started meanwhile, nor for one with no tracks.
     func open(_ id: String) {
         guard id != openingID, let playlist = playlists.first(where: { $0.id == id }) else { return }
-        var play = 0
-        TrackVerb.playAndReplaceQueue.run({
-            let tracks = try await playlist.playable.tracks()
-            guard !tracks.isEmpty else { throw CancellationError() }
-            return tracks
-        }, ended: { [weak self] performed in
-            guard let self else { return }
-            if performed {
-                self.engine.playlistName = playlist.name
-                self.opened = playlist
+        let play = TrackVerb.supersedePendingPlays()
+        opening = (id, play)
+        onChange()
+        // The engine is held: the queue is named with its tracks, even if the skin went meanwhile.
+        Task { [weak self, engine] in
+            var tracks: [Track] = []
+            do { tracks = try await playlist.playable.tracks() } catch is CancellationError {} catch {
+                NSLog("Opening a playlist failed: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
             }
+            if TrackVerb.isCurrentPlay(play), !tracks.isEmpty {
+                engine.loadTracks(tracks)
+                engine.playlistName = playlist.name
+                self?.opened = playlist
+            }
+            guard let self else { return }
             // A later one has its own `opening`.
             if self.opening?.play == play { self.opening = nil }
             self.onChange()
-        })
-        play = TrackVerb.currentPlayEpoch
-        opening = (id, play)
-        onChange()
+        }
     }
 
-    private func refresh() {
+    /// Lists the source's playlists again. What they hold may have changed under the same names (a
+    /// smart playlist's query), so they are always taken; the skin hears of other names only.
+    func refresh() {
         listing?.cancel()
         listing = Task { [weak self, list] in
-            let found = await list(LibraryBrowserSource.restored())
+            let source = LibraryBrowserSource.restored()
+            let found = await list(source)
             guard !Task.isCancelled, let self else { return }
-            let sorted = found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            guard sorted != self.playlists else { return }
-            self.playlists = sorted
+            self.playlists = Self.listed(found, of: source)
+            let names = self.playlists.map { AIMPSkinPlayerSnapshot.SourcePlaylist(id: $0.id, name: $0.name) }
+            guard names != self.names else { return }
+            self.names = names
             self.onChange()
         }
+    }
+
+    /// `playlists` by name. Plex sometimes returns one twice under different ids: once by title, as the
+    /// library browser lists it (`buildPlexPlaylistItems`).
+    static func listed(_ playlists: [LibrarySourcePlaylist], of source: LibraryBrowserSource) -> [LibrarySourcePlaylist] {
+        var playlists = playlists
+        if case .plex = source {
+            var seen = Set<String>()
+            playlists = playlists.filter { seen.insert($0.name.lowercased()).inserted }
+        }
+        return playlists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private func clear() {
         listing?.cancel()
         listing = nil
         playlists = []
+        names = []
+        opening = nil
     }
 }

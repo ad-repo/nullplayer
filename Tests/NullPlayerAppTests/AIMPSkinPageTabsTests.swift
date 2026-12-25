@@ -6,8 +6,8 @@ import XCTest
 /// language strings), each its caption's width plus `TextOffsetsActive` either side, at its picture's
 /// height, the shown page's lit; a click on a tab shows its page.
 final class AIMPSkinPageTabsTests: XCTestCase {
-    /// The skin: a `TabControl` over `Views`' three pages, `flip` the control's extra properties.
-    @MainActor private func tabSkin(flip: String = "") throws -> AIMPSkin {
+    /// The skin: a `TabControl` over `Views`' three pages, `flip` the control's extra properties, `options` its `TabsOptions`'.
+    @MainActor private func tabSkin(flip: String = "", options: String = "") throws -> AIMPSkin {
         let page = { (name: String, caption: String) in
             #"<item class="LayoutContainer" name="\#(name)"><properties><property name="DisplayName" value="\#(caption)"/></properties></item>"#
         }
@@ -21,7 +21,7 @@ final class AIMPSkinPageTabsTests: XCTestCase {
             <link Source="Views" SourcePin="Pages" TargetPin="Action"/></property>
             <property name="PlaceInfo" margins="10,0,0,0" Size="390,35"/>\(flip)
             <property name="TabsOptions"><property name="Skin" value="Tab"/><property name="AutoSizeMaxWidth" value="200"/>
-              <property name="TextOffsetsActive" value="16,16,16,16"/></property></properties></control></controls>
+              <property name="TextOffsetsActive" value="16,16,16,16"/>\(options)</property></properties></control></controls>
         </item></items></layout>
         """, entries: [], files: [("Tab.img", AIMPTestProject.picture(10, 70, frames: 2)), ("English.lng", lng)])
         return skin
@@ -51,6 +51,22 @@ final class AIMPSkinPageTabsTests: XCTestCase {
         let targets = frame.targets.filter { $0.name == "Tabs" }
         XCTAssertEqual(targets.map(\.kind), (0..<3).map { .page(group: "Views", step: AIMPSkinStep(String($0))) })
         XCTAssertEqual(targets.map(\.rect.width), widths)
+    }
+
+    /// Every page's caption is drawn as far in as its tab was measured by, `TextOffsetsActive`, whatever an
+    /// idle playlist tab's `TextOffsets`: wider ones cut "Playlist" to "...".
+    @MainActor func testAnIdlePagesCaptionIsSetInAsItWasMeasured() throws {
+        func drawn(_ options: String) throws -> (offsets: [AIMPSkinImage.Margins?], pixels: CFData?) {
+            let skin = try tabSkin(options: options), size = CGSize(width: 400, height: 100)
+            let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+            let tree = try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: size))
+            guard case .pageTabs(_, let tabs)? = layoutControl(named: "Tabs", in: tree.root)?.look else { throw CocoaError(.featureUnsupported) }
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, form: nil, host: AIMPSkinHostState(), state: AIMPSkinState()))
+            return (tabs.map(\.offsets), frame.image.dataProvider?.data)
+        }
+        let plain = try drawn(""), wide = try drawn(#"<property name="TextOffsets" value="40,16,40,16"/>"#)
+        XCTAssertEqual(wide.offsets, Array(repeating: AIMPSkinImage.Margins("16,16,16,16"), count: 3))
+        XCTAssertEqual(wide.pixels, plain.pixels)
     }
 
     /// A flipped control draws its tabs mirrored about its rect (`AIMPSkinPainter.mirrored`), so each

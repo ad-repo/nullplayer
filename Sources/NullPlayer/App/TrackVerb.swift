@@ -58,19 +58,15 @@ enum TrackVerb: CaseIterable {
     @MainActor
     static var currentPlayEpoch: Int { playEpoch }
 
-    /// Resolve the tracks, then perform. A failed resolve is logged and does nothing. `ended` hears
-    /// either way, whether it performed.
+    /// Resolve the tracks, then perform. A failed resolve is logged and does nothing.
     @MainActor
-    func run(_ resolve: @escaping @MainActor () async throws -> [Track], ended: @escaping @MainActor (_ performed: Bool) -> Void = { _ in }) {
+    func run(_ resolve: @escaping @MainActor () async throws -> [Track]) {
         let epoch = startsPlayback ? Self.supersedePendingPlays() : Self.playEpoch
         Task { @MainActor in
-            var performed = false
-            defer { ended(performed) }
             do {
                 let tracks = try await resolve()
                 guard !startsPlayback || Self.playEpoch == epoch else { return }
                 perform(tracks)
-                performed = true
             } catch is CancellationError {
             } catch {
                 NSLog("%@ failed: %@", title, error.localizedDescription.redactingSensitiveURLQueryItems)

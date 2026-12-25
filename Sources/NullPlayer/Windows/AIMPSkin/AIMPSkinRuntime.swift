@@ -472,6 +472,9 @@ final class AIMPSkinRuntime {
         return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
     }()
 
+    /// Whether a playlist on its way turns a spinner, in its tab.
+    private lazy var drawsPlaylistTabs = skin.index.drawsPlaylistTabs
+
     /// Whether a window shows the system clock (`AIMPSkinControl.showsClock`); stopped, such a skin
     /// wakes on each half second to redraw it (`nextClockDue`).
     lazy var showsClock: Bool = skin.index.controls.contains { $0.showsClock(in: skin.index) }
@@ -502,7 +505,8 @@ final class AIMPSkinRuntime {
         // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
         // A playlist on its way turns a spinner in its tab, playing or not.
-        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine || player.openingPlaylist != nil) && seen
+        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine
+            || player.openingPlaylist != nil && drawsPlaylistTabs) && seen
         let spectrumShown = seen && player.playState == .playing && features.spectrum
         if features.analyzes { analyzer.setNeeded(seen && player.playState == .playing) }
         let interval = spectrumShown ? 1.0 / 60 : 1.0 / 30
