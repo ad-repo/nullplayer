@@ -38,6 +38,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         super.init(window: window)
         window.delegate = self
         window.contentView = skinView
+        skinView.uiScale = WindowManager.shared.playerScale
         skinView.onMenu = { [weak self] point in self?.showMenu(at: point) }
         reloadSelectedSkin()
     }
@@ -129,8 +130,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     // MARK: - Sizing
 
-    /// The user sizes the window; UI Size has nothing to multiply, as the skin lays itself out for any size.
-    func applyUIScale(_ scale: CGFloat) {}
+    /// The user sizes the window; UI Size zooms the skin inside it, as Plexamp desktop's Font Size does.
+    func applyUIScale(_ scale: CGFloat) { skinView.uiScale = scale }
 
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? { window?.frame.size ?? Self.defaultSize }
 

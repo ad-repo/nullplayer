@@ -44,11 +44,17 @@ final class PlexampSkinMainView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// UI Size, as Plexamp desktop's Font Size: it zooms the skin inside the window, which keeps its size.
+    var uiScale: CGFloat = 1 {
+        didSet { stage?.zoom = Self.zoom(uiScale); drawFrame() }
+    }
+    /// Window points per skin point: Plexamp's Normal Font Size is 0.8 (skins.md § `scale`), at UI Size 100%.
+    static func zoom(_ uiScale: CGFloat) -> Double { 0.8 * Double(max(0.1, uiScale)) }
+
     var skin: PlexampSkin? {
         didSet {
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: shaders) }
-            // The desktop's Font Size at Plexamp's Normal (skins.md § `scale`).
-            stage?.zoom = 0.8
+            stage?.zoom = Self.zoom(uiScale)
             press = nil
             accessibilityElements = [:]
             drawFrame()

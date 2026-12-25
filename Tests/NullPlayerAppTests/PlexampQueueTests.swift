@@ -111,4 +111,10 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertEqual(m.layoutSize.height, 594, accuracy: 1e-6)
         XCTAssertEqual(m.layoutSize.width, 480 / (640.0 / 594), accuracy: 1e-6)
     }
+
+    /// UI Size zooms the skin as Plexamp desktop's Font Size does: 100% is Plexamp's Normal, 0.8.
+    func testUISizeIsTheDesktopZoom() {
+        XCTAssertEqual(PlexampSkinMainView.zoom(1), 0.8, accuracy: 1e-9)
+        XCTAssertEqual(PlexampSkinMainView.zoom(1.5), 1.2, accuracy: 1e-9)
+    }
 }
