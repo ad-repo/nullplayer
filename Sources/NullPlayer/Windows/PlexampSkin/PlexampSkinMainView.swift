@@ -120,7 +120,7 @@ final class PlexampSkinMainView: NSView {
 
     private func drawFrame() {
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
-        let content = MainActor.assumeIsolated { host.update(stage.machine) }
+        let content = MainActor.assumeIsolated { host.update(stage.machine, window: bounds.size) }
         stage.content = content
         let scale = window?.backingScaleFactor ?? 2
         if let image = stage.frame(window: bounds.size, pixelRatio: Double(scale)) {

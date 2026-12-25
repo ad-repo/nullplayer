@@ -23,6 +23,18 @@ final class PlexampQueueTests: XCTestCase {
 
     private func index(_ n: PlexampSceneNode) -> Int { Int(PlexampBuiltins.member(n.entry ?? .void, "queueIndex").number) }
 
+    /// Plexamp's desktop grants Side by side only in a window at least as wide as it is tall (the oracle:
+    /// 700x900 and 800x900 below, 900x900 and 700x600 beside).
+    func testATallWindowKeepsTheQueueBelowWhateverTheListenerWants() throws {
+        XCTAssertFalse(PlexampSkinHost.beside(wanted: true, window: CGSize(width: 700, height: 900)))
+        XCTAssertTrue(PlexampSkinHost.beside(wanted: true, window: CGSize(width: 900, height: 900)), "square is wide enough")
+        XCTAssertFalse(PlexampSkinHost.beside(wanted: false, window: CGSize(width: 1200, height: 600)))
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: PlexampSkinHost.beside(wanted: true, window: CGSize(width: 700, height: 900)))
+        _ = stage.frame(window: CGSize(width: 700, height: 900), pixelRatio: 1)
+        XCTAssertEqual(stage.queueAt, 0, "below")
+        XCTAssertNil(stage.columnRect)
+    }
+
     func testTheNanoQueueGoesBesideAWideWindowAtItsWidth() throws {
         let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
         _ = stage.frame(window: CGSize(width: 1100, height: 700), pixelRatio: 1)
@@ -78,5 +90,15 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "center"), 325)
         XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "nearest"), 250, "just far enough to show its foot")
         XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 300, align: "nearest"), 300, "already in view: stays")
+    }
+
+    /// A design of one fixed size (`"scale": {"fit": [w, h]}`, Wheel's iPod) is drawn as large as fits,
+    /// whatever the zoom: it was read at the top level, where no skin puts it, and Wheel came out at the
+    /// zoom alone, 600x800 points for a 480x640 part, its iPod squeezed.
+    func testFitIsAScaleSetting() {
+        let m = PlexampSkinMetrics.compute(["scale": ["fit": [360, 594]]], window: CGSize(width: 480, height: 640), zoom: 0.8)
+        XCTAssertEqual(m.scale, 640.0 / 594, accuracy: 1e-9, "as large as fits: the height binds")
+        XCTAssertEqual(m.layoutSize.height, 594, accuracy: 1e-6)
+        XCTAssertEqual(m.layoutSize.width, 480 / (640.0 / 594), accuracy: 1e-6)
     }
 }

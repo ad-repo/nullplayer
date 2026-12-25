@@ -30,6 +30,8 @@ final class PlexampOracleRenderTests: XCTestCase {
             let stage = PlexampSkinStage(skin: skin, shaders: shaders)
             PlexampOracleFixture.apply(to: stage)
             for size in sizes {
+                // As the host grants Side by side, window by window.
+                stage.machine.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: size))
                 // Frames until eases settle at the paused state (the oracle waited ~2 s after each change).
                 for _ in 0..<30 { _ = stage.frame(window: size, pixelRatio: 2) }
                 let image = try XCTUnwrap(stage.frame(window: size, pixelRatio: 2))
@@ -43,7 +45,8 @@ final class PlexampOracleRenderTests: XCTestCase {
 
 /// The oracle's capture state: The Cult's *Love* (1985) from the user's Plex library, "Nirvana" paused at
 /// 1:30, volume 100, the queue beside the player, Plexamp's dark theme, desktop zoom 0.8. The cover is
-/// the one NullPlayer drew (`PLEXAMP_DUMP_COVER`), kept beside the captures as `cover.png`.
+/// Plexamp's own, cropped from a capture (`cover-oracle.png`, 513 px): `cover.png` is where a
+/// `PLEXAMP_DUMP_COVER` run writes whatever was playing, and one overwrote it with another album's.
 enum PlexampOracleFixture {
     static let folder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/NullPlayer/PlexampOracle")
@@ -58,7 +61,7 @@ enum PlexampOracleFixture {
     ]
 
     static var cover: CGImage? {
-        let url = folder.appendingPathComponent("cover.png")
+        let url = folder.appendingPathComponent("cover-oracle.png")
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }

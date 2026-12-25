@@ -14,7 +14,8 @@ struct PlexampSkinMetrics {
     /// A `fit` design is drawn as large as fits, whatever the zoom.
     static func compute(_ json: [String: Any], window: CGSize, zoom: Double = 1) -> PlexampSkinMetrics {
         let w = max(Double(window.width), 1), h = max(Double(window.height), 1)
-        if let fit = json["fit"] as? [NSNumber], fit.count == 2 {
+        // `fit` is one of the `scale` settings (skins.md § *A skin grows with a big window*).
+        if let fit = (json["scale"] as? [String: Any])?["fit"] as? [NSNumber], fit.count == 2 {
             let fw = fit[0].doubleValue, fh = fit[1].doubleValue
             let s = min(w / fw, h / fh)
             return PlexampSkinMetrics(layoutSize: CGSize(width: w / s, height: h / s), scale: s)

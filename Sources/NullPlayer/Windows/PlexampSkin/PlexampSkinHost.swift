@@ -77,7 +77,11 @@ final class PlexampSkinHost {
     }
 
     /// Fills the machine's inputs and returns the content for one frame.
-    func update(_ machine: PlexampMachine) -> PlexampSkinContent {
+    /// `beside` (skins.md § Inputs): the listener's Side by side, which Plexamp's desktop window grants only
+    /// while it is at least as wide as it is tall (measured: `reference/harness.md` § *The oracle*).
+    nonisolated static func beside(wanted: Bool, window: CGSize) -> Bool { wanted && window.width >= window.height }
+
+    func update(_ machine: PlexampMachine, window: CGSize) -> PlexampSkinContent {
         let now = Date()
         let realDt = min(0.25, now.timeIntervalSince(lastFrame))
         lastFrame = now
@@ -138,7 +142,7 @@ final class PlexampSkinHost {
         set("channels", .int(track?.channels ?? 0))
         set("artCurrent", .bool(track.map { covers[Self.coverKey($0)] != nil } ?? false))
         set("awake", .float(1))
-        set("beside", .bool(UserDefaults.standard.bool(forKey: Self.besideKey)))
+        set("beside", .bool(Self.beside(wanted: UserDefaults.standard.bool(forKey: Self.besideKey), window: window)))
         set("hasBattery", .bool(false))
         set("track", .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
