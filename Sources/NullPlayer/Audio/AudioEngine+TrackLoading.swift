@@ -93,9 +93,25 @@ extension AudioEngine {
             return
         }
         playbackGeneration += 1
+        let request = LocalTrackPreparation.Request(track: track, index: index,
+            playbackGeneration: playbackGeneration, policy: .immediate(userInitiated: userInitiated), intent: .playing)
+        // A cue song ends at its mark with the album's file still open; preparing that file for each song would
+        // copy it from a network volume every time. A song the user picks opens its file again, as any file does:
+        // it may have changed on disk.
+        if track.isCueTrack, !userInitiated, finishLoadWithOpenFile(request) { return }
         prepareForLocalTrackLoad()
-        prepareLocalTrack(LocalTrackPreparation.Request(track: track, index: index,
-            playbackGeneration: playbackGeneration, policy: .immediate(userInitiated: userInitiated), intent: .playing))
+        prepareLocalTrack(request)
+    }
+
+    /// Cue neighbours reuse the reader and its backing owner/normalization. False, with nothing done, when
+    /// another file is open, or a fade is under way, which only the full load resets.
+    private func finishLoadWithOpenFile(_ request: LocalTrackPreparation.Request) -> Bool {
+        guard !isStreamingPlayback, !isCrossfading, let openFile = audioFile,
+              currentTrack?.url == request.track.url else { return false }
+        makePlayerNodePrimary()
+        clearGaplessSuccessor()
+        finishLocalTrackLoad(request, result: .success(openFile), reuseExistingFile: true)
+        return true
     }
 
     /// Shows the track as current, with no reader, while its file prepares off main. A Pause
@@ -196,13 +212,7 @@ extension AudioEngine {
         let request = LocalTrackPreparation.Request(track: track, index: currentIndex,
             playbackGeneration: playbackGeneration, policy: .transport(transport), intent: intent)
 
-        // Cue neighbours reuse the reader and its backing owner/normalization.
-        if !isStreamingPlayback, let openFile = audioFile, currentTrack?.url == track.url {
-            makePlayerNodePrimary()
-            clearGaplessSuccessor()
-            finishLocalTrackLoad(request, result: .success(openFile), reuseExistingFile: true)
-            return
-        }
+        if finishLoadWithOpenFile(request) { return }
         prepareForLocalTrackLoad()
         do {
             if let file = try LocalAudioFile.openNatively(track.url) {
@@ -264,7 +274,7 @@ extension AudioEngine {
         if reuseExistingFile {
             // Keep existing normalizationGain (already analyzed + applied for this file).
         } else if volumeNormalizationEnabled {
-            analyzeAndApplyNormalization(file: newAudioFile, generation: generation)
+            analyzeAndApplyNormalization(file: newAudioFile)
         } else {
             normalizationGain = 1.0
             applyNormalizationGain()

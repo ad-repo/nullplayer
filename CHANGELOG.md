@@ -24,6 +24,19 @@
   windows wear brushed metal like its face:
   steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
 
+#### Playback
+
+- **Shuffle by Album.** **Shuffle ▸ Shuffle by Album**, in the right-click and Playback menus: whole albums
+  play in random order, each from its first song to its last. It works with every skin's Shuffle button.
+  **Shuffle** is now a submenu; **Shuffle ▸ Shuffle** switches it on and off (#1241).
+- **Next Album and Previous Album.** In the same **Shuffle** submenu, with **⌥⌘B** and **⌥⌘Z** in every
+  skin (#1241).
+- **A cue sheet's song ends where the sheet says.** With songs moved or removed, shuffled, or under Repeat,
+  a song played on through the rest of its file before the next one started. The time shown no longer falls
+  a little further behind the audio with each song of a sheet played in order (#1241).
+- **Volume normalization is kept after an early seek.** Seeking in the first moments of a song could leave
+  it at its original loudness (#1241).
+
 #### Classic skins and Audion faces
 
 - **Drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an

@@ -252,9 +252,10 @@ struct CueSheet {
         for i in 0..<cue.entries.count {
             let entry = cue.entries[i]
 
-            // Determine cueEndOffset: next entry's startTime, or nil for last entry
+            // Determine cueEndOffset: next entry's startTime, or nil for last entry. Nil also where the next one
+            // does not start later: it is the first of another FILE, whose times begin at zero again.
             let cueEndOffset: TimeInterval? = {
-                guard i + 1 < cue.entries.count else { return nil }
+                guard i + 1 < cue.entries.count, cue.entries[i + 1].startTime > entry.startTime else { return nil }
                 return cue.entries[i + 1].startTime
             }()
 
