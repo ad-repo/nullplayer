@@ -415,6 +415,32 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         try await wait("listed") { !playlists.names.isEmpty }
     }
 
+    /// A list the manager was still fetching when the server changed goes to whoever asked, but is not kept
+    /// as the new server's. A reconnection to the same server keeps it.
+    func testPlaylistsThatArriveAfterTheServerChangedAreNotCached() async throws {
+        PlexStub.servers = ["home", "away"]
+        readLogin()
+        await plex.serverRefreshTask?.value
+        let server = try XCTUnwrap(plex.currentServer)
+        PlexStub.playlistsDelay = 0.6
+        for next in ["home", "away"] {
+            plex.clearCachedContent()
+            PlexStub.playlistsAsked = []
+            let late = Task { try await plex.fetchPlaylists() }
+            try await wait("asked") { PlexStub.playlistsAsked == ["home"] }
+            let client = plex.serverClient
+            // `server` again is a new client of it.
+            try await plex.connect(to: next == "home" ? server : XCTUnwrap(plex.servers.first { $0.id == next }))
+            XCTAssertFalse(plex.serverClient === client)
+            XCTAssertTrue(plex.cachedPlaylists.isEmpty, "still on its way")
+            let homes = try await late.value
+            XCTAssertEqual(homes.map(\.title), ["home mix"])
+            XCTAssertEqual(plex.cachedPlaylists.map(\.title), next == "home" ? ["home mix"] : [])
+        }
+        let aways = try await LibrarySourcePlaylist.list(of: .plex(serverId: "away"))
+        XCTAssertEqual(aways.map(\.name), ["away mix"])
+    }
+
     /// Only who asks hears of a connection: a .wmz skin builds its catalog when it always did.
     func testOnlyAnObserverThatAsksHearsOfConnections() async throws {
         readLogin()
@@ -440,10 +466,13 @@ private final class PlexStub: URLProtocol {
     static var listings = 0, connections = 0
     /// How long a playlist's tracks take, and the servers asked for one's.
     static var itemsDelay = 0.05, itemsAsked: [String] = []
+    /// The same for a server's list of playlists.
+    static var playlistsDelay = 0.05, playlistsAsked: [String] = []
 
     static func reset() {
         plexTVIsUp = true; servers = ["home"]; offServers = []; silentServers = []; librariesStatus = 200
         listings = 0; connections = 0; itemsDelay = 0.05; itemsAsked = []
+        playlistsDelay = 0.05; playlistsAsked = []
     }
 
     /// Every Plex client makes its session from `.default`; a second call puts it back.
@@ -462,10 +491,12 @@ private final class PlexStub: URLProtocol {
         let server = url.host?.replacingOccurrences(of: ".test", with: "") ?? ""
         DispatchQueue.main.async {
             if path.hasSuffix("/items") { Self.itemsAsked.append(server) }
+            if path.hasSuffix("/playlists") { Self.playlistsAsked.append(server) }
             if isListing { Self.listings += 1 } else if path.isEmpty || path == "/" { Self.connections += 1 }
         }
         if !isListing, Self.silentServers.contains(server) { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (path.hasSuffix("/items") ? Self.itemsDelay : 0.05)) { [self] in
+        let delay = path.hasSuffix("/items") ? Self.itemsDelay : path.hasSuffix("/playlists") ? Self.playlistsDelay : 0.05
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
             guard isListing ? Self.plexTVIsUp : !Self.offServers.contains(server) else {
                 client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
                 return
