@@ -211,7 +211,9 @@ final class PlexampRenderer {
             if let box = self.scrollBox, box.node == ObjectIdentifier(n.node) {
                 self.drawScrolled(n.children, in: box.frame, offset: box.offset, fade: box.fade, c)
             } else {
-                for child in self.ordered(n.children) where !backdrop || Self.isBackdropLayer(child) { self.draw(child, in: c) }
+                for child in self.ordered(n.children) where !backdrop || Self.isBackdropLayer(child) {
+                    if n.type == "repeat" { self.drawSwiped(child, in: c) } else { self.draw(child, in: c) }
+                }
             }
             self.backdropOnly = backdrop
             c.restoreGState()
@@ -257,6 +259,39 @@ final class PlexampRenderer {
         else { return nil }
         // A stroke's half and an icon's overhang past its box.
         return area.insetBy(dx: -reach - 4, dy: -reach - 4)
+    }
+
+    /// A repeat's item, and the swipe under way on it: an item that reads `item.swipe`/`item.swipeX` draws the
+    /// swipe itself; any other slides whole with the pointer over the standard player's look, Up Next's red
+    /// with a trash can that fills once letting go takes the row out (skins.md § *A play queue*).
+    private func drawSwiped(_ item: PlexampSceneNode, in ctx: CGContext) {
+        guard let swipe = content.swipe, swipe.x < 0,
+              Int(PlexampBuiltins.member(item.entry ?? .void, "queueIndex").number) == swipe.index,
+              !Self.readsSwipe(item.node) else { draw(item, in: ctx); return }
+        let row = item.frame
+        ctx.saveGState()
+        ctx.clip(to: row)
+        ctx.setFillColor(CGColor(srgbRed: 0.87, green: 0.22, blue: 0.24, alpha: 1))
+        ctx.fill(row)
+        let armed = swipe.x / max(swipe.width, 1) <= -PlexampSkinContent.swipeArms
+        let side = min(22, row.height * 0.5)
+        drawIcon(named: armed ? "trash-filled" : "trash", color: 0xFFFF_FFFF,
+                 in: CGRect(x: row.maxX - side - 16, y: row.midY - side / 2, width: side, height: side), ctx)
+        ctx.translateBy(x: CGFloat(swipe.x), y: 0)
+        draw(item, in: ctx)
+        ctx.restoreGState()
+    }
+
+    private static var readsSwipeCache: [ObjectIdentifier: Bool] = [:]
+    private static func readsSwipe(_ node: PlexampNode) -> Bool {
+        let key = ObjectIdentifier(node)
+        if let hit = readsSwipeCache[key] { return hit }
+        func walk(_ n: PlexampNode) -> Bool {
+            n.properties.values.contains { ($0 as? String)?.contains("item.swipe") == true } || n.children.contains(where: walk)
+        }
+        let reads = walk(node)
+        readsSwipeCache[key] = reads
+        return reads
     }
 
     /// The scrolling box's rows: clipped to it, moved up by the scroll, and faded out at its foot.

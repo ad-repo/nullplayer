@@ -113,6 +113,21 @@ final class PlexampSkinMainView: NSView {
     }
 
     static let restInterval: TimeInterval = 0.25
+    /// The width of the queue row a repeat drew for `index`, in skin points.
+    private func rowWidth(_ index: Int) -> CGFloat? {
+        var width: CGFloat?
+        for scene in [stage?.lastBelow, stage?.lastScene].compactMap({ $0 }) where width == nil {
+            scene.visit { n in
+                guard width == nil, n.type == "repeat" else { return }
+                width = n.children.first { Int(PlexampBuiltins.member($0.entry ?? .void, "queueIndex").number) == index }?.frame.width
+            }
+        }
+        return width
+    }
+
+    /// Where the pointer went down, and the queue row being swiped out (`PlexampSkinContent.swipe`).
+    private var pressedAt: NSPoint?
+    private var swipe: (index: Int, x: Double, width: Double)?
     /// How many frames in a row came out the same as the one before, and that frame's pixels.
     private var restingFrames = 0
     private var lastPixels: CFData?
@@ -128,7 +143,8 @@ final class PlexampSkinMainView: NSView {
 
     func drawFrame() {
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
-        let content = MainActor.assumeIsolated { host.update(stage.machine, window: bounds.size) }
+        var content = MainActor.assumeIsolated { host.update(stage.machine, window: bounds.size) }
+        content.swipe = swipe
         stage.content = content
         let scale = window?.backingScaleFactor ?? 2
         // The title bar the traffic lights sit in, which the skin is drawn under (`safe` keeps clear of it).
@@ -248,6 +264,7 @@ final class PlexampSkinMainView: NSView {
             return
         }
         let n = h.node, p = h.local(viewPoint(event))
+        pressedAt = viewPoint(event)
         switch n.type {
         case "seek", "seekprint":
             press = .seek(h)
@@ -284,6 +301,16 @@ final class PlexampSkinMainView: NSView {
                 turnDial(h.node, by: step)
             }
             press = .dial(h, lastAngle: a, turned: total)
+        case .key(let h):
+            // A row still to play dragged right to left is swiped out of the queue (skins.md § *A play queue*).
+            guard let stage, let entry = h.node.entry, let start = pressedAt else { break }
+            let index = Int(PlexampBuiltins.member(entry, "queueIndex").number)
+            let s = CGFloat(stage.lastMetrics?.scale ?? 1)
+            let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
+            guard swipe != nil || (dx < -6 && abs(dx) > abs(dy) * 1.5),
+                  index > MainActor.assumeIsolated({ WindowManager.shared.audioEngine.currentIndex }) else { break }
+            swipe = (index, Double(min(0, dx)), Double(rowWidth(index) ?? h.node.frame.width))
+            stage.renderer.pressedControl = nil
         default: break
         }
         drawFrame()
@@ -326,6 +353,13 @@ final class PlexampSkinMainView: NSView {
             stage?.renderer.pressedControl = nil
             stage?.machine.inputs["dialTouch"] = .float(0)
             drawFrame()
+        }
+        if let s = swipe {
+            swipe = nil
+            if s.x / max(s.width, 1) <= -PlexampSkinContent.swipeArms {
+                MainActor.assumeIsolated { PlaylistMenuBuilder.removeTracks(at: [s.index]) }
+            }
+            return
         }
         switch press {
         case .seek(let h):

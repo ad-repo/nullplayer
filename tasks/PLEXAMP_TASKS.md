@@ -14,7 +14,7 @@ Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *Wha
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P9 | **The queue's remaining behaviour.** Drawn under the player and beside it (`queueAt`, `queueWidth`, `queueBackdrop` with its scrim and `queueScrimBlur`, `queueFade`, `scrolls`, `follow`, `item.hovered`, the playlist surface router), its rows rated and read by a screen reader. Still missing: a row's swipe to remove (`item.swipe`: Contact, Flow, the nano, Swiss) and drag to move (`item.held`, no corpus skin), and `bleed`'s rubber-band (a backdrop layer growing as the page is pulled past its end, skins.md § `bleed`; our page clamps its scroll, so it waits on overscroll). `pool` repeats (25 skins) are a Listen Together party's pool, rightly empty in NullPlayer | 4 | the nano's and Swiss's rows remove on a swipe as Plexamp's do |
+| P9 | **The queue's last two gestures.** In (2026-12-25): everything drawn and scrolled, and a row still to play swiped right to left with the pointer goes out of the queue (`item.swipe`, `swipeX`, `swipeArmed` read; the standard look, Up Next's red and a trash can, drawn for an item that reads none; checked live in Rose: 16 entries to 15). Still missing: a row held a moment and dragged moves, the rows it passes making room (`item.held`; held and let go where it was opens the row's menu, which the right-click does now), and `bleed`'s rubber-band (a backdrop layer growing as the page is pulled past its end; our page clamps its scroll, so it waits on overscroll). `pool` repeats (25 skins) are a party's pool, rightly empty here | 47 | a row dragged after a hold moves in Rose and Unit; a page pulled past its top grows its backdrop |
 
 ## Parity with the other families
 

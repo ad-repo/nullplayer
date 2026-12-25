@@ -117,4 +117,20 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertEqual(PlexampSkinMainView.zoom(1), 0.8, accuracy: 1e-9)
         XCTAssertEqual(PlexampSkinMainView.zoom(1.5), 1.2, accuracy: 1e-9)
     }
+
+    /// A row being swiped reads how far it's pulled, as a share and in points, and armed past 40%.
+    func testASwipedRowReadsItsSwipe() {
+        var content = PlexampSkinContent()
+        content.queue = (0..<3).map { .init(title: "T\($0)", artist: "A", album: "B", duration: 200, rating: -1,
+                                              albumID: 1, artistID: 1, cover: nil) }
+        content.current = 0
+        content.swipe = (index: 2, x: -150, width: 300)
+        let row = content.record(2), other = content.record(1)
+        XCTAssertEqual(PlexampBuiltins.member(row, "swipe").number, -0.5, accuracy: 1e-9)
+        XCTAssertEqual(PlexampBuiltins.member(row, "swipeX").number, -150)
+        XCTAssertTrue(PlexampBuiltins.member(row, "swipeArmed").truth)
+        XCTAssertEqual(PlexampBuiltins.member(other, "swipe").number, 0, "only the row swiped")
+        content.swipe = (index: 2, x: -60, width: 300)
+        XCTAssertFalse(PlexampBuiltins.member(content.record(2), "swipeArmed").truth, "a fifth: not yet")
+    }
 }

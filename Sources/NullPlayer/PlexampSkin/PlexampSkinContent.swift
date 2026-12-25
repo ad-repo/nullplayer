@@ -22,6 +22,11 @@ struct PlexampSkinContent {
     var queue: [Entry] = []
     /// The playing entry's index in `queue`; nil with nothing playing.
     var current: Int?
+    /// A row being swiped out of the queue: its queue index, how far it's pulled in points (0 and below)
+    /// and its width (skins.md § *A play queue*: `item.swipe`, `item.swipeX`, `item.swipeArmed`).
+    var swipe: (index: Int, x: Double, width: Double)?
+    /// The share of its width past which letting a swiped row go takes it out.
+    static let swipeArms = 0.4
 
     /// A queue entry as the language reads it (`queue[i]` and a repeat's `item`).
     func record(_ index: Int, drawnAt drawn: Int = 0, count: Int = 0) -> PlexampValue {
@@ -31,6 +36,7 @@ struct PlexampSkinContent {
         }
         let e = queue[index]
         let rel = index - (current ?? 0)
+        let swiped = swipe.flatMap { $0.index == index ? (x: $0.x, share: $0.x / max($0.width, 1)) : nil } ?? (x: 0, share: 0)
         let playing = current.map { queue.indices.contains($0) ? queue[$0] : nil } ?? nil
         return .record([
             "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.album), "addedBy": .string(""),
@@ -42,7 +48,8 @@ struct PlexampSkinContent {
             "sameArtist": .bool(playing.map { $0.artist == e.artist && !e.artist.isEmpty } ?? false),
             "similarity": .float(-1), "addedByMe": .bool(false), "byDj": .bool(false), "added": .bool(false),
             "poolIndex": .int(-1), "ready": .bool(true), "appear": .float(1), "hovered": .bool(false),
-            "swipe": .float(0), "swipeX": .float(0), "swipeArmed": .bool(false), "held": .bool(false),
+            "swipe": .float(swiped.share), "swipeX": .float(swiped.x), "swipeArmed": .bool(swiped.share <= -Self.swipeArms),
+            "held": .bool(false),
             "queueIndex": .int(index),
         ])
     }
