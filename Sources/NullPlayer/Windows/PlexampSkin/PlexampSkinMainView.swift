@@ -37,6 +37,9 @@ final class PlexampSkinMainView: NSView {
         layer?.contentsGravity = .resize
         layer?.backgroundColor = NSColor.black.cgColor
         MainActor.assumeIsolated { host.onContentChange = { [weak self] in self?.needsFrame = true } }
+        setAccessibilityIdentifier("PlexampSkinMainView")
+        setAccessibilityRole(.group)
+        registerForDraggedTypes([.fileURL])
     }
 
     required init?(coder: NSCoder) { nil }
@@ -45,11 +48,15 @@ final class PlexampSkinMainView: NSView {
         didSet {
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: shaders) }
             press = nil
+            accessibilityElements = [:]
             drawFrame()
         }
     }
 
     private var needsFrame = true
+    /// Kept across `accessibilityChildren()` calls, by control, so VoiceOver's focus survives a frame;
+    /// a new skin drops them.
+    var accessibilityElements: [PlexampRenderer.ControlKey: PlexampSkinAccessibilityElement] = [:]
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -117,7 +124,7 @@ final class PlexampSkinMainView: NSView {
 
     private func viewPoint(_ event: NSEvent) -> NSPoint { convert(event.locationInWindow, from: nil) }
 
-    private static func isControl(_ n: PlexampSceneNode) -> Bool {
+    static func isControl(_ n: PlexampSceneNode) -> Bool {
         switch n.type {
         case "button", "seek", "seekprint", "volume", "dial": return true
         case "text": return n.node.properties["action"] as? String != nil && (n.node.properties["action"] as? String) != ""
@@ -288,7 +295,7 @@ final class PlexampSkinMainView: NSView {
     }
 
     /// A key let go over itself: its action, or its `onTap` for a node with a role.
-    private func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
+    func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
         guard let machine = stage?.machine else { return }
         machine.externals["item"] = n.entry ?? .void
         if n.node.properties["role"] as? String == "button" {
@@ -297,7 +304,10 @@ final class PlexampSkinMainView: NSView {
         let action = n.node.value("action", machine: machine)?.text ?? ""
         guard !action.isEmpty else { return }
         MainActor.assumeIsolated {
-            _ = host.perform(action, entry: n.entry, machine: machine, menuAt: { [weak self] in self?.onMenu?(viewPoint) },
+            _ = host.perform(action, entry: n.entry, machine: machine, menuAt: { [weak self] menu in
+                guard let self else { return }
+                if let menu { menu.popUp(positioning: nil, at: viewPoint, in: self) } else { self.onMenu?(viewPoint) }
+            },
                              queue: { [weak self] in self?.toggleQueue() })
         }
     }
