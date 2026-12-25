@@ -288,7 +288,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
     /// The playlists of the source the library is on, for a skin's playlist tabs, after the queue's own
     /// (`AIMPSkinSourcePlaylists`), by `QueuePlaylist.id`; and the one the queue was loaded from, which
-    /// may be none of them, nil for no playlist.
+    /// may be none of them, nil for no playlist: only then has the queue no name of its own.
     var sourcePlaylists: [SourcePlaylist] = []
     var openPlaylist: String?
     /// The one being opened, its tracks still on their way.
@@ -311,7 +311,7 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// or the one on its way. A queue from none of them has its own tab before them:
     /// under its name, or beside other playlists "Queue", where AIMP's "Default" would read as one of them.
     var playlistTabs: [PlaylistTab] {
-        let unnamed = playlistName == Self.defaultPlaylistName && !sourcePlaylists.isEmpty, lit = litPlaylist
+        let unnamed = openPlaylist == nil && !sourcePlaylists.isEmpty, lit = litPlaylist
         let queue = PlaylistTab(id: nil, name: unnamed ? "Queue" : playlistName, lit: lit == nil, isLoading: false)
         let queueHasTab = !sourcePlaylists.contains { $0.id == openPlaylist }
         return (queueHasTab ? [queue] : []) + sourcePlaylists.map {

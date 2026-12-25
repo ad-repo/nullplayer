@@ -103,25 +103,18 @@ extension AudioEngine {
         return RadioManager.shared.isActive && !shouldStopRadio
     }
     
+    /// Whether `loadTracks` takes a track: a remote URL (a Plex or Subsonic stream) as it is, a local file while it exists.
+    static func isLoadable(_ track: Track) -> Bool {
+        track.url.scheme == "http" || track.url.scheme == "https" || FileManager.default.fileExists(atPath: track.url.path)
+    }
+
     /// Load tracks with metadata (for Plex and other sources with pre-populated info). `source`: the
     /// playlist they are.
     func loadTracks(_ tracks: [Track], from source: QueuePlaylist? = nil) {
         NSLog("loadTracks: %d tracks, currentTrack=%@", tracks.count, currentTrack?.title ?? "nil")
         
-        // Filter out missing local files (remote URLs pass through)
-        var missingCount = 0
-        let validTracks = tracks.filter { track in
-            // Remote URLs (Plex/Subsonic streams) don't need file existence check
-            if track.url.scheme == "http" || track.url.scheme == "https" {
-                return true
-            }
-            // Local file - check existence
-            if FileManager.default.fileExists(atPath: track.url.path) {
-                return true
-            }
-            missingCount += 1
-            return false
-        }
+        let validTracks = tracks.filter(Self.isLoadable)
+        let missingCount = tracks.count - validTracks.count
         
         // Show single alert if any files were missing
         if missingCount > 0 {

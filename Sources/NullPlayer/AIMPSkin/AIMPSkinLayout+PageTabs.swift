@@ -29,7 +29,7 @@ extension AIMPSkinLayout {
             pageTabs.append(controlTab(tabs, at: box, caption: caption, font: font, lit: i == shown, offsets: tabs.offsets, clip: clip))
         }
         let cells = pageTabs.enumerated().flatMap { i, tab in
-            Self.tabTarget(control, .page(group: group, step: AIMPSkinStep(String(i))), tab: tab.rect, row: row, in: rect)
+            Self.tabTarget(control, .page(group: group, step: AIMPSkinStep(String(i))), tab: tab.rect, clip: clip, in: rect)
         }
         return (.tabs(pageTabs, picture: picture, clip: clip), cells)
     }

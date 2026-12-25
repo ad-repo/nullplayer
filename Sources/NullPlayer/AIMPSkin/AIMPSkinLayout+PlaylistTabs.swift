@@ -67,7 +67,8 @@ extension AIMPSkinLayout {
     /// playlists: from the start of the row or the top of the column, only those that fit whole,
     /// scrolled to the lit one, which lies over its neighbours where they overlap. `font` is the lit one's
     /// while nothing plays, and an idle one's where the skin gives none; `make` gives a tab in its font, at
-    /// its origin. The queue's alone takes no clicks: a press on it moves the window.
+    /// its origin. The queue's alone takes no clicks: a press on it moves the window. A playlist's alone does: a
+    /// double click loads it again, whatever the queue holds since.
     private func layOutPlaylistTabs(_ tabs: AIMPSkinControl.Tabs, font: AIMPSkinFont, picture: AIMPSkinImage?, clip: CGRect?,
                                     control: AIMPSkinControl, row: CGRect, in rect: CGRect,
                                     make: (AIMPSkinPlayerSnapshot.PlaylistTab, AIMPSkinFont, CGPoint) -> AIMPSkinTab) -> (Look, [AIMPSkinTarget]) {
@@ -91,20 +92,20 @@ extension AIMPSkinLayout {
         }
         shown = shown.filter { !$0.tab.lit } + shown.filter(\.tab.lit)
         let look = Look.tabs(shown.map(\.tab), picture: picture, clip: clip)
-        guard playlists.count > 1 else { return (look, []) }
+        guard playlists.contains(where: { $0.id != nil }) else { return (look, []) }
         // The bare row beside the tabs, a window's own in AIMP: the wheel scrolls them over it. The control's
         // right-click (`PopupMenu`) is over all of it.
         var targets = Self.offer(control, control.name ?? "", .playlistTab(id: nil, scroll: scroll), rect: rect) + shown.flatMap {
-            Self.tabTarget(control, .playlistTab(id: $0.id, scroll: scroll), tab: $0.tab.rect, row: row, in: rect)
+            Self.tabTarget(control, .playlistTab(id: $0.id, scroll: scroll), tab: $0.tab.rect, clip: clip, in: rect)
         }
         for i in targets.indices { targets[i].rightClick = control.rightClick }
         return (look, targets)
     }
 
-    /// A tab's click target: only what the painter shows, clipped to the row and to the control
-    /// (`AIMPSkinTab`); none where nothing shows.
-    static func tabTarget(_ control: AIMPSkinControl, _ kind: AIMPSkinTarget.Kind, tab: CGRect, row: CGRect, in rect: CGRect) -> [AIMPSkinTarget] {
-        var hit = tab.intersection(row).intersection(rect)
+    /// A tab's click target: only what the painter shows, within the look's `clip` where it has one
+    /// (`Look.tabs`); none where nothing shows.
+    static func tabTarget(_ control: AIMPSkinControl, _ kind: AIMPSkinTarget.Kind, tab: CGRect, clip: CGRect?, in rect: CGRect) -> [AIMPSkinTarget] {
+        var hit = clip.map(tab.intersection) ?? tab
         guard !hit.isEmpty else { return [] }
         // The painter mirrors the control about its rect (`mirrored`), so a tab lies where its reflection does.
         if control.flipX { hit.origin.x = rect.minX + rect.maxX - hit.maxX }
@@ -127,7 +128,9 @@ struct AIMPSkinTabScroll: Equatable, Sendable {
         func first(through last: Int) -> Int {
             var first = last, taken = length(last)
             while first > 0 {
-                taken += Self.advance(length(first - 1), spacing: spacing)
+                // How far any of them reaches, not the last alone: a long one may run on under its overlap.
+                let before = length(first - 1)
+                taken = max(before, Self.advance(before, spacing: spacing) + taken)
                 guard taken <= room else { break }
                 first -= 1
             }

@@ -10,6 +10,8 @@ struct LibrarySourcePlaylist: Sendable {
 
     /// `source`'s playlists. A server's are its manager's cache, or a fetch when nothing has cached
     /// them yet: Plex fills its cache only when the browser's Playlists tab is opened. Throws when that fails.
+    /// They are the server's its manager is connected to, which may not be `source`'s:
+    /// `AIMPSkinSourcePlaylists` asks `source.isConnected` before and after; a `.wmz`'s catalog does not.
     @MainActor
     static func list(of source: LibraryBrowserSource) async throws -> [LibrarySourcePlaylist] {
         func cached<T>(_ cached: [T], orFetched fetch: () async throws -> [T]) async throws -> [T] {
@@ -61,18 +63,28 @@ final class LibrarySourceObserver {
 
     /// `listed`: the source the owner last listed. `LibraryBrowserSource` has no notification of its own:
     /// the browser writes it to defaults, and a defaults change is compared against this. The owner's, not
-    /// one kept here: a change it could not take yet is told again at the next write.
-    init(listed: @escaping @MainActor () -> LibraryBrowserSource?, onChange: @escaping @MainActor () -> Void) {
+    /// one kept here: a change it could not take yet is told again at the next write. `hearsConnections`:
+    /// told of the source's server connecting and disconnecting too.
+    init(listed: @escaping @MainActor () -> LibraryBrowserSource?, hearsConnections: Bool = false,
+         onChange: @escaping @MainActor () -> Void) {
         // Each notification counts only when it is about the selected source: every server
         // announces its own preload, and reading the Plex lists again because Emby finished
         // loading re-listed playlists and refreshed every window for nothing.
-        let sources: [(Notification.Name, (LibraryBrowserSource) -> Bool)] = [
+        var sources: [(Notification.Name, (LibraryBrowserSource) -> Bool)] = [
             (MediaLibrary.libraryDidChangeNotification, { if case .local = $0 { true } else { false } }),
             (PlexManager.libraryContentDidPreloadNotification, { if case .plex = $0 { true } else { false } }),
             (SubsonicManager.libraryContentDidPreloadNotification, { if case .subsonic = $0 { true } else { false } }),
             (JellyfinManager.libraryContentDidPreloadNotification, { if case .jellyfin = $0 { true } else { false } }),
             (EmbyManager.libraryContentDidPreloadNotification, { if case .emby = $0 { true } else { false } }),
         ]
+        if hearsConnections {
+            sources += [
+                (PlexManager.connectionStateDidChangeNotification, { if case .plex = $0 { true } else { false } }),
+                (SubsonicManager.connectionStateDidChangeNotification, { if case .subsonic = $0 { true } else { false } }),
+                (JellyfinManager.connectionStateDidChangeNotification, { if case .jellyfin = $0 { true } else { false } }),
+                (EmbyManager.connectionStateDidChangeNotification, { if case .emby = $0 { true } else { false } }),
+            ]
+        }
         for (name, concerns) in sources {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated {

@@ -9,15 +9,12 @@ final class AIMPSkinSourcePlaylists {
     private let engine: AudioEngine
     private let onChange: () -> Void
     private let list: (LibraryBrowserSource) async throws -> [LibrarySourcePlaylist]
-    /// The playlists listed, each with what a queue loaded from it is known by, as it was then: a server's
-    /// takes in the server, and the one connected may change before the next list lands.
+    /// The playlists of `source`, each with what a queue loaded from it is known by.
     private var playlists: [(queue: QueuePlaylist, playable: LibraryPlayable)] = []
     private var observer: LibrarySourceObserver?
     private var listing: Task<Void, Never>?
-    /// The source last asked for its playlists.
+    /// The source last asked for its playlists; only its are listed.
     private var source: LibraryBrowserSource?
-    /// The source `playlists` are of.
-    private var listedSource: LibraryBrowserSource?
     /// Clears `openingID` as soon as another play starts.
     private var superseded: NSObjectProtocol?
     /// The playlist being opened: a server's of 16,000 tracks takes seconds. None once another play started.
@@ -40,7 +37,7 @@ final class AIMPSkinSourcePlaylists {
     var isShown = false {
         didSet {
             guard isShown != oldValue else { return }
-            observer = isShown ? LibrarySourceObserver(listed: { [weak self] in self?.source }) { [weak self] in self?.refresh() } : nil
+            observer = isShown ? LibrarySourceObserver(listed: { [weak self] in self?.source }, hearsConnections: true) { [weak self] in self?.refresh() } : nil
             isShown ? refresh() : clear()
         }
     }
@@ -49,12 +46,13 @@ final class AIMPSkinSourcePlaylists {
     private(set) var names: [AIMPSkinPlayerSnapshot.SourcePlaylist] = []
 
     /// Replaces the queue with the playlist and plays it, as the library browser's Play and Replace Queue
-    /// does, but for one with no tracks: that leaves the queue as it is.
+    /// does, but for one with no track that can be loaded, or whose server was switched meanwhile, its
+    /// tracks then the other's: that leaves the queue as it is.
     func open(_ id: String) {
-        guard id != openingID, let playlist = playlists.first(where: { $0.queue.id == id }) else { return }
+        guard id != openingID, let source, source.isConnected, let playlist = playlists.first(where: { $0.queue.id == id }) else { return }
         TrackVerb.playAndReplaceQueue.run({
             let tracks = try await playlist.playable.tracks()
-            return tracks.isEmpty ? nil : tracks
+            return source.isConnected && tracks.contains(where: AudioEngine.isLoadable) ? tracks : nil
         }, of: playlist.queue, on: engine) { [weak self] in self?.endOpening() }
         // After the play began, which ended the one before.
         openingID = id
@@ -69,26 +67,33 @@ final class AIMPSkinSourcePlaylists {
 
     /// Lists the source's playlists again. What they hold may have changed under the same names (a
     /// smart playlist's query), so they are always taken; the skin hears of other names only. A failed
-    /// fetch does not say the source has none: those already listed of it stay.
+    /// fetch does not say the source has none: those already listed of it stay. Another source's go at
+    /// once, and a server's while it is not the one connected: they would be asked of the one that is. The
+    /// observer tells when it connects.
     func refresh() {
         listing?.cancel()
-        let source = LibraryBrowserSource.restored()
+        let source = LibraryBrowserSource.restored(), isConnected = source.isConnected, isAnother = source != self.source
         self.source = source
+        if isAnother || !isConnected { show([], of: source) }
+        guard isConnected else { return }
         listing = Task { [weak self, list] in
-            let found = try? await list(source)
-            guard !Task.isCancelled, let self, found != nil || source != self.listedSource else { return }
-            self.listedSource = source
-            self.playlists = []
-            var names: [AIMPSkinPlayerSnapshot.SourcePlaylist] = []
-            for playlist in Self.listed(found ?? [], of: source) {
-                guard let queue = playlist.playable.queuePlaylist else { continue }
-                self.playlists.append((queue, playlist.playable))
-                names.append(.init(id: queue.id, name: playlist.name))
-            }
-            guard names != self.names else { return }
-            self.names = names
-            self.onChange()
+            // Whoever is connected answers: not the source's playlists if that changed meanwhile.
+            guard let found = try? await list(source), !Task.isCancelled, source.isConnected else { return }
+            self?.show(found, of: source)
         }
+    }
+
+    private func show(_ found: [LibrarySourcePlaylist], of source: LibraryBrowserSource) {
+        playlists = []
+        var names: [AIMPSkinPlayerSnapshot.SourcePlaylist] = []
+        for playlist in Self.listed(found, of: source) {
+            guard let queue = playlist.playable.queuePlaylist else { continue }
+            playlists.append((queue, playlist.playable))
+            names.append(.init(id: queue.id, name: playlist.name))
+        }
+        guard names != self.names else { return }
+        self.names = names
+        onChange()
     }
 
     /// `playlists` by name, Plex's once by title, as the library browser lists them.
@@ -101,7 +106,6 @@ final class AIMPSkinSourcePlaylists {
     private func clear() {
         listing?.cancel()
         listing = nil
-        listedSource = nil
         playlists = []
         names = []
         openingID = nil

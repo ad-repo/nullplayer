@@ -89,9 +89,9 @@ extension AIMPSkinCanvas {
     }
 
     /// A spinner where a line of text would stand in `box`, turning by the clock, sized by the `tab` it is
-    /// in: a skin's insets may leave a line no height (Bliss Dark). Eight spokes, each fainter than the
-    /// next, as the library browser's (`LibraryBrowserListPainter.drawSpinner`, which draws on the main
-    /// thread only).
+    /// in, as a skin's insets may leave a line no height (Bliss Dark), and cut at its edges. Eight spokes,
+    /// each fainter than the next, as the library browser's (`LibraryBrowserListPainter.drawSpinner`,
+    /// which draws on the main thread only).
     func drawSpinner(in box: CGRect, of tab: CGRect, alignment: AIMPSkinTextAlign, argb: UInt32) {
         let spokes = 8, radius = min(6, tab.height * 0.3, tab.width / 2)
         let x = switch alignment {
@@ -101,6 +101,7 @@ extension AIMPSkinCanvas {
         }
         let turned = Int((clock * 10).truncatingRemainder(dividingBy: Double(spokes)))
         context.saveGState()
+        context.clip(to: tab)
         context.setLineWidth(1.5)
         context.setLineCap(.round)
         for spoke in 0..<spokes {
