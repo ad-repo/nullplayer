@@ -189,7 +189,12 @@ final class PlexampRenderer {
         let layered = opacity < 0.998 || blend != nil || shadow != nil
         if layered {
             ctx.setAlpha(opacity)
-            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            let reach = shadow == nil ? 0 : CGFloat((num(n, "shadowBlur") ?? 0) * 2 + abs(num(n, "shadowX") ?? 0) + abs(num(n, "shadowY") ?? 0))
+            if let area = layerArea(n, reach: reach + CGFloat((num(n, "blur") ?? 0) * 3)) {
+                ctx.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
+            } else {
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            }
         }
         let radius = min(num(n, "radius") ?? 0, Double(min(frame.width, frame.height)) / 2)
         if let amount = num(n, "backdropBlur"), amount > 0.01 {
@@ -220,6 +225,41 @@ final class PlexampRenderer {
             body(ctx)
         }
         if layered { ctx.endTransparencyLayer() }
+    }
+
+    /// What can carry paint outside the frames under a node: a transform, an entrance, a 3D turn, its own
+    /// shadow or blur.
+    private static let movers: Set<String> = ["translateX", "translateY", "rotate", "scale", "rotateX", "rotateY", "animate", "shadow", "blur"]
+
+    /// The area a layered node and everything in it paints, `reach` points wider, to bound its transparency
+    /// layer: Core Graphics makes a layer as large as the clip, most often the whole window, and composites
+    /// all of it when the layer ends (the most of a heavy skin's frame, `PlexampFrameCostTests`). Nil, for
+    /// an unbounded layer, when something under it can paint outside its frames (`movers`, particles, the
+    /// scrolling queue, a scrolled page).
+    private func layerArea(_ n: PlexampSceneNode, reach: CGFloat) -> CGRect? {
+        guard scroll == 0, n.type != "particles" else { return nil }
+        func moves(_ node: PlexampNode) -> Bool {
+            node.properties.keys.contains(where: Self.movers.contains)
+                || node.blocks.values.contains { $0.keys.contains(where: Self.movers.contains) }
+        }
+        /// Where one node paints: its frame, and a text's lines past it either way as aligned, its glyphs past their line.
+        func painted(_ m: PlexampSceneNode) -> CGRect {
+            guard m.type == "text" else { return m.frame }
+            let f = m.frame
+            let text = m.text ?? PlexampText.layout(m.textWords, m.textStyle, maxWidth: f.width)
+            let em = CGFloat(m.textStyle.size)
+            return f.insetBy(dx: -max(0, text.size.width - f.width) - em, dy: -max(0, text.size.height - f.height) - max(em, text.lineHeight))
+        }
+        var area = painted(n)
+        func add(_ m: PlexampSceneNode) -> Bool {
+            guard m.type != "particles", !moves(m.node), scrollBox?.node != ObjectIdentifier(m.node) else { return false }
+            area = area.union(painted(m))
+            return m.children.allSatisfy(add)
+        }
+        guard scrollBox?.node != ObjectIdentifier(n.node), n.children.allSatisfy(add), area.width.isFinite, area.height.isFinite
+        else { return nil }
+        // A stroke's half and an icon's overhang past its box.
+        return area.insetBy(dx: -reach - 4, dy: -reach - 4)
     }
 
     /// The scrolling box's rows: clipped to it, moved up by the scroll, and faded out at its foot.
