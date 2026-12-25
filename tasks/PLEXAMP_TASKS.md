@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to `docs/plexamp/backlog-archive.md` once that file exists. The next free number is P12.
+  closes it, to `docs/plexamp/backlog-archive.md` once that file exists. The next free number is P13.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -34,4 +34,5 @@ Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *Wha
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
+| P12 | **The rest of motion.** Transitions, eased `hovered`/`current` blocks, an `animate` node's entrance, `item.at` easing, real `rotateX`/`rotateY`, text `scroll`, `step` and `baselineGrid` are in (`PlexampMotion`, `PlexampBaselines`; `PlexampMotionTests`). Not yet: an `animate` node's exit (a hidden node leaves the scene at once, so nothing is left to fade), a repeat's `enter`/`exit` slides and arrivals from past the end (`item.at` 3.0 to 2.0), `crossfade`, `glyphs` item programs, a `stagger`ed `appear`, and `transition` on a row's layout move | 47 | each fades or slides as `skins.md` § *What a skin costs* says, checked against the oracle in Flow and the nano's Cover Flow |
 | P8 | **particles, feedback, post, seekprint, dial** | 18/18/12/7/4 | each draws in the skins that use it, checked against the oracle |

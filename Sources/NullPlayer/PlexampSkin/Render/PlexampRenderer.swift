@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 
@@ -15,7 +16,7 @@ final class PlexampRenderer {
 
     /// A control by its tree node and the queue entry it stands for: scene nodes are made afresh each
     /// frame, so the pointer's control is named this way.
-    struct ControlKey: Equatable {
+    struct ControlKey: Hashable {
         var node: ObjectIdentifier
         var entry: Int
     }
@@ -31,6 +32,13 @@ final class PlexampRenderer {
     /// The states the node being drawn is in, inherited from the control round it.
     private var hovered = false
     private var pressed = false
+    /// What moves from frame to frame (`PlexampMotion`), and how the repeat round the node moves its entries.
+    let motion = PlexampMotion()
+    private var repeatMove: (seconds: Double, curve: PlexampCurve)?
+    /// The node being drawn flat into a picture of itself, for its 3D turn.
+    private var flattening: PlexampSceneNode?
+    private lazy var ciContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                     .outputColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
 
     init(skin: PlexampSkin, shaders: PlexampShaderRuntime? = PlexampShaderRuntime()) {
         self.skin = skin
@@ -45,6 +53,7 @@ final class PlexampRenderer {
     func draw(_ scene: PlexampScene, content: PlexampSkinContent, in ctx: CGContext, scroll: CGFloat = 0) {
         self.content = content
         self.scroll = scroll
+        motion.beginFrame(now: machine.inputs["realTime"].number)
         ctx.saveGState()
         ctx.translateBy(x: 0, y: -scroll)
         draw(scene.root, in: ctx)
@@ -55,7 +64,15 @@ final class PlexampRenderer {
 
     /// Sets what a node's expressions read: its entry and itself.
     private func enter(_ n: PlexampSceneNode) {
-        machine.externals["item"] = n.entry ?? .void
+        var entry = n.entry ?? .void
+        // `item.at`: the entry's place, eased from its old one to its new as the list moves, one track per
+        // entry whichever repeat of the list draws it (skins.md § `repeat`).
+        if case .record(var fields) = entry, let rel = fields["rel"], let move = repeatMove {
+            let key = PlexampMotion.Key(node: ObjectIdentifier(motion), entry: Int(fields["queueIndex"]?.number ?? 0), property: "item.at")
+            fields["at"] = motion.ease(key, to: .float(rel.number), seconds: move.seconds, curve: move.curve)
+            entry = .record(fields)
+        }
+        machine.externals["item"] = entry
         let r = n.frame
         machine.externals["self"] = .record(["rect": .vector(SIMD4(r.minX, r.minY, r.width, r.height), 4),
                                              "size": .vector(SIMD4(r.width, r.height, 0, 0), 2),
@@ -68,6 +85,14 @@ final class PlexampRenderer {
     /// block under the pointer, over its own (`language.md` § *Hovered and current*). Instant: the
     /// spec's 0.15 s and 0.3 s easing is the transitions row's.
     private func value(_ n: PlexampSceneNode, _ key: String) -> PlexampValue? {
+        guard let target = stateValue(n, key) else { return nil }
+        guard let timing = PlexampMotionTiming.property(n.node, key) else { return target }
+        let k = Self.key(n)
+        return motion.ease(PlexampMotion.Key(node: k.node, entry: k.entry, property: key), to: target,
+                           seconds: timing.seconds, curve: timing.curve)
+    }
+
+    private func stateValue(_ n: PlexampSceneNode, _ key: String) -> PlexampValue? {
         if hovered, let raw = n.node.blocks["hovered"]?[key] { return n.node.value("hovered." + key, raw: raw, machine: machine) }
         if PlexampBuiltins.member(n.entry ?? .void, "current").truth, let raw = n.node.blocks["current"]?[key] {
             return n.node.value("current." + key, raw: raw, machine: machine)
@@ -102,14 +127,27 @@ final class PlexampRenderer {
         defer { (hovered, pressed) = outer; machine.inputs["hovered"] = .bool(outer.0); machine.inputs["pressed"] = .bool(outer.1) }
         machine.inputs["hovered"] = .bool(hovered)
         machine.inputs["pressed"] = .bool(pressed)
+        let outerMove = repeatMove
+        defer { repeatMove = outerMove }
         enter(n)
-        let opacity = num(n, "opacity") ?? 1
+        if n.type == "repeat" { repeatMove = PlexampMotionTiming.repeatMove(n.node) }
+        var entrance = 1.0, fades = false
+        if let spec = PlexampMotionTiming.entrance(n.node) {
+            let k = Self.key(n)
+            entrance = motion.entrance(PlexampMotion.Key(node: k.node, entry: k.entry, property: ""), seconds: spec.seconds, curve: spec.curve)
+            fades = spec.fade
+        }
+        let opacity = (num(n, "opacity") ?? 1) * (fades ? entrance : 1)
         guard opacity > 0.002, n.frame.width.isFinite else { return }
         let frame = n.frame
+        if flattening !== n, (num(n, "rotateX") ?? 0) != 0 || (num(n, "rotateY") ?? 0) != 0 {
+            drawTurned(n, frame: frame, entrance: entrance, ctx)
+            return
+        }
         ctx.saveGState()
         defer { ctx.restoreGState() }
         if scroll != 0, n.node.properties["fixed"] as? Bool == true { ctx.translateBy(x: 0, y: scroll) }
-        applyTransform(n, frame: frame, ctx)
+        if flattening !== n { applyTransform(n, frame: frame, entrance: entrance, ctx) }
 
         let blend = n.node.properties["blend"] as? String
         let shadow = color(n, "shadow").flatMap { ($0 >> 24) > 0 ? $0 : nil }
@@ -149,18 +187,56 @@ final class PlexampRenderer {
         }.map(\.element)
     }
 
-    /// `translateX`, `translateY`, `rotate` (turns), `scale`, and `rotateX`/`rotateY` foreshortened about the
-    /// node's centre (a flat approximation of the spec's 3D turn until a perspective pass exists).
-    private func applyTransform(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
-        let tx = num(n, "translateX") ?? 0, ty = num(n, "translateY") ?? 0
+    /// `translateX`, `translateY`, `rotate` (turns) and `scale` about the node's centre, and the slide an
+    /// `animate` node comes in by (`entrance` below 1). The 3D turn is `drawTurned`'s.
+    private func applyTransform(_ n: PlexampSceneNode, frame: CGRect, entrance: Double = 1, _ ctx: CGContext) {
+        var tx = num(n, "translateX") ?? 0, ty = num(n, "translateY") ?? 0
+        if entrance < 1, let from = PlexampMotionTiming.entrance(n.node)?.from {
+            tx += Double(from.x) * (1 - entrance)
+            ty += Double(from.y) * (1 - entrance)
+        }
         let rotate = num(n, "rotate") ?? 0, scale = num(n, "scale") ?? 1
-        let rx = num(n, "rotateX") ?? 0, ry = num(n, "rotateY") ?? 0
-        guard tx != 0 || ty != 0 || rotate != 0 || scale != 1 || rx != 0 || ry != 0 else { return }
+        guard tx != 0 || ty != 0 || rotate != 0 || scale != 1 else { return }
         ctx.translateBy(x: frame.midX + tx, y: frame.midY + ty)
         if rotate != 0 { ctx.rotate(by: rotate * 2 * .pi) }
-        let sx = scale * cos(ry * 2 * .pi), sy = scale * cos(rx * 2 * .pi)
-        if sx != 1 || sy != 1 { ctx.scaleBy(x: sx, y: sy) }
+        if scale != 1 { ctx.scaleBy(x: scale, y: scale) }
         ctx.translateBy(x: -frame.midX, y: -frame.midY)
+    }
+
+    /// A node turned in 3D (`rotateX`, `rotateY`, `perspective`): drawn flat into a picture of itself and
+    /// everything in it, which is then mapped through the turn about its centre, after its 2D transforms.
+    private func drawTurned(_ n: PlexampSceneNode, frame: CGRect, entrance: Double, _ ctx: CGContext) {
+        var bounds = frame
+        func union(_ m: PlexampSceneNode) { bounds = bounds.union(m.frame); m.children.forEach(union) }
+        n.children.forEach(union)
+        let outer = flattening
+        flattening = n
+        let flat = offscreen(bounds) { c in self.draw(n, in: c) }
+        flattening = outer
+        guard let flat else { return }
+        let corners = [CGPoint(x: bounds.minX, y: bounds.minY), CGPoint(x: bounds.maxX, y: bounds.minY),
+                       CGPoint(x: bounds.maxX, y: bounds.maxY), CGPoint(x: bounds.minX, y: bounds.maxY)]
+        let turned = PlexampPerspective.project(corners, centre: CGPoint(x: frame.midX, y: frame.midY),
+                                                rotateX: num(n, "rotateX") ?? 0, rotateY: num(n, "rotateY") ?? 0,
+                                                perspective: num(n, "perspective") ?? 800)
+        // Core Image's space is the picture's pixels, y up.
+        let s = CGFloat(pixelScale), h = CGFloat(flat.height)
+        func ci(_ p: CGPoint) -> CIVector { CIVector(x: (p.x - bounds.minX) * s, y: h - (p.y - bounds.minY) * s) }
+        guard let filter = CIFilter(name: "CIPerspectiveTransform") else { return }
+        filter.setValue(CIImage(cgImage: flat), forKey: kCIInputImageKey)
+        filter.setValue(ci(turned[0]), forKey: "inputTopLeft")
+        filter.setValue(ci(turned[1]), forKey: "inputTopRight")
+        filter.setValue(ci(turned[2]), forKey: "inputBottomRight")
+        filter.setValue(ci(turned[3]), forKey: "inputBottomLeft")
+        guard let output = filter.outputImage, output.extent.width.isFinite, output.extent.width * output.extent.height < 16_000_000,
+              let picture = ciContext.createCGImage(output, from: output.extent) else { return }
+        let e = output.extent
+        let placed = CGRect(x: bounds.minX + e.minX / s, y: bounds.minY + (h - e.maxY) / s, width: e.width / s, height: e.height / s)
+        ctx.saveGState()
+        if scroll != 0, n.node.properties["fixed"] as? Bool == true { ctx.translateBy(x: 0, y: scroll) }
+        applyTransform(n, frame: frame, entrance: entrance, ctx)
+        ctx.draw(flipped: picture, in: placed)
+        ctx.restoreGState()
     }
 
     // MARK: - Paint
@@ -248,7 +324,12 @@ final class PlexampRenderer {
             case "resolution": return .vector(SIMD4(frame.width, frame.height, 0, 0), 2)
             case "pixelRatio": return .float(density)
             default:
-                if let raw = uniforms[u.name], let v = n.node.value("uniforms." + u.name, raw: raw, machine: machine) { return v }
+                if let raw = uniforms[u.name], let v = n.node.value("uniforms." + u.name, raw: raw, machine: machine) {
+                    guard let timing = PlexampMotionTiming.uniform(n.node, u.name) else { return v }
+                    let k = Self.key(n)
+                    return motion.ease(PlexampMotion.Key(node: k.node, entry: k.entry, property: "uniforms." + u.name), to: v,
+                                       seconds: timing.seconds, curve: timing.curve)
+                }
                 return machine[u.name]
             }
         }
@@ -337,9 +418,22 @@ final class PlexampRenderer {
         let layout = n.text ?? PlexampText.layout(n.textWords, n.textStyle, maxWidth: frame.width)
         let ink = color(n, "color") ?? 0xFFFF_FFFF
         ctx.saveGState()
-        if layout.size.width > frame.width + 0.5 { ctx.clip(to: frame.insetBy(dx: 0, dy: -layout.lineHeight)) }
+        let overflow = Double(layout.size.width - frame.width)
+        if overflow > 0.5 { ctx.clip(to: frame.insetBy(dx: 0, dy: -layout.lineHeight)) }
         ctx.setFillColor(Self.cg(ink))
-        layout.draw(in: ctx, rect: frame, align: n.textStyle.align)
+        if overflow > 0.5, let mode = n.node.properties["scroll"] as? String {
+            // One line too long slides to show its end (skins.md § `text`: `scroll`), on the wall clock.
+            let k = Self.key(n)
+            let since = motion.since(PlexampMotion.Key(node: k.node, entry: k.entry, property: ""), text: n.textWords)
+            let gap = 2 * n.textStyle.size
+            let x = PlexampTextScroll.offset(mode: mode, elapsed: since, overflow: overflow, width: Double(layout.size.width),
+                                             pause: num(n, "scrollPause") ?? 1.5, speed: num(n, "scrollSpeed") ?? 25, gap: gap)
+            let run = CGRect(x: frame.minX - CGFloat(x), y: frame.minY, width: layout.size.width, height: frame.height)
+            layout.draw(in: ctx, rect: run, align: "left")
+            if mode == "loop" { layout.draw(in: ctx, rect: run.offsetBy(dx: layout.size.width + CGFloat(gap), dy: 0), align: "left") }
+        } else {
+            layout.draw(in: ctx, rect: frame, align: n.textStyle.align)
+        }
         ctx.restoreGState()
     }
 
