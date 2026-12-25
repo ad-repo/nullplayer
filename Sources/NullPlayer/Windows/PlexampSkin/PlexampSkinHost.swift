@@ -175,8 +175,11 @@ final class PlexampSkinHost {
         if let track {
             content.cover = covers[Self.coverKey(track)]
             loadCover(track)
+            // Each entry a repeat draws, its cover and its rating (a queue row's stars, `item.rating`).
+            // ponytail: a server's ratings are fetched one track at a time; `fetchTrackDetails(trackIDs:)` batches Plex's.
             for t in Self.coverWindow(count: engine.playlist.count, current: engine.currentIndex).map({ engine.playlist[$0] }) {
                 loadCover(t)
+                loadRating(t)
             }
         }
         let remaining = max(0, duration - position)
