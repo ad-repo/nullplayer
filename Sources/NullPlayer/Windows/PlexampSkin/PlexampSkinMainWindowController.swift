@@ -1,0 +1,133 @@
+import AppKit
+import UniformTypeIdentifiers
+
+/// The Plexamp-mode main window: one resizable borderless window the skin fills, laid out for its size
+/// (`skins.md` § `scale`, `landscape`). Loads the selected skin off the main thread and shows it
+/// through `PlexampSkinMainView`; with none selected, or one that fails to load, it shows
+/// `PlexampSkinDefault`, the family's own fallback. The user sizes the window; a skin switch keeps it.
+final class PlexampSkinMainWindowController: NSWindowController, MainWindowProviding, NSWindowDelegate {
+    /// A phone's shape, the size every skin is written for first.
+    static let defaultSize = NSSize(width: 390, height: 760)
+    static let minimumSize = NSSize(width: 240, height: 240)
+
+    private let importer = PlexampSkinImporter()
+    private let skinView = PlexampSkinMainView()
+    let skinLoad = SkinLoadTask()
+    private(set) var loadedSkinURL: URL?
+    private(set) var surfaceStyle = unskinnedSurfaceStyle
+    static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
+
+    init() {
+        let window = SkinnedBorderlessWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize),
+                                             styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
+        window.backgroundColor = .black
+        window.isOpaque = true
+        window.hasSkinShadow = true
+        window.isMovableByWindowBackground = false
+        window.minSize = Self.minimumSize
+        window.title = "NullPlayer — Plexamp"
+        window.setAccessibilityIdentifier("PlexampSkinMainWindow")
+        window.center()
+        super.init(window: window)
+        window.delegate = self
+        window.contentView = skinView
+        skinView.onMenu = { [weak self] point in self?.showMenu(at: point) }
+        reloadSelectedSkin()
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    // MARK: - Choosing a skin (`SkinFileMainWindow`)
+
+    var skinSelection: SkinSelection { importer.selection }
+    func selectedSkinURL() throws -> URL? { try importer.selectedSkinURL() }
+
+    static func loadSkin(at url: URL) async throws -> PlexampSkin {
+        try await Task.detached(priority: .userInitiated) { try PlexampSkin(url: url) }.value
+    }
+
+    func importFromPanel() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [UTType(filenameExtension: "plexampskin") ?? .data, .json]
+        panel.message = "Select a Plexamp skin (.plexampskin or skin.json)"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        importSkin(from: url)
+    }
+
+    func importSkin(from url: URL) {
+        skinLoad.run({ [importer] in try await importer.importSkin(from: url) },
+                     done: { [weak self] _ in self?.reloadSelectedSkin(switching: true) },
+                     failed: { error in
+                         let alert = NSAlert()
+                         alert.messageText = "“\(url.lastPathComponent)” could not be loaded."
+                         alert.informativeText = "\(error)"
+                         alert.runModal()
+                     })
+    }
+
+    // MARK: - Presenting
+
+    /// With nil the default skin stands in; a skin that failed is logged, never shown as an error.
+    func present(_ shown: (skin: PlexampSkin, url: URL)?, error: Error?) {
+        if let shown { NSLog("PlexampSkin: loaded '%@'", shown.url.lastPathComponent) }
+        if let error { NSLog("PlexampSkin: %@", "\(error)") }
+        loadedSkinURL = shown?.url
+        skinView.skin = shown?.skin ?? (try? PlexampSkinDefault.skin())
+    }
+
+    // MARK: - Sizing
+
+    /// The user sizes the window; UI Size has nothing to multiply, as the skin lays itself out for any size.
+    func applyUIScale(_ scale: CGFloat) {}
+
+    func mainWindowSize(atScale scale: CGFloat) -> NSSize? { window?.frame.size ?? Self.defaultSize }
+
+    func restoreFrame(_ frame: NSRect) {
+        guard frame != .zero, let window else { return }
+        window.setFrame(NSRect(origin: frame.origin, size: NSSize(width: max(frame.width, Self.minimumSize.width),
+                                                                    height: max(frame.height, Self.minimumSize.height))), display: true)
+    }
+
+    func clampRestoredFrame(_ frame: NSRect) -> NSRect {
+        NSRect(origin: frame.origin, size: NSSize(width: max(frame.width, Self.minimumSize.width),
+                                                 height: max(frame.height, Self.minimumSize.height)))
+    }
+
+    // MARK: - The player's menu
+
+    private func showMenu(at point: NSPoint) {
+        let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
+        menu.popUp(positioning: nil, at: point, in: skinView)
+    }
+
+    // MARK: - MainWindowProviding
+
+    func updateTrackInfo(_ track: Track?) {}
+    func updateVideoTrackInfo(title: String, artworkTrack: Track?) {}
+    func clearVideoTrackInfo() {}
+    func updateTime(current: TimeInterval, duration: TimeInterval) {}
+    func updatePlaybackState() {}
+    func updateSpectrum(_ levels: [Float]) { skinView.updateSpectrum(levels) }
+    func skinDidChange() {}
+    func windowVisibilityDidChange() {}
+
+    func prepareForUITeardown() {
+        skinLoad.cancel()
+    }
+
+    // MARK: - Window delegate
+
+    func windowDidMove(_ notification: Notification) {
+        guard let window else { return }
+        WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
+    }
+}
+
+extension PlexampSkinMainWindowController: SkinFileMainWindow {}
+
+extension PlexampSkinMainWindowController {
+    static let mode = PlayerUIMode.plexamp
+    static let feature = AppFeature.plexampSkinMode
+    static func importer() -> PlexampSkinImporter { PlexampSkinImporter() }
+}

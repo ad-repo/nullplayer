@@ -1,0 +1,151 @@
+import XCTest
+@testable import NullPlayer
+
+/// The skin language's semantics (`plexamp-skin-guide/reference/format.md`, the spec's `language.md`).
+final class PlexampSkinLanguageTests: XCTestCase {
+    private func machine(_ program: String, settings: [PlexampSkinProgram.Setting] = []) throws -> PlexampMachine {
+        try PlexampSkinProgram.makeMachine(program: program, library: nil, settings: settings, published: [])
+    }
+
+    private func eval(_ expression: String, _ m: PlexampMachine? = nil) throws -> PlexampValue {
+        let machine = try m ?? self.machine("")
+        return try PlexampSkinProgram.compileExpression(expression, machine: machine)(machine)
+    }
+
+    func testNumbersFollowSkSL() throws {
+        XCTAssertEqual(try eval("7 / 2"), .int(3))
+        XCTAssertEqual(try eval("-7 / 2"), .int(-3))
+        XCTAssertEqual(try eval("7.0 / 2"), .float(3.5))
+        XCTAssertEqual(try eval("1.0 / 0.0"), .float(0), "division by zero is zero")
+        XCTAssertEqual(try eval("sqrt(-4.0)"), .float(0))
+        XCTAssertEqual(try eval("mod(-1.0, 3.0)"), .float(2))
+        XCTAssertEqual(try eval("max(1.0, 5.0, 3.0)"), .float(5))
+        XCTAssertEqual(try eval("float(true) + float(2 > 1)"), .float(2))
+        XCTAssertEqual(try eval("queueAt == below"), .bool(true))
+    }
+
+    func testVectorsAndSwizzles() throws {
+        XCTAssertEqual(try eval("float3(float2(1.0, 2.0), 3.0).zyx"), .vector(SIMD4(3, 2, 1, 0), 3))
+        XCTAssertEqual(try eval("(float2(1.0, 2.0) * 2.0).y"), .float(4))
+        XCTAssertEqual(try eval("length(float2(3.0, 4.0))"), .float(5))
+        XCTAssertEqual(try eval("float4(#ff0000).r"), .float(1))
+    }
+
+    func testColours() throws {
+        XCTAssertEqual(try eval("#abc"), .color(0xFFAA_BBCC))
+        XCTAssertEqual(try eval("skin.alpha(#ffffff, 0.0)"), .color(0x00FF_FFFF))
+        XCTAssertEqual(try eval("skin.hsv(0.0, 1.0, 1.0)"), .color(0xFFFF_0000))
+        XCTAssertEqual(try eval("skin.mixc(#000000, #ffffff, 0.5)"), .color(0xFF80_8080))
+        XCTAssertEqual(try eval("skin.hue(#00ff00)").number, 1.0 / 3, accuracy: 1e-9)
+        XCTAssertEqual(try eval("true ? #eeeeef : #78818b"), .color(0xFFEE_EEEF))
+    }
+
+    func testStateKeepsAndOutStartsAfresh() throws {
+        let m = try machine("""
+        state float count;
+        out float shown;
+        out color ink = #ff0000;
+        void main() { count += 1.0; if (count > 1.5) shown = count; }
+        """)
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["count"], .float(1))
+        XCTAssertEqual(m["shown"], .float(0))
+        XCTAssertEqual(m["ink"], .color(0xFFFF_0000))
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["count"], .float(2))
+        XCTAssertEqual(m["shown"], .float(2))
+    }
+
+    func testFunctionsLoopsAndArrays() throws {
+        let m = try machine("""
+        const int kN = 4;
+        state float trail[8];
+        out float total;
+        float sq(float x) { return x * x; }
+        void fill(out float a, float b) { a = b * 2.0; }
+        void main() {
+            for (int i = 0; i < kN; i++) { if (i == 3) break; trail[i] = sq(float(i)); }
+            trail[99] = 7.0;
+            float t = 0.0;
+            for (int i = 0; i < 8; i++) { t += trail[i]; }
+            fill(total, t);
+        }
+        """)
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["trail"], .array([0, 1, 4, 0, 0, 0, 0, 7]), "an index past the end is clamped to it")
+        XCTAssertEqual(m["total"], .float(24))
+    }
+
+    func testSettingsAndHandlers() throws {
+        let m = try machine("""
+        state float mode;
+        void onTap(Tap t) { mode = mode >= 2.0 ? 0.0 : mode + 1.0; skin.haptic("select"); skin.next(); }
+        """, settings: [.init(key: "finish", initial: 3)])
+        XCTAssertEqual(try eval("finish == 3", m), .bool(true))
+        XCTAssertTrue(m.runHandler("onTap", [.record([:])]))
+        XCTAssertEqual(m["mode"], .float(1))
+        XCTAssertEqual(m.takeActions(), [.haptic("select"), .next])
+    }
+
+    func testStatefulFunctionsKeepOnePerSite() throws {
+        let m = try machine("""
+        out float a, b;
+        out bool flipped;
+        state float target;
+        void main() { a = skin.ease(target, 10.0); b = skin.ease(1.0 - target, 10.0); flipped = skin.changed(target); }
+        """)
+        m.inputs["realDt"] = .float(0.05)
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["a"], .float(0), "an ease starts at its target")
+        XCTAssertEqual(m["b"], .float(1))
+        XCTAssertEqual(m["flipped"], .bool(false))
+        m["target"] = .float(1)
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["a"].number, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(m["b"].number, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(m["flipped"], .bool(true))
+        for _ in 0..<40 { m.beginFrame(); m.runMain() }
+        XCTAssertEqual(m["a"], .float(1), "an ease comes to rest exactly")
+    }
+
+    func testStrings() throws {
+        let m = try machine("out bool live; out int n; void main() { live = track.album.lower().contains(\"live\"); n = \"Björk\".length; }")
+        m.inputs["track"] = .record(["album": .string("Alive In Paris")])
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["live"], .bool(true))
+        XCTAssertEqual(m["n"], .int(5))
+    }
+
+    func testQueueAndNodesReadFromTheCaller() throws {
+        let m = try machine("out float w; void main() { w = nodes.jacket.w + queue[2].rating; }")
+        m.externals["nodes"] = .record(["jacket": .record(["w": .float(100)])])
+        m.queueEntry = { .record(["rating": .float(Double($0))]) }
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["w"], .float(102))
+    }
+
+    func testUndeclaredNameIsAnErrorWithItsPlace() {
+        XCTAssertThrowsError(try machine("void main() {\n  glowz = 1.0;\n}")) { error in
+            XCTAssertEqual((error as? PlexampSyntaxError)?.position, PlexampSourcePosition(line: 2, column: 3))
+        }
+    }
+
+    /// Every corpus skin's library and program compile (`PlexampCorpusParseTests` reads the corpus).
+    func testEveryCorpusProgramCompiles() throws {
+        var failures: [String] = []
+        let skins = try PlexampCorpus.skinJSONs()
+        for (name, json) in skins {
+            var published: [String] = []
+            PlexampCorpus.walk(json) { key, value in if key == "as", let s = value as? String, !s.hasPrefix("$") { published.append(s) } }
+            do {
+                _ = try PlexampSkinProgram.makeMachine(program: json["program"] as? String, library: json["library"] as? String,
+                                                       settings: PlexampSkinProgram.settings(from: json["settings"]),
+                                                       published: published)
+            } catch {
+                failures.append("\(name): \(error)")
+            }
+        }
+        print("PLEXAMP_COMPILE skins=\(skins.count) failures=\(failures.count)")
+        XCTAssert(failures.isEmpty, failures.joined(separator: "\n"))
+    }
+}

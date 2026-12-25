@@ -428,6 +428,7 @@ class WindowManager {
         case is AudionFaceMainWindowController: return .audion
         case is SoniqueSkinMainWindowController: return .sonique
         case is AIMPSkinMainWindowController: return .aimp
+        case is PlexampSkinMainWindowController: return .plexamp
         case is ModernMainWindowController: return .nullPlayerModern
         case is MainWindowController: return .classic
         default: return uiMode.controllerFamily
@@ -443,7 +444,7 @@ class WindowManager {
         case .nullPlayerModern: return .nullPlayerModern
         case .wmp: return .wmp
         // The shared controllers, as `.wmp`; their chrome comes from `hostedSurfaceStyle`.
-        case .audion, .sonique, .aimp: return .wmp
+        case .audion, .sonique, .aimp, .plexamp: return .wmp
         }
     }
 
@@ -1029,7 +1030,7 @@ class WindowManager {
             return walEngineController?.loadedSkinURL?.path
         case .wmp:
             return (mainWindowController as? WMPMainWindowController)?.loadedSkinURL?.path
-        case .audion, .sonique, .aimp:
+        case .audion, .sonique, .aimp, .plexamp:
             return (mainWindowController as? any SkinFileMainWindow)?.loadedSkinURL?.path
         }
     }
@@ -1148,6 +1149,7 @@ class WindowManager {
         case .audion: return AudionFaceMainWindowController()
         case .sonique: return SoniqueSkinMainWindowController()
         case .aimp: return AIMPSkinMainWindowController()
+        case .plexamp: return PlexampSkinMainWindowController()
         }
     }
     
@@ -1188,6 +1190,8 @@ class WindowManager {
         case .wmp: return (mainWindowController as? WMPMainWindowController).map(WMPSkinSurfaceRouter.init)
         case .sonique: return mainWindowController as? SoniqueSkinMainWindowController
         case .aimp: return mainWindowController as? AIMPSkinMainWindowController
+        // The skin's own queue (its `below` tree) is not drawn yet, so NullPlayer's playlist stands in (P9).
+        case .plexamp: return nil
         }
     }
 
@@ -1312,6 +1316,7 @@ class WindowManager {
         case .audion: return skinFileSurfaceStyle(AudionFaceMainWindowController.self)
         case .sonique: return skinFileSurfaceStyle(SoniqueSkinMainWindowController.self)
         case .aimp: return skinFileSurfaceStyle(AIMPSkinMainWindowController.self)
+        case .plexamp: return skinFileSurfaceStyle(PlexampSkinMainWindowController.self)
         }
     }
 
@@ -1515,6 +1520,7 @@ class WindowManager {
         case .audion: return "audion"
         case .sonique: return "sonique"
         case .aimp: return "aimp"
+        case .plexamp: return "plexamp"
         case .wmp:
             guard let controller = mainWindowController as? WMPMainWindowController else { return nil }
             return MainActor.assumeIsolated { controller.hostedInteriorScope }
@@ -4487,10 +4493,10 @@ class WindowManager {
             if isRunningModernUI { applyDefaultCenterStackFrameForCurrentHT(window, kind: kind) }
             positionSubWindow(window)
         } else if !window.isVisible, controller.wasDockedWhenHidden
-                    || uiMode.controllerFamily.hostsForeignSkin && ![.audion, .sonique].contains(uiMode.controllerFamily) {
+                    || uiMode.controllerFamily.hostsForeignSkin && ![.audion, .sonique, .plexamp].contains(uiMode.controllerFamily) {
             // Here `keepsLeftFrame` is false, so a foreign-skin window is unregistered: a skin switch
             // forgot it, and it takes the placement beside the skin, docked or detached alike.
-            // Audion and Sonique keep the old rule (only a window hidden docked is re-placed).
+            // The single canvases (Audion, Sonique, Plexamp) keep the old rule (only a window hidden docked is re-placed).
             positionSubWindow(window)
         }
         presizeHostedWindow(window)
@@ -6293,6 +6299,7 @@ class WindowManager {
         case .audion: fallbackMainSize = AudionFaceMainWindowController.unskinnedSize
         case .sonique: fallbackMainSize = SoniqueSkinMainWindowController.placeholderSize
         case .aimp: fallbackMainSize = AIMPSkinMainWindowController.placeholderSize
+        case .plexamp: fallbackMainSize = PlexampSkinMainWindowController.defaultSize
         }
         let mainSize = mainWindowController?.window?.frame.size ?? fallbackMainSize
 

@@ -239,6 +239,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return controller is AIMPSkinMainWindowController
             case .cube:
                 return controller is CubeWindowController
+            case .plexamp:
+                return controller is PlexampSkinMainWindowController
             }
         }
 

@@ -72,6 +72,7 @@ Phase 5 onward only for the rows the scan files.
 | `.wmz` | the skin's own artwork, markup, JScript | unclassified | `WMPRenderDumpTests` | `wmp-skin-guide/reference/harness.md` | `tasks/WMP_TASKS.md`, `reference/skins/` |
 | Audion | the FaceKit oracle | a defect unless a listed departure | `AudionFaceRenderDumpTests` | `audion-face-guide/reference/harness.md` | `tasks/AUDION_TASKS.md` |
 | AIMP | the skin's own artwork and XML/script, the catalog's `*_full.jpg` screenshot | unclassified | `AIMPRenderDumpTests`, `AIMPCorpusLoadTests` (load gate) | `aimp-skin-guide/reference/harness.md` | `tasks/AIMP_TASKS.md`, `docs/aimp/backlog-archive.md`, `aimp-skin-guide/reference/skins/` |
+| Plexamp | the published spec, the skin's `skin.json`, Plexamp desktop's screenshot (oracle) | defect | the render sweep (P5, not yet built) | `plexamp-skin-guide/reference/harness.md` | `tasks/PLEXAMP_TASKS.md` |
 
 Classic and Original are finished engines: work on any other family that moves them is a regression,
 whatever the argument (CLAUDE.md § Rules). An all-modes change the user asked for is not.

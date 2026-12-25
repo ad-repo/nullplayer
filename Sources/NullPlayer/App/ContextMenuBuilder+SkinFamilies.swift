@@ -115,6 +115,12 @@ extension ContextMenuBuilder {
                 skinMenuItem($0.name, #selector(MenuActions.selectAIMPSkin(_:)), representedObject: $0.name,
                              isOn: isActive && importer.selection.name == $0.name)
             }
+        case .plexamp:
+            let importer = PlexampSkinImporter()
+            return importer.installedSkins().map {
+                skinMenuItem($0.name, #selector(MenuActions.selectPlexampSkin(_:)), representedObject: $0.name,
+                             isOn: isActive && importer.selection.name == $0.name)
+            }
         // The cube picks a skin per face, from its own submenu.
         case .cube:
             return []
@@ -128,6 +134,7 @@ extension ContextMenuBuilder {
         let fileFamilies: [(PlayerUIMode, AppFeature)] = [
             (.classic, .classicMode), (.winampModern, .winampModernMode), (.wmp, .wmpSkinMode),
             (.audion, .audionFaceMode), (.sonique, .soniqueSkinMode), (.aimp, .aimpSkinMode),
+            (.plexamp, .plexampSkinMode),
         ]
         let files = fileFamilies.filter { AppCapabilities.supports($0.1) }
             .flatMap { mode, _ in skinRows(for: mode).map { (mode, $0) } }
@@ -432,6 +439,20 @@ extension ContextMenuBuilder {
             options: options, skins: [skinRows(for: .sonique)])
     }
 
+    // MARK: - Plexamp skins
+
+    static func buildPlexampSkinsMenu() -> NSMenu {
+        let options = [
+            skinMenuItem("Load Skin...", #selector(MenuActions.loadPlexampSkinFromFile)),
+            skinMenuItem("Get More Skins...", #selector(MenuActions.getMorePlexampSkins)),
+            skinMenuItem("Open Skins Folder...", #selector(MenuActions.openPlexampSkinsFolder)),
+            removeSkinItem(for: .plexamp),
+        ].compactMap { $0 }
+        return buildSkinFamilyMenu(
+            switchItem: switchItem(to: .plexamp, action: #selector(MenuActions.setPlexampMode)),
+            options: options, skins: [skinRows(for: .plexamp)])
+    }
+
     // MARK: - AIMP skins
 
     static func buildAIMPSkinsMenu() -> NSMenu {
@@ -723,13 +744,14 @@ extension MenuActions {
         case audion(name: String)
         case sonique(name: String)
         case aimp(name: String)
+        case plexamp(name: String)
 
         var name: String {
             switch self {
             case .classic(let url): return url.deletingPathExtension().lastPathComponent
             case .modernFamily(let skin, _): return skin.name
             case .winampModern(let skin): return skin.name
-            case .wmp(let name), .audion(let name), .sonique(let name), .aimp(let name): return name
+            case .wmp(let name), .audion(let name), .sonique(let name), .aimp(let name), .plexamp(let name): return name
             }
         }
     }
@@ -756,6 +778,9 @@ extension MenuActions {
         case .aimp:
             guard AppCapabilities.supports(.aimpSkinMode) else { return nil }
             return AIMPSkinImporter().selection.name.map { .aimp(name: $0) }
+        case .plexamp:
+            guard AppCapabilities.supports(.plexampSkinMode) else { return nil }
+            return PlexampSkinImporter().selection.name.map { .plexamp(name: $0) }
         case .cube:
             return nil
         }
@@ -771,7 +796,7 @@ extension MenuActions {
         let alert = NSAlert()
         alert.messageText = "Remove Skin?"
         switch skin {
-        case .wmp, .audion, .sonique, .aimp:
+        case .wmp, .audion, .sonique, .aimp, .plexamp:
             alert.informativeText = "\u{201c}\(skin.name)\u{201d} will be removed from NullPlayer. "
                 + "The original downloaded file is not affected."
         case .classic, .modernFamily, .winampModern:
@@ -809,6 +834,8 @@ extension MenuActions {
                 removeSoniqueSkin(named: name)
             case .aimp(let name):
                 removeAIMPSkin(named: name)
+            case .plexamp(let name):
+                removePlexampSkin(named: name)
             }
         } catch {
             NSAlert(error: error).runModal()

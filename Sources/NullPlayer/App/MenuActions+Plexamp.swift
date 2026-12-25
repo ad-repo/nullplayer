@@ -1,0 +1,26 @@
+import AppKit
+
+// MARK: - Plexamp skins actions
+
+/// The Skins menu's Plexamp entries; all but Get More are `SkinFileMainWindow`'s.
+@MainActor
+extension MenuActions {
+    @objc func setPlexampMode() { PlexampSkinMainWindowController.switchToFamily() }
+
+    @objc func selectPlexampSkin(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String else { return }
+        PlexampSkinMainWindowController.chooseSkin(named: name)
+    }
+
+    @objc func loadPlexampSkinFromFile() { PlexampSkinMainWindowController.loadSkinFromFile() }
+
+    /// The skins site, where people's skins are shared as `.plexampskin` downloads.
+    @objc func getMorePlexampSkins() {
+        guard let url = URL(string: "https://caldera.homes/music/skins") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc func openPlexampSkinsFolder() { PlexampSkinMainWindowController.openSkinsFolder() }
+
+    func removePlexampSkin(named name: String) { PlexampSkinMainWindowController.removeInstalledSkin(named: name) }
+}

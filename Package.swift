@@ -259,6 +259,16 @@ let package = Package(
         ),
         // Lightweight core library containing model types
         // Unit tests depend only on this target for fast compilation
+        // Yoga, the flexbox layout the Plexamp skin format names for its `style` (MIT, vendored
+        // unchanged; Sources/CYoga/README.md).
+        .target(
+            name: "CYoga",
+            path: "Sources/CYoga",
+            exclude: ["LICENSE", "README.md"],
+            sources: ["yoga"],
+            publicHeadersPath: ".",
+            cxxSettings: [.headerSearchPath("."), .unsafeFlags(["-w"])]
+        ),
         .target(
             name: "NullPlayerCore",
             dependencies: [],
@@ -313,6 +323,7 @@ let package = Package(
                 "CCoronaCore",
                 "CSmearCore",
                 "CDancerCore",
+                "CYoga",
                 "ZIPFoundation",
                 .product(name: "SQLite", package: "SQLite.swift"),
                 "AudioStreaming",

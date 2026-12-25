@@ -18,6 +18,7 @@ enum AppFeature {
     case audionFaceMode
     case soniqueSkinMode
     case aimpSkinMode
+    case plexampSkinMode
     case cubeMode
     case compactWindowVisualsMenu
 }
@@ -31,6 +32,11 @@ enum AppFeature {
 /// to know which edition that is.
 enum AppCapabilities {
     static func supports(_ feature: AppFeature) -> Bool {
+        #if !DEBUG
+        // Under construction: DEBUG builds only until its Phase 2 closes
+        // (`docs/plexamp/phase-0-decision-record.md`).
+        if feature == .plexampSkinMode { return false }
+        #endif
         #if EDITION_CUSTOM
         return EditionPolicy.supports(feature)
         #else

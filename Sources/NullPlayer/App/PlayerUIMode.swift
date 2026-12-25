@@ -15,6 +15,7 @@ import Foundation
 /// - `audion`: Panic Audion faces (folders of `index.json` + PNGs).
 /// - `sonique`: Sonique 1.x skins (`.sgf`).
 /// - `cube`: six ClassicPro `.wal` skins on the faces of one 3D cube (`Windows/Cube/`).
+/// - `plexamp`: Plexamp skins (`.plexampskin`, `skin.json`), one resizable canvas (`Windows/PlexampSkin/`).
 enum PlayerUIControllerFamily: CaseIterable {
     case classic
     case nullPlayerModern
@@ -24,6 +25,7 @@ enum PlayerUIControllerFamily: CaseIterable {
     case sonique
     case aimp
     case cube
+    case plexamp
 
     /// The traits a family declares. Every family's row is one case of `traits` below, so a new
     /// family is one row, and each trait's doc comment (on the property that reads it) says what it means.
@@ -55,6 +57,7 @@ enum PlayerUIControllerFamily: CaseIterable {
     private static let audionPlaceTrace = PlaceTrace(flag: "AUDION_PLACE_TRACE", tag: "audion")
     private static let soniquePlaceTrace = PlaceTrace(flag: "SONIQUE_PLACE_TRACE", tag: "sonique")
     private static let aimpPlaceTrace = PlaceTrace(flag: "AIMP_PLACE_TRACE", tag: "aimp")
+    private static let plexampPlaceTrace = PlaceTrace(flag: "PLEXAMP_PLACE_TRACE", tag: "plexamp")
 
     private var traits: Traits {
         switch self {
@@ -94,6 +97,11 @@ enum PlayerUIControllerFamily: CaseIterable {
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: false, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: true,
                           sizesOwnMainWindow: false, placeTrace: Self.walPlaceTrace, followsMatchWidthSetting: false)
+        // One canvas the user sizes freely: the skin lays itself out for whatever size it is given.
+        case .plexamp:
+            return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
+                          hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
+                          sizesOwnMainWindow: true, placeTrace: Self.plexampPlaceTrace, followsMatchWidthSetting: false)
         }
     }
 
@@ -202,6 +210,7 @@ enum PlayerUIMode: String, CaseIterable {
     case sonique
     case aimp
     case cube
+    case plexamp
 
     static let userDefaultsKey = "uiMode"
     private static let legacyModernEnabledKey = "modernUIEnabled"
@@ -217,6 +226,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .sonique: return "Sonique"
         case .aimp: return "AIMP"
         case .cube: return "cPro-Cube"
+        case .plexamp: return "Plexamp"
         }
     }
 
@@ -232,6 +242,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .sonique: return .sonique
         case .aimp: return .aimp
         case .cube: return .cube
+        case .plexamp: return .plexamp
         }
     }
 
@@ -243,6 +254,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .sonique: return AppCapabilities.supports(.soniqueSkinMode)
         case .aimp: return AppCapabilities.supports(.aimpSkinMode)
         case .cube: return AppCapabilities.supports(.cubeMode)
+        case .plexamp: return AppCapabilities.supports(.plexampSkinMode)
         case .classic, .nullPlayerModern, .winampModern: return true
         }
     }
@@ -266,14 +278,14 @@ enum PlayerUIMode: String, CaseIterable {
     var usesModernEQLayout: Bool {
         switch self {
         // The cube's faces are ClassicPro skins, which embed a classic 10-band EQ.
-        case .classic, .winampModern, .wmp, .audion, .aimp, .cube: return false
+        case .classic, .winampModern, .wmp, .audion, .aimp, .cube, .plexamp: return false
         case .modern, .metal, .sonique: return true
         }
     }
 
     var modernSkinFamily: ModernSkinFamily? {
         switch self {
-        case .classic, .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return nil
+        case .classic, .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp: return nil
         case .modern: return .modern
         case .metal: return .metal
         }

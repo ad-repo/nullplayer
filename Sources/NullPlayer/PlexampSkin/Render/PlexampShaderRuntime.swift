@@ -1,0 +1,164 @@
+import CoreGraphics
+import Foundation
+import Metal
+
+/// Runs a skin's translated shaders on the GPU, each into a shared-storage texture handed to the
+/// compositor as a premultiplied `CGImage`. One runtime per skin; pipelines are cached by shader name.
+final class PlexampShaderRuntime {
+    struct Compiled {
+        var shader: PlexampTranslatedShader
+        var pipeline: MTLComputePipelineState
+    }
+
+    /// A texture a shader samples: its picture and how the node's points map onto its pixels.
+    struct Input {
+        var image: CGImage?
+        /// Pixels per point and the offset in pixels (`uv_px = p * scale + offset`).
+        var scale = CGSize(width: 1, height: 1)
+        var offset = CGPoint.zero
+        var nearest = false
+        /// A picture that lasts (a cover, a skin's picture) keeps its texture; one drawn each frame
+        /// (a `post` node's children) is uploaded and let go.
+        var lasting = true
+    }
+
+    let device: MTLDevice
+    private let queue: MTLCommandQueue
+    private let linear: MTLSamplerState
+    private var compiled: [String: Compiled] = [:]
+    private var failures: [String: String] = [:]
+    /// By the picture, which the entry keeps alive, so a freed picture's address is never taken for a new one's.
+    private var textureCache: [ObjectIdentifier: (image: CGImage, texture: MTLTexture)] = [:]
+    private lazy var blank: MTLTexture = makeTexture(width: 1, height: 1)!
+
+    init?(device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
+        guard let device, let queue = device.makeCommandQueue() else { return nil }
+        self.device = device
+        self.queue = queue
+        let d = MTLSamplerDescriptor()
+        d.minFilter = .linear
+        d.magFilter = .linear
+        d.sAddressMode = .clampToEdge
+        d.tAddressMode = .clampToEdge
+        guard let s = device.makeSamplerState(descriptor: d) else { return nil }
+        linear = s
+    }
+
+    /// Compiles a shader once, by its source (skins share names: every skin may have a `meter`); one
+    /// that doesn't translate or compile is remembered as failed.
+    func compile(_ name: String, source: String, library: String?) throws -> Compiled {
+        let key = (library ?? "") + "\u{1}" + source
+        if let hit = compiled[key] { return hit }
+        if let failed = failures[key] { throw PlexampShaderError(message: "\(name): \(failed)") }
+        do {
+            let shader = try PlexampShaderTranslator.translate(source, library: library)
+            let lib = try device.makeLibrary(source: shader.source, options: nil)
+            guard let fn = lib.makeFunction(name: "plexamp_kernel") else { throw PlexampShaderError(message: "no kernel") }
+            let pipeline = try device.makeComputePipelineState(function: fn)
+            let c = Compiled(shader: shader, pipeline: pipeline)
+            compiled[key] = c
+            return c
+        } catch {
+            failures[key] = "\(error)"
+            throw error
+        }
+    }
+
+    private func makeTexture(width: Int, height: Int) -> MTLTexture? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: max(width, 1), height: max(height, 1), mipmapped: false)
+        d.usage = [.shaderRead, .shaderWrite]
+        d.storageMode = .shared
+        return device.makeTexture(descriptor: d)
+    }
+
+    private func texture(for image: CGImage, lasting: Bool) -> MTLTexture? {
+        let key = ObjectIdentifier(image)
+        if let hit = textureCache[key], hit.image === image { return hit.texture }
+        let w = image.width, h = image.height
+        guard let t = makeTexture(width: w, height: h) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * 4)
+        guard lasting else { return t }
+        if textureCache.count > 64 { textureCache.removeAll() }
+        textureCache[key] = (image, t)
+        return t
+    }
+
+    /// Runs a compiled shader over `pixels`; `value` gives each uniform by name, `inputs` each texture.
+    func run(_ c: Compiled, pixels: CGSize, scale: Double, value: (PlexampTranslatedShader.Uniform) -> PlexampValue,
+             inputs: [String: Input]) -> CGImage? {
+        let w = Int(pixels.width.rounded()), h = Int(pixels.height.rounded())
+        guard w > 0, h > 0, w * h <= 16_000_000, let out = makeTexture(width: w, height: h),
+              let buffer = device.makeBuffer(length: c.shader.bufferSize, options: .storageModeShared) else { return nil }
+        let base = buffer.contents()
+        for u in c.shader.uniforms {
+            var v: PlexampValue
+            if u.name == "_scale" {
+                v = .float(scale)
+            } else if u.name.hasSuffix("_xf"), let input = inputs[String(u.name.dropLast(3))] {
+                v = .vector(SIMD4(Double(input.scale.width), Double(input.scale.height), Double(input.offset.x), Double(input.offset.y)), 4)
+            } else if u.name.hasSuffix("_size"), let input = inputs[String(u.name.dropLast(5))] {
+                v = .vector(SIMD4(Double(input.image?.width ?? 1), Double(input.image?.height ?? 1), 0, 0), 2)
+            } else {
+                v = value(u)
+            }
+            Self.write(v, as: u, into: base)
+        }
+        guard let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return nil }
+        encoder.setComputePipelineState(c.pipeline)
+        encoder.setTexture(out, index: 0)
+        encoder.setBuffer(buffer, offset: 0, index: 0)
+        encoder.setSamplerState(linear, index: 0)
+        for (i, name) in c.shader.textures.enumerated() {
+            let t = inputs[name].flatMap { input in input.image.flatMap { texture(for: $0, lasting: input.lasting) } } ?? blank
+            encoder.setTexture(t, index: i + 1)
+        }
+        let tw = c.pipeline.threadExecutionWidth, th = max(1, c.pipeline.maxTotalThreadsPerThreadgroup / tw)
+        encoder.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        return Self.image(out)
+    }
+
+    static func image(_ t: MTLTexture) -> CGImage? {
+        let w = t.width, h = t.height
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        t.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
+                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /// A value written into the uniform buffer in the layout `PlexampShaderTranslator.layout` gives.
+    static func write(_ v: PlexampValue, as u: PlexampTranslatedShader.Uniform, into base: UnsafeMutableRawPointer) {
+        let p = base + u.offset
+        if let count = u.count {
+            let values: [Double]
+            if case .array(let a) = v { values = a } else { values = [v.number] }
+            let (size, align) = PlexampShaderTranslator.layout(u.type)
+            let stride = max(size, align)
+            for i in 0..<count {
+                let x = i < values.count ? values[i] : 0
+                (p + i * stride).storeBytes(of: Float(x), as: Float.self)
+            }
+            return
+        }
+        switch u.type {
+        case "int":
+            p.storeBytes(of: Int32(clamping: Int(v.number)), as: Int32.self)
+        case "bool":
+            p.storeBytes(of: UInt32(v.truth ? 1 : 0), as: UInt32.self)
+        case "float2x2", "float3x3", "float4x4":
+            break
+        default:
+            let n = PlexampCoercion.vectorWidth(u.type) ?? 1
+            let c = v.components(n)
+            for k in 0..<n { (p + k * 4).storeBytes(of: Float(PlexampValue.clean(c[k])), as: Float.self) }
+        }
+    }
+}

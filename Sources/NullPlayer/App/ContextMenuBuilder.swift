@@ -17,7 +17,7 @@ class ContextMenuBuilder {
     /// decision, not a default*.
     static func supportsSkinnedAuxiliaryWindows(for mode: PlayerUIMode) -> Bool {
         switch mode.controllerFamily {
-        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return true
+        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp: return true
         }
     }
     
@@ -907,6 +907,9 @@ class ContextMenuBuilder {
         }
         if AppCapabilities.supports(.aimpSkinMode) {
             uiMenu.addItem(skinFamilyItem(.aimp, menu: buildAIMPSkinsMenu()))
+        }
+        if AppCapabilities.supports(.plexampSkinMode) {
+            uiMenu.addItem(skinFamilyItem(.plexamp, menu: buildPlexampSkinsMenu()))
         }
         if AppCapabilities.supports(.cubeMode) {
             uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.cubeMenu()))

@@ -1,0 +1,186 @@
+import AppKit
+import CoreText
+
+/// How a `text` node sets its words (`skins.md` § `text`).
+struct PlexampTextStyle: Hashable {
+    var font = "inter"
+    var size: Double = 15
+    var weight = 400
+    /// Points per line, each line's box that tall with the type centred in it; nil for the face's own.
+    var lineHeight: Double?
+    var tracking: Double = 0
+    var align = "left"
+    /// At most this many lines, the last cut with an ellipsis; 0 for no limit.
+    var lines = 0
+    var textCase: String?
+}
+
+/// The faces a skin names (`font`): the open-licensed faces the decision record bundles
+/// (`Resources/Fonts/Plexamp`, and the app's Silkscreen and ChicagoKare), and a skin's own
+/// `fonts/…` files, each found by its file rather than a family name it might not carry.
+enum PlexampFonts {
+    private static let lock = NSLock()
+    private static var descriptors: [String: CTFontDescriptor] = [:]
+
+    /// The bundled file a built-in name stands for (skins.md § `text`: `font`). Pixel is Silkscreen and
+    /// Chicago is ChicagoKare, the app's own remakes, in place of the spec's ChiKareGo2.
+    static let bundled: [String: (file: String, folder: String?)] = [
+        "inter": ("Inter-Variable", "Fonts/Plexamp"), "system": ("Inter-Variable", "Fonts/Plexamp"),
+        "display": ("Inter-Variable", "Fonts/Plexamp"), "mono": ("JetBrainsMono-Variable", "Fonts/Plexamp"),
+        "serif": ("InstrumentSerif-Regular", "Fonts/Plexamp"), "italic": ("InstrumentSerif-Italic", "Fonts/Plexamp"),
+        "blackletter": ("UnifrakturMaguntia-Book", "Fonts/Plexamp"), "groovy": ("Shrikhand-Regular", "Fonts/Plexamp"),
+        "typewriter": ("SpecialElite-Regular", "Fonts/Plexamp"), "heavy": ("BowlbyOne-Regular", "Fonts/Plexamp"),
+        "marker": ("PermanentMarker-Regular", "Fonts/Plexamp"),
+        "pixel": ("Silkscreen-Regular", "Fonts"), "chicago": ("ChicagoKare-Regular", "Fonts"),
+    ]
+
+    private static func bundledDescriptor(_ name: String) -> CTFontDescriptor? {
+        guard let entry = bundled[name] else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        if let hit = descriptors[entry.file] { return hit }
+        guard let url = BundleHelper.url(forResource: entry.file, withExtension: "ttf", subdirectory: entry.folder),
+              let list = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
+              let first = list.first else { return nil }
+        descriptors[entry.file] = first
+        return first
+    }
+
+    /// A skin's own font file (`fonts/lcd.ttf`), at most 1 MB (the spec's); nil for one that isn't a font.
+    static func register(_ data: Data, key: String) -> CTFontDescriptor? {
+        lock.lock(); defer { lock.unlock() }
+        if let hit = descriptors[key] { return hit }
+        guard data.count <= 1_024 * 1_024, let d = CTFontManagerCreateFontDescriptorFromData(data as CFData) else { return nil }
+        descriptors[key] = d
+        return d
+    }
+
+    static func ownDescriptor(_ key: String) -> CTFontDescriptor? {
+        lock.lock(); defer { lock.unlock() }
+        return descriptors[key]
+    }
+
+    static func font(_ style: PlexampTextStyle) -> CTFont {
+        let size = CGFloat(max(style.size, 1))
+        if let d = bundledDescriptor(style.font) ?? ownDescriptor(style.font) {
+            let font = CTFontCreateWithFontDescriptor(d, size, nil)
+            // A variable face takes its weight on its axis; only Inter and system have weights (spec).
+            guard style.weight != 400, ["inter", "system", "display", "mono"].contains(style.font) else { return font }
+            let wght = 0x7767_6874 // 'wght'
+            let varied = CTFontDescriptorCreateCopyWithAttributes(d, [kCTFontVariationAttribute: [wght: style.weight]] as CFDictionary)
+            return CTFontCreateWithFontDescriptor(varied, size, nil)
+        }
+        // A missing face is drawn in Inter (skins.md § *Skin files*).
+        if style.font != "inter" {
+            var inter = style
+            inter.font = "inter"
+            return font(inter)
+        }
+        return NSFont.systemFont(ofSize: size, weight: nsWeight(style.weight)) as CTFont
+    }
+
+    private static func nsWeight(_ w: Int) -> NSFont.Weight {
+        switch w {
+        case ..<150: return .ultraLight
+        case ..<250: return .thin
+        case ..<350: return .light
+        case ..<450: return .regular
+        case ..<550: return .medium
+        case ..<650: return .semibold
+        case ..<750: return .bold
+        case ..<850: return .heavy
+        default: return .black
+        }
+    }
+}
+
+/// A text set into lines: what layout measures and the renderer draws.
+final class PlexampTextLayout {
+    let lines: [CTLine]
+    let lineHeight: CGFloat
+    let ascent: CGFloat
+    let descent: CGFloat
+    let size: CGSize
+
+    init(lines: [CTLine], lineHeight: CGFloat, ascent: CGFloat, descent: CGFloat, size: CGSize) {
+        self.lines = lines
+        self.lineHeight = lineHeight
+        self.ascent = ascent
+        self.descent = descent
+        self.size = size
+    }
+
+    /// The first line's baseline, from the text's top.
+    var firstBaseline: CGFloat { (lineHeight - ascent - descent) / 2 + ascent }
+
+    /// Draws into a flipped context (y down) at `rect`, each line aligned in it.
+    /// The type takes the context's fill colour.
+    func draw(in context: CGContext, rect: CGRect, align: String) {
+        context.saveGState()
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        for (i, line) in lines.enumerated() {
+            let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line))
+            var x = rect.minX
+            if align == "center" { x = rect.midX - width / 2 } else if align == "right" { x = rect.maxX - width }
+            let baseline = rect.minY + CGFloat(i) * lineHeight + firstBaseline
+            context.textPosition = CGPoint(x: x, y: baseline)
+            CTLineDraw(line, context)
+        }
+        context.restoreGState()
+    }
+}
+
+enum PlexampText {
+    private static let cacheLock = NSLock()
+    private static var cache: [String: PlexampTextLayout] = [:]
+
+    static func attributed(_ string: String, _ style: PlexampTextStyle) -> NSAttributedString {
+        var text = string
+        if style.textCase == "upper" { text = text.uppercased() } else if style.textCase == "lower" { text = text.lowercased() }
+        let font = PlexampFonts.font(style)
+        var attributes: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+        ]
+        if style.tracking != 0 { attributes[NSAttributedString.Key(kCTKernAttributeName as String)] = style.tracking }
+        return NSAttributedString(string: text, attributes: attributes)
+    }
+
+    /// Sets `string` into lines no wider than `maxWidth` (nil: as wide as it runs).
+    static func layout(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout {
+        let key = "\(string)\u{1}\(style.hashValue)\u{1}\(maxWidth.map { Int($0 * 4) } ?? -1)"
+        cacheLock.lock()
+        if let hit = cache[key] { cacheLock.unlock(); return hit }
+        cacheLock.unlock()
+        let attributed = attributed(string, style)
+        let font = PlexampFonts.font(style)
+        let ascent = CTFontGetAscent(font), descent = CTFontGetDescent(font), leading = CTFontGetLeading(font)
+        let lineHeight = style.lineHeight.map { CGFloat($0) } ?? (ascent + descent + leading).rounded(.up)
+        let typesetter = CTTypesetterCreateWithAttributedString(attributed)
+        var lines: [CTLine] = []
+        let length = attributed.length
+        var start = 0
+        let limit = style.lines > 0 ? style.lines : Int.max
+        while start < length, lines.count < limit {
+            let width = maxWidth.map { Double(max($0, 1)) } ?? 1e7
+            var count = CTTypesetterSuggestLineBreak(typesetter, start, width)
+            if count <= 0 { count = length - start }
+            let isLast = lines.count == limit - 1 && start + count < length
+            var line = CTTypesetterCreateLine(typesetter, CFRange(location: start, length: isLast ? length - start : count))
+            if isLast || (maxWidth != nil && CTLineGetTypographicBounds(line, nil, nil, nil) > width + 0.5) {
+                let ellipsis = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributed.attributes(at: max(0, length - 1), effectiveRange: nil)))
+                line = CTLineCreateTruncatedLine(line, width, .end, ellipsis) ?? line
+            }
+            lines.append(line)
+            start += count
+        }
+        if lines.isEmpty { lines = [CTLineCreateWithAttributedString(attributed)] }
+        let widest = lines.map { CGFloat(CTLineGetTypographicBounds($0, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth($0)) }.max() ?? 0
+        let result = PlexampTextLayout(lines: lines, lineHeight: lineHeight, ascent: ascent, descent: descent,
+                                       size: CGSize(width: ceil(widest), height: lineHeight * CGFloat(lines.count)))
+        cacheLock.lock()
+        if cache.count > 4_000 { cache.removeAll() }
+        cache[key] = result
+        cacheLock.unlock()
+        return result
+    }
+}

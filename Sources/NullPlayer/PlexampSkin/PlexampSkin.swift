@@ -1,0 +1,136 @@
+import Foundation
+
+/// A node property as it is drawn: a value fixed when the skin loads, or an expression worked out
+/// each frame (`"=…"`).
+enum PlexampProperty {
+    case constant(PlexampValue)
+    case expression((PlexampMachine) -> PlexampValue)
+
+    func value(_ machine: PlexampMachine) -> PlexampValue {
+        switch self {
+        case .constant(let v): return v
+        case .expression(let e): return e(machine)
+        }
+    }
+
+    var isConstant: Bool {
+        if case .constant = self { return true }
+        return false
+    }
+
+    /// A JSON value as a property: `"=…"` compiles against the skin's machine, `#…` is a colour.
+    static func compile(_ raw: Any, machine: PlexampMachine, externals: Set<String> = []) throws -> PlexampProperty {
+        switch raw {
+        case let s as String:
+            if s.hasPrefix("=") {
+                return .expression(try PlexampSkinProgram.compileExpression(String(s.dropFirst()), machine: machine, extra: externals))
+            }
+            if let c = PlexampColorLiteral.parseString(s) { return .constant(.color(c)) }
+            return .constant(.string(s))
+        case let n as NSNumber:
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { return .constant(.bool(n.boolValue)) }
+            return .constant(.float(n.doubleValue))
+        default:
+            return .constant(.void)
+        }
+    }
+}
+
+/// A loaded skin: its package, its machine and the trees its windows wear.
+final class PlexampSkin {
+    struct Tree {
+        var root: PlexampNode
+        var below: PlexampNode?
+    }
+
+    let package: PlexampSkinPackage
+    let machine: PlexampMachine
+    private var trees: [PlexampTreeVariant: Tree] = [:]
+
+    lazy var words = PlexampSkinWords(json: package.json)
+    var name: String { package.name }
+    var json: [String: Any] { package.json }
+
+    /// Loads, expands and compiles the skin (off the main thread): a program that doesn't compile,
+    /// or a tree that doesn't expand, fails the load naming why.
+    init(package: PlexampSkinPackage) throws {
+        self.package = package
+        // A node can publish its geometry in a tree no variant here wears (`when: "tv"`), and another
+        // tree still reads it: every literal `as` counts, as well as those parameters give.
+        var published = Self.literalNames(package.json)
+        for landscape in [false, true] {
+            let variant = PlexampTreeVariant(landscape: landscape)
+            let tree = try Self.expand(package.json, variant: variant, published: &published)
+            trees[variant] = tree
+        }
+        Self.registerFonts(package)
+        do {
+            machine = try PlexampSkinProgram.makeMachine(program: package.json["program"] as? String,
+                                                         library: package.json["library"] as? String,
+                                                         settings: PlexampSkinProgram.settings(from: package.json["settings"]),
+                                                         published: published.sorted())
+        } catch let error as PlexampSyntaxError {
+            throw PlexampSkinLoadError(code: "PLX0004", message: "the program doesn't compile: \(error)")
+        }
+    }
+
+    convenience init(url: URL) throws {
+        try self.init(package: PlexampSkinLoader.load(url))
+    }
+
+    func tree(_ variant: PlexampTreeVariant) throws -> Tree {
+        if let cached = trees[variant] { return cached }
+        var published: Set<String> = []
+        let tree = try Self.expand(package.json, variant: variant, published: &published)
+        trees[variant] = tree
+        return tree
+    }
+
+    /// A text's `font` as `PlexampFonts` knows it: a skin's own file under its skin, as two skins may
+    /// each ship a different `fonts/lcd.ttf`.
+    func fontKey(_ font: String) -> String {
+        font.hasPrefix("fonts/") ? package.url.path + "|" + font : font
+    }
+
+    /// Registers each `fonts/…` file a text names; one missing, too big or not a font is drawn in Inter.
+    private static func registerFonts(_ package: PlexampSkinPackage) {
+        var paths: Set<String> = []
+        func walk(_ v: Any) {
+            if let d = v as? [String: Any] {
+                if let f = d["font"] as? String, f.hasPrefix("fonts/") { paths.insert(f) }
+                for (k, child) in d where k != "program" && k != "shaders" { walk(child) }
+            } else if let a = v as? [Any] {
+                a.forEach(walk)
+            }
+        }
+        walk(package.json)
+        for path in paths {
+            guard let data = try? package.file(path, limit: 1_024 * 1_024) else { continue }
+            _ = PlexampFonts.register(data, key: package.url.path + "|" + path)
+        }
+    }
+
+    private static func literalNames(_ value: Any) -> Set<String> {
+        var names: Set<String> = []
+        func walk(_ v: Any) {
+            if let d = v as? [String: Any] {
+                if let name = d["as"] as? String, !name.contains("$") { names.insert(name) }
+                for (k, child) in d where k != "program" && k != "shaders" { walk(child) }
+            } else if let a = v as? [Any] {
+                a.forEach(walk)
+            }
+        }
+        walk(value)
+        return names
+    }
+
+    private static func expand(_ json: [String: Any], variant: PlexampTreeVariant, published: inout Set<String>) throws -> Tree {
+        guard let (root, rootNames) = try PlexampSkinExpansion.tree(json, "root", variant: variant) else {
+            throw PlexampSkinLoadError(code: "PLX0002", message: "the skin has no root")
+        }
+        let below = try PlexampSkinExpansion.tree(json, "below", variant: variant)
+        published.formUnion(rootNames)
+        published.formUnion(below?.1 ?? [])
+        return Tree(root: root, below: below?.0)
+    }
+}
