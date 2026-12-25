@@ -99,6 +99,8 @@ Applies always. Two questions: has this been seen, and what should it look like?
    - the reporter's own screenshot of the intended look;
    - Audion: the FaceKit oracle render of each state;
    - AIMP: the catalog page's `*_full.jpg` screenshot (`aimp-skin-guide/reference/harness.md` § *Corpus*);
+   - Plexamp: Plexamp desktop's screenshot of the same skin and state (the oracle), then the skins
+     site's preview picture (`plexamp-skin-guide/reference/harness.md`);
    - images shipped in the archive — `screenshot.png`, `preview*`, `*.jpg`/`*.png` at the root,
      readme images;
    - a published screenshot the user points at.
@@ -142,6 +144,7 @@ The dump command is the family's *triage inventory dump*, kept with its flags:
 | `.wmz` | `wmp-skin-guide/reference/harness/probe-flags.md` § *The probe flags* |
 | Audion | `audion-face-guide/reference/harness.md` § *The harness* |
 | AIMP | `aimp-skin-guide/reference/harness.md` § *Flags* (`AIMP_RENDER_OUT`, `AIMP_RENDER_ITEMS`, `AIMP_RENDER_TARGETS`) |
+| Plexamp | `plexamp-skin-guide/reference/harness.md` § *The render sweep* (`PLEXAMP_RENDER_OUT`, `PLEXAMP_RENDER_SKINS`, `PLEXAMP_RENDER_FRAMES`) |
 
 **Confirm it took:** an inventory table with a row per window, control and component, and the count
 of each — the denominator every later verdict is out of.
@@ -166,6 +169,7 @@ grep sweep output for them.
 | `.wmz` | the click/hover and state flags in `harness/probe-flags.md`; a control's corpus-wide reach by `harness/live-loop.md` § *Auditing one authored control* |
 | Audion | `audion-face-guide/reference/harness.md` § *Probe flags*; the oracle per state |
 | AIMP | `AIMP_RENDER_TARGETS`, then `AIMP_RENDER_HIT` at each control's frame centre (it must name that control, else `unreachable`: `AIMP_RENDER_CLICK` takes a name and skips the hit test), then `AIMP_RENDER_CLICK`/`AIMP_RENDER_WHEEL`/`AIMP_RENDER_HOVER` per control, `AIMP_RENDER_PAGES`/`AIMP_RENDER_COUNTERS` per state, and `AIMP_RENDER_LIVE` for every safe control at once (`aimp-skin-guide/reference/harness.md` § *Flags*); no flag drags, double-clicks or right-clicks, so each drag (slider, knob, seek bar), each playlist double-click and each right-click are driven live in Phase 7 |
+| Plexamp | no headless control flag yet: the sweep draws the default state (and the queue scrolled and beside); every key, seek bar, volume and dial is driven live in Phase 7 |
 
 **Test every button.** Every control in every window, layout, view, tab and drawer gets every gesture
 it can take, and **driven rows = Phase 2 control count**. Use the sweep first. Then drive whatever

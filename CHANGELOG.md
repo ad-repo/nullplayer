@@ -24,6 +24,14 @@
   windows wear brushed metal like its face:
   steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
 
+#### Plexamp skins
+
+- **Plexamp skins, in debug builds.** **Skins ▸ Plexamp** wears skins written for Plexamp, a
+  `.plexampskin` bundle or a bare `skin.json`, including every skin that ships with Plexamp: their
+  layout, shaders, programs, particles, feedback trails, cover flows and their own play queue, in one
+  window you size freely. NullPlayer's windows take the skin's colours. Under construction and off in
+  release builds until it is finished.
+
 #### Classic skins and Audion faces
 
 - **Drag the player to any size.** Drag a classic skin's bottom-right corner, or ⌥-drag an
