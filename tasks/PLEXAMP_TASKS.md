@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to `docs/plexamp/backlog-archive.md` once that file exists. The next free number is P29.
+  closes it, to `docs/plexamp/backlog-archive.md` once that file exists. The next free number is P34.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -52,6 +52,19 @@ that touches shared code, gated on `.plexamp`.
 | P25 | **Done 2026-12-25, unchecked live** (`PlexampSkinMainView+Access`). Was: **No accessibility**: no identifier or role on the view (AIMP `AIMPSkinMainView.swift:232-233`); keys' `label`/`role` unpublished | 47 | VoiceOver reads each key by its `label` and presses a `role: "button"` node |
 | P26 | **Done 2026-12-25, unchecked live** (every family list names Plexamp; CHANGELOG bullet without an issue number). Was: **Docs and scripts that list every family omit Plexamp**: app-control launch table, app-state (`plexampSkinName`), user-guide, `enumerate_skins.sh`, skin-screenshots `capture.sh`, merge-qualification `preflight.sh`/`transport-check.sh`, `finder-open-matrix.sh`, skin-triage Phase 2/3, the blueprint's family list, CHANGELOG | — | each lists Plexamp with a command that has been run |
 | P28 | **Accessibility beyond the player's keys**: queue rows, seek/volume/dial as adjustable elements with `onAdjust` | 47 | VoiceOver reads and steps the seek bar and volume, and reads the queue's rows |
+
+## From the oracle (2026-12-25)
+
+Measured against Plexamp desktop's captures (`reference/harness.md` § *The oracle*; captures and sheets in
+`~/Library/Application Support/NullPlayer/PlexampOracle/`). Agents were stopped mid-task; what they left is noted.
+
+| ID | Item | Skins | Exit |
+|---|---|---|---|
+| P29 | **Desktop column and chrome.** Plexamp's queue column is about half the window at every size (ours: `queueWidth`/38%); its player beside it is drawn larger; macOS traffic lights over the skin's top left with a `safe` top inset; the host's round close button top right for a skin with no `close` key (Crossbar, Rose); ⋯ menu keys shown in Plexamp and missing in ours (Crossbar, Rose) — the stopped layout agent's lead: our column may be painted over the player's right edge | 47 | `oracle_compare.py` on the 960x640 and 1280x800 captures shows the column, player and chrome in place for Wheel, the nano, Crossbar, Rose, Flow |
+| P30 | **The cover palette.** `art0`…`art3`/`artAccent` don't match Plexamp's for the oracle's cover (Crossbar's and Rose's tints; Liquid's seekprint and play key are flat `artAccent`, a direct probe). A probe test is on branch `worktree-agent-ab391877043a7992e` | 40+ | the palette fitted so flat palette areas match the oracle within a few levels; a test pins it for `PlexampOracle/cover.png` |
+| P31 | **Rendering fidelity.** Rose renders washed grey where Plexamp is dark; shaders, blur, blends and type differ across the corpus (`cmp-live1.tsv`, worst first: the nano, Cassette, Rose, Marble, Wheel, Raygun, Liquid at 640x900/960x640) | 47 | the corpus mean in `oracle_compare.py` falls, each skin's remaining difference explained |
+| P32 | **Frame cost, unmeasured.** A stopped agent's work (`PlexampFrameClock`, layout reuse, `PlexampFrameCostTests`) is salvaged unreviewed on branch `worktree-agent-a3c286de104a6722e` (base 0f2a73187): review, re-base, measure on an optimised build with the machine quiet | 47 | per-frame ms before/after on an optimised build; the render sweep byte-identical |
+| P33 | **A multi-disc Plex album shows one disc** (NullPlayer, not the skin): The Cult – Love is 15 tracks in Plexamp and 10 in NullPlayer's `play`/search on the same AD-FLAC library | — | the album's every disc plays in order; filed in `MISC_TASKS.md` once reproduced in the library browser |
 
 ## Phase 3 — the rest
 
