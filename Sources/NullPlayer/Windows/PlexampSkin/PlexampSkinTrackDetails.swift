@@ -1,3 +1,4 @@
+import AudioToolbox
 import Foundation
 
 /// What a skin shows of the playing track that the `Track` itself doesn't carry: the year, track and
@@ -39,9 +40,15 @@ final class PlexampSkinTrackDetails {
         if track.url.isFileURL {
             let url = track.url
             Self.background.async { [weak self] in
-                let found = MediaLibrary.shared.findTrack(byURL: url).map {
+                var found = MediaLibrary.shared.findTrack(byURL: url).map {
                     Details(year: $0.year ?? 0, trackNumber: $0.trackNumber ?? 0, discNumber: $0.discNumber ?? 0,
                             label: $0.discogsLabel ?? "")
+                }
+                // The file's own format, as its decoder reads it: the library keeps no codec or bit depth.
+                if let format = Self.fileFormat(url) {
+                    var d = found ?? Details()
+                    d.codec = format.codec; d.bitDepth = format.bitDepth; d.sampleRate = format.sampleRate
+                    found = d
                 }
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.take(found, for: id) } }
             }
@@ -90,6 +97,31 @@ final class PlexampSkinTrackDetails {
                            sampleRate: s.sampleRate ?? 0, bitrate: s.bitRate ?? 0, duration: Double(s.duration))
         }
         return nil
+    }
+
+    /// A local file's codec, bit depth and sample rate from AudioToolbox, or nil for a file it can't open
+    /// (one only VLC decodes: Opus, APE, DSD keep the extension's guess). Off the main thread.
+    nonisolated static func fileFormat(_ url: URL) -> (codec: String, bitDepth: Int, sampleRate: Int)? {
+        var file: AudioFileID?
+        guard AudioFileOpenURL(url as CFURL, .readPermission, 0, &file) == noErr, let file else { return nil }
+        defer { AudioFileClose(file) }
+        var asbd = AudioStreamBasicDescription()
+        var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        guard AudioFileGetProperty(file, kAudioFilePropertyDataFormat, &size, &asbd) == noErr else { return nil }
+        var depth: Int32 = 0
+        var depthSize = UInt32(MemoryLayout<Int32>.size)
+        if AudioFileGetProperty(file, kAudioFilePropertySourceBitDepth, &depthSize, &depth) != noErr { depth = Int32(asbd.mBitsPerChannel) }
+        let codec: String
+        switch asbd.mFormatID {
+        case kAudioFormatFLAC: codec = "FLAC"
+        case kAudioFormatAppleLossless: codec = "ALAC"
+        case kAudioFormatLinearPCM: codec = ["aif", "aiff", "aifc"].contains(url.pathExtension.lowercased()) ? "AIFF" : "WAV"
+        case kAudioFormatMPEGLayer3: codec = "MP3"
+        case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2: codec = "AAC"
+        case kAudioFormatOpus: codec = "OPUS"
+        default: codec = url.pathExtension.uppercased()
+        }
+        return (codec, max(0, Int(depth)), Int(asbd.mSampleRate.rounded()))
     }
 
     /// A codec or container as the player's codec line names it: "flac" → "FLAC".
