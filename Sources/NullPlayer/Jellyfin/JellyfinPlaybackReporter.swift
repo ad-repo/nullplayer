@@ -13,7 +13,7 @@ extension JellyfinServerClient: JellyfinPlaybackServer {}
 ///
 /// It never scrobbles: the server counts the play itself, from the start report up to 12.4 and from
 /// the stop report (past 90%) after it, where a scrobble on top counts a song's first play twice.
-/// So every song that starts needs its stop. Films report through `JellyfinVideoPlaybackReporter`.
+/// So every song whose start was sent needs its stop. Films report through `JellyfinVideoPlaybackReporter`.
 class JellyfinPlaybackReporter {
     
     // MARK: - Singleton
@@ -36,17 +36,16 @@ class JellyfinPlaybackReporter {
     /// Last known playback position, updated each updatePlayback tick
     private var lastKnownPosition: TimeInterval = 0
     
-    /// The last start or stop sent. The next one waits for it: a stop that arrives after the next
-    /// song's start would clear that song's "now playing".
-    private var lastStartOrStop: Task<Void, Never>?
+    /// The last report sent. Every report waits for it, so the server gets them in the order they were made.
+    private var lastReport: Task<Void, Never>?
     
     /// The server a track belongs to, looked up for each report
-    private let client: (String) -> JellyfinPlaybackServer?
+    private let clientFor: (String) -> JellyfinPlaybackServer?
     
     // MARK: - Initialization
     
     init(client: @escaping (String) -> JellyfinPlaybackServer?) {
-        self.client = client
+        self.clientFor = client
     }
     
     // MARK: - Playback Reporting
@@ -54,10 +53,8 @@ class JellyfinPlaybackReporter {
     /// Called when a new track starts playing
     func trackStarted(trackId: String, serverId: String, duration: TimeInterval) {
         // A crossfade or a cast moves to the next song without a stop, so close the previous one here.
-        // One that never got going has nothing to close.
-        if lastKnownPosition > 0 {
-            reportStopped()
-        }
+        // One whose start was never sent has nothing to close: reportStopped skips it.
+        reportStopped()
         
         // Reset state for new track
         currentTrackId = trackId
@@ -72,7 +69,8 @@ class JellyfinPlaybackReporter {
         reportNowPlaying()
     }
     
-    /// Called when playback position changes (debounced)
+    /// Called when playback position changes (debounced), only while playing. A song it doesn't know is
+    /// started here: a cast reports its songs no other way.
     func updatePlayback(trackId: String, serverId: String, position: TimeInterval, duration: TimeInterval) {
         // Only process if this is the current track
         guard trackId == currentTrackId, serverId == currentServerId else {
@@ -112,15 +110,11 @@ class JellyfinPlaybackReporter {
         // Report pause to Jellyfin
         if let trackId = currentTrackId,
            let serverId = currentServerId,
-           let client = client(serverId) {
-            Task {
-                do {
-                    // Report paused state (positionTicks with isPaused=true)
-                    let ticks = Int64(self.lastKnownPosition * 10_000_000)
-                    try await client.reportPlaybackProgress(itemId: trackId, positionTicks: ticks, isPaused: true)
-                } catch {
-                    NSLog("JellyfinPlaybackReporter: Failed to report pause: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                }
+           let client = clientFor(serverId) {
+            // Report paused state (positionTicks with isPaused=true)
+            let ticks = Int64(lastKnownPosition * 10_000_000)
+            enqueue("pause") {
+                try await client.reportPlaybackProgress(itemId: trackId, positionTicks: ticks, isPaused: true)
             }
         }
         NSLog("JellyfinPlaybackReporter: Track paused")
@@ -132,13 +126,30 @@ class JellyfinPlaybackReporter {
         lastProgressReportDate = nil
     }
     
+    /// Waits until every report sent so far has finished. Tests use it in place of sleeping.
+    func drainReports() async {
+        await lastReport?.value
+    }
+    
     // MARK: - Private Methods
+    
+    /// Queue a report behind the ones before it. Failures are logged, not thrown: nothing can act on them.
+    private func enqueue(_ label: String, _ report: @escaping () async throws -> Void) {
+        lastReport = Task { [previous = lastReport] in
+            await previous?.value
+            do {
+                try await report()
+            } catch {
+                NSLog("JellyfinPlaybackReporter: Failed to report %@: %@", label, error.localizedDescription.redactingSensitiveURLQueryItems)
+            }
+        }
+    }
     
     /// Report "now playing" to the server
     private func reportNowPlaying() {
         guard let trackId = currentTrackId,
               let serverId = currentServerId,
-              let client = client(serverId) else {
+              let client = clientFor(serverId) else {
             return
         }
         
@@ -146,14 +157,9 @@ class JellyfinPlaybackReporter {
         
         hasReportedNowPlaying = true
         
-        lastStartOrStop = Task { [previous = lastStartOrStop] in
-            await previous?.value
-            do {
-                try await client.reportPlaybackStart(itemId: trackId)
-                NSLog("JellyfinPlaybackReporter: Reported 'now playing' for track %@", trackId)
-            } catch {
-                NSLog("JellyfinPlaybackReporter: Failed to report 'now playing': %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-            }
+        enqueue("'now playing'") {
+            try await client.reportPlaybackStart(itemId: trackId)
+            NSLog("JellyfinPlaybackReporter: Reported 'now playing' for track %@", trackId)
         }
     }
     
@@ -161,38 +167,30 @@ class JellyfinPlaybackReporter {
     private func reportProgress(position: TimeInterval) {
         guard let trackId = currentTrackId,
               let serverId = currentServerId,
-              let client = client(serverId) else {
+              let client = clientFor(serverId) else {
             return
         }
         
         let positionTicks = Int64(position * 10_000_000)
         
-        Task {
-            do {
-                try await client.reportPlaybackProgress(itemId: trackId, positionTicks: positionTicks, isPaused: false)
-            } catch {
-                // Silently ignore progress report failures
-            }
+        enqueue("progress") {
+            try await client.reportPlaybackProgress(itemId: trackId, positionTicks: positionTicks, isPaused: false)
         }
     }
     
-    /// Report playback stopped to the server
+    /// Report playback stopped to the server, if its start was sent
     private func reportStopped() {
-        guard let trackId = currentTrackId,
+        guard hasReportedNowPlaying,
+              let trackId = currentTrackId,
               let serverId = currentServerId,
-              let client = client(serverId) else {
+              let client = clientFor(serverId) else {
             return
         }
         
         let positionTicks = Int64(lastKnownPosition * 10_000_000)
         
-        lastStartOrStop = Task { [previous = lastStartOrStop] in
-            await previous?.value
-            do {
-                try await client.reportPlaybackStopped(itemId: trackId, positionTicks: positionTicks)
-            } catch {
-                NSLog("JellyfinPlaybackReporter: Failed to report stopped: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-            }
+        enqueue("stopped") {
+            try await client.reportPlaybackStopped(itemId: trackId, positionTicks: positionTicks)
         }
     }
     

@@ -145,7 +145,8 @@ So every start needs its stop, and a stray start counts a play. What it sends:
 - Reports "now playing" immediately on track start (via `POST /Sessions/Playing`)
 - Reports progress periodically (via `POST /Sessions/Playing/Progress`)
 - Reports stopped on track end/stop, or when the next song starts (via `POST /Sessions/Playing/Stopped`);
-  a crossfade and a cast move on without a stop of their own. Starts and stops go out in order
+  a crossfade and a cast move on without a stop of their own. Every report goes out in the order it was made,
+  one after another; a song's stop is sent only when its start was
 
 ## Video Playback Reporter
 
