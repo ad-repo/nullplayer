@@ -97,7 +97,7 @@ extension AudioEngine {
             playbackGeneration: playbackGeneration, policy: .immediate(userInitiated: userInitiated), intent: .playing)
         // A cue song ends at its mark with the album's file still open; preparing that file for each song would
         // copy it from a network volume every time. A song the user picks opens its file again, as any file does:
-        // it may have changed on disk, and a pick in the first seconds drops a loudness analysis under way.
+        // it may have changed on disk.
         if track.isCueTrack, !userInitiated, finishLoadWithOpenFile(request) { return }
         prepareForLocalTrackLoad()
         prepareLocalTrack(request)
@@ -274,7 +274,7 @@ extension AudioEngine {
         if reuseExistingFile {
             // Keep existing normalizationGain (already analyzed + applied for this file).
         } else if volumeNormalizationEnabled {
-            analyzeAndApplyNormalization(file: newAudioFile, generation: generation)
+            analyzeAndApplyNormalization(file: newAudioFile)
         } else {
             normalizationGain = 1.0
             applyNormalizationGain()

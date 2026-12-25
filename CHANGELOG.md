@@ -34,6 +34,8 @@
 - **A cue sheet's song ends where the sheet says.** With songs moved or removed, shuffled, or under Repeat,
   a song played on through the rest of its file before the next one started. The time shown no longer falls
   a little further behind the audio with each song of a sheet played in order (#1241).
+- **Volume normalization is kept after an early seek.** Seeking in the first moments of a song could leave
+  it at its original loudness (#1241).
 
 #### Classic skins and Audion faces
 

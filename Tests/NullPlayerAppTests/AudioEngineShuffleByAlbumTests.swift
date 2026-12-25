@@ -9,9 +9,11 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
     private let runs: Set<[Int]> = [[0, 1, 2], [3], [4], [5, 6], [7], [8, 9]]
 
     override func setUp() {
-        for key in ["shuffleByAlbum", "gaplessPlaybackEnabled", "sweetFadeEnabled", "sweetFadeOutOnly", "sweetFadeDuration"] {
+        for key in ["shuffleByAlbum", "gaplessPlaybackEnabled", "volumeNormalizationEnabled",
+                    "sweetFadeEnabled", "sweetFadeOutOnly", "sweetFadeDuration"] {
             let saved = UserDefaults.standard.object(forKey: key)
             addTeardownBlock { UserDefaults.standard.set(saved, forKey: key) }
+            UserDefaults.standard.removeObject(forKey: key)  // each engine reads them as it starts
         }
         UserDefaults.standard.set(true, forKey: "shuffleByAlbum")
     }
@@ -401,6 +403,26 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
             try await play(engine)
             XCTAssertFalse(engine.audioFile === file, "a song the user picks opens its file again")
         }
+    }
+
+    /// The loudness of a file is measured once, however soon a seek or the sheet's next song comes.
+    @MainActor
+    func testALoudnessAnalysisOutlivesASeekAndTheNextCueSong() async throws {
+        let engine = try makeCueEngine(songs: 4)
+        engine.volumeNormalizationEnabled = true
+        engine.removeTrack(at: 1)
+        defer { engine.stop() }
+        engine.deferredIOQueue.suspend()  // holds the analysis up
+        try await play(engine)
+        engine.seek(to: 0)
+        for _ in 0..<100 where engine.currentIndex == 0 || engine.state != .playing {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(engine.currentIndex, 1)
+        XCTAssertEqual(engine.normalizationGain, 1)
+        engine.deferredIOQueue.resume()
+        for _ in 0..<100 where engine.normalizationGain == 1 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertGreaterThan(engine.normalizationGain, 1.1, "the file is silent")
     }
 
     /// A load that cannot start at once (the audio graph is not ready) leaves the clock running past the mark.
