@@ -1,4 +1,5 @@
 import CoreGraphics
+import simd
 import Foundation
 
 /// The easing curves a skin names: a transition's `curve` (`ease`, `linear`, `spring`) and an
@@ -258,5 +259,27 @@ enum PlexampPerspective {
             let s = d / max(d - z2, 1)
             return CGPoint(x: Double(centre.x) + x2 * s, y: Double(centre.y) + y1 * s)
         }
+    }
+
+    /// The projective map taking each of four points to its partner, with its last entry 1 (column-major,
+    /// as Metal reads it); nil when the points are degenerate.
+    static func homography(from p: [CGPoint], to q: [CGPoint]) -> simd_float3x3? {
+        guard p.count == 4, q.count == 4 else { return nil }
+        var a = [[Double]](repeating: [Double](repeating: 0, count: 9), count: 8)
+        for i in 0..<4 {
+            let x = Double(p[i].x), y = Double(p[i].y), u = Double(q[i].x), v = Double(q[i].y)
+            a[2 * i] = [x, y, 1, 0, 0, 0, -u * x, -u * y, u]
+            a[2 * i + 1] = [0, 0, 0, x, y, 1, -v * x, -v * y, v]
+        }
+        for c in 0..<8 {
+            guard let r = (c..<8).max(by: { abs(a[$0][c]) < abs(a[$1][c]) }), abs(a[r][c]) > 1e-12 else { return nil }
+            a.swapAt(c, r)
+            for k in 0..<8 where k != c {
+                let f = a[k][c] / a[c][c]
+                for j in c...8 { a[k][j] -= f * a[c][j] }
+            }
+        }
+        let h = (0..<8).map { Float(a[$0][8] / a[$0][$0]) }
+        return simd_float3x3(columns: (SIMD3(h[0], h[3], h[6]), SIMD3(h[1], h[4], h[7]), SIMD3(h[2], h[5], 1)))
     }
 }

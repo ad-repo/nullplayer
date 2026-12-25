@@ -1,4 +1,5 @@
 import CoreGraphics
+import simd
 import XCTest
 @testable import NullPlayer
 
@@ -73,7 +74,8 @@ final class PlexampMotionTests: XCTestCase {
             "children": [["type": "box", "fill": "#ffffff", "rotateY": 0.125, "perspective": 400,
                           "style": ["width": 200, "height": 200]]]]]
         let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/turn.json"), name: "Turn", json: json, root: nil))
-        let stage = PlexampSkinStage(skin: skin, shaders: nil)
+        // The turn is warped on the GPU.
+        let stage = PlexampSkinStage(skin: skin)
         let image = try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: 1))
         let data = try XCTUnwrap(image.dataProvider?.data as Data?)
         let row = image.bytesPerRow
@@ -99,5 +101,28 @@ final class PlexampMotionTests: XCTestCase {
         let r = titleBase.truncatingRemainder(dividingBy: 4)
         XCTAssertLessThan(min(r, 4 - r), 0.51, "the first baseline is on the grid (to Yoga's half-point rounding)")
         XCTAssertEqual(artistBase - titleBase, 28, accuracy: 0.51, "the next one step below it")
+    }
+
+    /// The 3D turn's warp: the map takes each corner to its partner and a point between them where a
+    /// projective map puts it.
+    func testHomographyMapsCorners() throws {
+        let from = [CGPoint(x: 10, y: 20), CGPoint(x: 110, y: 30), CGPoint(x: 100, y: 120), CGPoint(x: 5, y: 100)]
+        let to = [CGPoint(x: 0, y: 0), CGPoint(x: 200, y: 0), CGPoint(x: 200, y: 160), CGPoint(x: 0, y: 160)]
+        let h = try XCTUnwrap(PlexampPerspective.homography(from: from, to: to))
+        func apply(_ p: CGPoint) -> CGPoint {
+            let q = h * SIMD3<Float>(Float(p.x), Float(p.y), 1)
+            return CGPoint(x: CGFloat(q.x / q.z), y: CGFloat(q.y / q.z))
+        }
+        for (a, b) in zip(from, to) {
+            XCTAssertEqual(apply(a).x, b.x, accuracy: 0.01)
+            XCTAssertEqual(apply(a).y, b.y, accuracy: 0.01)
+        }
+        // A square onto itself shifted: an affine map, so the centre goes to the centre.
+        let square = [CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0), CGPoint(x: 10, y: 10), CGPoint(x: 0, y: 10)]
+        let moved = try XCTUnwrap(PlexampPerspective.homography(from: square, to: square.map { CGPoint(x: $0.x + 3, y: $0.y - 2) }))
+        let c = moved * SIMD3<Float>(5, 5, 1)
+        XCTAssertEqual(c.x / c.z, 8, accuracy: 0.001)
+        XCTAssertEqual(c.y / c.z, 3, accuracy: 0.001)
+        XCTAssertNil(PlexampPerspective.homography(from: Array(repeating: .zero, count: 4), to: to), "degenerate corners")
     }
 }

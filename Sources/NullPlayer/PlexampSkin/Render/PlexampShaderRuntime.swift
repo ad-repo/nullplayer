@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
 import Metal
+import MetalPerformanceShaders
+import simd
 
 /// Runs a skin's translated shaders on the GPU, each into a shared-storage texture handed to the
 /// compositor as a premultiplied `CGImage`. One runtime per skin; pipelines are cached by shader name.
@@ -76,7 +78,9 @@ final class PlexampShaderRuntime {
         if let hit = textureCache[key], hit.image === image { return hit.texture }
         let w = image.width, h = image.height
         guard let t = makeTexture(width: w, height: h) else { return nil }
-        if Self.isDeviceRGBA(image), let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) {
+        // A cropped picture shares its parent's bytes, so only a picture that owns all of its bytes is taken as it is.
+        if Self.isDeviceRGBA(image), let data = image.dataProvider?.data, CFDataGetLength(data) == image.bytesPerRow * h,
+           let bytes = CFDataGetBytePtr(data) {
             // Already the texture's layout (a shader's own output): its bytes as they are, no redraw.
             t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: image.bytesPerRow)
         } else {
@@ -127,6 +131,71 @@ final class PlexampShaderRuntime {
         commands.commit()
         PlexampFrameClock.measure("sh.gpu") { commands.waitUntilCompleted() }
         return PlexampFrameClock.measure("sh.readback") { Self.image(pixelsBuffer, width: w, height: h, bytesPerRow: rowBytes) }
+    }
+
+    // MARK: - The compositor's own GPU work
+
+    private lazy var warpPipeline: MTLComputePipelineState? = {
+        let source = """
+        #include <metal_stdlib>
+        using namespace metal;
+        kernel void plexamp_warp(texture2d<float, access::write> out [[texture(0)]], texture2d<float> flat [[texture(1)]],
+                                 sampler s [[sampler(0)]], constant float3x3 &map [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {
+            if (gid.x >= out.get_width() || gid.y >= out.get_height()) return;
+            float3 q = map * float3(float2(gid) + 0.5, 1.0);
+            if (q.z <= 0.0) { out.write(float4(0.0), gid); return; }
+            out.write(flat.sample(s, q.xy / q.z / float2(flat.get_width(), flat.get_height())), gid);
+        }
+        """
+        guard let lib = try? device.makeLibrary(source: source, options: nil), let fn = lib.makeFunction(name: "plexamp_warp") else { return nil }
+        return try? device.makeComputePipelineState(function: fn)
+    }()
+    /// Bilinear, transparent past the picture's edge, so a turned picture's edges are smoothed.
+    private lazy var clampToZero: MTLSamplerState? = {
+        let d = MTLSamplerDescriptor()
+        d.minFilter = .linear
+        d.magFilter = .linear
+        d.sAddressMode = .clampToZero
+        d.tAddressMode = .clampToZero
+        return device.makeSamplerState(descriptor: d)
+    }()
+    private var blurs: [String: MPSImageGaussianBlur] = [:]
+
+    /// `image` mapped into a `width` x `height` picture: each output pixel's centre goes through `map` to
+    /// the picture's pixels, transparent outside it (a node's 3D turn).
+    func warp(_ image: CGImage, width w: Int, height h: Int, map: simd_float3x3) -> CGImage? {
+        guard w > 0, h > 0, w * h <= 16_000_000, let pipeline = warpPipeline, let sampler = clampToZero,
+              let flat = texture(for: image, lasting: false), let (out, buffer, rowBytes) = makeOutput(width: w, height: h),
+              let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return nil }
+        var m = map
+        encoder.setComputePipelineState(pipeline)
+        encoder.setTexture(out, index: 0)
+        encoder.setTexture(flat, index: 1)
+        encoder.setSamplerState(sampler, index: 0)
+        encoder.setBytes(&m, length: MemoryLayout<simd_float3x3>.size, index: 0)
+        let tw = pipeline.threadExecutionWidth, th = max(1, pipeline.maxTotalThreadsPerThreadgroup / tw)
+        encoder.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        return Self.image(buffer, width: w, height: h, bytesPerRow: rowBytes)
+    }
+
+    /// `image` under a Gaussian blur `sigma` pixels wide, past its edges transparent or, with `clamp`, its
+    /// edge pixels again; blurred as its bytes stand (gamma-encoded, premultiplied).
+    func blur(_ image: CGImage, sigma: Double, clamp: Bool = false) -> CGImage? {
+        let w = image.width, h = image.height
+        guard sigma > 0.01, let source = texture(for: image, lasting: false), let (out, buffer, rowBytes) = makeOutput(width: w, height: h),
+              let commands = queue.makeCommandBuffer() else { return nil }
+        let key = "\(Float(sigma))/\(clamp)"
+        let kernel = blurs[key] ?? MPSImageGaussianBlur(device: device, sigma: Float(sigma))
+        kernel.edgeMode = clamp ? .clamp : .zero
+        if blurs.count > 16 { blurs.removeAll() }
+        blurs[key] = kernel
+        kernel.encode(commandBuffer: commands, sourceTexture: source, destinationTexture: out)
+        commands.commit()
+        commands.waitUntilCompleted()
+        return Self.image(buffer, width: w, height: h, bytesPerRow: rowBytes)
     }
 
     /// 8-bit RGBA premultiplied in device RGB or sRGB, row by row: what `image(_:)` and the renderer's

@@ -1,5 +1,4 @@
 import CoreGraphics
-import CoreImage
 import Foundation
 import ImageIO
 
@@ -47,8 +46,6 @@ final class PlexampRenderer {
     private var repeatMove: (seconds: Double, curve: PlexampCurve)?
     /// The node being drawn flat into a picture of itself, for its 3D turn.
     private var flattening: PlexampSceneNode?
-    private lazy var ciContext = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                                     .outputColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
 
     init(skin: PlexampSkin, shaders: PlexampShaderRuntime? = PlexampShaderRuntime()) {
         self.skin = skin
@@ -323,24 +320,28 @@ final class PlexampRenderer {
         let turned = PlexampPerspective.project(corners, centre: CGPoint(x: frame.midX, y: frame.midY),
                                                 rotateX: num(n, "rotateX") ?? 0, rotateY: num(n, "rotateY") ?? 0,
                                                 perspective: num(n, "perspective") ?? 800)
-        // Core Image's space is the picture's pixels, y up.
-        let s = CGFloat(pixelScale), h = CGFloat(flat.height)
-        func ci(_ p: CGPoint) -> CIVector { CIVector(x: (p.x - bounds.minX) * s, y: h - (p.y - bounds.minY) * s) }
-        guard let filter = CIFilter(name: "CIPerspectiveTransform") else { return }
-        filter.setValue(CIImage(cgImage: flat), forKey: kCIInputImageKey)
-        filter.setValue(ci(turned[0]), forKey: "inputTopLeft")
-        filter.setValue(ci(turned[1]), forKey: "inputTopRight")
-        filter.setValue(ci(turned[2]), forKey: "inputBottomRight")
-        filter.setValue(ci(turned[3]), forKey: "inputBottomLeft")
-        guard let output = filter.outputImage, output.extent.width.isFinite, output.extent.width * output.extent.height < 16_000_000,
-              let picture = ciContext.createCGImage(output, from: output.extent) else { return }
-        let e = output.extent
-        let placed = CGRect(x: bounds.minX + e.minX / s, y: bounds.minY + (h - e.maxY) / s, width: e.width / s, height: e.height / s)
         ctx.saveGState()
+        defer { ctx.restoreGState() }
         if scroll != 0, n.node.properties["fixed"] as? Bool == true { ctx.translateBy(x: 0, y: scroll) }
         applyTransform(n, frame: frame, entrance: entrance, ctx)
-        ctx.draw(flipped: picture, in: placed)
-        ctx.restoreGState()
+        // The turn is drawn in whole device pixels, its 2D transforms folded into the warp, so the picture
+        // the GPU makes is copied into place, never resampled again.
+        let toDevice = ctx.userSpaceToDeviceSpaceTransform
+        let device = turned.map { $0.applying(toDevice) }
+        let xs = device.map(\.x), ys = device.map(\.y)
+        let box = CGRect(x: xs.min()!.rounded(.down), y: ys.min()!.rounded(.down),
+                         width: xs.max()!.rounded(.up) - xs.min()!.rounded(.down), height: ys.max()!.rounded(.up) - ys.min()!.rounded(.down))
+            .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
+        let s = CGFloat(pixelScale)
+        // An output pixel (row 0 at the top) is the device's (box.minX + x, box.maxY - y); the flat picture's
+        // corners are its pixels' (rows top down).
+        let out = device.map { CGPoint(x: $0.x - box.minX, y: box.maxY - $0.y) }
+        let flatCorners = [CGPoint(x: 0, y: 0), CGPoint(x: bounds.width * s, y: 0),
+                           CGPoint(x: bounds.width * s, y: bounds.height * s), CGPoint(x: 0, y: bounds.height * s)]
+        guard !box.isEmpty, let map = PlexampPerspective.homography(from: out, to: flatCorners),
+              let picture = shaders?.warp(flat, width: Int(box.width), height: Int(box.height), map: map) else { return }
+        ctx.concatenate(toDevice.inverted())
+        ctx.draw(picture, in: box)
     }
 
     // MARK: - Paint
@@ -524,8 +525,34 @@ final class PlexampRenderer {
         ctx.saveGState()
         ctx.addPath(contain ? CGPath(roundedRect: drawn, cornerWidth: radius, cornerHeight: radius, transform: nil) : shape)
         ctx.clip()
-        ctx.draw(flipped: image, in: drawn)
+        ctx.draw(flipped: resampled(image, covering: drawn, in: ctx), in: drawn)
         ctx.restoreGState()
+    }
+
+    private struct Resampled: Hashable { let source: ObjectIdentifier; let width: Int; let height: Int }
+    /// Pictures scaled once to the pixels they cover, each kept with the source it came from.
+    private var resampledPictures: [Resampled: (source: CGImage, image: CGImage)] = [:]
+
+    /// A cover scaled once to the device pixels `rect` covers, in the context's own pixel format, so each
+    /// frame copies it (`draw(flipped:in:)`) instead of converting and resampling it; unchanged in a turned space.
+    // ponytail: a cover whose size animates misses every frame (one resample, as before, plus a copy); the cache empties past 64.
+    private func resampled(_ image: CGImage, covering rect: CGRect, in ctx: CGContext) -> CGImage {
+        let t = ctx.userSpaceToDeviceSpaceTransform
+        guard t.b == 0, t.c == 0 else { return image }
+        let device = rect.applying(t)
+        let w = Int(device.width.rounded()), h = Int(device.height.rounded())
+        guard w > 0, h > 0, w * h < 16_000_000 else { return image }
+        let key = Resampled(source: ObjectIdentifier(image), width: w, height: h)
+        if let hit = resampledPictures[key], hit.source === image { return hit.image }
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return image }
+        c.interpolationQuality = .high
+        c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let scaled = c.makeImage() else { return image }
+        if resampledPictures.count >= 64 { resampledPictures.removeAll() }
+        resampledPictures[key] = (image, scaled)
+        return scaled
     }
 
     // MARK: - Text, paths, icons
@@ -755,12 +782,27 @@ final class PlexampRenderer {
 }
 
 extension CGContext {
-    /// Draws an image upright in a context whose user space is y-down.
+    /// Draws an image upright in a context whose user space is y-down. A picture within a pixel of `rect`'s
+    /// size in device pixels (an offscreen layer or a shader's output, made at whole pixels; a cover scaled
+    /// by `resampled`) lands on whole pixels at exactly its own size: Core Graphics copies such a draw
+    /// (0.23 ms for 1560x1520) where a fraction of a pixel's offset or scale resamples it all (7.5 ms).
     func draw(flipped image: CGImage, in rect: CGRect) {
+        let rect = pixelAligned(rect, for: image) ?? rect
         saveGState()
         translateBy(x: rect.minX, y: rect.maxY)
         scaleBy(x: 1, y: -1)
         draw(image, in: CGRect(origin: .zero, size: rect.size))
         restoreGState()
+    }
+
+    /// `rect` moved to whole device pixels and sized to `image`'s own, in an unturned space where the
+    /// picture is within a pixel of it; nil otherwise. The picture moves at most half a pixel.
+    func pixelAligned(_ rect: CGRect, for image: CGImage) -> CGRect? {
+        let t = userSpaceToDeviceSpaceTransform
+        guard t.b == 0, t.c == 0 else { return nil }
+        let device = rect.applying(t)
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        guard abs(device.width - w) < 1.01, abs(device.height - h) < 1.01 else { return nil }
+        return CGRect(x: device.minX.rounded(), y: device.minY.rounded(), width: w, height: h).applying(t.inverted())
     }
 }

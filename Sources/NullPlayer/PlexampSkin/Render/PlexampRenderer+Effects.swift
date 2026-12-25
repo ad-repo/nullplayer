@@ -1,5 +1,4 @@
 import CoreGraphics
-import CoreImage
 import Foundation
 
 /// What a renderer keeps from frame to frame for its skin: each `feedback` node's last frame and each
@@ -15,8 +14,6 @@ final class PlexampEffectsStore {
 /// `feedback` (its last frame zoomed, spun and faded under its children, or moved by a `warp`, or run
 /// through its `shader` as `previous`), `blur` and `backdropBlur` (skins.md § node types, § A warp).
 extension PlexampRenderer {
-    private static let ciContext = CIContext(options: [.cacheIntermediates: false])
-
     private func feedbackKey(_ n: PlexampSceneNode) -> String {
         "\(ObjectIdentifier(n.node))/\(Self.key(n).entry)"
     }
@@ -189,12 +186,7 @@ extension PlexampRenderer {
         let pad = CGFloat(amount * 3)
         let padded = frame.insetBy(dx: -pad, dy: -pad)
         // ponytail: a blur is drawn again every frame; cache a still one by what it reads if it shows in a profile.
-        guard let layer = offscreen(padded, body) else { body(ctx); return }
-        let ci = CIImage(cgImage: layer).applyingGaussianBlur(sigma: amount * pixelScale)
-        guard let blurred = Self.ciContext.createCGImage(ci, from: CGRect(x: 0, y: 0, width: layer.width, height: layer.height)) else {
-            body(ctx)
-            return
-        }
+        guard let layer = offscreen(padded, body), let blurred = shaders?.blur(layer, sigma: amount * pixelScale) else { body(ctx); return }
         ctx.draw(flipped: blurred, in: padded)
     }
 
@@ -209,9 +201,11 @@ extension PlexampRenderer {
             .integral.intersection(CGRect(x: 0, y: 0, width: under.width, height: under.height))
         guard !crop.isEmpty else { return }
         let sigma = amount * Double(device.width / max(frame.width, 1))
-        let ci = CIImage(cgImage: under).clampedToExtent().applyingGaussianBlur(sigma: sigma)
-            .cropped(to: CGRect(x: crop.minX, y: CGFloat(under.height) - crop.maxY, width: crop.width, height: crop.height))
-        guard let blurred = Self.ciContext.createCGImage(ci, from: ci.extent) else { return }
+        // The box and three sigmas round it, blurred with its edge pixels repeated past the drawing's own edge.
+        let reach = CGFloat(sigma * 3).rounded(.up)
+        let around = crop.insetBy(dx: -reach, dy: -reach).intersection(CGRect(x: 0, y: 0, width: under.width, height: under.height))
+        guard let region = under.cropping(to: around), let wide = shaders?.blur(region, sigma: sigma, clamp: true),
+              let blurred = wide.cropping(to: crop.offsetBy(dx: -around.minX, dy: -around.minY)) else { return }
         ctx.saveGState()
         ctx.addPath(CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
         ctx.clip()
