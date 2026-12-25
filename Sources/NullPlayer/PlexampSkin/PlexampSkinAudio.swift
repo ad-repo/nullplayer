@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import QuartzCore
 
 /// The audio a skin reads (`language.md` § *Inputs*): each channel's level since the last frame, the
 /// newest wave, MilkDrop's spectrum and its three bands, the beats and the overload. Fed the tap's
@@ -33,6 +34,12 @@ final class PlexampSkinAudio {
     private var longAverage = SIMD3<Double>(repeating: 0)
     private var wavePeak = 0.0, fftPeak = 0.0
     private var lastBeat = -1.0, clock = 0.0
+    /// The last frame handed out, and when the tap last fed a buffer (`CACurrentMediaTime`).
+    private var held = Frame()
+    private var fedAt = -Double.infinity
+    /// How long without a buffer means the music has stopped: longer than the tap's gap between buffers
+    /// (about 20–45 ms), so a frame drawn between two of them holds what the last one read.
+    static let silenceAfter = 0.15
     /// MilkDrop's tilt on each of the 512 bins: 0 at the bottom, about 0.125 at the top.
     private static let tilt = (0..<512).map { -0.02 * log(1 - Double($0) / 512) }
 
@@ -50,6 +57,7 @@ final class PlexampSkinAudio {
         let mags = spectrum.magnitudes(left: left, right: right) ?? []
 
         lock.lock(); defer { lock.unlock() }
+        fedAt = CACurrentMediaTime()
         clock += dt
         sumL += Double(squaresL); sumR += Double(squaresR); count += n
         frame.peak = max(frame.peak, Double(max(maxL, maxR)))
@@ -103,11 +111,18 @@ final class PlexampSkinAudio {
     }
 
     /// What has gathered since the last frame (main thread): the levels and beats since then, the
-    /// latest wave, spectrum and bands. With no buffer since (paused), everything reads 0.
-    func take() -> Frame {
+    /// latest wave, spectrum and bands. A frame drawn before the next buffer holds the last reading
+    /// without its beats; with no buffer for `silenceAfter` (paused), everything reads 0.
+    func take(now: TimeInterval = CACurrentMediaTime()) -> Frame {
         lock.lock(); defer { lock.unlock() }
-        // No buffer since the last frame: the music has stopped, and what it read goes quiet.
-        guard count > 0 else { return Frame() }
+        guard count > 0 else {
+            guard now - fedAt < Self.silenceAfter else { return Frame() }
+            var out = held
+            out.bandBeats = [false, false, false]
+            out.beat = false
+            out.peak = 0
+            return out
+        }
         var out = frame
         out.levelL = (sumL / Double(count)).squareRoot()
         out.levelR = (sumR / Double(count)).squareRoot()
@@ -115,6 +130,7 @@ final class PlexampSkinAudio {
         frame.bandBeats = [false, false, false]
         frame.beat = false
         frame.peak = 0
+        held = out
         return out
     }
 }

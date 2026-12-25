@@ -1,3 +1,4 @@
+import QuartzCore
 import XCTest
 @testable import NullPlayer
 
@@ -14,7 +15,9 @@ final class PlexampSkinAudioTests: XCTestCase {
         XCTAssertEqual(f.levelL, 0.5 / 2.0.squareRoot(), accuracy: 0.005, "a sine's RMS is its amplitude over √2")
         XCTAssertEqual(f.levelR, 0)
         XCTAssertEqual(f.peak, 0.5, accuracy: 0.01)
-        XCTAssertEqual(audio.take().levelL, 0, "with no buffer since, the level reads 0")
+        // A frame drawn before the next buffer (60 fps against the tap's 20–45 ms) holds the reading.
+        XCTAssertEqual(audio.take().levelL, f.levelL, "between buffers, the last reading holds")
+        XCTAssertEqual(audio.take(now: CACurrentMediaTime() + 1).levelL, 0, "with no buffer for a while, the level reads 0")
     }
 
     func testABassToneLightsBassOverItsLongRunAverage() {
