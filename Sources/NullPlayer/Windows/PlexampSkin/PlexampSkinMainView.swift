@@ -106,6 +106,12 @@ final class PlexampSkinMainView: NSView {
 
     private func tick() {
         guard let window, window.occlusionState.contains(.visible) else { return }
+        // Let go, a rubber-banded player springs back.
+        if let stage, stage.pull > 0, ProcessInfo.processInfo.systemUptime - pulledAt > 0.08 {
+            stage.pull = stage.pull < 0.5 ? 0 : stage.pull * 0.8
+            drawFrame()
+            return
+        }
         // A skin can stop drawing (skins.md § *What a skin costs*): after two frames that came out the same,
         // draw a few times a second to notice what changes on its own, at once for anything the host says.
         if restingFrames >= 2, !needsFrame, Date().timeIntervalSince(lastDrawn) < Self.restInterval { return }
@@ -131,6 +137,8 @@ final class PlexampSkinMainView: NSView {
     /// The row held and dragged to a new place, and when the press began (`holdToMove` after it).
     private var held: (index: Int, y: Double)?
     private var pressedTime: TimeInterval = 0
+    /// When the trackpad last pulled the player past its top (`PlexampSkinStage.pull`).
+    private var pulledAt: TimeInterval = 0
     static let holdToMove: TimeInterval = 0.4
     /// How many frames in a row came out the same as the one before, and that frame's pixels.
     private var restingFrames = 0
@@ -436,6 +444,14 @@ final class PlexampSkinMainView: NSView {
         let s = CGFloat(stage.lastMetrics?.scale ?? 1)
         let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / s
         guard let h = hit(v), h.node.type == "dial" || h.node.type == "volume" else {
+            // A trackpad pulling the player down past its top rubber-bands it (skins.md § `bleed`).
+            let overPlayer = stage.columnRect.map { !$0.contains(v) } ?? true
+            if event.hasPreciseScrollingDeltas, overPlayer, stage.scroll <= 0, delta > 0 || stage.pull > 0 {
+                stage.pull = min(160, max(0, stage.pull + delta * 0.5))
+                pulledAt = ProcessInfo.processInfo.systemUptime
+                drawFrame()
+                return
+            }
             if let column = stage.columnRect {
                 // Beside the player only the column's rows scroll.
                 guard column.contains(v) else { return }

@@ -58,17 +58,22 @@ final class PlexampRenderer {
     private var scroll: CGFloat = 0
 
     func draw(_ scene: PlexampScene, content: PlexampSkinContent, in ctx: CGContext, scroll: CGFloat = 0,
-              backdropOnly: Bool = false) {
+              backdropOnly: Bool = false, pull: CGFloat = 0) {
         self.content = content
         self.scroll = scroll
+        self.pull = max(0, pull)
         motion.beginFrame(now: machine.inputs["realTime"].number)
         self.backdropOnly = backdropOnly
         defer { self.backdropOnly = false }
         ctx.saveGState()
-        ctx.translateBy(x: 0, y: -scroll)
+        ctx.translateBy(x: 0, y: -scroll + self.pull)
         draw(scene.root, in: ctx)
         ctx.restoreGState()
     }
+
+    /// How far the player is pulled past its top (`PlexampSkinStage.pull`): the skin moves down with it, and
+    /// each `bleed` layer grows from its bottom edge to fill the gap (skins.md § `bleed`).
+    private var pull: CGFloat = 0
 
     private static let readOrTouch: Set<String> = ["text", "button", "seek", "seekprint", "volume", "dial", "rating", "icon", "spinner", "repeat"]
 
@@ -174,6 +179,11 @@ final class PlexampRenderer {
         defer { ctx.restoreGState() }
         if scroll != 0, n.node.properties["fixed"] as? Bool == true { ctx.translateBy(x: 0, y: scroll) }
         if flattening !== n { applyTransform(n, frame: frame, entrance: entrance, ctx) }
+        if pull > 0, n.node.properties["bleed"] as? Bool == true, frame.height > 0 {
+            ctx.translateBy(x: 0, y: frame.maxY)
+            ctx.scaleBy(x: 1, y: (frame.height + pull) / frame.height)
+            ctx.translateBy(x: 0, y: -frame.maxY)
+        }
 
         let blend = n.node.properties["blend"] as? String
         let shadow = color(n, "shadow").flatMap { ($0 >> 24) > 0 ? $0 : nil }

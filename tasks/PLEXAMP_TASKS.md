@@ -14,7 +14,6 @@ Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *Wha
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P9 | **`bleed`'s rubber-band.** The queue's rows swipe out and, held a moment, drag to a new place (2026-12-25, checked live in Rose). Left: a page pulled past its end rubber-bands, and a backdrop layer marked `bleed` grows from its edge to fill the gap while the rest moves (skins.md § `bleed`); our page clamps its scroll, so this waits on overscroll for the trackpad. `pool` repeats (25 skins) are a party's pool, rightly empty here | 47 | a page pulled past its top grows its `bleed` layers in Rose and Unit |
 
 ## Parity with the other families
 
