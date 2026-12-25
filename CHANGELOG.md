@@ -32,7 +32,8 @@
 - **Next Album and Previous Album.** In the same **Shuffle** submenu, with **⌥⌘B** and **⌥⌘Z** in every
   skin (#1241).
 - **A cue sheet's song ends where the sheet says.** With songs moved or removed, shuffled, or under Repeat,
-  a song played on through the rest of its file before the next one started (#1241).
+  a song played on through the rest of its file before the next one started. The time shown no longer falls
+  a little further behind the audio with each song of a sheet played in order (#1241).
 
 #### Classic skins and Audion faces
 

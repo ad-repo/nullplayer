@@ -9,7 +9,7 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
     private let runs: Set<[Int]> = [[0, 1, 2], [3], [4], [5, 6], [7], [8, 9]]
 
     override func setUp() {
-        for key in ["shuffleByAlbum", "gaplessPlaybackEnabled"] {
+        for key in ["shuffleByAlbum", "gaplessPlaybackEnabled", "sweetFadeEnabled", "sweetFadeOutOnly", "sweetFadeDuration"] {
             let saved = UserDefaults.standard.object(forKey: key)
             addTeardownBlock { UserDefaults.standard.set(saved, forKey: key) }
         }
@@ -368,10 +368,157 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
     func testTheQueueStopsAtTheMarkOfItsLastCueSong() async throws {
         let engine = try makeCueEngine(songs: 2)
         engine.removeTrack(at: 1)
-        engine.playTrack(at: 0)
+        defer { engine.stop() }
+        try await play(engine)
         for _ in 0..<60 where engine.state == .playing { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(engine.state, .stopped, "its file is 10 s long")
         XCTAssertEqual(engine.currentTime, 0)
+    }
+
+    /// A song that ends at its mark leaves the album's file open for the next one: opening it again copies it from
+    /// a network volume, and measures its loudness anew.
+    @MainActor
+    func testCueSongsShareTheOpenFile() async throws {
+        let shuffled = try makeCueEngine(songs: 4)
+        shuffled.shuffleByAlbum = false
+        shuffled.shuffleEnabled = true
+        let repeated = try makeCueEngine()
+        repeated.repeatEnabled = true
+        for engine in [shuffled, repeated] {
+            defer { engine.stop() }
+            try await play(engine)
+            if engine === shuffled { engine.shufflePlaybackOrder = [0, 2, 1, 3] }
+            let file = try XCTUnwrap(engine.audioFile)
+            let ended = finishes(of: engine)
+            for end in 1...3 {
+                for _ in 0..<60 where ended.titles.count < end || engine.state != .playing {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                XCTAssertTrue(engine.audioFile === file, "after \(ended.titles)")
+            }
+            XCTAssertEqual(ended.titles, engine === shuffled ? ["Song 0", "Song 2", "Song 1"] : ["Song 0", "Song 0", "Song 0"])
+            XCTAssertEqual(engine.state, .playing)
+            try await play(engine)
+            XCTAssertFalse(engine.audioFile === file, "a song the user picks opens its file again")
+        }
+    }
+
+    /// A load that cannot start at once (the audio graph is not ready) leaves the clock running past the mark.
+    @MainActor
+    func testACueSongEndsOnceWhenTheNextOneCannotLoadYet() async throws {
+        let engine = try makeCueEngine(songs: 4)
+        engine.removeTrack(at: 1)
+        defer { engine.stop() }
+        try await play(engine)
+        engine.isLoadingTrack = true
+        let ended = finishes(of: engine)
+        try await Task.sleep(for: .seconds(1.2))
+        XCTAssertEqual(ended.titles, ["Song 0"])
+        XCTAssertEqual(engine.currentIndex, 1)
+    }
+
+    /// The crossfade makes the next song current when it is done, so the mark must not do it before.
+    @MainActor
+    func testAMarkLeavesARunningCrossfadeAlone() async throws {
+        let engine = try makeCueEngine()
+        defer { engine.stop() }
+        try await play(engine)
+        let ended = finishes(of: engine)
+        engine.isCrossfading = true
+        try await Task.sleep(for: .seconds(0.8))
+        XCTAssertEqual(ended.titles, [])
+        XCTAssertEqual(engine.currentIndex, 0)
+
+        engine.isCrossfading = false
+        for _ in 0..<60 where ended.titles.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(ended.titles, ["Song 0", "Song 1"])
+    }
+
+    /// A cast ends its own tracks; the local file only waits for it to be over.
+    @MainActor
+    func testAMarkLeavesACastAlone() async throws {
+        let engine = try makeCueEngine()
+        defer { CastManager.shared.debugActiveSessionForTesting = nil; engine.stop() }
+        try await play(engine)
+        let ended = finishes(of: engine)
+        CastManager.shared.debugSetAudioCastSessionForTesting(
+            device: CastDevice(id: "mark", name: "Test", type: .chromecast, address: "192.0.2.1", port: 8009))
+        CastManager.shared.debugActiveSessionForTesting?.position = 0.5
+        XCTAssertTrue(engine.isCastingActive)
+        try await Task.sleep(for: .seconds(0.4))
+        XCTAssertEqual(ended.titles, [])
+        XCTAssertEqual(engine.currentIndex, 0)
+    }
+
+    /// The marks are places in the file, whatever the ticks that notice them are late by.
+    @MainActor
+    func testTheClockStaysWithTheAudioFromMarkToMark() async throws {
+        let engine = try makeCueEngine(songs: 5)
+        let late = LateTicks(at: 0.35, until: 0.65)
+        engine.delegate = late
+        defer { engine.stop() }
+        try await play(engine)
+        let start = Date().addingTimeInterval(-engine.currentTime)
+        for _ in 0..<200 where engine.currentIndex < 4 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(engine.currentIndex, 4)
+        XCTAssertEqual(2 + engine.currentTime, Date().timeIntervalSince(start), accuracy: 0.05)
+    }
+
+    /// A tick that begins before a mark and is held up past it belongs to the song it began in. The next one is
+    /// too short to be faded into; it is not faded out of at its first moment either.
+    @MainActor
+    func testATickHeldUpPastAMarkDoesNotFadeOutTheNextSong() async throws {
+        let engine = try makeCueEngine(songs: 3)
+        engine.sweetFadeOutOnly = false
+        engine.sweetFadeDuration = 0.3
+        engine.sweetFadeEnabled = true
+        let late = LateTicks(at: 0.35, until: 0.55)
+        engine.delegate = late
+        defer { engine.stop() }
+        try await play(engine)
+        var fading: Bool?
+        let observer = NotificationCenter.default.addObserver(
+            forName: .audioTrackDidFinishNaturally, object: engine, queue: nil) { _ in
+            DispatchQueue.main.async { if fading == nil { fading = engine.isCrossfading } }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        for _ in 0..<60 where fading == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(fading, false)
+        XCTAssertEqual(engine.currentIndex, 1)
+    }
+
+    /// Holds up the first tick of each song that comes after `start` until the song is at `end`.
+    private final class LateTicks: AudioEngineDelegate {
+        let start, end: TimeInterval
+        init(at start: TimeInterval, until end: TimeInterval) { (self.start, self.end) = (start, end) }
+        func audioEngineDidUpdateTime(current: TimeInterval, duration: TimeInterval) {
+            if current >= start, current < end { Thread.sleep(forTimeInterval: end - current) }
+        }
+        func audioEngineDidChangeState(_ state: PlaybackState) {}
+        func audioEngineDidChangeTrack(_ track: Track?) {}
+        func audioEngineDidUpdateSpectrum(_ levels: [Float]) {}
+        func audioEngineDidChangePlaylist() {}
+        func audioEngineDidFailToLoadTrack(_ track: Track, error: Error) {}
+    }
+
+    /// The titles of the songs that ended, in order, until the test is over.
+    private final class Finishes { var titles: [String] = [] }
+    private func finishes(of engine: AudioEngine) -> Finishes {
+        let finishes = Finishes()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .audioTrackDidFinishNaturally, object: engine, queue: nil) { note in
+            finishes.titles.append((note.userInfo?["track"] as? Track)?.title ?? "")
+        }
+        addTeardownBlock { NotificationCenter.default.removeObserver(observer) }
+        return finishes
+    }
+
+    /// Plays row 0 and waits until it is heard: its file opens off the main thread.
+    @MainActor
+    private func play(_ engine: AudioEngine) async throws {
+        engine.playTrack(at: 0)
+        for _ in 0..<200 where engine.state != .playing { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(engine.state, .playing)
     }
 
     /// Plays row 0, edits the queue, and waits 3 s at most for `titles` to start, each from its beginning,
@@ -432,7 +579,8 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         let engine = AudioEngine()
         let marks = (0..<songs).map { TimeInterval($0) * 0.5 }
         engine.setPlaylistTracks(marks.enumerated().map { index, mark in
-            Track(url: url, title: "Song \(index)", album: "Cue", cueStartOffset: mark,
+            Track(url: url, title: "Song \(index)", album: "Cue",
+                  duration: index + 1 < marks.count ? 0.5 : nil, cueStartOffset: mark,
                   cueEndOffset: index + 1 < marks.count ? marks[index + 1] : nil, cueSourceURL: url)
         })
         return engine
