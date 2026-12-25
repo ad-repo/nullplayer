@@ -21,6 +21,9 @@ final class PlexampSkinHost {
     private let audio = PlexampSkinAudio()
     private var audioObserver: NSObjectProtocol?
     private var peaks = [Double](repeating: 0, count: 64)
+    /// Each track's rating as last read or written (0–10, nil unrated), and the reads under way.
+    private var ratings: [UUID: Int?] = [:]
+    private var pendingRatings: Set<UUID> = []
     var spectrum: [Float] = []
     /// Asked to draw again when a cover arrives.
     var onContentChange: (() -> Void)?
@@ -92,13 +95,24 @@ final class PlexampSkinHost {
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
                               "number": .float(0), "disc": .float(0)]))
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
-        for hidden in ["speakersControl", "roomControl", "djControl", "signalPathControl", "showAlbumControl",
-                       "showArtistControl", "castControl"] { set(hidden, .int(2)) }
+        for hidden in ["roomControl", "djControl", "signalPathControl", "showAlbumControl",
+                       "showArtistControl"] { set(hidden, .int(2)) }
+        // `cast` is NullPlayer's output and cast menu, always there; `speakers` its Sonos rooms, while there are some.
+        let sonos = !CastManager.shared.sonosDevices.isEmpty
+        set("castControl", .int(0))
+        set("speakersControl", .int(sonos ? 0 : 2))
+        set("mesh", .bool(sonos))
+        set("casting", .bool(engine.isAnyCastingActive))
+        // Stars, as NullPlayer rates (`TrackRatingService`).
+        set("ratingStyle", .int(1))
+        if let track { loadRating(track) }
+        set("rating", .int(PlexampSkinRating.input(track.flatMap { ratings[$0.id] ?? nil })))
         updateBands(inputs, realDt: realDt)
 
         var content = PlexampSkinContent()
         content.queue = engine.playlist.map { t in
-            .init(title: t.title, artist: t.artist ?? "", album: t.album ?? "", duration: t.duration ?? 0, rating: -1,
+            .init(title: t.title, artist: t.artist ?? "", album: t.album ?? "", duration: t.duration ?? 0,
+                  rating: PlexampSkinRating.input(ratings[t.id] ?? nil),
                   albumID: PlexampBuiltins.stableHash(t.album ?? ""), artistID: PlexampBuiltins.stableHash(t.artist ?? ""),
                   cover: covers[t.id])
         }
@@ -137,6 +151,32 @@ final class PlexampSkinHost {
         let codec = track.url.pathExtension.uppercased()
         if let rate = track.sampleRate { return "\(codec) \(kilohertz(rate))" }
         return track.bitrate.map { "\(codec) \($0) kbps" } ?? codec
+    }
+
+    /// The track's rating: a local file's from the library at once, a server's when it answers.
+    private func loadRating(_ track: Track) {
+        guard ratings[track.id] == nil, !pendingRatings.contains(track.id) else { return }
+        if track.url.isFileURL {
+            ratings[track.id] = .some(TrackRatingService.shared.localRating(for: track))
+            return
+        }
+        pendingRatings.insert(track.id)
+        Task { [weak self] in
+            let rating = await TrackRatingService.shared.rating(for: track)
+            guard let self else { return }
+            self.pendingRatings.remove(track.id)
+            self.ratings[track.id] = .some(rating)
+            self.onContentChange?()
+        }
+    }
+
+    /// A rating key: the playing track's rating stepped or set, shown at once and written to its source.
+    private func rate(_ action: String) -> Bool {
+        guard let track = engine.currentTrack, TrackRatingService.isRateable(track),
+              case .some(let rating) = PlexampSkinRating.rated(action, current: ratings[track.id] ?? nil) else { return false }
+        ratings[track.id] = .some(rating)
+        Task { try? await TrackRatingService.shared.setRating(rating, for: track) }
+        return true
     }
 
     private func loadCover(_ track: Track) {
@@ -190,7 +230,8 @@ final class PlexampSkinHost {
 
     /// A key's `action`, as its NullPlayer counterpart; false for one it has none for.
     @discardableResult
-    func perform(_ action: String, entry: PlexampValue?, machine: PlexampMachine, menuAt: () -> Void,
+    /// `menuAt` opens a menu over the key: the player's (nil) or the one given.
+    func perform(_ action: String, entry: PlexampValue?, machine: PlexampMachine, menuAt: (NSMenu?) -> Void,
                  queue: () -> Void) -> Bool {
         if action.hasPrefix("flip:") {
             let name = String(action.dropFirst(5))
@@ -208,7 +249,7 @@ final class PlexampSkinHost {
             }
             return true
         }
-        if action.hasPrefix("rate") { return false }
+        if action.hasPrefix("rate") { return rate(action) }
         switch action {
         case "toggle": engine.state == .playing ? engine.pause() : engine.play()
         case "prev": engine.previous()
@@ -218,7 +259,8 @@ final class PlexampSkinHost {
         case "skipBack": engine.seek(to: max(0, engine.currentTime - 15))
         case "skipForward": engine.seek(to: engine.currentTime + 30)
         case "mute": engine.volume = engine.volume > 0 ? 0 : 0.5
-        case "menu": menuAt()
+        case "menu": menuAt(nil)
+        case "cast", "speakers": menuAt(ContextMenuBuilder.buildOutputDevicesMenu())
         case "queue": queue()
         case "eq": WindowManager.shared.toggleEqualizer()
         case "close": WindowManager.shared.mainWindowController?.window?.miniaturize(nil)

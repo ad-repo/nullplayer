@@ -14,6 +14,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private let skinView = PlexampSkinMainView()
     let skinLoad = SkinLoadTask()
     private(set) var loadedSkinURL: URL?
+    /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
+    private var lastDockingFrame: NSRect?
     private(set) var surfaceStyle = unskinnedSurfaceStyle
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
@@ -128,6 +130,18 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     func windowDidMove(_ notification: Notification) {
         guard let window else { return }
         WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
+        lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
+    }
+
+    /// The user sizes the player: the windows docked to its bottom and right edges follow them, as
+    /// they follow an AIMP deck that grows (`WindowManager.carryWindowsDocked`).
+    func windowDidResize(_ notification: Notification) {
+        guard let window else { return }
+        let now = WindowManager.shared.dockingFrame(of: window)
+        if let lastDockingFrame, lastDockingFrame != now {
+            WindowManager.shared.carryWindowsDocked(window, fromDockingFrame: lastDockingFrame)
+        }
+        lastDockingFrame = now
     }
 }
 
