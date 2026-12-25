@@ -143,6 +143,9 @@ protocol SkinFileMainWindow: NSWindowController, SkinSizedMainWindow {
     static func importer() -> Importer
     /// The window's own panel for loading a skin from a file.
     func importFromPanel()
+    /// Puts the window back where it was saved. A requirement, so a family whose user sizes the window
+    /// (Plexamp) keeps its size; the default below places only the top-left, as the skin sizes the rest.
+    func restoreFrame(_ frame: NSRect)
 }
 
 /// What the Skins menu needs of a skin-file family's installed skins (`SkinFileMainWindow`).
