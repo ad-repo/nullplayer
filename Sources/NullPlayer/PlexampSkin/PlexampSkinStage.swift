@@ -69,7 +69,10 @@ enum PlexampArtPalette {
             e.sum += SIMD3(Double(r), Double(g), Double(b)) / 255
             buckets[key] = e
         }
-        let ranked = buckets.values.sorted { $0.count > $1.count }.map { $0.sum / Double($0.count) }
+        // Ties by the bucket's own key: a dictionary's order changes from one run to the next, and with it
+        // the palette a skin read (five skins drew differently on the same code, P34).
+        let ranked = buckets.sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }
+            .map { $0.value.sum / Double($0.value.count) }
         var picked: [SIMD3<Double>] = []
         for c in ranked where picked.allSatisfy({ simd_distance($0, c) > 0.18 }) {
             picked.append(c)
