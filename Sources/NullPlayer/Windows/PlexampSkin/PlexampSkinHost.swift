@@ -120,7 +120,9 @@ final class PlexampSkinHost {
         guard covers[track.id] == nil, !pendingCovers.contains(track.id) else { return }
         pendingCovers.insert(track.id)
         Task { [weak self] in
-            let image = await TrackArtworkLoader.loadArtwork(for: track)
+            // A skin draws its cover up to the window's size, a backdrop at full screen: ask the server for
+            // enough pixels (a local file's art is as large as the file holds).
+            let image = await TrackArtworkLoader.loadArtwork(for: track, size: 1200)
             guard let self else { return }
             self.pendingCovers.remove(track.id)
             if let image {
