@@ -76,14 +76,15 @@ enum AIMPSkinAIMP3 {
     }
 
     /// How each BMP picture is cut, by lowercased object name: its `main.ini` section's `SkinFrames`,
-    /// `SkinLayout` (1 stacked), `Margins` (left, top, right, bottom) and the two stretched columns
-    /// `TLC` and `TRC` (each `left, top, right, bottom`): columns stretch a bitmap whatever its `StretchMode`.
+    /// `SkinLayout` (1 stacked), `SkinHitTestMask` (1) and its frame, `Margins` (left, top, right, bottom)
+    /// and the two stretched columns `TLC` and `TRC` (each `left, top, right, bottom`): columns stretch a bitmap whatever its `StretchMode`.
     static func bitmapLayouts(_ ini: INIFile) -> [String: AIMPSkinImage.Layout] {
         var layouts: [String: AIMPSkinImage.Layout] = [:]
         for section in ini.sections {
             var layout = AIMPSkinImage.Layout()
             layout.frames = max(1, Int(section["SkinFrames"] ?? "") ?? 1)
             layout.stacked = section["SkinLayout"] == "1"
+            if section["SkinHitTestMask"] == "1" { layout.namedHitFrame = Int(section["SkinHitTestMaskFrame"] ?? "") ?? 0 }
             let m = AIMPNode.numbers(section["Margins"])
             if m.count == 4 { layout.margins = .init(left: m[0], top: m[1], right: m[2], bottom: m[3]) }
             let left = AIMPNode.numbers(section["TLC"]), right = AIMPNode.numbers(section["TRC"])

@@ -252,6 +252,22 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(ase, [.stretch, .tile, .center, .stretch])
     }
 
+    /// An `ASEIMG32` or `MySknImg` says at byte 22 whether it is hit on a frame's drawn pixels, then which frame:
+    /// Gentator's mute switch 1 and 0, Kibtech's shuffle 1 and 6, the last of its seven; ESET NOD32's
+    /// mute switch 0, its whole rect (AIMP 5.40, #1242). A frame it does not have is none.
+    func testAnAIMP3PictureNamesItsHitMaskFrame() {
+        for tag in ["ASEIMG32", "MySknImg"] {
+            func named(_ on: UInt8, _ frame: Int) -> Int? {
+                Self.ase(width: 14, height: 2, frames: 7, stacked: false, budget: AIMPSkinPixelBudget(), tag: tag, hitTest: (on, frame)) { _, _ in 10 }.namedHitFrame
+            }
+            XCTAssertEqual(named(1, 0), 0, tag)
+            XCTAssertEqual(named(1, 6), 6, tag)
+            XCTAssertNil(named(0, 6), tag)
+            XCTAssertNil(named(1, 7), tag)
+            XCTAssertNil(named(1, 0xFFFF_FFFF), tag)
+        }
+    }
+
     /// A centred picture with margins keeps its middle its size and stretches its margins over the
     /// rest, shared by their widths, the near one rounded (AIMP 5.40, ad-repo/nullplayer#874):
     /// Kvadro Dark's 4-px group header, sliced 1 and 1, is a rule the width of the header, not a
@@ -678,26 +694,11 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// An `ASEIMG32` whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
     private static func ase(width: Int, height: Int, frames: Int, stacked: Bool, budget: AIMPSkinPixelBudget, margins: [Int] = [0, 0, 0, 0],
-                            columns: [Int]? = nil, fill: UInt8 = 0, tag: String = "ASEIMG32", blue: (Int, Int) -> UInt8,
+                            columns: [Int]? = nil, fill: UInt8 = 0, tag: String = "ASEIMG32",
+                            hitTest: (on: UInt8, frame: Int) = (0, 0), blue: (Int, Int) -> UInt8,
                             onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
-        var header = [UInt8](repeating: 0, count: 70)
-        header.replaceSubrange(0..<8, with: Array(tag.utf8))
-        func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
-        put(frames, at: 18)
-        header[27] = stacked ? 1 : 0
-        for (i, margin) in margins.enumerated() { put(margin, at: 28 + 4 * i) }
-        header[44] = fill
-        for (i, value) in (columns ?? []).enumerated() { put(value, at: 45 + 4 * i) }
-        put(width, at: 62)
-        put(height, at: 66)
-        var pixels: [UInt8] = []
-        for y in 0..<height {
-            for x in 0..<width {
-                let b = blue(x, y)
-                pixels += [b, 0, 0, b == 0 ? 0 : 255]
-            }
-        }
-        let data = Data(header + pixels)
+        let data = AIMPSkinTestFixtures.ase(width: width, height: height, frames: frames, stacked: stacked, margins: margins, columns: columns,
+                                            fill: fill, tag: tag, hitTest: hitTest, blue: blue)
         return try! AIMPSkinImage(data, name: "test.myimg", budget: budget) {
             onDecode()
             return data

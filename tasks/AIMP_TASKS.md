@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **203**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **204**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -303,6 +303,19 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+203. **Hit masks a skin names that NullPlayer does not read** (left by ad-repo/nullplayer#1242, 2026-12-24).
+    A key or switch is hit on the frame its `.acs3` picture or AIMP 3.0 bitmap names
+    (`AIMPSkinImage.namedHitFrame`). Three cases are left: (a) an `ASEIMG32`'s byte
+    22 may be 2, not 0 or 1, and is read as naming none: 875 pictures, 140 of them buttons' or switches' by
+    entry name, in the 134 `.acs3` skins of the lab's crawl its reader opens (Element 3.0 has 78 of the 140,
+    Revoluted 19). It looks like "never hit": in AIMP 5.40 MMD3 Black Version v2.0's Shuffle and Repeat lamps
+    (`Switch`, `Switch1`) neither light under the pointer nor switch when clicked, where NullPlayer's do.
+    Buttons not tried, and Siren's `TextDisplay19` (a 0×0 picture, 2) did open its About page; (b) a slider's
+    or knob's picture that names a frame is not hit by it (`selector()` reads only the markup's
+    `HitTestMask`); (c) a key's markup `HitTestMask` (`AIMPSkinControl.hitTestMask`) is not read. (b) and (c)
+    are not checked in AIMP.
+    **Done when** a click is tried in AIMP 5.40 on one skin of each case, a button with 2 included, and
+    NullPlayer's keys and sliders take it where AIMP's do.
 190. **AndroEvolution's Mini Player restore key is titled "Main menu"** (ad-repo/nullplayer#1168,
     2026-12-22). Its `cmpButtonRestore` runs `TrayControl.MinimizedToTray` (the deck comes back) and has
     a `PopupMenu` of `pmMainMenu`, so its tooltip falls through to the menu's (`menuHints`, AIMP's
