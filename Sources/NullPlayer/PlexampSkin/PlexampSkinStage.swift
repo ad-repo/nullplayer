@@ -330,7 +330,12 @@ final class PlexampSkinStage {
                 let full = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: window.width / s, height: window.height / s),
                                         content: content, pixelRatio: pixelScale)
                 inRegion(.zero) { renderer.draw(full, content: content, in: ctx, backdropOnly: true) }
-                if backdrop == "scrim" {
+                // The scrim is the below tree's own fill and backdropBlur while it's beside (skins.md § `queueBackdrop`),
+                // unless that tree has its own.
+                let below = tree.below?.properties
+                if backdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil {
+                    let blur = (skin.package.json["queueScrimBlur"] as? NSNumber)?.doubleValue ?? 20
+                    if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, ctx) }
                     let scrim = (skin.package.json["queueScrim"] as? String).flatMap(PlexampColorLiteral.parseString) ?? 0x8000_0000
                     let c = PlexampColor.channels(scrim)
                     ctx.setFillColor(CGColor(srgbRed: c.x, green: c.y, blue: c.z, alpha: c.w))

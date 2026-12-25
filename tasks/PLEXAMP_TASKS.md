@@ -14,7 +14,7 @@ Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *Wha
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P9 | **The queue's remaining behaviour.** Drawn under the player and beside it (`queueAt`, `queueWidth`, `queueBackdrop`, `queueFade`, `scrolls`, `follow`, `item.hovered`, the playlist surface router) since 2026-12-25; still missing: the scrim's `queueScrimBlur`, the column's backdrop `bleed`/rubber-band, a row's swipe to remove and drag to move (`item.swipe`, `item.held`), `animate` as the queue moves, `pool` repeats, `fixed` nodes under a scrolled page drawn as one picture, and the live check of all of it | 46 | in 5 named skins live: the wheel scrolls the column and the page, the Playlist toggle and the `queue` key show the queue, a row's `play` key plays it, the playing row stays in view on a track change |
+| P9 | **The queue's remaining behaviour.** Drawn under the player and beside it (`queueAt`, `queueWidth`, `queueBackdrop` with its scrim and `queueScrimBlur`, `queueFade`, `scrolls`, `follow`, `item.hovered`, the playlist surface router), its rows rated and read by a screen reader. Still missing: a row's swipe to remove (`item.swipe`: Contact, Flow, the nano, Swiss) and drag to move (`item.held`, no corpus skin), and `bleed`'s rubber-band (a backdrop layer growing as the page is pulled past its end, skins.md § `bleed`; our page clamps its scroll, so it waits on overscroll). `pool` repeats (25 skins) are a Listen Together party's pool, rightly empty in NullPlayer | 4 | the nano's and Swiss's rows remove on a swipe as Plexamp's do |
 
 ## Parity with the other families
 
