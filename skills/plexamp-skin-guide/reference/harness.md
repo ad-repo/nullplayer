@@ -131,6 +131,7 @@ Confirm it took: `CAPTURE skins=47 …`, `PLEXAMP_ORACLE_RENDER skins=1 …`, an
 | A column given as a share is at least 320 window points; one given in points is at the whole window's scale in a landscape window (`landscapeAt`, or 1.3, inclusive) and at the player's otherwise | `probea` 320 pt at 700x600; `probeb` 460 and 613 pt landscape, 288 portrait; the nano 335 at 700x600 and 431 at 900x900 |
 | Every skin with a `below` and no `queueAt` follows Side by side, not only one with the spec's level-18 markers | CD Player and both probes beside at 960x640 |
 | A skin with no `landscape` tree leaves a landscape window (from 1.3 wide) to Plexamp's own player | the probes, before `"landscape": "root"` |
+| The desktop window's top inset is 28 window points, under the traffic lights: a `safe` node is padded clear of it, and the column pads its top by it; the side and bottom insets are 0 | `scripts/probes/probec.json` at 960x640 and 640x900 |
 | Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
 
 The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours, worn with

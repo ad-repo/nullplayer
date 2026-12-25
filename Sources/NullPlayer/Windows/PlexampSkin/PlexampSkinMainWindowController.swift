@@ -1,7 +1,8 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// The Plexamp-mode main window: one resizable borderless window the skin fills, laid out for its size
+/// The Plexamp-mode main window: one resizable window the skin fills, under a transparent title bar whose
+/// traffic lights sit over the skin's top left, as Plexamp desktop's window has them; laid out for its size
 /// (`skins.md` § `scale`, `landscape`). Loads the selected skin off the main thread and shows it
 /// through `PlexampSkinMainView`; with none selected, or one that fails to load, it shows
 /// `PlexampSkinDefault`, the family's own fallback. The user sizes the window; a skin switch keeps it.
@@ -22,11 +23,13 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     init() {
         PlexampSkinHost.registerDefaults()
-        let window = SkinnedBorderlessWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize),
-                                             styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.backgroundColor = .black
         window.isOpaque = true
-        window.hasSkinShadow = true
         window.isMovableByWindowBackground = false
         window.minSize = Self.minimumSize
         window.title = "NullPlayer — Plexamp"
@@ -114,6 +117,14 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         guard let skin = skinView.skin else { return }
         settingsStore.reset(skin: skin.name)
         for s in skinSettings { skin.machine[s.key] = .float(s.initial) }
+    }
+
+    // MARK: - The window's controls
+
+    /// The red traffic light does what a skin's `close` key does (`PlexampSkinHost`): the player goes to the Dock.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender.miniaturize(nil)
+        return false
     }
 
     // MARK: - Sizing

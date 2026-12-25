@@ -101,6 +101,9 @@ final class PlexampSkinStage {
     /// Window points per skin point before the skin's scale rules: 1 in the harness, the desktop's 0.8 in
     /// the window (`PlexampSkinMetrics.compute`).
     var zoom = 1.0
+    /// Window points at the top kept clear for the window's controls: the desktop's traffic lights
+    /// (28 in Plexamp's window, measured), 0 without them.
+    var topInset: CGFloat = 0
     private(set) var lastScene: PlexampScene?
     /// The skin's queue as last laid out: under the player (`below`) or in its column beside it; nil
     /// while neither shows.
@@ -260,7 +263,8 @@ final class PlexampSkinStage {
         let pixelScale = pixelRatio * metrics.scale
         let hoveredEntry = renderer.hoveredControl.map(\.entry)
         let scene = PlexampFrameClock.measure("scene") {
-            PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry)
+            PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry,
+                         topInset: topInset / CGFloat(metrics.scale))
         }
         lastScene = scene
         publish(scene)
@@ -299,7 +303,7 @@ final class PlexampSkinStage {
             inRegion(playerRect.origin) { renderer.draw(scene, content: content, in: ctx) }
             let below = tree.below.map {
                 PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s),
-                             content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry)
+                             content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)
             }
             if let below { scrollColumn(below) }
             renderer.scrollBox = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }

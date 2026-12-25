@@ -40,8 +40,10 @@ final class PlexampScene {
     /// The queue entry whose row the pointer is over (`item.hovered`).
     private let hoveredEntry: Int?
 
+    /// `topInset`: the band at the window's top a `safe` node keeps clear of, in the tree's points (on the
+    /// desktop the traffic lights'); `padsTop` pads the whole tree clear of it (the queue's column).
     init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double,
-         hoveredEntry: Int? = nil) {
+         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false) {
         self.skin = skin
         self.size = size
         self.hoveredEntry = hoveredEntry
@@ -53,9 +55,46 @@ final class PlexampScene {
             YGNodeStyleSetWidth(y, Float(size.width))
             // A `below` tree is as tall as it lays out (`height` nan); the player is the window's height.
             if size.height.isFinite { YGNodeStyleSetHeight(y, Float(size.height)) }
+            if padsTop, topInset > 0 { Self.addPadding(y, topInset) }
             layout(y, origin: .zero, scene: root)
+            if !padsTop, topInset > 0, Self.clearTopInset(root, inset: topInset) { layout(y, origin: .zero, scene: root) }
             // `step` and `baselineGrid` move texts by margins worked out from this layout; one more lays them out.
             if PlexampBaselines.adjust(root) { layout(y, origin: .zero, scene: root) }
+        }
+    }
+
+    private static func addPadding(_ y: YGNodeRef, _ amount: CGFloat) {
+        let p = YGNodeStyleGetPadding(y, YGEdgeTop)
+        YGNodeStyleSetPadding(y, YGEdgeTop, (p.unit == YGUnitPoint ? p.value : 0) + Float(amount))
+    }
+
+    /// `safe` (skins.md § *Every node*) pads the outermost safe node clear of the top band as far as it reaches
+    /// into it, and a `spill: top` node inside one reaches back up over that padding. On the desktop the band
+    /// is the traffic lights' (28 window points, measured with a probe skin); the side and bottom insets are 0.
+    private static func clearTopInset(_ root: PlexampSceneNode, inset: CGFloat) -> Bool {
+        var changed = false
+        func visit(_ n: PlexampSceneNode, padded: CGFloat) {
+            var padded = padded
+            if padded == 0, let y = n.yoga, safeAtTop(n.node.properties["safe"]) {
+                let overlap = max(0, inset - n.frame.minY)
+                if overlap > 0 { addPadding(y, overlap); padded = overlap; changed = true }
+            } else if padded > 0, n.node.properties["spill"] as? String == "top", let y = n.yoga {
+                let m = YGNodeStyleGetMargin(y, YGEdgeTop)
+                YGNodeStyleSetMargin(y, YGEdgeTop, (m.unit == YGUnitPoint ? m.value : 0) - Float(padded))
+                changed = true
+                padded = -1   // what is inside it spills with it
+            }
+            n.children.forEach { visit($0, padded: padded) }
+        }
+        visit(root, padded: 0)
+        return changed
+    }
+
+    private static func safeAtTop(_ v: Any?) -> Bool {
+        switch v {
+        case let s as String: return s == "both" || s == "top"
+        case let b as Bool: return b
+        default: return false
         }
     }
 

@@ -123,6 +123,8 @@ final class PlexampSkinMainView: NSView {
         let content = MainActor.assumeIsolated { host.update(stage.machine, window: bounds.size) }
         stage.content = content
         let scale = window?.backingScaleFactor ?? 2
+        // The title bar the traffic lights sit in, which the skin is drawn under (`safe` keeps clear of it).
+        stage.topInset = window.map { $0.frame.height - $0.contentLayoutRect.height } ?? 0
         if let image = stage.frame(window: bounds.size, pixelRatio: Double(scale)) {
             let pixels = image.dataProvider?.data
             restingFrames = Self.samePixels(pixels, lastPixels) ? restingFrames + 1 : 0
