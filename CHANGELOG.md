@@ -26,9 +26,13 @@
 
 #### Playback
 
-- **Shuffle by Album.** Under **Shuffle** in the right-click and Playback menus: whole albums play in
-  random order, each from its first song to its last. It works with every skin's Shuffle button (#1241).
-- **Next Album and Previous Album.** In the same menus, with **⌥⌘B** and **⌥⌘Z** in every skin (#1241).
+- **Shuffle by Album.** **Shuffle ▸ Shuffle by Album**, in the right-click and Playback menus: whole albums
+  play in random order, each from its first song to its last. It works with every skin's Shuffle button.
+  **Shuffle** is now a submenu; **Shuffle ▸ Shuffle** switches it on and off (#1241).
+- **Next Album and Previous Album.** In the same **Shuffle** submenu, with **⌥⌘B** and **⌥⌘Z** in every
+  skin (#1241).
+- **A cue sheet's song ends where the sheet says.** With songs moved or removed, shuffled, or under Repeat,
+  a song played on through the rest of its file before the next one started (#1241).
 
 #### Classic skins and Audion faces
 

@@ -9,9 +9,11 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
     private let runs: Set<[Int]> = [[0, 1, 2], [3], [4], [5, 6], [7], [8, 9]]
 
     override func setUp() {
-        let saved = UserDefaults.standard.object(forKey: "shuffleByAlbum")
+        for key in ["shuffleByAlbum", "gaplessPlaybackEnabled"] {
+            let saved = UserDefaults.standard.object(forKey: key)
+            addTeardownBlock { UserDefaults.standard.set(saved, forKey: key) }
+        }
         UserDefaults.standard.set(true, forKey: "shuffleByAlbum")
-        addTeardownBlock { UserDefaults.standard.set(saved, forKey: "shuffleByAlbum") }
     }
 
     func testAlbumsStayWholeAndInOrderWhileTheirOrderIsRandom() {
@@ -335,30 +337,91 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         XCTAssertEqual(finished, ["Song 0", "Song 1"])
     }
 
-    /// The audio runs on into the next row at a mark, so only where that row is the one that plays next.
+    /// The audio runs on into the next row at a mark only where that row is the sheet's next song and plays
+    /// next. Anywhere else the song ends at its mark, and nothing in the file is played twice.
     @MainActor
-    func testACueMarkIsCrossedOnlyIntoTheRowThatPlaysNext() async throws {
-        let engine = try makeCueEngine()
-        engine.shuffleByAlbum = false
-        engine.shuffleEnabled = true
-        engine.playTrack(at: 0)
-        engine.shufflePlaybackOrder = [0, 2, 1]
-        defer { engine.stop() }
+    func testACueSongEndsAtItsMarkWhateverPlaysNext() async throws {
+        for gapless in [false, true] {
+            let removed = try makeCueEngine(songs: 4)
+            removed.gaplessPlaybackEnabled = gapless
+            try await assertSongs(["Song 0", "Song 2", "Song 3"], of: removed) { removed.removeTrack(at: 1) }
 
-        for _ in 0..<60 where engine.currentTime < 0.8 { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertGreaterThanOrEqual(engine.currentTime, 0.8)
-        XCTAssertEqual(engine.currentIndex, 0, "another song comes next")
+            let moved = try makeCueEngine(songs: 4)
+            moved.gaplessPlaybackEnabled = gapless
+            try await assertSongs(["Song 0", "Song 2", "Song 1", "Song 3"], of: moved) { moved.moveTrack(from: 1, to: 2) }
 
-        engine.shuffleEnabled = false
-        engine.repeatEnabled = true
-        engine.playTrack(at: 0)
-        for _ in 0..<60 where engine.currentTime < 0.8 { try await Task.sleep(for: .milliseconds(50)) }
-        XCTAssertGreaterThanOrEqual(engine.currentTime, 0.8)
-        XCTAssertEqual(engine.currentIndex, 0, "Repeat One")
+            let shuffled = try makeCueEngine(songs: 3)
+            shuffled.gaplessPlaybackEnabled = gapless
+            shuffled.shuffleByAlbum = false
+            shuffled.shuffleEnabled = true
+            try await assertSongs(["Song 0", "Song 2"], of: shuffled) { shuffled.shufflePlaybackOrder = [0, 2, 1] }
+
+            let repeated = try makeCueEngine(songs: 3)
+            repeated.gaplessPlaybackEnabled = gapless
+            repeated.repeatEnabled = true
+            try await assertSongs(["Song 0", "Song 0", "Song 0"], of: repeated) {}
+        }
     }
 
-    /// Three songs of one cue sheet, marked at 0, 0.5 and 1 s of a silent 10 s file.
-    private func makeCueEngine() throws -> AudioEngine {
+    /// The queue's last row can be any song of its sheet.
+    @MainActor
+    func testTheQueueStopsAtTheMarkOfItsLastCueSong() async throws {
+        let engine = try makeCueEngine(songs: 2)
+        engine.removeTrack(at: 1)
+        engine.playTrack(at: 0)
+        for _ in 0..<60 where engine.state == .playing { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(engine.state, .stopped, "its file is 10 s long")
+        XCTAssertEqual(engine.currentTime, 0)
+    }
+
+    /// Plays row 0, edits the queue, and waits 3 s at most for `titles` to start, each from its beginning,
+    /// after the one before it was reported as finished. The file is 10 s long.
+    @MainActor
+    private func assertSongs(_ titles: [String], of engine: AudioEngine, after edit: () -> Void,
+                             line: UInt = #line) async throws {
+        var finished: [String] = []
+        let observer = NotificationCenter.default.addObserver(
+            forName: .audioTrackDidFinishNaturally, object: engine, queue: nil) { note in
+            finished.append((note.userInfo?["track"] as? Track)?.title ?? "")
+        }
+        defer { NotificationCenter.default.removeObserver(observer); engine.stop() }
+        engine.playTrack(at: 0)
+        edit()
+        for _ in 0..<60 where finished.count < titles.count - 1 || engine.state != .playing {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(finished + [engine.currentTrack?.title ?? ""], titles, line: line)
+        XCTAssertEqual(engine.playlist[engine.currentIndex].title, titles.last, line: line)
+        XCTAssertLessThan(engine.currentTime, 0.5, line: line)
+    }
+
+    /// The album keys work from inside the Playback menu's Shuffle submenu.
+    @MainActor
+    func testTheAlbumKeysWorkFromTheShuffleSubmenu() throws {
+        final class Recorder: NSObject {
+            var fired: [String] = []
+            @objc func record(_ item: NSMenuItem) { fired.append(item.title) }
+        }
+        _ = NSApplication.shared  // sends the rows' actions
+        let recorder = Recorder()
+        let menu = ContextMenuBuilder.buildMenuBarPlaybackMenu()
+        XCTAssertNil(menu.item(withTitle: "Next Album"))
+        let shuffle = try XCTUnwrap(menu.item(withTitle: "Shuffle")?.submenu)
+        XCTAssertEqual(shuffle.items.map { $0.isSeparatorItem ? "---" : $0.title },
+                       ["Shuffle", "Shuffle by Album", "---", "Next Album", "Previous Album"])
+        for item in shuffle.items { (item.target, item.action) = (recorder, #selector(Recorder.record)) }
+        for (character, keyCode) in [("b", 11), ("z", 6)] as [(String, UInt16)] {
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.command, .option], timestamp: 0, windowNumber: 0,
+                context: nil, characters: character, charactersIgnoringModifiers: character, isARepeat: false,
+                keyCode: keyCode))
+            XCTAssertTrue(menu.performKeyEquivalent(with: event), character)
+        }
+        XCTAssertEqual(recorder.fired, ["Next Album", "Previous Album"])
+    }
+
+    /// Songs of one cue sheet, marked every 0.5 s of a silent 10 s file. The last one plays to its end.
+    private func makeCueEngine(songs: Int = 3) throws -> AudioEngine {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2))
@@ -367,7 +430,7 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         try AVAudioFile(forWriting: url, settings: format.settings).write(from: silence)
 
         let engine = AudioEngine()
-        let marks: [TimeInterval] = [0, 0.5, 1]
+        let marks = (0..<songs).map { TimeInterval($0) * 0.5 }
         engine.setPlaylistTracks(marks.enumerated().map { index, mark in
             Track(url: url, title: "Song \(index)", album: "Cue", cueStartOffset: mark,
                   cueEndOffset: index + 1 < marks.count ? marks[index + 1] : nil, cueSourceURL: url)

@@ -300,7 +300,7 @@ and Stop or a new selection cancels superseded work. This needs temporary disk s
 your playlist and library, and seeking, EQ, visualizations, gapless and Sweet Fades remain available.
 
 ### .cue Sheets
-Open a `.cue` file (File → Open, drag-drop, or double-click), or open an audio file that has a sibling `.cue` next to it, and the single backing file is **virtually split** into its cue tracks — one row per track in the now-playing playlist, with correct titles/durations. Prev/Next move per cue track, seek stays within the current track, and playback crosses track boundaries **gaplessly** (also with **Shuffle by Album**). Where the sheet's next song is not the one that plays next (shuffling songs, repeat-single, tracks moved or removed), the file first plays on to its end, unless **Sweet Fades** crossfades into the next track as the song ends. Nothing is written to disk and nothing is added to the library.
+Open a `.cue` file (File → Open, drag-drop, or double-click), or open an audio file that has a sibling `.cue` next to it, and the single backing file is **virtually split** into its cue tracks — one row per track in the now-playing playlist, with correct titles/durations. Prev/Next move per cue track, seek stays within the current track, and playback crosses track boundaries **gaplessly** (also with **Shuffle by Album**). Where the sheet's next song is not the one that plays next (shuffling songs, repeat-single, tracks moved or removed), the song ends at its mark and the next track starts as after any track, with a short gap. Nothing is written to disk and nothing is added to the library.
 
 Optionally, **Library → Split .cue Albums on Import** (off by default) makes the library scan physically split a backing file into per-track FLACs (via `ffmpeg`) when it finds a `.cue`; the split tracks are added to the library and the original is hidden. With it off, the `.cue` is ignored and the backing file imports as one track. If `ffmpeg` isn't installed, splitting is skipped with a one-time notice and the original imports normally. Takes effect on the next scan. See the **cue-sheets** skill for internals.
 
@@ -583,13 +583,14 @@ other local effects are not.
   being cast.
 
 ### Playback Options
-- **Shuffle by Album** (under **Shuffle** in the right-click and Playback menus): plays whole albums in random order,
+- **Shuffle ▸ Shuffle**, in the right-click and Playback menus: turns shuffle on and off
+- **Shuffle ▸ Shuffle by Album**, in the same menus: plays whole albums in random order,
   each in its queue order. Turning it on turns Shuffle on, and the album now playing is finished first; turning it
   off goes back to shuffling songs. A skin's Shuffle button switches it off and on like any shuffle.
   An album is neighbouring rows with the same album name, from the same server. Files added with Play File, Play Folder,
   the playlist's Add or a saved playlist carry no album name, so each counts by itself; dropped files and those from
   the library or a server have one
-- **Next Album** (⌥⌘B) and **Previous Album** (⌥⌘Z), in the same menus: skip the rest of the album, to the next in the
+- **Shuffle ▸ Next Album** (⌥⌘B) and **Previous Album** (⌥⌘Z), in the same menus: skip the rest of the album, to the next in the
   queue or a random one under Shuffle by Album; go back to the album's first song or, from there, to the
   album before. While shuffling songs they are Next and Previous
 - **Gapless Playback**: Seamless track transitions (local files)

@@ -1003,27 +1003,30 @@ class ContextMenuBuilder {
     
     // MARK: - Options Submenu
     
-    /// Repeat, the shuffles and the album skips, for the player's context menu and the options menu.
+    /// Repeat and the Shuffle submenu, for the player's context menu and the options menu.
     private static func addRepeatShuffleItems(to menu: NSMenu) {
         let engine = WindowManager.shared.audioEngine
-        for (title, action, on) in [
-            ("Repeat", #selector(MenuActions.toggleRepeat), engine.repeatEnabled),
-            ("Shuffle", #selector(MenuActions.toggleShuffle), engine.shuffleEnabled),
-            ("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), engine.isShufflingAlbums)
-        ] {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        func add(_ title: String, _ action: Selector, on: Bool = false, albumKey: String = "", to menu: NSMenu) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: albumKey)
+            if !albumKey.isEmpty { item.keyEquivalentModifierMask = [.command, .option] }
             item.target = MenuActions.shared
             item.state = on ? .on : .off
             menu.addItem(item)
         }
+        add("Repeat", #selector(MenuActions.toggleRepeat), on: engine.repeatEnabled, to: menu)
+
+        let shuffleMenu = NSMenu()
+        shuffleMenu.autoenablesItems = false
+        add("Shuffle", #selector(MenuActions.toggleShuffle), on: engine.shuffleEnabled, to: shuffleMenu)
+        add("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), on: engine.isShufflingAlbums, to: shuffleMenu)
+        shuffleMenu.addItem(NSMenuItem.separator())
         // The Playback menu's copy answers the keys, so they work whatever skin or window is in front.
-        for (title, action, key) in [("Next Album", #selector(MenuActions.nextAlbum), "b"),
-                                     ("Previous Album", #selector(MenuActions.previousAlbum), "z")] {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            item.keyEquivalentModifierMask = [.command, .option]
-            item.target = MenuActions.shared
-            menu.addItem(item)
-        }
+        add("Next Album", #selector(MenuActions.nextAlbum), albumKey: "b", to: shuffleMenu)
+        add("Previous Album", #selector(MenuActions.previousAlbum), albumKey: "z", to: shuffleMenu)
+        // Not ticked itself: a ticked submenu tells the MCP `option` tool that only its branch is live.
+        let shuffleItem = NSMenuItem(title: "Shuffle", action: nil, keyEquivalent: "")
+        shuffleItem.submenu = shuffleMenu
+        menu.addItem(shuffleItem)
     }
 
     /// Internal, not private: the MCP `option` tool lists and fires this menu.

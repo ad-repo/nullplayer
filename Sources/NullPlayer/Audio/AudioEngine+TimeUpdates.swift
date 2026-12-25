@@ -326,11 +326,12 @@ extension AudioEngine {
                 self.decaySpectrum()
             }
 
-            // Check for cue track boundary crossing (gapless within a single backing file)
-            self.advanceCueTrackIfBoundaryCrossed()
-
             // Fade Out Only fades this track's end; the normal end-of-track advance plays the next.
+            // Before the cue mark is checked, which can change the track that `current` belongs to.
             self.refreshEndFade(at: current)
+
+            // End a cue track at its mark: gapless into the sheet's next song, or as any track ends
+            self.finishCueTrackIfMarkReached()
 
             // Check if we should start crossfade (Sweet Fades)
             if self.crossfadesTracks && !self.isCrossfading && !self.isCastingActive && self.state == .playing {
@@ -397,28 +398,31 @@ extension AudioEngine {
         return currentIndex + 1
     }
 
-    /// Advance to the next cue track if a boundary is crossed within a single backing file.
-    /// This provides gapless playback across virtual cue tracks by detecting when the current
-    /// playback time reaches the end of the current cue segment.
-    private func advanceCueTrackIfBoundaryCrossed() {
-        // Guard: only applies to local playback
-        guard !isStreamingPlayback && audioFile != nil else {
+    /// Ends a cue track at its mark; the audio is scheduled to the end of the file. Where the next row is
+    /// the sheet's next song and plays next, the audio just runs on into it (gapless). Anywhere else (rows
+    /// moved or removed, a shuffle that goes elsewhere, Repeat One, the last row) the song ends here as a
+    /// track ends at the end of its file, and the load that follows stops the audio.
+    private func finishCueTrackIfMarkReached() {
+        // Guard: only applies to local playback. Read the clock once: both checks below must agree on it.
+        let position = currentTime
+        guard !isStreamingPlayback, audioFile != nil,
+              currentTrack?.cueEndOffset != nil, position >= duration else {
             return
         }
 
-        // Determine if we should advance using the pure decision function
         guard let nextIndex = AudioEngine.shouldAdvanceCueTrackAtBoundary(
             currentIndex: currentIndex,
-            currentTime: currentTime,
+            currentTime: position,
             currentTrack: currentTrack,
             playlist: playlist
-        ) else {
+        ), upcomingIndices.first == nextIndex else {
+            // A cast ends its own tracks, and a crossfade is already on its way to the next one.
+            guard !isCastingActive, !isCrossfading else { return }
+            // A successor scheduled behind the rest of the file would be handed over to now, too early.
+            clearGaplessSuccessor()
+            trackDidFinish()
             return
         }
-        // The audio runs on into the next row, so that row must be the one play order names: not under
-        // Repeat One, nor where a shuffle goes elsewhere. Then this is asked on every tick up to the end
-        // of the file, so it reads the order without realigning it.
-        guard upcomingIndices.first == nextIndex else { return }
         // The song ended, though its file did not: End of Current Track in the sleep timer waits for this.
         if let finishedTrack = currentTrack {
             NotificationCenter.default.post(name: .audioTrackDidFinishNaturally, object: self, userInfo: ["track": finishedTrack])
