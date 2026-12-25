@@ -66,7 +66,9 @@ enum PlexampOracleFixture {
     ]
 
     static var cover: CGImage? {
-        let url = folder.appendingPathComponent("cover-oracle.png")
+        // PLEXAMP_ORACLE_COVER: another cover, to see a skin's effect on it.
+        let url = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_COVER"].map { URL(fileURLWithPath: $0) }
+            ?? folder.appendingPathComponent("cover-oracle.png")
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }

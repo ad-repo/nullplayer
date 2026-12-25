@@ -172,8 +172,30 @@ final class PlexampScene {
         }
         for (i, kid) in kids.enumerated() {
             build(kid, content: content)
-            if let k = kid.yoga { YGNodeInsertChild(parent, k, UInt32(i)) }
+            guard let k = kid.yoga else { continue }
+            // A `contain` box its style and this parent already size both ways fills that space, and its
+            // contents take the largest box of its shape inside it (`contained`): its aspect ratio must not
+            // size the box itself, or it is pinned to the start (Scope's screen, measured against the oracle).
+            // One sized on one axis only (Cassette's deck, `width: 100%`) keeps it, for its other size.
+            if kid.node.properties["contain"] as? Bool == true, Self.sizedBothWays(kid.node.style, in: scene.node.style) {
+                YGNodeStyleSetAspectRatio(k, .nan)
+            }
+            YGNodeInsertChild(parent, k, UInt32(i))
         }
+    }
+
+    /// Whether a box's size is fixed on both axes without its aspect ratio: by `width`/`height`, `flex`
+    /// along its parent's direction, or stretching across it (`alignSelf`, else the parent's `alignItems`).
+    static func sizedBothWays(_ style: [String: Any], in parent: [String: Any]) -> Bool {
+        func set(_ key: String) -> Bool { style[key].map { ($0 as? String) != "auto" } ?? false }
+        let row = (parent["flexDirection"] as? String)?.hasPrefix("row") == true
+        let flexes = ((style["flex"] ?? style["flexGrow"]) as? NSNumber).map { $0.doubleValue > 0 } ?? false
+        let own = style["alignSelf"] as? String
+        let align = (own == nil || own == "auto" ? parent["alignItems"] as? String : own) ?? "stretch"
+        let stretches = align == "stretch"
+        let wide = set("width") || (row ? flexes : stretches)
+        let tall = set("height") || (row ? stretches : flexes)
+        return wide && tall
     }
 
     private func setText(_ scene: PlexampSceneNode, content: PlexampSkinContent) {
