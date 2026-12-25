@@ -634,8 +634,16 @@ extension AIMPSkinLayout {
         }
         // A mask or the key's pixels map onto its picture as drawn: at its own size where the picture
         // is not squeezed into the key (`AIMPSkinPainter.ownSizeRect`).
+        let ownRect: CGRect?
+        if key.isKey, let image, image.namedHitFrame != nil {
+            // A centred one is hit at its own size too: Easiness' key that clears the playlist, a 14-px
+            // glyph in a key that widens with the window (#1242).
+            ownRect = AIMPSkinCanvas.drawnRect(image, in: AIMPSkinPainter.keyPictureRect(control, key, image: image, glyphFirst: glyphFirst, in: rect))
+        } else {
+            ownRect = hitMask != nil || runs.hit == .picture ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) : nil
+        }
         // Mirrored with the key, as the painter mirrors its picture about the key's rect.
-        let hitRect = (hitMask != nil || runs.hit == .picture ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) : nil).map { own in
+        let hitRect = ownRect.map { own in
             CGRect(x: control.flipX ? rect.minX + rect.maxX - own.maxX : own.minX,
                    y: control.flipY ? rect.minY + rect.maxY - own.maxY : own.minY, width: own.width, height: own.height)
         } ?? rect

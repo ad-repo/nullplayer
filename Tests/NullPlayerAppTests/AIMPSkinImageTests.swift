@@ -697,26 +697,8 @@ final class AIMPSkinImageTests: XCTestCase {
                             columns: [Int]? = nil, fill: UInt8 = 0, tag: String = "ASEIMG32",
                             hitTest: (on: UInt8, frame: Int) = (0, 0), blue: (Int, Int) -> UInt8,
                             onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
-        var header = [UInt8](repeating: 0, count: 70)
-        header.replaceSubrange(0..<8, with: Array(tag.utf8))
-        func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
-        put(frames, at: 18)
-        header[22] = hitTest.on
-        put(hitTest.frame, at: 23)
-        header[27] = stacked ? 1 : 0
-        for (i, margin) in margins.enumerated() { put(margin, at: 28 + 4 * i) }
-        header[44] = fill
-        for (i, value) in (columns ?? []).enumerated() { put(value, at: 45 + 4 * i) }
-        put(width, at: 62)
-        put(height, at: 66)
-        var pixels: [UInt8] = []
-        for y in 0..<height {
-            for x in 0..<width {
-                let b = blue(x, y)
-                pixels += [b, 0, 0, b == 0 ? 0 : 255]
-            }
-        }
-        let data = Data(header + pixels)
+        let data = AIMPSkinTestFixtures.ase(width: width, height: height, frames: frames, stacked: stacked, margins: margins, columns: columns,
+                                            fill: fill, tag: tag, hitTest: hitTest, blue: blue)
         return try! AIMPSkinImage(data, name: "test.myimg", budget: budget) {
             onDecode()
             return data

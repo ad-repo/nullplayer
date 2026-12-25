@@ -17,12 +17,12 @@ enum AIMPSkinTestFixtures {
     /// `lockedWidth`: the layout says `AllowResizeByWidth` "0" and the form sizes by its edges;
     /// `pictureSizes` the pictures of other sizes than 8x8, by name; `keyColoured` the pictures drawn
     /// all in the key colour (magenta), which draw nothing; `drawnColumns` the pictures, by name, drawn
-    /// only in some columns, the rest the key colour.
+    /// only in some columns, the rest the key colour; `myimgs` the pictures given as `.myimg` files (`ase`), by name.
     static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false, lockedWidth: Bool = false,
                              objects: [(name: String, custom: String?)] = [], objectSettings: String = "",
                              pictures: [String] = [], pictureSizes: [String: (width: Int, height: Int)] = [:],
                              pictureSettings: String = "", keyColoured: Set<String> = [],
-                             drawnColumns: [String: (Int) -> Bool] = [:]) throws -> AIMPSkin {
+                             drawnColumns: [String: (Int) -> Bool] = [:], myimgs: [String: Data] = [:]) throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout\(lockedWidth ? #" AllowResizeByWidth="0""# : "")>
@@ -59,9 +59,35 @@ enum AIMPSkinTestFixtures {
         func drawn(_ name: String) -> (Int) -> Bool { drawnColumns[name] ?? { _ in !keyColoured.contains(name) } }
         for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8, drawn: drawn(name)) }
         for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height, drawn: drawn(name)) }
+        for (name, data) in myimgs { entries[name + ".myimg"] = data }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
         file += scrambled(AIMPTestProject.zlib(AIMPTestProject.toc(entries)), at: file.count)
         return try AIMPSkinLoader.load(data: Data(file))
+    }
+
+    /// An `ASEIMG32` (or `tag`) file whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
+    static func ase(width: Int, height: Int, frames: Int, stacked: Bool = false, margins: [Int] = [0, 0, 0, 0], columns: [Int]? = nil,
+                    fill: UInt8 = 0, tag: String = "ASEIMG32", hitTest: (on: UInt8, frame: Int) = (0, 0), blue: (Int, Int) -> UInt8) -> Data {
+        var header = [UInt8](repeating: 0, count: 70)
+        header.replaceSubrange(0..<8, with: Array(tag.utf8))
+        func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
+        put(frames, at: 18)
+        header[22] = hitTest.on
+        put(hitTest.frame, at: 23)
+        header[27] = stacked ? 1 : 0
+        for (i, margin) in margins.enumerated() { put(margin, at: 28 + 4 * i) }
+        header[44] = fill
+        for (i, value) in (columns ?? []).enumerated() { put(value, at: 45 + 4 * i) }
+        put(width, at: 62)
+        put(height, at: 66)
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let b = blue(x, y)
+                pixels += [b, 0, 0, b == 0 ? 0 : 255]
+            }
+        }
+        return Data(header + pixels)
     }
 
     /// A 24-bit Windows bitmap, grey in its `drawn` columns and magenta (BGR 255, 0, 255) in the others.
