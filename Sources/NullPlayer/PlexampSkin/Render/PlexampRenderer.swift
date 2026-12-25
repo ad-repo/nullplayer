@@ -168,7 +168,8 @@ final class PlexampRenderer {
             entrance = motion.entrance(PlexampMotion.Key(node: k.node, entry: k.entry, property: ""), seconds: spec.seconds, curve: spec.curve)
             fades = spec.fade
         }
-        let opacity = (num(n, "opacity") ?? 1) * (fades ? entrance : 1)
+        var opacity = (num(n, "opacity") ?? 1) * (fades ? entrance : 1)
+        if let wanted = n.node.properties["waitFor"] as? String { opacity *= appearShare(n, waitFor: wanted) }
         guard opacity > 0.002, n.frame.width.isFinite else { return }
         let frame = n.frame
         if flattening !== n, (num(n, "rotateX") ?? 0) != 0 || (num(n, "rotateY") ?? 0) != 0 {
@@ -313,6 +314,37 @@ final class PlexampRenderer {
         let reads = walk(node)
         readsSwipeCache[key] = reads
         return reads
+    }
+
+    /// When each node that waits (`waitFor`) was first drawn and when its pictures came, by node and entry.
+    private var appearing: [ControlKey: (seen: Double, ready: Double?)] = [:]
+
+    /// How far a node that waits for its pictures has appeared, 0 to 1 (skins.md § `waitFor`, `appear`): nothing
+    /// until they come or `wait` seconds pass, then a `fade` eased in and out; `"appear": false` shows it at once.
+    // ponytail: `stagger` and `together` (entries waiting for each other) aren't kept; each entry appears on its own.
+    private func appearShare(_ n: PlexampSceneNode, waitFor: String) -> Double {
+        let ready: Bool
+        switch waitFor {
+        case "item":
+            let index = Int(PlexampBuiltins.member(n.entry ?? .void, "queueIndex").number)
+            ready = content.queue.indices.contains(index) && content.queue[index].cover != nil
+        case "cover": ready = content.cover != nil
+        case "artist": ready = content.artistPicture != nil
+        default: ready = true
+        }
+        let spec = n.node.properties["appear"]
+        if spec as? Bool == false { return ready ? 1 : 0 }
+        let d = spec as? [String: Any] ?? [:]
+        let wait = (d["wait"] as? NSNumber)?.doubleValue ?? 6, fade = max(0.01, (d["fade"] as? NSNumber)?.doubleValue ?? 0.3)
+        let now = machine.inputs["realTime"].number
+        let key = Self.key(n)
+        if appearing.count > 512 { appearing.removeAll() }
+        var state = appearing[key] ?? (now, nil)
+        if state.ready == nil, ready || now - state.seen >= wait { state.ready = now }
+        appearing[key] = state
+        guard let since = state.ready.map({ now - $0 }) else { return 0 }
+        let x = min(1, max(0, since / fade))
+        return x * x * (3 - 2 * x)
     }
 
     /// The scrolling box's rows: clipped to it, moved up by the scroll, and faded out at its foot.
