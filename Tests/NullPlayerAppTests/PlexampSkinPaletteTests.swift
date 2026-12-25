@@ -23,4 +23,16 @@ final class PlexampSkinPaletteTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(SkinnedSurfaceStyle.contrastRatio(style.currentText, style.background), SkinnedSurfaceStyle.minimumContrast)
         }
     }
+
+    /// The cover's palette skips its black ground, as Plexamp's does for the oracle's cover (ProbeD: art0
+    /// #4b4044 and three dark reds, no black). Against all 47 skins at 960x640 this took the mean from 9.94 to 8.89.
+    func testTheArtPaletteSkipsTheCoversBlackGround() throws {
+        let cover = try XCTUnwrap(PlexampOracleFixture.cover)
+        let p = PlexampArtPalette.compute(cover)
+        for c in p.colors {
+            let v = PlexampColor.channels(c)
+            XCTAssertGreaterThanOrEqual(max(v.x, v.y, v.z), 0.12, String(format: "#%06x is the black ground", c & 0xFFFFFF))
+        }
+        XCTAssertEqual(PlexampColor.toHSV(PlexampColor.channels(p.accent)).x, 0.99, accuracy: 0.03, "the accent stays the cover's red")
+    }
 }

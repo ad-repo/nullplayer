@@ -74,7 +74,11 @@ enum PlexampArtPalette {
         let ranked = buckets.sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }
             .map { $0.value.sum / Double($0.value.count) }
         var picked: [SIMD3<Double>] = []
-        for c in ranked where picked.allSatisfy({ simd_distance($0, c) > 0.18 }) {
+        // The cover's own colours, not its black or white ground (Plexamp's palette for The Cult's Love skips
+        // its near-black: ProbeD, `reference/harness.md`).
+        let coloured = ranked.filter { c in let v = max(c.x, c.y, c.z), s = v > 0 ? (v - min(c.x, c.y, c.z)) / v : 0
+            return v >= 0.12 && !(s < 0.08 && v > 0.88) }
+        for c in (coloured.isEmpty ? ranked : coloured) where picked.allSatisfy({ simd_distance($0, c) > 0.18 }) {
             picked.append(c)
             if picked.count == 4 { break }
         }

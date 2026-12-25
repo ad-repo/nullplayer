@@ -41,7 +41,8 @@ if [ $# -gt 0 ]; then SKINS=("$@"); else
 fi
 # Plexamp (Electron) paints nothing while its window is covered: a capture of it behind another app is a
 # blank dark frame (2026-12-25). Bring it to the front first; this script never types into it.
-osascript -e 'tell application "Plexamp" to activate' >/dev/null; sleep 1
+osascript -e 'tell application "Plexamp" to activate' \
+          -e 'tell application "System Events" to tell process "Plexamp" to set value of attribute "AXMinimized" of window 1 to false' >/dev/null; sleep 1
 mode Desktop; sleep 2
 n=0
 for name in "${SKINS[@]}"; do
