@@ -23,6 +23,7 @@ not unclassified (`skin-subsystem-blueprint` § *A sweep diff is unclassified*).
 | corpus, probe flags, oracle | `reference/harness.md` |
 | engine (no AppKit) | `Sources/NullPlayer/PlexampSkin/` |
 | window | `Sources/NullPlayer/Windows/PlexampSkin/` |
+| NullPlayer's windows' colours | `PlexampSkinPalette`: read from one frame of the skin drawn at 390×760 as it loads |
 
 ## Symptom → file
 
