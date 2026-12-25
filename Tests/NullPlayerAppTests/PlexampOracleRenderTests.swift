@@ -75,7 +75,7 @@ enum PlexampOracleFixture {
                           "time": "1:30", "end": "5:27", "duration": "5:27", "remaining": "-3:57",
                           "format": "FLAC 44.1 / 16", "codec": "FLAC", "bitrate": "1.1 Mbps", "sampleRate": "44.1 kHz",
                           "bitDepth": "16-bit", "channels": "Stereo", "bitDepthValue": "16", "sampleRateValue": "44.1",
-                          "sampleRateUnit": "kHz", "bitrateValue": "1.1", "bitrateUnit": "Mbps", "quality": "",
+                          "sampleRateUnit": "kHz", "bitrateValue": "1.1", "bitrateUnit": "Mbps", "quality": "Lossless",
                           "queuePosition": "1", "queueLength": "15", "trackNumber": "1", "discNumber": "1",
                           "app": "NullPlayer", "player": "This Mac", "source": "", "label": "Beggars Banquet"]
         stage.content = content
@@ -101,6 +101,8 @@ enum PlexampOracleFixture {
         m.inputs["bitDepth"] = .int(16)
         m.inputs["bitrate"] = .float(1100)
         m.inputs["lossless"] = .bool(true)
+        m.inputs["quality"] = .int(4)
+        m.inputs["qualityColor"] = .color(PlexampSkinHost.qualityColor(4))
         m.inputs["artCurrent"] = .bool(true)
         m.inputs["artId"] = .int(1)
         m.inputs["awake"] = .float(1)

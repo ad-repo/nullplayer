@@ -39,6 +39,17 @@ final class PlexampSkinHost {
     /// Asked to draw again when a cover arrives.
     var onContentChange: (() -> Void)?
 
+    /// The quality light's colour (`qualityColor`, opaque ARGB): lossless as Plexamp draws it in its dark
+    /// theme, measured from the oracle (Wheel's LED); 0 with no grade.
+    static func qualityColor(_ grade: Int) -> UInt32 {
+        switch grade {
+        case 4: return 0xFF4C_D07D
+        // ponytail: lossy's colour not yet measured (no lossy track in the oracle's capture); a neutral grey.
+        case 1: return 0xFF9A_9A9A
+        default: return 0
+        }
+    }
+
     /// `{end}` shows the time left rather than the whole length (`endFormat`, a tap on a text showing it).
     static let endFormatKey = "plexampEndShowsRemaining"
     private var showsRemaining: Bool { UserDefaults.standard.bool(forKey: Self.endFormatKey) }
@@ -106,6 +117,10 @@ final class PlexampSkinHost {
         set("seekprint", .array(details.seekprint))
         let lossless = track.map { PlexampSkinTrackDetails.isLossless($0.url, bitrate: $0.bitrate) } ?? false
         set("lossless", .bool(lossless))
+        // Plexamp grades a track's signal path even on a plain player (its quality light): lossless or lossy.
+        let grade = track == nil ? 0 : (lossless ? 4 : 1)
+        set("quality", .int(grade))
+        set("qualityColor", .color(Self.qualityColor(grade)))
         set("shuffled", .bool(engine.shuffleEnabled))
         set("repeat", .int(engine.repeatEnabled ? 2 : 0))
         set("queuePosition", .int(engine.currentIndex >= 0 ? engine.currentIndex + 1 : 0))
@@ -124,7 +139,7 @@ final class PlexampSkinHost {
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
                               "number": .float(Double(library.trackNumber)), "disc": .float(Double(library.discNumber))]))
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
-        for hidden in ["roomControl", "djControl", "signalPathControl", "showAlbumControl",
+        for hidden in ["roomControl", "djControl", "showAlbumControl",
                        "showArtistControl"] { set(hidden, .int(2)) }
         // `cast` is NullPlayer's output and cast menu, always there; `speakers` its Sonos rooms, while there are some.
         let sonos = !CastManager.shared.sonosDevices.isEmpty
@@ -161,8 +176,8 @@ final class PlexampSkinHost {
             "trackNumber": library.trackNumber > 0 ? String(library.trackNumber) : "",
             "discNumber": library.discNumber > 0 ? String(library.discNumber) : "",
             "label": library.label,
-            // No signal-path grade (a Caldera player's) and no other server to name: empty, as the spec has them.
-            "quality": "", "source": "",
+            // No other server to name: empty, as the spec has it.
+            "quality": lossless ? "Lossless" : (track == nil ? "" : "Lossy"), "source": "",
             "time": PlexampTemplate.format(.float(position), "time"),
             // The end of the bar as the listener chose it; Plexamp shows the whole length until a tap on it
             // (`endFormat`) switches to the time left (skins.md § `text`, measured against the oracle).
@@ -317,6 +332,8 @@ final class PlexampSkinHost {
         case "menu": menuAt(nil)
         case "cast", "speakers": menuAt(ContextMenuBuilder.buildOutputDevicesMenu())
         case "queue": queue()
+        // The signal path's nearest NullPlayer counterpart: the audio analysis of what plays.
+        case "signalPath": WindowManager.shared.toggleAudioAnalysis()
         case "eq": WindowManager.shared.toggleEqualizer()
         case "close": WindowManager.shared.mainWindowController?.window?.miniaturize(nil)
         case "play":
