@@ -95,7 +95,7 @@ extension AudioEngine {
         state = .playing
         startTimeUpdates()
 
-        // Report cast playback start to Plex (for dashboard "Now Playing" and scrobbling)
+        // Report cast playback start to Plex (for dashboard "Now Playing" and the play count)
         if let track = currentTrack {
             PlexPlaybackReporter.shared.trackDidStart(track, at: position)
         }
@@ -119,7 +119,7 @@ extension AudioEngine {
         state = .playing
         startTimeUpdates()
 
-        // Report cast playback start to Plex (for dashboard "Now Playing" and scrobbling)
+        // Report cast playback start to Plex (for dashboard "Now Playing" and the play count)
         if let track = currentTrack {
             PlexPlaybackReporter.shared.trackDidStart(track, at: position)
         }
@@ -282,7 +282,7 @@ extension AudioEngine {
             self.delegate?.audioEngineDidUpdateTime(current: current, duration: trackDuration)
             self.checkpointActiveRadioSessionIfNeeded()
             
-            // Update Plex playback position (for scrobble threshold detection)
+            // Update Plex playback position (for the timeline updates)
             PlexPlaybackReporter.shared.updatePosition(current)
             
             // Update Subsonic playback position (for scrobbling)

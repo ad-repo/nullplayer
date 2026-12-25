@@ -231,7 +231,9 @@ stations keep their own menus. Code: `App/TrackVerb.swift` (verbs, menu) and `Ap
 - Browse music, movies, and TV shows
 - Album artwork and metadata
 - Radio features (Track/Artist/Album/Genre/Decade/Rating/Hits/Deep Cuts)
-- Automatic scrobbling (90% or end, min 30s)
+- Play counts: the server counts a song about halfway through; a film in the video window is marked
+  watched at 90% or the end, after at least 60 seconds of play; a film cast from outside that window
+  gets no such mark from NullPlayer
 - Video playback with casting
 
 ### Jellyfin Integration
