@@ -14,7 +14,6 @@ Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *Wha
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P7 | **Seek and volume, live.** The transport keys drive playback through the skins' own keys in Rose, Unit, Delay, Cassette and Wheel (pressed through Accessibility, 2026-12-25; a press in the second after a skin switch lands before its keys are up). Seek was seen on the nano; volume never | 47 | seek and volume drive playback in 5 named skins |
 | P9 | **The queue's remaining behaviour.** Drawn under the player and beside it (`queueAt`, `queueWidth`, `queueBackdrop`, `queueFade`, `scrolls`, `follow`, `item.hovered`, the playlist surface router) since 2026-12-25; still missing: the scrim's `queueScrimBlur`, the column's backdrop `bleed`/rubber-band, a row's swipe to remove and drag to move (`item.swipe`, `item.held`), `animate` as the queue moves, `pool` repeats, `fixed` nodes under a scrolled page drawn as one picture, and the live check of all of it | 46 | in 5 named skins live: the wheel scrolls the column and the page, the Playlist toggle and the `queue` key show the queue, a row's `play` key plays it, the playing row stays in view on a track change |
 
 ## Parity with the other families

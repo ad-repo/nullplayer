@@ -126,7 +126,7 @@ final class PlexampSkinMainView: NSView {
 
     func updateSpectrum(_ levels: [Float]) { MainActor.assumeIsolated { host.spectrum = levels } }
 
-    private func drawFrame() {
+    func drawFrame() {
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
         let content = MainActor.assumeIsolated { host.update(stage.machine, window: bounds.size) }
         stage.content = content
@@ -290,7 +290,7 @@ final class PlexampSkinMainView: NSView {
     }
 
     /// One detent of a dial: the volume a 32nd, the position 2 s (dial: `targets`, `select`).
-    private func turnDial(_ n: PlexampSceneNode, by step: Double) {
+    func turnDial(_ n: PlexampSceneNode, by step: Double) {
         guard let machine = stage?.machine else { return }
         machine.inputs["dialTick"] = .float(1)
         machine.inputs["dialDir"] = .float(step)

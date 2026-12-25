@@ -39,7 +39,7 @@ extension PlexampSkinMainView {
             func visit(_ n: PlexampSceneNode, inBox: Bool) {
                 let inBox = inBox || ObjectIdentifier(n.node) == scrollsBox
                 defer { n.children.forEach { visit($0, inBox: inBox) } }
-                let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume"
+                let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume" || n.type == "dial"
                 guard Self.isControl(n), slider || ["button", "text"].contains(n.type) || n.node.properties["role"] != nil else { return }
                 machine.externals["item"] = n.entry ?? .void
                 let rowName = n.entry.map { e -> String in
@@ -47,7 +47,7 @@ extension PlexampSkinMainView {
                     return artist.isEmpty ? title : "\(title), \(artist)"
                 }?.nonEmpty
                 let label = n.node.value("label", machine: machine)?.text.nonEmpty ?? rowName
-                    ?? (slider ? (n.type == "volume" ? "Volume" : "Seek") : nil)
+                    ?? (slider ? (n.type == "volume" ? "Volume" : n.type == "dial" ? "Dial" : "Seek") : nil)
                     ?? n.node.value("action", machine: machine)?.text.nonEmpty ?? "Button"
                 let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
                 let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
@@ -60,8 +60,11 @@ extension PlexampSkinMainView {
                     element.setAccessibilityRole(.slider)
                     let volume = n.type == "volume"
                     element.setAccessibilityValue(volume ? MainActor.assumeIsolated { host.volume } : machine.inputs["progress"].number)
-                    element.step = { [weak self] up in
+                    let dial = n.type == "dial"
+                    element.step = { [weak self, weak n] up in
                         guard let self else { return }
+                        // A dial turns a step as a click of the scroll wheel over it does.
+                        if dial, let n { self.turnDial(n, by: up ? 1 : -1); self.drawFrame(); return }
                         MainActor.assumeIsolated {
                             if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
                                 let engine = WindowManager.shared.audioEngine
