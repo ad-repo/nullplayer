@@ -34,11 +34,21 @@ final class PlexampOracleRenderTests: XCTestCase {
             let skin = try PlexampSkin(url: url)
             let stage = PlexampSkinStage(skin: skin, shaders: shaders)
             PlexampOracleFixture.apply(to: stage)
-            for size in sizes {
+            // The oracle's timeline (oracle_capture.sh): the skin goes on, 3 s pass, then each size is set and
+            // captured 2 s later, at 5, 7 and 9 s. The wall clock runs through it, `changed` from 0 when the skin
+            // went on (skins.md § Inputs), so what eases or fades on it is caught where Plexamp's capture was.
+            let m = stage.machine, step = 1.0 / 12, base = m.inputs["realTime"].number
+            var t = 0.0
+            for (i, size) in sizes.enumerated() {
                 // As the host grants Side by side, window by window.
-                stage.machine.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: size))
-                // Frames until eases settle at the paused state (the oracle waited ~2 s after each change).
-                for _ in 0..<30 { _ = stage.frame(window: size, pixelRatio: 2) }
+                m.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: size))
+                while t < 5 + 2 * Double(i) - 1e-9 {
+                    t += step
+                    m.inputs["realTime"] = .float(base + t)
+                    m.inputs["realDt"] = .float(step)
+                    m.inputs["changed"] = .float(t)
+                    _ = stage.frame(window: size, pixelRatio: 2)
+                }
                 let image = try XCTUnwrap(stage.frame(window: size, pixelRatio: 2))
                 try PlexampFixture.writePNG(image, to: out.appendingPathComponent("\(name)@\(Int(size.width))x\(Int(size.height)).png"))
             }
