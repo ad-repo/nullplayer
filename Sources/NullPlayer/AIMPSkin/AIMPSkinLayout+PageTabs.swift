@@ -6,7 +6,7 @@ extension AIMPSkinLayout {
     /// picture's height, the shown page's lit; a click on one shows its page.
     func pageTabs(_ tabs: AIMPSkinControl.Tabs, group: String, control: AIMPSkinControl, in rect: CGRect) -> (Look, [AIMPSkinTarget]) {
         let pages = skin.index.groups[group] ?? []
-        guard let row = tabs.row(in: rect), !pages.isEmpty else { return (.tabs([], picture: nil, clip: nil), []) }
+        guard let row = tabs.row(in: rect), !pages.isEmpty else { return Self.noTabs }
         let picture = controlTabPicture(tabs), clip = row.intersection(rect)
         let size = picture?.frameSize ?? CGSize(width: 0, height: row.height)
         let shown = flow.activePage(group)

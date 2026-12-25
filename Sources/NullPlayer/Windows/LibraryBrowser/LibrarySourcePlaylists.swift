@@ -9,10 +9,12 @@ struct LibrarySourcePlaylist: Sendable {
     let playable: LibraryPlayable
 
     /// `source`'s playlists. A server's are its manager's cache, or a fetch when nothing has cached
-    /// them yet: Plex fills its cache only when the browser's Playlists tab is opened. None when the
-    /// fetch fails.
+    /// them yet: Plex fills its cache only when the browser's Playlists tab is opened. Throws when that fails.
     @MainActor
-    static func list(of source: LibraryBrowserSource) async -> [LibrarySourcePlaylist] {
+    static func list(of source: LibraryBrowserSource) async throws -> [LibrarySourcePlaylist] {
+        func cached<T>(_ cached: [T], orFetched fetch: () async throws -> [T]) async throws -> [T] {
+            cached.isEmpty ? try await fetch() : cached
+        }
         switch source {
         case .local:
             // The library answers through its own queue, which a scan can hold.
@@ -21,14 +23,13 @@ struct LibrarySourcePlaylist: Sendable {
             }.value
         case .plex:
             let manager = PlexManager.shared
-            var cached = manager.cachedPlaylists
-            if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
+            let playlists = try await cached(manager.cachedPlaylists, orFetched: manager.fetchPlaylists)
             // A smart playlist is a query over one Plex library section, and one over a
             // section other than the current library cannot be opened: Plex answers 500
             // for its items and 404 for its query (measured 2026-09-24). Listing it gave
             // the skin a playlist that could never play.
             let section = manager.currentLibrary?.id
-            return cached.filter { playlist in
+            return playlists.filter { playlist in
                 guard playlist.isAudioPlaylist else { return false }
                 guard playlist.smart, let section,
                       let owner = playlist.librarySectionID else { return true }
@@ -36,19 +37,16 @@ struct LibrarySourcePlaylist: Sendable {
             }.map { .init(id: $0.id, name: $0.title, playable: .plexPlaylist($0)) }
         case .subsonic:
             let manager = SubsonicManager.shared
-            var cached = manager.cachedPlaylists
-            if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
-            return cached.map { .init(id: $0.id, name: $0.name, playable: .subsonicPlaylist($0)) }
+            return try await cached(manager.cachedPlaylists, orFetched: manager.fetchPlaylists)
+                .map { .init(id: $0.id, name: $0.name, playable: .subsonicPlaylist($0)) }
         case .jellyfin:
             let manager = JellyfinManager.shared
-            var cached = manager.cachedPlaylists
-            if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
-            return cached.map { .init(id: $0.id, name: $0.name, playable: .jellyfinPlaylist($0)) }
+            return try await cached(manager.cachedPlaylists, orFetched: manager.fetchPlaylists)
+                .map { .init(id: $0.id, name: $0.name, playable: .jellyfinPlaylist($0)) }
         case .emby:
             let manager = EmbyManager.shared
-            var cached = manager.cachedPlaylists
-            if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
-            return cached.map { .init(id: $0.id, name: $0.name, playable: .embyPlaylist($0)) }
+            return try await cached(manager.cachedPlaylists, orFetched: manager.fetchPlaylists)
+                .map { .init(id: $0.id, name: $0.name, playable: .embyPlaylist($0)) }
         case .radio, .youtube:
             return []
         }

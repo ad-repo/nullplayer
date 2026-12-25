@@ -274,8 +274,7 @@ enum PlaylistMenuBuilder {
         guard let playlist = promptPlaylist() else { return false }
         let engine = WindowManager.shared.audioEngine
         engine.clearPlaylist()
-        engine.loadFiles(playlist.trackURLs)
-        engine.queuePlaylist = LibraryPlayable.localPlaylist(playlist.url).queuePlaylist
+        engine.loadFiles(playlist.trackURLs, from: LibraryPlayable.localPlaylist(playlist.url).queuePlaylist)
         return true
     }
 

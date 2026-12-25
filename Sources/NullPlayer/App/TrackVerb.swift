@@ -23,9 +23,7 @@ enum TrackVerb: CaseIterable {
     func perform(_ tracks: [Track], of playlist: QueuePlaylist? = nil, on engine: AudioEngine = WindowManager.shared.audioEngine) {
         switch self {
         case .play: engine.playNow(tracks)
-        case .playAndReplaceQueue:
-            engine.loadTracks(tracks)
-            engine.queuePlaylist = playlist
+        case .playAndReplaceQueue: engine.loadTracks(tracks, from: playlist)
         case .playNext: engine.insertTracksAfterCurrent(tracks)
         case .addToQueue:
             let wasEmpty = engine.playlist.isEmpty
@@ -60,17 +58,18 @@ enum TrackVerb: CaseIterable {
     @MainActor
     static var currentPlayEpoch: Int { playEpoch }
 
-    /// Resolve the tracks, then perform. A failed resolve is logged and does nothing. `onEnd` runs after
-    /// either, but not for a play superseded meanwhile (`playsSupersededNotification` tells of that).
+    /// Resolve the tracks, then perform; nil tracks leave everything as it is, as does a failed resolve,
+    /// which is logged. `onEnd` runs after either, but not for a play superseded meanwhile
+    /// (`playsSupersededNotification` tells of that).
     @MainActor
-    func run(_ resolve: @escaping @MainActor () async throws -> [Track], of playlist: QueuePlaylist? = nil,
+    func run(_ resolve: @escaping @MainActor () async throws -> [Track]?, of playlist: QueuePlaylist? = nil,
              on engine: AudioEngine = WindowManager.shared.audioEngine, onEnd: (@MainActor () -> Void)? = nil) {
         let epoch = startsPlayback ? Self.supersedePendingPlays() : Self.playEpoch
         Task { @MainActor in
             do {
                 let tracks = try await resolve()
                 guard !startsPlayback || Self.playEpoch == epoch else { return }
-                perform(tracks, of: playlist, on: engine)
+                if let tracks { perform(tracks, of: playlist, on: engine) }
             } catch is CancellationError {
             } catch {
                 NSLog("%@ failed: %@", title, error.localizedDescription.redactingSensitiveURLQueryItems)

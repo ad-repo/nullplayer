@@ -27,6 +27,40 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
         XCTAssertNil(engine.queuePlaylist?.name, "clearing the queue brings back Default")
     }
 
+    /// Whoever hears of the new track reads the playlist it came with: never a queue without one between
+    /// two loads of the same playlist, nor the last one's name on another queue.
+    func testALoadedPlaylistIsTheQueuesByTheTimeItsTrackIsTold() throws {
+        final class Listener: AudioEngineDelegate {
+            weak var engine: AudioEngine?
+            var heard: [String?] = []
+            func audioEngineDidChangeState(_ state: PlaybackState) {}
+            func audioEngineDidUpdateTime(current: TimeInterval, duration: TimeInterval) {}
+            func audioEngineDidChangeTrack(_ track: Track?) { if track != nil { heard.append(engine?.queuePlaylist?.name) } }
+            func audioEngineDidUpdateSpectrum(_ levels: [Float]) {}
+            func audioEngineDidChangePlaylist() { heard.append(engine?.queuePlaylist?.name) }
+            func audioEngineDidFailToLoadTrack(_ track: Track, error: Error) {}
+        }
+        _ = NSApplication.shared
+        let wav = try TestAudioFile.temporaryWAV(seconds: 0.05)
+        defer { try? FileManager.default.removeItem(at: wav) }
+        let engine = AudioEngine(), volume = engine.volume, listener = Listener()
+        engine.volume = 0
+        defer { engine.stop(); engine.volume = volume }
+        listener.engine = engine
+        engine.delegate = listener
+        func heard(_ load: () -> Void) -> Set<String?> {
+            listener.heard = []
+            load()
+            XCTAssertGreaterThan(listener.heard.count, 1)
+            return Set(listener.heard)
+        }
+        for _ in 0..<2 {
+            XCTAssertEqual(heard { TrackVerb.playAndReplaceQueue.perform([Track(url: wav)], of: named("Mix"), on: engine) }, ["Mix"])
+        }
+        XCTAssertEqual(heard { engine.loadFiles([wav], from: named("Rock")) }, ["Rock"])
+        XCTAssertEqual(heard { engine.loadTracks([Track(url: wav)]) }, [nil])
+    }
+
     func testTheSnapshotCarriesTheQueuesNameAndDefaultForAnUnnamedOne() {
         _ = NSApplication.shared
         let engine = AudioEngine()
@@ -35,6 +69,7 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
         XCTAssertEqual(host.snapshot().playlistName, AIMPSkinPlayerSnapshot.defaultPlaylistName)
         engine.queuePlaylist = named("Road trip")
         XCTAssertEqual(host.snapshot().playlistName, "Road trip")
+        XCTAssertEqual(host.snapshot().openPlaylist, "Road trip", "by ID")
     }
 
     func testTheLabelsFollowTheSnapshotsName() throws {

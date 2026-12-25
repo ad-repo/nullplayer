@@ -315,7 +315,8 @@ extension AIMPSkinAIMP2 {
         }
         let active = AIMPSkinFont(flat: fonts?["ActiveTab"]) ?? .standard
         return AIMPSkinAIMP3.TabRow(offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0), tabs: .init(
-            font: active, activeFont: active, playingFont: active, isVertical: false, offsets: offsets("ActiveTab"), alignment: .center,
+            optionsPicture: AIMPSkinAIMP3.TabRow.picture, font: active, activeFont: active, playingFont: active,
+            isVertical: false, offsets: offsets("ActiveTab"), alignment: .center,
             idleFont: AIMPSkinFont(flat: fonts?["CustomTab"]), idleOffsets: offsets("CustomTab")))
     }
 

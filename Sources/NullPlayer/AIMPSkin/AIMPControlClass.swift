@@ -254,7 +254,7 @@ enum AIMPControlClass: Sendable {
     }
 
     /// Whether it draws the playlists as tabs.
-    var showsPlaylists: Bool {
+    var drawsPlaylistTabs: Bool {
         switch self {
         case .playlistTabs, .tabControl(_, manager: "prvPlaylistManager"): true
         default: false

@@ -53,7 +53,7 @@ final class WMPLibrarySource {
             fresh.sourceID = Self.sourceID(selected)
             fresh.isComplete = false
             if let selectedProvider {
-                let lists = await LibrarySourcePlaylist.list(of: selected)
+                let lists = (try? await LibrarySourcePlaylist.list(of: selected)) ?? []
                 fresh.playlists = lists.map { .init(id: $0.id, name: $0.name, tracks: [], loaded: false) }
                 fresh.strings = await selectedProvider.strings()
                 guard source == selected else { return false }

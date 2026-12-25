@@ -287,7 +287,8 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// The queue's name (`AudioEngine.queuePlaylist`), `defaultPlaylistName` for one that has none.
     var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
     /// The playlists of the source the library is on, for a skin's playlist tabs, after the queue's own
-    /// (`AIMPSkinSourcePlaylists`); and the one the queue was loaded from, by ID, nil for none of them.
+    /// (`AIMPSkinSourcePlaylists`), by `QueuePlaylist.id`; and the one the queue was loaded from, which
+    /// may be none of them, nil for no playlist.
     var sourcePlaylists: [SourcePlaylist] = []
     var openPlaylist: String?
     /// The one being opened, its tracks still on their way.

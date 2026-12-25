@@ -418,8 +418,8 @@ extension AIMPSkinLayout {
         return (min(length, max(picture?.frameSize.height ?? 8, length * visible / max(1, total))), share)
     }
 
-    /// What a click on a key that scrolls playlist tabs does; nil for any other key, and while all its
-    /// tabs are in view.
+    /// What a click on a key that scrolls playlist tabs does; nil for any other key, while all its tabs
+    /// are in view, and before they are laid out (`withScrolling` lays the key out again then).
     private func tabStep(_ control: AIMPSkinControl) -> AIMPSkinTarget.Kind? {
         guard !tabScrolls.isEmpty, let key = control.tabScroll(index: skin.index),
               let scroll = tabScrolls[key.tabs], scroll.maxTop > 0 else { return nil }
@@ -429,7 +429,7 @@ extension AIMPSkinLayout {
     /// `tree` with what scrolls something laid out once that is: each playlist scroll bar sized by the
     /// rows of the playlist laid out last before it, in drawing order (ten before any), as the bar may
     /// sit in another item than its list (21 of the gate set's playlist windows); a view's scroll bar;
-    /// and the keys that scroll the playlist tabs, where some are out of view.
+    /// and the keys that scroll the playlist tabs, on where some are out of view.
     func withScrolling(_ tree: Item) -> Item {
         var shown = 10, lastTop: Int?
         func resized(_ control: Control) -> Control {
@@ -443,9 +443,9 @@ extension AIMPSkinLayout {
                 (control.look, control.targets) = viewScrollBar(control.control, view: view, scroll: scroll, thumb: thumb, in: control.rect)
                 if let clip = control.hitClip { control.targets = Self.stopped(control.targets, at: clip) }
             }
-            if case .key(let key) = control.control.kind, !control.disabled, let step = tabStep(control.control) {
+            if case .key(let key) = control.control.kind, !tabScrolls.isEmpty, control.control.tabScroll(index: skin.index) != nil {
                 (control.look, control.targets) = self.key(control.control, key, image: control.image, name: control.control.name ?? "",
-                                                           in: control.rect, turnedOff: false, tabStep: step)
+                                                           in: control.rect, turnedOff: control.disabled)
                 if let clip = control.hitClip { control.targets = Self.stopped(control.targets, at: clip) }
             }
             control.controls = control.controls.map(resized)
@@ -572,10 +572,9 @@ extension AIMPSkinLayout {
 
     /// A key's or picture's frame and caption, and the click target a key offers. Its frame runs and
     /// hit mask come from its picture and bindings alone (`keyFrames`); the pointer's state picks the
-    /// frame among them here. `tabStep`: what a click on one that scrolls the playlist tabs does, given
-    /// once they are laid out (`withScrolling`).
+    /// frame among them here.
     private func key(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?, name: String,
-                     in rect: CGRect, turnedOff: Bool, tabStep: AIMPSkinTarget.Kind? = nil) -> (Look, [AIMPSkinTarget]) {
+                     in rect: CGRect, turnedOff: Bool) -> (Look, [AIMPSkinTarget]) {
         // Buttons stack normal, hot, pressed (and disabled) frames. A switch has a run of
         // `FramesPerState` of them per state, off then on; it is on while its action's `State` is.
         // `Frame` fixes the picture (an AIMP 3.0 skin's lit playlist tab).
@@ -588,7 +587,7 @@ extension AIMPSkinLayout {
         // A key no click works still shows its `State` (below): Web Player's REPEAT, SHUFFLE and
         // EQUALIZER lamps, switches bound only to their actions' `State`, light in AIMP 5.40 as its
         // keys turn those on, and take no click.
-        let press = input.press ?? tabStep
+        let step = tabStep(control), press = input.press ?? step
         // Its caption is in the font of the state it is in: AndroEvolution's sidebar glyphs light in
         // their blue `Disabled` font while their page shows, as AIMP 5.40 draws them.
         let keyState = turnedOff ? AIMPSkinControl.Text.KeyState.disabled : pointedState(control, key, clickable: press != nil)
@@ -598,7 +597,7 @@ extension AIMPSkinLayout {
         let count = image?.frameCount ?? 0
         let isButton = key.role == .button
         // Off, in its disabled frame (the fourth of four), and not clicked.
-        if key.isKey, tabStep == nil, count >= 4, control.tabScroll(index: skin.index)?.turnsOff == true { return (look(3, .disabled), []) }
+        if key.isKey, step == nil, count >= 4, control.tabScroll(index: skin.index)?.turnsOff == true { return (look(3, .disabled), []) }
         var frame = key.fixedFrame
         // Only keys have hot and pressed frames: a display a click or right-click works (SL-1200's
         // `Menu_Mask` over its label, whose menu the right button opens) keeps its picture under

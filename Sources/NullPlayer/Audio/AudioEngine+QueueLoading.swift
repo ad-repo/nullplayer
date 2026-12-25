@@ -12,31 +12,25 @@ struct QueuePlaylist: Equatable {
 extension AudioEngine {
     // MARK: - File Loading
 
-    /// Replaces the queue's tracks. A replacement is not the queue it was, so it is no longer that playlist's;
-    /// a caller that loaded a playlist sets `queuePlaylist` after this.
-    func replaceQueue(with tracks: [Track]) {
+    /// Replaces the queue's tracks, and with them the playlist it is: the one `tracks` are, nil for none.
+    func replaceQueue(with tracks: [Track], from source: QueuePlaylist? = nil) {
         playlist.removeAll()
         playlist.append(contentsOf: tracks)
-        queuePlaylist = nil
+        queuePlaylist = source
     }
 
-    func loadFiles(_ urls: [URL]) {
+    func loadFiles(_ urls: [URL], from source: QueuePlaylist? = nil) {
         NSLog("loadFiles: %d URLs", urls.count)
         let tracks = importableTracks(urls)
-        loadTracks(tracks)
+        loadTracks(tracks, from: source)
         enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
 
     /// The playlist's Add ▸: `loadFiles` on an empty queue, otherwise appends behind it and leaves
     /// the current track playing.
     func appendFiles(_ urls: [URL]) {
-        // An empty queue loads, which replaces it and so drops its playlist; adding to it keeps that.
-        guard !playlist.isEmpty else {
-            let named = queuePlaylist
-            loadFiles(urls)
-            queuePlaylist = named
-            return
-        }
+        // An empty queue loads, and stays the playlist it is.
+        guard !playlist.isEmpty else { return loadFiles(urls, from: queuePlaylist) }
         let tracks = importableTracks(urls)
         appendTracks(tracks)
         enrichPlaylistFormatsAsync(for: tracks.map(\.id))
@@ -109,8 +103,9 @@ extension AudioEngine {
         return RadioManager.shared.isActive && !shouldStopRadio
     }
     
-    /// Load tracks with metadata (for Plex and other sources with pre-populated info)
-    func loadTracks(_ tracks: [Track]) {
+    /// Load tracks with metadata (for Plex and other sources with pre-populated info). `source`: the
+    /// playlist they are.
+    func loadTracks(_ tracks: [Track], from source: QueuePlaylist? = nil) {
         NSLog("loadTracks: %d tracks, currentTrack=%@", tracks.count, currentTrack?.title ?? "nil")
         
         // Filter out missing local files (remote URLs pass through)
@@ -160,7 +155,7 @@ extension AudioEngine {
         }
         isStreamingPlayback = false
         
-        replaceQueue(with: validTracks)
+        replaceQueue(with: validTracks, from: source)
 
         enrichPlaylistFormatsAsync(for: validTracks.map(\.id))
 

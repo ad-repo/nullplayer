@@ -183,10 +183,8 @@ extension AIMPSkinControl.Library {
 }
 
 extension AIMPSkinControl.Tabs {
-    /// `IndentBetweenTabs` as written, held to a sane gap: a skin may write any number.
-    static func spacing(_ value: String?) -> CGFloat {
-        value.flatMap { Int($0) }.map { CGFloat(min(max($0, -1000), 1000)) } ?? 0
-    }
+    /// `IndentBetweenTabs` as written (`AIMPSkinTabScroll.advance` answers for any number).
+    static func spacing(_ value: String?) -> CGFloat { value.flatMap { Int($0) }.map { CGFloat($0) } ?? 0 }
 
     init(_ node: AIMPNode, bindings: AIMPSkinBindings, resources: [String: AIMPSkinResource]) {
         let props = node.properties

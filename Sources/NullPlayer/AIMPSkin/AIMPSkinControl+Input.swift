@@ -329,7 +329,7 @@ extension AIMPSkinControl {
     /// (`turnsOff`): MediaTower's ◂ ▸ either side of its "Default" tab show their disabled frame, nothing.
     func tabScroll(index: AIMPSkinIndex) -> (tabs: String, by: Int, turnsOff: Bool)? {
         guard let link = bindings["Action"], link.pin == "ScrollUp" || link.pin == "ScrollDown",
-              let source = link.source, case .control(let tabs)? = index.byName[source], tabs.kind.showsPlaylists
+              let source = link.source, case .control(let tabs)? = index.byName[source], tabs.kind.drawsPlaylistTabs
         else { return nil }
         let turnsOff = if case .playlistTabs = tabs.kind { true } else { false }
         return (source, link.pin == "ScrollUp" ? -1 : 1, turnsOff)

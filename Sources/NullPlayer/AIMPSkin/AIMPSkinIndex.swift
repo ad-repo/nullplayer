@@ -204,11 +204,13 @@ struct AIMPSkinIndex: Sendable {
             || forms.values.contains(where: readsItem)
     }
     /// Whether a control draws the playlists as tabs.
-    var drawsPlaylistTabs: Bool { controls.contains { $0.kind.showsPlaylists } }
-    /// Whether one does, or a click on one lists them (`pmPlaylistList`). A skin without either never
-    /// has the library source's looked up, which for a server is a request.
-    var showsPlaylists: Bool {
-        drawsPlaylistTabs || controls.contains { [$0.input.press, $0.input.rightClick].contains(.menu(.playlistList)) }
+    var drawsPlaylistTabs: Bool { controls.contains { $0.kind.drawsPlaylistTabs } }
+    /// Whether one does, or a click on one or an item of the skin's own menus lists them (`pmPlaylistList`).
+    /// A skin without any never has the library source's looked up, which for a server is a request.
+    var needsSourcePlaylists: Bool {
+        func lists(_ item: AIMPSkinCustomMenu.Item) -> Bool { item.press == .menu(.playlistList) || item.items.contains(where: lists) }
+        return drawsPlaylistTabs || controls.contains { [$0.input.press, $0.input.rightClick].contains(.menu(.playlistList)) }
+            || customMenus.values.contains { $0.items.contains(where: lists) }
     }
     /// Controls a script restyled, read again once per set of properties (`control(_:restyledBy:)`):
     /// a theme a script picked stays picked frame after frame (Unsquareable's light theme), and is

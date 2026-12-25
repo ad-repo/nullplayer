@@ -121,15 +121,17 @@ extension AIMPSkinAIMP3 {
     struct TabRow {
         /// `TabsOffset`: the row of tabs set in from the left and top.
         var offsets = AIMPSkinImage.Margins()
-        /// The tabs themselves; `Shape.tabs` gives them their picture and places the row, so no `rowOffsets`.
-        var tabs = AIMPSkinControl.Tabs(font: .standard, activeFont: .standard, playingFont: .standard, isVertical: false, alignment: .left)
+        /// The picture of the tabs.
+        static let picture = "TabCtrlTab"
+        /// The tabs themselves; `Shape.tabs` places the row, so no `rowOffsets`.
+        var tabs = AIMPSkinControl.Tabs(optionsPicture: picture, font: .standard, activeFont: .standard, playingFont: .standard, isVertical: false, alignment: .left)
 
         /// AIMP 3.0's `[TabCtrl]`. `PlayingActiveTab`'s font is `ActiveTab`'s where not given.
         static func aimp3(_ section: INIFile.Section?) -> TabRow {
             guard let section else { return TabRow() }
             let active = AIMPSkinFont(flat: section["ActiveTab"]) ?? .standard
             return TabRow(offsets: AIMPSkinImage.Margins(section["TabsOffset"]) ?? AIMPSkinImage.Margins(), tabs: .init(
-                font: active, activeFont: active, playingFont: AIMPSkinFont(flat: section["PlayingActiveTab"]) ?? active,
+                optionsPicture: picture, font: active, activeFont: active, playingFont: AIMPSkinFont(flat: section["PlayingActiveTab"]) ?? active,
                 isVertical: section["VerticalLayout"] == "1", offsets: AIMPSkinImage.Margins(section["ActiveTabTextOffset"]),
                 alignment: section["TextAlignment"] == "2" ? .center : .left,
                 idleFont: AIMPSkinFont(flat: section["CustomTab"]), idleOffsets: AIMPSkinImage.Margins(section["CustomTabTextOffset"]),
@@ -327,7 +329,7 @@ extension AIMPSkinAIMP3 {
         /// `ActiveTabTextOffset`, centred when `TextAlignment` is 2 (Delphi's `taCenter`). Glass
         /// Elegant: a dark pill 25 px in, "Default" centred in orange-red.
         func tabs() -> [Spec] {
-            guard let tab = picture("TabCtrlTab") else { return [] }
+            guard let tab = picture(TabRow.picture) else { return [] }
             let row = tabRow, vertical = row.tabs.isVertical
             // A column of them runs down the whole item, a row is one tab high.
             var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, vertical ? 1 : 0],
@@ -336,7 +338,6 @@ extension AIMPSkinAIMP3 {
             spec.type = .panel
             spec.confined = true
             spec.tabs = row.tabs
-            spec.tabs?.optionsPicture = "TabCtrlTab"
             return [spec]
         }
     }

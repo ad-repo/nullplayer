@@ -1,4 +1,5 @@
 import Foundation
+import NullPlayerCore
 
 /// The playlists of the source the library browser is on, for a skin's playlist tabs, and the one the
 /// queue was loaded from. NullPlayer has one queue: opening a playlist replaces it, as the library
@@ -7,19 +8,23 @@ import Foundation
 final class AIMPSkinSourcePlaylists {
     private let engine: AudioEngine
     private let onChange: () -> Void
-    private let list: (LibraryBrowserSource) async -> [LibrarySourcePlaylist]
-    private var playlists: [LibrarySourcePlaylist] = []
+    private let list: (LibraryBrowserSource) async throws -> [LibrarySourcePlaylist]
+    /// The playlists listed, each with what a queue loaded from it is known by, as it was then: a server's
+    /// takes in the server, and the one connected may change before the next list lands.
+    private var playlists: [(queue: QueuePlaylist, playable: LibraryPlayable)] = []
     private var observer: LibrarySourceObserver?
     private var listing: Task<Void, Never>?
     /// The source last asked for its playlists.
     private var source: LibraryBrowserSource?
+    /// The source `playlists` are of.
+    private var listedSource: LibraryBrowserSource?
     /// Clears `openingID` as soon as another play starts.
     private var superseded: NSObjectProtocol?
     /// The playlist being opened: a server's of 16,000 tracks takes seconds. None once another play started.
     private(set) var openingID: String?
 
     /// `list`: a source's playlists; a test passes its own.
-    init(engine: AudioEngine, list: @escaping (LibraryBrowserSource) async -> [LibrarySourcePlaylist] = LibrarySourcePlaylist.list(of:),
+    init(engine: AudioEngine, list: @escaping (LibraryBrowserSource) async throws -> [LibrarySourcePlaylist] = LibrarySourcePlaylist.list(of:),
          onChange: @escaping () -> Void) {
         self.engine = engine
         self.list = list
@@ -40,24 +45,17 @@ final class AIMPSkinSourcePlaylists {
         }
     }
 
-    /// `playlists` as a snapshot carries them, made once per list.
+    /// `playlists` as a snapshot carries them, each by its queue's ID (`QueuePlaylist.id`), made once per list.
     private(set) var names: [AIMPSkinPlayerSnapshot.SourcePlaylist] = []
-
-    /// The listed playlist the queue was loaded from.
-    var openID: String? {
-        guard let queue = engine.queuePlaylist?.id else { return nil }
-        return playlists.first { $0.playable.queuePlaylist?.id == queue }?.id
-    }
 
     /// Replaces the queue with the playlist and plays it, as the library browser's Play and Replace Queue
     /// does, but for one with no tracks: that leaves the queue as it is.
     func open(_ id: String) {
-        guard id != openingID, let playable = playlists.first(where: { $0.id == id })?.playable else { return }
+        guard id != openingID, let playlist = playlists.first(where: { $0.queue.id == id }) else { return }
         TrackVerb.playAndReplaceQueue.run({
-            let tracks = try await playable.tracks()
-            guard !tracks.isEmpty else { throw CancellationError() }
-            return tracks
-        }, of: playable.queuePlaylist, on: engine) { [weak self] in self?.endOpening() }
+            let tracks = try await playlist.playable.tracks()
+            return tracks.isEmpty ? nil : tracks
+        }, of: playlist.queue, on: engine) { [weak self] in self?.endOpening() }
         // After the play began, which ended the one before.
         openingID = id
         onChange()
@@ -70,36 +68,40 @@ final class AIMPSkinSourcePlaylists {
     }
 
     /// Lists the source's playlists again. What they hold may have changed under the same names (a
-    /// smart playlist's query), so they are always taken; the skin hears of other names only.
+    /// smart playlist's query), so they are always taken; the skin hears of other names only. A failed
+    /// fetch does not say the source has none: those already listed of it stay.
     func refresh() {
         listing?.cancel()
         let source = LibraryBrowserSource.restored()
         self.source = source
         listing = Task { [weak self, list] in
-            let found = await list(source)
-            guard !Task.isCancelled, let self else { return }
-            self.playlists = Self.listed(found, of: source)
-            let names = self.playlists.map { AIMPSkinPlayerSnapshot.SourcePlaylist(id: $0.id, name: $0.name) }
+            let found = try? await list(source)
+            guard !Task.isCancelled, let self, found != nil || source != self.listedSource else { return }
+            self.listedSource = source
+            self.playlists = []
+            var names: [AIMPSkinPlayerSnapshot.SourcePlaylist] = []
+            for playlist in Self.listed(found ?? [], of: source) {
+                guard let queue = playlist.playable.queuePlaylist else { continue }
+                self.playlists.append((queue, playlist.playable))
+                names.append(.init(id: queue.id, name: playlist.name))
+            }
             guard names != self.names else { return }
             self.names = names
             self.onChange()
         }
     }
 
-    /// `playlists` by name. Plex sometimes returns one twice under different ids: once by title, as the
-    /// library browser lists it (`buildPlexPlaylistItems`).
+    /// `playlists` by name, Plex's once by title, as the library browser lists them.
     static func listed(_ playlists: [LibrarySourcePlaylist], of source: LibraryBrowserSource) -> [LibrarySourcePlaylist] {
         var playlists = playlists
-        if case .plex = source {
-            var seen = Set<String>()
-            playlists = playlists.filter { seen.insert($0.name.lowercased()).inserted }
-        }
+        if case .plex = source { playlists = PlexIdentity.uniquePlaylists(playlists, title: \.name) }
         return playlists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private func clear() {
         listing?.cancel()
         listing = nil
+        listedSource = nil
         playlists = []
         names = []
         openingID = nil
