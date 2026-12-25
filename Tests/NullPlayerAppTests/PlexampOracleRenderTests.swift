@@ -23,7 +23,12 @@ final class PlexampOracleRenderTests: XCTestCase {
             }
         let shaders = PlexampShaderRuntime()
         var count = 0
-        for url in try PlexampCorpus.skinURLs() {
+        // PLEXAMP_ORACLE_CORPUS: another folder of skins (the probe skins), as oracle_capture.sh takes it.
+        let urls = try ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_CORPUS"].map { folder in
+            try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: folder), includingPropertiesForKeys: nil)
+                .filter { ["json", "plexampskin"].contains($0.pathExtension.lowercased()) }
+        } ?? PlexampCorpus.skinURLs()
+        for url in urls {
             let name = url.deletingPathExtension().lastPathComponent
             if let wanted, !wanted.contains(name) { continue }
             let skin = try PlexampSkin(url: url)

@@ -10,7 +10,7 @@
 set -euo pipefail
 OUT="${1:?usage: oracle_capture.sh <outdir> [skin ...]}"; shift || true
 HERE="$(cd "$(dirname "$0")" && pwd)"
-CORPUS="$HOME/Library/Application Support/NullPlayer/PlexampSkins"
+CORPUS="${PLEXAMP_ORACLE_CORPUS:-$HOME/Library/Application Support/NullPlayer/PlexampSkins}"   # another folder for probe skins
 ORACLE="$HOME/PlexampOracle/oracle"
 SIZES=(${PLEXAMP_ORACLE_SIZES:-960x640 1280x800 640x900})
 TOOLS="${TMPDIR:-/tmp}/plexamp-oracle-tools"; mkdir -p "$TOOLS" "$OUT"
@@ -39,6 +39,9 @@ wear() {
 if [ $# -gt 0 ]; then SKINS=("$@"); else
   SKINS=(); while IFS= read -r f; do SKINS+=("$(basename "${f%.*}")"); done < <(find "$CORPUS" -maxdepth 1 -type f \( -iname '*.json' -o -iname '*.plexampskin' \) | sort)
 fi
+# Plexamp (Electron) paints nothing while its window is covered: a capture of it behind another app is a
+# blank dark frame (2026-12-25). Bring it to the front first; this script never types into it.
+osascript -e 'tell application "Plexamp" to activate' >/dev/null; sleep 1
 mode Desktop; sleep 2
 n=0
 for name in "${SKINS[@]}"; do

@@ -35,13 +35,23 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertNil(stage.columnRect)
     }
 
+    /// The nano beside its queue in Plexamp's 960x640 desktop window (the oracle): the column 460 points,
+    /// the player drawn at 0.97 (its rows 53.4 points apart), `belowLong` capping its growth.
+    func testTheNanoBesideItsQueueAsPlexampDrawsIt() throws {
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
+        stage.zoom = 0.8
+        _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+        XCTAssertEqual(try XCTUnwrap(stage.columnRect).width, 460, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(stage.lastMetrics).scale, 0.97, accuracy: 0.01)
+    }
+
     func testTheNanoQueueGoesBesideAWideWindowAtItsWidth() throws {
         let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
         _ = stage.frame(window: CGSize(width: 1100, height: 700), pixelRatio: 1)
         XCTAssertEqual(stage.queueAt, 1, "`=… beside ? right : below` with the listener's choice on")
         let column = try XCTUnwrap(stage.columnRect)
-        let s = CGFloat(try XCTUnwrap(stage.lastMetrics).scale)
-        XCTAssertEqual(column.width / s, 320, accuracy: 1, "queueWidth 316, at least 320 of the player's points")
+        let whole = PlexampSkinMetrics.compute(stage.skin.json, window: CGSize(width: 1100, height: 700), zoom: stage.zoom).scale
+        XCTAssertEqual(column.width, 316 * CGFloat(whole), accuracy: 1, "queueWidth 316 at the whole window's scale, the window landscape")
         XCTAssertEqual(column.maxX, 1100, accuracy: 0.01, "on the right")
         XCTAssertEqual(stage.playerRect.width, 1100 - column.width, accuracy: 0.01)
         // `from: current`: the playing entry (2) and the five after it, each row 55 points, one under another.

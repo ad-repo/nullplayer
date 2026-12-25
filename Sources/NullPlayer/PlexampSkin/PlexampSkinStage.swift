@@ -37,6 +37,10 @@ struct PlexampSkinMetrics {
         var s = 1.0
         if shorter > reference {
             s = min(shorter / reference, maxScale)
+            // A design that says how tall it needs (`belowLong`) grows no further than its longer side
+            // allows: measured with probe skins in Plexamp's desktop window at four sizes (`reference/harness.md`
+            // § *The oracle*); without one it grows by its shorter side alone.
+            if config["belowLong"] != nil { s = min(s, longer / belowLong) }
         } else if shorter < below || longer < belowLong {
             s = max(min(shorter / below, longer / belowLong, 1), minScale)
         }
@@ -178,32 +182,30 @@ final class PlexampSkinStage {
         return try? PlexampSkinProgram.compileExpression(String(s.dropFirst()), machine: machine)
     }()
 
-    /// A skin written for engine level 18 or later follows the listener when it names no `queueAt`:
-    /// it uses `queueFade`, `queueBackdrop`, `styleBeside` or `scrolls` (skins.md § `below`).
-    private lazy var followsListener: Bool = {
-        let json = skin.package.json
-        if json["queueFade"] != nil || json["queueBackdrop"] != nil { return true }
-        let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)
-        return text.contains("\"styleBeside\"") || text.contains("\"scrolls\"")
-    }()
-
     /// `queueAt` worked out over the whole window's `width` and `height`, `beside` and `tv`.
     private func resolveQueueAt() -> Int {
         guard skin.package.json["below"] != nil else { return -2 }
         if let e = queueAtExpression { return Int(e(machine).number) }
         if let word = skin.package.json["queueAt"] as? String { return Int(PlexampBuiltins.namedConstant(word)?.number ?? 0) }
-        return followsListener && machine.inputs["beside"].truth ? 1 : 0
+        // With no `queueAt`, every skin follows the listener's Side by side: skins.md says only one written for
+        // engine level 18 or later does, but Plexamp 5.0.1 puts CD Player and probe skins with none of its
+        // markers beside too (the oracle, `reference/harness.md`).
+        return machine.inputs["beside"].truth ? 1 : 0
     }
 
-    /// The column's width in window points with the player drawn at `scale`: `queueWidth` in the
-    /// player's points (the column is laid out at its scale, point for point) or a share of the window,
-    /// 38% by default, never under 320 points.
-    private func columnWidth(_ window: CGFloat, scale: CGFloat) -> CGFloat {
-        let least = 320 * scale
+    /// The column's width in window points, as Plexamp's desktop lays it out (measured with probe skins and
+    /// the nano at six sizes, `reference/harness.md` § *The oracle*): a share of the window, 38% by default
+    /// and never under 320 window points, or `queueWidth` points at the whole window's scale in a landscape
+    /// window and at the player's otherwise.
+    // ponytail: the points rule is fitted to the measurements; the spec says only "points".
+    private func columnWidth(_ window: CGSize, playerScale: CGFloat, wholeScale: CGFloat) -> CGFloat {
         switch skin.package.json["queueWidth"] {
-        case let n as NSNumber: return max(least, CGFloat(n.doubleValue) * scale)
-        case let s as String where s.hasSuffix("%"): return max(least, window * CGFloat(Double(s.dropLast()) ?? 38) / 100)
-        default: return max(least, window * 0.38)
+        case let n as NSNumber:
+            let at = (skin.json["landscapeAt"] as? NSNumber)?.doubleValue ?? landscapeAt
+            let wide = Double(window.width) >= Double(window.height) * at
+            return CGFloat(n.doubleValue) * (wide ? wholeScale : playerScale)
+        case let s as String where s.hasSuffix("%"): return max(320, window.width * CGFloat(Double(s.dropLast()) ?? 38) / 100)
+        default: return max(320, window.width * 0.38)
         }
     }
 
@@ -221,10 +223,11 @@ final class PlexampSkinStage {
             // Each step swings back most of the last, so it is damped by half; a dozen settle it.
             var s = CGFloat(whole.scale)
             for _ in 0..<12 {
-                let part = CGSize(width: max(1, window.width - columnWidth(window.width, scale: s)), height: window.height)
+                let part = CGSize(width: max(1, window.width - columnWidth(window, playerScale: s, wholeScale: CGFloat(whole.scale))),
+                                  height: window.height)
                 s = (s + CGFloat(PlexampSkinMetrics.compute(skin.json, window: part, zoom: zoom).scale)) / 2
             }
-            let cw = columnWidth(window.width, scale: s)
+            let cw = columnWidth(window, playerScale: s, wholeScale: CGFloat(whole.scale))
             // "A screen that would leave the player under 320 points beside it keeps the queue below."
             if window.width - cw >= 320, (window.width - cw) / s >= 320 {
                 let onRight = queueAt == 1

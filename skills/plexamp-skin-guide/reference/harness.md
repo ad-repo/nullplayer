@@ -127,3 +127,12 @@ Confirm it took: `CAPTURE skins=47 …`, `PLEXAMP_ORACLE_RENDER skins=1 …`, an
 | Plexamp's theme is Dark whatever the Mac's appearance (`dark` true) | Delay and Rose dark on a Light Mac |
 | `{end}` shows the whole length until tapped | Wheel 5:27 at 1:31 |
 | Above the 600-point reference the desktop zoom cancels out; it shows below it | Delay at 640x900 identical at zoom 1 and 0.8 |
+| A skin that sets `belowLong` grows no further than its longer side over `belowLong`, whatever its shorter side allows | `scripts/probes/probeb.json` worn at 960x640, 1280x800, 700x600 and 640x900 (`probe-scale/`): 0.97, 1.21, 0.91, 1.36 |
+| A column given as a share is at least 320 window points; one given in points is at the whole window's scale in a landscape window (`landscapeAt`, or 1.3, inclusive) and at the player's otherwise | `probea` 320 pt at 700x600; `probeb` 460 and 613 pt landscape, 288 portrait; the nano 335 at 700x600 and 431 at 900x900 |
+| Every skin with a `below` and no `queueAt` follows Side by side, not only one with the spec's level-18 markers | CD Player and both probes beside at 960x640 |
+| A skin with no `landscape` tree leaves a landscape window (from 1.3 wide) to Plexamp's own player | the probes, before `"landscape": "root"` |
+| Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
+
+The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours, worn with
+`PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same
+way (`PLEXAMP_ORACLE_CORPUS=… swift test --filter PlexampOracleRenderTests`) for a box-by-box comparison.
