@@ -1,0 +1,200 @@
+import CoreGraphics
+import Foundation
+
+/// One particle as its item program left it (`skins.md` § `particles`): x and y 0–1 across the node.
+struct PlexampParticle: Equatable {
+    var x = 0.0, y = 0.0
+    var x2: Double?, y2: Double?
+    /// Points: a line's width, a circle's diameter, a square's, path's or icon's side.
+    var size = 2.0
+    var alpha = 1.0
+    var color: UInt32?
+    /// Turns.
+    var rotate = 0.0
+}
+
+/// A `particles` node's item program, `void item(int i, int n, out Particle p)`, compiled once for the
+/// node against the skin's machine (it reads the program's names) but kept out of the machine's
+/// function table, so two nodes' `item`s never collide. Its `carry` variables pass from one particle to
+/// the next and start afresh each frame; with `persist` each particle keeps its own across frames
+/// (`language.md` § *Items*).
+final class PlexampParticleProgram {
+    private let item: PlexampCompiledFunction
+    private let particleIndex: Int
+    /// The carries' slots in the machine and their declared starting values.
+    private let carries: [(slot: Int, initial: PlexampValue)]
+    /// Each particle's carries as it left them last frame, for `persist`.
+    private var kept: [[PlexampValue]] = []
+
+    init(source: String, machine: PlexampMachine) throws {
+        var compiler = PlexampCompiler(machine: machine, externals: PlexampSkinProgram.externals)
+        var item: PlexampCompiledFunction?
+        var index = 2
+        var carries: [(Int, PlexampValue)] = []
+        for top in try PlexampParser.program(source) {
+            switch top {
+            case .declaration(var d):
+                // A carry never takes over a name the program already keeps (its state stays its own).
+                d.variables = d.variables.filter { machine.globalSlots[$0.name].map { machine.globals[$0].qualifier == "carry" } ?? true }
+                try compiler.declareGlobals(d)
+                for v in d.variables { if let slot = machine.globalSlots[v.name] { carries.append((slot, machine.storage[slot])) } }
+            case .function(let f) where f.name == "item":
+                index = f.parameters.firstIndex { $0.type == "Particle" } ?? 2
+                item = try compiler.compileFunction(f)
+            case .function(let f):
+                // ponytail: helpers share the machine's table by name; a second node's same-named helper wins.
+                machine.functionSources[f.name] = f
+                machine.functions[f.name] = try compiler.compileFunction(f)
+            }
+        }
+        guard let item else { throw PlexampSyntaxError(message: "a particle program has no item()", position: .init(line: 1, column: 1)) }
+        self.item = item
+        particleIndex = index
+        self.carries = carries
+    }
+
+    /// Runs the program for `count` particles over a node of `size` points at `origin` in the skin.
+    func run(count: Int, size: CGSize, origin: CGPoint, persist: Bool, machine: PlexampMachine) -> [PlexampParticle] {
+        for c in carries { machine.storage[c.slot] = c.initial }
+        machine.externals["n"] = .int(count)
+        machine.externals["nw"] = .float(Double(size.width)); machine.externals["nh"] = .float(Double(size.height))
+        machine.externals["nx"] = .float(Double(origin.x)); machine.externals["ny"] = .float(Double(origin.y))
+        if persist, kept.count != count {
+            kept = Array(repeating: carries.map(\.initial), count: count)
+        }
+        var out: [PlexampParticle] = []
+        out.reserveCapacity(count)
+        for i in 0..<count {
+            if persist { for (k, c) in carries.enumerated() { machine.storage[c.slot] = kept[i][k] } }
+            machine.externals["i"] = .int(i)
+            var args = [PlexampValue.int(i), .int(count)] + Array(repeating: PlexampValue.void, count: max(0, particleIndex - 1))
+            args[particleIndex] = .record([:])
+            let (_, frame) = item.callReturningFrame(machine, args)
+            if persist { kept[i] = carries.map { machine.storage[$0.slot] } }
+            guard case .record(let f) = frame.slots[particleIndex] else { continue }
+            var p = PlexampParticle()
+            p.x = f["x"]?.number ?? 0
+            p.y = f["y"]?.number ?? 0
+            p.x2 = f["x2"]?.number
+            p.y2 = f["y2"]?.number
+            p.size = f["size"]?.number ?? 2
+            p.alpha = f["alpha"]?.number ?? 1
+            p.color = f["color"].flatMap(PlexampNode.color)
+            p.rotate = f["rotate"]?.number ?? 0
+            out.append(p)
+        }
+        return out
+    }
+}
+
+enum PlexampParticles {
+    /// The node's particles drawn: `shape` circle, square, line, path (`d`, `viewBox`) or icon; each in
+    /// its own colour or the node's `ink`. With a shader as their paint (`paint`) the shapes clip it.
+    static func draw(_ n: PlexampSceneNode, frame: CGRect, machine: PlexampMachine, ink: UInt32, paint: CGImage?, in ctx: CGContext) {
+        let node = n.node
+        guard let source = node.properties["particle"] as? String else { return }
+        if node.particles == nil {
+            do {
+                node.particles = try PlexampParticleProgram(source: source, machine: machine)
+            } catch {
+                NSLog("PlexampSkin: a particle program doesn't compile: %@", "\(error)")
+                node.properties["particle"] = nil
+                return
+            }
+        }
+        guard let program = node.particles else { return }
+        let count = min(2_000, max(0, Int(countValue(node, machine: machine))))
+        guard count > 0 else { return }
+        let particles = program.run(count: count, size: frame.size, origin: frame.origin,
+                                    persist: node.properties["persist"] as? Bool == true, machine: machine)
+        let shape = (node.properties["shape"] as? String) ?? "circle"
+        let unit = unitShape(shape, node: node, machine: machine)
+        func at(_ x: Double, _ y: Double) -> CGPoint {
+            CGPoint(x: frame.minX + CGFloat(x) * frame.width, y: frame.minY + CGFloat(y) * frame.height)
+        }
+        func outline(_ p: PlexampParticle) -> CGPath? {
+            let size = CGFloat(max(p.size, 0))
+            let c = at(p.x, p.y)
+            if shape == "line" {
+                let path = CGMutablePath()
+                path.move(to: c)
+                path.addLine(to: at(p.x2 ?? p.x, p.y2 ?? p.y))
+                return path.copy(strokingWithWidth: max(size, 0.1), lineCap: .round, lineJoin: .round, miterLimit: 4)
+            }
+            var t = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: CGFloat(p.rotate) * 2 * .pi).scaledBy(x: size, y: size)
+            return unit.copy(using: &t)
+        }
+        if let paint {
+            let clip = CGMutablePath()
+            for p in particles where p.alpha > 0.002 { if let o = outline(p) { clip.addPath(o) } }
+            guard !clip.isEmpty else { return }
+            ctx.saveGState()
+            ctx.addPath(clip)
+            ctx.clip()
+            ctx.draw(flipped: paint, in: frame)
+            ctx.restoreGState()
+            return
+        }
+        // Particles of one colour fill as one path (alpha folded into the colour).
+        var runs: [(color: UInt32, path: CGMutablePath)] = []
+        for p in particles where p.alpha > 0.002 {
+            guard let o = outline(p) else { continue }
+            let base = p.color ?? ink
+            let a = UInt32((Double(base >> 24) * min(1, p.alpha)).rounded())
+            let color = (base & 0x00FF_FFFF) | (a << 24)
+            if let last = runs.last, last.color == color { last.path.addPath(o) } else {
+                let path = CGMutablePath()
+                path.addPath(o)
+                runs.append((color, path))
+            }
+        }
+        for run in runs {
+            let v = PlexampColor.channels(run.color)
+            ctx.addPath(run.path)
+            ctx.setFillColor(CGColor(srgbRed: v.x, green: v.y, blue: v.z, alpha: v.w))
+            ctx.fillPath()
+        }
+    }
+
+    /// `count`: a number, an expression, or a bare name the program keeps.
+    private static func countValue(_ node: PlexampNode, machine: PlexampMachine) -> Double {
+        switch node.properties["count"] {
+        case let n as NSNumber: return n.doubleValue
+        case let s as String: return node.value("count", raw: s.hasPrefix("=") ? s : "=" + s, machine: machine)?.number ?? 0
+        case nil: return 1
+        default: return 0
+        }
+    }
+
+    /// One particle's shape at size 1, centred on the origin.
+    private static func unitShape(_ shape: String, node: PlexampNode, machine: PlexampMachine) -> CGPath {
+        let unit = CGRect(x: -0.5, y: -0.5, width: 1, height: 1)
+        switch shape {
+        case "square":
+            return CGPath(rect: unit, transform: nil)
+        case "path", "icon":
+            var raw: CGPath?
+            var box = CGRect(x: 0, y: 0, width: 1, height: 1)
+            if shape == "icon", let name = node.value("icon", machine: machine)?.text, let icon = PlexampIcons.shared.path(name) {
+                raw = icon
+                box = CGRect(x: 0, y: 0, width: PlexampIcons.shared.grid, height: PlexampIcons.shared.grid)
+            } else if let d = node.value("d", machine: machine)?.text {
+                raw = PlexampSVGPath.path(d)
+                if let v = node.properties["viewBox"] as? [NSNumber], v.count >= 2 {
+                    box = v.count == 4 ? CGRect(x: CGFloat(v[0].doubleValue), y: CGFloat(v[1].doubleValue),
+                                                width: CGFloat(v[2].doubleValue), height: CGFloat(v[3].doubleValue))
+                                       : CGRect(x: 0, y: 0, width: CGFloat(v[0].doubleValue), height: CGFloat(v[1].doubleValue))
+                } else {
+                    box = raw!.boundingBoxOfPath
+                }
+            }
+            guard let raw, box.width > 0, box.height > 0 else { return CGPath(ellipseIn: unit, transform: nil) }
+            // The shape fits a particle `size` across on its longer side, centred.
+            let s = 1 / max(box.width, box.height)
+            var t = CGAffineTransform(scaleX: s, y: s).translatedBy(x: -box.midX, y: -box.midY)
+            return raw.copy(using: &t) ?? raw
+        default:
+            return CGPath(ellipseIn: unit, transform: nil)
+        }
+    }
+}

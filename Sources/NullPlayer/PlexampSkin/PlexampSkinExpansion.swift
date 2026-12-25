@@ -27,6 +27,8 @@ final class PlexampNode {
     var when: [String]
     /// Properties, conditions and text values compiled against the skin's machine, by key.
     var compiled: [String: PlexampProperty] = [:]
+    /// A `particles` node's item program, compiled the first time it draws.
+    var particles: PlexampParticleProgram?
 
     init(type: String, properties: [String: Any], style: [String: Any], children: [PlexampNode],
          item: PlexampNode?, blocks: [String: [String: Any]], when: [String]) {
