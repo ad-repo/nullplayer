@@ -169,6 +169,9 @@ Launch rules that still apply to anything `launch.sh` does not cover:
   script attached. Live traces write to stderr, and a redirected `print` is block-buffered.
 - **The front door un-throttles for you** (`taskpolicy -B`). A hand-rolled `nohup` does not: the
   app inherits background QoS, timers defer and animation stalls. Confirm with `ps -o nice= -p <pid>`.
+- **Don't launch the app under `sandbox-exec`.** It aborts at startup creating the WOW audio unit
+  (MISC M175), which says nothing about the build. To check that nothing loads from Homebrew, launch
+  normally and run `vmmap <pid> | grep -E '/opt/homebrew|/usr/local'`: it should print nothing.
 - **The domain is `NullPlayer`.** Never `com.nullplayer.app`.
 - **A launch argument can stick.** `launch.sh <skin> -- -<key> <value>` overrides a default for the
   run, but a setting the app writes back when it loads it keeps the value: `-isWindowLayoutLocked NO`
