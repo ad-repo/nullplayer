@@ -21,8 +21,10 @@ final class PlexampSkinHost {
     private var pendingCovers: Set<String> = []
     private var lastTrackID: UUID?
     private var trackChangedAt = Date()
-    private let start = Date()
+    private var start = Date()
     private var lastFrame = Date()
+    /// The skin last updated, so a skin going on restarts the clocks it reads.
+    private weak var lastMachine: PlexampMachine?
     private var skinClock = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
@@ -83,6 +85,13 @@ final class PlexampSkinHost {
 
     func update(_ machine: PlexampMachine, window: CGSize) -> PlexampSkinContent {
         let now = Date()
+        // A skin going on starts its clocks from 0, `changed` too (skins.md § Inputs: "from 0 when the skin goes
+        // on"), as a new skin's program starts; the skin clock keeps its speed (running the clock of a skin worn
+        // while paused for its wind-down was tried against the oracle and came out worse in 11 skins).
+        if machine !== lastMachine {
+            lastMachine = machine
+            start = now; trackChangedAt = now; skinClock = 0
+        }
         let realDt = min(0.25, now.timeIntervalSince(lastFrame))
         lastFrame = now
         frameCount += 1
