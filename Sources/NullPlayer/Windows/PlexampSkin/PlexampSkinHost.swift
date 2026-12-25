@@ -17,8 +17,8 @@ final class PlexampSkinHost {
     }
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
-    private var covers: [UUID: CGImage] = [:]
-    private var pendingCovers: Set<UUID> = []
+    private var covers: [String: CGImage] = [:]
+    private var pendingCovers: Set<String> = []
     private var lastTrackID: UUID?
     private var trackChangedAt = Date()
     private let start = Date()
@@ -79,7 +79,7 @@ final class PlexampSkinHost {
         if track?.id != lastTrackID { lastTrackID = track?.id; trackChangedAt = now }
         details.onChange = onContentChange
         details.follow(track)
-        let library = details.library
+        let library = details.current
 
         let inputs = machine
         func set(_ name: String, _ v: PlexampValue) { inputs.inputs[name] = v }
@@ -88,7 +88,8 @@ final class PlexampSkinHost {
         set("frame", .int(frameCount))
         set("changed", .float(now.timeIntervalSince(trackChangedAt)))
         set("playing", .bool(playing))
-        let duration = track == nil ? 0 : max(0, engine.duration.isFinite ? engine.duration : 0)
+        // The server's length where it keeps one, as Plexamp shows it, else the decoded one.
+        let duration = track == nil ? 0 : library.duration > 0 ? library.duration : max(0, engine.duration.isFinite ? engine.duration : 0)
         let position = scrubPosition.map { $0 * duration } ?? max(0, engine.currentTime.isFinite ? engine.currentTime : 0)
         set("position", .float(position)); set("duration", .float(duration))
         set("progress", .float(duration > 0 ? min(1, position / duration) : 0))
@@ -104,8 +105,12 @@ final class PlexampSkinHost {
         set("buffering", .bool(engine.isLoadingTrack || engine.isLoadingNewStreamingTrack))
         set("eq", .bool(engine.isEQEnabled()))
         set("seekprint", .array(details.seekprint))
-        let lossless = track.map { PlexampSkinTrackDetails.isLossless($0.url, bitrate: $0.bitrate) } ?? false
+        let codec = library.codec.isEmpty ? (track?.url.pathExtension.uppercased() ?? "") : library.codec
+        let sampleRate = library.sampleRate > 0 ? library.sampleRate : (track?.sampleRate ?? 0)
+        let bitrate = library.bitrate > 0 ? library.bitrate : (track?.bitrate ?? 0)
+        let lossless = track.map { PlexampSkinTrackDetails.isLossless(codec: library.codec, url: $0.url, bitrate: bitrate) } ?? false
         set("lossless", .bool(lossless))
+        set("bitDepth", .int(lossless ? library.bitDepth : 0))
         set("shuffled", .bool(engine.shuffleEnabled))
         set("repeat", .int(engine.repeatEnabled ? 2 : 0))
         set("queuePosition", .int(engine.currentIndex >= 0 ? engine.currentIndex + 1 : 0))
@@ -113,10 +118,10 @@ final class PlexampSkinHost {
         set("queueLoadedAhead", .int(max(0, engine.playlist.count - engine.currentIndex - 1)))
         set("queueLoadedBehind", .int(max(0, engine.currentIndex)))
         set("seed", .float(track.map { PlexampBuiltins.stableHash($0.url.absoluteString) } ?? 0))
-        set("sampleRate", .float(Double(track?.sampleRate ?? 0)))
-        set("bitrate", .float(Double(track?.bitrate ?? 0)))
+        set("sampleRate", .float(Double(sampleRate)))
+        set("bitrate", .float(Double(bitrate)))
         set("channels", .int(track?.channels ?? 0))
-        set("artCurrent", .bool(track.map { covers[$0.id] != nil } ?? false))
+        set("artCurrent", .bool(track.map { covers[Self.coverKey($0)] != nil } ?? false))
         set("awake", .float(1))
         set("beside", .bool(UserDefaults.standard.bool(forKey: Self.besideKey)))
         set("hasBattery", .bool(false))
@@ -140,20 +145,23 @@ final class PlexampSkinHost {
 
         var content = PlexampSkinContent()
         content.queue = engine.playlist.map { t in
-            .init(title: t.title, artist: t.artist ?? "", album: t.album ?? "", duration: t.duration ?? 0,
+            // Whole seconds, nearest: a row reads its length as Plexamp's queue does.
+            .init(title: t.title, artist: t.artist ?? "", album: t.album ?? "",
+                  duration: (t.id == track?.id ? duration : (t.duration ?? 0)).rounded(),
                   rating: PlexampSkinRating.input(ratings[t.id] ?? nil),
                   albumID: PlexampBuiltins.stableHash(t.album ?? ""), artistID: PlexampBuiltins.stableHash(t.artist ?? ""),
-                  cover: covers[t.id])
+                  cover: covers[Self.coverKey(t)])
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         if let track {
-            content.cover = covers[track.id]
+            content.cover = covers[Self.coverKey(track)]
             loadCover(track)
-            // The queue's covers round the playing track, fetched for the entries a repeat is likely to draw.
-            let i = max(0, engine.currentIndex)
-            for t in engine.playlist[max(0, i - 4)..<min(engine.playlist.count, i + 6)] { loadCover(t) }
+            for t in Self.coverWindow(count: engine.playlist.count, current: engine.currentIndex).map({ engine.playlist[$0] }) {
+                loadCover(t)
+            }
         }
         let remaining = max(0, duration - position)
+        let rate = PlexampSkinTrackDetails.bitrate(bitrate), hz = PlexampSkinTrackDetails.sampleRate(sampleRate)
         content.fields = [
             "title": track?.title ?? "", "artist": track?.artist ?? "", "album": track?.album ?? "",
             "albumYear": PlexampSkinTrackDetails.albumYear(album: track?.album ?? "", year: library.year),
@@ -166,13 +174,16 @@ final class PlexampSkinHost {
             "time": PlexampTemplate.format(.float(position), "time"),
             // The end of the bar as the listener chose it; Plexamp shows the whole length until a tap on it
             // (`endFormat`) switches to the time left (skins.md § `text`, measured against the oracle).
-            "end": showsRemaining ? "-" + PlexampTemplate.format(.float(remaining), "time") : PlexampTemplate.format(.float(duration), "time"),
-            "duration": PlexampTemplate.format(.float(duration), "time"),
+            "end": showsRemaining ? "-" + PlexampTemplate.format(.float(remaining), "time") : PlexampTemplate.format(.float(duration.rounded()), "time"),
+            "duration": PlexampTemplate.format(.float(duration.rounded()), "time"),
             "remaining": "-" + PlexampTemplate.format(.float(remaining), "time"),
-            "codec": track?.url.pathExtension.uppercased() ?? "", "format": Self.format(track),
-            "bitrate": track?.bitrate.map { "\($0) kbps" } ?? "", "sampleRate": track?.sampleRate.map { Self.kilohertz($0) + " kHz" } ?? "",
-            "sampleRateValue": track?.sampleRate.map(Self.kilohertz) ?? "", "sampleRateUnit": track?.sampleRate == nil ? "" : "kHz",
-            "bitrateValue": track?.bitrate.map(String.init) ?? "", "bitrateUnit": track?.bitrate == nil ? "" : "kbps",
+            "codec": codec,
+            "format": PlexampSkinTrackDetails.format(codec: codec, lossless: lossless, sampleRate: sampleRate,
+                                                     bitDepth: library.bitDepth, bitrate: bitrate),
+            "bitrate": rate.value.isEmpty ? "" : "\(rate.value) \(rate.unit)", "bitrateValue": rate.value, "bitrateUnit": rate.unit,
+            "sampleRate": hz.value.isEmpty ? "" : "\(hz.value) \(hz.unit)", "sampleRateValue": hz.value, "sampleRateUnit": hz.unit,
+            "bitDepth": lossless && library.bitDepth > 0 ? "\(library.bitDepth)-bit" : "",
+            "bitDepthValue": lossless && library.bitDepth > 0 ? String(library.bitDepth) : "",
             "channels": track?.channels.map { $0 == 1 ? "Mono" : $0 == 2 ? "Stereo" : "\($0) ch" } ?? "",
             "queuePosition": engine.currentIndex >= 0 ? "\(engine.currentIndex + 1)" : "",
             "queueLength": engine.playlist.isEmpty ? "" : "\(engine.playlist.count)",
@@ -182,13 +193,18 @@ final class PlexampSkinHost {
         return content
     }
 
-    private static func kilohertz(_ hz: Int) -> String { PlexampValue.format(Double(hz) / 1000) }
+    /// The queue entries whose covers are fetched: those the host loads round the playing one (about as
+    /// many as a repeat draws, skins.md § `repeat`), the playing one's neighbours first.
+    nonisolated static func coverWindow(count: Int, current: Int, reach: Int = 20) -> [Int] {
+        guard count > 0 else { return [] }
+        let i = min(max(current, 0), count - 1)
+        return (0...reach).flatMap { d in d == 0 ? [i] : [i + d, i - d] }.filter { (0..<count).contains($0) }
+    }
 
-    private static func format(_ track: Track?) -> String {
-        guard let track else { return "" }
-        let codec = track.url.pathExtension.uppercased()
-        if let rate = track.sampleRate { return "\(codec) \(kilohertz(rate))" }
-        return track.bitrate.map { "\(codec) \($0) kbps" } ?? codec
+    /// One picture per cover, not per track: an album's tracks share their server's thumb.
+    private static func coverKey(_ track: Track) -> String {
+        if let thumb = track.artworkThumb { return "\(track.plexServerId ?? track.subsonicServerId ?? track.jellyfinServerId ?? track.embyServerId ?? "")|\(thumb)" }
+        return track.url.absoluteString
     }
 
     /// The track's rating: a local file's from the library at once, a server's when it answers.
@@ -218,14 +234,15 @@ final class PlexampSkinHost {
     }
 
     private func loadCover(_ track: Track) {
-        guard covers[track.id] == nil, !pendingCovers.contains(track.id) else { return }
-        pendingCovers.insert(track.id)
+        let key = Self.coverKey(track)
+        guard covers[key] == nil, !pendingCovers.contains(key) else { return }
+        pendingCovers.insert(key)
         Task { [weak self] in
             // A skin draws its cover up to the window's size, a backdrop at full screen: ask the server for
             // enough pixels (a local file's art is as large as the file holds).
             let image = await TrackArtworkLoader.loadArtwork(for: track, size: 1200)
             guard let self else { return }
-            self.pendingCovers.remove(track.id)
+            self.pendingCovers.remove(key)
             if let image {
                 #if DEBUG
                 // The oracle comparison's fixture takes the very cover the window shows (harness.md § The oracle).
@@ -235,8 +252,9 @@ final class PlexampSkinHost {
                     CGImageDestinationFinalize(dest)
                 }
                 #endif
-                if self.covers.count > 64 { self.covers.removeAll() }
-                self.covers[track.id] = image
+                // ponytail: cleared whole past 96 pictures; an LRU if a long mixed queue thrashes it.
+                if self.covers.count > 96 { self.covers.removeAll() }
+                self.covers[key] = image
                 self.onContentChange?()
             }
         }
