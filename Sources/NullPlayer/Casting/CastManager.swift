@@ -356,6 +356,9 @@ class CastManager {
     /// Durable app-initiated Stop intent. Unlike a timeout, this survives repeated STOPPED polls and
     /// a stale PLAYING poll that raced the multi-second Stop SOAP request.
     @MainActor private var sonosLocalStopState = SonosLocalStopState()
+    /// The app stopped the Sonos cast and it has not played since. A PLAYING poll sampled before the
+    /// Stop can still set the engine playing until the next poll.
+    @MainActor var isSonosStopPending: Bool { sonosLocalStopState.suppressesNaturalFinish }
 
     /// Coalesces Sonos/UPnP volume commands so a fast slider drag lands monotonically (GH #414).
     @MainActor

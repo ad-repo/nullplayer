@@ -26,6 +26,24 @@ final class JellyfinPlaybackReporterTests: XCTestCase {
         }
     }
 
+    /// Answers the start of song "a" late, so a report to another server can finish before it.
+    private actor SlowStartServer: JellyfinPlaybackServer {
+        private(set) var reports: [String] = []
+
+        func reportPlaybackStart(itemId: String) async {
+            if itemId == "a" {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            reports.append("start \(itemId)")
+        }
+
+        func reportPlaybackProgress(itemId: String, positionTicks: Int64, isPaused: Bool) async {}
+
+        func reportPlaybackStopped(itemId: String, positionTicks: Int64) async {
+            reports.append("stop \(itemId) \(positionTicks / 10_000_000)")
+        }
+    }
+
     private let server = Server()
     private lazy var reporter = JellyfinPlaybackReporter(client: { [server] _ in server })
 
@@ -59,6 +77,39 @@ final class JellyfinPlaybackReporterTests: XCTestCase {
         reporter.trackStarted(trackId: "b", serverId: "s", duration: 100)
 
         await expect(["start a", "stop a 0", "start b"])
+    }
+
+    /// Repeat-one casting recasts the same song, so its completed play has to close at the end before the next starts.
+    func testARepeatedCastSongIsStoppedAtItsEndAndStartedAgain() async {
+        play("a", at: 0)
+        play("a", at: 199)
+        reporter.trackReachedEnd(duration: 200)
+        reporter.trackStopped()
+        play("a", at: 0)
+
+        await expect(["start a", "progress a 199", "stop a 200", "start a"])
+    }
+
+    /// The next cast failed, so the finished song is current again: it must not count as a second play.
+    func testAFinishedCastSongIsNotStartedAgainWhenTheNextCastFails() async {
+        play("a", at: 0)
+        play("a", at: 199)
+        reporter.trackReachedEnd(duration: 200)
+        play("a", at: 200)
+
+        await expect(["start a", "progress a 199"])
+    }
+
+    /// A stop waiting on a slow server must not hold back a start on another.
+    func testAReportToOneServerDoesNotWaitForAnother() async {
+        let slow = SlowStartServer()
+        let reporter = JellyfinPlaybackReporter(client: { _ in slow })
+        reporter.trackStarted(trackId: "a", serverId: "slow", duration: 200)
+        reporter.trackStarted(trackId: "b", serverId: "fast", duration: 200)
+        await reporter.drainReports()
+
+        let reports = await slow.reports
+        XCTAssertEqual(reports, ["start b", "start a", "stop a 0"])
     }
 
     /// Casting stops local playback first, and a cast song is only ever reported by its position.

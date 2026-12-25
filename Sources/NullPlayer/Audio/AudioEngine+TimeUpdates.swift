@@ -302,6 +302,7 @@ extension AudioEngine {
             // Update Jellyfin playback position. Only while playing: the timer outlives a stopped cast,
             // and an update for a song already reported stopped would start it, and count it, again.
             if self.state == .playing,
+               !(self.isCastingActive && MainActor.assumeIsolated { CastManager.shared.isSonosStopPending }),
                let track = self.currentTrack,
                let jellyfinId = track.jellyfinId,
                let serverId = track.jellyfinServerId {
@@ -554,6 +555,14 @@ extension AudioEngine {
         )
     }
     
+    /// Casts the track after a finished one, then closes the finished one's Jellyfin play, so a repeat of
+    /// the same song is a new play. Not before: a failed cast puts the finished song back, and the next
+    /// tick would report it as started again.
+    private func castFollowingTrack(_ track: Track) async throws {
+        try await CastManager.shared.castNewTrack(track)
+        await MainActor.run { JellyfinPlaybackReporter.shared.trackStopped() }
+    }
+
     /// Handle cast track completion - advance to next track
     private func castTrackDidFinish() {
         guard !isAdvancingCastTrack else { return }
@@ -561,6 +570,7 @@ extension AudioEngine {
 
         // Report track finished to Plex (natural end)
         PlexPlaybackReporter.shared.trackDidStop(at: duration, finished: true)
+        JellyfinPlaybackReporter.shared.trackReachedEnd(duration: duration)
 
         // Record to radio history (track actually finished playing via cast)
         if let finishedTrack = currentTrack {
@@ -636,7 +646,7 @@ extension AudioEngine {
             
             Task {
                 do {
-                    try await CastManager.shared.castNewTrack(track)
+                    try await castFollowingTrack(track)
                     if isLocalFile {
                         await MainActor.run {
                             self.currentTrack = track
@@ -684,7 +694,7 @@ extension AudioEngine {
                 
                 Task {
                     do {
-                        try await CastManager.shared.castNewTrack(track)
+                        try await castFollowingTrack(track)
                         if isLocalFile {
                             await MainActor.run {
                                 self.currentTrack = track
@@ -728,7 +738,7 @@ extension AudioEngine {
                 
                 Task {
                     do {
-                        try await CastManager.shared.castNewTrack(track)
+                        try await castFollowingTrack(track)
                         if isLocalFile {
                             await MainActor.run {
                                 self.currentTrack = track

@@ -36,8 +36,9 @@ class JellyfinPlaybackReporter {
     /// Last known playback position, updated each updatePlayback tick
     private var lastKnownPosition: TimeInterval = 0
     
-    /// The last report sent. Every report waits for it, so the server gets them in the order they were made.
-    private var lastReport: Task<Void, Never>?
+    /// The last report sent to each server. A server's reports wait for the one before them, so it gets
+    /// them in the order they were made, and a slow server holds back no other.
+    private var lastReports: [String: Task<Void, Never>] = [:]
     
     /// The server a track belongs to, looked up for each report
     private let clientFor: (String) -> JellyfinPlaybackServer?
@@ -105,6 +106,12 @@ class JellyfinPlaybackReporter {
         NSLog("JellyfinPlaybackReporter: Track stopped")
     }
     
+    /// Called when a cast song plays to its end, ahead of its stop. The stop then reports the end, not the
+    /// last position sampled: a Sonos can finish a short song with the clock still short of 90%.
+    func trackReachedEnd(duration: TimeInterval) {
+        lastKnownPosition = max(lastKnownPosition, duration)
+    }
+    
     /// Called when track is paused
     func trackPaused() {
         // Report pause to Jellyfin
@@ -113,7 +120,7 @@ class JellyfinPlaybackReporter {
            let client = clientFor(serverId) {
             // Report paused state (positionTicks with isPaused=true)
             let ticks = Int64(lastKnownPosition * 10_000_000)
-            enqueue("pause") {
+            enqueue("pause", serverId: serverId) {
                 try await client.reportPlaybackProgress(itemId: trackId, positionTicks: ticks, isPaused: true)
             }
         }
@@ -128,14 +135,16 @@ class JellyfinPlaybackReporter {
     
     /// Waits until every report sent so far has finished. Tests use it in place of sleeping.
     func drainReports() async {
-        await lastReport?.value
+        for task in lastReports.values {
+            await task.value
+        }
     }
-    
+
     // MARK: - Private Methods
-    
-    /// Queue a report behind the ones before it. Failures are logged, not thrown: nothing can act on them.
-    private func enqueue(_ label: String, _ report: @escaping () async throws -> Void) {
-        lastReport = Task { [previous = lastReport] in
+
+    /// Queue a report behind the earlier ones to the same server. Failures are logged, not thrown: nothing can act on them.
+    private func enqueue(_ label: String, serverId: String, _ report: @escaping () async throws -> Void) {
+        lastReports[serverId] = Task { [previous = lastReports[serverId]] in
             await previous?.value
             do {
                 try await report()
@@ -157,7 +166,7 @@ class JellyfinPlaybackReporter {
         
         hasReportedNowPlaying = true
         
-        enqueue("'now playing'") {
+        enqueue("'now playing'", serverId: serverId) {
             try await client.reportPlaybackStart(itemId: trackId)
             NSLog("JellyfinPlaybackReporter: Reported 'now playing' for track %@", trackId)
         }
@@ -173,7 +182,7 @@ class JellyfinPlaybackReporter {
         
         let positionTicks = Int64(position * 10_000_000)
         
-        enqueue("progress") {
+        enqueue("progress", serverId: serverId) {
             try await client.reportPlaybackProgress(itemId: trackId, positionTicks: positionTicks, isPaused: false)
         }
     }
@@ -189,7 +198,7 @@ class JellyfinPlaybackReporter {
         
         let positionTicks = Int64(lastKnownPosition * 10_000_000)
         
-        enqueue("stopped") {
+        enqueue("stopped", serverId: serverId) {
             try await client.reportPlaybackStopped(itemId: trackId, positionTicks: positionTicks)
         }
     }

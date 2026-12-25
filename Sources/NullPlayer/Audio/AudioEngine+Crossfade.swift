@@ -334,6 +334,9 @@ extension AudioEngine {
         // Notify delegate
         delegate?.audioEngineDidChangeTrack(currentTrack)
         
+        // The outgoing song ends here whatever the incoming source, so close its Jellyfin play
+        JellyfinPlaybackReporter.shared.trackStopped()
+
         // Report to Plex/Subsonic
         if let track = currentTrack {
             PlexPlaybackReporter.shared.trackDidStart(track, at: 0)
@@ -458,6 +461,9 @@ extension AudioEngine {
 
         // Notify delegate
         delegate?.audioEngineDidChangeTrack(currentTrack)
+
+        // The outgoing song ends here whatever the incoming source, so close its Jellyfin play
+        JellyfinPlaybackReporter.shared.trackStopped()
 
         // Report to Plex/Subsonic
         if let track = currentTrack {

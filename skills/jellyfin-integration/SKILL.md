@@ -145,9 +145,10 @@ per song, played to the end, crossfaded, cast to Sonos, or stopped after 10 s. T
 So every start needs its stop, and a stray start counts a play. What it sends:
 - Reports "now playing" immediately on track start (via `POST /Sessions/Playing`)
 - Reports progress periodically (via `POST /Sessions/Playing/Progress`)
-- Reports stopped on track end/stop, or when the next song starts (via `POST /Sessions/Playing/Stopped`);
-  a crossfade and a cast move on without a stop of their own. Every report goes out in the order it was made,
-  one after another; a song's stop is sent only when its start was
+- Reports stopped on track end/stop, or when the next song starts (via `POST /Sessions/Playing/Stopped`).
+  A crossfade stops the outgoing song whatever the incoming source; a cast stops the finished song
+  once the next one is cast (`castFollowingTrack`), so a repeat-one recast starts a new play and a failed cast doesn't. Reports to one server go out in the order
+  they were made, one after another; a slow server holds back no other. A song's stop is sent only when its start was
 
 ## Video Playback Reporter
 
