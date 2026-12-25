@@ -41,7 +41,7 @@ final class PlexampSkinHost {
 
     /// The quality light's colour (`qualityColor`, opaque ARGB): lossless as Plexamp draws it in its dark
     /// theme, measured from the oracle (Wheel's LED); 0 with no grade.
-    static func qualityColor(_ grade: Int) -> UInt32 {
+    nonisolated static func qualityColor(_ grade: Int) -> UInt32 {
         switch grade {
         case 4: return 0xFF4C_D07D
         // ponytail: lossy's colour not yet measured (no lossy track in the oracle's capture); a neutral grey.
