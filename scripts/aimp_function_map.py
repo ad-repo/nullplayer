@@ -88,6 +88,7 @@ NOTES = [
  ("provider", "prvEqualizer.Enabled", ("EQ on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("provider", "prvEqualizer.Preamp", ("EQ preamp, read 0–100", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("menu", "pmStopOptions", ("Sleep Timer menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmPlaylistList", ("the library source's playlists, the open one checked; the playlist menu where it has none", "mapped", "seen 5.40", "it lists its playlists under W10's key, the open one bold (#1240)")),
  ("menu", "pmPlaylist[TL]*", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist")),
  ("menu", "pmNewPlaylist", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("menu", "pmPlayingFileBookmarks", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
@@ -162,6 +163,7 @@ NOTES = [
  ("provider", "prvScrobbler*", ("—", "gap", "unverified", "Last.fm")),
  ("menu", "pmMainMenu", ("NullPlayer's player menu (`contextMenu()`)", "partial", S, "AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit")),
  ("menu", "pmStopOptions", ("sleep timer menu (`ContextMenuBuilder`)", "mappable", "unverified", "opens the player menu today")),
+ ("menu", "pmPlaylistList", ("the library source's playlists, the open one checked; the playlist menu where it has none", "mapped", "seen 5.40", "it lists its playlists under W10's key, the open one bold (#1240)")),
  ("menu", "pmPlaylist[TL]*", ("one playlist", "won't", "unverified", "")),
  # Answered by the library menu NullPlayer opens (`AIMPSkinMainWindowController.popupMenu`, `.library`): two of
  # AIMP's items. Before the broad pattern, which marks the library browser's own menus won't.

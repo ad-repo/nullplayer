@@ -268,7 +268,12 @@ final class AIMPSkinRuntime {
         var state = self.state
         if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
         // Other playlists in the tabs (another source): from the lit one again.
-        if new.sourcePlaylists != old.sourcePlaylists { state.lists.playlistTabsTop = nil }
+        if new.sourcePlaylists != old.sourcePlaylists {
+            state.lists.playlistTabsTop = nil
+        } else if new.queueHasTab != old.queueHasTab, let top = state.lists.playlistTabsTop {
+            // The queue's tab, before them all, came or went: the same ones stay in view.
+            state.lists.playlistTabsTop = max(0, top + (new.queueHasTab ? 1 : -1))
+        }
         // A new track: another entry playing (`playingEntry`), not the same one at another index.
         // Removing, inserting or moving a row above it shifts its index, and AIMP 5.40 does not
         // jump to the playing row then (4X All-in-One: Delete on a row above it). Entries that

@@ -136,7 +136,8 @@
 #### AIMP skins
 
 - **Your playlists in the skin's playlist tabs.** A skin with playlist tabs lists the playlists of the source the
-  library is on after the queue's own tab. Double-click one to play it: it replaces the queue (#1240).
+  library is on. Double-click one to play it: it replaces the queue. The skin's "Playlists list" key lists them all
+  in a menu (#1240).
 
 **Fixed: spectrum and visualization**
 

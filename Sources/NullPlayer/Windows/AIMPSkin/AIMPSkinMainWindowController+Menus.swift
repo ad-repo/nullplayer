@@ -21,6 +21,18 @@ extension AIMPSkinMainWindowController {
             menu.addItem(ClosureMenuItem(title: "Rescan Library") { MediaLibrary.shared.rescanWatchFolders() })
         case .playlist:
             return playlist.menu(clickedRow: clickedRow)
+        case .playlistList:
+            guard let runtime = playlist.runtime, !runtime.host.player.sourcePlaylists.isEmpty else { return playlist.menu(clickedRow: clickedRow) }
+            for tab in runtime.host.player.playlistTabs {
+                let item = ClosureMenuItem(title: tab.name) { [weak runtime] in
+                    guard let id = tab.id, let runtime else { return }
+                    // The tabs come round to the one opened.
+                    runtime.state.lists.playlistTabsTop = nil
+                    runtime.perform(.openPlaylist(id))
+                }
+                item.state = tab.lit ? .on : .off
+                menu.addItem(item)
+            }
         case .remove:
             return PlaylistMenuBuilder.removeMenu(target: playlist, hasSelection: !playlist.selection.isEmpty)
         case .sort:

@@ -200,6 +200,9 @@ enum AIMPSkinPopup: Sendable, Equatable {
     /// The playlist's own (`pmPlaylistMain`, `pmMisc`), adding files (`pmAdd`), taking them out
     /// (`pmDelete`), sorting (`pmSorting`).
     case playlist, add, remove, sort
+    /// The playlists the tabs show (`pmPlaylistList`), the open one checked: AIMP 5.40's way to those
+    /// out of view. The playlist's own menu where there are none.
+    case playlistList
     /// The EQ presets.
     case equalizer
     /// The library window's own menu (`pmMLMisc`, `pmMLMainMenu`): adding to the library and
@@ -237,8 +240,9 @@ enum AIMPSkinPopup: Sendable, Equatable {
         if Self.unavailableNames.contains(name) { self = .unavailable; return }
         switch name {
         case "pmManagePlaylist": self = .managePlaylist
-        // NullPlayer has one playlist: AIMP's playlist tabs, list and bookmarks menus are its menu.
-        case "pmPlaylistMain", "pmMisc", "pmPlaylistTabs", "pmPlaylistList", "pmNewPlaylist", "pmPlayingFileBookmarks":
+        case "pmPlaylistList": self = .playlistList
+        // NullPlayer has one playlist: AIMP's playlist tabs and bookmarks menus are its menu.
+        case "pmPlaylistMain", "pmMisc", "pmPlaylistTabs", "pmNewPlaylist", "pmPlayingFileBookmarks":
             self = .playlist
         case "pmStopOptions": self = .sleepTimer
         case "pmUtilities": self = .utilities

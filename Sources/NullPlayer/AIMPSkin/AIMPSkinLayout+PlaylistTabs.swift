@@ -128,6 +128,7 @@ struct AIMPSkinTabScroll: Equatable, Sendable {
         shown = top..<end
     }
 
-    /// The first tab in view after a scroll of `tabs` (negative: back).
-    func top(movedBy tabs: Int) -> Int { min(max(0, shown.lowerBound + tabs), maxTop) }
+    /// The first tab in view after a scroll of `tabs` (negative: back) from `top`, where a scroll since
+    /// this was drawn left it, else from the first drawn.
+    func top(movedBy tabs: Int, from top: Int?) -> Int { min(max(0, min(top ?? shown.lowerBound, maxTop) + tabs), maxTop) }
 }
