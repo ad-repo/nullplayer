@@ -55,4 +55,14 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertNil(PlexampRenderer.bound("#ff0000", stage.machine), "a colour stays a colour")
         XCTAssertNil(PlexampRenderer.bound("nothing", stage.machine), "an unknown name stays text")
     }
+
+    /// An icon's name that begins with an M is a name, not path data: Rose's ⋯ key (`more`) drew nothing.
+    func testAnIconNamedWithAnMIsAName() {
+        XCTAssertFalse(PlexampRenderer.isPathData("more"))
+        XCTAssertFalse(PlexampRenderer.isPathData("menu"))
+        XCTAssertFalse(PlexampRenderer.isPathData("music"))
+        XCTAssertTrue(PlexampRenderer.isPathData("M4 12h16"))
+        XCTAssertTrue(PlexampRenderer.isPathData("m-2,4l3 3"))
+        XCTAssertTrue(PlexampRenderer.isPathData("M 4 12"))
+    }
 }

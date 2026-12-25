@@ -672,6 +672,14 @@ final class PlexampRenderer {
         drawIcon(named: name, color: color(n, "color") ?? 0xFFFF_FFFF, in: box, ctx)
     }
 
+    /// Path data in place of an icon's name: an M and then a number ("M4 12h16"). A name that only
+    /// begins with an M is a name: `more`, `menu`, `music` (Rose's ⋯ key drew nothing).
+    static func isPathData(_ name: String) -> Bool {
+        guard name.first.map({ "Mm".contains($0) }) == true else { return false }
+        let rest = name.dropFirst().drop(while: { $0 == " " || $0 == "," })
+        return rest.first.map { $0.isNumber || $0 == "-" || $0 == "." } ?? false
+    }
+
     private func drawIcon(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
         guard let name = value(n, "icon")?.text, !name.isEmpty else { return }
         drawIcon(named: name, color: color(n, "color") ?? 0xFFFF_FFFF, in: frame, ctx)
@@ -681,7 +689,7 @@ final class PlexampRenderer {
         let ink = Self.cg(ink32)
         let side = min(frame.width, frame.height)
         let square = CGRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side)
-        if name.first.map({ "Mm".contains($0) }) == true, name.count > 3 {
+        if Self.isPathData(name) {
             // Path data in place of a name: a 24-unit stroked outline.
             let path = fitted(PlexampSVGPath.path(name), box: CGRect(x: 0, y: 0, width: 24, height: 24), frame: square, stretch: false)
             ctx.addPath(path)
