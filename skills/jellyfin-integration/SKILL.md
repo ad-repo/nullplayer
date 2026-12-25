@@ -136,7 +136,8 @@ Jellyfin tracks in the playlist are identified by:
 ## Scrobbling
 
 `JellyfinPlaybackReporter` **never scrobbles a song**; the server counts it. Read from the server's
-source on 2026-12-24, not measured on a server:
+source on 2026-12-24. The first rule was also measured that day on a server that counts at the start: one play
+per song, played to the end, crossfaded, cast to Sonos, or stopped after 10 s. The second was not measured:
 - Up to 12.4, the start report adds the play. `PlayedItems` without a `datePlayed` only raises the count to 1.
 - After 12.4 (`master`, 536ed7d02), the stop report adds it, past 90%. A `PlayedItems` at 50% took a
   first play from 0 to 1 and the stop then to 2.
