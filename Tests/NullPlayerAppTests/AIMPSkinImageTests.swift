@@ -252,18 +252,20 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(ase, [.stretch, .tile, .center, .stretch])
     }
 
-    /// An `ASEIMG32` says at byte 22 whether it is hit on a frame's drawn pixels, then which frame:
+    /// An `ASEIMG32` or `MySknImg` says at byte 22 whether it is hit on a frame's drawn pixels, then which frame:
     /// Gentator's mute switch 1 and 0, Kibtech's shuffle 1 and 6, the last of its seven; ESET NOD32's
     /// mute switch 0, its whole rect (AIMP 5.40, #1242). A frame it does not have is none.
     func testAnAIMP3PictureNamesItsHitMaskFrame() {
-        func mask(_ on: UInt8, _ frame: Int) -> Int? {
-            Self.ase(width: 14, height: 2, frames: 7, stacked: false, budget: AIMPSkinPixelBudget(), hitTest: (on, frame)) { _, _ in 10 }.hitTestMask
+        for tag in ["ASEIMG32", "MySknImg"] {
+            func named(_ on: UInt8, _ frame: Int) -> Int? {
+                Self.ase(width: 14, height: 2, frames: 7, stacked: false, budget: AIMPSkinPixelBudget(), tag: tag, hitTest: (on, frame)) { _, _ in 10 }.namedHitFrame
+            }
+            XCTAssertEqual(named(1, 0), 0, tag)
+            XCTAssertEqual(named(1, 6), 6, tag)
+            XCTAssertNil(named(0, 6), tag)
+            XCTAssertNil(named(1, 7), tag)
+            XCTAssertNil(named(1, 0xFFFF_FFFF), tag)
         }
-        XCTAssertEqual(mask(1, 0), 0)
-        XCTAssertEqual(mask(1, 6), 6)
-        XCTAssertNil(mask(0, 6))
-        XCTAssertNil(mask(1, 7))
-        XCTAssertNil(mask(1, 0xFFFF_FFFF))
     }
 
     /// A centred picture with margins keeps its middle its size and stretches its margins over the

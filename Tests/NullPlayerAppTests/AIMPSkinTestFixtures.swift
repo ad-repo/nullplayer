@@ -16,11 +16,13 @@ enum AIMPSkinTestFixtures {
     /// `pictures` more 8x8 pictures by name, each section `pictureSettings` (CRLF lines) names;
     /// `lockedWidth`: the layout says `AllowResizeByWidth` "0" and the form sizes by its edges;
     /// `pictureSizes` the pictures of other sizes than 8x8, by name; `keyColoured` the pictures drawn
-    /// all in the key colour (magenta), which draw nothing.
+    /// all in the key colour (magenta), which draw nothing; `drawnColumns` the pictures, by name, drawn
+    /// only in some columns, the rest the key colour.
     static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false, lockedWidth: Bool = false,
                              objects: [(name: String, custom: String?)] = [], objectSettings: String = "",
                              pictures: [String] = [], pictureSizes: [String: (width: Int, height: Int)] = [:],
-                             pictureSettings: String = "", keyColoured: Set<String> = []) throws -> AIMPSkin {
+                             pictureSettings: String = "", keyColoured: Set<String> = [],
+                             drawnColumns: [String: (Int) -> Bool] = [:]) throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout\(lockedWidth ? #" AllowResizeByWidth="0""# : "")>
@@ -54,17 +56,17 @@ enum AIMPSkinTestFixtures {
             "PlsBtn.bmp": bitmap(width: 8, height: 8), "EQBtn.bmp": bitmap(width: 8, height: 8),
             "EQ.bmp": bitmap(width: 30, height: 20), "PlsBody.bmp": bitmap(width: 40, height: 30),
         ]
-        for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8, keyed: keyColoured.contains(name)) }
-        for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height, keyed: keyColoured.contains(name)) }
+        func drawn(_ name: String) -> (Int) -> Bool { drawnColumns[name] ?? { _ in !keyColoured.contains(name) } }
+        for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8, drawn: drawn(name)) }
+        for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height, drawn: drawn(name)) }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
         file += scrambled(AIMPTestProject.zlib(AIMPTestProject.toc(entries)), at: file.count)
         return try AIMPSkinLoader.load(data: Data(file))
     }
 
-    /// A grey 24-bit Windows bitmap, or `keyed` all magenta (BGR 255, 0, 255).
-    private static func bitmap(width: Int, height: Int, keyed: Bool = false) -> Data {
-        let pixel: [UInt8] = keyed ? [0xFF, 0x00, 0xFF] : [0x80, 0x80, 0x80]
-        let row = (0..<width).flatMap { _ in pixel } + [UInt8](repeating: 0, count: (4 - width * 3 % 4) % 4)
+    /// A 24-bit Windows bitmap, grey in its `drawn` columns and magenta (BGR 255, 0, 255) in the others.
+    private static func bitmap(width: Int, height: Int, drawn: (Int) -> Bool = { _ in true }) -> Data {
+        let row = (0..<width).flatMap { drawn($0) ? [0x80, 0x80, 0x80] : [0xFF, 0x00, 0xFF] as [UInt8] } + [UInt8](repeating: 0, count: (4 - width * 3 % 4) % 4)
         return AIMPTestProject.bitmap(width: width, height: height, bits: 24, rows: Array(repeating: row, count: height))
     }
 

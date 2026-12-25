@@ -2,22 +2,32 @@ import Foundation
 
 extension AIMPSkinLayout {
     /// A key's frames, worked out from its picture and bindings alone (`keyFrames`), not from the
-    /// pointer: the frames each state takes, the first frame of the state it shows, the frame the hit
-    /// mask is in, and whether a pressed key's picture is blank (its disabled look is its action's).
+    /// pointer: the frames each state takes, the first frame of the state it shows, a frame never drawn,
+    /// where it is hit, and whether a pressed key's picture is blank (its disabled look is its action's).
     /// `key` adds the pointer's state to them.
     struct KeyFrames {
         /// The frames each state takes, 0 where none.
         let perStateFrames: Int
         /// The first frame of the state it shows, 0 where it shows none.
         let stateFrame: Int
-        /// The frame that is its hit mask; nil for none.
-        let mask: Int?
+        /// The frame left over after its states', only a hit mask and never drawn; nil for none, or a blank one.
+        let undrawnFrame: Int?
+        /// Where it takes a click.
+        let hit: Hit
         /// A pressed picture that is blank, of an AIMP action's key (its fourth frame is the disabled look).
         let disabledLook: Bool
+
+        enum Hit: Equatable {
+            /// On this frame's drawn pixels and nowhere else.
+            case frame(Int)
+            /// On the drawn pixels of the frame it shows first, and beside them where no key is under it.
+            case picture
+            case wholeRect
+        }
     }
 
     /// `control`'s key frames: its `FramesPerState` runs (a switch's three, a button's `State` strips), the
-    /// state its `State` picks (the action's when unbound), and the hit mask frame among its pictures.
+    /// state its `State` picks (the action's when unbound), and where among its pictures it is hit.
     func keyFrames(_ control: AIMPSkinControl, _ key: AIMPControlClass.Key, image: AIMPSkinImage?) -> KeyFrames {
         let press = control.input.press
         let count = image?.frameCount ?? 0
@@ -88,6 +98,28 @@ extension AIMPSkinLayout {
         if mask == nil, isButton, image?.firstFrameBlank == true, count == 4, image?.lastFrameBlank == false, !disabledLook {
             mask = count - 1
         }
-        return KeyFrames(perStateFrames: perStateFrames, stateFrame: stateFrame, mask: mask, disabledLook: disabledLook)
+        // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
+        // switches, seven frames, the last blank).
+        let lastBlank = image?.lastFrameBlank == true
+        let hit: KeyFrames.Hit
+        if key.isKey, let named = image?.namedHitFrame {
+            // Named by its picture, which may be a frame it also draws, or a blank one: then it takes no
+            // click. Gentator's mute switch, a ring, lets clicks through its middle to the transport keys,
+            // Crysis 2 Nanosuite's Next key takes none beside its picture, and X-Metal's on-top lamp and
+            // PCB's Repeat and Shuffle labels none at all. ESET NOD32's mute switch names none and takes
+            // a click beside its glyph (AIMP 5.40, #1242).
+            hit = .frame(named)
+        } else if case .hold? = press, !isButton, count > 0 {
+            // A reel or record a press seeks on (Tascam 32's, SL-1200's) is hit only on its tape or
+            // grooves, the picture's last frame (its hover highlight, lit like AIMP's); its square
+            // would cover the keys beside it.
+            hit = lastBlank ? .wholeRect : .frame(count - 1)
+        } else if let mask {
+            hit = lastBlank ? .wholeRect : .frame(mask)
+        } else {
+            hit = isButton ? .picture : .wholeRect
+        }
+        return KeyFrames(perStateFrames: perStateFrames, stateFrame: stateFrame, undrawnFrame: lastBlank ? nil : mask, hit: hit,
+                         disabledLook: disabledLook)
     }
 }

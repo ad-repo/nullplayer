@@ -357,7 +357,7 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(frame.target(at: CGPoint(x: 33, y: 20))?.name, "Volume", "on the ring")
     }
 
-    /// A switch is hit on its picture's drawn pixels only where an AIMP 3.0 skin says so
+    /// A switch is hit on its picture's drawn pixels only where its skin says so
     /// (`SkinHitTestMask` 1). Gentator's mute switch does, a ring over its transport keys, and a click in
     /// its clear middle reaches them; ESET NOD32's does not, and takes a click beside its glyph. A mask that
     /// draws nothing takes none: PCB's Repeat label is a lamp (AIMP 5.40, #1242).
@@ -391,6 +391,48 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertNil(try reached("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=0\r\n"))
         XCTAssertNil(try reached("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=1\r\n"))
         XCTAssertEqual(try reached("SkinHitTestMask=0\r\n"), "NextBtn")
+    }
+
+    /// The columns each of five 8-px frames draws, all different: a key's four and one left over.
+    private static let fiveFrames = [0..<4, 1..<5, 4..<8, 0..<8, 2..<6]
+
+    /// `NextBtn`, a button 8x8 at (2, 10) with the picture `fiveFrames`.
+    private static func fiveFrameButton(_ settings: String) throws -> AIMPSkin {
+        try AIMPSkinTestFixtures.skin(objects: [("NextBtn", nil)], objectSettings: "SkinFrames=5\r\n" + settings,
+                                      pictureSizes: ["NextBtn": (40, 8)], drawnColumns: ["NextBtn": { fiveFrames[$0 / 8].contains($0 % 8) }])
+    }
+
+    /// A key is hit on the frame its picture names, whichever it is, over the one left after its states,
+    /// where one that names none is hit (#1242).
+    @MainActor func testAKeyIsHitOnTheFrameItsSkinNames() throws {
+        func columns(_ settings: String) throws -> [Int] {
+            let skin = try Self.fiveFrameButton(settings)
+            let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin, form: nil))
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, form: nil))
+            return (0..<8).filter { frame.target(at: CGPoint(x: Double($0) + 2.5, y: 14))?.name == "NextBtn" }
+        }
+        XCTAssertEqual(try columns(""), Array(Self.fiveFrames[4]), "names none: the frame left over")
+        for named in Self.fiveFrames.indices {
+            XCTAssertEqual(try columns("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=\(named)\r\n"), Array(Self.fiveFrames[named]), "frame \(named)")
+        }
+    }
+
+    /// A state's frame named as the hit mask is still drawn in that state (#1242).
+    @MainActor func testAStatesFrameNamedAsTheHitMaskIsStillDrawn() throws {
+        func drawn(naming named: Int, _ point: (inout AIMPSkinInteraction, AIMPSkinControl.ID) -> Void) throws -> Int? {
+            let skin = try Self.fiveFrameButton("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=\(named)\r\n")
+            guard case .control(let control)? = skin.index.byName["NextBtn"] else { throw AIMPSkinTestFixtures.Missing(name: "NextBtn") }
+            var interaction = AIMPSkinInteraction()
+            point(&interaction, control.id)
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), interaction: interaction)
+            let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin, form: nil))
+            let tree = try XCTUnwrap(layout.tree(size: size))
+            guard case .key(_, let frame, _)? = layoutControl(named: "NextBtn", in: tree.root)?.look else { return nil }
+            return frame
+        }
+        XCTAssertEqual(try drawn(naming: 0) { _, _ in }, 0)
+        XCTAssertEqual(try drawn(naming: 1) { $0.hovered = $1 }, 1)
+        XCTAssertEqual(try drawn(naming: 2) { $0.pressed = $1 }, 2)
     }
 
     /// A 40x40 knob strip, two frames stacked: a grey ring, then its mask, the same ring grey by

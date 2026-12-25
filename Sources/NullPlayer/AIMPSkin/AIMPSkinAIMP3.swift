@@ -84,7 +84,7 @@ enum AIMPSkinAIMP3 {
             var layout = AIMPSkinImage.Layout()
             layout.frames = max(1, Int(section["SkinFrames"] ?? "") ?? 1)
             layout.stacked = section["SkinLayout"] == "1"
-            if section["SkinHitTestMask"] == "1" { layout.hitTestMask = Int(section["SkinHitTestMaskFrame"] ?? "") ?? 0 }
+            if section["SkinHitTestMask"] == "1" { layout.namedHitFrame = Int(section["SkinHitTestMaskFrame"] ?? "") ?? 0 }
             let m = AIMPNode.numbers(section["Margins"])
             if m.count == 4 { layout.margins = .init(left: m[0], top: m[1], right: m[2], bottom: m[3]) }
             let left = AIMPNode.numbers(section["TLC"]), right = AIMPNode.numbers(section["TRC"])

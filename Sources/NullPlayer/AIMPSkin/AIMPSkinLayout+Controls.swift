@@ -610,49 +610,37 @@ extension AIMPSkinLayout {
             if turnedOff { return (turnedOffLook(), []) }
             return (look(key.fixedFrame != 0 ? key.fixedFrame : frame, keyState), [])
         }
-        var mask = runs.mask
         // A key with fewer pictures than its hot and pressed frames would ask for keeps its resting
         // one: the frame after its pictures is its hit mask, never drawn (K-2's ПОИСК knob, one
         // frame a state and a white half-disc mask for each of its two halves; Electronica-302's
         // mute key, a black fan: both look the same under the pointer in AIMP 5.40).
-        if isButton, let mask, mask > 0, frame >= mask, mask != count - 1 || image?.lastFrameBlank != true { frame = stateFrame }
-        if case .hold = press, !isButton, count > 0 {
-            // A reel or record a press seeks on (Tascam 32's, SL-1200's) is hit only on its tape or
-            // grooves, the picture's last frame (its hover highlight, lit like AIMP's); its square
-            // would cover the keys beside it.
-            mask = count - 1
-            if count > 1, interaction.hovered == control.id, image?.firstFrameBlank == false { frame = count - 1 }
-        }
+        if isButton, let undrawn = runs.undrawnFrame, frame >= undrawn { frame = stateFrame }
+        // A reel or record a press seeks on lights under the pointer in its last frame (`keyFrames`).
+        if case .hold = press, !isButton, count > 1, interaction.hovered == control.id, image?.firstFrameBlank == false { frame = count - 1 }
         if turnedOff { return (turnedOffLook(), []) }
-        // An AIMP 3.0 picture that names its hit mask is hit on that frame's drawn pixels and nowhere
-        // else: Gentator's mute switch, a ring, lets clicks through its middle to the transport keys, and
-        // Crysis 2 Nanosuite's Next key takes none beside its picture. ESET NOD32's mute switch names
-        // none and takes a click beside its glyph (AIMP 5.40, #1242).
-        let namedMask = key.isKey ? image?.hitTestMask : nil
-        if let namedMask { mask = namedMask }
         // One bound to an AIMP action by its `Action` pin, four frames drawn only in the fourth
         // (nothing at rest or pressed), is no key at all: a press where no key is under it
         // moves the window (AIMP 5.40: RealPlayer 11's A-B key, in the gaps of the transport row it
         // lies over). Astra-205's switch, drawn the same but run by its script, takes the click; so
         // do keys in runs of states, drawn in a lit run (MMD3's shuffle and repeat lamps).
-        if runs.disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, mask == nil, isButton { return (look(frame, keyState), []) }
-        // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
-        // switches, seven frames, the last blank). One the picture names is, and
-        // takes no click (AIMP 5.40: X-Metal's on-top lamp, PCB's Repeat and Shuffle labels).
-        let blankMask = namedMask == nil && mask == count - 1 && image?.lastFrameBlank == true
+        if runs.disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, runs.hit == .picture { return (look(frame, keyState), []) }
         // Hit as drawn: a mirrored key's pixels are mirrored too (`AIMPSkinControl.flipX`).
         func drawn(_ mask: AIMPAlphaMask?) -> AIMPAlphaMask? { mask?.flipped(x: control.flipX, y: control.flipY) }
-        let hitMask = blankMask ? nil : drawn(AIMPAlphaMask.shared(mask.flatMap { image?.frame($0) }))
+        var hitMask: AIMPAlphaMask?, pixels: AIMPAlphaMask?
+        switch runs.hit {
+        case .frame(let masked): hitMask = drawn(AIMPAlphaMask.shared(image?.frame(masked)))
+        case .picture: pixels = drawn(AIMPAlphaMask.shared(image?.frame(frame)))
+        case .wholeRect: break
+        }
         // A mask or the key's pixels map onto its picture as drawn: at its own size where the picture
         // is not squeezed into the key (`AIMPSkinPainter.ownSizeRect`).
-        let pixelsHit = mask == nil && isButton
         // Mirrored with the key, as the painter mirrors its picture about the key's rect.
-        let hitRect = (hitMask != nil || pixelsHit ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) : nil).map { own in
+        let hitRect = (hitMask != nil || runs.hit == .picture ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) : nil).map { own in
             CGRect(x: control.flipX ? rect.minX + rect.maxX - own.maxX : own.minX,
                    y: control.flipY ? rect.minY + rect.maxY - own.maxY : own.minY, width: own.width, height: own.height)
         } ?? rect
         var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: hitRect, mask: hitMask)
-        if pixelsHit { target.pixels = drawn(AIMPAlphaMask.shared(image?.frame(frame))) }
+        target.pixels = pixels
         target.holdAction = input.holdAction
         target.longClick = input.longClick
         switch press {
