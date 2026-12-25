@@ -21,28 +21,28 @@ extension AIMPSkinLayout {
                 box = CGRect(x: row.minX, y: y, width: row.width, height: size.height)
                 y += size.height
             } else {
-                let text = AIMPSkinText.width(caption, font: font, shelf: skin.fontShelf) + (tabs.offsets.map { CGFloat($0.left + $0.right) } ?? 12)
-                let width = min(tabs.maxWidth ?? .greatestFiniteMagnitude, max(size.width, text.rounded(.up)))
+                let width = tabWidth(tabs, caption: caption, font: font, lit: true, picture: size.width)
                 box = CGRect(x: x, y: row.minY, width: width, height: size.height)
                 x += width
             }
             pageTabs.append(AIMPSkinPageTab(rect: box, caption: caption, font: font, lit: i == shown))
         }
-        let cells = pageTabs.enumerated().compactMap { i, tab -> AIMPSkinTarget? in
-            // Only what the painter shows: clipped to the row and to the control (`inTabRow`).
-            var hit = tab.rect.intersection(row).intersection(rect)
-            guard !hit.isEmpty else { return nil }
-            // The painter mirrors the control about its rect (`mirrored`), so a tab lies where its reflection does.
-            if control.flipX { hit.origin.x = rect.minX + rect.maxX - hit.maxX }
-            if control.flipY { hit.origin.y = rect.minY + rect.maxY - hit.maxY }
-            return AIMPSkinTarget(control: control.id, name: control.name ?? "", kind: .page(group: group, step: AIMPSkinStep(String(i))), rect: hit)
+        let cells = pageTabs.enumerated().flatMap { i, tab in
+            Self.tabTarget(control, .page(group: group, step: AIMPSkinStep(String(i))), tab: tab.rect, row: row, in: rect)
         }
         return (.pageTabs(tabs, pageTabs), cells)
     }
+
+    /// A tab in a row that grows for its caption: the caption's width and its offsets either side, at
+    /// least the `picture`'s, at most `AutoSizeMaxWidth`.
+    func tabWidth(_ tabs: AIMPSkinControl.Tabs, caption: String, font: AIMPSkinFont, lit: Bool, picture: CGFloat) -> CGFloat {
+        let text = AIMPSkinText.width(caption, font: font, shelf: skin.fontShelf) + (tabs.captionOffsets(lit: lit).map { CGFloat($0.left + $0.right) } ?? 12)
+        return min(tabs.maxWidth ?? .greatestFiniteMagnitude, max(picture, text.rounded(.up)))
+    }
 }
 
-/// One tab of a `TabControl` over a tabbed group's pages: where it lies, its page's caption in the
-/// font it is drawn in, and whether its page is the one shown.
+/// One tab of a `TabControl` or `PlaylistTabs`: where it lies, its page's or playlist's caption in the
+/// font it is drawn in, and whether that is the one shown.
 struct AIMPSkinPageTab: Sendable {
     let rect: CGRect
     let caption: String

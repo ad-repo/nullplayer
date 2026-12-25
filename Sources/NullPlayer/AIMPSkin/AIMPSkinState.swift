@@ -161,6 +161,9 @@ struct AIMPSkinState: Equatable, Sendable {
         var playlistAnchor: Int?
         /// The row the keys move from: the last one clicked or reached by a key (`move`).
         var playlistFocus: Int?
+        /// The first of the playlist tabs in view, once the user scrolled them or opened one; nil shows
+        /// the lit one.
+        var playlistTabsTop: Int?
         /// The skin playlist's quick search: only rows holding every word of it show.
         var playlistSearch = ""
         /// The list whose quick search the window is typing into (only "Playlist" takes one); its box

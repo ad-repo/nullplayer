@@ -261,10 +261,9 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
     private var scriptRuntime: WMPScriptRuntime?
     /// What the skin's `mediaCollection`/`playlistCollection` read, and the tracks behind it (W136).
     private let librarySource = WMPLibrarySource()
-    private var libraryBuiltFor: LibraryBrowserSource = .local
     /// The latest library play request; see `fetchLibraryDemands`.
     private var libraryPlayTicket = 0
-    private var libraryObservers: [NSObjectProtocol] = []
+    private var librarySourceObserver: LibrarySourceObserver?
     /// The in-flight fetch for WMP's built-in album-art images. It is cancelled on a track change
     /// and session teardown, so a slow server cannot replace a newer track's artwork.
     private var artworkLoadTask: Task<Void, Never>?
@@ -411,40 +410,11 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         trackLoadFailureObserver = NotificationCenter.default.addObserver(
             forName: .audioTrackDidFailToLoad, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.refreshHostState() } }
-        // The catalog is a copy of the browser's selected source (W136), so it is rebuilt when that
-        // source changes, when a local rescan lands, and when a server finishes loading its
-        // lists. `LibraryBrowserSource` has no notification of its own: the browser writes it to
-        // defaults, and a defaults change is compared against the source last built.
-        // Each notification rebuilds only when it is about the selected source: every server
-        // announces its own preload, and rebuilding the Plex catalog because Emby finished
-        // loading re-listed playlists and refreshed every window for nothing.
-        let sources: [(Notification.Name, (LibraryBrowserSource) -> Bool)] = [
-            (MediaLibrary.libraryDidChangeNotification, { if case .local = $0 { true } else { false } }),
-            (PlexManager.libraryContentDidPreloadNotification, { if case .plex = $0 { true } else { false } }),
-            (SubsonicManager.libraryContentDidPreloadNotification, { if case .subsonic = $0 { true } else { false } }),
-            (JellyfinManager.libraryContentDidPreloadNotification, { if case .jellyfin = $0 { true } else { false } }),
-            (EmbyManager.libraryContentDidPreloadNotification, { if case .emby = $0 { true } else { false } }),
-        ]
-        for (name, concerns) in sources {
-            libraryObservers.append(NotificationCenter.default.addObserver(
-                forName: name, object: nil, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let runtime = self.scriptRuntime,
-                          concerns(LibraryBrowserSource.restored()) else { return }
-                    Task { await self.refreshLibrary(runtime) }
-                }
-            })
+        // The catalog is a copy of the browser's selected source (W136), so it is rebuilt when that changes.
+        librarySourceObserver = LibrarySourceObserver { [weak self] in
+            guard let self, let runtime = self.scriptRuntime else { return }
+            Task { await self.refreshLibrary(runtime) }
         }
-        libraryObservers.append(NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification, object: nil, queue: nil
-        ) { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self, let runtime = self.scriptRuntime,
-                      LibraryBrowserSource.restored() != self.libraryBuiltFor else { return }
-                Task { await self.refreshLibrary(runtime) }
-            }
-        })
         configureWindow()
         presentUnskinned(message: nil)
         window.alphaValue = 0
@@ -504,7 +474,6 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
     /// Hand the script runtime the library the browser's selected source holds (W136). `initial`
     /// is the skin's first load, which has no windows to refresh yet: its `onLoad` is still to run.
     private func refreshLibrary(_ runtime: WMPScriptRuntime, initial: Bool = false) async {
-        libraryBuiltFor = LibraryBrowserSource.restored()
         let playlistsChanged = await librarySource.rebuild()
         await runtime.setLibrary(librarySource.catalog)
         guard !initial else { return }
@@ -611,8 +580,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
 
     deinit {
         for observer in [effectSelectionObserver, visualizationSettingsObserver,
-                         trackLoadFailureObserver].compactMap({ $0 })
-            + libraryObservers {
+                         trackLoadFailureObserver].compactMap({ $0 }) {
             NotificationCenter.default.removeObserver(observer)
         }
     }

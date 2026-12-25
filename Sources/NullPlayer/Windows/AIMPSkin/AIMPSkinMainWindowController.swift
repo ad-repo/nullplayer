@@ -390,6 +390,8 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         }
         // The lyrics likewise, for a skin that shows them; `LyricsProvider` keeps them for the session.
         loadLyrics(for: WindowManager.shared.audioEngine.currentTrack)
+        // The library source's playlists too: for a server they are a request.
+        engineHost.sourcePlaylists.isShown = runtime?.skin.index.showsPlaylistTabs == true
         // A skin shown for the first time opens centred, as AIMP opens it, before its load scripts read
         // where it is (Flo 4K works the screen's width out from its centred bar).
         if runtime?.records?.takeFirstShow() == true { skinView.centerOnScreen() }

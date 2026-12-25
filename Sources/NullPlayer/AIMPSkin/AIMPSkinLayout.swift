@@ -96,10 +96,10 @@ final class AIMPSkinLayout {
         /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
         /// Left-aligned text starts `indent` in from the box's left edge.
         case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, indent: CGFloat = AIMPSkinLayout.searchMinIndent)
-        /// `library`: the tab is the music library's, not the playlist's; `playing`: NullPlayer is playing.
-        case tabControl(AIMPSkinControl.Tabs, library: Bool, playing: Bool)
-        case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
-        /// A `TabControl`'s tabs over a tabbed group's pages (`AIMPControlClass.pageTabs`).
+        /// `PlaylistTabs`' tabs, those in view.
+        case playlistTabs(AIMPSkinControl.Tabs, [AIMPSkinPageTab])
+        /// A `TabControl`'s tabs in view: over a tabbed group's pages (`AIMPControlClass.pageTabs`), the
+        /// playlists or the library.
         case pageTabs(AIMPSkinControl.Tabs, [AIMPSkinPageTab])
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
@@ -191,6 +191,9 @@ final class AIMPSkinLayout {
     /// Each scroll view laid out, by name: how far it is scrolled, how far it can be, how much of
     /// it is in sight and how tall its content is (`withScrollBars` sizes its bar by it).
     private(set) var scrolls: [String: Scroll] = [:]
+    /// Each playlist tab control laid out, by name: which of its tabs are in view (`withScrollBars`
+    /// turns on the keys that scroll them where some are not).
+    var tabScrolls: [String: AIMPSkinTabScroll] = [:]
 
     struct Scroll {
         let top: CGFloat

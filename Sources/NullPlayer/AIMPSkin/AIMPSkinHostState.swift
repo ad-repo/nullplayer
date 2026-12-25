@@ -286,6 +286,25 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     var playlistIndex = -1
     /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
     var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
+    /// The playlists of the source the library is on, for a skin's playlist tabs, after the queue's own
+    /// (`AIMPSkinSourcePlaylists`); and the one the queue was loaded from, by ID, nil for none of them.
+    var sourcePlaylists: [SourcePlaylist] = []
+    var openPlaylist: String?
+
+    struct SourcePlaylist: Equatable, Sendable {
+        let id: String
+        let name: String
+    }
+
+    /// The playlist tabs a skin shows: the queue's own first, then the source's, the one the queue was
+    /// loaded from lit. With none lit there, the first is, under the queue's name; else it is AIMP's
+    /// "Default", the queue a playlist replaced.
+    var playlistTabs: [(id: String?, name: String, lit: Bool)] {
+        let open = sourcePlaylists.contains { $0.id == openPlaylist } ? openPlaylist : nil
+        return [(nil, open == nil ? playlistName : Self.defaultPlaylistName, open == nil)]
+            + sourcePlaylists.map { ($0.id, $0.name, $0.id == open) }
+    }
+
     /// Whether NullPlayer's music library is scanning (`prvMusicLibraryManager`'s background tasks).
     var libraryScanning = false
 

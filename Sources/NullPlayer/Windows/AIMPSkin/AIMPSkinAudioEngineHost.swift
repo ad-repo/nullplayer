@@ -65,6 +65,8 @@ final class AIMPSkinAudioEngineHost {
     private var unmapped: Set<AIMPAction> = []
     /// AIMP's pitch knob end to end, in cents: an octave each way.
     private static let pitchSpan = 2400.0
+    /// The playlists of the library's source, for the skin's playlist tabs.
+    private(set) lazy var sourcePlaylists = AIMPSkinSourcePlaylists(engine: engine, onChange: onBackgroundUpdate)
     /// NullPlayer's File Info sheet on the window, for the skin playlist's selected row, else the
     /// playing track (`AIMPSkinPlaylistMenuTarget.showFileInfo`).
     var showFileInfo: ((NSWindow?) -> Void)?
@@ -111,6 +113,7 @@ final class AIMPSkinAudioEngineHost {
     /// recording, which no other family has a key for.
     func stop() {
         AudioRecorder.shared.stop()
+        sourcePlaylists.isShown = false
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         appearanceObserver = nil
@@ -237,6 +240,8 @@ final class AIMPSkinAudioEngineHost {
         player.playlist = playlistRows
         player.playlistIndex = engine.currentIndex
         player.playlistName = engine.playlistName ?? AIMPSkinPlayerSnapshot.defaultPlaylistName
+        player.sourcePlaylists = sourcePlaylists.names
+        player.openPlaylist = sourcePlaylists.openID
         player.libraryScanning = MediaLibrary.shared.isScanning
         return player
     }
@@ -324,6 +329,7 @@ final class AIMPSkinAudioEngineHost {
         case .seek(let seconds): seek(toSeconds: seconds)
         case .playRow(let index):
             if engine.playlist.indices.contains(index) { engine.playTrack(at: index) }
+        case .openPlaylist(let id): sourcePlaylists.open(id)
         case .set(let provider, let value): set(provider, to: value)
         // The window controller places forms itself (`AIMPSkinMainWindowController.makeRuntime`); none reaches here.
         case .place: break

@@ -128,6 +128,11 @@ extension AIMPSkinAIMP3 {
         /// `ActiveTab`'s font, and `PlayingActiveTab`'s (`ActiveTab`'s when none is given) while playing.
         var activeFont = AIMPSkinFont.standard
         var playingFont = AIMPSkinFont.standard
+        /// `CustomTab`'s font and `CustomTabTextOffset`: an idle tab's caption, the lit one's where not given.
+        var idleFont: AIMPSkinFont?
+        var idleTextOffsets: AIMPSkinImage.Margins?
+        /// `IndentBetweenTabs`.
+        var spacing: CGFloat = 0
 
         /// AIMP 3.0's `[TabCtrl]`.
         static func aimp3(_ section: INIFile.Section?) -> TabRow {
@@ -137,7 +142,9 @@ extension AIMPSkinAIMP3 {
                           textOffsets: AIMPSkinImage.Margins(section["ActiveTabTextOffset"]),
                           alignment: section["TextAlignment"] == "2" ? .center : .left,
                           isVertical: section["VerticalLayout"] == "1",
-                          activeFont: active, playingFont: AIMPSkinFont(flat: section["PlayingActiveTab"]) ?? active)
+                          activeFont: active, playingFont: AIMPSkinFont(flat: section["PlayingActiveTab"]) ?? active,
+                          idleFont: AIMPSkinFont(flat: section["CustomTab"]), idleTextOffsets: AIMPSkinImage.Margins(section["CustomTabTextOffset"]),
+                          spacing: AIMPSkinControl.Tabs.spacing(section["IndentBetweenTabs"]))
         }
     }
 
@@ -326,23 +333,24 @@ extension AIMPSkinAIMP3 {
             AIMPPlacement.Info(anchors: anchors, margins: margins, size: CGSize(width: Int(size.width), height: Int(size.height)))
         }
 
-        /// The playlist tabs: NullPlayer has one playlist, its tab lit, as AIMP 5.40 draws it: the lit
-        /// tab (`TabCtrlTab`'s second frame of two) `TabsOffset` in from the row's left and top, its
+        /// The playlist tabs as AIMP 5.40 draws them: the lit tab (`TabCtrlTab`'s second frame of two) `TabsOffset` in from the row's left and top, its
         /// caption in `ActiveTab`'s font, `PlayingActiveTab`'s while playing, set in by
         /// `ActiveTabTextOffset`, centred when `TextAlignment` is 2 (Delphi's `taCenter`). Glass
         /// Elegant: a dark pill 25 px in, "Default" centred in orange-red.
         func tabs() -> [Spec] {
             guard let tab = picture("TabCtrlTab") else { return [] }
             let row = tabRow
-            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, 0],
-                                                                      margins: [row.offsets.left, row.offsets.top, row.offsets.right, 0],
+            // A column of them runs down the whole item, a row is one tab high.
+            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, row.isVertical ? 1 : 0],
+                                                                      margins: [row.offsets.left, row.offsets.top, row.offsets.right, row.isVertical ? row.offsets.bottom : 0],
                                                                       size: tab.frameSize))
             spec.type = .panel
             spec.confined = true
             spec.tabs = AIMPSkinControl.Tabs(source: nil, picture: nil, optionsPicture: "TabCtrlTab", font: row.activeFont,
                                              activeFont: row.activeFont, playingFont: row.playingFont,
                                              isVertical: row.isVertical, offsets: row.textOffsets,
-                                             alignment: row.alignment, rowOffsets: nil) // placed by `TabsOffset` above
+                                             alignment: row.alignment, rowOffsets: nil, // placed by `TabsOffset` above
+                                             idleFont: row.idleFont, idleOffsets: row.idleTextOffsets, spacing: row.spacing)
             return [spec]
         }
     }

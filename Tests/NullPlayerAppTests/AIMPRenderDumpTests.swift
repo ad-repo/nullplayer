@@ -279,6 +279,11 @@ enum AIMPSkinProbe {
             }
             host.feedback.spectra = AIMPSkinAnalyzer.Spectra(mix: bands, left: bands, right: bands)
         }
+        // `AIMP_RENDER_PLAYLISTS=a,b`: the library source's playlists in the skin's tabs, the last the open one.
+        if let names = env["AIMP_RENDER_PLAYLISTS"], !names.isEmpty {
+            host.player.sourcePlaylists = names.split(separator: ",").map { .init(id: String($0), name: String($0)) }
+            host.player.openPlaylist = host.player.sourcePlaylists.last?.id
+        }
         let skins = files(at: path)
         emit("HARNESS \(skins.count) skin(s) from \(path)")
         if let out { try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true) }

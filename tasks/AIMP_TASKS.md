@@ -119,7 +119,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
-   browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
+   browser since review round 4); left there: bookmarks, the playlist manager. The library source's
+   playlists are in the skin's playlist tabs (#1240).
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
 147. **An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site is not drawn** (split from
     row 48 (d), 2026-12-18; ad-repo/nullplayer#851): 35 catalogue skins dock their equalizer in such a
@@ -486,7 +487,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     says it is nil only when the offsets leave no room, but a row can be non-nil and lie wholly
     outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a
     `PlaylistTabs` tab with no picture now takes its fallback height (`min(height, 20)`) from the
-    offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
+    offset row, not the control (`AIMPSkinLayout.playlistTabs`; a `TabControl`'s `tabControl` uses a fixed 20).
     **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
     the fallback height's source is chosen and tested.
 

@@ -183,6 +183,11 @@ extension AIMPSkinControl.Library {
 }
 
 extension AIMPSkinControl.Tabs {
+    /// `IndentBetweenTabs` as written, held to a sane gap: a skin may write any number.
+    static func spacing(_ value: String?) -> CGFloat {
+        value.flatMap { Int($0) }.map { CGFloat(min(max($0, -1000), 1000)) } ?? 0
+    }
+
     init(_ node: AIMPNode, bindings: AIMPSkinBindings, resources: [String: AIMPSkinResource]) {
         let props = node.properties
         let options = props["TabsOptions"]?.named ?? [:]
@@ -199,7 +204,11 @@ extension AIMPSkinControl.Tabs {
         rowOffsets = AIMPSkinImage.Margins(props["TabsOffset"]?.reference)
         listsSources = bindings.links.contains { $0.source == "prvMusicLibraryManager" && $0.pin == "DataSources" }
         idleFont = options["Font"].map { AIMPSkinFont($0, resources: resources) }
+        // A script turns it on with a number (A4 3.2's `Set('TabsOptions.AutoSize', 1)`).
+        autoSizes = ["True", "1"].contains(options["AutoSize"]?.reference)
         maxWidth = options["AutoSizeMaxWidth"]?.reference.flatMap(Double.init).map { CGFloat($0) }
+        idleOffsets = AIMPSkinImage.Margins(options["TextOffsets"]?.reference)
+        spacing = Self.spacing(options["IndentBetweenTabs"]?.reference)
     }
 }
 

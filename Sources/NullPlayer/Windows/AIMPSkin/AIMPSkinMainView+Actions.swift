@@ -27,8 +27,9 @@ extension AIMPSkinMainView {
         case .maximize: toggleMaximized()
         case .action(let action): perform(action, at: point)
         case .playlistStep(let rows, let maxTop): scrollPlaylist(by: rows, maxTop: maxTop)
+        case .playlistTabStep(let tabs, let scroll): skinState.lists.playlistTabsTop = scroll.top(movedBy: tabs)
         // Held keys act as they go down and come up; drags, lists and the search box take their own events.
-        case .hold, .slider, .knob, .pick, .seek, .playlist, .playlistScroll, .viewScroll, .search, .libraryArea, .face: break
+        case .hold, .slider, .knob, .pick, .seek, .playlist, .playlistScroll, .playlistTab, .viewScroll, .search, .libraryArea, .face: break
         }
     }
 

@@ -53,7 +53,15 @@ extension AIMPSkinMainView {
             return
         }
         guard isInside(convert(event.locationInWindow, from: nil)) else { return }
-        guard let target = inputFrame?.target(at: canvasPoint(event)), !target.kind.movesWindow else { return drag.begin(event) }
+        let pressed = inputFrame?.target(at: canvasPoint(event))
+        // A double click alone, not the third press of a triple one: opening replaces the queue. The
+        // tabs stay where they were drawn, the one clicked under the pointer.
+        if case .playlistTab(let id?, let scroll)? = pressed?.kind, event.clickCount == 2 {
+            skinState.lists.playlistTabsTop = scroll.shown.lowerBound
+            runtime?.perform(.openPlaylist(id))
+            return
+        }
+        guard let target = pressed, !target.kind.movesWindow else { return drag.begin(event) }
         let under = target.kind.passesDragsThrough ? draggable(at: canvasPoint(event)) : nil
         press.begin(target, under: under.map { ($0, event.locationInWindow) })
         interaction.pressed = target.control
@@ -168,6 +176,13 @@ extension AIMPSkinMainView {
             let step = wholeRows()
             guard step != 0 else { return }
             scrollPlaylist(by: step, maxTop: maxTop)
+            return
+        }
+        // Over the playlist tabs, where some are out of view: a tab a notch. AIMP's wheel turns to the
+        // next playlist there, which here would replace the queue.
+        if case .playlistTab(_, let scroll)? = target?.kind, scroll.maxTop > 0 {
+            let steps = wheelStepper.steps(for: event)
+            if steps != 0 { skinState.lists.playlistTabsTop = scroll.top(movedBy: -steps) }
             return
         }
         // Over a scroll view, even over a key in it, the wheel scrolls the view: 40 px a notch, or

@@ -135,6 +135,9 @@
 
 #### AIMP skins
 
+- **Your playlists in the skin's playlist tabs.** A skin with playlist tabs lists the playlists of the source the
+  library is on after the queue's own tab. Double-click one to play it: it replaces the queue (#1240).
+
 **Fixed: spectrum and visualization**
 
 - Spectrums whose peak picture is one solid block (ZiX v3.6) move again under a thin peak line, and a

@@ -37,7 +37,7 @@ extension AIMPSkinLayout {
             // Clicks too stop at the item's edge, a window's: Soot's play/pause, prev and next are
             // 400-px squares over their panels, each taking clicks only within its own. So do those
             // of the controls it holds, child windows of a window inside the item's.
-            if !outlives(control) { Self.stop(&made, at: rect) }
+            if !outlives(control) { stop(&made, at: rect) }
             placed.append(made)
         }
         // A confined list and its scroll bar are cut at the item's edge too, drawing and clicks.
@@ -49,9 +49,10 @@ extension AIMPSkinLayout {
     /// `placed` and every control it holds taking clicks only within their item's `rect` (`stopped`).
     /// A view's scroll bar, at any depth, has its target once its view is laid out: `withScrollBars`
     /// stops it at the `hitClip` kept here.
-    private static func stop(_ placed: inout Control, at rect: CGRect) {
-        placed.targets = stopped(placed.targets, at: rect)
+    private func stop(_ placed: inout Control, at rect: CGRect) {
+        placed.targets = Self.stopped(placed.targets, at: rect)
         if case .viewScrollBar = placed.control.kind { placed.hitClip = rect }
+        if placed.control.tabsScrolled(index: skin.index) != nil { placed.hitClip = rect }
         for i in placed.controls.indices { stop(&placed.controls[i], at: rect) }
     }
 
@@ -285,9 +286,9 @@ extension AIMPSkinLayout {
             return (.search(shown, font: font, fill: fill, hint: hinted, indent: indent),
                     Self.offer(control, name.isEmpty ? list.rawValue + "Search" : name, .search(list: list, indent: indent), rect: rect))
         case .tabControl(let tabs, let manager):
-            return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
+            return tabControl(tabs, library: manager == "prvMusicLibraryManager", control: control, in: rect)
         case .playlistTabs(let tabs):
-            return (.playlistTabs(tabs, playing: host.player.playState == .playing), [])
+            return playlistTabs(tabs, control: control, in: rect)
         case .pageTabs(let tabs, let group):
             return pageTabs(tabs, group: group, control: control, in: rect)
         case .playlistBox(let font, let centred):
@@ -418,6 +419,14 @@ extension AIMPSkinLayout {
         return (min(length, max(picture?.frameSize.height ?? 8, length * visible / max(1, total))), share)
     }
 
+    /// What a click on a key that scrolls playlist tabs does; nil for any other key, and while all its
+    /// tabs are in view.
+    private func tabStep(_ control: AIMPSkinControl) -> (tabs: Int, scroll: AIMPSkinTabScroll)? {
+        guard !tabScrolls.isEmpty, let scrolled = control.tabsScrolled(index: skin.index),
+              let scroll = tabScrolls[scrolled.name], scroll.maxTop > 0 else { return nil }
+        return (scrolled.tabs, scroll)
+    }
+
     /// `tree` with each playlist scroll bar sized by the rows of the playlist laid out last before
     /// it, in drawing order (ten before any): the bar may sit in another item than its list (21 of
     /// the gate set's playlist windows).
@@ -432,6 +441,13 @@ extension AIMPSkinLayout {
             }
             if case .viewScrollBar(let view, let thumb) = control.control.kind, let scroll = scrolls[view] {
                 (control.look, control.targets) = viewScrollBar(control.control, view: view, scroll: scroll, thumb: thumb, in: control.rect)
+                if let clip = control.hitClip { control.targets = Self.stopped(control.targets, at: clip) }
+            }
+            // A key that scrolls the playlist tabs, laid out as with nothing to scroll until its tabs were.
+            if case .key(let key) = control.control.kind, !control.disabled, tabStep(control.control) != nil {
+                (control.look, control.targets) = self.key(control.control, key, image: control.image, name: control.control.name ?? "",
+                                                           in: control.rect, turnedOff: false)
+                control.unavailable = false
                 if let clip = control.hitClip { control.targets = Self.stopped(control.targets, at: clip) }
             }
             control.controls = control.controls.map(resized)
@@ -565,6 +581,7 @@ extension AIMPSkinLayout {
         // `FramesPerState` of them per state, off then on; it is on while its action's `State` is.
         // `Frame` fixes the picture (an AIMP 3.0 skin's lit playlist tab).
         let input = control.input, interaction = interaction
+        let tabStep = tabStep(control)
         let caption = key.showsText ? flow.text(control) : ""
         // A left-aligned key whose caption opens with spaces leaves them for its centred glyph
         // (Unsquareable's radios: a 22-px circle, then "       Light", in a box as wide as its words).
@@ -573,7 +590,7 @@ extension AIMPSkinLayout {
         // A key no click works still shows its `State` (below): Web Player's REPEAT, SHUFFLE and
         // EQUALIZER lamps, switches bound only to their actions' `State`, light in AIMP 5.40 as its
         // keys turn those on, and take no click.
-        let press = input.press
+        let press = input.press ?? tabStep.map { .playlistTabStep(tabs: $0.tabs, scroll: $0.scroll) }
         // Its caption is in the font of the state it is in: AndroEvolution's sidebar glyphs light in
         // their blue `Disabled` font while their page shows, as AIMP 5.40 draws them.
         let keyState = turnedOff ? AIMPSkinControl.Text.KeyState.disabled : pointedState(control, key, clickable: press != nil)
@@ -583,7 +600,7 @@ extension AIMPSkinLayout {
         let count = image?.frameCount ?? 0
         let isButton = key.role == .button
         // Off, in its disabled frame (the fourth of four), and not clicked.
-        if key.isKey, control.scrollsFittingTabs(index: skin.index), count >= 4 { return (look(3, .disabled), []) }
+        if key.isKey, tabStep == nil, control.scrollsPlaylistTabs(index: skin.index), count >= 4 { return (look(3, .disabled), []) }
         var frame = key.fixedFrame
         // Only keys have hot and pressed frames: a display a click or right-click works (SL-1200's
         // `Menu_Mask` over its label, whose menu the right button opens) keeps its picture under
