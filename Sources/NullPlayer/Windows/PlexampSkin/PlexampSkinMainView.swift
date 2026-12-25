@@ -343,9 +343,19 @@ final class PlexampSkinMainView: NSView {
         }
     }
 
+    /// A right-click on a queue row opens NullPlayer's playlist menu for it; anywhere else the skin's menu.
     override func rightMouseDown(with event: NSEvent) {
-        onMenu?(convert(event.locationInWindow, from: nil))
+        let at = convert(event.locationInWindow, from: nil)
+        if let entry = hit(at)?.node.entry {
+            let row = Int(PlexampBuiltins.member(entry, "queueIndex").number)
+            if MainActor.assumeIsolated({ WindowManager.shared.audioEngine.playlist.indices.contains(row) }) {
+                MainActor.assumeIsolated { queueMenu.menu(row: row) }.popUp(positioning: nil, at: at, in: self)
+                return
+            }
+        }
+        onMenu?(at)
     }
+    private lazy var queueMenu = MainActor.assumeIsolated { PlexampQueueMenuTarget() }
 
     override func scrollWheel(with event: NSEvent) {
         let v = viewPoint(event)
