@@ -41,8 +41,10 @@ Counts measured 2026-12-11 on the maintainer's machine, under
   13 GB by `du -sh`. Rebuilt per § *Rebuilding the oracle install*: Gcenx Wine Devel 11.18 and the
   zip from aimp.ru, checked against the sha256 recorded there.
 - **Pairing runs**: shared, unlike the rest of this list: `scripts/fetch_oracle_data.sh` installs
-  `AIMPOracle/pairs/` and `AIMPOracle/sources/` (each corpus skin's sha256) from the private
-  `ad-repo/nullplayer-oracle-data` release the script pins, so comparing needs no oracle install.
+  `AIMPOracle/pairs/` from the private `ad-repo/nullplayer-oracle-data` release the script pins, so
+  comparing needs no oracle install. `AIMPOracle/sources/` is never shared: `aimp_visual_pair.sh`
+  writes it on this machine to record which skin file its Wine prefix's copy came from, and a
+  published copy would make it reuse a stale prefix copy.
   `AIMPOracle/pairs/2026-12-11-corpus/` (1.0 GB) and `2026-12-11-vis-music/`
   (2.7 MB), and `2026-12-12-glass/` (AIMP alone: W10, Soot and Mei Music playing
   `03-funkorama.mp3`, the music test file with cover art; A64). `2026-12-20-soot/` holds AIMP 5.40's Soot widened to 817x700, its settings window and its main menu (A142). `2026-12-22-shot-list/` holds the

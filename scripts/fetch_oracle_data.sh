@@ -8,7 +8,9 @@
 #
 # Own download code, not bootstrap.sh's: its helpers fetch public frameworks into Frameworks/ and
 # fall back to a public URL, which a private data repo cannot serve.
-# Extraction happens in a staging directory first, so a failed run leaves the install untouched.
+# Extraction happens in a staging directory first, so a failed download or extraction leaves the
+# install untouched. The marker goes before the copy, so a copy that fails part-way is fetched again
+# on the next run (a file it left truncated then shows as a conflict, which --force replaces).
 # An existing file that differs from the release's copy is never overwritten unless --force
 # (identical ones, from an earlier release, are not conflicts); files a release drops are not
 # removed, so they stay in place after an update.
@@ -19,7 +21,6 @@ set -euo pipefail
 REPO="ad-repo/nullplayer-oracle-data"
 TAG="2026-12-24"
 SUMS="ab221c1b223ec8fc500edf6a926ad1b110f2db0714ac11e0f65a9bc0cbe9c56d  aimp-pairs.tar
-faae656ab0e594cd1ffd32b87fafa682b5581cf7837c960a7fe9230b2bc0d1e6  aimp-sources.tar
 11ab1e50e77ac95516400990994a7822148b00877eea6a54929d39160d320875  sonique-captures.tar"
 
 DEST="$HOME/Library/Application Support/NullPlayer"
@@ -59,7 +60,7 @@ while read -r _ name; do
 done <<<"$SUMS"
 
 # The layout the harnesses read (aimp_visual_pair.sh, the sonique oracle sweep).
-for dir in AIMPOracle/pairs AIMPOracle/sources SoniqueOracle/captures; do
+for dir in AIMPOracle/pairs SoniqueOracle/captures; do
     if [[ ! -d "$STAGE/$dir" ]]; then
         echo "Release $TAG has no $dir/ after extraction; the harnesses would not find it" >&2
         exit 1
@@ -79,6 +80,7 @@ if (( ${#conflicts[@]} > 0 )) && [[ "$FORCE" == false ]]; then
 fi
 
 mkdir -p "$DEST"
+rm -f "$MARK"
 cp -Rf "$STAGE/." "$DEST/"
 echo "$TAG" > "$MARK"
 echo "Oracle data $TAG installed in $DEST"
