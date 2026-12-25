@@ -87,6 +87,9 @@ struct AIMPSkinImage: Sendable {
         var columns: StretchColumns?
         /// `ACLIMG32` whose `layt` lays it out by its columns and whose `draw` tiles (`tilesSpans`).
         var tilesSpans = false
+        /// The frame an `.acs3` picture (`ASEIMG32`, `MySknImg`) or AIMP 3.0 bitmap names its hit mask
+        /// (`SkinHitTestMask`, `SkinHitTestMaskFrame`).
+        var namedHitFrame: Int?
     }
 
     let fill: Fill
@@ -114,6 +117,11 @@ struct AIMPSkinImage: Sendable {
     /// (row 115) and GPbasic's `MainClient.Texture` is written, or a tiled `.acs3` one (Trident 4's
     /// dots). Rows down a tall bar still stretch (Fantasy-2's playlist column, plain in AIMP 5.40).
     let tilesSpans: Bool
+    /// The frame whose drawn pixels take a key's clicks, where an `.acs3` picture or AIMP 3.0 bitmap names
+    /// one. Any of its frames: often the resting look, a state's, or a leftover one that is only a mask.
+    /// Nil where it names none, or one it does not have. Not the markup's `HitTestMask`
+    /// (`AIMPSkinControl.hitTestMask`), which only filmstrip sliders read.
+    let namedHitFrame: Int?
     /// The pixels; nil for a solid fill or AIMP 3.0's 0×0 placeholder (it keeps one for every object).
     private let pixels: AIMPSkinPixels?
     /// An ARGB colour the frames are multiplied by (`tinted`): a texture resource's coloration.
@@ -251,6 +259,7 @@ struct AIMPSkinImage: Sendable {
         stretchRows = layout.margins == Margins()
             ? layout.columns.flatMap { $0.right.upperBound > frameWidth && $0.right.upperBound <= height ? $0 : nil } : nil
         tilesSpans = layout.tilesSpans
+        namedHitFrame = layout.namedHitFrame.flatMap { (0..<max(1, layout.frames)).contains($0) ? $0 : nil }
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }
     }
 
