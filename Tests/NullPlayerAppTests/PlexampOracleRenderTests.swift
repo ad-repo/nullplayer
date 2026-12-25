@@ -1,0 +1,111 @@
+import CoreGraphics
+import ImageIO
+import XCTest
+@testable import NullPlayer
+
+/// Headless renders of the state the oracle was captured in (`plexamp-skin-guide/reference/harness.md`
+/// § The oracle), at the oracle's window sizes, into `PLEXAMP_ORACLE_RENDER_OUT` as
+/// `<skin>@<WxH>.png`, for `oracle_compare.py` beside the Plexamp captures. Only the skins named in
+/// `PLEXAMP_ORACLE_SKINS` (comma-separated), or every corpus skin.
+final class PlexampOracleRenderTests: XCTestCase {
+    func testRenderTheOracleState() throws {
+        guard let outPath = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_RENDER_OUT"] else {
+            throw XCTSkip("PLEXAMP_ORACLE_RENDER_OUT not set")
+        }
+        let out = URL(fileURLWithPath: outPath)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        try PlexampFixture.ensureIcons()
+        let wanted = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_SKINS"].map { Set($0.split(separator: ",").map(String.init)) }
+        let sizes = (ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_SIZES"] ?? "960x640 1280x800 640x900")
+            .split(separator: " ").compactMap { s -> CGSize? in
+                let p = s.split(separator: "x").compactMap { Double($0) }
+                return p.count == 2 ? CGSize(width: p[0], height: p[1]) : nil
+            }
+        let shaders = PlexampShaderRuntime()
+        var count = 0
+        for url in try PlexampCorpus.skinURLs() {
+            let name = url.deletingPathExtension().lastPathComponent
+            if let wanted, !wanted.contains(name) { continue }
+            let skin = try PlexampSkin(url: url)
+            let stage = PlexampSkinStage(skin: skin, shaders: shaders)
+            PlexampOracleFixture.apply(to: stage)
+            for size in sizes {
+                // Frames until eases settle at the paused state (the oracle waited ~2 s after each change).
+                for _ in 0..<30 { _ = stage.frame(window: size, pixelRatio: 2) }
+                let image = try XCTUnwrap(stage.frame(window: size, pixelRatio: 2))
+                try PlexampFixture.writePNG(image, to: out.appendingPathComponent("\(name)@\(Int(size.width))x\(Int(size.height)).png"))
+            }
+            count += 1
+        }
+        print("PLEXAMP_ORACLE_RENDER skins=\(count) out=\(out.path)")
+    }
+}
+
+/// The oracle's capture state: The Cult's *Love* (1985) from the user's Plex library, "Nirvana" paused at
+/// 1:30, volume 100, the queue beside the player, Plexamp's dark theme, desktop zoom 0.8. The cover is
+/// the one NullPlayer drew (`PLEXAMP_DUMP_COVER`), kept beside the captures as `cover.png`.
+enum PlexampOracleFixture {
+    static let folder = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/NullPlayer/PlexampOracle")
+
+    /// The queue as the oracle captures show it (rows 1-11, read from `ipod-nano-4th-generation@1280x800`).
+    static let queue: [(String, Double)] = [
+        ("Nirvana", 327), ("Big Neon Glitter", 292), ("Love", 330), ("Brother Wolf, Sister Moon", 407), ("Rain", 237),
+        ("Phoenix", 307), ("Hollow Man", 286), ("Revolution", 327), ("She Sells Sanctuary", 263), ("She Sells Sanctuary", 335),
+        ("Black Angel", 332),
+        // Rows 12-15 never show in a capture (11 rows at most): stand-ins, not the album's titles.
+        ("Track 12", 240), ("Track 13", 240), ("Track 14", 240), ("Track 15", 240),
+    ]
+
+    static var cover: CGImage? {
+        let url = folder.appendingPathComponent("cover.png")
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    static func apply(to stage: PlexampSkinStage) {
+        let art = cover ?? PlexampFixture.cover
+        var content = PlexampSkinContent()
+        content.cover = art
+        content.queue = queue.map { .init(title: $0.0, artist: "The Cult", album: "Love", duration: $0.1, rating: -1,
+                                          albumID: 1, artistID: 1, cover: art) }
+        content.current = 0
+        let position = 90.0, duration = 327.0
+        content.fields = ["title": "Nirvana", "artist": "The Cult", "album": "Love", "albumYear": "Love (1985)", "year": "1985",
+                          "time": "1:30", "end": "5:27", "duration": "5:27", "remaining": "-3:57",
+                          "format": "FLAC 44.1 / 16", "codec": "FLAC", "bitrate": "1.1 Mbps", "sampleRate": "44.1 kHz",
+                          "bitDepth": "16-bit", "channels": "Stereo", "bitDepthValue": "16", "sampleRateValue": "44.1",
+                          "sampleRateUnit": "kHz", "bitrateValue": "1.1", "bitrateUnit": "Mbps", "quality": "",
+                          "queuePosition": "1", "queueLength": "15", "trackNumber": "1", "discNumber": "1",
+                          "app": "NullPlayer", "player": "This Mac", "source": "", "label": "Beggars Banquet"]
+        stage.content = content
+        stage.zoom = 0.8
+        let m = stage.machine
+        m.inputs["playing"] = .bool(false)
+        m.inputs["position"] = .float(position)
+        m.inputs["duration"] = .float(duration)
+        m.inputs["progress"] = .float(position / duration)
+        m.inputs["volume"] = .float(1)
+        m.inputs["queuePosition"] = .int(1)
+        m.inputs["queueLength"] = .int(15)
+        m.inputs["queueLoadedAhead"] = .int(14)
+        m.inputs["queueLoadedBehind"] = .int(0)
+        m.inputs["rating"] = .int(-1)
+        m.inputs["ratingStyle"] = .int(1)
+        m.inputs["dark"] = .bool(true)
+        m.inputs["beside"] = .bool(true)
+        m.inputs["realDt"] = .float(1.0 / 60)
+        m.inputs["dt"] = .float(0)
+        m.inputs["changed"] = .float(120)
+        m.inputs["sampleRate"] = .float(44_100)
+        m.inputs["bitDepth"] = .int(16)
+        m.inputs["bitrate"] = .float(1100)
+        m.inputs["lossless"] = .bool(true)
+        m.inputs["artCurrent"] = .bool(true)
+        m.inputs["artId"] = .int(1)
+        m.inputs["awake"] = .float(1)
+        m.inputs["track"] = .record(["title": .string("Nirvana"), "artist": .string("The Cult"), "album": .string("Love"),
+                                     "addedBy": .string(""), "dj": .string(""), "number": .float(1), "disc": .float(1)])
+        m.queueEntry = { content.record($0) }
+    }
+}

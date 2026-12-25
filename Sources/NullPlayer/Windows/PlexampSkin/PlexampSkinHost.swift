@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 /// `AudioEngine` to a skin's inputs and content each frame, and a skin's actions back to NullPlayer's
 /// own (decision record § *No new player behaviour for a skin*). An action NullPlayer has no
@@ -7,6 +8,13 @@ import AppKit
 final class PlexampSkinHost {
     /// The listener's choice of the queue beside the player, read as `beside`.
     static let besideKey = "plexampQueueBeside"
+    /// The light theme in place of Plexamp's default dark one (the `dark` input).
+    static let lightThemeKey = "plexampLightTheme"
+
+    /// The desktop state Plexamp opens in: the queue beside the player, as its Side by Side is by default.
+    static func registerDefaults() {
+        UserDefaults.standard.register(defaults: [besideKey: true])
+    }
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
     private var covers: [UUID: CGImage] = [:]
@@ -30,6 +38,10 @@ final class PlexampSkinHost {
     var spectrum: [Float] = []
     /// Asked to draw again when a cover arrives.
     var onContentChange: (() -> Void)?
+
+    /// `{end}` shows the time left rather than the whole length (`endFormat`, a tap on a text showing it).
+    static let endFormatKey = "plexampEndShowsRemaining"
+    private var showsRemaining: Bool { UserDefaults.standard.bool(forKey: Self.endFormatKey) }
 
     /// The seek bar's drag, shown in place of the player's position until it is let go.
     var scrubPosition: Double?
@@ -86,7 +98,9 @@ final class PlexampSkinHost {
         if engine.volume > 0 { mutedVolume = nil }
         set("muted", .bool(mutedVolume != nil))
         // The app's theme: read each frame, so a change in System Settings reaches the skin live.
-        set("dark", .bool(NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua))
+        // Plexamp's own theme, Dark unless the listener picks Light (its default, whatever the Mac's
+        // appearance: measured against the oracle on a Light Mac).
+        set("dark", .bool(!UserDefaults.standard.bool(forKey: Self.lightThemeKey)))
         set("buffering", .bool(engine.isLoadingTrack || engine.isLoadingNewStreamingTrack))
         set("eq", .bool(engine.isEQEnabled()))
         set("seekprint", .array(details.seekprint))
@@ -150,7 +164,9 @@ final class PlexampSkinHost {
             // No signal-path grade (a Caldera player's) and no other server to name: empty, as the spec has them.
             "quality": "", "source": "",
             "time": PlexampTemplate.format(.float(position), "time"),
-            "end": "-" + PlexampTemplate.format(.float(remaining), "time"),
+            // The end of the bar as the listener chose it; Plexamp shows the whole length until a tap on it
+            // (`endFormat`) switches to the time left (skins.md § `text`, measured against the oracle).
+            "end": showsRemaining ? "-" + PlexampTemplate.format(.float(remaining), "time") : PlexampTemplate.format(.float(duration), "time"),
             "duration": PlexampTemplate.format(.float(duration), "time"),
             "remaining": "-" + PlexampTemplate.format(.float(remaining), "time"),
             "codec": track?.url.pathExtension.uppercased() ?? "", "format": Self.format(track),
@@ -211,6 +227,14 @@ final class PlexampSkinHost {
             guard let self else { return }
             self.pendingCovers.remove(track.id)
             if let image {
+                #if DEBUG
+                // The oracle comparison's fixture takes the very cover the window shows (harness.md § The oracle).
+                if let path = ProcessInfo.processInfo.environment["PLEXAMP_DUMP_COVER"], track.id == WindowManager.shared.audioEngine.currentTrack?.id,
+                   let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
+                    CGImageDestinationAddImage(dest, image, nil)
+                    CGImageDestinationFinalize(dest)
+                }
+                #endif
                 if self.covers.count > 64 { self.covers.removeAll() }
                 self.covers[track.id] = image
                 self.onContentChange?()
@@ -280,6 +304,8 @@ final class PlexampSkinHost {
         case "repeat": engine.repeatEnabled.toggle()
         case "skipBack": engine.seek(to: max(0, engine.currentTime - 15))
         case "skipForward": engine.seek(to: engine.currentTime + 30)
+        case "endFormat":
+            UserDefaults.standard.set(!showsRemaining, forKey: Self.endFormatKey)
         case "mute":
             if let kept = mutedVolume {
                 engine.volume = kept

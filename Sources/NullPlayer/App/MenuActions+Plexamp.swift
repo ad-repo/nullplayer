@@ -12,6 +12,12 @@ extension MenuActions {
         PlexampSkinMainWindowController.chooseSkin(named: name)
     }
 
+    /// Plexamp's light theme in place of its default dark one (the `dark` input).
+    @objc func togglePlexampLightTheme() {
+        let defaults = UserDefaults.standard
+        defaults.set(!defaults.bool(forKey: PlexampSkinHost.lightThemeKey), forKey: PlexampSkinHost.lightThemeKey)
+    }
+
     @objc func loadPlexampSkinFromFile() { PlexampSkinMainWindowController.loadSkinFromFile() }
 
     /// The listener's choice of the queue beside the player (the `beside` input, skins.md § `below`).

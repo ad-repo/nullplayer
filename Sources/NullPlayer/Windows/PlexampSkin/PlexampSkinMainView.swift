@@ -47,6 +47,8 @@ final class PlexampSkinMainView: NSView {
     var skin: PlexampSkin? {
         didSet {
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: shaders) }
+            // The desktop's Font Size at Plexamp's Normal (skins.md § `scale`).
+            stage?.zoom = 0.8
             press = nil
             accessibilityElements = [:]
             drawFrame()
@@ -124,10 +126,20 @@ final class PlexampSkinMainView: NSView {
 
     private func viewPoint(_ event: NSEvent) -> NSPoint { convert(event.locationInWindow, from: nil) }
 
+    /// What a tap on a text does: its `action`, `""` for nothing; without one, a text showing `{end}`
+    /// switches it and one showing the track's words opens the menu (skins.md § `text`: `action`).
+    static func textAction(_ n: PlexampSceneNode) -> String {
+        if let action = n.node.properties["action"] as? String { return action }
+        let text = (n.node.properties["text"] as? String) ?? ""
+        if text.contains("{end}") { return "endFormat" }
+        if ["{title}", "{artist}", "{album}", "{albumYear}"].contains(where: text.contains) { return "menu" }
+        return ""
+    }
+
     static func isControl(_ n: PlexampSceneNode) -> Bool {
         switch n.type {
         case "button", "seek", "seekprint", "volume", "dial": return true
-        case "text": return n.node.properties["action"] as? String != nil && (n.node.properties["action"] as? String) != ""
+        case "text": return !Self.textAction(n).isEmpty
         default: return n.node.properties["role"] as? String == "button"
         }
     }
@@ -301,7 +313,7 @@ final class PlexampSkinMainView: NSView {
         if n.node.properties["role"] as? String == "button" {
             machine.runHandler("onTap", [.record(["node": .node(0), "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
         }
-        let action = n.node.value("action", machine: machine)?.text ?? ""
+        let action = n.type == "text" ? Self.textAction(n) : (n.node.value("action", machine: machine)?.text ?? "")
         guard !action.isEmpty else { return }
         MainActor.assumeIsolated {
             _ = host.perform(action, entry: n.entry, machine: machine, menuAt: { [weak self] menu in

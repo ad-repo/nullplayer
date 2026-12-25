@@ -9,13 +9,23 @@ struct PlexampSkinMetrics {
     /// Window points per skin point.
     var scale: Double
 
-    static func compute(_ json: [String: Any], window: CGSize) -> PlexampSkinMetrics {
+    /// `zoom`: window points per skin point before the skin's own scale rules, the desktop's Font Size
+    /// (Plexamp's Normal is 0.8: "a skin lays out in the window's size over 0.8", skins.md § `scale`).
+    /// A `fit` design is drawn as large as fits, whatever the zoom.
+    static func compute(_ json: [String: Any], window: CGSize, zoom: Double = 1) -> PlexampSkinMetrics {
         let w = max(Double(window.width), 1), h = max(Double(window.height), 1)
         if let fit = json["fit"] as? [NSNumber], fit.count == 2 {
             let fw = fit[0].doubleValue, fh = fit[1].doubleValue
             let s = min(w / fw, h / fh)
             return PlexampSkinMetrics(layoutSize: CGSize(width: w / s, height: h / s), scale: s)
         }
+        let z = max(zoom, 0.1)
+        let m = unzoomed(json, w: w / z, h: h / z)
+        return PlexampSkinMetrics(layoutSize: m.layoutSize, scale: m.scale * z)
+    }
+
+    private static func unzoomed(_ json: [String: Any], w: Double, h: Double) -> PlexampSkinMetrics {
+        let window = CGSize(width: w, height: h)
         if json["scale"] as? Bool == false { return PlexampSkinMetrics(layoutSize: window, scale: 1) }
         let config = (json["scale"] as? [String: Any]) ?? [:]
         func value(_ k: String, _ d: Double) -> Double { (config[k] as? NSNumber)?.doubleValue ?? d }
@@ -83,6 +93,9 @@ final class PlexampSkinStage {
     }
     /// A desktop window wears the landscape tree once it is this much wider than tall, unless the skin says.
     var landscapeAt = 1.3
+    /// Window points per skin point before the skin's scale rules: 1 in the harness, the desktop's 0.8 in
+    /// the window (`PlexampSkinMetrics.compute`).
+    var zoom = 1.0
     private(set) var lastScene: PlexampScene?
     /// The skin's queue as last laid out: under the player (`below`) or in its column beside it; nil
     /// while neither shows.
@@ -196,7 +209,7 @@ final class PlexampSkinStage {
     /// One frame of the player for a window of `window` points at `pixelRatio` device pixels a point.
     func frame(window: CGSize, pixelRatio: Double) -> CGImage? {
         // `queueAt` alone reads the whole window (skins.md § `below`).
-        let whole = PlexampSkinMetrics.compute(skin.json, window: window)
+        let whole = PlexampSkinMetrics.compute(skin.json, window: window, zoom: zoom)
         machine.inputs["width"] = .float(Double(whole.layoutSize.width))
         machine.inputs["height"] = .float(Double(whole.layoutSize.height))
         queueAt = resolveQueueAt()
@@ -208,7 +221,7 @@ final class PlexampSkinStage {
             var s = CGFloat(whole.scale)
             for _ in 0..<12 {
                 let part = CGSize(width: max(1, window.width - columnWidth(window.width, scale: s)), height: window.height)
-                s = (s + CGFloat(PlexampSkinMetrics.compute(skin.json, window: part).scale)) / 2
+                s = (s + CGFloat(PlexampSkinMetrics.compute(skin.json, window: part, zoom: zoom).scale)) / 2
             }
             let cw = columnWidth(window.width, scale: s)
             // "A screen that would leave the player under 320 points beside it keeps the queue below."
@@ -223,7 +236,7 @@ final class PlexampSkinStage {
         machine.inputs["queueAt"] = .int(queueAt)
         if columnRect != nil { scroll = 0 }
 
-        let metrics = PlexampSkinMetrics.compute(skin.json, window: playerRect.size)
+        let metrics = PlexampSkinMetrics.compute(skin.json, window: playerRect.size, zoom: zoom)
         lastMetrics = metrics
         let size = metrics.layoutSize
         var variant = variant(for: size)

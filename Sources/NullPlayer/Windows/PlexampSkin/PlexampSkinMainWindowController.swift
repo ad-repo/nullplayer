@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 /// through `PlexampSkinMainView`; with none selected, or one that fails to load, it shows
 /// `PlexampSkinDefault`, the family's own fallback. The user sizes the window; a skin switch keeps it.
 final class PlexampSkinMainWindowController: NSWindowController, MainWindowProviding, NSWindowDelegate {
-    /// A phone's shape, the size every skin is written for first.
-    static let defaultSize = NSSize(width: 390, height: 760)
+    /// Plexamp desktop's Desktop window, the state it opens in (measured: 960×640). A narrower or
+    /// taller window steps the skin through its other states (portrait, the queue below, compact).
+    static let defaultSize = NSSize(width: 960, height: 640)
     static let minimumSize = NSSize(width: 240, height: 240)
 
     private let importer = PlexampSkinImporter()
@@ -20,6 +21,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
     init() {
+        PlexampSkinHost.registerDefaults()
         let window = SkinnedBorderlessWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize),
                                              styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
         window.backgroundColor = .black
