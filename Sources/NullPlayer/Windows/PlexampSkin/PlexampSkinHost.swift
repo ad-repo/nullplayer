@@ -26,6 +26,9 @@ final class PlexampSkinHost {
     /// The skin last updated, so a skin going on restarts the clocks it reads.
     private weak var lastMachine: PlexampMachine?
     private var skinClock = 0.0
+    /// The queue's entries and ratings as last seen, and how many times they have changed (`queueVersion`).
+    private var queueSignature: Int?
+    private var queueVersion = 0
     private var clockSpeed = 1.0
     private var frameCount = 0
     private let audio = PlexampSkinAudio()
@@ -145,6 +148,14 @@ final class PlexampSkinHost {
         set("queueLength", .int(engine.playlist.count))
         set("queueLoadedAhead", .int(max(0, engine.playlist.count - engine.currentIndex - 1)))
         set("queueLoadedBehind", .int(max(0, engine.currentIndex)))
+        // `queueVersion` (language.md § Inputs): up by 1 each time the queue's entries change (added, removed,
+        // moved, rated), from 1 for the first queue seen, so a program that looks the queue over on a change
+        // does (Cassette's album sides: never, at 0).
+        var hasher = Hasher()
+        for t in engine.playlist { hasher.combine(t.id); hasher.combine(ratings[t.id] ?? nil) }
+        let signature = hasher.finalize()
+        if signature != queueSignature { queueSignature = signature; queueVersion += 1 }
+        set("queueVersion", .int(queueVersion))
         set("seed", .float(track.map { PlexampBuiltins.stableHash($0.url.absoluteString) } ?? 0))
         set("sampleRate", .float(Double(sampleRate)))
         set("bitrate", .float(Double(bitrate)))

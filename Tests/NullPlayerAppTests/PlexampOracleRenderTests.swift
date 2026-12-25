@@ -112,6 +112,7 @@ enum PlexampOracleFixture {
         m.inputs["queueLength"] = .int(15)
         m.inputs["queueLoadedAhead"] = .int(14)
         m.inputs["queueLoadedBehind"] = .int(0)
+        m.inputs["queueVersion"] = .int(1)
         m.inputs["rating"] = .int(-1)
         m.inputs["ratingStyle"] = .int(1)
         m.inputs["dark"] = .bool(true)
