@@ -20,6 +20,17 @@ extension MenuActions {
         defaults.set(!defaults.bool(forKey: PlexampSkinHost.besideKey), forKey: PlexampSkinHost.besideKey)
     }
 
+    /// A Skin Settings row: its `representedObject` is the setting's key and the value it sets.
+    @objc func setPlexampSkinSetting(_ sender: NSMenuItem) {
+        guard let pick = sender.representedObject as? [String: Double], let (key, value) = pick.first,
+              let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController else { return }
+        controller.setSkinSetting(key, to: value)
+    }
+
+    @objc func resetPlexampSkinSettings() {
+        (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.resetSkinSettings()
+    }
+
     /// The skins site, where people's skins are shared as `.plexampskin` downloads.
     @objc func getMorePlexampSkins() {
         guard let url = URL(string: "https://caldera.homes/music/skins") else { return }

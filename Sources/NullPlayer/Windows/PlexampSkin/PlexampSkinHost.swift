@@ -21,6 +21,9 @@ final class PlexampSkinHost {
     private let audio = PlexampSkinAudio()
     private var audioObserver: NSObjectProtocol?
     private var peaks = [Double](repeating: 0, count: 64)
+    private let details = PlexampSkinTrackDetails()
+    /// The volume `mute` put aside, given back by the next `mute`.
+    private var mutedVolume: Float?
     var spectrum: [Float] = []
     /// Asked to draw again when a cover arrives.
     var onContentChange: (() -> Void)?
@@ -59,6 +62,9 @@ final class PlexampSkinHost {
         skinClock += realDt * clockSpeed
         let track = engine.currentTrack
         if track?.id != lastTrackID { lastTrackID = track?.id; trackChangedAt = now }
+        details.onChange = onContentChange
+        details.follow(track)
+        let library = details.library
 
         let inputs = machine
         func set(_ name: String, _ v: PlexampValue) { inputs.inputs[name] = v }
@@ -73,7 +79,16 @@ final class PlexampSkinHost {
         set("progress", .float(duration > 0 ? min(1, position / duration) : 0))
         set("scrubbing", .float(scrubPosition == nil ? 0 : 1))
         set("volume", .float(Double(engine.volume)))
-        set("muted", .bool(engine.volume == 0))
+        // A volume raised while muted ends the mute: the next `mute` puts the new one aside.
+        if engine.volume > 0 { mutedVolume = nil }
+        set("muted", .bool(mutedVolume != nil))
+        // The app's theme: read each frame, so a change in System Settings reaches the skin live.
+        set("dark", .bool(NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua))
+        set("buffering", .bool(engine.isLoadingTrack || engine.isLoadingNewStreamingTrack))
+        set("eq", .bool(engine.isEQEnabled()))
+        set("seekprint", .array(details.seekprint))
+        let lossless = track.map { PlexampSkinTrackDetails.isLossless($0.url, bitrate: $0.bitrate) } ?? false
+        set("lossless", .bool(lossless))
         set("shuffled", .bool(engine.shuffleEnabled))
         set("repeat", .int(engine.repeatEnabled ? 2 : 0))
         set("queuePosition", .int(engine.currentIndex >= 0 ? engine.currentIndex + 1 : 0))
@@ -90,7 +105,7 @@ final class PlexampSkinHost {
         set("hasBattery", .bool(false))
         set("track", .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
-                              "number": .float(0), "disc": .float(0)]))
+                              "number": .float(Double(library.trackNumber)), "disc": .float(Double(library.discNumber))]))
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
         for hidden in ["speakersControl", "roomControl", "djControl", "signalPathControl", "showAlbumControl",
                        "showArtistControl", "castControl"] { set(hidden, .int(2)) }
@@ -113,7 +128,14 @@ final class PlexampSkinHost {
         let remaining = max(0, duration - position)
         content.fields = [
             "title": track?.title ?? "", "artist": track?.artist ?? "", "album": track?.album ?? "",
-            "albumYear": track?.album ?? "", "time": PlexampTemplate.format(.float(position), "time"),
+            "albumYear": PlexampSkinTrackDetails.albumYear(album: track?.album ?? "", year: library.year),
+            "year": library.year > 0 ? String(library.year) : "",
+            "trackNumber": library.trackNumber > 0 ? String(library.trackNumber) : "",
+            "discNumber": library.discNumber > 0 ? String(library.discNumber) : "",
+            "label": library.label,
+            // No signal-path grade (a Caldera player's) and no other server to name: empty, as the spec has them.
+            "quality": "", "source": "",
+            "time": PlexampTemplate.format(.float(position), "time"),
             "end": "-" + PlexampTemplate.format(.float(remaining), "time"),
             "duration": PlexampTemplate.format(.float(duration), "time"),
             "remaining": "-" + PlexampTemplate.format(.float(remaining), "time"),
@@ -217,7 +239,14 @@ final class PlexampSkinHost {
         case "repeat": engine.repeatEnabled.toggle()
         case "skipBack": engine.seek(to: max(0, engine.currentTime - 15))
         case "skipForward": engine.seek(to: engine.currentTime + 30)
-        case "mute": engine.volume = engine.volume > 0 ? 0 : 0.5
+        case "mute":
+            if let kept = mutedVolume {
+                engine.volume = kept
+                mutedVolume = nil
+            } else {
+                mutedVolume = engine.volume
+                engine.volume = 0
+            }
         case "menu": menuAt()
         case "queue": queue()
         case "eq": WindowManager.shared.toggleEqualizer()

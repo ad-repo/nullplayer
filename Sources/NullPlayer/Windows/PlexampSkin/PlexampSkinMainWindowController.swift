@@ -80,7 +80,36 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
             surfaceStyle = style
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         }
+        if let skin = presented?.skin {
+            settingsStore.apply(to: skin.machine, skin: skin.name, settings: PlexampSkinSetting.parse(skin.json["settings"]))
+        }
         skinView.skin = presented?.skin
+    }
+
+    // MARK: - Skin settings (skins.md § `settings`)
+
+    private let settingsStore = PlexampSkinSettingsStore()
+
+    /// The worn skin's settings, for Skins › Plexamp › Skin Settings.
+    var skinSettings: [PlexampSkinSetting] { skinView.skin.map { PlexampSkinSetting.parse($0.json["settings"]) } ?? [] }
+
+    /// Each setting's value as the skin reads it now.
+    var skinSettingValues: [String: Double] {
+        guard let skin = skinView.skin else { return [:] }
+        return Dictionary(uniqueKeysWithValues: skinSettings.map { ($0.key, skin.machine[$0.key].number) })
+    }
+
+    func setSkinSetting(_ key: String, to value: Double) {
+        guard let skin = skinView.skin else { return }
+        skin.machine[key] = .float(value)
+        settingsStore.set(value, for: key, skin: skin.name)
+    }
+
+    /// Reset to Defaults: every setting back to the skin's own default, the kept choices forgotten.
+    func resetSkinSettings() {
+        guard let skin = skinView.skin else { return }
+        settingsStore.reset(skin: skin.name)
+        for s in skinSettings { skin.machine[s.key] = .float(s.initial) }
     }
 
     // MARK: - Sizing
