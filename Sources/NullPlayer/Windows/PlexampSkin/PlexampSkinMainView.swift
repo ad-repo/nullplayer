@@ -230,6 +230,11 @@ final class PlexampSkinMainView: NSView {
     // MARK: - The pointer
 
     override func mouseDown(with event: NSEvent) {
+        // The host's round close button (`PlexampSkinStage.hostCloseRect`) does what a skin's `close` key does.
+        if let stage, let r = stage.hostCloseRect, r.contains(viewPoint(event)) {
+            MainActor.assumeIsolated { _ = host.perform("close", entry: nil, machine: stage.machine, menuAt: { _ in }, queue: {}) }
+            return
+        }
         guard let h = hit(viewPoint(event)) else {
             window?.performDrag(with: event)
             return

@@ -104,6 +104,8 @@ final class PlexampSkinStage {
     /// Window points at the top kept clear for the window's controls: the desktop's traffic lights
     /// (28 in Plexamp's window, measured), 0 without them.
     var topInset: CGFloat = 0
+    /// The desktop's round close button, in window points, while one is drawn (`drawHostClose`).
+    private(set) var hostCloseRect: CGRect?
     private(set) var lastScene: PlexampScene?
     /// The skin's queue as last laid out: under the player (`below`) or in its column beside it; nil
     /// while neither shows.
@@ -212,6 +214,34 @@ final class PlexampSkinStage {
         }
     }
 
+    /// The desktop's small round close button in the window's top right corner, for a skin showing no `close`
+    /// key of its own (skins.md § Actions `close`), as Plexamp desktop draws it (measured from its captures:
+    /// centred 24 points in from the top and the right, a 26-point translucent dark disc in a light ring, a
+    /// white down chevron). Only in a window with the traffic lights' band (`topInset`), as on the desktop.
+    private func drawHostClose(_ scene: PlexampScene, window: CGSize, _ ctx: CGContext) {
+        hostCloseRect = nil
+        guard topInset > 0 else { return }
+        var hasClose = false
+        scene.visit { if $0.type == "button", $0.node.properties["action"] as? String == "close" { hasClose = true } }
+        guard !hasClose else { return }
+        let c = CGPoint(x: window.width - 24, y: 24)
+        hostCloseRect = CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28)
+        ctx.saveGState()
+        ctx.setFillColor(CGColor(srgbRed: 0.75, green: 0.75, blue: 0.76, alpha: 1))
+        ctx.fillEllipse(in: CGRect(x: c.x - 14.2, y: c.y - 14.2, width: 28.4, height: 28.4))
+        ctx.setFillColor(CGColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 0.88))
+        ctx.setBlendMode(.copy)
+        ctx.fillEllipse(in: CGRect(x: c.x - 13, y: c.y - 13, width: 26, height: 26))
+        ctx.setBlendMode(.normal)
+        ctx.setStrokeColor(CGColor(gray: 1, alpha: 1))
+        ctx.setLineWidth(1.8); ctx.setLineCap(.round); ctx.setLineJoin(.round)
+        ctx.move(to: CGPoint(x: c.x - 4.6, y: c.y - 2.2))
+        ctx.addLine(to: CGPoint(x: c.x, y: c.y + 2.4))
+        ctx.addLine(to: CGPoint(x: c.x + 4.6, y: c.y - 2.2))
+        ctx.strokePath()
+        ctx.restoreGState()
+    }
+
     /// One frame of the player for a window of `window` points at `pixelRatio` device pixels a point.
     func frame(window: CGSize, pixelRatio: Double) -> CGImage? {
         // `queueAt` alone reads the whole window (skins.md § `below`).
@@ -311,6 +341,7 @@ final class PlexampSkinStage {
             renderer.scrollBox = nil
             belowHeight = 0
             lastBelow = below
+            drawHostClose(scene, window: window, ctx)
             return ctx.makeImage()
         }
 
@@ -332,6 +363,7 @@ final class PlexampSkinStage {
             }
         }
         lastBelow = below
+        drawHostClose(scene, window: window, ctx)
         return PlexampFrameClock.measure("image") { ctx.makeImage() }
     }
 
