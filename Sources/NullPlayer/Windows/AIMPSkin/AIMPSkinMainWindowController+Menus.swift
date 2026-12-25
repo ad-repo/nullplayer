@@ -25,11 +25,10 @@ extension AIMPSkinMainWindowController {
             guard let runtime = playlist.runtime, !runtime.host.player.sourcePlaylists.isEmpty else { return playlist.menu(clickedRow: clickedRow) }
             for tab in runtime.host.player.playlistTabs {
                 let item = ClosureMenuItem(title: tab.name) { [weak runtime] in
-                    guard let id = tab.id, let runtime else { return }
-                    // The tabs come round to the one opened.
-                    runtime.state.lists.playlistTabsTop = nil
-                    runtime.perform(.openPlaylist(id))
+                    if let id = tab.id { runtime?.openPlaylist(id) }
                 }
+                // The queue's own is what is open.
+                item.isEnabled = tab.id != nil
                 item.state = tab.lit ? .on : .off
                 menu.addItem(item)
             }

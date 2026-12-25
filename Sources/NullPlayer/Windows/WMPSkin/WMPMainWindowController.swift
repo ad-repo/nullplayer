@@ -411,7 +411,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             forName: .audioTrackDidFailToLoad, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.refreshHostState() } }
         // The catalog is a copy of the browser's selected source (W136), so it is rebuilt when that changes.
-        librarySourceObserver = LibrarySourceObserver { [weak self] in
+        librarySourceObserver = LibrarySourceObserver(listed: { [librarySource] in librarySource.source }) { [weak self] in
             guard let self, let runtime = self.scriptRuntime else { return }
             Task { await self.refreshLibrary(runtime) }
         }

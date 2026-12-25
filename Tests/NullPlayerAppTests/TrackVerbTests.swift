@@ -90,6 +90,16 @@ final class TrackVerbTests: XCTestCase {
         XCTAssertTrue(model.isLoading)
     }
 
+    /// A lone playlist's row names the queue it replaces; several rows, or another kind, do not.
+    func testOnlyALonePlaylistsRowIsTheQueuesPlaylist() {
+        let (_, actions) = makeRadioActions()
+        let rows = ["Mix", "Rock"].map { LibraryPlayable.localPlaylist(URL(fileURLWithPath: "/nullplayer-tests/\($0).m3u")) }
+        XCTAssertEqual(actions.queuePlaylist(of: [rows[0]])?.name, "Mix")
+        XCTAssertNil(actions.queuePlaylist(of: rows))
+        XCTAssertNil(actions.queuePlaylist(of: [.localFolder(URL(fileURLWithPath: "/nullplayer-tests"))]))
+        XCTAssertNil(actions.queuePlaylist(of: []))
+    }
+
     /// Re-adding an indexed video file must not re-probe it or replace its row.
     func testAddVideoFilesSkipsAnAlreadyIndexedFile() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("trackverb-\(UUID().uuidString).mp4")

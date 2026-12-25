@@ -6,8 +6,8 @@ extension AIMPSkinLayout {
     /// picture's height, the shown page's lit; a click on one shows its page.
     func pageTabs(_ tabs: AIMPSkinControl.Tabs, group: String, control: AIMPSkinControl, in rect: CGRect) -> (Look, [AIMPSkinTarget]) {
         let pages = skin.index.groups[group] ?? []
-        guard let row = tabs.row(in: rect), !pages.isEmpty else { return (.pageTabs(tabs, []), []) }
-        let picture = flow.image(tabs.picture) ?? flow.image(tabs.optionsPicture)
+        guard let row = tabs.row(in: rect), !pages.isEmpty else { return (.tabs([], picture: nil, clip: nil), []) }
+        let picture = controlTabPicture(tabs), clip = row.intersection(rect)
         let size = picture?.frameSize ?? CGSize(width: 0, height: row.height)
         let shown = flow.activePage(group)
         let links = flow.state.script.resourceLinks
@@ -25,12 +25,27 @@ extension AIMPSkinLayout {
                 box = CGRect(x: x, y: row.minY, width: width, height: size.height)
                 x += width
             }
-            pageTabs.append(AIMPSkinTab(rect: box, caption: caption, font: font, lit: i == shown, offsets: tabs.offsets))
+            // An idle page's caption is set in by `TextOffsetsActive` too, as its tab is measured.
+            pageTabs.append(controlTab(tabs, at: box, caption: caption, font: font, lit: i == shown, offsets: tabs.offsets, clip: clip))
         }
         let cells = pageTabs.enumerated().flatMap { i, tab in
             Self.tabTarget(control, .page(group: group, step: AIMPSkinStep(String(i))), tab: tab.rect, row: row, in: rect)
         }
-        return (.pageTabs(tabs, pageTabs), cells)
+        return (.tabs(pageTabs, picture: picture, clip: clip), cells)
+    }
+
+    /// The picture of a `TabControl`'s tabs.
+    func controlTabPicture(_ tabs: AIMPSkinControl.Tabs) -> AIMPSkinImage? { flow.image(tabs.picture) ?? flow.image(tabs.optionsPicture) }
+
+    /// A `TabControl`'s tab: its caption its `offsets` in from the tab's edges, centred unless
+    /// `TextAlignment` says not: AIMP 5.40 starts FUi's left-justified "Default" at its 30-px offset. A
+    /// left-aligned name is cut short at its inset, not moved left into it (FUi's column).
+    func controlTab(_ tabs: AIMPSkinControl.Tabs, at box: CGRect, caption: String, font: AIMPSkinFont, lit: Bool,
+                    offsets: AIMPSkinImage.Margins?, isLoading: Bool = false, clip: CGRect) -> AIMPSkinTab {
+        let inner = offsets?.inset(box) ?? box.insetBy(dx: 6, dy: 0)
+        let shown = tabs.alignment == .left ? CGRect(x: inner.minX, y: box.minY, width: max(0, inner.width), height: box.height) : box
+        return AIMPSkinTab(rect: box, caption: caption, font: font, lit: lit, isLoading: isLoading,
+                           captionBox: inner, captionClip: shown.intersection(clip), alignment: tabs.alignment)
     }
 
     /// A tab in a row that grows for its caption: the caption's width and its `offsets` either side, at
@@ -48,9 +63,10 @@ struct AIMPSkinTab: Sendable {
     let caption: String
     let font: AIMPSkinFont
     let lit: Bool
-    /// How far its caption is set in from its edges, as it was measured: an idle page's by
-    /// `TextOffsetsActive` too, an idle playlist's by `TextOffsets` (`Tabs.captionOffsets`).
-    let offsets: AIMPSkinImage.Margins?
     /// Its playlist's tracks are on their way: a spinner stands for the caption, the tab its size.
-    var isLoading = false
+    let isLoading: Bool
+    /// What the caption is placed in, by `alignment`, and what it is cut at.
+    let captionBox: CGRect
+    let captionClip: CGRect
+    let alignment: AIMPSkinTextAlign
 }

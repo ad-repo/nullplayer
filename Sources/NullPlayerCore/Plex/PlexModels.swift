@@ -368,19 +368,14 @@ public struct PlexPlaylist: Identifiable, Equatable {
         playlistType == "video"
     }
 
+    /// The library section a smart playlist queries. Its content is the section's path, or a URI
+    /// holding it escaped: `library://…/directory/%2Flibrary%2Fsections%2F<id>%2Fall…`.
     public var librarySectionID: String? {
-        guard let content = content,
-              let regex = Self.librarySectionRegex,
-              let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-              let range = Range(match.range(at: 1), in: content) else {
-            return nil
-        }
-        return String(content[range])
+        guard let decoded = content?.removingPercentEncoding,
+              let range = decoded.range(of: "/library/sections/") else { return nil }
+        let id = decoded[range.upperBound...].prefix { $0 != "/" && $0 != "?" }
+        return id.isEmpty ? nil : String(id)
     }
-
-    private static let librarySectionRegex: NSRegularExpression? = {
-        try? NSRegularExpression(pattern: #"/library/sections/(\d+)/"#)
-    }()
     
     public var formattedDuration: String? {
         guard let duration = duration else { return nil }

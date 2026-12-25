@@ -54,11 +54,9 @@ extension AIMPSkinMainView {
         }
         guard isInside(convert(event.locationInWindow, from: nil)) else { return }
         let pressed = inputFrame?.target(at: canvasPoint(event))
-        // A double click alone, not the third press of a triple one: opening replaces the queue. The
-        // tabs stay where they were drawn, the one clicked under the pointer.
+        // A double click alone, not the third press of a triple one: opening replaces the queue.
         if case .playlistTab(let id?, let scroll)? = pressed?.kind, event.clickCount == 2 {
-            skinState.lists.playlistTabsTop = scroll.shown.lowerBound
-            runtime?.perform(.openPlaylist(id))
+            runtime?.openPlaylist(id, from: scroll)
             return
         }
         guard let target = pressed, !target.kind.movesWindow else { return drag.begin(event) }
@@ -137,11 +135,6 @@ extension AIMPSkinMainView {
         skinState.lists.playlistTop = min(max(0, min(skinState.lists.playlistTop, maxTop) + rows), maxTop)
     }
 
-    /// The playlist tabs `tabs` further on (back where negative).
-    func scrollPlaylistTabs(_ scroll: AIMPSkinTabScroll, by tabs: Int) {
-        skinState.lists.playlistTabsTop = scroll.top(movedBy: tabs, from: skinState.lists.playlistTabsTop)
-    }
-
     /// A scroll view's thumb to the pointer: its middle there, the view following.
     func scrollView(_ target: AIMPSkinTarget, to point: CGPoint) {
         guard case .viewScroll(let view, let maxTop, let thumb) = target.kind, thumb > 0, maxTop > 0 else { return }
@@ -186,10 +179,10 @@ extension AIMPSkinMainView {
         // Over the playlist tabs or the bare row beside them, where some are out of view: a tab a notch,
         // or one for 30 points of a trackpad's swipe, along the row or up and down. AIMP's wheel turns to
         // the next playlist there, which here would replace the queue.
-        if let scroll = tabScroll(under: target), scroll.maxTop > 0 {
+        if case .playlistTab(_, let scroll)? = target?.kind, scroll.maxTop > 0 {
             let x = event.scrollingDeltaX, y = event.scrollingDeltaY, delta = abs(x) > abs(y) ? -x : -y
             let tabs = event.hasPreciseScrollingDeltas ? wholeRows(delta / 30) : delta == 0 ? 0 : delta > 0 ? 1 : -1
-            if tabs != 0 { scrollPlaylistTabs(scroll, by: tabs) }
+            if tabs != 0 { runtime?.scrollPlaylistTabs(scroll, by: tabs) }
             return
         }
         // Over a scroll view, even over a key in it, the wheel scrolls the view: 40 px a notch, or
@@ -207,14 +200,6 @@ extension AIMPSkinMainView {
         }
         let steps = wheelStepper.steps(for: event)
         if steps != 0 { wheel(over: target, steps: steps) }
-    }
-
-    /// The scroll of the playlist tabs `target` belongs to: a tab, or the row they stand in.
-    private func tabScroll(under target: AIMPSkinTarget?) -> AIMPSkinTabScroll? {
-        guard let target else { return nil }
-        return inputFrame?.targets.lazy.compactMap { other in
-            if other.control == target.control, case .playlistTab(_, let scroll) = other.kind { scroll } else { nil }
-        }.first
     }
 
     /// The wheel `steps` notches up (positive) or down over `target`: a control turns; anywhere else

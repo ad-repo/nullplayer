@@ -267,13 +267,8 @@ final class AIMPSkinRuntime {
         if playlistMoved { matchPlaylist() }
         var state = self.state
         if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
-        // Other playlists in the tabs (another source): from the lit one again.
-        if new.sourcePlaylists != old.sourcePlaylists {
-            state.lists.playlistTabsTop = nil
-        } else if new.queueHasTab != old.queueHasTab, let top = state.lists.playlistTabsTop {
-            // The queue's tab, before them all, came or went: the same ones stay in view.
-            state.lists.playlistTabsTop = max(0, top + (new.queueHasTab ? 1 : -1))
-        }
+        // Another playlist lit than where the user left the tabs: they show it.
+        if let place = state.lists.playlistTabs, place.lit != new.litPlaylist { state.lists.playlistTabs = nil }
         // A new track: another entry playing (`playingEntry`), not the same one at another index.
         // Removing, inserting or moving a row above it shifts its index, and AIMP 5.40 does not
         // jump to the playing row then (4X All-in-One: Delete on a row above it). Entries that
@@ -288,6 +283,22 @@ final class AIMPSkinRuntime {
         if !stateMoved { onStateChange?() }
         scheduleTick()
         updateClock()
+    }
+
+    /// Opens one of the source's playlists. `scroll`: where the tabs stood when one was double-clicked, which
+    /// they keep, it under the pointer; with none (the "Playlists list" menu) they come round to it.
+    func openPlaylist(_ id: String, from scroll: AIMPSkinTabScroll? = nil) {
+        let first = scroll.flatMap { player.playlistTabs.dropFirst($0.shown.lowerBound).first }
+        perform(.openPlaylist(id))
+        // After it is lit, which ends any earlier place.
+        state.lists.playlistTabs = first.map { .init(first: $0.id, lit: id) }
+    }
+
+    /// The playlist tabs `tabs` further on (back where negative).
+    func scrollPlaylistTabs(_ scroll: AIMPSkinTabScroll, by tabs: Int) {
+        let shown = player.playlistTabs, top = scroll.top(movedBy: tabs, from: state.lists.playlistTabs?.top(in: shown))
+        guard shown.indices.contains(top) else { return }
+        state.lists.playlistTabs = .init(first: shown[top].id, lit: player.litPlaylist)
     }
 
     /// Whether a new build of the playlist only filled in file sizes (read off the main thread after

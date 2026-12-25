@@ -36,8 +36,7 @@ final class AIMPSkinLayout {
         var look: Look
         /// Its click targets, topmost last, and its tooltip.
         var targets: [AIMPSkinTarget]
-        /// Its item's rect, which a view scroll bar's clicks stop at once `withScrolling` gives it
-        /// its target (`controls(of:in:)`).
+        /// Its item's rect, where the clicks of a target `withScrolling` gives it stop (`controls(of:in:)`).
         var hitClip: CGRect? = nil
         let hint: String?
         /// A key wired to what NullPlayer does not do: dimmed, and its tooltip says so.
@@ -96,11 +95,9 @@ final class AIMPSkinLayout {
         /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
         /// Left-aligned text starts `indent` in from the box's left edge.
         case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, indent: CGFloat = AIMPSkinLayout.searchMinIndent)
-        /// `PlaylistTabs`' tabs, those in view.
-        case playlistTabs(AIMPSkinControl.Tabs, [AIMPSkinTab])
-        /// A `TabControl`'s tabs in view: over a tabbed group's pages (`AIMPControlClass.pageTabs`), the
-        /// playlists or the library.
-        case pageTabs(AIMPSkinControl.Tabs, [AIMPSkinTab])
+        /// The tabs in view of a `TabControl` (over the playlists, the library or a tabbed group's pages) or
+        /// of `PlaylistTabs`, each `picture`'s first frame, its second where lit, drawn within `clip`.
+        case tabs([AIMPSkinTab], picture: AIMPSkinImage?, clip: CGRect?)
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
         case coverArt(AIMPControlClass.Cover)

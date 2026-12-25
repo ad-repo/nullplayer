@@ -275,7 +275,7 @@ enum PlaylistMenuBuilder {
         let engine = WindowManager.shared.audioEngine
         engine.clearPlaylist()
         engine.loadFiles(playlist.trackURLs)
-        engine.playlistName = playlist.name
+        engine.queuePlaylist = LibraryPlayable.localPlaylist(playlist.url).queuePlaylist
         return true
     }
 
@@ -289,15 +289,15 @@ enum PlaylistMenuBuilder {
         return engine.playlist.count > before
     }
 
-    /// The `.m3u`/`.m3u8` the user picks, named after its file; nil when cancelled or empty.
-    private static func promptPlaylist() -> Playlist? {
+    /// The `.m3u`/`.m3u8` the user picks; nil when cancelled or empty.
+    private static func promptPlaylist() -> (url: URL, trackURLs: [URL])? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.init(filenameExtension: "m3u")!, .init(filenameExtension: "m3u8")!]
         // `Playlist.load` resolves a relative entry against the playlist's folder; a local
         // `URL(string:)` test accepts a bare filename and returns something unplayable.
         guard panel.runModal() == .OK, let url = panel.url,
               let playlist = Playlist.load(from: url), !playlist.trackURLs.isEmpty else { return nil }
-        return playlist
+        return (url, playlist.trackURLs)
     }
 
     /// Save the queue as an extended M3U (`Playlist.m3u(for:)`). A write that fails is handed to
@@ -315,7 +315,7 @@ enum PlaylistMenuBuilder {
             return
         }
         // The queue is named after what it was saved as; the skins' playlist views follow the name.
-        engine.playlistName = url.deletingPathExtension().lastPathComponent
+        engine.queuePlaylist = LibraryPlayable.localPlaylist(url).queuePlaylist
         // A name is not a queue change: a reload would drop the selection and scroll position.
         WindowManager.shared.redrawPlaylistViews()
     }

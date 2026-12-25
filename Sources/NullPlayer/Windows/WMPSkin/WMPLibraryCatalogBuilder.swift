@@ -19,7 +19,8 @@ final class WMPLibrarySource {
     /// — and finding each fetched track by scanning `playables` was quadratic, on the main actor:
     /// it beachballed the app.
     private var indexByURL: [URL: Int] = [:]
-    private var source: LibraryBrowserSource = .local
+    /// The source the catalog was last asked to be built for.
+    private(set) var source: LibraryBrowserSource = .local
     /// Replaced together with `catalog`: a demand during a rebuild is about the old one.
     private var provider: WMPLibraryProvider?
     /// Fetches under way, by demand. A second request for the same playlist — a fast second

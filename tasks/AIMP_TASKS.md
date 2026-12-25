@@ -492,9 +492,9 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     which `AIMPSkinAIMP3+Shape` has already placed by its `TabsOffset`; only a comment ties the two,
     so a later change passing that offset for an AIMP 3.0 tab would apply it twice. `row(in:)`'s doc
     says it is nil only when the offsets leave no room, but a row can be non-nil and lie wholly
-    outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a
+    outside the control (`0,30,0,-40` on a 20-px control), where `drawTabs` draws nothing. And a
     `PlaylistTabs` tab with no picture now takes its fallback height (`min(height, 20)`) from the
-    offset row, not the control (`AIMPSkinLayout.playlistTabs`; a `TabControl`'s `tabControl` uses a fixed 20).
+    offset row, not the control (`AIMPSkinLayout.playlistTabs`; a `TabControl`'s `controlTabSize` uses a fixed 20).
     **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
     the fallback height's source is chosen and tested.
 

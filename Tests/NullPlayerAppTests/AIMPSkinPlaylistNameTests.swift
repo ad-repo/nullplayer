@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 @testable import NullPlayer
 
-/// The queue's name (`AudioEngine.playlistName`) and the AIMP labels that show it: the queue keeps
+/// The queue's name (`AudioEngine.queuePlaylist`) and the AIMP labels that show it: the queue keeps
 /// its name through appends, a replacement that is not a playlist brings back "Default", and each
 /// label reads the name the player's snapshot carries.
 @MainActor
@@ -11,18 +11,20 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
         Track(lightweightURL: URL(fileURLWithPath: "/nullplayer-tests/\(name).mp3"))
     }
 
+    private func named(_ name: String) -> QueuePlaylist { QueuePlaylist(name: name, id: name) }
+
     func testTheQueueKeepsItsNameThroughAppendsAndLosesItToAnotherQueue() {
         let engine = AudioEngine()
-        XCTAssertNil(engine.playlistName, "a queue built on the fly has none")
+        XCTAssertNil(engine.queuePlaylist?.name, "a queue built on the fly has none")
         engine.setPlaylistTracks([track("a")])
-        engine.playlistName = "Mix"
+        engine.queuePlaylist = named("Mix")
         engine.appendTracks([track("b")])
-        XCTAssertEqual(engine.playlistName, "Mix", "tracks added to a named queue keep its name")
+        XCTAssertEqual(engine.queuePlaylist?.name, "Mix", "tracks added to a named queue keep its name")
         engine.setPlaylistTracks([track("c")])
-        XCTAssertNil(engine.playlistName, "replacing the queue with anything but a playlist brings back Default")
-        engine.playlistName = "Mix"
+        XCTAssertNil(engine.queuePlaylist?.name, "replacing the queue with anything but a playlist brings back Default")
+        engine.queuePlaylist = named("Mix")
         engine.clearPlaylist()
-        XCTAssertNil(engine.playlistName, "clearing the queue brings back Default")
+        XCTAssertNil(engine.queuePlaylist?.name, "clearing the queue brings back Default")
     }
 
     func testTheSnapshotCarriesTheQueuesNameAndDefaultForAnUnnamedOne() {
@@ -31,7 +33,7 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
         let host = AIMPSkinAudioEngineHost(engine: engine) {}
         defer { host.stop() }
         XCTAssertEqual(host.snapshot().playlistName, AIMPSkinPlayerSnapshot.defaultPlaylistName)
-        engine.playlistName = "Road trip"
+        engine.queuePlaylist = named("Road trip")
         XCTAssertEqual(host.snapshot().playlistName, "Road trip")
     }
 
@@ -62,9 +64,9 @@ final class AIMPSkinPlaylistNameTests: XCTestCase {
     /// Adding files to an empty named queue keeps its name; files that import nothing change nothing.
     func testAppendingToAnEmptyNamedQueueKeepsItsName() {
         let engine = AudioEngine()
-        engine.playlistName = "Mix"
+        engine.queuePlaylist = named("Mix")
         engine.appendFiles([URL(fileURLWithPath: "/nullplayer-tests/missing-\(UUID().uuidString).mp3")])
         XCTAssertTrue(engine.playlist.isEmpty)
-        XCTAssertEqual(engine.playlistName, "Mix", "adding to an empty named queue is not a replacement")
+        XCTAssertEqual(engine.queuePlaylist?.name, "Mix", "adding to an empty named queue is not a replacement")
     }
 }

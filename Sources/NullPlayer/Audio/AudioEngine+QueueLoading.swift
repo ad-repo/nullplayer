@@ -2,15 +2,22 @@ import AppKit
 import NullPlayerCore
 import Foundation
 
+/// A playlist as the queue knows it (`AudioEngine.queuePlaylist`), made by `LibraryPlayable.queuePlaylist`.
+struct QueuePlaylist: Equatable {
+    let name: String
+    /// Unlike its name, no other playlist's: the source and its server, then the playlist's own id there.
+    let id: String
+}
+
 extension AudioEngine {
     // MARK: - File Loading
 
-    /// Replaces the queue's tracks. A replacement is not the queue it was, so it drops the queue's name too;
-    /// a caller that loaded a playlist sets the name after this.
+    /// Replaces the queue's tracks. A replacement is not the queue it was, so it is no longer that playlist's;
+    /// a caller that loaded a playlist sets `queuePlaylist` after this.
     func replaceQueue(with tracks: [Track]) {
         playlist.removeAll()
         playlist.append(contentsOf: tracks)
-        playlistName = nil
+        queuePlaylist = nil
     }
 
     func loadFiles(_ urls: [URL]) {
@@ -23,11 +30,11 @@ extension AudioEngine {
     /// The playlist's Add ▸: `loadFiles` on an empty queue, otherwise appends behind it and leaves
     /// the current track playing.
     func appendFiles(_ urls: [URL]) {
-        // An empty queue loads, which replaces it and so drops its name; adding to it keeps the name.
+        // An empty queue loads, which replaces it and so drops its playlist; adding to it keeps that.
         guard !playlist.isEmpty else {
-            let name = playlistName
+            let named = queuePlaylist
             loadFiles(urls)
-            playlistName = name
+            queuePlaylist = named
             return
         }
         let tracks = importableTracks(urls)

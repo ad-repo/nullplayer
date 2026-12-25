@@ -239,7 +239,7 @@ final class AIMPSkinAudioEngineHost {
         player.eqProfiles = EQProfileStore.shared.isEnabled
         player.playlist = playlistRows
         player.playlistIndex = engine.currentIndex
-        player.playlistName = engine.playlistName ?? AIMPSkinPlayerSnapshot.defaultPlaylistName
+        player.playlistName = engine.queuePlaylist?.name ?? AIMPSkinPlayerSnapshot.defaultPlaylistName
         player.sourcePlaylists = sourcePlaylists.names
         player.openPlaylist = sourcePlaylists.openID
         player.openingPlaylist = sourcePlaylists.openingID

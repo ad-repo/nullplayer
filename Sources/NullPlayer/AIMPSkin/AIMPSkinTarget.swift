@@ -58,7 +58,8 @@ struct AIMPSkinTarget: Equatable, Sendable {
         /// no further than `maxTop`.
         case playlistStep(rows: Int, maxTop: Int)
         /// A playlist's tab in the skin's row of them, drawn from tab `scroll.top` on; `id`: the source's
-        /// playlist it stands for, nil the queue's own. A double click opens it, the wheel scrolls the row.
+        /// playlist it stands for, nil the queue's own, or the bare row beside the tabs. A double click opens
+        /// it, the wheel scrolls the row.
         case playlistTab(id: String?, scroll: AIMPSkinTabScroll)
         /// A key that scrolls the playlist tabs (`PlaylistTabs.ScrollUp`, `ScrollDown`): a click moves
         /// the row `tabs` (-1 or 1).

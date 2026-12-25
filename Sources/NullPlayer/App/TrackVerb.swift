@@ -18,12 +18,14 @@ enum TrackVerb: CaseIterable {
     /// Whether the verb replaces what is playing, so a newer one supersedes it.
     var startsPlayback: Bool { self == .play || self == .playAndReplaceQueue }
 
+    /// `playlist`: the one `tracks` are, which a replaced queue is known by.
     @MainActor
-    func perform(_ tracks: [Track]) {
-        let engine = WindowManager.shared.audioEngine
+    func perform(_ tracks: [Track], of playlist: QueuePlaylist? = nil, on engine: AudioEngine = WindowManager.shared.audioEngine) {
         switch self {
         case .play: engine.playNow(tracks)
-        case .playAndReplaceQueue: engine.loadTracks(tracks)
+        case .playAndReplaceQueue:
+            engine.loadTracks(tracks)
+            engine.queuePlaylist = playlist
         case .playNext: engine.insertTracksAfterCurrent(tracks)
         case .addToQueue:
             let wasEmpty = engine.playlist.isEmpty
@@ -58,39 +60,42 @@ enum TrackVerb: CaseIterable {
     @MainActor
     static var currentPlayEpoch: Int { playEpoch }
 
-    /// Resolve the tracks, then perform. A failed resolve is logged and does nothing.
+    /// Resolve the tracks, then perform. A failed resolve is logged and does nothing. `onEnd` runs after
+    /// either, but not for a play superseded meanwhile (`playsSupersededNotification` tells of that).
     @MainActor
-    func run(_ resolve: @escaping @MainActor () async throws -> [Track]) {
+    func run(_ resolve: @escaping @MainActor () async throws -> [Track], of playlist: QueuePlaylist? = nil,
+             on engine: AudioEngine = WindowManager.shared.audioEngine, onEnd: (@MainActor () -> Void)? = nil) {
         let epoch = startsPlayback ? Self.supersedePendingPlays() : Self.playEpoch
         Task { @MainActor in
             do {
                 let tracks = try await resolve()
                 guard !startsPlayback || Self.playEpoch == epoch else { return }
-                perform(tracks)
+                perform(tracks, of: playlist, on: engine)
             } catch is CancellationError {
             } catch {
                 NSLog("%@ failed: %@", title, error.localizedDescription.redactingSensitiveURLQueryItems)
             }
+            if !startsPlayback || Self.playEpoch == epoch { onEnd?() }
         }
     }
 
     @MainActor
     func run(_ playable: LibraryPlayable) {
-        run { try await playable.tracks() }
+        run({ try await playable.tracks() }, of: playable.queuePlaylist)
     }
 
     // MARK: - Menu
 
     /// Append one item per verb, each resolving the row's tracks when chosen.
     @MainActor
-    static func addMenuItems(to menu: NSMenu, resolve: @escaping @MainActor () async throws -> [Track]) {
+    static func addMenuItems(to menu: NSMenu, of playlist: QueuePlaylist? = nil, resolve: @escaping @MainActor () async throws -> [Track]) {
         for verb in allCases {
-            menu.addItem(ClosureMenuItem(title: verb.title) { verb.run(resolve) })
+            menu.addItem(ClosureMenuItem(title: verb.title) { verb.run(resolve, of: playlist) })
         }
     }
 
     @MainActor
     static func addMenuItems(to menu: NSMenu, for playable: LibraryPlayable) {
-        addMenuItems(to: menu) { try await playable.tracks() }
+        addMenuItems(to: menu, of: playable.queuePlaylist) { try await playable.tracks() }
     }
 }

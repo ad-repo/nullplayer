@@ -314,9 +314,9 @@ extension AIMPSkinAIMP2 {
             return AIMPSkinImage.Margins(left: inset, top: number(tab + "TextOffset"), right: inset, bottom: 0)
         }
         let active = AIMPSkinFont(flat: fonts?["ActiveTab"]) ?? .standard
-        return AIMPSkinAIMP3.TabRow(offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0),
-                                    textOffsets: offsets("ActiveTab"), alignment: .center, activeFont: active, playingFont: active,
-                                    idleFont: AIMPSkinFont(flat: fonts?["CustomTab"]), idleTextOffsets: offsets("CustomTab"))
+        return AIMPSkinAIMP3.TabRow(offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0), tabs: .init(
+            font: active, activeFont: active, playingFont: active, isVertical: false, offsets: offsets("ActiveTab"), alignment: .center,
+            idleFont: AIMPSkinFont(flat: fonts?["CustomTab"]), idleOffsets: offsets("CustomTab")))
     }
 
     /// The panel's size as the skin was saved: version 3's `ParentBounds`, else its picture's

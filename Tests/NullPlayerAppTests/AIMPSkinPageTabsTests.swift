@@ -37,7 +37,7 @@ final class AIMPSkinPageTabsTests: XCTestCase {
         state.script["Views"].activePage = 1
         let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
         let tree = try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: CGSize(width: 400, height: 100)))
-        guard case .pageTabs(_, let tabs)? = layoutControl(named: "Tabs", in: tree.root)?.look else { return XCTFail("no page tabs drawn") }
+        guard case .tabs(let tabs, _, _)? = layoutControl(named: "Tabs", in: tree.root)?.look else { return XCTFail("no page tabs drawn") }
         XCTAssertEqual(tabs.map(\.caption), ["Now Playing", "Playlist", "Music Library"])
         XCTAssertEqual(tabs.map(\.lit), [false, true, false])
         let widths = tabs.map { (AIMPSkinText.width($0.caption, font: $0.font, shelf: skin.fontShelf) + 32).rounded(.up) }
@@ -56,16 +56,16 @@ final class AIMPSkinPageTabsTests: XCTestCase {
     /// Every page's caption is drawn as far in as its tab was measured by, `TextOffsetsActive`, whatever an
     /// idle playlist tab's `TextOffsets`: wider ones cut "Playlist" to "...".
     @MainActor func testAnIdlePagesCaptionIsSetInAsItWasMeasured() throws {
-        func drawn(_ options: String) throws -> (offsets: [AIMPSkinImage.Margins?], pixels: CFData?) {
+        func drawn(_ options: String) throws -> (tabs: [AIMPSkinTab], pixels: CFData?) {
             let skin = try tabSkin(options: options), size = CGSize(width: 400, height: 100)
             let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
             let tree = try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: size))
-            guard case .pageTabs(_, let tabs)? = layoutControl(named: "Tabs", in: tree.root)?.look else { throw CocoaError(.featureUnsupported) }
+            guard case .tabs(let tabs, _, _)? = layoutControl(named: "Tabs", in: tree.root)?.look else { throw CocoaError(.featureUnsupported) }
             let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, form: nil, host: AIMPSkinHostState(), state: AIMPSkinState()))
-            return (tabs.map(\.offsets), frame.image.dataProvider?.data)
+            return (tabs, frame.image.dataProvider?.data)
         }
         let plain = try drawn(""), wide = try drawn(#"<property name="TextOffsets" value="40,16,40,16"/>"#)
-        XCTAssertEqual(wide.offsets, Array(repeating: AIMPSkinImage.Margins("16,16,16,16"), count: 3))
+        XCTAssertEqual(wide.tabs.map(\.captionBox), wide.tabs.map { $0.rect.insetBy(dx: 16, dy: 16) })
         XCTAssertEqual(wide.pixels, plain.pixels)
     }
 

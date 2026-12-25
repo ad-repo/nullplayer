@@ -31,7 +31,7 @@ struct LibrarySourcePlaylist: Sendable {
             return cached.filter { playlist in
                 guard playlist.isAudioPlaylist else { return false }
                 guard playlist.smart, let section,
-                      let owner = smartPlaylistSection(playlist.content) else { return true }
+                      let owner = playlist.librarySectionID else { return true }
                 return owner == section
             }.map { .init(id: $0.id, name: $0.title, playable: .plexPlaylist($0)) }
         case .subsonic:
@@ -53,15 +53,6 @@ struct LibrarySourcePlaylist: Sendable {
             return []
         }
     }
-
-    /// The library section a Plex smart playlist queries: its content URI is
-    /// `library://…/directory/%2Flibrary%2Fsections%2F<id>%2Fall…`.
-    private static func smartPlaylistSection(_ content: String?) -> String? {
-        guard let decoded = content?.removingPercentEncoding,
-              let range = decoded.range(of: "/library/sections/") else { return nil }
-        let id = decoded[range.upperBound...].prefix { $0 != "/" && $0 != "?" }
-        return id.isEmpty ? nil : String(id)
-    }
 }
 
 /// Says when the source the library browser is on changed, or what it holds did: another source
@@ -69,11 +60,11 @@ struct LibrarySourcePlaylist: Sendable {
 @MainActor
 final class LibrarySourceObserver {
     private var observers: [NSObjectProtocol] = []
-    /// The source last seen. `LibraryBrowserSource` has no notification of its own: the browser
-    /// writes it to defaults, and a defaults change is compared against this.
-    private var source = LibraryBrowserSource.restored()
 
-    init(onChange: @escaping @MainActor () -> Void) {
+    /// `listed`: the source the owner last listed. `LibraryBrowserSource` has no notification of its own:
+    /// the browser writes it to defaults, and a defaults change is compared against this. The owner's, not
+    /// one kept here: a change it could not take yet is told again at the next write.
+    init(listed: @escaping @MainActor () -> LibraryBrowserSource?, onChange: @escaping @MainActor () -> Void) {
         // Each notification counts only when it is about the selected source: every server
         // announces its own preload, and reading the Plex lists again because Emby finished
         // loading re-listed playlists and refreshed every window for nothing.
@@ -97,10 +88,7 @@ final class LibrarySourceObserver {
         observers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil,
                                                                 queue: nil) { [weak self] _ in
             DispatchQueue.main.async {
-                guard let self else { return }
-                let source = LibraryBrowserSource.restored()
-                guard source != self.source else { return }
-                self.source = source
+                guard self != nil, LibraryBrowserSource.restored() != listed() else { return }
                 onChange()
             }
         })
