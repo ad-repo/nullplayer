@@ -205,6 +205,34 @@ final class AudioEngineCueBoundaryDetectorTests: XCTestCase {
         XCTAssertEqual(next([2, 0, 1], from: 1), 2, "still neighbours after a move")
     }
 
+    /// One sheet opened twice, by itself (its FILE line names the file) and through an audio file beside it:
+    /// the rows share the sheet and its offsets, not the file.
+    func testShouldAdvanceCueTrackAtBoundarySameSheetOtherFileReturnsNil() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CueBoundary-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let sheet = folder.appendingPathComponent("album.cue")
+        try """
+        FILE "album.wav" WAVE
+          TRACK 01 AUDIO
+            INDEX 01 00:00:00
+          TRACK 02 AUDIO
+            INDEX 01 02:00:00
+        """.write(to: sheet, atomically: true, encoding: .utf8)
+        let wav = try XCTUnwrap(AudioEngine.tracksForCueOrSibling(url: sheet))
+        let flac = try XCTUnwrap(AudioEngine.tracksForCueOrSibling(url: folder.appendingPathComponent("album.flac")))
+        XCTAssertEqual(wav[0].cueSourceURL, flac[1].cueSourceURL)
+
+        func next(_ playlist: [Track]) -> Int? {
+            AudioEngine.shouldAdvanceCueTrackAtBoundary(
+                currentIndex: 0, currentTime: 120, currentTrack: playlist[0], playlist: playlist)
+        }
+        XCTAssertNil(next([wav[0], flac[1]]))
+        XCTAssertNil(next([flac[0], wav[1]]))
+        XCTAssertEqual(next(wav), 1)
+        XCTAssertEqual(next(flac), 1)
+    }
+
     func testShouldAdvanceCueTrackAtBoundaryWithoutCueSourceReturnsNil() {
         // Current track is not a cue track (cueSourceURL is nil)
         let track1 = Track(

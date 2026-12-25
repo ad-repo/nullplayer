@@ -379,10 +379,12 @@ extension AudioEngine {
 
         let nextTrack = playlist[currentIndex + 1]
 
-        // Only advance if the next row goes on where this one ends: the same sheet, so the same backing
-        // file, and its next song, which it is not after a move or a removal of rows
+        // Only advance if the next row goes on where this one ends: the same sheet and backing file (a
+        // sheet opened through an audio file plays that file, not its FILE line's), and its next song,
+        // which it is not after a move or a removal of rows
         guard let currentCueSourceURL = currentTrack?.cueSourceURL,
               nextTrack.cueSourceURL == currentCueSourceURL,
+              nextTrack.url == currentTrack?.url,
               nextTrack.cueStartOffset == cueEnd else {
             return nil
         }
