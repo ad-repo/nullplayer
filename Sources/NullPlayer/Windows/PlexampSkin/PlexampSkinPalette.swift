@@ -1,11 +1,71 @@
 import AppKit
 
+/// A Plexamp skin as the window presents it: the skin, and the style NullPlayer's own windows wear
+/// beside it, worked out as it loads (off the main thread, before any view holds the skin).
+struct PlexampPresentedSkin {
+    let skin: PlexampSkin
+    let style: SkinnedSurfaceStyle
+
+    init(skin: PlexampSkin) {
+        self.skin = skin
+        style = PlexampSkinPalette.windowStyle(for: skin)
+    }
+}
+
 /// The colours NullPlayer's own windows wear beside a Plexamp skin. A skin declares no palette, so
-/// they are neutral until one is derived from what the skin draws (backlog).
+/// they are read from the player it draws, as Audion's are from its drawn face:
+///
+/// - **ground**: the dominant colour of the drawn player;
+/// - **text / current text**: the colour most of its words are set in, and its largest text's (the title);
+/// - **selection**: its most vivid colour (its accent), kept apart from the ground.
+///
+/// The frame is drawn once at a phone's size with no track, so the cover adds nothing of its own.
+/// A skin that cannot be drawn gets `neutral`. `SkinnedSurfaceStyle` runs every foreground through
+/// `legible`, and the ground wears metal where the drawn player is metal (`MetalFinish`).
 enum PlexampSkinPalette {
-    static let neutral = SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(
+    static let neutral = SkinnedSurfaceStyle(roles: neutralRoles)
+
+    /// The size the player is drawn at to be read: the phone shape every skin is written for first.
+    static let sampleSize = CGSize(width: 390, height: 760)
+
+    static func windowStyle(for skin: PlexampSkin) -> SkinnedSurfaceStyle {
+        let stage = PlexampSkinStage(skin: skin)
+        guard let drawn = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return neutral }
+        return SkinnedSurfaceStyle(roles: roles(drawn: drawn, scene: scene)).wearing(face: drawn)
+    }
+
+    static func roles(drawn: CGImage, scene: PlexampScene) -> SkinnedSurfaceRoles {
+        let palette = PlexampArtPalette.compute(drawn)
+        let ground = SkinnedSurfaceStyle.dominantColor(of: drawn) ?? color(palette.colors[0])
+        var area: [UInt32: CGFloat] = [:]
+        var largest: (size: Double, color: UInt32)?
+        scene.visit { n in
+            guard n.type == "text", !n.textWords.isEmpty, n.textColor >> 24 > 0x40 else { return }
+            area[n.textColor, default: 0] += n.frame.width * n.frame.height
+            if n.textStyle.size > largest?.size ?? 0 { largest = (n.textStyle.size, n.textColor) }
+        }
+        let text = area.max { $0.value < $1.value }.map { color($0.key) } ?? neutralRoles.text
+        let current = largest.map { color($0.color) } ?? text
+        let readable = SkinnedSurfaceStyle.legible(preferring: [current, text], on: ground)
+        let selection = SkinnedSurfaceStyle.legible(
+            preferring: [color(palette.accent), SkinnedSurfaceStyle.blend(ground, toward: readable, by: 0.35)],
+            on: ground, threshold: 1.3)
+        return roles(background: ground, text: text, currentText: current, selection: selection)
+    }
+
+    private static func color(_ c: UInt32) -> NSColor {
+        let v = PlexampColor.channels(c)
+        return NSColor(srgbRed: v.x, green: v.y, blue: v.z, alpha: 1)
+    }
+
+    private static let neutralRoles = roles(
         background: NSColor(calibratedWhite: 0.1, alpha: 1), text: NSColor(calibratedWhite: 0.8, alpha: 1),
-        currentText: .white, selectionBackground: NSColor(calibratedRed: 0.24, green: 0.38, blue: 0.62, alpha: 1),
-        selectionText: .white, treeText: NSColor(calibratedWhite: 0.8, alpha: 1),
-        treeSelection: NSColor(calibratedRed: 0.24, green: 0.38, blue: 0.62, alpha: 1)))
+        currentText: .white, selection: NSColor(calibratedRed: 0.24, green: 0.38, blue: 0.62, alpha: 1))
+
+    private static func roles(background: NSColor, text: NSColor, currentText: NSColor,
+                              selection: NSColor) -> SkinnedSurfaceRoles {
+        SkinnedSurfaceRoles(background: background, text: text, currentText: currentText,
+                            selectionBackground: selection, selectionText: currentText,
+                            treeText: text, treeSelection: selection)
+    }
 }

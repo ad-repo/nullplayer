@@ -42,8 +42,9 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     var skinSelection: SkinSelection { importer.selection }
     func selectedSkinURL() throws -> URL? { try importer.selectedSkinURL() }
 
-    static func loadSkin(at url: URL) async throws -> PlexampSkin {
-        try await Task.detached(priority: .userInitiated) { try PlexampSkin(url: url) }.value
+    /// Loads the skin and reads its window style from a frame of it, both off the main thread.
+    static func loadSkin(at url: URL) async throws -> PlexampPresentedSkin {
+        try await Task.detached(priority: .userInitiated) { PlexampPresentedSkin(skin: try PlexampSkin(url: url)) }.value
     }
 
     func importFromPanel() {
@@ -69,11 +70,17 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     // MARK: - Presenting
 
     /// With nil the default skin stands in; a skin that failed is logged, never shown as an error.
-    func present(_ shown: (skin: PlexampSkin, url: URL)?, error: Error?) {
+    func present(_ shown: (skin: PlexampPresentedSkin, url: URL)?, error: Error?) {
         if let shown { NSLog("PlexampSkin: loaded '%@'", shown.url.lastPathComponent) }
         if let error { NSLog("PlexampSkin: %@", "\(error)") }
         loadedSkinURL = shown?.url
-        skinView.skin = shown?.skin ?? (try? PlexampSkinDefault.skin())
+        let presented = shown?.skin ?? (try? PlexampSkinDefault.skin()).map(PlexampPresentedSkin.init)
+        let style = presented?.style ?? Self.unskinnedSurfaceStyle
+        if style != surfaceStyle {
+            surfaceStyle = style
+            NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
+        }
+        skinView.skin = presented?.skin
     }
 
     // MARK: - Sizing
