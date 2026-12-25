@@ -304,11 +304,10 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
         let name: String
         let lit: Bool
         let isLoading: Bool
-        var caption: String { isLoading ? "Loading…" : name }
     }
 
     /// The playlist tabs a skin shows: the source's playlists, the one the queue was loaded from lit,
-    /// or the one on its way, which says so. A queue from none of them has its own tab before them:
+    /// or the one on its way. A queue from none of them has its own tab before them:
     /// under its name, or beside other playlists "Queue", where AIMP's "Default" would read as one of them.
     var playlistTabs: [PlaylistTab] {
         let unnamed = playlistName == Self.defaultPlaylistName && !sourcePlaylists.isEmpty

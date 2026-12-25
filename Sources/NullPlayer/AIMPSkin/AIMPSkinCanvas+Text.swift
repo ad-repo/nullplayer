@@ -88,6 +88,32 @@ extension AIMPSkinCanvas {
         context.restoreGState()
     }
 
+    /// A spinner where a line of text would stand in `box`, turning by the clock, sized by the `tab` it is
+    /// in: a skin's insets may leave a line no height (Bliss Dark). Eight spokes, each fainter than the
+    /// next, as the library browser's (`LibraryBrowserListPainter.drawSpinner`, which draws on the main
+    /// thread only).
+    func drawSpinner(in box: CGRect, of tab: CGRect, alignment: AIMPSkinTextAlign, argb: UInt32) {
+        let spokes = 8, radius = min(6, tab.height * 0.3, tab.width / 2)
+        let x = switch alignment {
+        case .left: box.minX + radius
+        case .right: box.maxX - radius
+        default: box.midX
+        }
+        let turned = Int((clock * 10).truncatingRemainder(dividingBy: Double(spokes)))
+        context.saveGState()
+        context.setLineWidth(1.5)
+        context.setLineCap(.round)
+        for spoke in 0..<spokes {
+            let angle = CGFloat(spoke + turned) * 2 * .pi / CGFloat(spokes) - .pi / 2
+            let color = AIMPSkinText.color(argb)
+            context.setStrokeColor(color.copy(alpha: color.alpha * CGFloat(spoke + 1) / CGFloat(spokes)) ?? color)
+            context.move(to: CGPoint(x: x + cos(angle) * radius * 0.45, y: box.midY + sin(angle) * radius * 0.45))
+            context.addLine(to: CGPoint(x: x + cos(angle) * radius, y: box.midY + sin(angle) * radius))
+            context.strokePath()
+        }
+        context.restoreGState()
+    }
+
     /// A rule through each struck-out run of `line` (`AIMPSkinText.strikeout`), drawn from `x` on
     /// `baseline`: half the x-height up, the underline's thickness, in the run's colour (AIMP 5.40
     /// strikes a flat font's style bit 8 through, a test skin's `Tahoma,…,17,8`).

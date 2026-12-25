@@ -501,7 +501,8 @@ final class AIMPSkinRuntime {
         views.forEach { $0.updateEffectsActivity() }
         // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
-        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
+        // A playlist on its way turns a spinner in its tab, playing or not.
+        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine || player.openingPlaylist != nil) && seen
         let spectrumShown = seen && player.playState == .playing && features.spectrum
         if features.analyzes { analyzer.setNeeded(seen && player.playState == .playing) }
         let interval = spectrumShown ? 1.0 / 60 : 1.0 / 30

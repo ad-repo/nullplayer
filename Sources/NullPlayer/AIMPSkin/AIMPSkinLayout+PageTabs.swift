@@ -48,4 +48,6 @@ struct AIMPSkinPageTab: Sendable {
     let caption: String
     let font: AIMPSkinFont
     let lit: Bool
+    /// Its playlist's tracks are on their way: a spinner stands for the caption, the tab its size.
+    var isLoading = false
 }

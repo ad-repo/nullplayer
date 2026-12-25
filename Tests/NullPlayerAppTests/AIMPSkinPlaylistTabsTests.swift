@@ -78,14 +78,29 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(player(["Blues"], open: "Gone").playlistTabs.map(\.lit), [true, false], "a playlist the source no longer has")
     }
 
-    func testAPlaylistOnItsWayIsLitAndSaysSo() {
+    func testAPlaylistOnItsWayIsLitAndLoading() throws {
         var player = player(["Blues", "Rock"], open: "Blues", queue: "Blues")
         player.openingPlaylist = "id-Rock"
-        XCTAssertEqual(player.playlistTabs.map(\.caption), ["Blues", "Loading…"])
-        XCTAssertEqual(player.playlistTabs.map(\.name), ["Blues", "Rock"], "the menu keeps the name")
+        XCTAssertEqual(player.playlistTabs.map(\.isLoading), [false, true])
         XCTAssertEqual(player.playlistTabs.map(\.lit), [false, true])
         player.openPlaylist = nil
         XCTAssertEqual(player.playlistTabs.map(\.lit), [false, false, true], "the queue's, still there")
+
+        // Its tab keeps its place and size, a turning spinner for its name.
+        var host = AIMPSkinHostState()
+        func pixels(_ clock: Double, opening: String?, options: String = "") throws -> CFData? {
+            host.player = player
+            host.player.openingPlaylist = opening
+            host.feedback.clock = clock
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(try skin(options: options), size: CGSize(width: 200, height: 100), form: nil, host: host, state: AIMPSkinState()))
+            return frame.image.dataProvider?.data
+        }
+        XCTAssertNotEqual(try pixels(0, opening: "id-Rock"), try pixels(0.1, opening: "id-Rock"), "it turns")
+        XCTAssertEqual(try pixels(0, opening: nil), try pixels(0.1, opening: nil))
+        let noHeight = #"<property name="TextOffsetsActive" value="4,14,4,12"/>"#
+        XCTAssertNotEqual(try pixels(0, opening: "id-Rock", options: noHeight), try pixels(0.1, opening: "id-Rock", options: noHeight), "Bliss Dark's insets")
+        XCTAssertEqual(try laidOut(try skin(), player).tabs.map(\.rect).sorted { $0.minY < $1.minY },
+                       try laidOut(try skin(), self.player(["Blues", "Rock"])).tabs.map(\.rect).sorted { $0.minY < $1.minY })
     }
 
     func testTheRowScrollsWholeTabsToTheLitOne() {

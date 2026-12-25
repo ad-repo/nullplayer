@@ -290,9 +290,10 @@ extension AIMPSkinPainter {
     /// (`TextOffsets` when not lit) in from the tab's edges, centred unless `TextAlignment` says not: AIMP 5.40 starts FUi's
     /// left-justified "Default" at its 30-px offset.
     private func drawTabBox(_ tabs: AIMPSkinControl.Tabs, picture: AIMPSkinImage?, caption: String, font: AIMPSkinFont, lit: Bool,
-                            box: CGRect, clip: CGRect) {
+                            isLoading: Bool = false, box: CGRect, clip: CGRect) {
         paint(picture, in: box, frame: picture?.litFrame(lit) ?? 0)
         let inner = tabs.captionOffsets(lit: lit)?.inset(box) ?? box.insetBy(dx: 6, dy: 0)
+        guard !isLoading else { return canvas.drawSpinner(in: inner, of: box, alignment: tabs.alignment, argb: font.color) }
         // A left-aligned name is cut short at its inset, not moved left into it (FUi's column).
         let shown = tabs.alignment == .left ? CGRect(x: inner.minX, y: box.minY, width: max(0, inner.width), height: box.height) : box
         canvas.draw(caption, font: font, at: CGPoint(x: inner.minX, y: inner.midY), centeredIn: tabs.alignment == .center ? inner : nil,
@@ -306,7 +307,7 @@ extension AIMPSkinPainter {
             let picture = self.image(tabs.picture) ?? self.image(tabs.optionsPicture)
             for tab in pageTabs {
                 drawTabBox(tabs, picture: picture, caption: tab.caption, font: self.font(tab.font), lit: tab.lit,
-                           box: tab.rect, clip: clip ?? control)
+                           isLoading: tab.isLoading, box: tab.rect, clip: clip ?? control)
             }
         }
     }
@@ -318,6 +319,10 @@ extension AIMPSkinPainter {
             for tab in playlistTabs {
                 paint(picture, in: tab.rect, frame: picture?.litFrame(tab.lit) ?? 0)
                 let inner = tabs.captionOffsets(lit: tab.lit)?.inset(tab.rect) ?? tab.rect
+                guard !tab.isLoading else {
+                    canvas.drawSpinner(in: inner.insetBy(dx: 4, dy: 0), of: tab.rect, alignment: tabs.alignment, argb: self.font(tab.font).color)
+                    continue
+                }
                 canvas.draw(tab.caption, font: self.font(tab.font), at: CGPoint(x: inner.minX + 4, y: inner.midY),
                             centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: clip.map(inner.intersection) ?? inner, overflow: .ellipsize)
             }

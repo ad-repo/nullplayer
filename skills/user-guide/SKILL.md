@@ -431,7 +431,7 @@ Subsonic, Jellyfin or Emby), by name, the one playing lit. When the queue came f
 a tab of its own before them ("Queue", or its name).
 
 - Double-click a playlist's tab to play it. It replaces the queue, as **Play and Replace Queue** does. The tab
-  reads "Loading…" until the playlist's tracks are in, which for a long one on a server takes a few seconds.
+  shows a spinner until the playlist's tracks are in, which for a long one on a server takes a few seconds.
 - Where more tabs than fit, scroll over them with the wheel or a trackpad swipe, or use the skin's own arrow keys
   for them, if it has any.
 - A skin's "Playlists list" key (W10's three lines at the end of its tabs) lists them all in a menu.
