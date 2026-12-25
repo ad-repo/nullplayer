@@ -34,4 +34,4 @@ Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *Wha
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P8 | **particles, feedback, post, seekprint, dial** | 18/18/12/7/4 | each draws in the skins that use it, checked against the oracle |
+| P8 | **particles, post, seekprint, dial** (feedback, warp, `blur` and `backdropBlur` drawn: `format.md` § *Feedback, warp and blur*; `settle` and a feedback's `persist` still read as nothing) | 18/12/7/4 | each draws in the skins that use it, checked against the oracle |

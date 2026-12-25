@@ -10,8 +10,10 @@ final class PlexampRenderer {
     /// Device pixels per skin point, for shaders and offscreen layers.
     var pixelScale: Double = 2
     private var shaderCache: [String: (signature: [PlexampValue], image: CGImage)] = [:]
+    /// Each `feedback` node's last frame and each warp's program, kept across frames (`PlexampRenderer+Effects`).
+    let effects = PlexampEffectsStore()
     private var pictures: [String: CGImage] = [:]
-    private var content = PlexampSkinContent()
+    private(set) var content = PlexampSkinContent()
 
     /// A control by its tree node and the queue entry it stands for: scene nodes are made afresh each
     /// frame, so the pointer's control is named this way.
@@ -37,7 +39,7 @@ final class PlexampRenderer {
         self.shaders = shaders
     }
 
-    private var machine: PlexampMachine { skin.machine }
+    var machine: PlexampMachine { skin.machine }
 
     /// How far the page is scrolled up into the queue; a `fixed` node stays where it sits on the screen.
     private var scroll: CGFloat = 0
@@ -78,7 +80,7 @@ final class PlexampRenderer {
         return n.node.value(key, machine: machine)
     }
 
-    private func num(_ n: PlexampSceneNode, _ key: String) -> Double? {
+    func num(_ n: PlexampSceneNode, _ key: String) -> Double? {
         guard let v = value(n, key) else { return nil }
         if case .string = v { return nil }
         if case .void = v { return nil }
@@ -87,12 +89,12 @@ final class PlexampRenderer {
 
     private func color(_ n: PlexampSceneNode, _ key: String) -> UInt32? { value(n, key).flatMap(PlexampNode.color) }
 
-    private static func cg(_ c: UInt32) -> CGColor {
+    static func cg(_ c: UInt32) -> CGColor {
         let v = PlexampColor.channels(c)
         return CGColor(srgbRed: v.x, green: v.y, blue: v.z, alpha: v.w)
     }
 
-    private func draw(_ n: PlexampSceneNode, in ctx: CGContext) {
+    func draw(_ n: PlexampSceneNode, in ctx: CGContext) {
         let outer = (hovered, pressed)
         if hoveredControl != nil || pressedControl != nil {
             let key = Self.key(n)
@@ -125,22 +127,30 @@ final class PlexampRenderer {
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         }
         let radius = min(num(n, "radius") ?? 0, Double(min(frame.width, frame.height)) / 2)
-        paint(n, frame: frame, radius: CGFloat(radius), ctx)
-        if !n.children.isEmpty {
-            ctx.saveGState()
+        if let amount = num(n, "backdropBlur"), amount > 0.01 {
+            drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, ctx)
+        }
+        let body = { (c: CGContext) in
+            self.paint(n, frame: frame, radius: CGFloat(radius), c)
+            // A `post` and a `feedback` draw their children themselves, into their own surfaces.
+            guard !n.children.isEmpty, n.type != "post", n.type != "feedback" else { return }
+            c.saveGState()
             if n.node.properties["clip"] as? Bool == true {
-                ctx.addPath(CGPath(roundedRect: frame, cornerWidth: CGFloat(radius), cornerHeight: CGFloat(radius), transform: nil))
-                ctx.clip()
+                c.addPath(CGPath(roundedRect: frame, cornerWidth: CGFloat(radius), cornerHeight: CGFloat(radius), transform: nil))
+                c.clip()
             }
-            if n.type != "post" {
-                for child in ordered(n.children) { draw(child, in: ctx) }
-            }
-            ctx.restoreGState()
+            for child in self.ordered(n.children) { self.draw(child, in: c) }
+            c.restoreGState()
+        }
+        if let amount = num(n, "blur"), amount > 0.01 {
+            drawBlurred(frame: frame, amount: amount, ctx, body)
+        } else {
+            body(ctx)
         }
         if layered { ctx.endTransparencyLayer() }
     }
 
-    private func ordered(_ nodes: [PlexampSceneNode]) -> [PlexampSceneNode] {
+    func ordered(_ nodes: [PlexampSceneNode]) -> [PlexampSceneNode] {
         guard nodes.contains(where: { $0.node.style["zIndex"] != nil }) else { return nodes }
         return nodes.enumerated().sorted {
             let a = ($0.element.node.style["zIndex"] as? NSNumber)?.doubleValue ?? 0
@@ -174,12 +184,16 @@ final class PlexampRenderer {
         }
         switch n.type {
         case "shader":
-            if let image = shaderImage(n, frame: frame, image: content.cover, contentImage: nil) {
+            if let image = shaderImage(n, frame: frame, image: content.cover) {
                 clipped(ctx, shape, radius) { ctx.draw(flipped: image, in: frame) }
             }
+        case "feedback":
+            drawFeedback(n, frame: frame, shape: shape, radius: radius, ctx)
         case "post":
             let children = offscreen(frame) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } }
-            if let image = shaderImage(n, frame: frame, image: content.cover, contentImage: children) ?? children {
+            let extra = children.map { ["content": PlexampShaderRuntime.Input(image: $0, scale: CGSize(width: pixelScale, height: pixelScale),
+                                                                             lasting: false)] } ?? [:]
+            if let image = shaderImage(n, frame: frame, image: content.cover, extra: extra) ?? children {
                 clipped(ctx, shape, radius) { ctx.draw(flipped: image, in: frame) }
             }
         case "art":
@@ -211,7 +225,7 @@ final class PlexampRenderer {
         }
     }
 
-    private func clipped(_ ctx: CGContext, _ shape: CGPath, _ radius: CGFloat, _ body: () -> Void) {
+    func clipped(_ ctx: CGContext, _ shape: CGPath, _ radius: CGFloat, _ body: () -> Void) {
         guard radius > 0 else { body(); return }
         ctx.saveGState()
         ctx.addPath(shape)
@@ -220,8 +234,10 @@ final class PlexampRenderer {
         ctx.restoreGState()
     }
 
-    /// Draws `body` into a picture of `frame` at the device's pixels, the frame's top left its origin.
-    private func offscreen(_ frame: CGRect, _ body: (CGContext) -> Void) -> CGImage? {
+    /// Draws `body` into a picture of `frame` at `scale` pixels a point (the device's unless given), the
+    /// frame's top left its origin.
+    func offscreen(_ frame: CGRect, scale: Double? = nil, _ body: (CGContext) -> Void) -> CGImage? {
+        let pixelScale = scale ?? self.pixelScale
         let w = Int((frame.width * pixelScale).rounded(.up)), h = Int((frame.height * pixelScale).rounded(.up))
         guard w > 0, h > 0, w * h < 16_000_000,
               let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
@@ -236,7 +252,10 @@ final class PlexampRenderer {
 
     // MARK: - Shaders
 
-    private func shaderImage(_ n: PlexampSceneNode, frame: CGRect, image: CGImage?, contentImage: CGImage?) -> CGImage? {
+    /// The node's shader drawn over `frame`. `extra` are textures of the frame's own (a `post`'s `content`,
+    /// a `feedback`'s `previous`), which change every frame, so a shader given any is never cached.
+    func shaderImage(_ n: PlexampSceneNode, frame: CGRect, image: CGImage?,
+                     extra: [String: PlexampShaderRuntime.Input] = [:]) -> CGImage? {
         guard let shaders, let name = n.node.properties["shader"] as? String, let source = skin.package.shaders[name],
               let compiled = try? shaders.compile(name, source: source, library: skin.json["library"] as? String) else { return nil }
         let density = num(n, "density").map { min($0, pixelScale) } ?? pixelScale
@@ -257,14 +276,14 @@ final class PlexampRenderer {
         }
         let key = "\(ObjectIdentifier(n.node))/\(n.entry.map { "\(PlexampBuiltins.member($0, "queueIndex").number)" } ?? "")"
         if let hit = shaderCache[key], hit.signature == values, hit.image.width == Int(pixels.width), hit.image.height == Int(pixels.height),
-           contentImage == nil {
+           extra.isEmpty {
             return hit.image
         }
         var inputs: [String: PlexampShaderRuntime.Input] = [:]
         for texture in compiled.shader.textures {
             switch texture {
-            case "content":
-                inputs[texture] = .init(image: contentImage, scale: CGSize(width: pixelScale, height: pixelScale), lasting: false)
+            case _ where extra[texture] != nil:
+                inputs[texture] = extra[texture]
             default:
                 let picture = texture == "image" ? image : (n.node.properties["images"] as? [String: String])?[texture].flatMap(picture)
                 if let picture {
@@ -315,7 +334,7 @@ final class PlexampRenderer {
     private func drawArt(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ ctx: CGContext) {
         guard let image = artImage(n) else { return }
         if n.node.properties["shader"] != nil {
-            if let shaded = shaderImage(n, frame: frame, image: image, contentImage: nil) {
+            if let shaded = shaderImage(n, frame: frame, image: image) {
                 clipped(ctx, shape, radius) { ctx.draw(flipped: shaded, in: frame) }
             }
             return

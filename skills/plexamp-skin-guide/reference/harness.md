@@ -41,6 +41,17 @@ PLEXAMP_RENDER_OUT=/tmp/plexamp-sweep swift test --filter PlexampRenderSweepTest
 
 Confirm it took: `PLEXAMP_RENDER skins=<n> out=… failures=0`, and `<n>` × 2 PNGs in the folder.
 
+   `PLEXAMP_RENDER_SKINS` (comma-separated names) limits it to those skins; `PLEXAMP_RENDER_FRAMES`
+   draws that many frames a size (2 by default), the clock moving a 60th of a second each, so a
+   `feedback` trail builds up. The feedback and frosted-glass skins at 30 frames take 150 s:
+
+```bash
+PLEXAMP_RENDER_OUT=/tmp/plexamp-sweep-feedback PLEXAMP_RENDER_FRAMES=30 PLEXAMP_RENDER_SKINS=amp,apollonian,bloom,canon,datamosh,delay,dusk,hud,kaleido,liquid,marble,morphogen,phonautograph,phosphor,rose,scope,trinitron,washi,glass,rain swift test --filter PlexampRenderSweepTests 2>&1 | grep PLEXAMP_RENDER
+```
+
+   Confirm it took: `PLEXAMP_RENDER skins=20 … failures=0`. Marble's marbling moves only for 2 s
+   after a track change, and the fixture's track changed 12 s before, so it stays blank here.
+
 2. Pair each render with the site's preview picture, eight pairs a sheet (ImageMagick's `montage`).
 
 ```bash
