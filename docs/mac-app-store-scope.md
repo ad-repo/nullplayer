@@ -176,6 +176,7 @@ Related issue: **#240** (third-party notices audit and validation) provides the 
 - [ ] Verify Keychain credential storage and retrieval in sandboxed context.
 - [ ] Visualizations render correctly (Metal, spectrum analyzer, ProjectM).
 - [ ] EQ and reference tuning apply correctly.
+- [ ] A build signed with `com.apple.security.app-sandbox` launches and plays with the hosted audio units on (WOW, an EQ Profile, a modulation effect) (`tasks/MISC_TASKS.md` M175).
 - [ ] `--cli` flag is not available in MAS build (or fails gracefully with informative error).
 - [ ] MAS build does not write to `/usr/local/bin` or any non-sandboxed directory.
 - [ ] Privacy prompt for local network access appears and can be toggled in System Settings.
