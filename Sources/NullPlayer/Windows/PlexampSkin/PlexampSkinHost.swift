@@ -15,15 +15,34 @@ final class PlexampSkinHost {
     private var skinClock = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
-    private var bandAverages = SIMD3<Double>(repeating: 0.05)
-    private var bandAttack = SIMD3<Double>(repeating: 1)
-    private var previousBands = SIMD3<Double>(repeating: 0)
+    private let audio = PlexampSkinAudio()
+    private var audioObserver: NSObjectProtocol?
+    private var peaks = [Double](repeating: 0, count: 64)
     var spectrum: [Float] = []
     /// Asked to draw again when a cover arrives.
     var onContentChange: (() -> Void)?
 
     /// The seek bar's drag, shown in place of the player's position until it is let go.
     var scrubPosition: Double?
+
+    private static let consumerID = "plexampSkin"
+
+    /// The tap's full-rate stereo buffers, analysed where they are posted (the audio thread): only
+    /// `PlexampSkinAudio`'s lock is touched there, never the main actor.
+    init() {
+        WindowManager.shared.audioEngine.addFullStereoConsumer(Self.consumerID)
+        let audio = audio
+        audioObserver = NotificationCenter.default.addObserver(forName: .audioStereoPCMFullDataUpdated, object: nil,
+                                                               queue: nil) { note in
+            guard let left = note.userInfo?["left"] as? [Float], let right = note.userInfo?["right"] as? [Float] else { return }
+            audio.process(left: left, right: right, sampleRate: note.userInfo?["sampleRate"] as? Double ?? 44_100)
+        }
+    }
+
+    deinit {
+        if let audioObserver { NotificationCenter.default.removeObserver(audioObserver) }
+        MainActor.assumeIsolated { WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID) }
+    }
 
     /// Fills the machine's inputs and returns the content for one frame.
     func update(_ machine: PlexampMachine) -> PlexampSkinContent {
@@ -133,32 +152,34 @@ final class PlexampSkinHost {
         }
     }
 
-    /// The spectrum as the skin reads it: 64 display bands, and bass, mid and treble as MilkDrop
-    /// reads them, 1 the band's long-run average (language.md § *Inputs*).
+    /// What the music sounds like this frame (language.md § *Inputs*): the display spectrum (the app's
+    /// own bars) with peak caps, and everything `PlexampSkinAudio` takes from the tap.
     private func updateBands(_ machine: PlexampMachine, realDt: Double) {
         let levels = spectrum.map(Double.init)
-        guard !levels.isEmpty else { return }
-        let bands = (0..<64).map { i -> Double in levels[min(levels.count - 1, i * levels.count / 64)] }
-        machine.inputs["spectrum"] = .array(bands)
-        machine.inputs["peaks"] = .array(bands)
-        machine.inputs["peakmax"] = .float(bands.max() ?? 0)
-        func mean(_ r: Range<Int>) -> Double { r.isEmpty ? 0 : r.reduce(0) { $0 + bands[$1] } / Double(r.count) }
-        let now = SIMD3(mean(0..<6), mean(6..<28), mean(28..<64))
-        let k = min(1, realDt / 4)
-        bandAverages += (now - bandAverages) * k
-        let relative = SIMD3(now.x / max(bandAverages.x, 0.01), now.y / max(bandAverages.y, 0.01), now.z / max(bandAverages.z, 0.01))
-        let clamped = SIMD3(min(relative.x, 4), min(relative.y, 4), min(relative.z, 4))
-        bandAttack += (clamped - bandAttack) * min(1, realDt * 6)
-        let names = [("bass", 0), ("mid", 1), ("treb", 2)]
-        for (name, i) in names {
-            machine.inputs[name] = .float(clamped[i])
-            machine.inputs[name + "_att"] = .float(bandAttack[i])
-            machine.inputs[name + "_beat"] = .bool(clamped[i] > 1.3 && clamped[i] > previousBands[i] * 1.2)
+        if !levels.isEmpty {
+            let bars = (0..<64).map { i -> Double in levels[min(levels.count - 1, i * levels.count / 64)] }
+            let fall = pow(0.5, realDt / 0.4)
+            for i in 0..<64 { peaks[i] = max(bars[i], peaks[i] * fall) }
+            machine.inputs["spectrum"] = .array(bars)
+            machine.inputs["peaks"] = .array(peaks)
+            machine.inputs["peakmax"] = .float(peaks.max() ?? 0)
         }
-        machine.inputs["vol"] = .float((clamped.x + clamped.y + clamped.z) / 3)
-        machine.inputs["vol_att"] = .float((bandAttack.x + bandAttack.y + bandAttack.z) / 3)
-        machine.inputs["beat"] = .bool(clamped.x > 1.4 && clamped.x > previousBands.x * 1.25)
-        previousBands = clamped
+        let f = audio.take()
+        machine.inputs["levelL"] = .float(f.levelL)
+        machine.inputs["levelR"] = .float(f.levelR)
+        machine.inputs["waveL"] = .array(f.waveL)
+        machine.inputs["waveR"] = .array(f.waveR)
+        machine.inputs["fft"] = .array(f.fft)
+        for (i, name) in ["bass", "mid", "treb"].enumerated() {
+            machine.inputs[name] = .float(f.bands[i])
+            machine.inputs[name + "_att"] = .float(f.attack[i])
+            machine.inputs[name + "_beat"] = .bool(f.bandBeats[i])
+        }
+        machine.inputs["vol"] = .float((f.bands.x + f.bands.y + f.bands.z) / 3)
+        machine.inputs["vol_att"] = .float((f.attack.x + f.attack.y + f.attack.z) / 3)
+        machine.inputs["beat"] = .bool(f.beat)
+        // After the listener's volume, as the output would clip (the tap is before it).
+        machine.inputs["overload"] = .bool(f.peak * Double(engine.volume) >= 0.999)
     }
 
     // MARK: - Actions
