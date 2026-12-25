@@ -78,6 +78,16 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(player(["Blues"], open: "Gone").playlistTabs.map(\.lit), [true, false], "a playlist the source no longer has")
     }
 
+    func testAPlaylistOnItsWayIsLitAndSaysSo() {
+        var player = player(["Blues", "Rock"], open: "Blues", queue: "Blues")
+        player.openingPlaylist = "id-Rock"
+        XCTAssertEqual(player.playlistTabs.map(\.caption), ["Blues", "Loading…"])
+        XCTAssertEqual(player.playlistTabs.map(\.name), ["Blues", "Rock"], "the menu keeps the name")
+        XCTAssertEqual(player.playlistTabs.map(\.lit), [false, true])
+        player.openPlaylist = nil
+        XCTAssertEqual(player.playlistTabs.map(\.lit), [false, false, true], "the queue's, still there")
+    }
+
     func testTheRowScrollsWholeTabsToTheLitOne() {
         func scroll(_ lengths: [CGFloat], room: CGFloat, spacing: CGFloat = 0, top: Int? = nil, lit: Int = 0) -> [Int] {
             let scroll = AIMPSkinTabScroll(lengths: lengths, spacing: spacing, room: room, top: top, lit: lit)
@@ -310,6 +320,36 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         playlists.isShown = false
         XCTAssertEqual(playlists.names, [])
         XCTAssertEqual(lists, 1)
+    }
+
+    /// Lit from the double click until its tracks are in, it turned out empty, or another play started.
+    func testAPlaylistIsOpeningUntilItsTracksAreIn() async throws {
+        _ = NSApplication.shared
+        var ended: XCTestExpectation?
+        let playlists = AIMPSkinSourcePlaylists(engine: AudioEngine(), list: { _ in
+            ["A", "B"].map { .init(id: $0, name: $0, playable: .tracks([])) }
+        }, onChange: { ended?.fulfill() })
+        ended = expectation(description: "listed")
+        playlists.isShown = true
+        await fulfillment(of: [try XCTUnwrap(ended)], timeout: 2)
+
+        ended = expectation(description: "opening, then ended")
+        ended?.expectedFulfillmentCount = 2
+        playlists.open("A")
+        XCTAssertEqual(playlists.openingID, "A")
+        let play = TrackVerb.currentPlayEpoch
+        playlists.open("A")
+        XCTAssertTrue(TrackVerb.isCurrentPlay(play), "a second double click does not start the wait over")
+        await fulfillment(of: [try XCTUnwrap(ended)], timeout: 2)
+        XCTAssertNil(playlists.openingID, "it is empty")
+        XCTAssertNil(playlists.openID)
+
+        ended = nil
+        playlists.open("A")
+        playlists.open("B")
+        XCTAssertEqual(playlists.openingID, "B")
+        TrackVerb.supersedePendingPlays()
+        XCTAssertNil(playlists.openingID, "a play from the library")
     }
 
     func testOnlyASkinThatDrawsPlaylistTabsShowsThem() throws {

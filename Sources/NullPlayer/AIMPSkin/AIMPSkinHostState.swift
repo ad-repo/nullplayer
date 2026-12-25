@@ -290,19 +290,33 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// (`AIMPSkinSourcePlaylists`); and the one the queue was loaded from, by ID, nil for none of them.
     var sourcePlaylists: [SourcePlaylist] = []
     var openPlaylist: String?
+    /// The one being opened, its tracks still on their way.
+    var openingPlaylist: String?
 
     struct SourcePlaylist: Equatable, Sendable {
         let id: String
         let name: String
     }
 
-    /// The playlist tabs a skin shows: the source's playlists, the one the queue was loaded from lit.
-    /// A queue from none of them has its own tab before them, lit: under its name, or beside other
-    /// playlists "Queue", where AIMP's "Default" would read as one of them.
-    var playlistTabs: [(id: String?, name: String, lit: Bool)] {
+    struct PlaylistTab: Equatable, Sendable {
+        /// Nil for the queue's own.
+        let id: String?
+        let name: String
+        let lit: Bool
+        let isLoading: Bool
+        var caption: String { isLoading ? "Loading…" : name }
+    }
+
+    /// The playlist tabs a skin shows: the source's playlists, the one the queue was loaded from lit,
+    /// or the one on its way, which says so. A queue from none of them has its own tab before them:
+    /// under its name, or beside other playlists "Queue", where AIMP's "Default" would read as one of them.
+    var playlistTabs: [PlaylistTab] {
         let unnamed = playlistName == Self.defaultPlaylistName && !sourcePlaylists.isEmpty
-        return (queueHasTab ? [(nil, unnamed ? "Queue" : playlistName, true)] : [])
-            + sourcePlaylists.map { ($0.id, $0.name, $0.id == openPlaylist) }
+        let opening = sourcePlaylists.contains { $0.id == openingPlaylist } ? openingPlaylist : nil
+        let queue = PlaylistTab(id: nil, name: unnamed ? "Queue" : playlistName, lit: opening == nil, isLoading: false)
+        return (queueHasTab ? [queue] : []) + sourcePlaylists.map {
+            PlaylistTab(id: $0.id, name: $0.name, lit: $0.id == opening ?? openPlaylist, isLoading: $0.id == opening)
+        }
     }
 
     /// Whether the queue is none of the source's playlists.

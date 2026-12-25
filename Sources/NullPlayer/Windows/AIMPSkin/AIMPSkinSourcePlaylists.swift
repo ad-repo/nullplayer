@@ -13,6 +13,8 @@ final class AIMPSkinSourcePlaylists {
     private var listing: Task<Void, Never>?
     /// The playlist last opened here, and its name then.
     private var opened: LibrarySourcePlaylist?
+    /// The playlist whose tracks are on their way, and the play that is.
+    private var opening: (id: String, play: Int)?
 
     /// `list`: a source's playlists; a test passes its own.
     init(engine: AudioEngine, list: @escaping (LibraryBrowserSource) async -> [LibrarySourcePlaylist] = LibrarySourcePlaylist.list(of:),
@@ -42,20 +44,31 @@ final class AIMPSkinSourcePlaylists {
         return playlists.first { $0.name == name }?.id
     }
 
+    /// The playlist being opened: a server's of 16,000 tracks takes seconds. None once another play started.
+    var openingID: String? { opening.flatMap { TrackVerb.isCurrentPlay($0.play) ? $0.id : nil } }
+
     /// Replaces the queue with the playlist and plays it, once its tracks are in: not if another play
     /// was started meanwhile, nor for one with no tracks.
     func open(_ id: String) {
-        guard let playlist = playlists.first(where: { $0.id == id }) else { return }
+        guard id != openingID, let playlist = playlists.first(where: { $0.id == id }) else { return }
+        var play = 0
         TrackVerb.playAndReplaceQueue.run({
             let tracks = try await playlist.playable.tracks()
             guard !tracks.isEmpty else { throw CancellationError() }
             return tracks
-        }, performed: { [weak self] in
+        }, ended: { [weak self] performed in
             guard let self else { return }
-            self.engine.playlistName = playlist.name
-            self.opened = playlist
+            if performed {
+                self.engine.playlistName = playlist.name
+                self.opened = playlist
+            }
+            // A later one has its own `opening`.
+            if self.opening?.play == play { self.opening = nil }
             self.onChange()
         })
+        play = TrackVerb.currentPlayEpoch
+        opening = (id, play)
+        onChange()
     }
 
     private func refresh() {

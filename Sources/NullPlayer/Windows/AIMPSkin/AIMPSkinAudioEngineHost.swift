@@ -242,6 +242,7 @@ final class AIMPSkinAudioEngineHost {
         player.playlistName = engine.playlistName ?? AIMPSkinPlayerSnapshot.defaultPlaylistName
         player.sourcePlaylists = sourcePlaylists.names
         player.openPlaylist = sourcePlaylists.openID
+        player.openingPlaylist = sourcePlaylists.openingID
         player.libraryScanning = MediaLibrary.shared.isScanning
         return player
     }

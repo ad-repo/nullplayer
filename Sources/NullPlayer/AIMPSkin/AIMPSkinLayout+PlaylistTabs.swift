@@ -65,7 +65,7 @@ extension AIMPSkinLayout {
         let playlists = flow.host.player.playlistTabs
         let tabs = playlists.map { playlist in
             let font = playlist.lit ? measure.litFont : measure.idleFont
-            return AIMPSkinPageTab(rect: CGRect(origin: row.origin, size: measure.size(playlist.name, font, playlist.lit)), caption: playlist.name, font: font, lit: playlist.lit)
+            return AIMPSkinPageTab(rect: CGRect(origin: row.origin, size: measure.size(playlist.caption, font, playlist.lit)), caption: playlist.caption, font: font, lit: playlist.lit)
         }
         let lengths = tabs.map { measure.isVertical ? $0.rect.height : $0.rect.width }
         let scroll = AIMPSkinTabScroll(lengths: lengths, spacing: measure.spacing, room: measure.isVertical ? row.height : row.width,
