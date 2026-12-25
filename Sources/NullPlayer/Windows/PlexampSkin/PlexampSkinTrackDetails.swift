@@ -1,18 +1,28 @@
 import Foundation
 
-/// What a skin shows of the playing track that the `Track` itself doesn't carry: the library's year,
-/// track and disc number and label, and the track's loudness along its length (`seekprint`), each
-/// looked up once per track off the main thread, as AIMP's host looks up its details.
+/// What a skin shows of the playing track that the `Track` itself doesn't carry: the year, track and
+/// disc number, label and the file's format (codec, bit depth, rate, the server's length), and the
+/// track's loudness along its length (`seekprint`). Looked up once per track off the main thread: a
+/// local file in the library, a server's track with its manager's own single-item fetch (the call the
+/// EQ windows and Track Info already make).
 @MainActor
 final class PlexampSkinTrackDetails {
-    struct Library: Equatable {
+    struct Details: Equatable {
         var year = 0
         var trackNumber = 0
         var discNumber = 0
         var label = ""
+        /// The codec as the player names it ("FLAC"); empty when the source doesn't say.
+        var codec = ""
+        var bitDepth = 0
+        var sampleRate = 0
+        /// kbps.
+        var bitrate = 0
+        /// The length as the server keeps it (Plexamp shows this, not the decoded length); 0 unknown.
+        var duration: Double = 0
     }
 
-    private(set) var library = Library()
+    private(set) var current = Details()
     /// 64 values 0–1, flat until the track's waveform loads (skins.md § Inputs: `seekprint`).
     private(set) var seekprint = [Double](repeating: 0, count: 64)
     private var trackID: UUID?
@@ -22,21 +32,23 @@ final class PlexampSkinTrackDetails {
     func follow(_ track: Track?) {
         guard track?.id != trackID else { return }
         trackID = track?.id
-        library = Library()
+        current = Details()
         seekprint = [Double](repeating: 0, count: 64)
         guard let track else { return }
-        let id = track.id, url = track.url
-        Self.background.async { [weak self] in
-            let found = MediaLibrary.shared.findTrack(byURL: url).map {
-                Library(year: $0.year ?? 0, trackNumber: $0.trackNumber ?? 0, discNumber: $0.discNumber ?? 0,
-                        label: $0.discogsLabel ?? "")
-            }
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, self.trackID == id, let found else { return }
-                    self.library = found
-                    self.onChange?()
+        let id = track.id
+        if track.url.isFileURL {
+            let url = track.url
+            Self.background.async { [weak self] in
+                let found = MediaLibrary.shared.findTrack(byURL: url).map {
+                    Details(year: $0.year ?? 0, trackNumber: $0.trackNumber ?? 0, discNumber: $0.discNumber ?? 0,
+                            label: $0.discogsLabel ?? "")
                 }
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.take(found, for: id) } }
+            }
+        } else {
+            Task { [weak self] in
+                let found = await Self.server(track)
+                self?.take(found, for: id)
             }
         }
         Task { [weak self] in
@@ -45,6 +57,46 @@ final class PlexampSkinTrackDetails {
             self.seekprint = Self.seekprint(snapshot.samples)
             self.onChange?()
         }
+    }
+
+    private func take(_ found: Details?, for id: UUID) {
+        guard trackID == id, let found else { return }
+        current = found
+        onChange?()
+    }
+
+    /// A server's track by its own manager's single-item fetch. No source labels a track's album
+    /// without a second request, so a server track has no `{label}`.
+    // ponytail: Plex alone reports bit depth; the others' song records don't carry one.
+    private static func server(_ track: Track) async -> Details? {
+        if let key = track.plexRatingKey, let client = PlexManager.shared.serverClient,
+           let t = try? await client.fetchTrackDetails(trackID: key) {
+            let media = t.media.first
+            let stream = media?.parts.first?.streams.first { $0.streamType == .audio }
+            return Details(year: t.parentYear ?? 0, trackNumber: t.index ?? 0, discNumber: t.parentIndex ?? 0,
+                           codec: codecName(media?.audioCodec ?? stream?.codec), bitDepth: stream?.bitDepth ?? 0,
+                           sampleRate: media?.audioSampleRate ?? 0, bitrate: media?.bitrate ?? 0, duration: t.durationInSeconds)
+        }
+        if let id = track.subsonicId, let client = SubsonicManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
+            return Details(year: s.year ?? 0, trackNumber: s.track ?? 0, discNumber: s.discNumber ?? 0, codec: codecName(s.suffix),
+                           sampleRate: s.samplingRate ?? 0, bitrate: s.bitRate ?? 0, duration: Double(s.duration))
+        }
+        if let id = track.jellyfinId, let client = JellyfinManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
+            return Details(year: s.year ?? 0, trackNumber: s.track ?? 0, discNumber: s.discNumber ?? 0, codec: codecName(s.contentType),
+                           sampleRate: s.sampleRate ?? 0, bitrate: s.bitRate ?? 0, duration: Double(s.duration))
+        }
+        if let id = track.embyId, let client = EmbyManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
+            return Details(year: s.year ?? 0, trackNumber: s.track ?? 0, discNumber: s.discNumber ?? 0, codec: codecName(s.contentType),
+                           sampleRate: s.sampleRate ?? 0, bitrate: s.bitRate ?? 0, duration: Double(s.duration))
+        }
+        return nil
+    }
+
+    /// A codec or container as the player's codec line names it: "flac" → "FLAC".
+    nonisolated static func codecName(_ raw: String?) -> String {
+        let s = (raw ?? "").trimmingCharacters(in: .whitespaces)
+        if s.contains("/") { return codecName(String(s.split(separator: "/").last ?? "")) } // a MIME type
+        return s.uppercased()
     }
 
     /// The waveform's buckets as 64 points: each the loudest of its share, over the track's loudest.
@@ -63,13 +115,43 @@ final class PlexampSkinTrackDetails {
         return year > 0 ? "\(album) (\(year))" : album
     }
 
-    /// Whether a file's codec is lossless, by its container: what the track says of itself.
-    // ponytail: by extension; an .m4a is AAC unless its bitrate reads like ALAC. A decoder flag would be exact.
-    nonisolated static func isLossless(_ url: URL, bitrate: Int?) -> Bool {
-        switch url.pathExtension.lowercased() {
-        case "flac", "wav", "aif", "aiff", "ape", "wv", "dsf", "dff", "alac": return true
+    /// Whether a codec is lossless: the server's codec name, else the file's container.
+    // ponytail: by name; an .m4a is AAC unless its bitrate reads like ALAC. A decoder flag would be exact.
+    nonisolated static func isLossless(codec: String, url: URL, bitrate: Int?) -> Bool {
+        let name = codec.isEmpty ? url.pathExtension.lowercased() : codec.lowercased()
+        switch name {
+        case "flac", "wav", "aif", "aiff", "ape", "wv", "dsf", "dff", "alac", "pcm": return true
         case "m4a": return (bitrate ?? 0) > 500
         default: return false
         }
+    }
+
+    // MARK: - The format's words (skins.md § `text`)
+
+    /// `{bitrate}`: "320 kbps", or "2.1 Mbps" from 1000 kbps up, as value and unit apart too.
+    nonisolated static func bitrate(_ kbps: Int) -> (value: String, unit: String) {
+        guard kbps > 0 else { return ("", "") }
+        if kbps >= 1000 { return (PlexampValue.format((Double(kbps) / 100).rounded() / 10), "Mbps") }
+        return (String(kbps), "kbps")
+    }
+
+    /// `{sampleRate}`: "44.1 kHz", or "2.8 MHz" for DSD, as value and unit apart too.
+    nonisolated static func sampleRate(_ hz: Int) -> (value: String, unit: String) {
+        guard hz > 0 else { return ("", "") }
+        if hz >= 1_000_000 { return (PlexampValue.format((Double(hz) / 100_000).rounded() / 10), "MHz") }
+        return (PlexampValue.format(Double(hz) / 1000), "kHz")
+    }
+
+    /// `{format}`: the player's codec line in full, "FLAC 96 / 24" (rate, then depth) for a lossless
+    /// file, "MP3 320 kbps" for a lossy one.
+    nonisolated static func format(codec: String, lossless: Bool, sampleRate hz: Int, bitDepth: Int, bitrate kbps: Int) -> String {
+        guard !codec.isEmpty else { return "" }
+        if lossless, hz > 0 {
+            let rate = sampleRate(hz)
+            let r = rate.unit == "MHz" ? "\(rate.value) MHz" : rate.value
+            return bitDepth > 0 ? "\(codec) \(r) / \(bitDepth)" : "\(codec) \(r)"
+        }
+        let b = bitrate(kbps)
+        return b.value.isEmpty ? codec : "\(codec) \(b.value) \(b.unit)"
     }
 }
