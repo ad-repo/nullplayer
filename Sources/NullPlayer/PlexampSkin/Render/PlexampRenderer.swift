@@ -198,6 +198,9 @@ final class PlexampRenderer {
             drawSlider(n, frame: frame, ctx)
         case "spinner":
             drawSpinner(n, frame: frame, ctx)
+        case "particles":
+            PlexampParticles.draw(n, frame: frame, machine: machine, ink: color(n, "color") ?? 0xFFFF_FFFF,
+                                  paint: n.node.properties["shader"] == nil ? nil : shaderImage(n, frame: frame, image: content.cover, contentImage: nil), in: ctx)
         default:
             break
         }

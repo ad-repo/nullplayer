@@ -50,6 +50,16 @@ demos carry none.
 - **A colour uniform** (`float3`/`float4`) takes a program `color` as 0–1 channels: `metal` in
   `alloy` is `out color metal` (`#079de8`).
 - **`requires`** in `published` is the engine level; the nano needs 34 (`volumeControl`).
+- **A particle's `size` is points**: a `line`'s width (Amp's waveform is 2, Apollonian's glow
+  ribbon 7), a `circle`'s diameter (Bloom's pollen 12–30), a `square`'s side; a `path` or `icon`
+  fits `size` on its longer side, centred on `x, y`. Unset outputs read as `size` 2, `alpha` 1,
+  `x2, y2` the particle's own point, `color` the node's `color` (white without one).
+  `PlexampParticles` (`Render/PlexampParticles.swift`).
+- **`count` on a `particles` node** is a number, an expression, or a bare name the program keeps
+  (`"count": "wdN_n"` in Delay).
+- **`persist` is on no corpus `particles` node**: only feedback nodes carry it (Flurry, Dusk,
+  Washi, Phonautograph, Marble), so the per-particle memory is measured by its unit test alone.
+- **Only Qobuz paints particles with a shader** (`"shader": "balls"`): the shapes clip the shader drawn over the node.
 
 ## What the corpus uses
 
