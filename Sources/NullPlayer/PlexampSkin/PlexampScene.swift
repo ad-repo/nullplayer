@@ -15,7 +15,7 @@ final class PlexampSceneNode {
     var textStyle = PlexampTextStyle()
     var textWords = ""
     var textColor: UInt32 = 0xFFFF_FFFF
-    fileprivate var yoga: YGNodeRef?
+    var yoga: YGNodeRef?
     /// A `contain` node's children are laid out again inside the box it fits (`skins.md` § `contain`).
     fileprivate var innerRoot: YGNodeRef?
 
@@ -49,6 +49,8 @@ final class PlexampScene {
             // A `below` tree is as tall as it lays out (`height` nan); the player is the window's height.
             if size.height.isFinite { YGNodeStyleSetHeight(y, Float(size.height)) }
             layout(y, origin: .zero, scene: root)
+            // `step` and `baselineGrid` move texts by margins worked out from this layout; one more lays them out.
+            if PlexampBaselines.adjust(root) { layout(y, origin: .zero, scene: root) }
         }
     }
 
