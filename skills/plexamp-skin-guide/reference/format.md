@@ -92,5 +92,8 @@ queue entry; a resize or a skin switch starts it afresh. `decay`, `zoom` (about 
 `shader` gets it as `previous`, run `iterations` times; a `warp` runs `item()` at each grid point on
 the CPU and moves the frame by the grid, bilinearly, in an engine shader written in the skin language.
 `blur` is a Gaussian of that many points' standard deviation over the node and its children, padded
-three deviations; `backdropBlur` blurs the drawing under the node and draws it inside its shape.
-Not done: `settle`, `persist` on a feedback node (read as nothing).
+three deviations, by Metal Performance Shaders on the shader runtime; `backdropBlur` blurs the drawing under the node
+(its edges repeated) and draws it inside its shape. A turned node (`rotateX`/`rotateY`) is warped on the GPU too.
+`persist` on a feedback node and `settle` are read as nothing, and rightly: skins.md defines `persist` for
+`particles` only (each particle's `carry` kept across frames) and has no `settle` key, so Plexamp ignores both as
+unknown keys (checked 2026-12-25 against the spec; the six corpus skins carrying them score as Plexamp draws them).
