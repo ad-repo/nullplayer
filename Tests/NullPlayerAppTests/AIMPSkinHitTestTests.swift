@@ -357,6 +357,42 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(frame.target(at: CGPoint(x: 33, y: 20))?.name, "Volume", "on the ring")
     }
 
+    /// A switch is hit on its picture's drawn pixels only where an AIMP 3.0 skin says so
+    /// (`SkinHitTestMask` 1). Gentator's mute switch does, a ring over its transport keys, and a click in
+    /// its clear middle reaches them; ESET NOD32's does not, and takes a click beside its glyph. A mask that
+    /// draws nothing takes none: PCB's Repeat label is a lamp (AIMP 5.40, #1242).
+    @MainActor func testASwitchsClearPixelsLetAClickThroughWhereItsSkinNamesAHitMask() throws {
+        func reached(_ settings: String) throws -> String? {
+            // The switch over the key, both 8x8 at (2, 10), the switch drawing nothing.
+            let skin = try AIMPSkinTestFixtures.skin(objects: [("PlayPauseBtn", nil), ("MuteBtn", nil)], objectSettings: "SkinFrames=6\r\n" + settings,
+                                                     pictureSizes: ["PlayPauseBtn": (48, 8), "MuteBtn": (48, 8)], keyColoured: ["MuteBtn"])
+            let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin, form: nil))
+            let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, form: nil))
+            let play = try XCTUnwrap(frame.targets.firstIndex { $0.name == "PlayPauseBtn" }), mute = try XCTUnwrap(frame.targets.firstIndex { $0.name == "MuteBtn" })
+            XCTAssertLessThan(play, mute, "the switch lies over the key")
+            return frame.target(at: CGPoint(x: 6, y: 14))?.name
+        }
+        XCTAssertEqual(try reached("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=0\r\n"), "PlayPauseBtn")
+        XCTAssertEqual(try reached("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=5\r\n"), "PlayPauseBtn")
+        XCTAssertEqual(try reached("SkinHitTestMask=0\r\nSkinHitTestMaskFrame=0\r\n"), "MuteBtn")
+        XCTAssertEqual(try reached("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=6\r\n"), "MuteBtn", "past its frames")
+        XCTAssertEqual(try reached(""), "MuteBtn")
+    }
+
+    /// A button that names a hit mask takes no click beside it, even with nothing under it, where one
+    /// that names none does (AIMP 5.40: Crysis 2 Nanosuite's Next key, #1242).
+    @MainActor func testAButtonTakesNoClickBesideTheHitMaskItsSkinNames() throws {
+        func reached(_ settings: String) throws -> String? {
+            let skin = try AIMPSkinTestFixtures.skin(objects: [("NextBtn", nil)], objectSettings: "SkinFrames=2\r\n" + settings,
+                                                     pictureSizes: ["NextBtn": (16, 8)], keyColoured: ["NextBtn"])
+            let size = try XCTUnwrap(AIMPSkinRenderer.naturalSize(skin, form: nil))
+            return try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, form: nil)).target(at: CGPoint(x: 6, y: 14))?.name
+        }
+        XCTAssertNil(try reached("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=0\r\n"))
+        XCTAssertNil(try reached("SkinHitTestMask=1\r\nSkinHitTestMaskFrame=1\r\n"))
+        XCTAssertEqual(try reached("SkinHitTestMask=0\r\n"), "NextBtn")
+    }
+
     /// A 40x40 knob strip, two frames stacked: a grey ring, then its mask, the same ring grey by
     /// angle (4 px wide, clear inside and out).
     private static func ring() -> Data {

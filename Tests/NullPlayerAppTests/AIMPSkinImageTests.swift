@@ -252,6 +252,20 @@ final class AIMPSkinImageTests: XCTestCase {
         XCTAssertEqual(ase, [.stretch, .tile, .center, .stretch])
     }
 
+    /// An `ASEIMG32` says at byte 22 whether it is hit on a frame's drawn pixels, then which frame:
+    /// Gentator's mute switch 1 and 0, Kibtech's shuffle 1 and 6, the last of its seven; ESET NOD32's
+    /// mute switch 0, its whole rect (AIMP 5.40, #1242). A frame it does not have is none.
+    func testAnAIMP3PictureNamesItsHitMaskFrame() {
+        func mask(_ on: UInt8, _ frame: Int) -> Int? {
+            Self.ase(width: 14, height: 2, frames: 7, stacked: false, budget: AIMPSkinPixelBudget(), hitTest: (on, frame)) { _, _ in 10 }.hitTestMask
+        }
+        XCTAssertEqual(mask(1, 0), 0)
+        XCTAssertEqual(mask(1, 6), 6)
+        XCTAssertNil(mask(0, 6))
+        XCTAssertNil(mask(1, 7))
+        XCTAssertNil(mask(1, 0xFFFF_FFFF))
+    }
+
     /// A centred picture with margins keeps its middle its size and stretches its margins over the
     /// rest, shared by their widths, the near one rounded (AIMP 5.40, ad-repo/nullplayer#874):
     /// Kvadro Dark's 4-px group header, sliced 1 and 1, is a rule the width of the header, not a
@@ -678,12 +692,15 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// An `ASEIMG32` whose blue byte at (x, y) is `blue(x, y)`, opaque where it is not 0.
     private static func ase(width: Int, height: Int, frames: Int, stacked: Bool, budget: AIMPSkinPixelBudget, margins: [Int] = [0, 0, 0, 0],
-                            columns: [Int]? = nil, fill: UInt8 = 0, tag: String = "ASEIMG32", blue: (Int, Int) -> UInt8,
+                            columns: [Int]? = nil, fill: UInt8 = 0, tag: String = "ASEIMG32",
+                            hitTest: (on: UInt8, frame: Int) = (0, 0), blue: (Int, Int) -> UInt8,
                             onDecode: @escaping () -> Void = {}) -> AIMPSkinImage {
         var header = [UInt8](repeating: 0, count: 70)
         header.replaceSubrange(0..<8, with: Array(tag.utf8))
         func put(_ value: Int, at: Int) { for i in 0..<4 { header[at + i] = UInt8((value >> (8 * i)) & 0xFF) } }
         put(frames, at: 18)
+        header[22] = hitTest.on
+        put(hitTest.frame, at: 23)
         header[27] = stacked ? 1 : 0
         for (i, margin) in margins.enumerated() { put(margin, at: 28 + 4 * i) }
         header[44] = fill

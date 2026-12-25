@@ -187,6 +187,8 @@
 - Level meters move with the music in AIMP 2 and 3 skins (Gentator v1.0), and bar meters light as far as the
   level, from the side the skin sets, instead of all or nothing, in every AIMP skin (220V AIO, CYBERWAVE). AIMP
   skins' meters no longer run hot: they read the level as AIMP does, and swing with each beat (#1238).
+- AIMP 3 skins' keys and switches are clicked where the skin says, as in AIMP: Gentator v1.0's, NVIDIA's and
+  GREEX v2.0's transport keys no longer mute the player (#1242).
 
 #### Sound Effects
 

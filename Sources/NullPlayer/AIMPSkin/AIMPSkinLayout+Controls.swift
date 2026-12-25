@@ -624,6 +624,12 @@ extension AIMPSkinLayout {
             if count > 1, interaction.hovered == control.id, image?.firstFrameBlank == false { frame = count - 1 }
         }
         if turnedOff { return (turnedOffLook(), []) }
+        // An AIMP 3.0 picture that names its hit mask is hit on that frame's drawn pixels and nowhere
+        // else: Gentator's mute switch, a ring, lets clicks through its middle to the transport keys, and
+        // Crysis 2 Nanosuite's Next key takes none beside its picture. ESET NOD32's mute switch names
+        // none and takes a click beside its glyph (AIMP 5.40, #1242).
+        let namedMask = key.isKey ? image?.hitTestMask : nil
+        if let namedMask { mask = namedMask }
         // One bound to an AIMP action by its `Action` pin, four frames drawn only in the fourth
         // (nothing at rest or pressed), is no key at all: a press where no key is under it
         // moves the window (AIMP 5.40: RealPlayer 11's A-B key, in the gaps of the transport row it
@@ -631,8 +637,9 @@ extension AIMPSkinLayout {
         // do keys in runs of states, drawn in a lit run (MMD3's shuffle and repeat lamps).
         if runs.disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, mask == nil, isButton { return (look(frame, keyState), []) }
         // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
-        // switches, seven frames, the last blank).
-        let blankMask = mask == count - 1 && image?.lastFrameBlank == true
+        // switches, seven frames, the last blank). One the picture names is, and
+        // takes no click (AIMP 5.40: X-Metal's on-top lamp, PCB's Repeat and Shuffle labels).
+        let blankMask = namedMask == nil && mask == count - 1 && image?.lastFrameBlank == true
         // Hit as drawn: a mirrored key's pixels are mirrored too (`AIMPSkinControl.flipX`).
         func drawn(_ mask: AIMPAlphaMask?) -> AIMPAlphaMask? { mask?.flipped(x: control.flipX, y: control.flipY) }
         let hitMask = blankMask ? nil : drawn(AIMPAlphaMask.shared(mask.flatMap { image?.frame($0) }))

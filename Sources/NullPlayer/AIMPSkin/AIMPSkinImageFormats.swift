@@ -94,6 +94,7 @@ extension AIMPSkinImage {
         layout.columns = try columns(header, at: 45)
         // One fill byte names both: a tiled picture's spans repeat (Trident 4's row of dots).
         layout.tilesSpans = layout.fill == .tile
+        if try header.u8(at: 22) == 1 { layout.hitTestMask = try header.u32(at: 23) }
         // A 0×0 picture: AIMP 3.0 keeps one for every object, drawn or not.
         guard width > 0 || height > 0 else { return Header(width: 0, height: 0, layout: layout, pixels: nil) }
         // The header is 70 bytes (checked above), so the pixels are what follows it: added to 70, a
