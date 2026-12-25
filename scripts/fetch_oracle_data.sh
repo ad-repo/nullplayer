@@ -6,6 +6,13 @@
 #
 # Usage: scripts/fetch_oracle_data.sh [--force]
 #
+# Own download code, not bootstrap.sh's: its helpers fetch public frameworks into Frameworks/ and
+# fall back to a public URL, which a private data repo cannot serve.
+# Extraction happens in a staging directory first, so a failed run leaves the install untouched.
+# An existing file that differs from the release's copy is never overwritten unless --force
+# (identical ones, from an earlier release, are not conflicts); files a release drops are not
+# removed, so they stay in place after an update.
+#
 # A new release: cut it in the data repo (its README says how), then update TAG and SUMS here.
 set -euo pipefail
 
@@ -18,20 +25,60 @@ faae656ab0e594cd1ffd32b87fafa682b5581cf7837c960a7fe9230b2bc0d1e6  aimp-sources.t
 DEST="$HOME/Library/Application Support/NullPlayer"
 MARK="$DEST/.oracle-data-tag"
 
-if [[ "${1:-}" != "--force" && -f "$MARK" && "$(cat "$MARK")" == "$TAG" ]]; then
+FORCE=false
+if [[ "${1:-}" == "--force" ]]; then
+    FORCE=true
+fi
+
+if [[ "$FORCE" == false && -f "$MARK" && "$(cat "$MARK")" == "$TAG" ]]; then
     echo "Oracle data $TAG already installed in $DEST (--force fetches it again)"
     exit 0
 fi
 
+if ! command -v gh &> /dev/null; then
+    echo "Needs the GitHub CLI (gh): install it, then run gh auth login" >&2
+    exit 1
+fi
+if ! gh auth status &> /dev/null; then
+    echo "gh is not logged in to github.com; run gh auth login (the data repo is private)" >&2
+    exit 1
+fi
+
 TMP=$(mktemp -d)
 trap 'rm -r "$TMP"' EXIT
-for f in $(awk '{print $2}' <<<"$SUMS"); do
-    gh release download "$TAG" -R "$REPO" -p "$f" -D "$TMP"
-done
+
+while read -r _ name; do
+    gh release download "$TAG" -R "$REPO" -p "$name" -D "$TMP"
+done <<<"$SUMS"
 (cd "$TMP" && shasum -a 256 -c <<<"$SUMS")
-mkdir -p "$DEST"
-for f in $(awk '{print $2}' <<<"$SUMS"); do
-    tar -xf "$TMP/$f" -C "$DEST"
+
+STAGE="$TMP/stage"
+mkdir "$STAGE"
+while read -r _ name; do
+    tar -xf "$TMP/$name" -C "$STAGE"
+done <<<"$SUMS"
+
+# The layout the harnesses read (aimp_visual_pair.sh, the sonique oracle sweep).
+for dir in AIMPOracle/pairs AIMPOracle/sources SoniqueOracle/captures; do
+    if [[ ! -d "$STAGE/$dir" ]]; then
+        echo "Release $TAG has no $dir/ after extraction; the harnesses would not find it" >&2
+        exit 1
+    fi
 done
+
+conflicts=()
+while IFS= read -r f; do
+    if [[ -e "$DEST/$f" ]] && ! cmp -s "$STAGE/$f" "$DEST/$f"; then
+        conflicts+=("$f")
+    fi
+done < <(cd "$STAGE" && find . -type f | sed 's|^\./||')
+if (( ${#conflicts[@]} > 0 )) && [[ "$FORCE" == false ]]; then
+    echo "Refusing to overwrite ${#conflicts[@]} file(s) in $DEST that differ from the release, e.g. ${conflicts[0]}" >&2
+    echo "Move them aside, or rerun with --force to replace them with the release's copies." >&2
+    exit 1
+fi
+
+mkdir -p "$DEST"
+cp -Rf "$STAGE/." "$DEST/"
 echo "$TAG" > "$MARK"
 echo "Oracle data $TAG installed in $DEST"
