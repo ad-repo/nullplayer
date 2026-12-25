@@ -61,7 +61,7 @@ final class PlexampRenderer {
               backdropOnly: Bool = false, pull: CGFloat = 0) {
         self.content = content
         self.scroll = scroll
-        self.pull = max(0, pull)
+        self.pull = pull
         motion.beginFrame(now: machine.inputs["realTime"].number)
         self.backdropOnly = backdropOnly
         defer { self.backdropOnly = false }
@@ -179,10 +179,12 @@ final class PlexampRenderer {
         defer { ctx.restoreGState() }
         if scroll != 0, n.node.properties["fixed"] as? Bool == true { ctx.translateBy(x: 0, y: scroll) }
         if flattening !== n { applyTransform(n, frame: frame, entrance: entrance, ctx) }
-        if pull > 0, n.node.properties["bleed"] as? Bool == true, frame.height > 0 {
-            ctx.translateBy(x: 0, y: frame.maxY)
-            ctx.scaleBy(x: 1, y: (frame.height + pull) / frame.height)
-            ctx.translateBy(x: 0, y: -frame.maxY)
+        if pull != 0, n.node.properties["bleed"] as? Bool == true, frame.height > 0 {
+            // Pulled down it grows from its bottom edge, pushed up from its top (skins.md § `bleed`).
+            let edge = pull > 0 ? frame.maxY : frame.minY
+            ctx.translateBy(x: 0, y: edge)
+            ctx.scaleBy(x: 1, y: (frame.height + abs(pull)) / frame.height)
+            ctx.translateBy(x: 0, y: -edge)
         }
 
         let blend = n.node.properties["blend"] as? String

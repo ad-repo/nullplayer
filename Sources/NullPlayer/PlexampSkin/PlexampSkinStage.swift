@@ -111,8 +111,11 @@ final class PlexampSkinStage {
     /// Window points at the top kept clear for the window's controls: the desktop's traffic lights
     /// (28 in Plexamp's window, measured), 0 without them.
     var topInset: CGFloat = 0
-    /// How far the player is pulled down past its top, in skin points (a trackpad's rubber-band; 0 at rest).
+    /// How far the page is pulled past its end, in skin points (a trackpad's rubber-band; 0 at rest): down past
+    /// the player's top above 0, up past the below tree's end below 0.
     var pull: CGFloat = 0
+    /// Whether the page is scrolled as far as it goes into the queue (a push up past it rubber-bands).
+    var atPageEnd: Bool { hasBelow && belowHeight > 0 && scroll >= belowHeight - 0.5 }
     /// The desktop's round close button, in window points, while one is drawn (`drawHostClose`).
     private(set) var hostCloseRect: CGRect?
     private(set) var lastScene: PlexampScene?
@@ -370,9 +373,9 @@ final class PlexampSkinStage {
         scrollsBox = nil
         PlexampFrameClock.measure("draw") {
             inRegion(.zero) {
-                renderer.draw(scene, content: content, in: ctx, scroll: scroll, pull: scroll > 0 ? 0 : pull)
+                renderer.draw(scene, content: content, in: ctx, scroll: scroll, pull: pull)
                 if let below, scroll > 0 {
-                    renderer.draw(below, content: content, in: ctx, scroll: scroll - size.height)
+                    renderer.draw(below, content: content, in: ctx, scroll: scroll - size.height, pull: pull)
                 }
             }
         }

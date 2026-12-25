@@ -107,8 +107,8 @@ final class PlexampSkinMainView: NSView {
     private func tick() {
         guard let window, window.occlusionState.contains(.visible) else { return }
         // Let go, a rubber-banded player springs back.
-        if let stage, stage.pull > 0, ProcessInfo.processInfo.systemUptime - pulledAt > 0.08 {
-            stage.pull = stage.pull < 0.5 ? 0 : stage.pull * 0.8
+        if let stage, stage.pull != 0, ProcessInfo.processInfo.systemUptime - pulledAt > 0.08 {
+            stage.pull = abs(stage.pull) < 0.5 ? 0 : stage.pull * 0.8
             drawFrame()
             return
         }
@@ -448,6 +448,13 @@ final class PlexampSkinMainView: NSView {
             let overPlayer = stage.columnRect.map { !$0.contains(v) } ?? true
             if event.hasPreciseScrollingDeltas, overPlayer, stage.scroll <= 0, delta > 0 || stage.pull > 0 {
                 stage.pull = min(160, max(0, stage.pull + delta * 0.5))
+                pulledAt = ProcessInfo.processInfo.systemUptime
+                drawFrame()
+                return
+            }
+            // And pushed up past the end of its queue below.
+            if event.hasPreciseScrollingDeltas, stage.columnRect == nil, stage.atPageEnd, delta < 0 || stage.pull < 0 {
+                stage.pull = max(-160, min(0, stage.pull + delta * 0.5))
                 pulledAt = ProcessInfo.processInfo.systemUptime
                 drawFrame()
                 return
