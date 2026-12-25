@@ -1,6 +1,6 @@
 ---
 name: metal-gotchas
-description: Cross-cutting Metal pitfalls in NullPlayer's visualization code — command encoder ordering, render-to-texture y-flip, shader availability checks, and the AudioEngine spectrum coalescing pattern that fixes Classic/Spectrum bar stuttering. Use when writing Metal pipelines or chasing visualizer jitter/crash bugs.
+description: Cross-cutting Metal pitfalls in NullPlayer's visualization code — command encoder ordering, render-to-texture y-flip, blits into a framebufferOnly drawable, Metal validation, shader availability checks, and the AudioEngine spectrum coalescing pattern that fixes Classic/Spectrum bar stuttering. Use when writing Metal pipelines or chasing visualizer jitter/crash bugs.
 ---
 
 # Metal Gotchas
@@ -45,6 +45,24 @@ let callback: CVDisplayLinkOutputCallback = { _, _, _, _, _, context in
 ```
 
 This applies to both `SpectrumAnalyzerView` (Metal) and `VisualizationGLView` (OpenGL). Pure GL calls allocate few autoreleased objects, but the port bridges and any Foundation temporaries still leak without the pool, so wrap both. `MTKView`-driven paths (e.g. `SpectrogramPaneView`) draw on the main thread, whose run loop already drains a pool, so they don't need this.
+
+## A blit into the drawable needs `framebufferOnly = false`
+
+A `CAMetalLayer`'s drawables are `framebufferOnly` by default: a render pass may draw into them, and a
+blit (`copy(from:to:)`) may not. Metal validation rejects the blit ("destinationTexture must not be a
+framebufferOnly texture") and the debug layer aborts on it. Normal runs on the tested machine were not
+visibly affected, so the fault shows only under validation. Set `metalLayer.framebufferOnly = false` for a
+mode that copies into the drawable, and only while that mode is on, so the other modes keep the
+framebufferOnly layer: with it off for every mode, Fire's CPU use rose from about 21.0% to 22.7% (measured
+2026-12-24, Apple Silicon). `SpectrumAnalyzerView.syncFramebufferOnly()` is the example (vis_classic).
+
+A drawable vended before the switch keeps the old setting, so check `drawable.texture.isFramebufferOnly`
+before the blit and skip that frame.
+
+**Run Metal's validation on any new or changed Metal path**; it is what found this:
+
+- `MTL_DEBUG_LAYER=1` aborts on the first violation, with the call in the crash report.
+- Adding `MTL_DEBUG_LAYER_ERROR_MODE=nslog` logs each violation and carries on.
 
 ## Metal Render-to-Texture UV Y-Flip
 
