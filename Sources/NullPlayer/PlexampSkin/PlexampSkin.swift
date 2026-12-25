@@ -48,6 +48,11 @@ final class PlexampSkin {
     private var trees: [PlexampTreeVariant: Tree] = [:]
 
     lazy var words = PlexampSkinWords(json: package.json)
+    /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
+    lazy var readsSelf: Bool = {
+        let text = String(decoding: (try? JSONSerialization.data(withJSONObject: package.json)) ?? Data(), as: UTF8.self)
+        return text.range(of: #"\bself\b"#, options: .regularExpression) != nil
+    }()
     var name: String { package.name }
     var json: [String: Any] { package.json }
 

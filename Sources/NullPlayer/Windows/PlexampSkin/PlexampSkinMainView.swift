@@ -64,8 +64,8 @@ final class PlexampSkinMainView: NSView {
         super.viewDidMoveToWindow()
         timer?.invalidate()
         guard window != nil else { return }
-        // ponytail: one 30 fps clock while the window shows; a skin that is still could draw less often.
-        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.tick() }
+        // 60 fps while anything moves; a skin at rest draws a few times a second (`tick`).
+        let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -98,7 +98,22 @@ final class PlexampSkinMainView: NSView {
 
     private func tick() {
         guard let window, window.occlusionState.contains(.visible) else { return }
+        // A skin can stop drawing (skins.md § *What a skin costs*): after two frames that came out the same,
+        // draw a few times a second to notice what changes on its own, at once for anything the host says.
+        if restingFrames >= 2, !needsFrame, Date().timeIntervalSince(lastDrawn) < Self.restInterval { return }
         drawFrame()
+    }
+
+    static let restInterval: TimeInterval = 0.25
+    /// How many frames in a row came out the same as the one before, and that frame's pixels.
+    private var restingFrames = 0
+    private var lastPixels: CFData?
+    private var lastDrawn = Date.distantPast
+
+    /// Whether two frames are the same picture, byte for byte (`memcmp`: a fraction of a frame's cost).
+    static func samePixels(_ a: CFData?, _ b: CFData?) -> Bool {
+        guard let a, let b, CFDataGetLength(a) == CFDataGetLength(b), let pa = CFDataGetBytePtr(a), let pb = CFDataGetBytePtr(b) else { return false }
+        return memcmp(pa, pb, CFDataGetLength(a)) == 0
     }
 
     func updateSpectrum(_ levels: [Float]) { MainActor.assumeIsolated { host.spectrum = levels } }
@@ -109,11 +124,15 @@ final class PlexampSkinMainView: NSView {
         stage.content = content
         let scale = window?.backingScaleFactor ?? 2
         if let image = stage.frame(window: bounds.size, pixelRatio: Double(scale)) {
+            let pixels = image.dataProvider?.data
+            restingFrames = Self.samePixels(pixels, lastPixels) ? restingFrames + 1 : 0
+            lastPixels = pixels
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer?.contents = image
             CATransaction.commit()
         }
+        lastDrawn = Date()
         // One-frame inputs: lit for the frame after their event, then off.
         stage.machine.inputs["dialTick"] = .float(0)
         stage.machine.inputs["seekTap"] = .float(0)

@@ -248,13 +248,16 @@ final class PlexampSkinStage {
         machine.inputs["regular"] = .bool(variant.regular)
         machine.inputs["compact"] = .bool(!variant.regular)
         machine.inputs["queueScroll"] = .float(Double(columnScroll))
-        machine.beginFrame()
-        machine.runMain()
+        PlexampFrameClock.measure("program") {
+            machine.beginFrame()
+            machine.runMain()
+        }
         guard let tree = try? skin.tree(variant) else { return nil }
         let pixelScale = pixelRatio * metrics.scale
         let hoveredEntry = renderer.hoveredControl.map(\.entry)
-        let scene = PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale,
-                                 hoveredEntry: hoveredEntry)
+        let scene = PlexampFrameClock.measure("scene") {
+            PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry)
+        }
         lastScene = scene
         publish(scene)
         let w = Int((window.width * pixelRatio).rounded()), h = Int((window.height * pixelRatio).rounded())
@@ -303,19 +306,25 @@ final class PlexampSkinStage {
             return ctx.makeImage()
         }
 
-        let below = hasBelow ? tree.below.map { PlexampScene(skin: skin, tree: $0, size: CGSize(width: size.width, height: .nan),
-                                                              content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry) } : nil
-        belowHeight = below?.contentHeight ?? 0
+        // The queue under the player is laid out while it shows, and once to learn how far the page scrolls.
+        let needsBelow = hasBelow && (scroll > 0 || belowHeight == 0)
+        let below = PlexampFrameClock.measure("below") {
+            needsBelow ? tree.below.map { PlexampScene(skin: skin, tree: $0, size: CGSize(width: size.width, height: .nan),
+                                                       content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry) } : nil
+        }
+        if let below { belowHeight = below.contentHeight } else if !hasBelow { belowHeight = 0 }
         scroll = min(max(0, scroll), belowHeight)
         scrollsBox = nil
-        inRegion(.zero) {
-            renderer.draw(scene, content: content, in: ctx, scroll: scroll)
-            if let below, scroll > 0 {
-                renderer.draw(below, content: content, in: ctx, scroll: scroll - size.height)
+        PlexampFrameClock.measure("draw") {
+            inRegion(.zero) {
+                renderer.draw(scene, content: content, in: ctx, scroll: scroll)
+                if let below, scroll > 0 {
+                    renderer.draw(below, content: content, in: ctx, scroll: scroll - size.height)
+                }
             }
         }
         lastBelow = below
-        return ctx.makeImage()
+        return PlexampFrameClock.measure("image") { ctx.makeImage() }
     }
 
     private static func fade(_ json: [String: Any]) -> CGFloat { CGFloat((json["queueFade"] as? NSNumber)?.doubleValue ?? 0) }

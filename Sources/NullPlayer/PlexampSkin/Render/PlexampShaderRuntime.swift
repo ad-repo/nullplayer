@@ -76,11 +76,16 @@ final class PlexampShaderRuntime {
         if let hit = textureCache[key], hit.image === image { return hit.texture }
         let w = image.width, h = image.height
         guard let t = makeTexture(width: w, height: h) else { return nil }
-        var bytes = [UInt8](repeating: 0, count: w * h * 4)
-        guard let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * 4)
+        if Self.isDeviceRGBA(image), let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) {
+            // Already the texture's layout (a shader's own output): its bytes as they are, no redraw.
+            t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: image.bytesPerRow)
+        } else {
+            var bytes = [UInt8](repeating: 0, count: w * h * 4)
+            guard let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * 4)
+        }
         guard lasting else { return t }
         if textureCache.count > 64 { textureCache.removeAll() }
         textureCache[key] = (image, t)
@@ -91,7 +96,7 @@ final class PlexampShaderRuntime {
     func run(_ c: Compiled, pixels: CGSize, scale: Double, value: (PlexampTranslatedShader.Uniform) -> PlexampValue,
              inputs: [String: Input]) -> CGImage? {
         let w = Int(pixels.width.rounded()), h = Int(pixels.height.rounded())
-        guard w > 0, h > 0, w * h <= 16_000_000, let out = makeTexture(width: w, height: h),
+        guard w > 0, h > 0, w * h <= 16_000_000, let (out, pixelsBuffer, rowBytes) = makeOutput(width: w, height: h),
               let buffer = device.makeBuffer(length: c.shader.bufferSize, options: .storageModeShared) else { return nil }
         let base = buffer.contents()
         for u in c.shader.uniforms {
@@ -113,23 +118,47 @@ final class PlexampShaderRuntime {
         encoder.setBuffer(buffer, offset: 0, index: 0)
         encoder.setSamplerState(linear, index: 0)
         for (i, name) in c.shader.textures.enumerated() {
-            let t = inputs[name].flatMap { input in input.image.flatMap { texture(for: $0, lasting: input.lasting) } } ?? blank
+            let t = PlexampFrameClock.measure("sh.upload") { inputs[name].flatMap { input in input.image.flatMap { texture(for: $0, lasting: input.lasting) } } ?? blank }
             encoder.setTexture(t, index: i + 1)
         }
         let tw = c.pipeline.threadExecutionWidth, th = max(1, c.pipeline.maxTotalThreadsPerThreadgroup / tw)
         encoder.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
         encoder.endEncoding()
         commands.commit()
-        commands.waitUntilCompleted()
-        return Self.image(out)
+        PlexampFrameClock.measure("sh.gpu") { commands.waitUntilCompleted() }
+        return PlexampFrameClock.measure("sh.readback") { Self.image(pixelsBuffer, width: w, height: h, bytesPerRow: rowBytes) }
     }
 
-    static func image(_ t: MTLTexture) -> CGImage? {
-        let w = t.width, h = t.height
-        var bytes = [UInt8](repeating: 0, count: w * h * 4)
-        t.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
-        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
-        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
+    /// 8-bit RGBA premultiplied in device RGB or sRGB, row by row: what `image(_:)` and the renderer's
+    /// offscreen layers make, so its bytes are the texture's as they stand. Redrawing sRGB into device RGB
+    /// leaves every byte as it was on macOS (measured), so this is the same texture, made without a redraw.
+    private static let srgb = CGColorSpace(name: CGColorSpace.sRGB)
+    private static func isDeviceRGBA(_ image: CGImage) -> Bool {
+        image.bitsPerComponent == 8 && image.bitsPerPixel == 32 && image.alphaInfo == .premultipliedLast
+            && image.bitmapInfo.intersection(.byteOrderMask).rawValue == 0
+            && (image.colorSpace == CGColorSpaceCreateDeviceRGB() || image.colorSpace == srgb)
+    }
+
+    /// The output texture over a shared buffer of its own, so the picture handed back is the very bytes
+    /// the shader wrote, with no copy (each run makes a new one: a picture made from it is never written again).
+    private func makeOutput(width w: Int, height h: Int) -> (MTLTexture, MTLBuffer, Int)? {
+        let align = device.minimumLinearTextureAlignment(for: .rgba8Unorm)
+        let rowBytes = (w * 4 + align - 1) / align * align
+        guard let buffer = device.makeBuffer(length: rowBytes * h, options: .storageModeShared) else { return nil }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false)
+        d.usage = [.shaderRead, .shaderWrite]
+        d.storageMode = .shared
+        guard let texture = buffer.makeTexture(descriptor: d, offset: 0, bytesPerRow: rowBytes) else { return nil }
+        return (texture, buffer, rowBytes)
+    }
+
+    /// A picture over the buffer a shader wrote; the picture keeps the buffer alive.
+    static func image(_ buffer: MTLBuffer, width w: Int, height h: Int, bytesPerRow: Int) -> CGImage? {
+        let retained = Unmanaged.passRetained(buffer as AnyObject).toOpaque()
+        guard let provider = CGDataProvider(dataInfo: retained, data: buffer.contents(), size: bytesPerRow * h,
+                                            releaseData: { info, _, _ in if let info { Unmanaged<AnyObject>.fromOpaque(info).release() } })
+        else { Unmanaged<AnyObject>.fromOpaque(retained).release(); return nil }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }

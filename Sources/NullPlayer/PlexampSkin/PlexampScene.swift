@@ -221,7 +221,7 @@ final class PlexampScene {
 
 extension PlexampSceneNode {
     fileprivate func measure(width: CGFloat?) -> YGSize {
-        let layout = PlexampText.layout(textWords, textStyle, maxWidth: width)
+        let layout = PlexampFrameClock.measure("text") { PlexampText.layout(textWords, textStyle, maxWidth: width) }
         text = layout
         return YGSize(width: Float(width.map { min(layout.size.width, $0) } ?? layout.size.width), height: Float(layout.size.height))
     }
