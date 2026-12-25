@@ -9,6 +9,7 @@
 #           or an installed Audion face:     audion:AppleClassic   audion:"Black Bar"
 #           or an installed Sonique skin:    sonique:BlueEyes      (DEBUG; -soniqueSkinMode mid|small after --)
 #           or an installed Plexamp skin:    plexamp:wheel   plexamp:ipod-nano-4th-generation   (DEBUG)
+#           or a Plexamp skin by path:       /abs/x.plexampskin   /abs/folder/skin.json   (DEBUG; imported)
 #           or an installed AIMP skin:       aimp:"28_Kenwood_KX-800"   /abs/AIMPSkins/x.acs4
 #           or cube mode with its saved faces: cube
 #
@@ -93,6 +94,8 @@ if [ -z "$FAMILY" ]; then
     wsz|whsz) FAMILY=classic ;;
     wal)      FAMILY=winampModern ;;
     wmz)      FAMILY=wmp ;;
+    # A Plexamp skin by path (`.plexampskin`, or a `skin.json`): imported by -plexampSkinPath below.
+    plexampskin|json) FAMILY=plexamp ;;
     acs|acs2|acs3|acs4|acs5)
       [ "$(dirname "$FILE")" = "$SUPPORT/AIMPSkins" ] \
         || { echo "LAUNCH FAIL: AIMP skins launch installed only — import $FILE from the skin menu first"; exit 1; }
@@ -141,8 +144,12 @@ case "$FAMILY" in
     # session, so picking another skin from the menu silently reloads this one.
     defaults write $D soniqueSkinName -string "$NAME" ;;
   plexamp)
-    # Written, as Sonique's: an argument would pin the selection for the whole session.
-    defaults write $D plexampSkinName -string "$NAME" ;;
+    if [ "$(dirname "$FILE")" = "$SUPPORT/PlexampSkins" ]; then
+      # Written, as Sonique's: an argument would pin the selection for the whole session.
+      defaults write $D plexampSkinName -string "$NAME"
+    else
+      ARGS+=(-plexampSkinPath "$FILE")    # not installed yet: import it (DEBUG)
+    fi ;;
 esac
 
 if [ "$PLAY" = 1 ] && [ -z "${NULLPLAYER_PLAY:-}" ]; then   # a caller's own file (e.g. a .cue) wins
