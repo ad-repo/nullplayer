@@ -873,7 +873,7 @@ AIMP's Record key (`acPlayerRadioCapture`) is a tape deck: it records whatever t
 ### Jellyfin
 - Session API for "now playing"
 - Progress updates with ticks (1 tick = 10,000 ns)
-- Same scrobbling rules as Subsonic
+- **Music is never scrobbled**: the server counts it from the start or stop report (`jellyfin-integration` § *Scrobbling*)
 - Supports both audio (`JellyfinPlaybackReporter`) and video (`JellyfinVideoPlaybackReporter`)
 
 ### Emby

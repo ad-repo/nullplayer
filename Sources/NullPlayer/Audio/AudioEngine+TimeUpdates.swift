@@ -149,6 +149,7 @@ extension AudioEngine {
         // Get current position from activeSession and report to Plex
         let castStartPosition = CastManager.shared.activeSession?.position ?? 0
         PlexPlaybackReporter.shared.trackDidStop(at: castStartPosition, finished: false)
+        JellyfinPlaybackReporter.shared.trackStopped()
 
         state = .stopped
     }
@@ -217,6 +218,7 @@ extension AudioEngine {
             audioFile = nil
         }
         resetStoppedTransportToStart()
+        JellyfinPlaybackReporter.shared.trackStopped()
     }
     
     /// Decay spectrum to empty when not playing locally
@@ -297,8 +299,10 @@ extension AudioEngine {
                 )
             }
             
-            // Update Jellyfin playback position (for scrobbling)
-            if let track = self.currentTrack,
+            // Update Jellyfin playback position. Only while playing: the timer outlives a stopped cast,
+            // and an update for a song already reported stopped would start it, and count it, again.
+            if self.state == .playing,
+               let track = self.currentTrack,
                let jellyfinId = track.jellyfinId,
                let serverId = track.jellyfinServerId {
                 JellyfinPlaybackReporter.shared.updatePlayback(

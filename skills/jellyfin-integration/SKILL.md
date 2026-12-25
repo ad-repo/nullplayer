@@ -14,7 +14,7 @@ NullPlayer supports Jellyfin media servers for music streaming, video playback (
 | `Jellyfin/JellyfinModels.swift` | Domain models (Server, Artist, Album, Song, Playlist, Movie, Show, Season, Episode) and API DTOs |
 | `Jellyfin/JellyfinServerClient.swift` | HTTP client for Jellyfin REST API (music + video) |
 | `Jellyfin/JellyfinManager.swift` | Singleton managing connections, caching, and track conversion (music + video) |
-| `Jellyfin/JellyfinPlaybackReporter.swift` | Audio scrobbling and "now playing" reporting |
+| `Jellyfin/JellyfinPlaybackReporter.swift` | Song start, progress and stop reports; the server counts the play from them (no scrobble) |
 | `Jellyfin/JellyfinVideoPlaybackReporter.swift` | Video scrobbling with periodic timeline updates |
 | `Jellyfin/JellyfinLinkSheet.swift` | Server add/edit/manage UI dialogs |
 
@@ -135,11 +135,17 @@ Jellyfin tracks in the playlist are identified by:
 
 ## Scrobbling
 
-`JellyfinPlaybackReporter` follows the same rules as `SubsonicPlaybackReporter`:
+`JellyfinPlaybackReporter` **never scrobbles a song**; the server counts it. Read from the server's
+source on 2026-12-24, not measured on a server:
+- Up to 12.4, the start report adds the play. `PlayedItems` without a `datePlayed` only raises the count to 1.
+- After 12.4 (`master`, 536ed7d02), the stop report adds it, past 90%. A `PlayedItems` at 50% took a
+  first play from 0 to 1 and the stop then to 2.
+
+So every start needs its stop, and a stray start counts a play. What it sends:
 - Reports "now playing" immediately on track start (via `POST /Sessions/Playing`)
 - Reports progress periodically (via `POST /Sessions/Playing/Progress`)
-- Scrobbles after 50% of track or 4 minutes, whichever comes first
-- Reports stopped on track end/stop (via `POST /Sessions/Playing/Stopped`)
+- Reports stopped on track end/stop, or when the next song starts (via `POST /Sessions/Playing/Stopped`);
+  a crossfade and a cast move on without a stop of their own. Starts and stops go out in order
 
 ## Video Playback Reporter
 

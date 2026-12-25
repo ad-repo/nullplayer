@@ -1,30 +1,33 @@
 import Foundation
 
-/// Reports playback state to Jellyfin servers for scrobbling and "now playing"
+/// The Jellyfin server as `JellyfinPlaybackReporter` sees it. There is no scrobble to send: see the reporter.
+protocol JellyfinPlaybackServer {
+    func reportPlaybackStart(itemId: String) async throws
+    func reportPlaybackProgress(itemId: String, positionTicks: Int64, isPaused: Bool) async throws
+    func reportPlaybackStopped(itemId: String, positionTicks: Int64) async throws
+}
+
+extension JellyfinServerClient: JellyfinPlaybackServer {}
+
+/// Reports a song's start, progress and stop to its Jellyfin server.
+///
+/// It never scrobbles: the server counts the play itself, from the start report up to 12.4 and from
+/// the stop report (past 90%) after it, where a scrobble on top counts a song's first play twice.
+/// So every song that starts needs its stop. Films report through `JellyfinVideoPlaybackReporter`.
 class JellyfinPlaybackReporter {
     
     // MARK: - Singleton
     
-    static let shared = JellyfinPlaybackReporter()
+    static let shared = JellyfinPlaybackReporter(client: JellyfinPlaybackReporter.client(for:))
     
     // MARK: - Properties
     
-    /// Currently playing track info (for scrobbling)
+    /// Currently playing track info
     private var currentTrackId: String?
     private var currentServerId: String?
-    private var trackStartTime: Date?
-    private var trackDuration: TimeInterval = 0
     
     /// Whether we've reported "now playing" for the current track
     private var hasReportedNowPlaying: Bool = false
-    
-    /// Whether we've scrobbled the current track
-    private var hasScrobbled: Bool = false
-    
-    /// Minimum play time before scrobbling (in seconds)
-    /// Standard scrobbling rules: 50% of track or 4 minutes, whichever comes first
-    private let minimumPlayPercentage: Double = 0.50
-    private let maximumPlayTimeForScrobble: TimeInterval = 240  // 4 minutes
     
     /// Throttle interval for progress reports (matches Jellyfin's timeline update interval)
     private let progressReportInterval: TimeInterval = 10.0
@@ -33,21 +36,33 @@ class JellyfinPlaybackReporter {
     /// Last known playback position, updated each updatePlayback tick
     private var lastKnownPosition: TimeInterval = 0
     
+    /// The last start or stop sent. The next one waits for it: a stop that arrives after the next
+    /// song's start would clear that song's "now playing".
+    private var lastStartOrStop: Task<Void, Never>?
+    
+    /// The server a track belongs to, looked up for each report
+    private let client: (String) -> JellyfinPlaybackServer?
+    
     // MARK: - Initialization
     
-    private init() {}
+    init(client: @escaping (String) -> JellyfinPlaybackServer?) {
+        self.client = client
+    }
     
     // MARK: - Playback Reporting
     
     /// Called when a new track starts playing
     func trackStarted(trackId: String, serverId: String, duration: TimeInterval) {
+        // A crossfade or a cast moves to the next song without a stop, so close the previous one here.
+        // One that never got going has nothing to close.
+        if lastKnownPosition > 0 {
+            reportStopped()
+        }
+        
         // Reset state for new track
         currentTrackId = trackId
         currentServerId = serverId
-        trackStartTime = Date()
-        trackDuration = duration
         hasReportedNowPlaying = false
-        hasScrobbled = false
         lastProgressReportDate = nil
         lastKnownPosition = 0
         
@@ -75,9 +90,6 @@ class JellyfinPlaybackReporter {
             lastProgressReportDate = Date()
             reportProgress(position: position)
         }
-        
-        // Check if we should scrobble
-        checkForScrobble(position: position)
     }
     
     /// Called when playback stops
@@ -88,10 +100,7 @@ class JellyfinPlaybackReporter {
         // Clear state
         currentTrackId = nil
         currentServerId = nil
-        trackStartTime = nil
-        trackDuration = 0
         hasReportedNowPlaying = false
-        hasScrobbled = false
         lastProgressReportDate = nil
         lastKnownPosition = 0
         
@@ -103,7 +112,7 @@ class JellyfinPlaybackReporter {
         // Report pause to Jellyfin
         if let trackId = currentTrackId,
            let serverId = currentServerId,
-           let client = getClient(for: serverId) {
+           let client = client(serverId) {
             Task {
                 do {
                     // Report paused state (positionTicks with isPaused=true)
@@ -121,10 +130,6 @@ class JellyfinPlaybackReporter {
     func trackResumed() {
         // Reset throttle so the next updatePlayback tick reports position immediately
         lastProgressReportDate = nil
-        // Report now playing again after resume
-        if !hasScrobbled {
-            reportNowPlaying()
-        }
     }
     
     // MARK: - Private Methods
@@ -133,7 +138,7 @@ class JellyfinPlaybackReporter {
     private func reportNowPlaying() {
         guard let trackId = currentTrackId,
               let serverId = currentServerId,
-              let client = getClient(for: serverId) else {
+              let client = client(serverId) else {
             return
         }
         
@@ -141,7 +146,8 @@ class JellyfinPlaybackReporter {
         
         hasReportedNowPlaying = true
         
-        Task {
+        lastStartOrStop = Task { [previous = lastStartOrStop] in
+            await previous?.value
             do {
                 try await client.reportPlaybackStart(itemId: trackId)
                 NSLog("JellyfinPlaybackReporter: Reported 'now playing' for track %@", trackId)
@@ -155,7 +161,7 @@ class JellyfinPlaybackReporter {
     private func reportProgress(position: TimeInterval) {
         guard let trackId = currentTrackId,
               let serverId = currentServerId,
-              let client = getClient(for: serverId) else {
+              let client = client(serverId) else {
             return
         }
         
@@ -163,7 +169,7 @@ class JellyfinPlaybackReporter {
         
         Task {
             do {
-                try await client.reportPlaybackProgress(itemId: trackId, positionTicks: positionTicks)
+                try await client.reportPlaybackProgress(itemId: trackId, positionTicks: positionTicks, isPaused: false)
             } catch {
                 // Silently ignore progress report failures
             }
@@ -174,13 +180,14 @@ class JellyfinPlaybackReporter {
     private func reportStopped() {
         guard let trackId = currentTrackId,
               let serverId = currentServerId,
-              let client = getClient(for: serverId) else {
+              let client = client(serverId) else {
             return
         }
         
         let positionTicks = Int64(lastKnownPosition * 10_000_000)
         
-        Task {
+        lastStartOrStop = Task { [previous = lastStartOrStop] in
+            await previous?.value
             do {
                 try await client.reportPlaybackStopped(itemId: trackId, positionTicks: positionTicks)
             } catch {
@@ -189,49 +196,8 @@ class JellyfinPlaybackReporter {
         }
     }
     
-    /// Check if we should scrobble based on current position
-    private func checkForScrobble(position: TimeInterval) {
-        guard !hasScrobbled else { return }
-        guard trackDuration > 0 else { return }
-        
-        // Calculate play percentage
-        let playPercentage = position / trackDuration
-        
-        // Scrobble if played 50% or 4 minutes, whichever comes first
-        let shouldScrobble = (playPercentage >= minimumPlayPercentage) ||
-                            (position >= maximumPlayTimeForScrobble && trackDuration > maximumPlayTimeForScrobble)
-        
-        if shouldScrobble {
-            scrobbleCurrentTrack()
-        }
-    }
-    
-    /// Scrobble the current track
-    private func scrobbleCurrentTrack() {
-        guard let trackId = currentTrackId,
-              let serverId = currentServerId,
-              let client = getClient(for: serverId) else {
-            return
-        }
-        
-        guard !hasScrobbled else { return }
-        
-        hasScrobbled = true
-        
-        Task {
-            do {
-                try await client.scrobble(itemId: trackId)
-                NSLog("JellyfinPlaybackReporter: Scrobbled track %@", trackId)
-            } catch {
-                NSLog("JellyfinPlaybackReporter: Failed to scrobble: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                // Reset flag so we can try again
-                hasScrobbled = false
-            }
-        }
-    }
-    
     /// Get the client for a specific server
-    private func getClient(for serverId: String) -> JellyfinServerClient? {
+    private static func client(for serverId: String) -> JellyfinPlaybackServer? {
         // Use the current server's client if it matches
         if JellyfinManager.shared.currentServer?.id == serverId {
             return JellyfinManager.shared.serverClient

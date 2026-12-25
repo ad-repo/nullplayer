@@ -147,7 +147,7 @@ Emby tracks in the playlist are identified by:
 
 ## Scrobbling
 
-`EmbyPlaybackReporter` follows the same rules as `JellyfinPlaybackReporter`:
+`EmbyPlaybackReporter` follows the same rules as `SubsonicPlaybackReporter`:
 - Reports "now playing" immediately on track start (via `POST /Sessions/Playing`)
 - Reports progress periodically (via `POST /Sessions/Playing/Progress`)
 - Scrobbles after 50% of track or 4 minutes, whichever comes first

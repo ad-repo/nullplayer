@@ -240,7 +240,7 @@ stations keep their own menus. Code: `App/TrackVerb.swift` (verbs, menu) and `Ap
 - Browse music and video libraries
 - **Library selector** in status bar: click "Lib:" to switch library. Mode-aware — shows music library picker in music tabs (Artists/Albums/Tracks/Plists) and video library picker in Movies/TV tabs. "All" option browses across all libraries.
 - Rating scale: 0-100% (0-10 internal)
-- Scrobbling (50% or 4 minutes for audio, 90% for video)
+- Play counts: the server counts a song by its own rule; a film is marked watched at 90%
 
 ### Navidrome/Subsonic
 - Browse artists, albums, playlists

@@ -61,6 +61,9 @@
 - **Fixed: Plex counts a song once.** Every song played from Plex added two plays on the server: one the
   server counts itself about halfway through, and one NullPlayer sent at 90%. Plays already counted
   twice stay as they are (#1235).
+- **Jellyfin counts songs by its own rule.** NullPlayer no longer marks a song played at 50%, which the
+  next Jellyfin version would count as a second play the first time a song is heard. Songs that end in a
+  crossfade or while casting are now reported as stopped, which that version counts plays from.
 - **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app
   quit as soon as a server track or radio station started playing; nearer 1.0× it could quit later (#1177).
 

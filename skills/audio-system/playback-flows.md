@@ -169,10 +169,9 @@ The `JellyfinPlaybackReporter` reports playback activity to the Jellyfin server 
 |-------|----------|-------------|
 | Track starts | `POST /Sessions/Playing` | "Now playing" indicator |
 | Position updates | `POST /Sessions/Playing/Progress` | Periodic progress reports |
-| 50% played OR 4 minutes | `POST /Users/{userId}/PlayedItems/{itemId}` | Track marked as played |
-| Track stops | `POST /Sessions/Playing/Stopped` | Playback ended |
+| Track stops, or the next one starts | `POST /Sessions/Playing/Stopped` | Playback ended |
 
-Same scrobbling rules as Subsonic. Jellyfin uses ticks for position (1 tick = 10,000 nanoseconds).
+Songs are never scrobbled (`jellyfin-integration` § *Scrobbling*). Jellyfin uses ticks for position (1 tick = 10,000 nanoseconds).
 
 ### Track Model Integration
 
