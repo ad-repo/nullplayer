@@ -5,6 +5,9 @@ import AppKit
 /// counterpart for is hidden through its `…Control` input, as the spec lets a host do.
 @MainActor
 final class PlexampSkinHost {
+    /// The listener's choice of the queue beside the player, read as `beside`.
+    static let besideKey = "plexampQueueBeside"
+
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
     private var covers: [UUID: CGImage] = [:]
     private var pendingCovers: Set<UUID> = []
@@ -83,6 +86,7 @@ final class PlexampSkinHost {
         set("channels", .int(track?.channels ?? 0))
         set("artCurrent", .bool(track.map { covers[$0.id] != nil } ?? false))
         set("awake", .float(1))
+        set("beside", .bool(UserDefaults.standard.bool(forKey: Self.besideKey)))
         set("hasBattery", .bool(false))
         set("track", .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),

@@ -1,0 +1,82 @@
+import CoreGraphics
+import XCTest
+@testable import NullPlayer
+
+/// P9: a skin's own queue (`below`) under the player and beside it (skins.md § `below`, `queueAt`,
+/// `queueWidth`, `scrolls`, `follow`), laid out with the fixture's queue.
+final class PlexampQueueTests: XCTestCase {
+    private func stage(_ name: String, beside: Bool) throws -> PlexampSkinStage {
+        let url = PlexampCorpus.folder.appendingPathComponent(name)
+        guard FileManager.default.fileExists(atPath: url.path) else { throw XCTSkip("no \(name) in the corpus") }
+        let stage = PlexampSkinStage(skin: try PlexampSkin(url: url), shaders: nil)
+        PlexampFixture.apply(to: stage)
+        stage.machine.inputs["beside"] = .bool(beside)
+        return stage
+    }
+
+    /// The rows a repeat of the queue laid out, by their entries' queue index.
+    private func rows(_ scene: PlexampScene?) -> [PlexampSceneNode] {
+        var out: [PlexampSceneNode] = []
+        scene?.visit { if $0.type == "repeat" { out += $0.children } }
+        return out
+    }
+
+    private func index(_ n: PlexampSceneNode) -> Int { Int(PlexampBuiltins.member(n.entry ?? .void, "queueIndex").number) }
+
+    func testTheNanoQueueGoesBesideAWideWindowAtItsWidth() throws {
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
+        _ = stage.frame(window: CGSize(width: 1100, height: 700), pixelRatio: 1)
+        XCTAssertEqual(stage.queueAt, 1, "`=… beside ? right : below` with the listener's choice on")
+        let column = try XCTUnwrap(stage.columnRect)
+        let s = CGFloat(try XCTUnwrap(stage.lastMetrics).scale)
+        XCTAssertEqual(column.width / s, 320, accuracy: 1, "queueWidth 316, at least 320 of the player's points")
+        XCTAssertEqual(column.maxX, 1100, accuracy: 0.01, "on the right")
+        XCTAssertEqual(stage.playerRect.width, 1100 - column.width, accuracy: 0.01)
+        // `from: current`: the playing entry (2) and the five after it, each row 55 points, one under another.
+        let laid = rows(stage.lastBelow)
+        XCTAssertEqual(laid.map(index), [2, 3, 4, 5, 6, 7])
+        // Yoga rounds each row to the device's pixels, at the player's scale.
+        for (k, row) in laid.enumerated() {
+            XCTAssertEqual(row.frame.height, 55, accuracy: 1)
+            if k > 0 { XCTAssertEqual(row.frame.minY, laid[k - 1].frame.maxY, accuracy: 1, "row \(k) under the one before") }
+        }
+        XCTAssertNotNil(stage.scrollsBox, "the box marked `scrolls`")
+    }
+
+    func testANarrowWindowKeepsTheQueueBelow() throws {
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
+        _ = stage.frame(window: CGSize(width: 600, height: 800), pixelRatio: 1)
+        XCTAssertEqual(stage.queueAt, 0, "600 less a 320-point column leaves the player under 320")
+        XCTAssertNil(stage.columnRect)
+        XCTAssertTrue(stage.hasBelow)
+        XCTAssertGreaterThan(stage.belowHeight, 0)
+        stage.scroll = 10_000
+        _ = stage.frame(window: CGSize(width: 600, height: 800), pixelRatio: 1)
+        XCTAssertEqual(stage.scroll, stage.belowHeight, "the page scrolls no further than the queue's foot")
+    }
+
+    func testFollowKeepsThePlayingRowInTheColumn() throws {
+        let stage = try stage("cassette.json", beside: true)
+        var content = stage.content
+        content.current = 7
+        stage.content = content
+        stage.machine.queueEntry = { content.record($0) }
+        let window = CGSize(width: 1200, height: 420)
+        _ = stage.frame(window: window, pixelRatio: 1)
+        _ = stage.frame(window: window, pixelRatio: 1)
+        let box = try XCTUnwrap(stage.scrollsBox).frame
+        let row = try XCTUnwrap(rows(stage.lastBelow).first { index($0) == 7 }, "the playing row is laid out")
+        let shown = row.frame.offsetBy(dx: 0, dy: -stage.columnScroll)
+        XCTAssertTrue(box.intersects(shown), "row \(shown) scrolled into box \(box) (scroll \(stage.columnScroll) of \(stage.columnScrollMax))")
+        XCTAssertLessThanOrEqual(stage.columnScroll, stage.columnScrollMax)
+    }
+
+    func testFollowAlignments() {
+        let box = CGRect(x: 0, y: 100, width: 300, height: 200)
+        let row = CGRect(x: 0, y: 500, width: 300, height: 50)
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "start"), 400)
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "center"), 325)
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "nearest"), 250, "just far enough to show its foot")
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 300, align: "nearest"), 300, "already in view: stays")
+    }
+}

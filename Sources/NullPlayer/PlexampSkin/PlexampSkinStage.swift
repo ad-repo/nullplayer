@@ -84,13 +84,30 @@ final class PlexampSkinStage {
     /// A desktop window wears the landscape tree once it is this much wider than tall, unless the skin says.
     var landscapeAt = 1.3
     private(set) var lastScene: PlexampScene?
-    /// The skin's queue, laid out under the player when it is scrolled into (`below`); nil while it isn't shown.
+    /// The skin's queue as last laid out: under the player (`below`) or in its column beside it; nil
+    /// while neither shows.
     private(set) var lastBelow: PlexampScene?
     private(set) var lastMetrics: PlexampSkinMetrics?
-    /// How far the page is scrolled up into the queue, in the skin's points.
+    /// How far the page is scrolled up into the queue below the player, in the skin's points.
     var scroll: CGFloat = 0
-    /// The queue's height as last laid out: how far the page can scroll.
+    /// The queue's height as last laid out below the player: how far the page can scroll.
     private(set) var belowHeight: CGFloat = 0
+
+    /// Where the queue went this frame (skins.md § `queueAt`): 0 below, 1 right, 2 left, -1 none, -2 the
+    /// app's own (NullPlayer's playlist).
+    private(set) var queueAt = 0
+    /// The player's part of the window and the queue's column, in window points; no column below.
+    private(set) var playerRect: CGRect = .zero
+    private(set) var columnRect: CGRect?
+    /// How far the column's scrolling box is scrolled (`scrolls`), in the skin's points, and how far it can go.
+    var columnScroll: CGFloat = 0
+    private(set) var columnScrollMax: CGFloat = 0
+    /// When the listener last scrolled the column: `follow` stays away for a few seconds after.
+    var columnScrolledAt: Date?
+    /// The column's scrolling box: its tree node, and its frame in the column's skin points.
+    private(set) var scrollsBox: (node: PlexampNode, frame: CGRect)?
+    private var followTarget: Int?
+    private var followGoal: CGFloat?
 
     init(skin: PlexampSkin, shaders: PlexampShaderRuntime? = PlexampShaderRuntime()) {
         self.skin = skin
@@ -136,40 +153,95 @@ final class PlexampSkinStage {
         machine.externals["nodes"] = .record(nodes)
     }
 
-    /// Whether the skin's own queue goes under the player: its `queueAt` (skins.md § `below`) worked out
-    /// for this window, `below` by default. Beside the player (1, 2) it goes under it too until a column
-    /// is laid out (backlog); `none` (-1) and `app` (-2) leave it out.
-    var hasBelow: Bool {
-        guard skin.package.json["below"] != nil else { return false }
-        let at: Double
-        switch skin.package.json["queueAt"] {
-        case let s as String where s.hasPrefix("="):
-            at = (try? PlexampSkinProgram.compileExpression(String(s.dropFirst()), machine: machine))?(machine).number ?? 0
-        case let s as String:
-            at = PlexampBuiltins.namedConstant(s)?.number ?? 0
-        default:
-            at = 0
+    /// Whether the skin's queue goes under the player this frame.
+    var hasBelow: Bool { queueAt == 0 && skin.package.json["below"] != nil }
+
+    /// Whether the skin draws its own queue at all (under the player or beside it).
+    var hasQueue: Bool { queueAt >= 0 && skin.package.json["below"] != nil }
+
+    private lazy var queueAtExpression: ((PlexampMachine) -> PlexampValue)? = {
+        guard let s = skin.package.json["queueAt"] as? String, s.hasPrefix("=") else { return nil }
+        return try? PlexampSkinProgram.compileExpression(String(s.dropFirst()), machine: machine)
+    }()
+
+    /// A skin written for engine level 18 or later follows the listener when it names no `queueAt`:
+    /// it uses `queueFade`, `queueBackdrop`, `styleBeside` or `scrolls` (skins.md § `below`).
+    private lazy var followsListener: Bool = {
+        let json = skin.package.json
+        if json["queueFade"] != nil || json["queueBackdrop"] != nil { return true }
+        let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)
+        return text.contains("\"styleBeside\"") || text.contains("\"scrolls\"")
+    }()
+
+    /// `queueAt` worked out over the whole window's `width` and `height`, `beside` and `tv`.
+    private func resolveQueueAt() -> Int {
+        guard skin.package.json["below"] != nil else { return -2 }
+        if let e = queueAtExpression { return Int(e(machine).number) }
+        if let word = skin.package.json["queueAt"] as? String { return Int(PlexampBuiltins.namedConstant(word)?.number ?? 0) }
+        return followsListener && machine.inputs["beside"].truth ? 1 : 0
+    }
+
+    /// The column's width in window points with the player drawn at `scale`: `queueWidth` in the
+    /// player's points (the column is laid out at its scale, point for point) or a share of the window,
+    /// 38% by default, never under 320 points.
+    private func columnWidth(_ window: CGFloat, scale: CGFloat) -> CGFloat {
+        let least = 320 * scale
+        switch skin.package.json["queueWidth"] {
+        case let n as NSNumber: return max(least, CGFloat(n.doubleValue) * scale)
+        case let s as String where s.hasSuffix("%"): return max(least, window * CGFloat(Double(s.dropLast()) ?? 38) / 100)
+        default: return max(least, window * 0.38)
         }
-        return at >= 0
     }
 
     /// One frame of the player for a window of `window` points at `pixelRatio` device pixels a point.
     func frame(window: CGSize, pixelRatio: Double) -> CGImage? {
-        let metrics = PlexampSkinMetrics.compute(skin.json, window: window)
+        // `queueAt` alone reads the whole window (skins.md § `below`).
+        let whole = PlexampSkinMetrics.compute(skin.json, window: window)
+        machine.inputs["width"] = .float(Double(whole.layoutSize.width))
+        machine.inputs["height"] = .float(Double(whole.layoutSize.height))
+        queueAt = resolveQueueAt()
+        playerRect = CGRect(origin: .zero, size: window)
+        columnRect = nil
+        if queueAt > 0 {
+            // The player's scale is its part's, and its part is what the column leaves: settle both.
+            // Each step swings back most of the last, so it is damped by half; a dozen settle it.
+            var s = CGFloat(whole.scale)
+            for _ in 0..<12 {
+                let part = CGSize(width: max(1, window.width - columnWidth(window.width, scale: s)), height: window.height)
+                s = (s + CGFloat(PlexampSkinMetrics.compute(skin.json, window: part).scale)) / 2
+            }
+            let cw = columnWidth(window.width, scale: s)
+            // "A screen that would leave the player under 320 points beside it keeps the queue below."
+            if window.width - cw >= 320, (window.width - cw) / s >= 320 {
+                let onRight = queueAt == 1
+                columnRect = CGRect(x: onRight ? window.width - cw : 0, y: 0, width: cw, height: window.height)
+                playerRect = CGRect(x: onRight ? 0 : cw, y: 0, width: window.width - cw, height: window.height)
+            } else {
+                queueAt = 0
+            }
+        }
+        machine.inputs["queueAt"] = .int(queueAt)
+        if columnRect != nil { scroll = 0 }
+
+        let metrics = PlexampSkinMetrics.compute(skin.json, window: playerRect.size)
         lastMetrics = metrics
         let size = metrics.layoutSize
-        let variant = variant(for: size)
+        var variant = variant(for: size)
+        variant.beside = columnRect != nil
         machine.inputs["width"] = .float(Double(size.width))
         machine.inputs["height"] = .float(Double(size.height))
         machine.inputs["landscape"] = .bool(variant.landscape)
         machine.inputs["portrait"] = .bool(!variant.landscape)
         machine.inputs["regular"] = .bool(variant.regular)
         machine.inputs["compact"] = .bool(!variant.regular)
+        machine.inputs["queueScroll"] = .float(Double(columnScroll))
         machine.beginFrame()
         machine.runMain()
         guard let tree = try? skin.tree(variant) else { return nil }
         let pixelScale = pixelRatio * metrics.scale
-        let scene = PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale)
+        let hoveredEntry = renderer.hoveredControl.map(\.entry)
+        let scene = PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale,
+                                 hoveredEntry: hoveredEntry)
         lastScene = scene
         publish(scene)
         let w = Int((window.width * pixelRatio).rounded()), h = Int((window.height * pixelRatio).rounded())
@@ -179,17 +251,130 @@ final class PlexampSkinStage {
         ctx.setFillColor(CGColor(gray: 0, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.translateBy(x: 0, y: CGFloat(h))
-        ctx.scaleBy(x: CGFloat(pixelScale), y: -CGFloat(pixelScale))
+        ctx.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
         renderer.pixelScale = pixelScale
+        let s = CGFloat(metrics.scale)
+        func inRegion(_ origin: CGPoint, _ body: () -> Void) {
+            ctx.saveGState()
+            ctx.translateBy(x: origin.x, y: origin.y)
+            ctx.scaleBy(x: s, y: s)
+            body()
+            ctx.restoreGState()
+        }
+
+        if let column = columnRect {
+            let backdrop = (skin.package.json["queueBackdrop"] as? String) ?? "continue"
+            if backdrop != "own" {
+                // The player's backdrop runs on behind the whole window, the column's rows over it.
+                let full = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: window.width / s, height: window.height / s),
+                                        content: content, pixelRatio: pixelScale)
+                inRegion(.zero) { renderer.draw(full, content: content, in: ctx, backdropOnly: true) }
+                if backdrop == "scrim" {
+                    let scrim = (skin.package.json["queueScrim"] as? String).flatMap(PlexampColorLiteral.parseString) ?? 0x8000_0000
+                    let c = PlexampColor.channels(scrim)
+                    ctx.setFillColor(CGColor(srgbRed: c.x, green: c.y, blue: c.z, alpha: c.w))
+                    ctx.fill(column)
+                }
+            }
+            inRegion(playerRect.origin) { renderer.draw(scene, content: content, in: ctx) }
+            let below = tree.below.map {
+                PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s),
+                             content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry)
+            }
+            if let below { scrollColumn(below) }
+            renderer.scrollBox = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
+            if let below { inRegion(column.origin) { renderer.draw(below, content: content, in: ctx) } }
+            renderer.scrollBox = nil
+            belowHeight = 0
+            lastBelow = below
+            return ctx.makeImage()
+        }
+
         let below = hasBelow ? tree.below.map { PlexampScene(skin: skin, tree: $0, size: CGSize(width: size.width, height: .nan),
-                                                              content: content, pixelRatio: pixelScale) } : nil
+                                                              content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry) } : nil
         belowHeight = below?.contentHeight ?? 0
         scroll = min(max(0, scroll), belowHeight)
-        renderer.draw(scene, content: content, in: ctx, scroll: scroll)
-        if let below, scroll > 0 {
-            renderer.draw(below, content: content, in: ctx, scroll: scroll - size.height)
+        scrollsBox = nil
+        inRegion(.zero) {
+            renderer.draw(scene, content: content, in: ctx, scroll: scroll)
+            if let below, scroll > 0 {
+                renderer.draw(below, content: content, in: ctx, scroll: scroll - size.height)
+            }
         }
         lastBelow = below
         return ctx.makeImage()
+    }
+
+    private static func fade(_ json: [String: Any]) -> CGFloat { CGFloat((json["queueFade"] as? NSNumber)?.doubleValue ?? 0) }
+
+    /// The column's scrolling box: the first marked `scrolls` that is laid out, or else the queue's
+    /// repeat, its rows clipped to the column (skins.md § `scrolls`).
+    private static func scrollingBox(_ scene: PlexampScene) -> PlexampSceneNode? {
+        var marked: PlexampSceneNode?, repeatNode: PlexampSceneNode?
+        scene.visit { n in
+            if marked == nil, n.node.properties["scrolls"] as? Bool == true { marked = n }
+            if repeatNode == nil, n.type == "repeat", (n.node.properties["of"] as? String ?? "queue") == "queue" { repeatNode = n }
+        }
+        return marked ?? repeatNode
+    }
+
+    /// Bounds the column's scroll by its rows and keeps the row `follow` names in view, gliding there when
+    /// it changes, not while the listener scrolls nor for 3 s after (skins.md § `follow`).
+    private func scrollColumn(_ below: PlexampScene) {
+        guard let box = Self.scrollingBox(below) else {
+            scrollsBox = nil
+            columnScroll = 0
+            return
+        }
+        var frame = box.frame
+        if box.node.properties["scrolls"] as? Bool != true { frame.size.height = max(0, below.size.height - frame.minY) }
+        scrollsBox = (box.node, frame)
+        var bottom = frame.maxY
+        var rows: [PlexampSceneNode] = []
+        func walk(_ n: PlexampSceneNode) {
+            bottom = max(bottom, n.frame.maxY)
+            if n.type == "repeat" { rows += n.children }
+            n.children.forEach(walk)
+        }
+        box.children.forEach(walk)
+        if box.type == "repeat" { rows = box.children }
+        columnScrollMax = max(0, bottom - frame.maxY)
+
+        var target: Int?
+        switch box.node.properties["follow"] {
+        case "current" as String: target = content.current
+        case let s as String where s.hasPrefix("="): target = box.node.value("follow", machine: machine).map { Int($0.number) }
+        case let n as NSNumber: target = n.intValue
+        default: break
+        }
+        if let target, target != followTarget {
+            let first = followTarget == nil
+            followTarget = target
+            let quiet = columnScrolledAt.map { Date().timeIntervalSince($0) > 3 } ?? true
+            if quiet, let row = rows.first(where: { Int(PlexampBuiltins.member($0.entry ?? .void, "queueIndex").number) == target }) {
+                let goal = Self.followScroll(row: row.frame, box: frame, scroll: columnScroll,
+                                             align: box.node.properties["followAlign"] as? String ?? "center")
+                if first { columnScroll = goal } else { followGoal = goal }
+            }
+        }
+        if let goal = followGoal {
+            columnScroll += (goal - columnScroll) * 0.25
+            if abs(goal - columnScroll) < 0.5 { columnScroll = goal; followGoal = nil }
+        }
+        if columnScrolledAt.map({ Date().timeIntervalSince($0) < 0.5 }) == true { followGoal = nil }
+        columnScroll = min(max(0, columnScroll), columnScrollMax)
+    }
+
+    /// The scroll that puts `row` where `align` says in `box` (`center`, `start`, or `nearest`: only as far
+    /// as it takes to show it).
+    static func followScroll(row: CGRect, box: CGRect, scroll: CGFloat, align: String) -> CGFloat {
+        switch align {
+        case "start": return row.minY - box.minY
+        case "nearest":
+            if row.minY - scroll < box.minY { return row.minY - box.minY }
+            if row.maxY - scroll > box.maxY { return row.maxY - box.maxY }
+            return scroll
+        default: return row.midY - box.midY
+        }
     }
 }

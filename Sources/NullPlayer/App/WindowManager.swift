@@ -1190,8 +1190,7 @@ class WindowManager {
         case .wmp: return (mainWindowController as? WMPMainWindowController).map(WMPSkinSurfaceRouter.init)
         case .sonique: return mainWindowController as? SoniqueSkinMainWindowController
         case .aimp: return mainWindowController as? AIMPSkinMainWindowController
-        // The skin's own queue (its `below` tree) is not drawn yet, so NullPlayer's playlist stands in (P9).
-        case .plexamp: return nil
+        case .plexamp: return mainWindowController as? PlexampSkinMainWindowController
         }
     }
 

@@ -23,9 +23,17 @@ final class PlexampRenderer {
         var entry: Int
     }
 
+    /// `entry` is the queue index for a node in a repeat's item, -1 outside one.
     static func key(_ n: PlexampSceneNode) -> ControlKey {
-        ControlKey(node: ObjectIdentifier(n.node), entry: Int(PlexampBuiltins.member(n.entry ?? .void, "queueIndex").number))
+        ControlKey(node: ObjectIdentifier(n.node), entry: n.entry.map { Int(PlexampBuiltins.member($0, "queueIndex").number) } ?? -1)
     }
+
+    /// The queue column's scrolling box: its rows drawn moved up by `offset`, clipped to it, and faded
+    /// out over `fade` points at its foot (skins.md § `scrolls`, `queueFade`).
+    var scrollBox: (node: ObjectIdentifier, frame: CGRect, offset: CGFloat, fade: CGFloat)?
+    /// Drawing the backdrop alone: the root's own paint and the children laid over the whole of it that
+    /// hold nothing to read or touch (skins.md § `queueBackdrop`).
+    private var backdropOnly = false
 
     /// The control the pointer is over, and the one held down (`hovered`, `pressed`: in a control and
     /// everything inside it).
@@ -52,14 +60,32 @@ final class PlexampRenderer {
     /// How far the page is scrolled up into the queue; a `fixed` node stays where it sits on the screen.
     private var scroll: CGFloat = 0
 
-    func draw(_ scene: PlexampScene, content: PlexampSkinContent, in ctx: CGContext, scroll: CGFloat = 0) {
+    func draw(_ scene: PlexampScene, content: PlexampSkinContent, in ctx: CGContext, scroll: CGFloat = 0,
+              backdropOnly: Bool = false) {
         self.content = content
         self.scroll = scroll
         motion.beginFrame(now: machine.inputs["realTime"].number)
+        self.backdropOnly = backdropOnly
+        defer { self.backdropOnly = false }
         ctx.saveGState()
         ctx.translateBy(x: 0, y: -scroll)
         draw(scene.root, in: ctx)
         ctx.restoreGState()
+    }
+
+    private static let readOrTouch: Set<String> = ["text", "button", "seek", "seekprint", "volume", "dial", "rating", "icon", "spinner", "repeat"]
+
+    /// Absolute, at or past all four edges, and nothing in it to read or touch.
+    private static func isBackdropLayer(_ n: PlexampSceneNode) -> Bool {
+        let s = n.node.style
+        guard s["position"] as? String == "absolute" else { return false }
+        for edge in ["left", "right", "top", "bottom"] {
+            guard let v = s[edge] as? NSNumber, v.doubleValue <= 0 else { return false }
+        }
+        func quiet(_ n: PlexampSceneNode) -> Bool {
+            !readOrTouch.contains(n.type) && n.node.properties["role"] == nil && n.children.allSatisfy(quiet)
+        }
+        return quiet(n)
     }
 
     // MARK: - A node
@@ -177,7 +203,14 @@ final class PlexampRenderer {
                 c.addPath(CGPath(roundedRect: frame, cornerWidth: CGFloat(radius), cornerHeight: CGFloat(radius), transform: nil))
                 c.clip()
             }
-            for child in self.ordered(n.children) { self.draw(child, in: c) }
+            let backdrop = self.backdropOnly
+            self.backdropOnly = false
+            if let box = self.scrollBox, box.node == ObjectIdentifier(n.node) {
+                self.drawScrolled(n.children, in: box.frame, offset: box.offset, fade: box.fade, c)
+            } else {
+                for child in self.ordered(n.children) where !backdrop || Self.isBackdropLayer(child) { self.draw(child, in: c) }
+            }
+            self.backdropOnly = backdrop
             c.restoreGState()
         }
         if let amount = num(n, "blur"), amount > 0.01 {
@@ -186,6 +219,26 @@ final class PlexampRenderer {
             body(ctx)
         }
         if layered { ctx.endTransparencyLayer() }
+    }
+
+    /// The scrolling box's rows: clipped to it, moved up by the scroll, and faded out at its foot.
+    private func drawScrolled(_ kids: [PlexampSceneNode], in frame: CGRect, offset: CGFloat, fade: CGFloat, _ ctx: CGContext) {
+        ctx.saveGState()
+        ctx.clip(to: CGRect(x: frame.minX - 1_000, y: frame.minY, width: frame.width + 2_000, height: frame.height))
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: -offset)
+        for child in ordered(kids) { draw(child, in: ctx) }
+        ctx.restoreGState()
+        if fade > 0, let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+                                               colors: [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)] as CFArray,
+                                               locations: [0, 1]) {
+            ctx.setBlendMode(.destinationOut)
+            ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: frame.maxY - fade), end: CGPoint(x: 0, y: frame.maxY),
+                                   options: [.drawsAfterEndLocation])
+        }
+        ctx.endTransparencyLayer()
+        ctx.restoreGState()
     }
 
     func ordered(_ nodes: [PlexampSceneNode]) -> [PlexampSceneNode] {
