@@ -32,6 +32,21 @@ final class PlexampRenderSweepTests: XCTestCase {
                     try PlexampFixture.writePNG(image, to: out.appendingPathComponent("\(name)-\(label).png"))
                     if PlexampFixture.isBlank(image) { failures.append("\(name) \(label): blank") }
                 }
+                // The skin's own queue: scrolled into under the player, and in its column beside a wide one.
+                if skin.json["below"] != nil {
+                    stage.scroll = 10_000
+                    _ = stage.frame(window: CGSize(width: 390, height: 844), pixelRatio: 2)
+                    if let image = stage.frame(window: CGSize(width: 390, height: 844), pixelRatio: 2) {
+                        try PlexampFixture.writePNG(image, to: out.appendingPathComponent("\(name)-queue.png"))
+                    }
+                    stage.scroll = 0
+                    stage.machine.inputs["beside"] = .bool(true)
+                    _ = stage.frame(window: CGSize(width: 1100, height: 700), pixelRatio: 2)
+                    if let image = stage.frame(window: CGSize(width: 1100, height: 700), pixelRatio: 2) {
+                        try PlexampFixture.writePNG(image, to: out.appendingPathComponent("\(name)-beside.png"))
+                    }
+                    stage.machine.inputs["beside"] = .bool(false)
+                }
             } catch {
                 failures.append("\(name): \(error)")
             }

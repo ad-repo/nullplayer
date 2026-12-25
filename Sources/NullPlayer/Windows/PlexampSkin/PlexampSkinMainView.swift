@@ -14,10 +14,17 @@ final class PlexampSkinMainView: NSView {
     var onMenu: ((NSPoint) -> Void)?
 
     private enum Press {
-        case key(PlexampSceneNode)
-        case seek(PlexampSceneNode)
-        case volume(PlexampSceneNode)
-        case dial(PlexampSceneNode, lastAngle: Double, turned: Double)
+        case key(Hit)
+        case seek(Hit)
+        case volume(Hit)
+        case dial(Hit, lastAngle: Double, turned: Double)
+    }
+
+    /// A control under the pointer, and how a view point maps into the skin points its frame is in
+    /// (the player's part or the queue's, scrolled), kept for the drag that follows.
+    private struct Hit {
+        var node: PlexampSceneNode
+        var local: (NSPoint) -> CGPoint
     }
 
     override var isFlipped: Bool { true }
@@ -62,8 +69,7 @@ final class PlexampSkinMainView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        let p = skinPoint(convert(event.locationInWindow, from: nil))
-        let key = control(at: p).map(PlexampRenderer.key)
+        let key = hit(viewPoint(event)).map { PlexampRenderer.key($0.node) }
         guard key != stage?.renderer.hoveredControl else { return }
         stage?.renderer.hoveredControl = key
         (key == nil ? NSCursor.arrow : NSCursor.pointingHand).set()
@@ -109,11 +115,7 @@ final class PlexampSkinMainView: NSView {
 
     // MARK: - Hit testing
 
-    /// A view point in the skin's points.
-    private func skinPoint(_ p: NSPoint) -> CGPoint {
-        let s = CGFloat(stage?.lastMetrics?.scale ?? 1)
-        return CGPoint(x: p.x / s, y: p.y / s)
-    }
+    private func viewPoint(_ event: NSEvent) -> NSPoint { convert(event.locationInWindow, from: nil) }
 
     private static func isControl(_ n: PlexampSceneNode) -> Bool {
         switch n.type {
@@ -123,32 +125,55 @@ final class PlexampSkinMainView: NSView {
         }
     }
 
-    /// The topmost control under a point (in the window's skin points): the last drawn wins, a child
-    /// over its parent; the queue under the player once the page is scrolled into it.
-    private func control(at p: CGPoint) -> PlexampSceneNode? {
-        func search(_ n: PlexampSceneNode, _ q: CGPoint) -> PlexampSceneNode? {
-            for child in n.children.reversed() { if let hit = search(child, q) { return hit } }
-            return Self.isControl(n) && n.frame.contains(q) ? n : nil
-        }
+    /// The topmost control under a view point: the last drawn wins, a child over its parent; in the
+    /// queue's column, or under the player once the page is scrolled into it, the queue's.
+    private func hit(_ v: NSPoint) -> Hit? {
         guard let stage else { return nil }
-        let scroll = stage.scroll
-        let pageHeight = stage.lastMetrics?.layoutSize.height ?? 0
-        if let below = stage.lastBelow, scroll > 0, p.y >= pageHeight - scroll {
-            return search(below.root, CGPoint(x: p.x, y: p.y - (pageHeight - scroll)))
+        let s = CGFloat(stage.lastMetrics?.scale ?? 1)
+        let boxKey = stage.scrollsBox.map { ObjectIdentifier($0.node) }
+        let columnScroll = stage.columnScroll
+        // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
+        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat) -> (PlexampSceneNode, CGFloat)? {
+            var inner = dy
+            if ObjectIdentifier(n.node) == boxKey {
+                guard let frame = stage.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
+                inner += columnScroll
+            }
+            let p = CGPoint(x: q.x, y: q.y + inner - dy)
+            for child in n.children.reversed() { if let found = search(child, p, inner) { return found } }
+            return Self.isControl(n) && n.frame.contains(q) ? (n, dy) : nil
         }
-        return stage.lastScene.flatMap { search($0.root, CGPoint(x: p.x, y: p.y + scroll)) }
+        func found(_ scene: PlexampScene?, origin: CGPoint, scroll: CGFloat) -> Hit? {
+            let base = { (v: NSPoint) in CGPoint(x: (v.x - origin.x) / s, y: (v.y - origin.y) / s + scroll) }
+            guard let scene, let (node, dy) = search(scene.root, base(v), 0) else { return nil }
+            return Hit(node: node, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
+        }
+        if let column = stage.columnRect {
+            return column.contains(v) ? found(stage.lastBelow, origin: column.origin, scroll: 0)
+                                      : found(stage.lastScene, origin: stage.playerRect.origin, scroll: 0)
+        }
+        let page = stage.lastMetrics?.layoutSize.height ?? 0
+        if stage.lastBelow != nil, stage.scroll > 0, v.y / s >= page - stage.scroll {
+            return found(stage.lastBelow, origin: .zero, scroll: stage.scroll - page)
+        }
+        return found(stage.lastScene, origin: .zero, scroll: stage.scroll)
     }
 
-    /// Scrolls the page up into the queue, or back to the player (the `queue` key, skins.md § Actions).
+    /// Scrolls the page up into the queue, or back to the player (the `queue` key, skins.md § Actions);
+    /// beside the player the queue already shows; NullPlayer's playlist where the skin draws none.
     func toggleQueue() {
-        guard let stage, stage.hasBelow else {
+        guard let stage, stage.hasQueue else {
             MainActor.assumeIsolated { WindowManager.shared.togglePlaylist() }
             return
         }
+        guard stage.hasBelow else { return }
         let page = stage.lastMetrics?.layoutSize.height ?? 0
         stage.scroll = stage.scroll > 0 ? 0 : min(stage.belowHeight, page)
         drawFrame()
     }
+
+    /// Whether the skin's queue is on screen: beside the player, or the page scrolled into it.
+    var isQueueShowing: Bool { stage.map { $0.columnRect != nil || $0.scroll > 0 } ?? false }
 
     private func share(_ p: CGPoint, in n: PlexampSceneNode) -> Double {
         let vertical = n.node.properties["vertical"] as? Bool == true
@@ -165,48 +190,47 @@ final class PlexampSkinMainView: NSView {
     // MARK: - The pointer
 
     override func mouseDown(with event: NSEvent) {
-        let p = skinPoint(convert(event.locationInWindow, from: nil))
-        guard let n = control(at: p) else {
+        guard let h = hit(viewPoint(event)) else {
             window?.performDrag(with: event)
             return
         }
+        let n = h.node, p = h.local(viewPoint(event))
         switch n.type {
         case "seek", "seekprint":
-            press = .seek(n)
+            press = .seek(h)
             MainActor.assumeIsolated { host.scrubPosition = share(p, in: n) }
         case "volume":
-            press = .volume(n)
+            press = .volume(h)
             MainActor.assumeIsolated { host.setVolume(share(p, in: n)) }
         case "dial":
-            press = .dial(n, lastAngle: Self.angle(p, n), turned: 0)
+            press = .dial(h, lastAngle: Self.angle(p, n), turned: 0)
             stage?.machine.inputs["dialTouch"] = .float(1)
             stage?.machine.inputs["dialAt"] = .float(Self.angle(p, n))
         default:
-            press = .key(n)
+            press = .key(h)
         }
         stage?.renderer.pressedControl = PlexampRenderer.key(n)
         drawFrame()
     }
 
     override func mouseDragged(with event: NSEvent) {
-        let p = skinPoint(convert(event.locationInWindow, from: nil))
+        let v = viewPoint(event)
         switch press {
-        case .seek(let n): MainActor.assumeIsolated { host.scrubPosition = share(p, in: n) }
-        case .volume(let n): MainActor.assumeIsolated { host.setVolume(share(p, in: n)) }
-        case .dial(let n, let last, let turned):
-            let a = Self.angle(p, n)
+        case .seek(let h): MainActor.assumeIsolated { host.scrubPosition = share(h.local(v), in: h.node) }
+        case .volume(let h): MainActor.assumeIsolated { host.setVolume(share(h.local(v), in: h.node)) }
+        case .dial(let h, let last, let turned):
+            let a = Self.angle(h.local(v), h.node)
             var d = a - last
             if d > 0.5 { d -= 1 } else if d < -0.5 { d += 1 }
             let detent = 1.0 / 30
             var total = turned + d
-            let machine = stage?.machine
-            machine?.inputs["dialAt"] = .float(a)
+            stage?.machine.inputs["dialAt"] = .float(a)
             while abs(total) >= detent {
                 let step = total > 0 ? 1.0 : -1.0
                 total -= step * detent
-                turnDial(n, by: step)
+                turnDial(h.node, by: step)
             }
-            press = .dial(n, lastAngle: a, turned: total)
+            press = .dial(h, lastAngle: a, turned: total)
         default: break
         }
         drawFrame()
@@ -243,7 +267,7 @@ final class PlexampSkinMainView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        let p = skinPoint(convert(event.locationInWindow, from: nil))
+        let v = viewPoint(event)
         defer {
             press = nil
             stage?.renderer.pressedControl = nil
@@ -251,20 +275,20 @@ final class PlexampSkinMainView: NSView {
             drawFrame()
         }
         switch press {
-        case .seek(let n):
+        case .seek(let h):
             MainActor.assumeIsolated {
-                host.seek(toShare: share(p, in: n))
+                host.seek(toShare: share(h.local(v), in: h.node))
                 host.scrubPosition = nil
             }
-        case .key(let n) where n.frame.contains(p):
-            activate(n, at: p)
+        case .key(let h) where h.node.frame.contains(h.local(v)):
+            activate(h.node, at: h.local(v), viewPoint: v)
         default:
             break
         }
     }
 
     /// A key let go over itself: its action, or its `onTap` for a node with a role.
-    private func activate(_ n: PlexampSceneNode, at p: CGPoint) {
+    private func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
         guard let machine = stage?.machine else { return }
         machine.externals["item"] = n.entry ?? .void
         if n.node.properties["role"] as? String == "button" {
@@ -272,7 +296,6 @@ final class PlexampSkinMainView: NSView {
         }
         let action = n.node.value("action", machine: machine)?.text ?? ""
         guard !action.isEmpty else { return }
-        let viewPoint = NSPoint(x: n.frame.midX * CGFloat(stage?.lastMetrics?.scale ?? 1), y: n.frame.maxY * CGFloat(stage?.lastMetrics?.scale ?? 1))
         MainActor.assumeIsolated {
             _ = host.perform(action, entry: n.entry, machine: machine, menuAt: { [weak self] in self?.onMenu?(viewPoint) },
                              queue: { [weak self] in self?.toggleQueue() })
@@ -284,19 +307,28 @@ final class PlexampSkinMainView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        let p = skinPoint(convert(event.locationInWindow, from: nil))
-        guard let n = control(at: p), n.type == "dial" || n.type == "volume" else {
-            // Anywhere else the wheel scrolls the page, the player up into its queue.
-            guard let stage, stage.hasBelow else { return }
-            let s = CGFloat(stage.lastMetrics?.scale ?? 1)
-            stage.scroll -= (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / s
+        let v = viewPoint(event)
+        guard let stage else { return }
+        let s = CGFloat(stage.lastMetrics?.scale ?? 1)
+        let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / s
+        guard let h = hit(v), h.node.type == "dial" || h.node.type == "volume" else {
+            if let column = stage.columnRect {
+                // Beside the player only the column's rows scroll.
+                guard column.contains(v) else { return }
+                stage.columnScroll -= delta
+                stage.columnScrolledAt = Date()
+            } else {
+                // Below it, the page: the player up into its queue.
+                guard stage.hasBelow else { return }
+                stage.scroll -= delta
+            }
             drawFrame()
             return
         }
         let step: Double = event.scrollingDeltaY > 0 ? 1 : event.scrollingDeltaY < 0 ? -1 : 0
         guard step != 0 else { return }
-        switch n.type {
-        case "dial": turnDial(n, by: step)
+        switch h.node.type {
+        case "dial": turnDial(h.node, by: step)
         case "volume": MainActor.assumeIsolated { host.setVolume(host.volume + step / 32) }
         default: return
         }

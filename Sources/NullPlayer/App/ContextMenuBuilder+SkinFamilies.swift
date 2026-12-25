@@ -446,6 +446,8 @@ extension ContextMenuBuilder {
             skinMenuItem("Load Skin...", #selector(MenuActions.loadPlexampSkinFromFile)),
             skinMenuItem("Get More Skins...", #selector(MenuActions.getMorePlexampSkins)),
             skinMenuItem("Open Skins Folder...", #selector(MenuActions.openPlexampSkinsFolder)),
+            skinMenuItem("Queue Beside Player", #selector(MenuActions.togglePlexampQueueBeside),
+                         isOn: UserDefaults.standard.bool(forKey: PlexampSkinHost.besideKey)),
             removeSkinItem(for: .plexamp),
         ].compactMap { $0 }
         return buildSkinFamilyMenu(

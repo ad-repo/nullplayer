@@ -14,6 +14,12 @@ extension MenuActions {
 
     @objc func loadPlexampSkinFromFile() { PlexampSkinMainWindowController.loadSkinFromFile() }
 
+    /// The listener's choice of the queue beside the player (the `beside` input, skins.md § `below`).
+    @objc func togglePlexampQueueBeside() {
+        let defaults = UserDefaults.standard
+        defaults.set(!defaults.bool(forKey: PlexampSkinHost.besideKey), forKey: PlexampSkinHost.besideKey)
+    }
+
     /// The skins site, where people's skins are shared as `.plexampskin` downloads.
     @objc func getMorePlexampSkins() {
         guard let url = URL(string: "https://caldera.homes/music/skins") else { return }

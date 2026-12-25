@@ -37,9 +37,14 @@ final class PlexampScene {
     private var yogaNodes: [YGNodeRef] = []
     private let config: YGConfigRef
 
-    init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double) {
+    /// The queue entry whose row the pointer is over (`item.hovered`).
+    private let hoveredEntry: Int?
+
+    init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double,
+         hoveredEntry: Int? = nil) {
         self.skin = skin
         self.size = size
+        self.hoveredEntry = hoveredEntry
         config = YGConfigNew()
         YGConfigSetPointScaleFactor(config, Float(pixelRatio))
         root = PlexampSceneNode(node: tree, entry: nil)
@@ -171,7 +176,10 @@ final class PlexampScene {
         if node.properties["from"] as? String == "previous" { indices.reverse() }
         if let count = node.number("count", machine: machine) { indices = Array(indices.prefix(max(0, Int(count)))) }
         if node.properties["order"] as? String == "reversed" { indices.reverse() }
-        return indices.enumerated().map { content.record($1, drawnAt: $0, count: indices.count) }
+        return indices.enumerated().map { drawn, index in
+            let entry = content.record(index, drawnAt: drawn, count: indices.count)
+            return index == hoveredEntry ? PlexampBuiltins.setMember(entry, "hovered", .bool(true)) : entry
+        }
     }
 
     // MARK: - Layout
