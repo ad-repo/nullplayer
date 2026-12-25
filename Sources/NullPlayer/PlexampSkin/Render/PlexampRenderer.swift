@@ -170,7 +170,7 @@ final class PlexampRenderer {
         guard opacity > 0.002, n.frame.width.isFinite else { return }
         let frame = n.frame
         if flattening !== n, (num(n, "rotateX") ?? 0) != 0 || (num(n, "rotateY") ?? 0) != 0 {
-            PlexampFrameClock.measure("d.turn(incl)") { drawTurned(n, frame: frame, entrance: entrance, ctx) }
+            drawTurned(n, frame: frame, entrance: entrance, ctx)
             return
         }
         ctx.saveGState()
@@ -193,10 +193,10 @@ final class PlexampRenderer {
         }
         let radius = min(num(n, "radius") ?? 0, Double(min(frame.width, frame.height)) / 2)
         if let amount = num(n, "backdropBlur"), amount > 0.01 {
-            PlexampFrameClock.measure("d.backdropBlur") { drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, ctx) }
+            drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, ctx)
         }
         let body = { (c: CGContext) in
-            PlexampFrameClock.measure(PlexampFrameClock.enabled ? "p." + n.type : "") { self.paint(n, frame: frame, radius: CGFloat(radius), c) }
+            self.paint(n, frame: frame, radius: CGFloat(radius), c)
             // A `post` and a `feedback` draw their children themselves, into their own surfaces.
             guard !n.children.isEmpty, n.type != "post", n.type != "feedback" else { return }
             c.saveGState()
@@ -215,7 +215,7 @@ final class PlexampRenderer {
             c.restoreGState()
         }
         if let amount = num(n, "blur"), amount > 0.01 {
-            PlexampFrameClock.measure("d.blur(incl)") { drawBlurred(frame: frame, amount: amount, ctx, body) }
+            drawBlurred(frame: frame, amount: amount, ctx, body)
         } else {
             body(ctx)
         }
@@ -320,11 +320,11 @@ final class PlexampRenderer {
         case "feedback":
             drawFeedback(n, frame: frame, shape: shape, radius: radius, ctx)
         case "post":
-            let children = PlexampFrameClock.measure("post.children(incl)") { offscreen(frame) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } } }
+            let children = offscreen(frame) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } }
             let extra = children.map { ["content": PlexampShaderRuntime.Input(image: $0, scale: CGSize(width: pixelScale, height: pixelScale),
                                                                              lasting: false)] } ?? [:]
             if let image = shaderImage(n, frame: frame, image: content.cover, extra: extra) ?? children {
-                PlexampFrameClock.measure("post.draw") { clipped(ctx, shape, radius) { ctx.draw(flipped: image, in: frame) } }
+                clipped(ctx, shape, radius) { ctx.draw(flipped: image, in: frame) }
             }
         case "art":
             drawArt(n, frame: frame, shape: shape, radius: radius, ctx)
@@ -429,8 +429,7 @@ final class PlexampRenderer {
                 }
             }
         }
-        guard let result = PlexampFrameClock.measure("shader", { shaders.run(compiled, pixels: pixels, scale: density, value: value, inputs: inputs) })
-        else { return nil }
+        guard let result = shaders.run(compiled, pixels: pixels, scale: density, value: value, inputs: inputs) else { return nil }
         if shaderCache.count > 512 { shaderCache.removeAll() }
         shaderCache[key] = (values, result)
         return result
