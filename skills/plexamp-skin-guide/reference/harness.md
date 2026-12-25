@@ -71,3 +71,59 @@ show other tracks than the fixture's: compare structure and colour, not words.
 | `PlexampSkinLanguageTests` | the language's semantics, and every corpus program compiles |
 | `PlexampCorpusLoadTests` | every skin loads and expands both orientations; every node expression compiles |
 | `PlexampShaderTests` | every corpus shader translates to Metal and compiles; a shader draws its pixels |
+
+## The oracle
+
+Plexamp desktop (beta channel, `~/Applications/Plexamp.app`, 5.0.1 on 2026-12-25) wears each corpus skin
+through its Skins Folder: `oracle_capture.sh` rewrites the worn skin, `~/PlexampOracle/oracle/skin.json`
+(named Oracle), and Plexamp re-applies it within a second. Plexamp's Debug File Server is not in the
+release build (Settings › Debugging shows only Show Logs), so nothing here uses port 32500's
+`/debug/…` routes; its companion routes (`/player/timeline/poll`, `/player/playback/pause|seekTo`) answer.
+
+One-time setup in Plexamp, by hand or by clicks posted with `plexamp_click.swift` (it refuses any point
+not on Plexamp's window): open the full-screen player, its ⋯ › Skin… › the picker's ⋯ › Skins Folder… →
+`~/PlexampOracle`, then wear **Oracle**. Never type into Plexamp without a text field or panel focused:
+its keys are shortcuts.
+
+1. Put both players in one state: the same album, paused at the same place, the same volume.
+
+```bash
+H='X-Plex-Client-Identifier: oracle'
+curl -s -H "$H" "http://127.0.0.1:32500/player/playback/seekTo?offset=90000&commandID=1" >/dev/null
+curl -s -H "$H" "http://127.0.0.1:32500/player/playback/pause?commandID=2" >/dev/null
+C=skills/mcp-server/scripts/mcp-call.sh; $C set_playback '{"position":"1:30"}'; $C transport '{"action":"pause"}'; $C set_playback '{"volume":100}'
+```
+
+Confirm it took: the timeline poll shows `state="paused" time="90000"`, and `now_playing` `⏸ … 1:30`.
+
+2. Capture Plexamp (Desktop window, 960x640 1280x800 640x900 by default; `PLEXAMP_ORACLE_SIZES` for others).
+
+```bash
+skills/plexamp-skin-guide/scripts/oracle_capture.sh "$HOME/Library/Application Support/NullPlayer/PlexampOracle/run1"
+```
+
+Confirm it took: `ORACLE skins=47 sizes=3 …`, and `state.txt` holds the paused timeline.
+
+3. Capture the debug build in the same state (`launch.sh plexamp:<skin> --no-play`, then step 1), or
+render it headless in the oracle's state (`PlexampOracleFixture`, the cover cropped from a capture as
+`PlexampOracle/cover.png`), and compare.
+
+```bash
+P="$HOME/Library/Application Support/NullPlayer/PlexampOracle"
+skills/plexamp-skin-guide/scripts/nullplayer_capture.sh "$P/np-run1"
+PLEXAMP_ORACLE_RENDER_OUT=/tmp/plexamp-oracle PLEXAMP_ORACLE_SKINS=wheel swift test --filter PlexampOracleRenderTests
+python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$P/run1" "$P/np-run1" "$P/cmp-live1" > "$P/cmp-live1.tsv"
+```
+
+Confirm it took: `CAPTURE skins=47 …`, `PLEXAMP_ORACLE_RENDER skins=1 …`, and the TSV ranks every pair
+(mean difference 0–255, share of pixels off by more than 24), a sheet per pair beside it.
+
+### Measured from the oracle
+
+| Fact | Evidence |
+|---|---|
+| Plexamp opens in its Desktop window, 960x640; Compact is 336x608 (the phone layout, no full-screen player kept); Classic is its own mini player | Window menu, `winid` sizes |
+| The queue is beside the player only when the window is at least as wide as tall (and Side by side is on, its default) | `probe-beside/`: 700x900 and 800x900 below; 900x900, 1000x900, 700x600, 800x600 beside |
+| Plexamp's theme is Dark whatever the Mac's appearance (`dark` true) | Delay and Rose dark on a Light Mac |
+| `{end}` shows the whole length until tapped | Wheel 5:27 at 1:31 |
+| Above the 600-point reference the desktop zoom cancels out; it shows below it | Delay at 640x900 identical at zoom 1 and 0.8 |
