@@ -26,34 +26,72 @@ extension PlexampSkinMainView {
 
     // MARK: - Accessibility
 
-    /// A button per key of the player as last drawn, read by its `label` (else its action) and
-    /// pressed as a click on it would (skins.md: a `role: "button"` node "a screen reader reads by its label").
-    // ponytail: the player's keys only; the queue's rows and the sliders get elements when someone needs them.
+    /// An element per control as last drawn, the player's and the queue's (skins.md: a `role: "button"`
+    /// node "a screen reader reads by its label"): a key or a queue row is a button read by its `label`
+    /// (else a row's title and artist, else its action) and pressed as a click on it would; the seek bar and
+    /// the volume are sliders, stepped by a twentieth and a sixteenth.
     override func accessibilityChildren() -> [Any]? {
         guard let stage, let scene = stage.lastScene else { return [] }
         let s = CGFloat(stage.lastMetrics?.scale ?? 1)
-        let origin = stage.columnRect == nil ? CGPoint.zero : stage.playerRect.origin
-        let scroll = stage.columnRect == nil ? stage.scroll : 0
         let machine = stage.machine
         var children: [PlexampSkinAccessibilityElement] = []
-        scene.visit { n in
-            guard Self.isControl(n), ["button", "text"].contains(n.type) || n.node.properties["role"] != nil else { return }
-            machine.externals["item"] = n.entry ?? .void
-            let label = n.node.value("label", machine: machine)?.text.nonEmpty
-                ?? n.node.value("action", machine: machine)?.text.nonEmpty ?? "Button"
-            let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + (n.frame.minY - scroll) * s,
-                              width: n.frame.width * s, height: n.frame.height * s)
-            guard view.intersects(bounds) else { return }
-            let key = PlexampRenderer.key(n)
-            let element = accessibilityElements[key] ?? PlexampSkinAccessibilityElement(parent: self)
-            accessibilityElements[key] = element
-            element.press = { [weak self, weak n] in
-                guard let self, let n else { return }
-                self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
+        func add(_ root: PlexampSceneNode, origin: CGPoint, scroll: CGFloat, scrollsBox: ObjectIdentifier?, boxScroll: CGFloat) {
+            func visit(_ n: PlexampSceneNode, inBox: Bool) {
+                let inBox = inBox || ObjectIdentifier(n.node) == scrollsBox
+                defer { n.children.forEach { visit($0, inBox: inBox) } }
+                let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume"
+                guard Self.isControl(n), slider || ["button", "text"].contains(n.type) || n.node.properties["role"] != nil else { return }
+                machine.externals["item"] = n.entry ?? .void
+                let rowName = n.entry.map { e -> String in
+                    let title = PlexampBuiltins.member(e, "title").text, artist = PlexampBuiltins.member(e, "artist").text
+                    return artist.isEmpty ? title : "\(title), \(artist)"
+                }?.nonEmpty
+                let label = n.node.value("label", machine: machine)?.text.nonEmpty ?? rowName
+                    ?? (slider ? (n.type == "volume" ? "Volume" : "Seek") : nil)
+                    ?? n.node.value("action", machine: machine)?.text.nonEmpty ?? "Button"
+                let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
+                let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
+                guard view.intersects(bounds) else { return }
+                let key = PlexampRenderer.key(n)
+                let element = accessibilityElements[key] ?? PlexampSkinAccessibilityElement(parent: self)
+                accessibilityElements[key] = element
+                element.setAccessibilityLabel(label)
+                if slider {
+                    element.setAccessibilityRole(.slider)
+                    let volume = n.type == "volume"
+                    element.setAccessibilityValue(volume ? MainActor.assumeIsolated { host.volume } : machine.inputs["progress"].number)
+                    element.step = { [weak self] up in
+                        guard let self else { return }
+                        MainActor.assumeIsolated {
+                            if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
+                                let engine = WindowManager.shared.audioEngine
+                                let length = engine.currentTrack?.duration ?? 0
+                                if length > 0 { engine.seek(to: min(length, max(0, engine.currentTime + (up ? 1 : -1) * length / 20))) }
+                            }
+                        }
+                    }
+                    element.press = nil
+                } else {
+                    element.setAccessibilityRole(.button)
+                    element.step = nil
+                    element.press = { [weak self, weak n] in
+                        guard let self, let n else { return }
+                        self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
+                    }
+                }
+                if let window { element.setAccessibilityFrame(window.convertToScreen(convert(view, to: nil))) }
+                children.append(element)
             }
-            element.setAccessibilityLabel(label)
-            if let window { element.setAccessibilityFrame(window.convertToScreen(convert(view, to: nil))) }
-            children.append(element)
+            visit(root, inBox: false)
+        }
+        if let column = stage.columnRect {
+            add(scene.root, origin: stage.playerRect.origin, scroll: 0, scrollsBox: nil, boxScroll: 0)
+            if let below = stage.lastBelow {
+                add(below.root, origin: column.origin, scroll: 0, scrollsBox: stage.scrollsBox.map { ObjectIdentifier($0.node) },
+                    boxScroll: stage.columnScroll)
+            }
+        } else {
+            add(scene.root, origin: .zero, scroll: stage.scroll, scrollsBox: nil, boxScroll: 0)
         }
         return children
     }
@@ -62,6 +100,8 @@ extension PlexampSkinMainView {
 /// One of the player's keys to a screen reader.
 final class PlexampSkinAccessibilityElement: NSAccessibilityElement {
     var press: (() -> Void)?
+    /// A slider's step: up or down.
+    var step: ((Bool) -> Void)?
 
     init(parent: NSView) {
         super.init()
@@ -74,6 +114,9 @@ final class PlexampSkinAccessibilityElement: NSAccessibilityElement {
         press?()
         return press != nil
     }
+
+    override func accessibilityPerformIncrement() -> Bool { step?(true); return step != nil }
+    override func accessibilityPerformDecrement() -> Bool { step?(false); return step != nil }
 }
 
 private extension String {

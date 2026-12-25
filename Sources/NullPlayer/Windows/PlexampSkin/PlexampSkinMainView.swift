@@ -58,6 +58,8 @@ final class PlexampSkinMainView: NSView {
             press = nil
             accessibilityElements = [:]
             drawFrame()
+            // A screen reader keeps the last skin's elements until told the layout changed.
+            NSAccessibility.post(element: self, notification: .layoutChanged)
         }
     }
 
