@@ -265,6 +265,15 @@ final class PlexampRenderer {
     /// swipe itself; any other slides whole with the pointer over the standard player's look, Up Next's red
     /// with a trash can that fills once letting go takes the row out (skins.md § *A play queue*).
     private func drawSwiped(_ item: PlexampSceneNode, in ctx: CGContext) {
+        // A row held and dragged rides with the pointer, over the rest (skins.md § *A play queue*).
+        if let held = content.held, Int(PlexampBuiltins.member(item.entry ?? .void, "queueIndex").number) == held.index {
+            ctx.saveGState()
+            ctx.translateBy(x: 0, y: CGFloat(held.y))
+            ctx.setShadow(offset: CGSize(width: 0, height: -4 * pixelScale), blur: 12 * pixelScale, color: CGColor(gray: 0, alpha: 0.35))
+            draw(item, in: ctx)
+            ctx.restoreGState()
+            return
+        }
         guard let swipe = content.swipe, swipe.x < 0,
               Int(PlexampBuiltins.member(item.entry ?? .void, "queueIndex").number) == swipe.index,
               !Self.readsSwipe(item.node) else { draw(item, in: ctx); return }

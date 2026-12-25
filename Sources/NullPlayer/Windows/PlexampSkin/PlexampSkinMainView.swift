@@ -113,21 +113,25 @@ final class PlexampSkinMainView: NSView {
     }
 
     static let restInterval: TimeInterval = 0.25
-    /// The width of the queue row a repeat drew for `index`, in skin points.
-    private func rowWidth(_ index: Int) -> CGFloat? {
-        var width: CGFloat?
-        for scene in [stage?.lastBelow, stage?.lastScene].compactMap({ $0 }) where width == nil {
+    /// The queue row a repeat drew for `index`, in skin points.
+    private func rowFrame(_ index: Int) -> CGRect? {
+        var frame: CGRect?
+        for scene in [stage?.lastBelow, stage?.lastScene].compactMap({ $0 }) where frame == nil {
             scene.visit { n in
-                guard width == nil, n.type == "repeat" else { return }
-                width = n.children.first { Int(PlexampBuiltins.member($0.entry ?? .void, "queueIndex").number) == index }?.frame.width
+                guard frame == nil, n.type == "repeat" else { return }
+                frame = n.children.first { Int(PlexampBuiltins.member($0.entry ?? .void, "queueIndex").number) == index }?.frame
             }
         }
-        return width
+        return frame
     }
 
     /// Where the pointer went down, and the queue row being swiped out (`PlexampSkinContent.swipe`).
     private var pressedAt: NSPoint?
     private var swipe: (index: Int, x: Double, width: Double)?
+    /// The row held and dragged to a new place, and when the press began (`holdToMove` after it).
+    private var held: (index: Int, y: Double)?
+    private var pressedTime: TimeInterval = 0
+    static let holdToMove: TimeInterval = 0.4
     /// How many frames in a row came out the same as the one before, and that frame's pixels.
     private var restingFrames = 0
     private var lastPixels: CFData?
@@ -145,6 +149,7 @@ final class PlexampSkinMainView: NSView {
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
         var content = MainActor.assumeIsolated { host.update(stage.machine, window: bounds.size) }
         content.swipe = swipe
+        content.held = held
         stage.content = content
         let scale = window?.backingScaleFactor ?? 2
         // The title bar the traffic lights sit in, which the skin is drawn under (`safe` keeps clear of it).
@@ -265,6 +270,7 @@ final class PlexampSkinMainView: NSView {
         }
         let n = h.node, p = h.local(viewPoint(event))
         pressedAt = viewPoint(event)
+        pressedTime = ProcessInfo.processInfo.systemUptime
         switch n.type {
         case "seek", "seekprint":
             press = .seek(h)
@@ -307,9 +313,15 @@ final class PlexampSkinMainView: NSView {
             let index = Int(PlexampBuiltins.member(entry, "queueIndex").number)
             let s = CGFloat(stage.lastMetrics?.scale ?? 1)
             let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
+            // Held a moment and then dragged, a row moves (skins.md § *A play queue*); a party's host swipes only.
+            if held != nil || (swipe == nil && ProcessInfo.processInfo.systemUptime - pressedTime >= Self.holdToMove && abs(dy) > 4) {
+                held = (index, Double(dy))
+                stage.renderer.pressedControl = nil
+                break
+            }
             guard swipe != nil || (dx < -6 && abs(dx) > abs(dy) * 1.5),
                   index > MainActor.assumeIsolated({ WindowManager.shared.audioEngine.currentIndex }) else { break }
-            swipe = (index, Double(min(0, dx)), Double(rowWidth(index) ?? h.node.frame.width))
+            swipe = (index, Double(min(0, dx)), Double(rowFrame(index)?.width ?? h.node.frame.width))
             stage.renderer.pressedControl = nil
         default: break
         }
@@ -353,6 +365,18 @@ final class PlexampSkinMainView: NSView {
             stage?.renderer.pressedControl = nil
             stage?.machine.inputs["dialTouch"] = .float(0)
             drawFrame()
+        }
+        if let h = held {
+            held = nil
+            // Its new place: as many rows on as the drag went, by the row's own height.
+            let rowHeight = rowFrame(h.index)?.height ?? 1
+            let target = h.index + Int((h.y / Double(max(rowHeight, 1))).rounded())
+            MainActor.assumeIsolated {
+                let engine = WindowManager.shared.audioEngine
+                let to = min(max(0, target), engine.playlist.count - 1)
+                if to != h.index { engine.moveTrack(from: h.index, to: to) }
+            }
+            return
         }
         if let s = swipe {
             swipe = nil

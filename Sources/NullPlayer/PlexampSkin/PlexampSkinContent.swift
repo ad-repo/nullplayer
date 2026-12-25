@@ -25,6 +25,8 @@ struct PlexampSkinContent {
     /// A row being swiped out of the queue: its queue index, how far it's pulled in points (0 and below)
     /// and its width (skins.md § *A play queue*: `item.swipe`, `item.swipeX`, `item.swipeArmed`).
     var swipe: (index: Int, x: Double, width: Double)?
+    /// A row held and being dragged to a new place: its queue index and how far it's moved in points.
+    var held: (index: Int, y: Double)?
     /// The share of its width past which letting a swiped row go takes it out.
     static let swipeArms = 0.4
 
@@ -49,7 +51,7 @@ struct PlexampSkinContent {
             "similarity": .float(-1), "addedByMe": .bool(false), "byDj": .bool(false), "added": .bool(false),
             "poolIndex": .int(-1), "ready": .bool(true), "appear": .float(1), "hovered": .bool(false),
             "swipe": .float(swiped.share), "swipeX": .float(swiped.x), "swipeArmed": .bool(swiped.share <= -Self.swipeArms),
-            "held": .bool(false),
+            "held": .bool(held?.index == index),
             "queueIndex": .int(index),
         ])
     }
