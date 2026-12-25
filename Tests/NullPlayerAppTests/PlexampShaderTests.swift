@@ -40,4 +40,19 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertEqual(Array(data[0..<4]), [255, 0, 0, 255], "left half takes the colour uniform")
         XCTAssertEqual(Array(data[28..<32]), [0, 0, 255, 255], "right half is blue")
     }
+
+    /// A uniform named bare binds to the program's variable (Cassette's reels, `"sl": "sl"`, and its needles
+    /// through a part's `$level`): read as text it was 0, and the reels and needles never moved.
+    func testABareUniformNameBindsToTheVariable() throws {
+        let json: [String: Any] = ["format": 0, "name": "Bind", "program": "state float sl;\nvoid main() { sl = 0.25; }",
+                                   "root": ["type": "box", "style": ["flex": 1]]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/bind.json"), name: "Bind", json: json, root: nil))
+        let stage = PlexampSkinStage(skin: skin)
+        _ = stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1)
+        XCTAssertEqual(PlexampRenderer.bound("sl", stage.machine)?.number, 0.25)
+        XCTAssertEqual(PlexampRenderer.bound("playing", stage.machine)?.truth, false, "an input by name too")
+        XCTAssertNil(PlexampRenderer.bound("=sl", stage.machine), "an expression is worked out, not bound")
+        XCTAssertNil(PlexampRenderer.bound("#ff0000", stage.machine), "a colour stays a colour")
+        XCTAssertNil(PlexampRenderer.bound("nothing", stage.machine), "an unknown name stays text")
+    }
 }

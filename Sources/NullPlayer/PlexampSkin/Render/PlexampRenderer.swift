@@ -426,6 +426,16 @@ final class PlexampRenderer {
 
     // MARK: - Shaders
 
+    /// A uniform given as a bare name (`"sl": "sl"`, a part's `"level": "$level"` placed as `"vl"`, an
+    /// array's `"vals": "row1"`) is bound to the program's variable or the input of that name (skins.md
+    /// § *Arrays a shader reads*); nil for an expression, a colour, or a name the machine doesn't know.
+    static func bound(_ raw: Any, _ machine: PlexampMachine) -> PlexampValue? {
+        guard let name = raw as? String, !name.hasPrefix("="), PlexampColorLiteral.parseString(name) == nil else { return nil }
+        let v = machine[name]
+        if case .void = v { return nil }
+        return v
+    }
+
     /// The node's shader drawn over `frame`. `extra` are textures of the frame's own (a `post`'s `content`,
     /// a `feedback`'s `previous`), which change every frame, so a shader given any is never cached.
     func shaderImage(_ n: PlexampSceneNode, frame: CGRect, image: CGImage?,
@@ -441,7 +451,7 @@ final class PlexampRenderer {
             case "resolution": return .vector(SIMD4(frame.width, frame.height, 0, 0), 2)
             case "pixelRatio": return .float(density)
             default:
-                if let raw = uniforms[u.name], let v = n.node.value("uniforms." + u.name, raw: raw, machine: machine) {
+                if let raw = uniforms[u.name], let v = Self.bound(raw, machine) ?? n.node.value("uniforms." + u.name, raw: raw, machine: machine) {
                     guard let timing = PlexampMotionTiming.uniform(n.node, u.name) else { return v }
                     let k = Self.key(n)
                     return motion.ease(PlexampMotion.Key(node: k.node, entry: k.entry, property: "uniforms." + u.name), to: v,
