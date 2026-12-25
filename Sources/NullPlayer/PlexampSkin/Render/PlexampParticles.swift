@@ -13,12 +13,12 @@ struct PlexampParticle: Equatable {
     var rotate = 0.0
 }
 
-/// A `particles` node's item program, `void item(int i, int n, out Particle p)`, compiled once for the
-/// node against the skin's machine (it reads the program's names) but kept out of the machine's
-/// function table, so two nodes' `item`s never collide. Its `carry` variables pass from one particle to
-/// the next and start afresh each frame; with `persist` each particle keeps its own across frames
-/// (`language.md` § *Items*).
-final class PlexampParticleProgram {
+/// A node's item program — a `particles` node's `void item(int i, int n, out Particle p)`, a text's
+/// `glyphs` `void item(int i, int n, out Glyph p)` — compiled once for the node against the skin's
+/// machine (it reads the program's names) but kept out of the machine's function table, so two nodes'
+/// `item`s never collide. Its `carry` variables pass from one item to the next and start afresh each
+/// frame; with `persist` each item keeps its own across frames (`language.md` § *Items*).
+final class PlexampItemProgram {
     private let item: PlexampCompiledFunction
     private let particleIndex: Int
     /// The carries' slots in the machine and their declared starting values.
@@ -39,7 +39,7 @@ final class PlexampParticleProgram {
                 try compiler.declareGlobals(d)
                 for v in d.variables { if let slot = machine.globalSlots[v.name] { carries.append((slot, machine.storage[slot])) } }
             case .function(let f) where f.name == "item":
-                index = f.parameters.firstIndex { $0.type == "Particle" } ?? 2
+                index = f.parameters.firstIndex { ["Particle", "Glyph"].contains($0.type) } ?? 2
                 item = try compiler.compileFunction(f)
             case .function(let f):
                 // ponytail: helpers share the machine's table by name; a second node's same-named helper wins.
@@ -47,14 +47,16 @@ final class PlexampParticleProgram {
                 machine.functions[f.name] = try compiler.compileFunction(f)
             }
         }
-        guard let item else { throw PlexampSyntaxError(message: "a particle program has no item()", position: .init(line: 1, column: 1)) }
+        guard let item else { throw PlexampSyntaxError(message: "an item program has no item()", position: .init(line: 1, column: 1)) }
         self.item = item
         particleIndex = index
         self.carries = carries
     }
 
-    /// Runs the program for `count` particles over a node of `size` points at `origin` in the skin.
-    func run(count: Int, size: CGSize, origin: CGPoint, persist: Bool, machine: PlexampMachine) -> [PlexampParticle] {
+    /// Runs the program for `count` items over a node of `size` points at `origin` in the skin, each
+    /// item's own inputs set by `each` (a glyph's `c`, `w`), and returns the record each left.
+    func records(count: Int, size: CGSize, origin: CGPoint, persist: Bool, machine: PlexampMachine,
+                 each: (Int) -> Void = { _ in }) -> [[String: PlexampValue]] {
         for c in carries { machine.storage[c.slot] = c.initial }
         machine.externals["n"] = .int(count)
         machine.externals["nw"] = .float(Double(size.width)); machine.externals["nh"] = .float(Double(size.height))
@@ -62,16 +64,24 @@ final class PlexampParticleProgram {
         if persist, kept.count != count {
             kept = Array(repeating: carries.map(\.initial), count: count)
         }
-        var out: [PlexampParticle] = []
+        var out: [[String: PlexampValue]] = []
         out.reserveCapacity(count)
         for i in 0..<count {
             if persist { for (k, c) in carries.enumerated() { machine.storage[c.slot] = kept[i][k] } }
             machine.externals["i"] = .int(i)
+            each(i)
             var args = [PlexampValue.int(i), .int(count)] + Array(repeating: PlexampValue.void, count: max(0, particleIndex - 1))
             args[particleIndex] = .record([:])
             let (_, frame) = item.callReturningFrame(machine, args)
             if persist { kept[i] = carries.map { machine.storage[$0.slot] } }
-            guard case .record(let f) = frame.slots[particleIndex] else { continue }
+            if case .record(let f) = frame.slots[particleIndex] { out.append(f) } else { out.append([:]) }
+        }
+        return out
+    }
+
+    /// The particles a `particles` node's program places.
+    func run(count: Int, size: CGSize, origin: CGPoint, persist: Bool, machine: PlexampMachine) -> [PlexampParticle] {
+        records(count: count, size: size, origin: origin, persist: persist, machine: machine).map { f in
             var p = PlexampParticle()
             p.x = f["x"]?.number ?? 0
             p.y = f["y"]?.number ?? 0
@@ -81,9 +91,8 @@ final class PlexampParticleProgram {
             p.alpha = f["alpha"]?.number ?? 1
             p.color = f["color"].flatMap(PlexampNode.color)
             p.rotate = f["rotate"]?.number ?? 0
-            out.append(p)
+            return p
         }
-        return out
     }
 }
 
@@ -93,16 +102,16 @@ enum PlexampParticles {
     static func draw(_ n: PlexampSceneNode, frame: CGRect, machine: PlexampMachine, ink: UInt32, paint: CGImage?, in ctx: CGContext) {
         let node = n.node
         guard let source = node.properties["particle"] as? String else { return }
-        if node.particles == nil {
+        if node.itemProgram == nil {
             do {
-                node.particles = try PlexampParticleProgram(source: source, machine: machine)
+                node.itemProgram = try PlexampItemProgram(source: source, machine: machine)
             } catch {
                 NSLog("PlexampSkin: a particle program doesn't compile: %@", "\(error)")
                 node.properties["particle"] = nil
                 return
             }
         }
-        guard let program = node.particles else { return }
+        guard let program = node.itemProgram else { return }
         let count = min(2_000, max(0, Int(countValue(node, machine: machine))))
         guard count > 0 else { return }
         let particles = program.run(count: count, size: frame.size, origin: frame.origin,

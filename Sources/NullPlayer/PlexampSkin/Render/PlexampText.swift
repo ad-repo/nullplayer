@@ -62,11 +62,16 @@ enum PlexampFonts {
     static func font(_ style: PlexampTextStyle) -> CTFont {
         let size = CGFloat(max(style.size, 1))
         if let d = bundledDescriptor(style.font) ?? ownDescriptor(style.font) {
-            let font = CTFontCreateWithFontDescriptor(d, size, nil)
             // A variable face takes its weight on its axis; only Inter and system have weights (spec).
-            guard style.weight != 400, ["inter", "system", "display", "mono"].contains(style.font) else { return font }
-            let wght = 0x7767_6874 // 'wght'
-            let varied = CTFontDescriptorCreateCopyWithAttributes(d, [kCTFontVariationAttribute: [wght: style.weight]] as CFDictionary)
+            // Inter's optical size is pinned: skins measure its text cut (Delay's digit strips carry its
+            // advances in font units), and Core Text would otherwise pick the narrower display cut at
+            // large sizes. `display` is that cut.
+            var axes: [Int: Double] = [:]
+            if ["inter", "system", "display", "mono"].contains(style.font) { axes[0x7767_6874] = Double(style.weight) } // 'wght'
+            if ["inter", "system"].contains(style.font) { axes[0x6F70_737A] = 14 } // 'opsz'
+            if style.font == "display" { axes[0x6F70_737A] = 32 }
+            guard !axes.isEmpty else { return CTFontCreateWithFontDescriptor(d, size, nil) }
+            let varied = CTFontDescriptorCreateCopyWithAttributes(d, [kCTFontVariationAttribute: axes] as CFDictionary)
             return CTFontCreateWithFontDescriptor(varied, size, nil)
         }
         // A missing face is drawn in Inter (skins.md § *Skin files*).

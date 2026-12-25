@@ -496,6 +496,15 @@ final class PlexampRenderer {
         let overflow = Double(layout.size.width - frame.width)
         if overflow > 0.5 { ctx.clip(to: frame.insetBy(dx: 0, dy: -layout.lineHeight)) }
         ctx.setFillColor(Self.cg(ink))
+        if let source = n.node.properties["glyphs"] as? String {
+            if n.node.itemProgram == nil { n.node.itemProgram = try? PlexampItemProgram(source: source, machine: machine) }
+            if let program = n.node.itemProgram {
+                PlexampGlyphs.draw(layout, words: n.textWords, program: program, rect: frame, align: n.textStyle.align,
+                                   machine: machine, in: ctx)
+                ctx.restoreGState()
+                return
+            }
+        }
         if overflow > 0.5, let mode = n.node.properties["scroll"] as? String {
             // One line too long slides to show its end (skins.md § `text`: `scroll`), on the wall clock.
             let k = Self.key(n)
