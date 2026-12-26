@@ -65,6 +65,18 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertNotNil(stage.scrollsBox, "the box marked `scrolls`")
     }
 
+    /// Lava's scrolling box has `flex: 1` but the box round it doesn't grow, so it lays out with no height; Plexamp
+    /// shows its rows to the column's foot, inside the column's padding (the oracle at 960x640).
+    func testAScrollingBoxLaidOutEmptyRunsToTheColumnsFoot() throws {
+        let stage = try stage("lava.json", beside: true)
+        stage.zoom = 0.8
+        _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+        let box = try XCTUnwrap(stage.scrollsBox).frame
+        let below = try XCTUnwrap(stage.lastBelow)
+        XCTAssertEqual(box.maxY, below.size.height - below.footPadding, accuracy: 1)
+        XCTAssertGreaterThan(box.height, 200, "room for its rows")
+    }
+
     func testANarrowWindowKeepsTheQueueBelow() throws {
         let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
         _ = stage.frame(window: CGSize(width: 600, height: 800), pixelRatio: 1)

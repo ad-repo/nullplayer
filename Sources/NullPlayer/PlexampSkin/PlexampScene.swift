@@ -39,6 +39,8 @@ final class PlexampScene {
     let root: PlexampSceneNode
     /// The skin's own size, in its points.
     let size: CGSize
+    /// The padding at the foot of the tree, in its points: where a list running to the column's foot stops.
+    var footPadding: CGFloat { root.yoga.map { CGFloat(YGNodeLayoutGetPadding($0, YGEdgeBottom)) } ?? 0 }
     private var yogaNodes: [YGNodeRef] = []
     private let config: YGConfigRef
 

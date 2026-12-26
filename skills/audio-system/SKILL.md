@@ -218,6 +218,16 @@ the library skips it as a duplicate.
 playing; `play(url:)` and `stop()` discard it. A seek while playing in the same region always worked.
 The regression check is `skills/app-control/scripts/stream-pause-seek-test.py` (`app-control`).
 
+#### A seek that changed tracks, once (not reproduced)
+
+Reported 2026-12-26: on a Plex stream, the first click on the Plexamp nano skin's seek bar, early in the
+bar, started the next track. Ten first seeks on fresh tracks there, early to late in the bar, did not
+repeat it, and that run's log was gone. Two paths could do it, neither seen: `streamingPlayerDidFinishPlaying`
+ignores an EOF during a track switch or a crossfade but not during a seek (`isSeekingStreaming`), and a
+seek racing the gapless successor queued in AudioStreaming. If it happens again, keep the run's
+`/tmp/np.log` (a relaunch overwrites it) and look for `Streaming track finished, advancing playlist`
+just after `Seeking streaming to`.
+
 ### Track Switch Race Condition Guard
 
 When switching streaming tracks, avoid race conditions with an `isLoadingNewStreamingTrack` flag:

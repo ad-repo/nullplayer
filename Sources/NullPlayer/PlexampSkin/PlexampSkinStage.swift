@@ -328,7 +328,11 @@ final class PlexampSkinStage {
             return
         }
         var frame = box.frame
-        if box.node.properties["scrolls"] as? Bool != true { frame.size.height = max(0, below.size.height - frame.minY) }
+        // A list with no scrolling box, or one its parents give no height (Lava's and Liquid's `flex: 1` box in a
+        // parent that doesn't grow lays out empty), runs to the column's foot, inside its padding, as Plexamp shows both.
+        if box.node.properties["scrolls"] as? Bool != true || frame.height < 1 {
+            frame.size.height = max(0, below.size.height - below.footPadding - frame.minY)
+        }
         scrollsBox = (box.node, frame)
         var bottom = frame.maxY
         var rows: [PlexampSceneNode] = []
