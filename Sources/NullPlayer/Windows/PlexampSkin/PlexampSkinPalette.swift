@@ -6,8 +6,10 @@ struct PlexampPresentedSkin {
     let skin: PlexampSkin
     let style: SkinnedSurfaceStyle
 
+    /// Off the main thread, as the skin loads: its shaders compiled for the window, and its window style.
     init(skin: PlexampSkin) {
         self.skin = skin
+        PlexampShaderRuntime()?.warm(skin)
         style = PlexampSkinPalette.windowStyle(for: skin)
     }
 }

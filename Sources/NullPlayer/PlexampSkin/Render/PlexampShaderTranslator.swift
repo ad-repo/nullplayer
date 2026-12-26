@@ -22,6 +22,9 @@ struct PlexampTranslatedShader {
 struct PlexampShaderError: Error, CustomStringConvertible {
     var message: String
     var description: String { message }
+
+    /// A live runtime's shader still compiling in the background (`PlexampShaderRuntime.compile`).
+    static let pending = PlexampShaderError(message: "compiling")
 }
 
 enum PlexampShaderTranslator {

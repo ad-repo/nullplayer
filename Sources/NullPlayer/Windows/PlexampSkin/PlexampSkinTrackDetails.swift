@@ -50,7 +50,7 @@ final class PlexampSkinTrackDetails {
                     d.codec = format.codec; d.bitDepth = format.bitDepth; d.sampleRate = format.sampleRate
                     found = d
                 }
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.take(found, for: id) } }
+                Task { @MainActor in self?.take(found, for: id) }
             }
         } else {
             Task { [weak self] in

@@ -76,9 +76,9 @@ final class PlexampSkinHost {
         }
     }
 
-    deinit {
+    isolated deinit {
         if let audioObserver { NotificationCenter.default.removeObserver(audioObserver) }
-        MainActor.assumeIsolated { WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID) }
+        WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID)
     }
 
     /// `beside` (skins.md § Inputs): the listener's Side by side, which Plexamp's desktop window grants only

@@ -41,6 +41,36 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertEqual(Array(data[28..<32]), [0, 0, 255, 255], "right half is blue")
     }
 
+    /// A live runtime (the window's) never waits on a compile: a new shader is pending until its background
+    /// compile is done. And each result carries the values it was run for, so what it shows is never taken
+    /// for a later frame's.
+    func testALiveRuntimeCompilesAsideAndTagsItsResults() throws {
+        guard let runtime = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        runtime.live = true
+        let source = "uniform float3 tint;\nhalf4 main(float2 p) { return half4(tint, 1) + half4(0.0 * \(Int.random(in: 0..<1_000_000)).0); }"
+        XCTAssertThrowsError(try runtime.compile("live", source: source, library: nil), "the first ask starts it aside")
+        var c: PlexampShaderRuntime.Compiled?
+        for _ in 0..<500 where c == nil {
+            c = try? runtime.compile("live", source: source, library: nil)
+            if c == nil { Thread.sleep(forTimeInterval: 0.01) }
+        }
+        let compiled = try XCTUnwrap(c, "ready once compiled")
+        func run(_ color: UInt32) throws -> (red: UInt8, tag: [PlexampValue]) {
+            let r = try XCTUnwrap(runtime.run(compiled, key: "n", tag: [.color(color)], pixels: CGSize(width: 2, height: 2), scale: 1,
+                                              value: { _ in .color(color) }, inputs: [:]))
+            return ((try XCTUnwrap(r.image.dataProvider?.data) as Data)[0], r.tag)
+        }
+        let first = try run(0xFFFF_0000)
+        XCTAssertEqual(first.red, 255, "the node's first is waited for")
+        for _ in 0..<50 {
+            let r = try run(0xFF00_0000 | 0x0000_FF00)
+            XCTAssertEqual(r.red == 255, r.tag == [.color(0xFFFF_0000)], "a result is tagged with the values it was run for")
+            if r.red == 0 { return }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        XCTFail("the new values' result never came")
+    }
+
     /// A uniform named bare binds to the program's variable (Cassette's reels, `"sl": "sl"`, and its needles
     /// through a part's `$level`): read as text it was 0, and the reels and needles never moved.
     func testABareUniformNameBindsToTheVariable() throws {

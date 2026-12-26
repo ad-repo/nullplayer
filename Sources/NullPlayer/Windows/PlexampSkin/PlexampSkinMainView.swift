@@ -5,11 +5,16 @@ import AppKit
 /// a dial. Anywhere else a press drags the window.
 @MainActor
 final class PlexampSkinMainView: NSView {
-    private let shaders = PlexampShaderRuntime()
+    /// Live: the window's frames never wait on a shader compiling or running (`PlexampShaderRuntime`).
+    private let shaders: PlexampShaderRuntime? = {
+        let runtime = PlexampShaderRuntime()
+        runtime?.live = true
+        return runtime
+    }()
     private(set) var stage: PlexampSkinStage?
     let host = PlexampSkinHost()
     lazy var queueMenu = PlexampQueueMenuTarget()
-    private var timer: Timer?
+    private var displayLink: CADisplayLink?
     /// What the pointer is doing: a press on a control and how it is moved (`PlexampSkinMainView+Pointer`).
     var gesture: Gesture = .idle {
         didSet { stage?.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key) }
@@ -89,13 +94,15 @@ final class PlexampSkinMainView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        timer?.invalidate()
+        // The link holds the view until it is invalidated here, as the view leaves its window.
+        displayLink?.invalidate()
+        displayLink = nil
         guard window != nil else { return }
-        // 60 fps while anything moves; a skin at rest draws a few times a second (`tick`).
-        // The timer fires on the main run loop it is added to below, so the block is on the main actor.
-        let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        // In step with the display, at 60 fps while anything moves; a skin at rest draws a few times a second (`tick`).
+        let link = displayLink(target: self, selector: #selector(tick))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        displayLink = link
     }
 
     override func updateTrackingAreas() {
@@ -124,7 +131,7 @@ final class PlexampSkinMainView: NSView {
         drawFrame()
     }
 
-    func tick() {
+    @objc func tick() {
         guard let window, window.occlusionState.contains(.visible) else { return }
         // Let go, a rubber-banded player springs back.
         if let stage, stage.pull != 0, ProcessInfo.processInfo.systemUptime - pulledAt > 0.08 {
