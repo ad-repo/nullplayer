@@ -38,4 +38,3 @@ Measured against Plexamp desktop's captures (`reference/harness.md` § *The orac
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P27 | **The rest of motion.** In: every `transition` property skins.md lists (Oklab colours, `spring`), eased `hovered`/`current` blocks, an `animate` node's entrance, `item.at` easing, `rotateX`/`rotateY`, text `scroll`, `step`, `baselineGrid`, `glyphs`, a row's swipe and drag, the page's rubber-band both ways. Left, none of it named by a corpus skin, all of it default behaviour during a change: a place's new entry crossfading from the one it showed (`crossfade`, default on; the corpus only turns it off), an `animate` node's exit (a hidden node leaves the scene at once), and `stagger`/`together` among entries waiting on their pictures (each now waits and fades in on its own: `waitFor`, `appear`) | 47 | a queue move crossfades its places in Rose |

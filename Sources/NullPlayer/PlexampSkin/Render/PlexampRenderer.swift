@@ -212,6 +212,10 @@ final class PlexampRenderer {
         }
         let body = { (c: CGContext) in
             self.paint(n, frame: frame, radius: CGFloat(radius), c)
+            // A child that just left, animated, is drawn on its way out even when none is left.
+            if !self.backdropOnly, n.type != "post", n.type != "feedback", n.type != "repeat" {
+                self.drawExits(of: n, n.children, in: c)
+            }
             // A `post` and a `feedback` draw their children themselves, into their own surfaces.
             guard !n.children.isEmpty, n.type != "post", n.type != "feedback" else { return }
             c.saveGState()
@@ -222,10 +226,12 @@ final class PlexampRenderer {
             let backdrop = self.backdropOnly
             self.backdropOnly = false
             if let box = self.scrollBox, box.node == ObjectIdentifier(n.node) {
-                self.drawScrolled(n.children, in: box.frame, offset: box.offset, fade: box.fade, c)
+                self.drawScrolled(n, in: box.frame, offset: box.offset, fade: box.fade, c)
             } else {
-                for child in self.ordered(n.children) where !backdrop || Self.isBackdropLayer(child) {
-                    if n.type == "repeat" { self.drawSwiped(child, in: c) } else { self.draw(child, in: c) }
+                if n.type == "repeat", !backdrop {
+                    self.drawRepeat(n, self.ordered(n.children).filter { !backdrop || Self.isBackdropLayer($0) }, in: c)
+                } else {
+                    for child in self.ordered(n.children) where !backdrop || Self.isBackdropLayer(child) { self.draw(child, in: c) }
                 }
             }
             self.backdropOnly = backdrop
@@ -272,6 +278,121 @@ final class PlexampRenderer {
         else { return nil }
         // A stroke's half and an icon's overhang past its box.
         return area.insetBy(dx: -reach - 4, dy: -reach - 4)
+    }
+
+    /// Each parent's children that come in with `animate`, as last drawn, and those on their way out.
+    private var lastAnimated: [ControlKey: [ControlKey: PlexampSceneNode]] = [:]
+    private var exiting: [ControlKey: [(node: PlexampSceneNode, start: Double)]] = [:]
+
+    /// A node that came in with `animate` as its `when` turned on goes the same way as it turns off: drawn
+    /// where it was last, fading out and sliding back to its `from` (skins.md § `animate`: `exit`, on by default).
+    private func drawExits(of parent: PlexampSceneNode, _ kids: [PlexampSceneNode], in ctx: CGContext) {
+        let pid = Self.key(parent)
+        var now: [ControlKey: PlexampSceneNode] = [:]
+        for k in kids where PlexampMotionTiming.entrance(k.node) != nil { now[Self.key(k)] = k }
+        let before = lastAnimated[pid] ?? [:]
+        guard !now.isEmpty || !before.isEmpty || exiting[pid] != nil else { return }
+        lastAnimated[pid] = now.isEmpty ? nil : now
+        let t = machine.inputs["realTime"].number
+        var out = exiting[pid] ?? []
+        for (key, old) in before where now[key] == nil && Self.exits(old.node) { out.append((old, t)) }
+        out = out.filter { e in PlexampMotionTiming.entrance(e.node.node).map { t - e.start < $0.seconds } ?? false }
+        exiting[pid] = out.isEmpty ? nil : out
+        for e in out {
+            guard let spec = PlexampMotionTiming.entrance(e.node.node) else { continue }
+            let p = spec.curve.at(min(1, max(0, (t - e.start) / max(spec.seconds, 0.01))))
+            ctx.saveGState()
+            ctx.translateBy(x: spec.from.x * CGFloat(p), y: spec.from.y * CGFloat(p))
+            ctx.setAlpha(spec.fade ? 1 - p : 1)
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            draw(e.node, in: ctx)
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
+        }
+    }
+
+    /// Whether a node with `animate` leaves animated: unless its `exit` is `false`.
+    private static func exits(_ node: PlexampNode) -> Bool {
+        ((node.properties["animate"] as? [String: Any])?["exit"] as? Bool) != false
+    }
+
+    /// Each repeat's rows as last drawn, by queue index, and the rows gliding, arriving and leaving.
+    private var lastRows: [ObjectIdentifier: [Int: PlexampSceneNode]] = [:]
+    private var gliding: [ObjectIdentifier: [Int: (from: CGPoint, start: Double)]] = [:]
+    private var arriving: [ObjectIdentifier: [Int: (from: CGFloat, start: Double)]] = [:]
+    private var leaving: [ObjectIdentifier: [(node: PlexampSceneNode, to: CGFloat, start: Double)]] = [:]
+
+    /// A repeat's entries as the list moves (skins.md § `repeat`: `animate`, 0.3 s along `inOut` by default):
+    /// one that stays glides from its old place to its new, one that arrives slides in from past the edge the
+    /// rest moved away from and fades in, and one that goes slides on out and fades away. A repeat whose item
+    /// reads `item.at` places its entries itself, and `"animate": false` turns it off.
+    private func drawRepeat(_ n: PlexampSceneNode, _ kids: [PlexampSceneNode], in ctx: CGContext) {
+        let id = ObjectIdentifier(n.node)
+        func index(_ k: PlexampSceneNode) -> Int { Int(PlexampBuiltins.member(k.entry ?? .void, "queueIndex").number) }
+        var rows: [Int: PlexampSceneNode] = [:]
+        for k in kids { rows[index(k)] = k }
+        let previous = lastRows[id] ?? [:]
+        lastRows[id] = rows
+        guard let move = PlexampMotionTiming.repeatMove(n.node), let item = n.node.item, !Self.readsAt(item), !previous.isEmpty else {
+            kids.forEach { drawSwiped($0, in: ctx) }
+            return
+        }
+        let now = machine.inputs["realTime"].number
+        func progress(_ start: Double) -> Double { move.curve.at(min(1, max(0, (now - start) / max(move.seconds, 0.01)))) }
+        var glides = gliding[id] ?? [:], arrivals = arriving[id] ?? [:], leavers = leaving[id] ?? []
+        // Where the rows that stayed moved, for the edge the others come in from and go out past.
+        var shift: CGFloat = 0
+        for (q, k) in rows {
+            guard let old = previous[q] else { continue }
+            let d = CGPoint(x: old.frame.minX - k.frame.minX, y: old.frame.minY - k.frame.minY)
+            guard abs(d.x) > 0.5 || abs(d.y) > 0.5 else { continue }
+            // From wherever it is drawn now, so a glide caught by another keeps going smoothly.
+            let carried = glides[q].map { g in CGPoint(x: g.from.x * (1 - progress(g.start)), y: g.from.y * (1 - progress(g.start))) } ?? .zero
+            glides[q] = (CGPoint(x: d.x + carried.x, y: d.y + carried.y), now)
+            shift = -d.y
+        }
+        let step = kids.first?.frame.height ?? 40
+        for (q, _) in rows where previous[q] == nil && arrivals[q] == nil { arrivals[q] = (shift < 0 ? step : -step, now) }
+        for (q, old) in previous where rows[q] == nil { leavers.append((old, shift < 0 ? -step : step, now)) }
+        glides = glides.filter { now - $0.value.start < move.seconds }
+        arrivals = arrivals.filter { now - $0.value.start < move.seconds }
+        leavers = leavers.filter { now - $0.start < move.seconds }
+        gliding[id] = glides; arriving[id] = arrivals; leaving[id] = leavers
+        func drawFaded(_ k: PlexampSceneNode, dx: CGFloat, dy: CGFloat, alpha: Double) {
+            ctx.saveGState()
+            ctx.translateBy(x: dx, y: dy)
+            if alpha < 0.998 { ctx.setAlpha(alpha); ctx.beginTransparencyLayer(auxiliaryInfo: nil) }
+            drawSwiped(k, in: ctx)
+            if alpha < 0.998 { ctx.endTransparencyLayer() }
+            ctx.restoreGState()
+        }
+        // `crossfade: false` (a cover flow): a place's new entry shows at once, and the one it showed doesn't fade.
+        let fades = n.node.properties["crossfade"] as? Bool != false
+        for l in leavers { let p = progress(l.start); drawFaded(l.node, dx: 0, dy: l.to * CGFloat(p), alpha: fades ? 1 - p : 1) }
+        for k in kids {
+            let q = index(k)
+            if let g = glides[q] {
+                let p = progress(g.start)
+                drawFaded(k, dx: g.from.x * CGFloat(1 - p), dy: g.from.y * CGFloat(1 - p), alpha: 1)
+            } else if let a = arrivals[q] {
+                let p = progress(a.start)
+                drawFaded(k, dx: 0, dy: a.from * CGFloat(1 - p), alpha: fades ? p : 1)
+            } else {
+                drawSwiped(k, in: ctx)
+            }
+        }
+    }
+
+    private static var readsAtCache: [ObjectIdentifier: Bool] = [:]
+    private static func readsAt(_ node: PlexampNode) -> Bool {
+        let key = ObjectIdentifier(node)
+        if let hit = readsAtCache[key] { return hit }
+        func walk(_ n: PlexampNode) -> Bool {
+            n.properties.values.contains { ($0 as? String)?.contains("item.at") == true } || n.children.contains(where: walk)
+        }
+        let reads = walk(node)
+        readsAtCache[key] = reads
+        return reads
     }
 
     /// A repeat's item, and the swipe under way on it: an item that reads `item.swipe`/`item.swipeX` draws the
@@ -348,13 +469,14 @@ final class PlexampRenderer {
     }
 
     /// The scrolling box's rows: clipped to it, moved up by the scroll, and faded out at its foot.
-    private func drawScrolled(_ kids: [PlexampSceneNode], in frame: CGRect, offset: CGFloat, fade: CGFloat, _ ctx: CGContext) {
+    private func drawScrolled(_ box: PlexampSceneNode, in frame: CGRect, offset: CGFloat, fade: CGFloat, _ ctx: CGContext) {
+        let kids = box.children
         ctx.saveGState()
         ctx.clip(to: CGRect(x: frame.minX - 1_000, y: frame.minY, width: frame.width + 2_000, height: frame.height))
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         ctx.saveGState()
         ctx.translateBy(x: 0, y: -offset)
-        for child in ordered(kids) { draw(child, in: ctx) }
+        if box.type == "repeat" { drawRepeat(box, ordered(kids), in: ctx) } else { for child in ordered(kids) { draw(child, in: ctx) } }
         ctx.restoreGState()
         if fade > 0, let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
                                                colors: [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)] as CFArray,
