@@ -108,6 +108,12 @@ enum PlexampOracleFixture {
         m.inputs["duration"] = .float(duration)
         m.inputs["progress"] = .float(position / duration)
         m.inputs["volume"] = .float(1)
+        // Nirvana's loudness along its length as Plexamp draws it: 64 heights read off Flurry's seek bar in
+        // `run1/flurry@960x640.png` (`seekprint-nirvana.json`; the buckets a snowflake covered interpolated).
+        if let data = try? Data(contentsOf: folder.appendingPathComponent("seekprint-nirvana.json")),
+           let values = try? JSONDecoder().decode([Double].self, from: data) {
+            m.inputs["seekprint"] = .array(values)
+        }
         m.inputs["queuePosition"] = .int(1)
         m.inputs["queueLength"] = .int(15)
         m.inputs["queueLoadedAhead"] = .int(14)

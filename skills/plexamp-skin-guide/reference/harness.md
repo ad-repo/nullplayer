@@ -106,7 +106,8 @@ Confirm it took: `ORACLE skins=47 sizes=3 …`, and `state.txt` holds the paused
 
 3. Capture the debug build in the same state (`launch.sh plexamp:<skin> --no-play`, then step 1), or
 render it headless in the oracle's state (`PlexampOracleFixture`, the cover cropped from a capture as
-`PlexampOracle/cover-oracle.png`, never `cover.png`, which a `PLEXAMP_DUMP_COVER` run overwrites), and compare.
+`PlexampOracle/cover-oracle.png`, never `cover.png`, which a `PLEXAMP_DUMP_COVER` run overwrites, and the track's
+`seekprint` as Plexamp draws it, 64 heights read off Flurry's seek bar into `PlexampOracle/seekprint-nirvana.json`), and compare.
 
 ```bash
 P="$HOME/Library/Application Support/NullPlayer/PlexampOracle"
