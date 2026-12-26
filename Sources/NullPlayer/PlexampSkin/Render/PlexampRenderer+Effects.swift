@@ -11,6 +11,10 @@ final class PlexampEffectsStore {
     var shadows: [String: (layer: Data, shadow: PlexampShadow, cast: CGImage)] = [:]
     /// The bytes the shadows hold: each layer's copy and each cast picture.
     var shadowBytes: Int { shadows.values.reduce(0) { $0 + $1.layer.count + $1.cast.bytesPerRow * $1.cast.height } }
+    /// Each wide blur's small layer and what the GPU made of it (`drawWideBlur`), by the node and where it lands.
+    var wideBlurs: [String: (layer: Data, blurred: CGImage)] = [:]
+    /// The root's leading backdrop layers as one picture, by what they were drawn with (`drawBackdropGroup`).
+    var backdrops: [String: (signature: [String], image: CGImage, opaque: Bool)] = [:]
     var warps: [ObjectIdentifier: PlexampCompiledFunction] = [:]
     /// Warps that don't compile, so each is tried once.
     var brokenWarps: Set<ObjectIdentifier> = []
@@ -40,7 +44,7 @@ extension PlexampRenderer {
             base = previous
             for _ in 0..<max(1, min(64, Int(num(n, "iterations") ?? 1))) {
                 let input = PlexampShaderRuntime.Input(image: base, scale: CGSize(width: density, height: density), lasting: false)
-                base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input], atDensity: true) ?? base
+                base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input], atDensity: true, waits: true) ?? base
             }
         } else {
             base = transformed(n, frame: frame, density: density, previous: previous)
@@ -190,7 +194,7 @@ extension PlexampRenderer {
     func drawBlurred(frame: CGRect, amount: Double, key: String, _ ctx: CGContext, _ body: (CGContext) -> Void) {
         let pad = CGFloat(amount * 3)
         let padded = frame.insetBy(dx: -pad, dy: -pad)
-        if drawWideBlur(padded, amount: amount, ctx, body) { return }
+        if drawWideBlur(padded, amount: amount, key: key, ctx, body) { return }
         // ponytail: a blur is drawn again every frame; cache a still one by what it reads if it shows in a profile.
         guard let layer = offscreen(padded, body), let blurred = shaders?.blur(layer, sigma: amount * pixelScale, key: key) else { body(ctx); return }
         ctx.draw(flipped: blurred, in: padded)
@@ -202,7 +206,7 @@ extension PlexampRenderer {
     /// layer resampled into a scaled space cost half of Glass's live frame). That small GPU run is waited for, as
     /// the device pixels it is mapped onto move with the node. False, having drawn nothing, where it doesn't
     /// apply (a narrow blur, a turned space).
-    private func drawWideBlur(_ padded: CGRect, amount: Double, _ ctx: CGContext, _ body: (CGContext) -> Void) -> Bool {
+    private func drawWideBlur(_ padded: CGRect, amount: Double, key: String, _ ctx: CGContext, _ body: (CGContext) -> Void) -> Bool {
         let scale = 16 / amount, t = ctx.userSpaceToDeviceSpaceTransform
         guard scale < pixelScale, t.b == 0, t.c == 0, let shaders else { return false }
         let device = padded.intersection(ctx.boundingBoxOfClipPath).applying(t).integral
@@ -214,8 +218,18 @@ extension PlexampRenderer {
         let map = simd_float3x3(columns: (SIMD3(Float(sx), 0, 0), SIMD3(0, Float(sy), 0),
                                           SIMD3(Float(((device.minX - t.tx) / t.a - padded.minX) * scale),
                                                 Float(((device.minY - t.ty) / t.d - padded.minY) * scale), 1)))
-        guard let blurred = shaders.blurNow(layer, sigma: amount * scale,
-                                         output: (Int(device.width), Int(device.height), map)) else { return false }
+        // A layer the same as last frame's blurs the same: a still cover's backdrop isn't blurred and waited for again.
+        let cacheKey = "\(key)@\(device)/\(padded)/\(amount)", bytes = layer.dataProvider?.data as Data?
+        let blurred: CGImage
+        if let bytes, let kept = effects.wideBlurs[cacheKey], kept.layer == bytes {
+            blurred = kept.blurred
+        } else {
+            guard let made = shaders.blurNow(layer, sigma: amount * scale, output: (Int(device.width), Int(device.height), map))
+            else { return false }
+            blurred = made
+            if effects.wideBlurs.count > 16 { effects.wideBlurs.removeAll() }
+            if let bytes { effects.wideBlurs[cacheKey] = (bytes, made) }
+        }
         ctx.draw(flipped: blurred, in: device.applying(t.inverted()))
         return true
     }

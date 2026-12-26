@@ -12,6 +12,8 @@ final class PlexampRenderer {
     /// What the lists drawn last frame looked like, to move them as they change (`+ListMotion`).
     var listMotion = PlexampListMotion()
     private var shaderCache: [String: (signature: [PlexampValue], image: CGImage)] = [:]
+    /// Shader nodes whose last draw showed the result for their values (a window's may show the frame before's).
+    private var shaderCurrent: Set<String> = []
     /// Each `feedback` node's last frame and each warp's program, kept across frames (`PlexampRenderer+Effects`).
     let effects = PlexampEffectsStore()
     private var pictures: [String: CGImage] = [:]
@@ -35,6 +37,8 @@ final class PlexampRenderer {
     /// Drawing the backdrop alone: the root's own paint and the children laid over the whole of it that
     /// hold nothing to read or touch (skins.md § `queueBackdrop`).
     private var backdropOnly = false
+    /// The scene's root while it is drawn, whose leading backdrop layers are drawn as one kept picture.
+    var rootNode: PlexampSceneNode?
 
     /// The control the pointer is over, and the one held down (`hovered`, `pressed`: in a control and
     /// everything inside it).
@@ -67,6 +71,8 @@ final class PlexampRenderer {
         motion.beginFrame(now: machine.inputs["realTime"].number)
         self.backdropOnly = backdropOnly
         defer { self.backdropOnly = false }
+        rootNode = scene.root
+        defer { rootNode = nil }
         ctx.saveGState()
         ctx.translateBy(x: 0, y: -scroll + self.pull)
         draw(scene.root, in: ctx)
@@ -80,7 +86,7 @@ final class PlexampRenderer {
     private static let readOrTouch: Set<String> = ["text", "button", "seek", "seekprint", "volume", "dial", "rating", "icon", "spinner", "repeat"]
 
     /// Absolute, at or past all four edges, and nothing in it to read or touch.
-    private static func isBackdropLayer(_ n: PlexampSceneNode) -> Bool {
+    static func isBackdropLayer(_ n: PlexampSceneNode) -> Bool {
         let s = n.node.style
         guard s["position"] as? String == "absolute" else { return false }
         for edge in ["left", "right", "top", "bottom"] {
@@ -125,7 +131,7 @@ final class PlexampRenderer {
                            seconds: timing.seconds, curve: timing.curve)
     }
 
-    private func stateValue(_ n: PlexampSceneNode, _ key: String) -> PlexampValue? {
+    func stateValue(_ n: PlexampSceneNode, _ key: String) -> PlexampValue? {
         if hovered, let raw = n.node.blocks["hovered"]?[key] { return n.node.value("hovered." + key, raw: raw, machine: machine) }
         if PlexampBuiltins.member(n.entry ?? .void, "current").truth, let raw = n.node.blocks["current"]?[key] {
             return n.node.value("current." + key, raw: raw, machine: machine)
@@ -220,7 +226,9 @@ final class PlexampRenderer {
                 if n.type == "repeat", !backdrop {
                     self.drawRepeat(n, self.ordered(n.children).filter { !backdrop || Self.isBackdropLayer($0) }, in: c)
                 } else {
-                    for child in self.ordered(n.children) where !backdrop || Self.isBackdropLayer(child) { self.draw(child, in: c) }
+                    var children = self.ordered(n.children).filter { !backdrop || Self.isBackdropLayer($0) }
+                    if n === self.rootNode { children.removeFirst(self.drawBackdropGroup(children, in: c)) }
+                    for child in children { self.draw(child, in: c) }
                 }
             }
             self.backdropOnly = backdrop
@@ -264,7 +272,7 @@ final class PlexampRenderer {
     /// all of it when the layer ends (the most of a heavy skin's frame, `PlexampFrameCostTests`). Nil, for
     /// an unbounded layer, when something under it can paint outside its frames (`movers`, particles, the
     /// scrolling queue, a scrolled page).
-    private func layerArea(_ n: PlexampSceneNode, reach: CGFloat) -> CGRect? {
+    func layerArea(_ n: PlexampSceneNode, reach: CGFloat) -> CGRect? {
         guard scroll == 0, n.type != "particles" else { return nil }
         func moves(_ node: PlexampNode) -> Bool {
             node.properties.keys.contains(where: Self.movers.contains)
@@ -557,8 +565,10 @@ final class PlexampRenderer {
     /// The node's shader drawn over `frame`, its picture at the device's pixels (`atDensity`: at the node's
     /// `density`, as a `feedback` keeps its frames). `extra` are textures of the frame's own (a `post`'s
     /// `content`, a `feedback`'s `previous`), which change every frame, so a shader given any is never cached.
+    /// `waits`: this frame's result, even in the window, for a shader that reads its own last one (`feedback`):
+    /// one handed back a frame late would start each frame from the one two before, two chains drawn in turn.
     func shaderImage(_ n: PlexampSceneNode, frame: CGRect, image: CGImage?,
-                     extra: [String: PlexampShaderRuntime.Input] = [:], atDensity: Bool = false) -> CGImage? {
+                     extra: [String: PlexampShaderRuntime.Input] = [:], atDensity: Bool = false, waits: Bool = false) -> CGImage? {
         guard let shaders, let name = n.node.properties["shader"] as? String, let source = skin.package.shaders[name],
               let compiled = try? shaders.compile(name, source: source, library: skin.json["library"] as? String) else { return nil }
         let density = num(n, "density").map { min($0, pixelScale) } ?? pixelScale
@@ -586,8 +596,10 @@ final class PlexampRenderer {
         let key = "\(ObjectIdentifier(n.node))/\(n.entry.map { "\(PlexampBuiltins.member($0, "queueIndex").number)" } ?? "")"
         if let hit = shaderCache[key], hit.signature == values, hit.image.width == Int(output.width), hit.image.height == Int(output.height),
            extra.isEmpty {
+            shaderCurrent.insert(key)
             return hit.image
         }
+        shaderCurrent.remove(key)
         var inputs: [String: PlexampShaderRuntime.Input] = [:]
         for texture in compiled.shader.textures {
             switch texture {
@@ -600,12 +612,19 @@ final class PlexampRenderer {
                 }
             }
         }
+        if waits { return shaders.run(compiled, pixels: pixels, output: output, scale: density, value: value, inputs: inputs) }
         guard let result = shaders.run(compiled, key: key, tag: values, pixels: pixels, output: output, scale: density, value: value, inputs: inputs)
         else { return nil }
         if shaderCache.count > 512 { shaderCache.removeAll() }
         // Kept for the values it was run for: a live runtime's may be the frame before's.
         shaderCache[key] = (result.tag, result.image)
+        if result.tag == values { shaderCurrent.insert(key) }
         return result.image
+    }
+
+    /// Whether a shader node's last draw showed its own values' result (`drawBackdropGroup` keeps only such a picture).
+    func shaderDrawnCurrent(_ n: PlexampSceneNode) -> Bool {
+        shaderCurrent.contains("\(ObjectIdentifier(n.node))/\(n.entry.map { "\(PlexampBuiltins.member($0, "queueIndex").number)" } ?? "")")
     }
 
     /// The cover cropped to fill a node of `size` points, as a shader's `image` sees it.
@@ -627,7 +646,7 @@ final class PlexampRenderer {
         return image
     }
 
-    private func artImage(_ n: PlexampSceneNode) -> CGImage? {
+    func artImage(_ n: PlexampSceneNode) -> CGImage? {
         let key = n.node.value("image", machine: machine)?.text ?? "cover"
         switch key {
         case "cover", "": return content.cover

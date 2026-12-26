@@ -245,8 +245,9 @@ final class PlexampSkinMainView: NSView {
             // One-frame inputs: lit for the frame after their event, then off.
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
-            state.finish((same ? nil : image.flatMap(state.surface), same, stage.machine.takeActions()))
-            state.log.note(CFAbsoluteTimeGetCurrent() - started)
+            let surface = same ? nil : image.flatMap(state.surface)
+            state.finish((surface, same, stage.machine.takeActions()))
+            state.log.note(CFAbsoluteTimeGetCurrent() - started, dropped: !same && image != nil && surface == nil)
         }
         if waiting { settle() }
     }

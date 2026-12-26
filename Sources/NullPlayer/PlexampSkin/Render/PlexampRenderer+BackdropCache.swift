@@ -1,0 +1,105 @@
+import CoreGraphics
+import Foundation
+
+/// A skin's backdrop (Canon's paper, its blurred cover at a fifth and its grain) is drawn the same frame after
+/// frame, and blending it over the window cost half of a frame. The root's leading backdrop layers are drawn
+/// once as a picture and that picture is put back while everything they are drawn with is unchanged.
+extension PlexampRenderer {
+    /// The node types a kept backdrop may hold: ones whose drawing their properties and the cover settle.
+    private static let keptTypes: Set<String> = ["box", "art", "shader"]
+    /// The properties that change how a kept node draws (the frame, its picture and its shader's values aside).
+    private static let drawnKeys = ["opacity", "fill", "stroke", "strokeWidth", "radius", "blur", "scale", "translateX",
+                                    "translateY", "rotate", "rotateX", "rotateY", "blend", "shadow", "shadowBlur",
+                                    "shadowX", "shadowY", "density", "fit"]
+
+    /// Draws as many of `children` (the root's, in order) as lead with backdrop layers that can be kept, as one
+    /// picture, and returns how many it drew.
+    func drawBackdropGroup(_ children: [PlexampSceneNode], in ctx: CGContext) -> Int {
+        let group = Array(children.prefix { Self.isBackdropLayer($0) && Self.keepable($0) })
+        let t = ctx.userSpaceToDeviceSpaceTransform
+        guard !group.isEmpty, t.b == 0, t.c == 0, let shaders else { return 0 }
+        var area: CGRect?
+        for n in group {
+            guard let a = layerArea(n, reach: CGFloat((num(n, "blur") ?? 0) * 3)) else { return 0 }
+            area = area.map { $0.union(a) } ?? a
+        }
+        let clip = ctx.boundingBoxOfClipPath
+        guard let area, case let device = area.intersection(clip).applying(t).integral
+            .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height)), !device.isEmpty else { return 0 }
+
+        var signature = ["\(t)", "\(device)", "\(clip)", "\(pixelScale)"]
+        func sign(_ n: PlexampSceneNode) {
+            signature.append("\(ObjectIdentifier(n.node))/\(n.frame)")
+            for key in Self.drawnKeys { signature.append(stateValue(n, key).map { "\($0)" } ?? "-") }
+            if n.type == "art", let image = artImage(n) { signature.append("\(ObjectIdentifier(image))") }
+            if let name = n.node.properties["shader"] as? String, let source = skin.package.shaders[name],
+               let compiled = try? shaders.compile(name, source: source, library: skin.json["library"] as? String) {
+                let uniforms = (n.node.properties["uniforms"] as? [String: Any]) ?? [:]
+                for u in compiled.shader.uniforms where !u.name.hasPrefix("_") {
+                    if let raw = uniforms[u.name] {
+                        signature.append("\(Self.bound(raw, machine) ?? n.node.value("uniforms." + u.name, raw: raw, machine: machine) ?? .void)")
+                    } else {
+                        signature.append("\(machine[u.name])")
+                    }
+                }
+                if compiled.shader.textures.contains("image") { signature.append(content.cover.map { "\(ObjectIdentifier($0))" } ?? "-") }
+            }
+            n.children.forEach(sign)
+        }
+        group.forEach(sign)
+
+        let key = "\(ObjectIdentifier(group[0].node))@\(device)"
+        if effects.backdrops[key]?.signature != signature {
+            effects.backdrops[key] = nil
+            guard let c = CGContext.premultipliedSRGB(width: Int(device.width), height: Int(device.height)) else { return 0 }
+            // The window's device pixels, moved to the picture's corner, in its user space (as `drawShadowed`).
+            c.concatenate(t.concatenating(CGAffineTransform(translationX: -device.minX, y: -device.minY))
+                .concatenating(c.userSpaceToDeviceSpaceTransform.inverted()))
+            if !clip.contains(area) { c.clip(to: clip) }
+            for n in group { draw(n, in: c) }
+            guard let image = c.makeImage() else { return 0 }
+            // A shader still showing an earlier frame's result (the window's GPU a frame behind) is drawn this frame
+            // and not kept, or the picture would hold that result while nothing in its signature changed.
+            var current = true
+            func check(_ n: PlexampSceneNode) { if n.node.properties["shader"] != nil, !shaderDrawnCurrent(n) { current = false }; n.children.forEach(check) }
+            group.forEach(check)
+            let opaque = Self.isOpaque(c)
+            if current {
+                if effects.backdrops.count > 8 { effects.backdrops.removeAll() }
+                effects.backdrops[key] = (signature, image, opaque)
+            }
+            ctx.saveGState()
+            if opaque { ctx.setBlendMode(.copy) }
+            ctx.draw(flipped: image, in: device.applying(t.inverted()))
+            ctx.restoreGState()
+            return group.count
+        }
+        guard let kept = effects.backdrops[key] else { return 0 }
+        ctx.saveGState()
+        // Opaque, it replaces what is under it, as drawing it over would: a copy, not a blend.
+        if kept.opaque { ctx.setBlendMode(.copy) }
+        ctx.draw(flipped: kept.image, in: device.applying(t.inverted()))
+        ctx.restoreGState()
+        return group.count
+    }
+
+    /// Whether a node and all it holds can be kept: drawn the same for the same properties, nothing eased or
+    /// entering, nothing reading what is under it or its own last frame.
+    private static func keepable(_ n: PlexampSceneNode) -> Bool {
+        let p = n.node.properties
+        guard keptTypes.contains(n.type), p["transition"] == nil, n.node.blocks.isEmpty, p["waitFor"] == nil,
+              p["backdropBlur"] == nil, PlexampMotionTiming.entrance(n.node) == nil else { return false }
+        return n.children.allSatisfy(keepable)
+    }
+
+    /// Every pixel opaque: the picture is then copied over what is under it.
+    private static func isOpaque(_ c: CGContext) -> Bool {
+        guard let data = c.data else { return false }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        for y in 0..<c.height {
+            let row = bytes + y * c.bytesPerRow
+            for x in stride(from: 3, to: c.width * 4, by: 4) where row[x] != 255 { return false }
+        }
+        return true
+    }
+}

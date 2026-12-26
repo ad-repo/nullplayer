@@ -62,15 +62,17 @@ final class PlexampFrameState: @unchecked Sendable {
 /// drawn a second and the mean time each took (`plexamp-skin-guide/reference/harness.md` § *Frame cost*).
 final class PlexampFrameLog {
     private let on = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_LOG"] != nil
-    private var since = CFAbsoluteTimeGetCurrent(), frames = 0, busy = 0.0
+    private var since = CFAbsoluteTimeGetCurrent(), frames = 0, busy = 0.0, dropped = 0
 
-    func note(_ seconds: Double) {
+    /// A frame drawn in `seconds`; `dropped` when no surface was free to show it in.
+    func note(_ seconds: Double, dropped wasDropped: Bool = false) {
         guard on else { return }
         frames += 1
         busy += seconds
+        if wasDropped { dropped += 1 }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - since >= 2 else { return }
-        NSLog("PLEXAMP_LIVE fps=%.1f ms=%.2f", Double(frames) / (now - since), busy * 1000 / Double(frames))
-        since = now; frames = 0; busy = 0
+        NSLog("PLEXAMP_LIVE fps=%.1f ms=%.2f dropped=%d", Double(frames) / (now - since), busy * 1000 / Double(frames), dropped)
+        since = now; frames = 0; busy = 0; dropped = 0
     }
 }

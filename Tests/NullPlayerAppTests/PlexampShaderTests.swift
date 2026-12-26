@@ -96,6 +96,31 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertNil(PlexampRenderer.bound("nothing", stage.machine), "an unknown name stays text")
     }
 
+    /// A feedback shader reads its own last frame (`previous`), so the window waits for it as a headless render
+    /// does: handed back a frame late, each frame started from the one two before, and the window showed two
+    /// chains in turn (Canon's score and waveform jumping back and forth, even paused).
+    func testAFeedbackShaderBuildsOnItsLastFrameInTheWindow() throws {
+        let shader = "uniform shader previous;\nhalf4 main(float2 p) { half4 c = previous.eval(p); return half4(min(c.r + 0.1, 1.0), 0.0, 0.0, 1.0); }"
+        let json: [String: Any] = ["format": 0, "name": "Step", "shaders": ["step": shader],
+                                   "root": ["type": "box", "style": ["flex": 1], "children": [
+                                       ["type": "feedback", "shader": "step", "style": ["width": 4, "height": 4]]]]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/step.json"), name: "Step", json: json, root: nil))
+        guard let runtime = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        _ = try runtime.compile("step", source: shader, library: nil)
+        runtime.live = true
+        let stage = PlexampSkinStage(skin: skin, shaders: runtime)
+        var red: [UInt8] = []
+        for _ in 0..<5 {
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 10, height: 10), pixelRatio: 1))
+            var px = [UInt8](repeating: 0, count: 4)
+            let c = try XCTUnwrap(CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            c.draw(image, in: CGRect(x: -1, y: -(CGFloat(image.height) - 3), width: CGFloat(image.width), height: CGFloat(image.height)))
+            red.append(px[0])
+        }
+        for k in 1..<red.count { XCTAssertGreaterThan(red[k], red[k - 1], "frame \(k) builds on frame \(k - 1): \(red)") }
+    }
+
     /// An icon's name that begins with an M is a name, not path data: Rose's ⋯ key (`more`) drew nothing.
     func testAnIconNamedWithAnMIsAName() {
         XCTAssertFalse(PlexampRenderer.isPathData("more"))

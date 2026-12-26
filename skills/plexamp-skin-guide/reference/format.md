@@ -60,6 +60,14 @@ demos carry none.
 - **`persist` is on no corpus `particles` node**: only feedback nodes carry it (Flurry, Dusk,
   Washi, Phonautograph, Marble), so the per-particle memory is measured by its unit test alone.
 - **Only Qobuz paints particles with a shader** (`"shader": "balls"`): the shapes clip the shader drawn over the node.
+- **A program may call a function defined after it** (Lucid's `hueish`, called on line 127 and defined on 129);
+  the site, which takes only skins its engine compiles, published it.
+- **A scrolling box its parents don't grow** (Lava's and Liquid's `flex: 1` box in a box without one) still
+  shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty.
+- **`"aspectRatio": "art"` sizes a box without `contain` too** (Lucid's, Bleeding Edge's, Stretch's), by the
+  cover's shape, or the artist picture's for an `image: "artist"` node; square until one is known.
+- **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
+  `relatedTracks.length`; NullPlayer has no recommendations, so each is empty and its repeat draws nothing.
 
 ## What the corpus uses
 
@@ -89,7 +97,9 @@ and `system` 1, and own `.ttf` faces 2. Icons: 25 names, most `source`, `more` (
 children drawn over it) at its `density` in the renderer's `PlexampEffectsStore`, by tree node and
 queue entry; a resize or a skin switch starts it afresh. `decay`, `zoom` (about the centre) and `spin`
 (turns) are per frame at 60 fps on the skin's clock (`dt`), so a trail holds still while paused. A
-`shader` gets it as `previous`, run `iterations` times; a `warp` runs `item()` at each grid point on
+`shader` gets it as `previous`, run `iterations` times, and waits for its own result: the live runtime's
+frame-late result would build on the frame two back, two interleaved chains the window shows in turn
+(Canon's score and waveform jittered so, paused too); a `warp` runs `item()` at each grid point on
 the CPU and moves the frame by the grid, bilinearly, in an engine shader written in the skin language.
 `blur` is a Gaussian of that many points' standard deviation over the node and its children, padded
 three deviations, by Metal Performance Shaders on the shader runtime; `backdropBlur` blurs the drawing under the node

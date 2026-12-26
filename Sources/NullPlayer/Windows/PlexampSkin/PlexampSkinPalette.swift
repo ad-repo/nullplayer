@@ -24,7 +24,8 @@ struct PlexampPresentedSkin {
 /// - **text / current text**: the colour most of its words are set in, and its largest text's (the title);
 /// - **selection**: its most vivid colour (its accent), kept apart from the ground.
 ///
-/// The frame is drawn once at a phone's size with no track, so the cover adds nothing of its own.
+/// The frame is drawn once at a phone's size with no track, so the cover adds nothing of its own, in the
+/// theme the window is in (Light Theme or not).
 /// A skin that cannot be drawn gets `neutral`. `SkinnedSurfaceStyle` runs every foreground through
 /// `legible`, and the ground wears metal where the drawn player is metal (`MetalFinish`).
 enum PlexampSkinPalette {
@@ -35,6 +36,8 @@ enum PlexampSkinPalette {
 
     static func windowStyle(for skin: PlexampSkin) -> SkinnedSurfaceStyle {
         let stage = PlexampSkinStage(skin: skin)
+        // In the theme the window draws it in (`PlexampSkinHost`): Canon's paper is cream only in the light one.
+        stage.machine.inputs["dark"] = .bool(!UserDefaults.standard.bool(forKey: PlexampSkinHost.lightThemeKey))
         guard let drawn = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return neutral }
         return SkinnedSurfaceStyle(roles: roles(drawn: drawn, scene: scene)).wearing(face: drawn)
     }

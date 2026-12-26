@@ -14,9 +14,9 @@ demo index and copies of the spec.
 find "$HOME/Library/Application Support/NullPlayer/PlexampSkins" -maxdepth 1 -type f \( -iname '*.json' -o -iname '*.plexampskin' \) | wc -l
 ```
 
-Confirm it took: a number (47 on 2026-12-25: 45 demos, `ipod-nano-4th-generation`, `gba-sp`).
+Confirm it took: a number (98 on 2026-12-26: 45 demos and 53 gallery skins).
 
-2. Refresh the bundled demos from the site's index (the gallery skins come from the user).
+2. Refresh the bundled demos from the site's index.
 
 ```bash
 C="$HOME/Library/Application Support/NullPlayer/PlexampSkins"; G="$HOME/Library/Application Support/NullPlayer/PlexampSkinGallery"
@@ -26,6 +26,24 @@ python3 -I -c 'import json,sys; [print(s["source"]) for s in json.load(open(sys.
 ```
 
 Confirm it took: the count in step 1 again, and no file under 1 KB (`find "$C" -size -1k`).
+
+3. Add the gallery's skins: its list (`/api/skins?sort=new|trending|loved`, 50 each, no paging) needs the user's
+API token, `PLEXAMP_TOKEN` in `~/.zshrc` (never print it); a skin's feed at the engine's level gives its bundle.
+A skin only on the gallery's front page (Tension) is in none of the lists. Keep `gba-sp` at version 1, the one
+Plexamp's oracle captures wore, until it is captured again.
+
+```bash
+source ~/.zshrc >/dev/null 2>&1
+for s in new trending loved; do curl -sS -H "Authorization: Bearer $PLEXAMP_TOKEN" "https://caldera.homes/music/skins/api/skins?sort=$s"; echo; done \
+  | python3 -I -c 'import json,sys; [print(k["slug"]) for l in sys.stdin if l.strip() for k in json.loads(l)["skins"]]' | sort -u \
+  | while read s; do [ -e "$C/$s.plexampskin" ] || ls "$C/$s.json" >/dev/null 2>&1 && continue
+      u=$(curl -sSL "https://caldera.homes/music/skins/feed/$s.json?level=35" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("bundle",""))')
+      [ -n "$u" ] && curl -sSL -o "$C/$s.plexampskin" "$u"; done
+```
+
+Confirm it took: the count in step 1 again, and every new bundle holds a `skin.json` (`unzip -l`). The skins'
+licences differ: three are all rights reserved (`ipod-classic`, `lucid`, `obsidian-kintsugi`), fine to wear here
+for testing but never to copy elsewhere (P36).
 
 ## The render sweep
 
@@ -89,8 +107,16 @@ grep PLEXAMP_LIVE /tmp/np.log | tail -3
 ```
 
 Confirm it took: `PLEXAMP_LIVE fps=… ms=…` every two seconds. A resting skin logs about 4 fps; skip a
-track to make one move. Measured 2026-12-25 at 960×640 on a Retina screen: Glass 60 fps at 12.7 ms,
-Flow 60 fps at 14.6 ms.
+track to make one move. `dropped=` counts frames the pool had no free surface for; it should stay 0.
+Measured 2026-12-26 at 960×640 on a Retina screen: Glass 60 fps at 11.8 ms, Flow 12.8 ms, Lava 14.1 ms,
+Canon 13.4 ms (it was 37 ms before its backdrop was kept, below).
+
+What keeps a frame cheap, in `PlexampRenderer+BackdropCache.swift` and `+Effects.swift`: the root's leading
+backdrop layers (box, art or shader, no transition or backdrop blur) are drawn once off-screen and copied in
+while their signature (frames, the state their keys read, the cover, shader uniforms) holds; a wide blur
+reuses its output while the small layer under it is byte-identical; and the beside-mode full-window
+backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
+misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
 
 3. Where the time goes: `sample <pid> 4 -file out.txt` while it plays, and total the samples under the
    `NullPlayer.PlexampFrames` thread (the frame) and `com.apple.main-thread` (inputs and showing it) by

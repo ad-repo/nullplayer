@@ -253,7 +253,12 @@ final class PlexampSkinStage {
                 // The player's backdrop runs on behind the whole window, the column's rows over it.
                 let full = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: window.width / s, height: window.height / s),
                                         content: content, pixelRatio: pixelScale)
+                // Only the column's part and a blur's reach past it: the player draws its own backdrop over the rest,
+                // as Plexamp does (the oracle), so drawing this one under it too cost a window-wide blend a frame.
+                ctx.saveGState()
+                ctx.clip(to: column.insetBy(dx: -120, dy: 0))
                 inRegion(.zero) { renderer.draw(full, content: content, in: ctx, backdropOnly: true) }
+                ctx.restoreGState()
                 // The scrim is the below tree's own fill and backdropBlur while it's beside (skins.md § `queueBackdrop`),
                 // unless that tree has its own.
                 let below = tree.below?.properties
