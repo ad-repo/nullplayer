@@ -37,6 +37,8 @@ final class PlexampRenderer {
     /// Drawing the backdrop alone: the root's own paint and the children laid over the whole of it that
     /// hold nothing to read or touch (skins.md § `queueBackdrop`).
     private var backdropOnly = false
+    /// Whether the scene being drawn is that backdrop, all the way down it (`slot`).
+    private var inBackdropPass = false
     /// The scene's root while it is drawn, whose leading backdrop layers are drawn as one kept picture.
     var rootNode: PlexampSceneNode?
 
@@ -70,7 +72,8 @@ final class PlexampRenderer {
         self.pull = pull
         motion.beginFrame(now: machine.inputs["realTime"].number)
         self.backdropOnly = backdropOnly
-        defer { self.backdropOnly = false }
+        inBackdropPass = backdropOnly
+        defer { self.backdropOnly = false; inBackdropPass = false }
         rootNode = scene.root
         defer { rootNode = nil }
         ctx.saveGState()
@@ -236,17 +239,17 @@ final class PlexampRenderer {
         }
         let content = { (c: CGContext) in
             if let amount = self.num(n, "backdropBlur"), amount > 0.01 {
-                self.drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, key: "\(Self.key(n))", c)
+                self.drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, key: self.slot(n), c)
             }
             if let amount = self.num(n, "blur"), amount > 0.01 {
-                self.drawBlurred(frame: frame, amount: amount, key: "\(Self.key(n))", c, body)
+                self.drawBlurred(frame: frame, amount: amount, key: self.slot(n), c, body)
             } else {
                 body(c)
             }
         }
         // A shadowed group that reads nothing under it is drawn apart and its shadow kept while it looks the same.
         if let shadow, blend == nil, let area, !n.readsBackdrop,
-           drawShadowed(key: "\(Self.key(n))", area: area, shadow: shadow, opacity: opacity, ctx, content) {
+           drawShadowed(key: slot(n), area: area, shadow: shadow, opacity: opacity, ctx, content) {
             return
         }
         if let blend, let mode = Self.blendModes[blend] { ctx.setBlendMode(mode) }
@@ -591,7 +594,7 @@ final class PlexampRenderer {
         for u in compiled.shader.uniforms where !u.name.hasPrefix("_") && !u.name.hasSuffix("_xf") && !u.name.hasSuffix("_size") {
             values.append(value(u))
         }
-        let key = Self.shaderKey(n)
+        let key = slot(n)
         if let hit = shaderCache[key], hit.signature == values, hit.image.width == PlexampValue.pixels(output.width), hit.image.height == PlexampValue.pixels(output.height),
            extra.isEmpty {
             shaderCurrent.insert(key)
@@ -624,12 +627,14 @@ final class PlexampRenderer {
 
     /// Whether a shader node's last draw showed its own values' result (`drawBackdropGroup` keeps only such a picture).
     func shaderDrawnCurrent(_ n: PlexampSceneNode) -> Bool {
-        shaderCurrent.contains(Self.shaderKey(n))
+        shaderCurrent.contains(slot(n))
     }
 
-    /// A shader node's cache slot: its tree node, and the queue entry it draws for.
-    private static func shaderKey(_ n: PlexampSceneNode) -> String {
-        "\(ObjectIdentifier(n.node))/\(n.entry.map { "\(PlexampBuiltins.member($0, "queueIndex").number)" } ?? "")"
+    /// What a node's kept pictures go by: its tree node, the queue entry it draws for, and the pass, as a frame
+    /// draws a backdrop's nodes twice, behind the queue's column at the window's size and in the player at its own.
+    private func slot(_ n: PlexampSceneNode) -> String {
+        let key = Self.key(n)
+        return "\(key.node)/\(key.entry)\(inBackdropPass ? "/backdrop" : "")"
     }
 
     /// The cover cropped to fill a node of `size` points, as a shader's `image` sees it.

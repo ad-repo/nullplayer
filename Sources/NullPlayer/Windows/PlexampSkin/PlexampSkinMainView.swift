@@ -10,12 +10,6 @@ import AppKit
 /// touch the skin at once.
 @MainActor
 final class PlexampSkinMainView: NSView {
-    /// Live: the window's frames never wait on a shader compiling or running (`PlexampShaderRuntime`).
-    private let shaders: PlexampShaderRuntime? = {
-        let runtime = PlexampShaderRuntime()
-        runtime?.live = true
-        return runtime
-    }()
     /// The stage, once the frame being drawn (if any) is in: the main thread's every read and write of it waits so.
     var stage: PlexampSkinStage? {
         settle()
@@ -98,7 +92,9 @@ final class PlexampSkinMainView: NSView {
         set {
             settle()
             wornSkin = newValue
-            drawnStage = newValue.map { PlexampSkinStage(skin: $0, shaders: shaders) }
+            // A live runtime of the skin's own: its frames never wait on a shader compiling or running, and no
+            // other skin's results are ever in it (pipelines are shared, `PlexampShaderPipelines`).
+            drawnStage = newValue.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             drawnStage?.zoom = Self.zoom(uiScale)
             frameState.stage = drawnStage
             gesture = .idle

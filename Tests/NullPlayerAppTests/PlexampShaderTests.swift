@@ -45,8 +45,7 @@ final class PlexampShaderTests: XCTestCase {
     /// compile is done. And each result carries the values it was run for, so what it shows is never taken
     /// for a later frame's.
     func testALiveRuntimeCompilesAsideAndTagsItsResults() throws {
-        guard let runtime = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
-        runtime.live = true
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
         let source = "uniform float3 tint;\nhalf4 main(float2 p) { return half4(tint, 1) + half4(0.0 * \(Int.random(in: 0..<1_000_000)).0); }"
         XCTAssertThrowsError(try runtime.compile("live", source: source, library: nil), "the first ask starts it aside")
         var c: PlexampShaderRuntime.Compiled?
@@ -74,11 +73,51 @@ final class PlexampShaderTests: XCTestCase {
     /// A headless render (a sweep, a skin's palette) never comes back empty because the window is still
     /// compiling the same shader aside: it builds it there and then.
     func testAHeadlessRuntimeDoesNotWaitOnALiveOnesCompile() throws {
-        guard let live = PlexampShaderRuntime(), let headless = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
-        live.live = true
+        guard let live = PlexampShaderRuntime(live: true), let headless = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
         let source = "half4 main(float2 p) { return half4(1) * \(Int.random(in: 0..<1_000_000)).0; }"
         XCTAssertThrowsError(try live.compile("aside", source: source, library: nil), "the live runtime starts it aside")
         XCTAssertNoThrow(try headless.compile("aside", source: source, library: nil), "the headless one builds it now")
+    }
+
+    /// A resize replaces a node's result instead of keeping one a size, and until the new size's is in, the last
+    /// one stands in, stretched.
+    func testAResizeKeepsOneResultANode() throws {
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        let source = "half4 main(float2 p) { return half4(1.0, 0.0, 0.0, 1.0); }"
+        _ = PlexampShaderPipelines.shared.lookup(source: source, library: nil, device: runtime.device, background: false)
+        let shader = try runtime.compile("red", source: source, library: nil)
+        for i in 0..<300 {
+            XCTAssertNotNil(runtime.run(shader, key: "node", tag: [], pixels: CGSize(width: 40 + i, height: 30), scale: 1,
+                                        value: { _ in .float(0) }, inputs: [:]))
+        }
+        XCTAssertLessThanOrEqual(runtime.running.count, 1)
+        XCTAssertEqual(runtime.finished.count, 1)
+    }
+
+    /// A blur of what is under a node is cut out of the drawing at a place, so one cut from elsewhere never stands in.
+    func testABackdropBlurIsOnlyEverItsOwnPlaces() throws {
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        for k in 1...20 {
+            let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 20 + k, height: 20))
+            c.setFillColor(CGColor(gray: CGFloat(k) / 20, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 20 + k, height: 20))
+            let blurred = try XCTUnwrap(runtime.blur(XCTUnwrap(c.makeImage()), sigma: 2, clamp: true, key: "node",
+                                                     place: CGRect(x: 0, y: 0, width: 20 + k, height: 20)))
+            XCTAssertEqual(blurred.width, 20 + k)
+        }
+        XCTAssertEqual(runtime.running.count + runtime.finished.count, 1)
+    }
+
+    /// A worn skin's results are its own: node addresses are reused, so one runtime for both could hand a skin the
+    /// last one's picture.
+    @MainActor
+    func testEachWornSkinHasItsOwnRuntime() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+        view.skin = try PlexampSkinDefault.skin()
+        let first = try XCTUnwrap(view.stage?.renderer.shaders)
+        XCTAssertTrue(first.live)
+        view.skin = try PlexampSkinDefault.skin()
+        XCTAssertFalse(try XCTUnwrap(view.stage?.renderer.shaders) === first)
     }
 
     /// A uniform named bare binds to the program's variable (Cassette's reels, `"sl": "sl"`, and its needles
@@ -105,9 +144,8 @@ final class PlexampShaderTests: XCTestCase {
                                    "root": ["type": "box", "style": ["flex": 1], "children": [
                                        ["type": "feedback", "shader": "step", "style": ["width": 4, "height": 4]]]]]
         let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/step.json"), name: "Step", json: json, root: nil))
-        guard let runtime = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
-        _ = try runtime.compile("step", source: shader, library: nil)
-        runtime.live = true
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        _ = PlexampShaderPipelines.shared.lookup(source: shader, library: nil, device: runtime.device, background: false)
         let stage = PlexampSkinStage(skin: skin, shaders: runtime)
         var red: [UInt8] = []
         for _ in 0..<5 {

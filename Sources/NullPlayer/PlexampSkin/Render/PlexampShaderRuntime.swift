@@ -31,19 +31,19 @@ final class PlexampShaderRuntime {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private let linear: MTLSamplerState
-    var live = false
-    /// A live runtime's shader runs by the node they draw: the one the GPU is on, and the last it finished.
-    private var running: [String: (commands: MTLCommandBuffer, image: CGImage?, tag: [PlexampValue])] = [:]
-    private var finished: [String: (image: CGImage, tag: [PlexampValue])] = [:]
-    /// Each node's newest finished result, at whatever size it was run (`latest`).
-    private var newest: [String: (image: CGImage, tag: [PlexampValue])] = [:]
+    let live: Bool
+    /// A live runtime's shader runs by the node and pass they draw: the one the GPU is on, and the last it finished.
+    /// One of each a key, whatever its size, so a resize replaces its entry.
+    private(set) var running: [String: (commands: MTLCommandBuffer, image: CGImage?, tag: [PlexampValue])] = [:]
+    private(set) var finished: [String: (image: CGImage, tag: [PlexampValue])] = [:]
     /// By the picture, which the entry keeps alive, so a freed picture's address is never taken for a new one's.
     private var textureCache: [ObjectIdentifier: (image: CGImage, texture: MTLTexture)] = [:]
     private lazy var blank: MTLTexture = makeTexture(width: 1, height: 1)!
 
-    init?(device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
+    init?(device: MTLDevice? = MTLCreateSystemDefaultDevice(), live: Bool = false) {
         guard let device, let queue = device.makeCommandQueue() else { return nil }
         self.device = device
+        self.live = live
         self.queue = queue
         let d = MTLSamplerDescriptor()
         d.minFilter = .linear
@@ -111,50 +111,40 @@ final class PlexampShaderRuntime {
     /// A node's shader over `pixels`, with the uniform values it was run for (`tag`), its picture stretched on
     /// the GPU to `output` pixels when given (a `density` below the screen's, so Core Graphics copies the picture
     /// instead of resampling it). A live runtime runs it for `tag` and hands back the newest result the GPU has
-    /// finished, waiting only for the node's first; a headless one waits for this run. `key` names the node.
+    /// finished, waiting only for the node's first; a headless one waits for this run. `key` names the node and the pass.
     func run(_ c: Compiled, key: String, tag: [PlexampValue], pixels: CGSize, output: CGSize? = nil, scale: Double,
              value: (PlexampTranslatedShader.Uniform) -> PlexampValue, inputs: [String: Input]) -> (image: CGImage, tag: [PlexampValue])? {
         guard live else { return run(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs).map { ($0, tag) } }
-        let size = output ?? pixels
-        return latest(key, tag: tag, width: PlexampValue.pixels(size.width.rounded()), height: PlexampValue.pixels(size.height.rounded())) {
+        return latest(key, tag: tag) {
             encode(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs)
         }
     }
 
-    /// A live runtime's GPU work for `key` (a node) at a size: `encode`d and committed unless the last is still
-    /// running, and the newest finished result handed back, waited for only when there is none yet. By size too,
-    /// as one node may be drawn twice a frame (the backdrop behind a queue beside, and the player).
-    private func latest(_ node: String, tag: [PlexampValue], width w: Int, height h: Int,
+    /// A live runtime's GPU work for `key` (a node in one of a frame's passes): `encode`d and committed unless the
+    /// last is still running, and the newest finished result handed back, waited for only when there is none yet.
+    /// The one kept may be of another size or for other values, a resize's last one stretched, so nothing waits on
+    /// the GPU; with `exact` only a result for this very `tag` will do, and any other is waited past.
+    private func latest(_ key: String, tag: [PlexampValue], exact: Bool = false,
                         _ encode: () -> (MTLCommandBuffer, CGImage?)?) -> (image: CGImage, tag: [PlexampValue])? {
-        let key = "\(node)@\(w)x\(h)"
         if let job = running[key], job.commands.status.rawValue >= MTLCommandBufferStatus.completed.rawValue {
-            if let image = job.image { record(key, node, image, job.tag) }
+            if let image = job.image { finished[key] = (image, job.tag) }
             running[key] = nil
         }
+        if exact, let job = running[key], job.tag != tag { running[key] = nil }
         if running[key] == nil {
-            if running.count > 512 { running.removeAll(); finished.removeAll() }
+            if running.count > 512 || finished.count > 512 { running.removeAll(); finished.removeAll() }
             if let (commands, image) = encode() {
                 commands.commit()
                 running[key] = (commands, image, tag)
             }
         }
-        if let done = finished[key] { return done }
-        // This size's first result is on the GPU: the node's newest at another size stands in, stretched, so a
-        // resize never waits on the GPU. Only a node's very first result is waited for.
-        if let stale = newest[node] { return stale }
+        if let done = finished[key], !exact || done.tag == tag { return done }
         guard let job = running[key] else { return nil }
         job.commands.waitUntilCompleted()
         running[key] = nil
         guard let image = job.image else { return nil }
-        record(key, node, image, job.tag)
+        finished[key] = (image, job.tag)
         return (image, job.tag)
-    }
-
-    /// Keeps a finished result by its size and as its node's newest.
-    private func record(_ key: String, _ node: String, _ image: CGImage, _ tag: [PlexampValue]) {
-        finished[key] = (image, tag)
-        if newest.count > 512 { newest.removeAll() }
-        newest[node] = (image, tag)
     }
 
     /// Runs a compiled shader over `pixels`, waiting for it; `value` gives each uniform by name, `inputs` each texture.
@@ -252,10 +242,12 @@ final class PlexampShaderRuntime {
 
     /// `image` under a Gaussian blur `sigma` pixels wide, past its edges transparent or, with `clamp`, its
     /// edge pixels again; blurred as its bytes stand (gamma-encoded, premultiplied). A live runtime hands back
-    /// the node's (`key`) newest blur finished, a frame late at most; a headless one waits (`blurNow`).
-    func blur(_ image: CGImage, sigma: Double, clamp: Bool = false, key: String) -> CGImage? {
+    /// the node's (`key`) newest blur finished, a frame late at most, and with `place` (where in the drawing the
+    /// picture was cut from) only one cut from there; a headless one waits (`blurNow`).
+    func blur(_ image: CGImage, sigma: Double, clamp: Bool = false, key: String, place: CGRect? = nil) -> CGImage? {
         guard live else { return blurNow(image, sigma: sigma, clamp: clamp) }
-        return latest("blur/" + key, tag: [], width: image.width, height: image.height) {
+        let tag = place.map { [PlexampValue.vector(SIMD4($0.minX, $0.minY, $0.width, $0.height), 4)] } ?? []
+        return latest("blur/" + key, tag: tag, exact: place != nil) {
             encodeBlur(image, sigma: sigma, clamp: clamp)
         }?.image
     }

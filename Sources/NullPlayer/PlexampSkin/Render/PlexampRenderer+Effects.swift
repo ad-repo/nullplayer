@@ -247,7 +247,7 @@ extension PlexampRenderer {
         // The box and three sigmas round it, blurred with its edge pixels repeated past the drawing's own edge.
         let reach = CGFloat(sigma * 3).rounded(.up)
         let around = crop.insetBy(dx: -reach, dy: -reach).intersection(CGRect(x: 0, y: 0, width: under.width, height: under.height))
-        guard let region = under.cropping(to: around), let wide = shaders?.blur(region, sigma: sigma, clamp: true, key: "\(key)@\(around)"),
+        guard let region = under.cropping(to: around), let wide = shaders?.blur(region, sigma: sigma, clamp: true, key: key, place: around),
               let blurred = wide.cropping(to: crop.offsetBy(dx: -around.minX, dy: -around.minY)) else { return }
         ctx.saveGState()
         ctx.addPath(CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
