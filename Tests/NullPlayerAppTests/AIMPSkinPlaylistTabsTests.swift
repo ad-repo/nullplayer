@@ -44,12 +44,12 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         """, files: [("Tab.img", AIMPTestProject.picture(60, 40, frames: 2)), ("Key.img", AIMPTestProject.picture(10, 40, frames: 4))])
     }
 
-    /// `first`: the tab the user left the row at ("Queue" for the queue's), else it shows the lit one.
+    /// `first`: the tab the user left the row at ("Now Playing" for the queue's), else it shows the lit one.
     private func laidOut(_ skin: AIMPSkin, _ player: AIMPSkinPlayerSnapshot, first: String? = nil) throws -> (tabs: [AIMPSkinTab], targets: [AIMPSkinTarget]) {
         var host = AIMPSkinHostState()
         host.player = player
         var state = AIMPSkinState()
-        state.lists.playlistTabs = first.map { .init(first: $0 == "Queue" ? nil : "id-\($0)", lit: player.litPlaylist) }
+        state.lists.playlistTabs = first.map { .init(first: $0 == "Now Playing" ? nil : "id-\($0)", lit: player.litPlaylist) }
         let size = CGSize(width: 200, height: 100)
         let tree = try XCTUnwrap(AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: state)).tree(size: size))
         let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: size, form: nil, host: host, state: state))
@@ -72,16 +72,16 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
 
     func testTheQueueHasATabUntilAPlaylistIsOpen() {
         var tabs = player(["Blues", "Rock"], queue: "Mix").playlistTabs
-        XCTAssertEqual(tabs.map(\.name), ["Mix", "Blues", "Rock"])
+        XCTAssertEqual(tabs.map(\.name), ["Now Playing", "Blues", "Rock"], "not Mix, which would read as one of the source's")
         XCTAssertEqual(tabs.map(\.lit), [true, false, false])
         XCTAssertEqual(tabs.map(\.id), [nil, "id-Blues", "id-Rock"])
         tabs = player(["Blues", "Rock"], open: "Rock", queue: "Rock").playlistTabs
         XCTAssertEqual(tabs.map(\.name), ["Blues", "Rock"], "the queue is Rock")
         XCTAssertEqual(tabs.map(\.lit), [false, true])
-        XCTAssertEqual(player(["Blues"]).playlistTabs.map(\.name), ["Queue", "Blues"], "no name to take for a playlist's")
-        XCTAssertEqual(player([]).playlistTabs.map(\.name), ["Default"], "AIMP's own, alone")
+        XCTAssertEqual(player(["Blues"]).playlistTabs.map(\.name), ["Now Playing", "Blues"])
+        XCTAssertEqual(player([]).playlistTabs.map(\.name), ["Now Playing"])
+        XCTAssertEqual(player([], open: "Plex mix", queue: "Plex mix").playlistTabs.map(\.name), ["Now Playing"], "a playlist of the source the library was on before")
         XCTAssertEqual(player(["Blues"], open: "Gone", queue: "Gone").playlistTabs.map(\.lit), [true, false], "a playlist the source no longer has")
-        XCTAssertEqual(player(["Blues"], open: "Default", queue: "Default").playlistTabs.map(\.name), ["Default", "Blues"], "one named Default, of another source")
     }
 
     func testAPlaylistOnItsWayIsLitAndLoading() throws {
@@ -205,15 +205,15 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         let stopped = try laidOut(try skin(), player).tabs
         player.playState = .playing
         let playing = try laidOut(try skin(), player).tabs
-        XCTAssertEqual(playing.map(\.caption), ["Blues", "Queue"])
+        XCTAssertEqual(playing.map(\.caption), ["Blues", "Now Playing"])
         XCTAssertEqual(playing[0].font, stopped[0].font, "an idle tab is not the one playing")
         XCTAssertNotEqual(playing[1].font, stopped[1].font, "FontPlayingActive")
     }
 
-    /// The queue alone draws as it always has, and a press on its tab is bare skin.
+    /// A press on the queue's tab, alone, is bare skin.
     func testTheQueuesTabAloneTakesNoClick() throws {
         let (tabs, targets) = try laidOut(try skin(), player([]))
-        XCTAssertEqual(tabs.map(\.caption), ["Default"])
+        XCTAssertEqual(tabs.map(\.caption), ["Now Playing"])
         XCTAssertTrue(targets.filter { $0.name == "Tabs" }.isEmpty)
         for className in ["TabControl", "PlaylistTabs"] {
             let sole = try laidOut(try skin(className), player(["Rock"], open: "Rock", queue: "Rock"))
@@ -226,17 +226,17 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
     func testARowsTabsGrowForTheirNamesOnlyWithAutoSize() throws {
         let names = ["A name wider than its tab", "Another name wider than any tab may be here"]
         func widths(_ options: String) throws -> [CGFloat] {
-            try laidOut(try skin(vertical: false, size: "190,20", options: options), player(names), first: "Queue").tabs.map(\.rect.width)
+            try laidOut(try skin(vertical: false, size: "190,20", options: options), player(names), first: "Now Playing").tabs.map(\.rect.width)
         }
         XCTAssertEqual(try widths(""), [60, 60, 60])
-        let auto = #"<property name="AutoSize" value="True"/><property name="AutoSizeMaxWidth" value="65"/><property name="TextOffsets" value="4,0,4,0"/>"#
-        XCTAssertEqual(try widths(auto), [65, 65, 60], "the queue's own, drawn last, at its picture's")
+        let auto = #"<property name="AutoSize" value="True"/><property name="AutoSizeMaxWidth" value="63"/><property name="TextOffsets" value="4,0,4,0"/>"#
+        XCTAssertEqual(try widths(auto), [63, 63, 61], "the queue's own, drawn last, at its name's")
     }
 
     /// A4 3.2's script turns it on with a number: `Set('TabsOptions.AutoSize', 1)`.
     func testAScriptTurnsAutoSizeOnWithANumber() throws {
         let skin = try skin(vertical: false, size: "190,20", options: #"<property name="AutoSize" value="1"/>"#)
-        let tabs = try laidOut(skin, player(["A name wider than its picture"])).tabs
+        let tabs = try laidOut(skin, player(["A name, wider"])).tabs
         XCTAssertGreaterThan(try XCTUnwrap(tabs.first { $0.rect.width > 0 && $0.caption.hasPrefix("A name") }).rect.width, 60)
     }
 
@@ -245,7 +245,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         let overlap = #"<property name="IndentBetweenTabs" value="-10"/>"#
         let (tabs, targets) = try laidOut(try skin("PlaylistTabs", vertical: false, size: "180,20", options: overlap),
                                           player(["Blues", "Rock"]))
-        XCTAssertEqual(tabs.map(\.caption), ["Blues", "Rock", "Queue"], "drawn last")
+        XCTAssertEqual(tabs.map(\.caption), ["Blues", "Rock", "Now Playing"], "drawn last")
         XCTAssertEqual(tabs.map(\.rect.minX), [60, 110, 10])
         XCTAssertEqual(opens(targets), ["id-Blues", "id-Rock", nil], "and clicked first")
         let past = #"<property name="IndentBetweenTabs" value="-500"/>"#
@@ -273,7 +273,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
     func testAFlippedControlsTabsClickWhereTheyAreDrawn() throws {
         let (tabs, targets) = try laidOut(try skin("PlaylistTabs", vertical: false, size: "180,20",
                                                 extra: #"<property name="FlipHorizontally" value="True"/>"#), player(["Blues"]))
-        XCTAssertEqual(tabs.map(\.caption), ["Blues", "Queue"])
+        XCTAssertEqual(tabs.map(\.caption), ["Blues", "Now Playing"])
         XCTAssertEqual(tabTargets(targets).map(\.rect.maxX), [130, 190], "from the control's right end")
     }
 
@@ -409,14 +409,14 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         runtime.update(player: player(all, open: "C", queue: "C"))
         XCTAssertEqual(try shown(), ["B", "C", "D"])
         runtime.update(player: player(all))
-        XCTAssertEqual(try shown(), ["Queue", "A", "B"], "an album played from the library: the queue's tab, lit, is in view")
+        XCTAssertEqual(try shown(), ["Now Playing", "A", "B"], "an album played from the library: the queue's tab, lit, is in view")
         runtime.update(player: player(all, open: "C", queue: "C"))
         XCTAssertEqual(try shown(), ["A", "B", "C"], "opened elsewhere: not the place left before")
 
         runtime.scrollPlaylistTabs(scroll(top: 0), by: 1)
         XCTAssertEqual(try shown(), ["B", "C", "D"])
         runtime.update(player: player(["X", "Y", "Z", "Q"], queue: "C"))
-        XCTAssertEqual(try shown(), ["C", "X", "Y"], "another source's playlists, from the lit one")
+        XCTAssertEqual(try shown(), ["Now Playing", "X", "Y"], "another source's playlists, from the lit one")
     }
 
     /// AIMP 5.40's "Playlists list" key (`pmPlaylistList`): every playlist, those out of view too.
@@ -439,7 +439,7 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertNil(runtime.state.lists.playlistTabs, "the tabs come round to it")
         runtime.update(player: player(["A"]))
         let withQueue = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.playlistList, playlist: target, clickedRow: nil, perform: { _ in }))
-        XCTAssertEqual(withQueue.items.map(\.title), ["Queue", "A"])
+        XCTAssertEqual(withQueue.items.map(\.title), ["Now Playing", "A"])
         XCTAssertEqual(withQueue.items.map(\.isEnabled), [false, true], "the queue's own opens nothing")
         runtime.update(player: player([]))
         let queue = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.playlistList, playlist: target, clickedRow: nil, perform: { _ in }))

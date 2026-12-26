@@ -308,11 +308,11 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     }
 
     /// The playlist tabs a skin shows: the source's playlists, the one the queue was loaded from lit,
-    /// or the one on its way. A queue from none of them has its own tab before them:
-    /// under its name, or beside other playlists "Queue", where AIMP's "Default" would read as one of them.
+    /// or the one on its way. A queue from none of them has its own tab before them, "Now Playing" as a
+    /// `.wmz` skin's playlist list says: its name (`playlistName`) would read as one of the source's playlists.
     var playlistTabs: [PlaylistTab] {
-        let unnamed = openPlaylist == nil && !sourcePlaylists.isEmpty, lit = litPlaylist
-        let queue = PlaylistTab(id: nil, name: unnamed ? "Queue" : playlistName, lit: lit == nil, isLoading: false)
+        let lit = litPlaylist
+        let queue = PlaylistTab(id: nil, name: "Now Playing", lit: lit == nil, isLoading: false)
         let queueHasTab = !sourcePlaylists.contains { $0.id == openPlaylist }
         return (queueHasTab ? [queue] : []) + sourcePlaylists.map {
             PlaylistTab(id: $0.id, name: $0.name, lit: $0.id == lit, isLoading: $0.id == openingPlaylist)
