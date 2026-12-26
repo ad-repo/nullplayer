@@ -98,13 +98,11 @@ struct SkinnedSurfaceChrome {
     /// metrics. The gate is the skin family, never a flag, so Classic and Original never reach it.
     static var hidesPaletteTitleBar: Bool {
         let manager = WindowManager.shared
-        switch manager.runningControllerFamily {
-        // An Audion face lends no frame either, so its windows wear the same rim.
-        case .wmp, .audion, .sonique, .aimp, .plexamp: return true
-        case .winampModern, .cube:
-            return manager.walEngineController?.currentPalette != nil
-        case .classic, .nullPlayerModern: return false
-        }
+        let family = manager.runningControllerFamily
+        // A family with its own runtime lends no frame (an Audion face neither), so its windows wear the rim.
+        if family.bringsOwnRuntime { return true }
+        if family.runsWalEngine { return manager.walEngineController?.currentPalette != nil }
+        return false
     }
 
     /// The border a window wears when no frame is lent: `fallback`, less its title bar in WMP.

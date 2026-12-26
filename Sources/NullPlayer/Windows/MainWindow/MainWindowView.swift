@@ -78,7 +78,7 @@ enum MainWindowVisMode: String, CaseIterable {
         switch family {
         case .classic: return classicDefaultsKey
         case .nullPlayerModern: return originalDefaultsKey
-        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp: return nil
+        default: return nil
         }
     }
 }

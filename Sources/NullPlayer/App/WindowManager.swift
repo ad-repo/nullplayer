@@ -438,14 +438,11 @@ class WindowManager {
     var isRunningWMPUI: Bool { runningControllerFamily == .wmp }
 
     private var auxiliaryControllerStyle: AuxiliaryControllerStyle {
-        switch uiMode.controllerFamily {
-        // Phase 1 aux-window policy (§5): winampModern reuses the classic providers.
-        case .classic, .winampModern, .cube: return .classic
-        case .nullPlayerModern: return .nullPlayerModern
-        case .wmp: return .wmp
-        // The shared controllers, as `.wmp`; their chrome comes from `hostedSurfaceStyle`.
-        case .audion, .sonique, .aimp, .plexamp: return .wmp
-        }
+        let family = uiMode.controllerFamily
+        // A family with its own runtime shares `.wmp`'s controllers; their chrome comes from `hostedSurfaceStyle`.
+        if family.bringsOwnRuntime { return .wmp }
+        // Phase 1 aux-window policy (§5): winampModern and the cube reuse the classic providers.
+        return family == .nullPlayerModern ? .nullPlayerModern : .classic
     }
 
     var isRunningModernFamilyUI: Bool {
@@ -1024,15 +1021,12 @@ class WindowManager {
     /// The loaded `.wal` / `.wmz` archive path — the skin identity the once-per-skin vis_classic
     /// default is keyed on. Nil in Classic and Original.
     var hostedSkinIdentity: String? {
-        switch uiMode.controllerFamily {
-        case .classic, .nullPlayerModern: return nil
-        case .winampModern, .cube:
-            return walEngineController?.loadedSkinURL?.path
-        case .wmp:
-            return (mainWindowController as? WMPMainWindowController)?.loadedSkinURL?.path
-        case .audion, .sonique, .aimp, .plexamp:
-            return (mainWindowController as? any SkinFileMainWindow)?.loadedSkinURL?.path
-        }
+        let family = uiMode.controllerFamily
+        guard family.hostsForeignSkin else { return nil }
+        if family.runsWalEngine { return walEngineController?.loadedSkinURL?.path }
+        if family == .wmp { return (mainWindowController as? WMPMainWindowController)?.loadedSkinURL?.path }
+        // Every other foreign family's player is a skin file's window.
+        return (mainWindowController as? any SkinFileMainWindow)?.loadedSkinURL?.path
     }
 
     /// The skin `hostedSurfaceStyle` was read for. An AIMP skin's style arrives at its first frame, so
@@ -4492,10 +4486,10 @@ class WindowManager {
             if isRunningModernUI { applyDefaultCenterStackFrameForCurrentHT(window, kind: kind) }
             positionSubWindow(window)
         } else if !window.isVisible, controller.wasDockedWhenHidden
-                    || uiMode.controllerFamily.hostsForeignSkin && ![.audion, .sonique, .plexamp].contains(uiMode.controllerFamily) {
+                    || uiMode.controllerFamily.hostsForeignSkin && !uiMode.controllerFamily.isOwnCanvas {
             // Here `keepsLeftFrame` is false, so a foreign-skin window is unregistered: a skin switch
             // forgot it, and it takes the placement beside the skin, docked or detached alike.
-            // The single canvases (Audion, Sonique, Plexamp) keep the old rule (only a window hidden docked is re-placed).
+            // A family that is its own canvas keeps the old rule (only a window hidden docked is re-placed).
             positionSubWindow(window)
         }
         presizeHostedWindow(window)

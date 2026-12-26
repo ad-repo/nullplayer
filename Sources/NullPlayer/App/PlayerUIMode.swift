@@ -123,6 +123,11 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// `.wal`, `.wmz` and AIMP declare windows of their own, so they are not.
     var isSingleCanvas: Bool { traits.isSingleCanvas }
 
+    /// One canvas drawn by a runtime of its own (Audion, Sonique, Plexamp): a NullPlayer window hidden
+    /// detached beside it is shown where it was left, not placed beside the skin again. The cube is one
+    /// canvas too, but on the `.wal` engine, so it places its windows as `.wal` does.
+    var isOwnCanvas: Bool { isSingleCanvas && bringsOwnRuntime }
+
     /// The skin opens top-level windows of its own beside the player (`.wmz` views, `.wal`
     /// containers, AIMP forms), which its controller hands `WindowManager` through
     /// `SkinOwnedWindowsProviding`. A single-canvas family (`isSingleCanvas`) has none.
