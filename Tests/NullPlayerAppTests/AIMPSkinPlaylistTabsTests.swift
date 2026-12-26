@@ -345,9 +345,10 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         view.activate(down, at: .zero)
         XCTAssertEqual(place?.first, "id-A")
         /// A wheel's notches, or a trackpad's points, over the column.
-        func scroll(_ notches: Int32, _ x: Int32 = 0, precise: Bool = false, y: CGFloat = 35) throws {
+        func scroll(_ notches: Int32, _ x: Int32 = 0, precise: Bool = false, slow: Double? = nil, y: CGFloat = 35) throws {
             let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line, wheelCount: 2, wheel1: notches, wheel2: x, wheel3: 0))
             if precise { event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) }
+            if let slow { event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: slow) }
             let point = view.convert(NSPoint(x: 40, y: view.isFlipped ? y : 100 - y), to: nil)
             event.location = CGPoint(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).height - point.y)
             view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: event)))
@@ -366,6 +367,8 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         try scroll(9)
         try scroll(-2)
         XCTAssertEqual(place?.first, "id-B", "a fast spin, as many tabs as it says, from the queue's")
+        try scroll(1, slow: 0.1)
+        XCTAssertEqual(place?.first, "id-A", "a slow notch, a tenth of a line, is still a tab")
         XCTAssertEqual(performed.count, sent, "the wheel over the tabs leaves the volume")
     }
 
