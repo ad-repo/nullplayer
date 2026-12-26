@@ -112,7 +112,7 @@ enum PlexampParticles {
             }
         }
         guard let program = node.itemProgram else { return }
-        let count = min(2_000, max(0, Int(countValue(node, machine: machine))))
+        let count = min(2_000, max(0, PlexampValue.whole(countValue(node, machine: machine))))
         guard count > 0 else { return }
         let particles = program.run(count: count, size: frame.size, origin: frame.origin,
                                     persist: node.properties["persist"] as? Bool == true, machine: machine)

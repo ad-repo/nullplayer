@@ -152,7 +152,7 @@ enum PlexampText {
 
     /// Sets `string` into lines no wider than `maxWidth` (nil: as wide as it runs).
     static func layout(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout {
-        let key = "\(string)\u{1}\(style.hashValue)\u{1}\(maxWidth.map { Int($0 * 4) } ?? -1)"
+        let key = "\(string)\u{1}\(style.hashValue)\u{1}\(maxWidth.map { PlexampValue.whole($0 * 4) } ?? -1)"
         cacheLock.lock()
         if let hit = cache[key] { cacheLock.unlock(); return hit }
         cacheLock.unlock()

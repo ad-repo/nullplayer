@@ -34,7 +34,7 @@ extension PlexampRenderer {
     func drawFeedback(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ ctx: CGContext) {
         let density = num(n, "density").map { min($0, pixelScale) } ?? pixelScale
         let key = feedbackKey(n)
-        let w = Int((frame.width * density).rounded(.up)), h = Int((frame.height * density).rounded(.up))
+        let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
         // A resized node starts afresh: its last frame no longer lines up with it.
         let previous = effects.frames[key].flatMap { $0.width == w && $0.height == h ? $0 : nil }
         var base: CGImage?
@@ -42,7 +42,7 @@ extension PlexampRenderer {
             base = warped(n, frame: frame, density: density, previous: previous)
         } else if n.node.properties["shader"] != nil {
             base = previous
-            for _ in 0..<max(1, min(64, Int(num(n, "iterations") ?? 1))) {
+            for _ in 0..<max(1, min(64, PlexampValue.whole(num(n, "iterations") ?? 1))) {
                 let input = PlexampShaderRuntime.Input(image: base, scale: CGSize(width: density, height: density), lasting: false)
                 base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input], atDensity: true) ?? base
             }
@@ -102,7 +102,7 @@ extension PlexampRenderer {
     /// The warp's program run at each point of its grid, and the last frame moved by it on the GPU.
     private func warped(_ n: PlexampSceneNode, frame: CGRect, density: Double, previous: CGImage?) -> CGImage? {
         guard let previous, let shaders, let program = warpProgram(n), frame.width > 0, frame.height > 0 else { return nil }
-        let cells = max(2, min(96, Int(num(n, "warpGrid") ?? 32)))
+        let cells = max(2, min(96, PlexampValue.whole(num(n, "warpGrid") ?? 32)))
         let long = max(frame.width, frame.height)
         let gx = (frame.width >= frame.height ? cells : max(2, Int((Double(cells) * Double(frame.width / long)).rounded()))) + 1
         let gy = (frame.height > frame.width ? cells : max(2, Int((Double(cells) * Double(frame.height / long)).rounded()))) + 1
@@ -282,7 +282,7 @@ extension PlexampRenderer {
         // The shadow reaches its blur twice over past the layer, and its offset.
         let pad = (shadow.blur * 2 + max(abs(shadow.offset.width), abs(shadow.offset.height))).rounded(.up)
         let w = device.width + 2 * pad
-        if cast == nil, let s = CGContext.premultipliedSRGB(width: Int(w), height: Int(device.height + 2 * pad)) {
+        if cast == nil, let s = CGContext.premultipliedSRGB(width: PlexampValue.pixels(w), height: PlexampValue.pixels(device.height + 2 * pad)) {
             // The shadow alone: the layer drawn a whole picture's width off to the left, its shadow cast back by as much.
             s.setShadow(offset: CGSize(width: shadow.offset.width + w, height: shadow.offset.height), blur: shadow.blur, color: shadow.color)
             s.draw(image, in: CGRect(x: pad - w, y: pad, width: device.width, height: device.height))

@@ -99,7 +99,7 @@ extension PlexampSkinMainView {
         default: targets = ["volume"]
         }
         var index = 0
-        if let select = n.node.properties["select"] as? String { index = Int(machine[select].number) }
+        if let select = n.node.properties["select"] as? String { index = machine[select].whole }
         let target = targets.isEmpty ? "volume" : targets[min(max(index, 0), targets.count - 1)]
         switch target {
         case "volume": host.setVolume(host.volume + step / 32)

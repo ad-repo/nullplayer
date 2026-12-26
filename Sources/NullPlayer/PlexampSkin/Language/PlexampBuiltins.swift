@@ -41,7 +41,7 @@ enum PlexampBuiltins {
     private static func fold(_ a: [PlexampValue], _ pick: @escaping (Double, Double) -> Double) -> PlexampValue {
         guard var result = a.first else { return .float(0) }
         for v in a.dropFirst() {
-            if case .int(let x) = result, case .int(let y) = v { result = .int(Int(pick(Double(x), Double(y)))) } else { result = map2(result, v, pick) }
+            if case .int(let x) = result, case .int(let y) = v { result = .int(PlexampValue.whole(pick(Double(x), Double(y)))) } else { result = map2(result, v, pick) }
         }
         return result
     }
@@ -67,7 +67,7 @@ enum PlexampBuiltins {
         ]
         for (name, f) in unary { t[name] = { a in map1(arg(a, 0), f) } }
         t["abs"] = { a in
-            if case .int(let i) = arg(a, 0) { return .int(abs(i)) }
+            if case .int(let i) = arg(a, 0) { return .int(Int(clamping: i.magnitude)) }
             return map1(arg(a, 0)) { abs($0) }
         }
         t["atan"] = { a in a.count > 1 ? map2(a[0], a[1]) { atan2($0, $1) } : map1(arg(a, 0)) { atan($0) } }
@@ -120,7 +120,7 @@ enum PlexampBuiltins {
             if case .color = arg(a, 0) { return a[0] }
             let v = arg(a, 0)
             if v.width >= 3 { return .color(PlexampColor.pack(v.width == 4 ? v.components(4) : SIMD4(v.components(3).x, v.components(3).y, v.components(3).z, 1))) }
-            return .color(UInt32(truncatingIfNeeded: Int(v.number)))
+            return .color(UInt32(truncatingIfNeeded: v.whole))
         }
         for base in ["float", "half", "int", "bool"] {
             for n in 2...4 { t["\(base)\(n)"] = { a in construct(a, n) } }
@@ -233,7 +233,7 @@ enum PlexampBuiltins {
         case "starts": return .bool(s.hasPrefix(other))
         case "ends": return .bool(s.hasSuffix(other))
         case "code":
-            let scalars = Array(s.unicodeScalars), i = Int(args.first?.number ?? 0)
+            let scalars = Array(s.unicodeScalars), i = args.first?.whole ?? 0
             return .int(i >= 0 && i < scalars.count ? Int(scalars[i].value) : -1)
         case "hash":
             return .float(stableHash(s))

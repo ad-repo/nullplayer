@@ -541,7 +541,7 @@ final class PlexampRenderer {
     /// frame's top left its origin.
     func offscreen(_ frame: CGRect, scale: Double? = nil, _ body: (CGContext) -> Void) -> CGImage? {
         let pixelScale = scale ?? self.pixelScale
-        let w = Int((frame.width * pixelScale).rounded(.up)), h = Int((frame.height * pixelScale).rounded(.up))
+        let w = PlexampValue.pixels((frame.width * pixelScale).rounded(.up)), h = PlexampValue.pixels((frame.height * pixelScale).rounded(.up))
         guard w > 0, h > 0, w * h < 16_000_000, let c = CGContext.premultipliedSRGB(width: w, height: h) else { return nil }
         c.translateBy(x: 0, y: CGFloat(h))
         c.scaleBy(x: pixelScale, y: -pixelScale)
@@ -592,7 +592,7 @@ final class PlexampRenderer {
             values.append(value(u))
         }
         let key = Self.shaderKey(n)
-        if let hit = shaderCache[key], hit.signature == values, hit.image.width == Int(output.width), hit.image.height == Int(output.height),
+        if let hit = shaderCache[key], hit.signature == values, hit.image.width == PlexampValue.pixels(output.width), hit.image.height == PlexampValue.pixels(output.height),
            extra.isEmpty {
             shaderCurrent.insert(key)
             return hit.image
@@ -696,7 +696,7 @@ final class PlexampRenderer {
         let t = ctx.userSpaceToDeviceSpaceTransform
         guard t.b == 0, t.c == 0 else { return image }
         let device = rect.applying(t)
-        let w = Int(device.width.rounded()), h = Int(device.height.rounded())
+        let w = PlexampValue.pixels(device.width.rounded()), h = PlexampValue.pixels(device.height.rounded())
         guard w > 0, h > 0, w * h < 16_000_000 else { return image }
         let key = Resampled(source: ObjectIdentifier(image), width: w, height: h)
         if let hit = resampledPictures[key], hit.source === image { return hit.image }
@@ -903,7 +903,7 @@ final class PlexampRenderer {
         if n.type == "seekprint" {
             let print: [Double]
             if case .array(let a) = machine.inputs["seekprint"] { print = a } else { print = [] }
-            let bars = max(1, Int(frame.width / 3))
+            let bars = max(1, min(4_096, PlexampValue.pixels(frame.width / 3)))
             for b in 0..<bars {
                 let u = (Double(b) + 0.5) / Double(bars)
                 let level = print.isEmpty ? 0.5 : print[min(print.count - 1, Int(u * Double(print.count)))]

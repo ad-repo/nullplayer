@@ -104,7 +104,7 @@ struct PlexampCompiler {
     private func constantInt(_ e: PlexampExpr) throws -> Int {
         var copy = self
         let v = try copy.compile(e)(machine, PlexampFrame(count: 0))
-        let n = Int(v.number)
+        let n = v.whole
         guard n > 0, n <= 4096 else { throw PlexampSyntaxError(message: "an array's size is 1 to 4096", position: e.position) }
         return n
     }
@@ -191,7 +191,7 @@ struct PlexampCompiler {
     mutating func compile(_ e: PlexampExpr) throws -> PlexampEval {
         switch e {
         case .number(let v, let isInt, _):
-            let value: PlexampValue = isInt ? .int(Int(v)) : .float(v)
+            let value: PlexampValue = isInt ? .int(PlexampValue.whole(v)) : .float(v)
             return { _, _ in value }
         case .bool(let b):
             return { _, _ in .bool(b) }
@@ -213,10 +213,10 @@ struct PlexampCompiler {
         case .index(let base, let index, _):
             let i = try compile(index)
             if case .name("queue", _) = base, scope.lookup("queue") == nil {
-                return { m, f in m.queueEntry(Int(i(m, f).number)) }
+                return { m, f in m.queueEntry(i(m, f).whole) }
             }
             let b = try compile(base)
-            return { m, f in PlexampBuiltins.element(b(m, f), Int(i(m, f).number)) }
+            return { m, f in PlexampBuiltins.element(b(m, f), i(m, f).whole) }
         case .call(let callee, let args, let position):
             return try compileCall(callee, args, position)
         case .unary(let op, let operand, _):
@@ -224,7 +224,7 @@ struct PlexampCompiler {
             switch op {
             case "-": return { m, f in PlexampOperators.negate(a(m, f)) }
             case "!": return { m, f in .bool(!a(m, f).truth) }
-            case "~": return { m, f in .int(~Int(a(m, f).number)) }
+            case "~": return { m, f in .int(~a(m, f).whole) }
             default: return a
             }
         case .binary(let op, let lhs, let rhs, _):
@@ -316,8 +316,8 @@ struct PlexampCompiler {
         case .index(let base, let index, _):
             let b = try lvalue(base)
             let i = try compile(index)
-            return LValue(get: { m, f in PlexampBuiltins.element(b.get(m, f), Int(i(m, f).number)) },
-                          set: { m, f, v in b.set(m, f, PlexampBuiltins.setElement(b.get(m, f), Int(i(m, f).number), v)) })
+            return LValue(get: { m, f in PlexampBuiltins.element(b.get(m, f), i(m, f).whole) },
+                          set: { m, f, v in b.set(m, f, PlexampBuiltins.setElement(b.get(m, f), i(m, f).whole, v)) })
         default:
             throw PlexampSyntaxError(message: "this can't be assigned to", position: e.position)
         }

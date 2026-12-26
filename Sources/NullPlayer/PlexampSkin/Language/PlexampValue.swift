@@ -88,6 +88,16 @@ enum PlexampValue: Equatable {
         count == 1 ? .float(v.x) : .vector(v, count)
     }
 
+    /// A skin's number as a whole one, its fraction dropped: any number is safe, one that isn't finite is 0 and
+    /// one out of range is held to the whole numbers a `Double` keeps exactly, clear of `Int`'s own ends.
+    static func whole(_ v: Double) -> Int { v.isFinite ? Int(v.clamped(-0x1p53, 0x1p53)) : 0 }
+
+    /// The value as a whole number, for an index, a count or a bit operation (`whole`).
+    var whole: Int { Self.whole(number) }
+
+    /// A side of a picture in pixels, from a size a skin gave: never negative, and two of them multiply safely.
+    static func pixels(_ v: Double) -> Int { v.isFinite ? Int(v.clamped(0, 1e9)) : 0 }
+
     /// Division by zero is zero and NaN never sticks (language.md § *What a program can't do*).
     static func clean(_ v: Double) -> Double { v.isFinite ? v : 0 }
 }

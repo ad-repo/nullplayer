@@ -24,6 +24,43 @@ final class PlexampSkinLanguageTests: XCTestCase {
         XCTAssertEqual(try eval("queueAt == below"), .bool(true))
     }
 
+    /// No number a skin works out can take the app down: past `Int`'s range it is held to it, not finite it is 0.
+    func testHugeNumbersAreHeldInRange() throws {
+        let m = try machine("""
+        state float trail[4];
+        void main() { trail[pow(10.0, 30.0)] = 7.0; trail[-pow(10.0, 30.0)] = 5.0; }
+        """)
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["trail"], .array([5, 0, 0, 7]))
+        XCTAssertEqual(try eval("trail[pow(10.0, 30.0)]", m), .float(7))
+        XCTAssertEqual(PlexampValue.float(.nan).whole, 0)
+        XCTAssertEqual(PlexampValue.float(-.infinity).whole, 0)
+        // Each only has to come back.
+        for e in ["~pow(10.0, 30.0)", "pow(10.0, 30.0) & 255", "pow(10.0, 30.0) << 62", "pow(10.0, 30.0) >> -pow(10.0, 30.0)",
+                  "99999999999999999999 + 1", "(1 << 62) * 2 / -1", "(1 << 62) * 2 % -1", "-((1 << 62) * 2)",
+                  "abs((1 << 62) * 2)", "max((1 << 62) * 2 - 1, 1)", "color(pow(10.0, 30.0))", "track.title.code(pow(10.0, 30.0))"] {
+            _ = try eval(e, m)
+        }
+        for format in ["time", "percent", "0", "0.0"] {
+            for v in [1e30, -1e30, .nan, .infinity] { _ = PlexampTemplate.format(.float(v), format) }
+        }
+    }
+
+    /// The same for a node's numbers: a repeat's `count` and `from`, particles, a size.
+    func testHugeNodeNumbersDraw() throws {
+        let huge = "=pow(10.0, 30.0)"
+        let row: [String: Any] = ["type": "box", "fill": "#ff0000", "style": ["height": 40]]
+        let json: [String: Any] = ["format": 0, "name": "Huge", "root": ["type": "box", "children": [
+            ["type": "repeat", "count": huge, "item": row], ["type": "repeat", "from": huge, "item": row],
+            ["type": "particles", "count": huge, "particle": "void item(int i, int n, out Particle p) { p.x = 1.0; }", "style": ["width": 40, "height": 40]],
+            ["type": "feedback", "iterations": huge, "style": ["width": 1e30, "height": 1e30]],
+            ["type": "text", "text": "x", "lines": huge]] as [[String: Any]]] as [String: Any]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/huge.json"), name: "Huge", json: json, root: nil))
+        let stage = PlexampSkinStage(skin: skin)
+        PlexampFixture.apply(to: stage)
+        XCTAssertNotNil(stage.frame(window: CGSize(width: 300, height: 300), pixelRatio: 1))
+    }
+
     func testVectorsAndSwizzles() throws {
         XCTAssertEqual(try eval("float3(float2(1.0, 2.0), 3.0).zyx"), .vector(SIMD4(3, 2, 1, 0), 3))
         XCTAssertEqual(try eval("(float2(1.0, 2.0) * 2.0).y"), .float(4))

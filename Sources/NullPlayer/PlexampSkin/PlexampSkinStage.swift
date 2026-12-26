@@ -121,8 +121,8 @@ final class PlexampSkinStage {
     /// `queueAt` worked out over the whole window's `width` and `height`, `beside` and `tv`.
     private func resolveQueueAt() -> Int {
         guard skin.package.json["below"] != nil else { return -2 }
-        if let e = queueAtExpression { return Int(e(machine).number) }
-        if let word = skin.package.json["queueAt"] as? String { return Int(PlexampBuiltins.namedConstant(word)?.number ?? 0) }
+        if let e = queueAtExpression { return e(machine).whole }
+        if let word = skin.package.json["queueAt"] as? String { return PlexampBuiltins.namedConstant(word)?.whole ?? 0 }
         // With no `queueAt`, every skin follows the listener's Side by side: skins.md says only one written for
         // engine level 18 or later does, but Plexamp 5.0.1 puts CD Player and probe skins with none of its
         // markers beside too (the oracle, `reference/harness.md`).
@@ -229,7 +229,7 @@ final class PlexampSkinStage {
         }
         lastScene = scene
         publish(scene, origin: CGPoint(x: playerRect.minX / CGFloat(metrics.scale), y: playerRect.minY / CGFloat(metrics.scale)))
-        let w = Int((window.width * pixelRatio).rounded()), h = Int((window.height * pixelRatio).rounded())
+        let w = PlexampValue.pixels((window.width * pixelRatio).rounded()), h = PlexampValue.pixels((window.height * pixelRatio).rounded())
         guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -355,7 +355,7 @@ final class PlexampSkinStage {
         var target: Int?
         switch box.node.properties["follow"] {
         case "current" as String: target = content.current
-        case let s as String where s.hasPrefix("="): target = box.node.value("follow", machine: machine).map { Int($0.number) }
+        case let s as String where s.hasPrefix("="): target = box.node.value("follow", machine: machine).map(\.whole)
         case let n as NSNumber: target = n.intValue
         default: break
         }

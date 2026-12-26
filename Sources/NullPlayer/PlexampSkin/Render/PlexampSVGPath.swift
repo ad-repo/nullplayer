@@ -161,7 +161,7 @@ enum PlexampSVGPath {
         let theta1 = angle(1, 0, (x1 - cx1) / rx, (y1 - cy1) / ry)
         var delta = angle((x1 - cx1) / rx, (y1 - cy1) / ry, (-x1 - cx1) / rx, (-y1 - cy1) / ry)
         if !sweep, delta > 0 { delta -= 2 * .pi } else if sweep, delta < 0 { delta += 2 * .pi }
-        let segments = max(1, Int(ceil(abs(delta) / (.pi / 2))))
+        let segments = max(1, PlexampValue.pixels(ceil(abs(delta) / (.pi / 2))))
         let step = delta / CGFloat(segments)
         let t = 4.0 / 3.0 * tan(step / 4)
         var theta = theta1

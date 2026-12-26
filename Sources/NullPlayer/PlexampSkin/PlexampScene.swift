@@ -215,7 +215,7 @@ final class PlexampScene {
         style.lineHeight = node.number("lineHeight", machine: machine)
         style.tracking = node.number("tracking", machine: machine) ?? 0
         style.align = (node.properties["align"] as? String) ?? "left"
-        style.lines = Int(node.number("lines", machine: machine) ?? 0)
+        style.lines = PlexampValue.whole(node.number("lines", machine: machine) ?? 0)
         if node.properties["scroll"] is String { style.lines = 1 }
         style.textCase = node.properties["case"] as? String
         scene.textStyle = style
@@ -240,12 +240,12 @@ final class PlexampScene {
         case "next" as String, nil: start = current + 1
         case let n as NSNumber: start = current + n.intValue
         case let s as String where s.hasPrefix("="):
-            start = current + Int((try? PlexampProperty.compile(s, machine: machine))?.value(machine).number ?? 0)
+            start = current + ((try? PlexampProperty.compile(s, machine: machine))?.value(machine).whole ?? 0)
         default: break
         }
         var indices = Array(max(0, start)..<max(max(0, start), end))
         if node.properties["from"] as? String == "previous" { indices.reverse() }
-        if let count = node.number("count", machine: machine) { indices = Array(indices.prefix(max(0, Int(count)))) }
+        if let count = node.number("count", machine: machine) { indices = Array(indices.prefix(max(0, PlexampValue.whole(count)))) }
         if node.properties["order"] as? String == "reversed" { indices.reverse() }
         return indices.enumerated().map { drawn, index in
             let entry = content.record(index, drawnAt: drawn, count: indices.count)

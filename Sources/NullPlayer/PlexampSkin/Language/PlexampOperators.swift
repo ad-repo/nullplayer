@@ -6,7 +6,7 @@ import Foundation
 enum PlexampOperators {
     static func negate(_ v: PlexampValue) -> PlexampValue {
         switch v {
-        case .int(let i): return .int(-i)
+        case .int(let i): return .int(0 &- i)
         case .vector(let x, let n): return .vector(-x, n)
         case .color: return .vector(-v.components(4), 4)
         default: return .float(-v.number)
@@ -25,10 +25,10 @@ enum PlexampOperators {
         case "||": return .bool(a.truth || b.truth)
         case "&", "|", "^":
             if case .bool = a { return .bool(op == "&" ? a.truth && b.truth : op == "|" ? a.truth || b.truth : a.truth != b.truth) }
-            let x = Int(a.number), y = Int(b.number)
+            let x = a.whole, y = b.whole
             return .int(op == "&" ? x & y : op == "|" ? x | y : x ^ y)
-        case "<<": return .int(Int(a.number) << max(0, min(62, Int(b.number))))
-        case ">>": return .int(Int(a.number) >> max(0, min(62, Int(b.number))))
+        case "<<": return .int(a.whole << max(0, min(62, b.whole)))
+        case ">>": return .int(a.whole >> max(0, min(62, b.whole)))
         default: break
         }
         let n = max(a.width, b.width)
@@ -43,8 +43,8 @@ enum PlexampOperators {
             case "+": return .int(x &+ y)
             case "-": return .int(x &- y)
             case "*": return .int(x &* y)
-            case "/": return .int(y == 0 ? 0 : x / y)
-            case "%": return .int(y == 0 ? 0 : x % y)
+            case "/": return .int(y == 0 ? 0 : x.dividedReportingOverflow(by: y).partialValue)
+            case "%": return .int(y == 0 ? 0 : x.remainderReportingOverflow(dividingBy: y).partialValue)
             default: return .int(0)
             }
         }

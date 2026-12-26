@@ -116,7 +116,7 @@ final class PlexampShaderRuntime {
              value: (PlexampTranslatedShader.Uniform) -> PlexampValue, inputs: [String: Input]) -> (image: CGImage, tag: [PlexampValue])? {
         guard live else { return run(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs).map { ($0, tag) } }
         let size = output ?? pixels
-        return latest(key, tag: tag, width: Int(size.width.rounded()), height: Int(size.height.rounded())) {
+        return latest(key, tag: tag, width: PlexampValue.pixels(size.width.rounded()), height: PlexampValue.pixels(size.height.rounded())) {
             encode(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs)
         }
     }
@@ -170,8 +170,8 @@ final class PlexampShaderRuntime {
     /// to `output` when that is another size.
     private func encode(_ c: Compiled, pixels: CGSize, output: CGSize? = nil, scale: Double,
                         value: (PlexampTranslatedShader.Uniform) -> PlexampValue, inputs: [String: Input]) -> (MTLCommandBuffer, CGImage?)? {
-        let w = Int(pixels.width.rounded()), h = Int(pixels.height.rounded())
-        let ow = Int((output ?? pixels).width.rounded()), oh = Int((output ?? pixels).height.rounded())
+        let w = PlexampValue.pixels(pixels.width.rounded()), h = PlexampValue.pixels(pixels.height.rounded())
+        let ow = PlexampValue.pixels((output ?? pixels).width.rounded()), oh = PlexampValue.pixels((output ?? pixels).height.rounded())
         let stretched = ow != w || oh != h
         guard w > 0, h > 0, w * h <= 16_000_000, ow > 0, oh > 0, ow * oh <= 16_000_000,
               let (final, pixelsBuffer, rowBytes) = makeOutput(width: ow, height: oh),
@@ -340,7 +340,7 @@ final class PlexampShaderRuntime {
         }
         switch u.type {
         case "int":
-            p.storeBytes(of: Int32(clamping: Int(v.number)), as: Int32.self)
+            p.storeBytes(of: Int32(clamping: v.whole), as: Int32.self)
         case "bool":
             p.storeBytes(of: UInt32(v.truth ? 1 : 0), as: UInt32.self)
         case "float2x2", "float3x3", "float4x4":

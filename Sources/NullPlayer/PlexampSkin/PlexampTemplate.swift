@@ -85,17 +85,17 @@ struct PlexampTemplate {
         let n = v.number
         switch format {
         case "time":
-            let total = max(0, Int(n.rounded(.down)))
+            let total = max(0, PlexampValue.whole(n.rounded(.down)))
             let h = total / 3600, m = (total % 3600) / 60, s = total % 60
             return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
         case "percent":
-            return "\(Int((n * 100).rounded()))%"
+            return "\(PlexampValue.whole((n * 100).rounded()))%"
         default:
             if let dot = format.firstIndex(of: ".") {
                 let places = format.distance(from: dot, to: format.endIndex) - 1
                 return String(format: "%.\(places)f", n)
             }
-            return String(Int(n.rounded()))
+            return String(PlexampValue.whole(n.rounded()))
         }
     }
 
