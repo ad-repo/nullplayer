@@ -103,6 +103,19 @@ final class PlexampMotionTests: XCTestCase {
         XCTAssertEqual(artistBase - titleBase, 28, accuracy: 0.51, "the next one step below it")
     }
 
+    /// `"aspectRatio": "art"` (skins.md § Inputs) sizes a box by the cover's shape without `contain` too: Lucid's
+    /// cover box, `height: 100%` and nothing else across, laid out with no width before.
+    func testArtAspectSizesABox() throws {
+        let json: [String: Any] = ["format": 0, "name": "Aspect", "root": [
+            "type": "box", "style": ["flex": 1, "flexDirection": "row"], "children": [
+                ["type": "box", "style": ["height": "100%", "aspectRatio": "art"]]]]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/aspect.json"), name: "Aspect", json: json, root: nil))
+        let tree = try skin.tree(PlexampTreeVariant())
+        skin.machine.inputs["artAspect"] = .float(1.5)
+        let scene = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: 400, height: 100), content: PlexampSkinContent(), pixelRatio: 1)
+        XCTAssertEqual(scene.root.children[0].frame.width, 150, accuracy: 0.5)
+    }
+
     /// The 3D turn's warp: the map takes each corner to its partner and a point between them where a
     /// projective map puts it.
     func testHomographyMapsCorners() throws {

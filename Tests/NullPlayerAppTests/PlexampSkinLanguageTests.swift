@@ -56,6 +56,19 @@ final class PlexampSkinLanguageTests: XCTestCase {
         XCTAssertEqual(m["shown"], .float(2))
     }
 
+    /// A function may call one defined after it (Lucid's `hueish`); the Related tab's lists are inputs, empty here.
+    func testAFunctionCallsOneDefinedAfterItAndTheRecommendationsAreEmpty() throws {
+        let m = try machine("""
+        out float y;
+        float twice(float x) { return half(x) * 4.0; }
+        float half(float x) { return x * 0.5; }
+        void main() { y = twice(3.0); }
+        """)
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["y"].number, 6)
+        XCTAssertEqual(try eval("relatedTracks.length + similarTracks.length + discoverTracks.length", m).number, 0)
+    }
+
     func testFunctionsLoopsAndArrays() throws {
         let m = try machine("""
         const int kN = 4;

@@ -45,12 +45,14 @@ struct PlexampCompiler {
     /// Declares a program's globals and compiles its functions. `main` becomes the machine's
     /// per-frame function; handlers are found by name.
     mutating func compileProgram(_ items: [PlexampTopLevel]) throws {
+        // Every function is known before any is compiled: a function may call one defined after it (Lucid's
+        // `hueish`), as Plexamp's engine takes.
+        for case .function(let f) in items { machine.functionSources[f.name] = f }
         for item in items {
             switch item {
             case .declaration(let d):
                 try declareGlobals(d)
             case .function(let f):
-                machine.functionSources[f.name] = f
                 guard !f.body.isEmpty || f.returnType == "void" else { continue }
                 machine.functions[f.name] = try compileFunction(f)
             }

@@ -35,7 +35,8 @@ enum PlexampYogaStyle {
     private static let childLayoutKeys: Set<String> = ["flexDirection", "justifyContent", "alignItems", "alignContent",
                                                        "flexWrap", "gap", "rowGap", "columnGap"]
 
-    static func apply(_ style: [String: Any], to y: YGNodeRef, inner: Bool = false) {
+    /// `pictureAspect`: the width over height of the picture the node shows, which `"aspectRatio": "art"` takes.
+    static func apply(_ style: [String: Any], to y: YGNodeRef, inner: Bool = false, pictureAspect: Double = 1) {
         for (key, value) in style {
             if inner, !childLayoutKeys.contains(key), !key.hasPrefix("padding") { continue }
             switch key {
@@ -69,7 +70,9 @@ enum PlexampYogaStyle {
                 }
             case "aspectRatio":
                 // A `contain` node keeps it too: Yoga gives the space, the fit then keeps the shape in it.
-                if let f = float(value) { YGNodeStyleSetAspectRatio(y, f) }
+                // `"art"`: the shape of the picture the box shows (skins.md § `aspectRatio`), square until one is known.
+                if (value as? String) == "art" { YGNodeStyleSetAspectRatio(y, Float(pictureAspect > 0 ? pictureAspect : 1)) }
+                else if let f = float(value) { YGNodeStyleSetAspectRatio(y, f) }
             case "width": dimension(value, y, YGNodeStyleSetWidth, YGNodeStyleSetWidthPercent, YGNodeStyleSetWidthAuto)
             case "height": dimension(value, y, YGNodeStyleSetHeight, YGNodeStyleSetHeightPercent, YGNodeStyleSetHeightAuto)
             case "minWidth": dimension(value, y, YGNodeStyleSetMinWidth, YGNodeStyleSetMinWidthPercent, nil)

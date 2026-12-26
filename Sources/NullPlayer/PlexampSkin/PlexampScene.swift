@@ -133,8 +133,9 @@ final class PlexampScene {
     private func build(_ scene: PlexampSceneNode, content: PlexampSkinContent) {
         let y = newYoga(scene)
         scene.yoga = y
-        PlexampYogaStyle.apply(scene.node.style, to: y)
         let machine = skin.machine
+        let picture = scene.node.properties["image"] as? String == "artist" ? "artistAspect" : "artAspect"
+        PlexampYogaStyle.apply(scene.node.style, to: y, pictureAspect: machine.inputs[picture].number)
         if let entry = scene.entry { machine.externals["item"] = entry }
 
         if scene.type == "text" {
