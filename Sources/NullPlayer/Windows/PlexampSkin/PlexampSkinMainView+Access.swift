@@ -59,10 +59,10 @@ extension PlexampSkinMainView {
                     let volume = n.type == "volume"
                     element.setAccessibilityValue(volume ? host.volume : shown.progress)
                     let dial = n.type == "dial"
-                    element.step = { [weak self, weak n] up in
+                    element.step = { [weak self] up in
                         guard let self else { return }
                         // A dial turns a step as a click of the scroll wheel over it does.
-                        if dial, let n { self.turnDial(n, by: up ? 1 : -1); self.drawFrame(); return }
+                        if dial { self.turnDial(n, by: up ? 1 : -1); self.drawFrame(); return }
                         if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
                             let engine = WindowManager.shared.audioEngine
                             let length = engine.currentTrack?.duration ?? 0
@@ -73,8 +73,8 @@ extension PlexampSkinMainView {
                 } else {
                     element.setAccessibilityRole(.button)
                     element.step = nil
-                    element.press = { [weak self, weak n] in
-                        guard let self, let n else { return }
+                    element.press = { [weak self] in
+                        guard let self else { return }
                         self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
                     }
                 }
@@ -92,6 +92,8 @@ extension PlexampSkinMainView {
         } else {
             add(shown.scene.root, origin: .zero, scroll: shown.scroll, scrollsBox: nil, boxScroll: 0)
         }
+        // Each holds its control, as the frame it was read from is long gone by the press: only those on screen are kept.
+        accessibilityElements = accessibilityElements.filter { e in children.contains { $0 === e.value } }
         return children
     }
 }

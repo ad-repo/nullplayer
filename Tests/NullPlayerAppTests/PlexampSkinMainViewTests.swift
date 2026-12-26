@@ -66,4 +66,15 @@ final class PlexampSkinMainViewTests: XCTestCase {
         view.tick()
         XCTAssertEqual(engine.volume, 0.5, accuracy: 1e-6, "once")
     }
+
+    /// A screen reader reads a key and presses it when the listener says, many frames later.
+    func testAKeyReadByAScreenReaderStillPressesFramesLater() throws {
+        let view = try view(program: "state float on;", key: key(["action": "flip:on", "label": "Light"]))
+        let element = try XCTUnwrap(view.accessibilityChildren()?.first as? NSAccessibilityElement)
+        for _ in 0..<3 { view.drawFrame(waiting: true) }
+        XCTAssertTrue(element.accessibilityPerformPress())
+        var on = 0.0
+        view.change { on = $0.machine["on"].number }
+        XCTAssertEqual(on, 1)
+    }
 }
