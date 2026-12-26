@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// What a renderer keeps from frame to frame for its skin: each `feedback` node's last frame and each
-/// warp's compiled program, by tree node and queue entry. A skin switch makes a new renderer, so a
+/// What a renderer keeps from frame to frame for its skin: each `feedback` node's last frame and the
+/// pictures worth keeping, by tree node and queue entry. A skin switch makes a new renderer, so a
 /// new skin starts with none.
 final class PlexampEffectsStore {
     var frames: [String: CGImage] = [:]
@@ -14,10 +14,7 @@ final class PlexampEffectsStore {
     /// Each wide blur's small layer and what the GPU made of it (`drawWideBlur`), by the node and where it lands.
     var wideBlurs: [String: (layer: Data, blurred: CGImage)] = [:]
     /// The root's leading backdrop layers as one picture, by what they were drawn with (`drawBackdropGroup`).
-    var backdrops: [String: (signature: [String], picture: (image: CGImage, opaque: Bool)?)] = [:]
-    var warps: [ObjectIdentifier: PlexampCompiledFunction] = [:]
-    /// Warps that don't compile, so each is tried once.
-    var brokenWarps: Set<ObjectIdentifier> = []
+    var backdrops: [String: (signature: PlexampBackdropSignature, picture: (image: CGImage, opaque: Bool)?)] = [:]
 }
 
 /// `feedback` (its last frame zoomed, spun and faded under its children, or moved by a `warp`, or run
@@ -76,29 +73,10 @@ extension PlexampRenderer {
 
     private static let warpFields = ["zoom", "spin", "cx", "cy", "sx", "sy", "dx", "dy", "gain"]
 
-    private func warpProgram(_ n: PlexampSceneNode) -> PlexampCompiledFunction? {
-        let id = ObjectIdentifier(n.node)
-        if let hit = effects.warps[id] { return hit }
-        guard !effects.brokenWarps.contains(id), let source = n.node.properties["warp"] as? String else { return nil }
-        do {
-            let items = try PlexampParser.program(source)
-            guard case .function(let f)? = items.first(where: { if case .function(let f) = $0 { return f.name == "item" } else { return false } }) else {
-                throw PlexampSyntaxError(message: "a warp has no item()", position: .init(line: 1, column: 1))
-            }
-            var compiler = PlexampCompiler(machine: machine, externals: PlexampSkinProgram.externals)
-            let fn = try compiler.compileFunction(f)
-            effects.warps[id] = fn
-            return fn
-        } catch {
-            NSLog("PlexampSkin: warp doesn't compile: %@", "\(error)")
-            effects.brokenWarps.insert(id)
-            return nil
-        }
-    }
-
     /// The warp's program run at each point of its grid, and the last frame moved by it on the GPU.
     private func warped(_ n: PlexampSceneNode, frame: CGRect, density: Double, previous: CGImage?) -> CGImage? {
-        guard let previous, let shaders, let program = warpProgram(n), frame.width > 0, frame.height > 0 else { return nil }
+        guard let previous, let shaders, let source = n.node.properties["warp"] as? String,
+              let program = n.node.itemProgram(source, machine: machine), frame.width > 0, frame.height > 0 else { return nil }
         let cells = max(2, min(96, PlexampValue.whole(num(n, "warpGrid") ?? 32)))
         let long = max(frame.width, frame.height)
         let gx = (frame.width >= frame.height ? cells : max(2, Int((Double(cells) * Double(frame.width / long)).rounded()))) + 1
@@ -109,6 +87,7 @@ extension PlexampRenderer {
         ]
         machine.externals["nw"] = .float(Double(frame.width))
         machine.externals["nh"] = .float(Double(frame.height))
+        program.begin(machine)
         var grid: [Double] = []
         grid.reserveCapacity(gx * gy * Self.warpFields.count)
         for j in 0..<gy {
@@ -118,18 +97,12 @@ extension PlexampRenderer {
                 machine.externals["y"] = .float(y)
                 machine.externals["rad"] = .float(((x - 0.5) * (x - 0.5) + (y - 0.5) * (y - 0.5)).squareRoot() / 0.5.squareRoot())
                 machine.externals["ang"] = .float(atan2(0.5 - y, x - 0.5))
-                let (_, locals) = program.callReturningFrame(machine, [.record(defaults)])
-                let point = locals.slots.first ?? .record(defaults)
-                for field in Self.warpFields {
-                    var v = PlexampBuiltins.member(point, field)
-                    if case .record(let r) = point, r[field] == nil { v = defaults[field]! }
-                    grid.append(PlexampValue.clean(v.number))
-                }
+                let point = program.item(j * gx + i, of: gx * gy, record: defaults, machine: machine)
+                for field in Self.warpFields { grid.append(PlexampValue.clean((point[field] ?? defaults[field]!).number)) }
             }
         }
         let wrap = n.node.properties["warpWrap"] as? Bool == true
-        let source = Self.warpShader(count: grid.count)
-        guard let compiled = try? shaders.compile("warp", source: source, library: nil) else { return nil }
+        guard let compiled = try? shaders.compile("warp", source: Self.warpShader(count: grid.count), library: nil) else { return nil }
         let decay = pow(max(0, num(n, "decay") ?? 1), frameSteps)
         let pixels = CGSize(width: (frame.width * density).rounded(.up), height: (frame.height * density).rounded(.up))
         return shaders.run(compiled, pixels: pixels, scale: density, value: { u in

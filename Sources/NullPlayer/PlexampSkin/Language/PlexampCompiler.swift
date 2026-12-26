@@ -33,7 +33,12 @@ struct PlexampCompiler {
         }
     }
 
+    /// An item program's own functions, found before the skin's; held by the program (`PlexampItemProgram`).
+    var helpers: PlexampFunctionTable?
+
     private var scope = Scope()
+    /// How many expressions have been compiled: the difference across a body is what running it costs.
+    private var compiledCount = 0
 
     init(machine: PlexampMachine, externals: Set<String> = []) {
         self.machine = machine
@@ -81,14 +86,11 @@ struct PlexampCompiler {
         let saved = scope
         scope = Scope()
         defer { scope = saved }
-        var outs: [Int] = []
-        for (i, p) in f.parameters.enumerated() {
-            _ = scope.declare(p.name, type: p.type)
-            if p.qualifier == "out" || p.qualifier == "inout" { outs.append(i) }
-        }
+        for p in f.parameters { _ = scope.declare(p.name, type: p.type) }
+        let before = compiledCount
         let body = try compileBlock(f.body, newScope: false)
-        return PlexampCompiledFunction(parameterTypes: f.parameters.map(\.type), outParameters: outs,
-                                       returnType: f.returnType, frameSize: scope.peak, body: body)
+        return PlexampCompiledFunction(parameterTypes: f.parameters.map(\.type), returnType: f.returnType,
+                                       frameSize: scope.peak, cost: 1 + compiledCount - before, body: body)
     }
 
     /// A node expression, evaluated with no locals of its own.
@@ -126,6 +128,9 @@ struct PlexampCompiler {
     }
 
     private mutating func compileStatement(_ s: PlexampStatement) throws -> PlexampExec {
+        guard PlexampLimits.stackHasRoom() else {
+            throw PlexampSyntaxError(message: "the statements are nested too deeply", position: .init(line: 1, column: 1))
+        }
         switch s {
         case .block(let list):
             return try compileBlock(list)
@@ -158,13 +163,15 @@ struct PlexampCompiler {
             scope.push()
             defer { scope.pop() }
             let i = try initial.map { try compileStatement($0) }
+            let before = compiledCount
             let c = try condition.map { try compile($0) }
             let st = try step.map { try compile($0) }
             let b = try compileStatement(body)
+            let cost = 1 + compiledCount - before
             return { m, f in
                 _ = i?(m, f)
                 var turns = 0
-                while turns < 4096, c?(m, f).truth ?? true {
+                while turns < 4096, m.spend(cost), c?(m, f).truth ?? true {
                     turns += 1
                     let flow = b(m, f)
                     switch flow {
@@ -189,6 +196,10 @@ struct PlexampCompiler {
     // MARK: - Expressions
 
     mutating func compile(_ e: PlexampExpr) throws -> PlexampEval {
+        guard PlexampLimits.stackHasRoom() else {
+            throw PlexampSyntaxError(message: "the expression is nested too deeply", position: e.position)
+        }
+        compiledCount += 1
         switch e {
         case .number(let v, let isInt, _):
             let value: PlexampValue = isInt ? .int(PlexampValue.whole(v)) : .float(v)
@@ -278,7 +289,6 @@ struct PlexampCompiler {
         switch binding {
         case .global(let slot): return { m, _ in m.storage[slot] }
         case .input(let slot): return { m, _ in m.inputs.values[slot] }
-        case .external(let key): return { m, _ in m.externals[key] ?? .void }
         case nil:
             if let constant = PlexampBuiltins.namedConstant(name) { return { _, _ in constant } }
             throw PlexampSyntaxError(message: "'\(name)' isn't declared, nor one of the engine's inputs", position: position)
@@ -316,6 +326,7 @@ struct PlexampCompiler {
         case .index(let base, let index, _):
             let b = try lvalue(base)
             let i = try compile(index)
+            compiledCount += 32 // a store copies its array
             return LValue(get: { m, f in PlexampBuiltins.element(b.get(m, f), i(m, f).whole) },
                           set: { m, f, v in b.set(m, f, PlexampBuiltins.setElement(b.get(m, f), i(m, f).whole, v)) })
         default:
@@ -342,8 +353,11 @@ struct PlexampCompiler {
             let a = try args.map { try compile($0) }
             return { m, f in PlexampBuiltins.method(b(m, f), method, a.map { $0(m, f) }) }
         case .name(let name, _):
-            if let user = machine.functionSources[name], scope.lookup(name) == nil {
-                return try compileUserCall(name, user, args, position)
+            if scope.lookup(name) == nil {
+                if let helpers, let own = helpers.sources[name] {
+                    return try compileUserCall(own, args) { [unowned helpers] _ in helpers.compiled[name] }
+                }
+                if let user = machine.functionSources[name] { return try compileUserCall(user, args) { $0.functions[name] } }
             }
             let a = try args.map { try compile($0) }
             if let builtin = PlexampBuiltins.function(name) {
@@ -355,8 +369,8 @@ struct PlexampCompiler {
         }
     }
 
-    private mutating func compileUserCall(_ name: String, _ source: PlexampFunction, _ args: [PlexampExpr],
-                                          _ position: PlexampSourcePosition) throws -> PlexampEval {
+    private mutating func compileUserCall(_ source: PlexampFunction, _ args: [PlexampExpr],
+                                          find: @escaping (PlexampMachine) -> PlexampCompiledFunction?) throws -> PlexampEval {
         let a = try args.map { try compile($0) }
         var writeBacks: [(Int, LValue)] = []
         for (i, p) in source.parameters.enumerated() where p.qualifier == "out" || p.qualifier == "inout" {
@@ -365,7 +379,7 @@ struct PlexampCompiler {
         }
         // Functions are compiled in order; a call to one later in the program resolves at run time.
         return { m, f in
-            guard let fn = m.functions[name] else { return .void }
+            guard let fn = find(m) else { return .void }
             let values = a.map { $0(m, f) }
             if writeBacks.isEmpty { return fn.call(m, values) }
             let (result, frame) = fn.callReturningFrame(m, values)

@@ -31,7 +31,7 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertFalse(PlexampSkinHost.beside(wanted: false, window: CGSize(width: 1200, height: 600)))
         let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: PlexampSkinHost.beside(wanted: true, window: CGSize(width: 700, height: 900)))
         _ = stage.frame(window: CGSize(width: 700, height: 900), pixelRatio: 1)
-        XCTAssertEqual(stage.layout?.queueAt, 0, "below")
+        XCTAssertEqual(stage.layout?.queueAt, .below, "below")
         XCTAssertNil(stage.layout?.column)
     }
 
@@ -48,7 +48,7 @@ final class PlexampQueueTests: XCTestCase {
     func testTheNanoQueueGoesBesideAWideWindowAtItsWidth() throws {
         let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
         _ = stage.frame(window: CGSize(width: 1100, height: 700), pixelRatio: 1)
-        XCTAssertEqual(stage.layout?.queueAt, 1, "`=… beside ? right : below` with the listener's choice on")
+        XCTAssertEqual(stage.layout?.queueAt, .right, "`=… beside ? right : below` with the listener's choice on")
         let column = try XCTUnwrap(stage.layout?.column)
         let whole = PlexampSkinMetrics.compute(stage.skin.json, window: CGSize(width: 1100, height: 700), zoom: stage.zoom).scale
         XCTAssertEqual(column.width, 316 * CGFloat(whole), accuracy: 1, "queueWidth 316 at the whole window's scale, the window landscape")
@@ -80,7 +80,7 @@ final class PlexampQueueTests: XCTestCase {
     func testANarrowWindowKeepsTheQueueBelow() throws {
         let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
         _ = stage.frame(window: CGSize(width: 600, height: 800), pixelRatio: 1)
-        XCTAssertEqual(stage.layout?.queueAt, 0, "600 less a 320-point column leaves the player under 320")
+        XCTAssertEqual(stage.layout?.queueAt, .below, "600 less a 320-point column leaves the player under 320")
         XCTAssertNil(stage.layout?.column)
         XCTAssertTrue(stage.hasBelow)
         XCTAssertGreaterThan(stage.belowHeight, 0)

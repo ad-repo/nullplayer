@@ -20,8 +20,6 @@ enum PlexampValue: Equatable {
     case node(Int)
     case void
 
-    static let zero = PlexampValue.float(0)
-
     var number: Double {
         switch self {
         case .float(let v): return v
@@ -82,10 +80,6 @@ enum PlexampValue: Equatable {
         case .color: return 4
         default: return 1
         }
-    }
-
-    static func vector(_ v: SIMD4<Double>, count: Int) -> PlexampValue {
-        count == 1 ? .float(v.x) : .vector(v, count)
     }
 
     /// A skin's number as a whole one, its fraction dropped: any number is safe, one that isn't finite is 0 and

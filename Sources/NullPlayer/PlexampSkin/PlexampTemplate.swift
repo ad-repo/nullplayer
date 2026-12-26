@@ -41,7 +41,6 @@ struct PlexampTemplate {
         when.hasPrefix("=") ? String(when.dropFirst()) : when
     }
 
-    var isConstant: Bool { segments.allSatisfy { if case .literal = $0 { return true } else { return false } } }
 
     /// Fills the template. `field` answers a field's words (nil for one it doesn't know, which reads as
     /// empty); `value` works an expression out; `word` looks a word up by key.

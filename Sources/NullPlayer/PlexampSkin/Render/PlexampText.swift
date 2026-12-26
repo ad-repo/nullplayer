@@ -21,6 +21,8 @@ struct PlexampTextStyle: Hashable {
 enum PlexampFonts {
     private static let lock = NSLock()
     private static var descriptors: [String: CTFontDescriptor] = [:]
+    /// The file each skin's own font was made from, so one the skin was edited to change is made again.
+    private static var ownFiles: [String: Data] = [:]
 
     /// The bundled file a built-in name stands for (skins.md § `text`: `font`). Pixel is Silkscreen and
     /// Chicago is ChicagoKare, the app's own remakes, in place of the spec's ChiKareGo2.
@@ -46,12 +48,12 @@ enum PlexampFonts {
     }
 
     /// A skin's own font file (`fonts/lcd.ttf`), at most 1 MB (the spec's); nil for one that isn't a font.
-    static func register(_ data: Data, key: String) -> CTFontDescriptor? {
+    static func register(_ data: Data, key: String) {
         lock.lock(); defer { lock.unlock() }
-        if let hit = descriptors[key] { return hit }
-        guard data.count <= 1_024 * 1_024, let d = CTFontManagerCreateFontDescriptorFromData(data as CFData) else { return nil }
-        descriptors[key] = d
-        return d
+        guard ownFiles[key] != data else { return }
+        ownFiles[key] = data
+        descriptors[key] = data.count <= 1_024 * 1_024 ? CTFontManagerCreateFontDescriptorFromData(data as CFData) : nil
+        PlexampText.forget()
     }
 
     static func ownDescriptor(_ key: String) -> CTFontDescriptor? {
@@ -136,7 +138,11 @@ final class PlexampTextLayout {
 
 enum PlexampText {
     private static let cacheLock = NSLock()
-    private static var cache: [String: PlexampTextLayout] = [:]
+    private struct Key: Hashable { let string: String; let style: PlexampTextStyle; let width: Int }
+    private static var cache: [Key: PlexampTextLayout] = [:]
+
+    /// Lets go of every text set, as a font of one of them has changed.
+    static func forget() { cacheLock.withLock { cache.removeAll() } }
 
     static func attributed(_ string: String, _ style: PlexampTextStyle) -> NSAttributedString {
         var text = string
@@ -152,7 +158,7 @@ enum PlexampText {
 
     /// Sets `string` into lines no wider than `maxWidth` (nil: as wide as it runs).
     static func layout(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout {
-        let key = "\(string)\u{1}\(style.hashValue)\u{1}\(maxWidth.map { PlexampValue.whole($0 * 4) } ?? -1)"
+        let key = Key(string: string, style: style, width: maxWidth.map { PlexampValue.whole($0 * 4) } ?? -1)
         cacheLock.lock()
         if let hit = cache[key] { cacheLock.unlock(); return hit }
         cacheLock.unlock()

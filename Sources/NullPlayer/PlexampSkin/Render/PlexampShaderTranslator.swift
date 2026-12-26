@@ -17,9 +17,14 @@ struct PlexampTranslatedShader {
     /// `uniform shader` names, in texture order (texture 1 onwards; 0 is the output).
     var textures: [String]
     var bufferSize: Int
+
+    /// The uniforms a skin sets, without those the translation adds (a texture's mapping and size).
+    var skinUniforms: [Uniform] {
+        uniforms.filter { !$0.name.hasPrefix("_") && !$0.name.hasSuffix("_xf") && !$0.name.hasSuffix("_size") }
+    }
 }
 
-struct PlexampShaderError: Error, CustomStringConvertible {
+struct PlexampShaderError: Error, Equatable, CustomStringConvertible {
     var message: String
     var description: String { message }
 
@@ -178,13 +183,14 @@ enum PlexampShaderTranslator {
         }
 
         private func constant(_ e: PlexampExpr) throws -> Int {
-            if case .number(let v, _, _) = e { return Int(v) }
-            throw PlexampShaderError(message: "an array uniform's size must be a number")
+            if case .number(let v, _, _) = e, (1...4_096).contains(v) { return Int(v) }
+            throw PlexampShaderError(message: "an array uniform's size is a number, 1 to 4096")
         }
 
         // MARK: - Statements
 
         private mutating func statement(_ s: PlexampStatement, indent: String) throws -> String {
+            guard PlexampLimits.stackHasRoom() else { throw PlexampShaderError(message: "nested too deeply") }
             switch s {
             case .block(let list):
                 locals.append([])
@@ -231,6 +237,7 @@ enum PlexampShaderTranslator {
         private func isLocal(_ name: String) -> Bool { locals.contains { $0.contains(name) } }
 
         private mutating func expression(_ e: PlexampExpr) throws -> String {
+            guard PlexampLimits.stackHasRoom() else { throw PlexampShaderError(message: "nested too deeply") }
             switch e {
             case .number(_, let isInt, let text):
                 return isInt ? text : (text.contains(".") || text.lowercased().contains("e") ? text : text + ".0")

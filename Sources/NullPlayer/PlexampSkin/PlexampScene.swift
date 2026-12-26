@@ -49,14 +49,18 @@ final class PlexampScene {
 
     /// The queue entry whose row the pointer is over (`item.hovered`).
     private let hoveredEntry: Int?
+    /// Only the root and its layers that cover it are built (the backdrop drawn behind the queue's column): nothing
+    /// else would be drawn, and nothing else moves them.
+    private let backdropOnly: Bool
 
     /// `topInset`: the band at the window's top a `safe` node keeps clear of, in the tree's points (on the
     /// desktop the traffic lights'); `padsTop` pads the whole tree clear of it (the queue's column).
     init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double,
-         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false) {
+         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false, backdropOnly: Bool = false) {
         self.skin = skin
         self.size = size
         self.hoveredEntry = hoveredEntry
+        self.backdropOnly = backdropOnly
         config = YGConfigNew()
         YGConfigSetPointScaleFactor(config, Float(pixelRatio))
         root = PlexampSceneNode(node: tree, entry: nil)
@@ -167,7 +171,7 @@ final class PlexampScene {
                 kids.append(PlexampSceneNode(node: item, entry: entry))
             }
         } else {
-            for child in scene.node.children where shows(child, entry: scene.entry) {
+            for child in scene.node.children where (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
                 kids.append(PlexampSceneNode(node: child, entry: scene.entry))
             }
         }
@@ -243,7 +247,7 @@ final class PlexampScene {
         case "next" as String, nil: start = current + 1
         case let n as NSNumber: start = current + n.intValue
         case let s as String where s.hasPrefix("="):
-            start = current + ((try? PlexampProperty.compile(s, machine: machine))?.value(machine).whole ?? 0)
+            start = current + (node.value("from", machine: machine)?.whole ?? 0)
         default: break
         }
         // Only the loaded entries can be drawn.

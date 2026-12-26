@@ -18,15 +18,20 @@ final class PlexampIcons {
     private var fetching = false
     /// A failed fetch waits this long before the next try, so a missing network costs one request.
     private var lastAttempt: Date?
+    /// The cached file is looked for once; after that only a fetch brings the set.
+    private var lookedForCache = false
     /// The icons' grid, 1024 units square.
-    private(set) var grid: CGFloat = 1024
+    private var grid: CGFloat = 1024
 
-    /// The icon's outline in its grid, or nil (not in the set, or the set not fetched yet).
-    func path(_ name: String) -> CGPath? {
+    /// The icon's outline and the grid it is drawn in, or nil (not in the set, or the set not fetched yet).
+    func icon(_ name: String) -> (path: CGPath, box: CGRect)? {
         lock.lock(); defer { lock.unlock() }
-        if paths == nil { paths = Self.read(Self.cacheURL, grid: &grid) }
+        if paths == nil, !lookedForCache {
+            lookedForCache = true
+            paths = Self.read(Self.cacheURL, grid: &grid)
+        }
         if paths == nil { fetchLocked() }
-        return paths?[name]
+        return paths?[name].map { ($0, CGRect(x: 0, y: 0, width: grid, height: grid)) }
     }
 
     private static func read(_ url: URL, grid: inout CGFloat) -> [String: CGPath]? {

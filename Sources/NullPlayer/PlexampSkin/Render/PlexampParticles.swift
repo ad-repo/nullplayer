@@ -14,13 +14,14 @@ struct PlexampParticle: Equatable {
 }
 
 /// A node's item program — a `particles` node's `void item(int i, int n, out Particle p)`, a text's
-/// `glyphs` `void item(int i, int n, out Glyph p)` — compiled once for the node against the skin's
-/// machine (it reads the program's names) but kept out of the machine's function table, so two nodes'
-/// `item`s never collide. Its `carry` variables pass from one item to the next and start afresh each
+/// `glyphs` `void item(int i, int n, out Glyph p)`, a feedback's `warp` `void item(out WarpPoint p)` — compiled
+/// once for the node against the skin's machine (it reads the program's names) but kept out of the machine's
+/// function table, helpers too, so nothing it defines collides with another node's or the skin's. Its `carry` variables pass from one item to the next and start afresh each
 /// frame; with `persist` each item keeps its own across frames (`language.md` § *Items*).
 final class PlexampItemProgram {
     private let item: PlexampCompiledFunction
-    private let particleIndex: Int
+    private let recordIndex: Int
+    private let helpers = PlexampFunctionTable()
     /// The carries' slots in the machine and their declared starting values.
     private let carries: [(slot: Int, initial: PlexampValue)]
     /// Each particle's carries as it left them last frame, for `persist`.
@@ -28,10 +29,13 @@ final class PlexampItemProgram {
 
     init(source: String, machine: PlexampMachine) throws {
         var compiler = PlexampCompiler(machine: machine, externals: PlexampSkinProgram.externals)
+        compiler.helpers = helpers
         var item: PlexampCompiledFunction?
         var index = 2
+        let items = try PlexampParser.program(source)
+        for case .function(let f) in items where f.name != "item" { helpers.sources[f.name] = f }
         var carries: [(Int, PlexampValue)] = []
-        for top in try PlexampParser.program(source) {
+        for top in items {
             switch top {
             case .declaration(var d):
                 // A carry never takes over a name the program already keeps (its state stays its own).
@@ -39,25 +43,37 @@ final class PlexampItemProgram {
                 try compiler.declareGlobals(d)
                 for v in d.variables { if let slot = machine.globalSlots[v.name] { carries.append((slot, machine.storage[slot])) } }
             case .function(let f) where f.name == "item":
-                index = f.parameters.firstIndex { ["Particle", "Glyph"].contains($0.type) } ?? 2
+                index = f.parameters.firstIndex { ["Particle", "Glyph", "WarpPoint"].contains($0.type) } ?? 2
                 item = try compiler.compileFunction(f)
             case .function(let f):
-                // ponytail: helpers share the machine's table by name; a second node's same-named helper wins.
-                machine.functionSources[f.name] = f
-                machine.functions[f.name] = try compiler.compileFunction(f)
+                helpers.compiled[f.name] = try compiler.compileFunction(f)
             }
         }
         guard let item else { throw PlexampSyntaxError(message: "an item program has no item()", position: .init(line: 1, column: 1)) }
         self.item = item
-        particleIndex = index
+        recordIndex = index
         self.carries = carries
+    }
+
+    /// Starts a frame: every carry at its declared value.
+    func begin(_ machine: PlexampMachine) {
+        for c in carries { machine.storage[c.slot] = c.initial }
+    }
+
+    /// `item()` run once, its record starting as `record`, and the record it left.
+    func item(_ i: Int, of count: Int, record: [String: PlexampValue] = [:], machine: PlexampMachine) -> [String: PlexampValue] {
+        var args = [PlexampValue.int(i), .int(count)] + Array(repeating: PlexampValue.void, count: max(0, recordIndex - 1))
+        args[recordIndex] = .record(record)
+        let (_, frame) = item.callReturningFrame(machine, args)
+        if case .record(let left) = frame.slots[recordIndex] { return left }
+        return [:]
     }
 
     /// Runs the program for `count` items over a node of `size` points at `origin` in the skin, each
     /// item's own inputs set by `each` (a glyph's `c`, `w`), and returns the record each left.
     func records(count: Int, size: CGSize, origin: CGPoint, persist: Bool, machine: PlexampMachine,
                  each: (Int) -> Void = { _ in }) -> [[String: PlexampValue]] {
-        for c in carries { machine.storage[c.slot] = c.initial }
+        begin(machine)
         machine.externals["n"] = .int(count)
         machine.externals["nw"] = .float(Double(size.width)); machine.externals["nh"] = .float(Double(size.height))
         machine.externals["nx"] = .float(Double(origin.x)); machine.externals["ny"] = .float(Double(origin.y))
@@ -70,11 +86,8 @@ final class PlexampItemProgram {
             if persist { for (k, c) in carries.enumerated() { machine.storage[c.slot] = kept[i][k] } }
             machine.externals["i"] = .int(i)
             each(i)
-            var args = [PlexampValue.int(i), .int(count)] + Array(repeating: PlexampValue.void, count: max(0, particleIndex - 1))
-            args[particleIndex] = .record([:])
-            let (_, frame) = item.callReturningFrame(machine, args)
+            out.append(item(i, of: count, machine: machine))
             if persist { kept[i] = carries.map { machine.storage[$0.slot] } }
-            if case .record(let f) = frame.slots[particleIndex] { out.append(f) } else { out.append([:]) }
         }
         return out
     }
@@ -175,9 +188,9 @@ enum PlexampParticles {
         case "path", "icon":
             var raw: CGPath?
             var box = CGRect(x: 0, y: 0, width: 1, height: 1)
-            if shape == "icon", let name = node.value("icon", machine: machine)?.text, let icon = PlexampIcons.shared.path(name) {
-                raw = icon
-                box = CGRect(x: 0, y: 0, width: PlexampIcons.shared.grid, height: PlexampIcons.shared.grid)
+            if shape == "icon", let name = node.value("icon", machine: machine)?.text, let icon = PlexampIcons.shared.icon(name) {
+                raw = icon.path
+                box = icon.box
             } else if let d = node.value("d", machine: machine)?.text {
                 raw = PlexampSVGPath.path(d)
                 if let v = node.properties["viewBox"] as? [NSNumber], v.count >= 2 {

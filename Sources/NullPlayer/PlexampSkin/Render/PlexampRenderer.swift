@@ -12,9 +12,10 @@ final class PlexampRenderer {
     private var shaderCache: [String: (signature: [PlexampValue], image: CGImage)] = [:]
     /// Shader nodes whose last draw showed the result for their values (a window's may show the frame before's).
     private var shaderCurrent: Set<String> = []
-    /// Each `feedback` node's last frame and each warp's program, kept across frames (`PlexampRenderer+Effects`).
+    /// Each `feedback` node's last frame and other pictures, kept across frames (`PlexampRenderer+Effects`).
     let effects = PlexampEffectsStore()
     private var pictures: [String: CGImage] = [:]
+    private var compiledShaders: [String: PlexampShaderRuntime.Compiled?] = [:]
     private(set) var content = PlexampSkinContent()
 
     /// A control by its tree node and the queue entry it stands for: scene nodes are made afresh each
@@ -57,13 +58,16 @@ final class PlexampRenderer {
 
     private static let readOrTouch: Set<String> = ["text", "button", "seek", "seekprint", "volume", "dial", "rating", "icon", "spinner", "repeat"]
 
-    /// Absolute, at or past all four edges, and nothing in it to read or touch.
-    static func isBackdropLayer(_ n: PlexampSceneNode) -> Bool {
-        let s = n.node.style
-        guard s["position"] as? String == "absolute" else { return false }
-        for edge in ["left", "right", "top", "bottom"] {
-            guard let v = s[edge] as? NSNumber, v.doubleValue <= 0 else { return false }
+    /// Absolute, at or past all four of its parent's edges: laid out alike whatever stands beside it.
+    static func coversParent(_ node: PlexampNode) -> Bool {
+        node.style["position"] as? String == "absolute" && ["left", "right", "top", "bottom"].allSatisfy {
+            (node.style[$0] as? NSNumber).map { $0.doubleValue <= 0 } ?? false
         }
+    }
+
+    /// One that covers its parent, with nothing in it to read or touch.
+    static func isBackdropLayer(_ n: PlexampSceneNode) -> Bool {
+        guard coversParent(n.node) else { return false }
         func quiet(_ n: PlexampSceneNode) -> Bool {
             !readOrTouch.contains(n.type) && n.node.properties["role"] == nil && n.children.allSatisfy(quiet)
         }
@@ -328,7 +332,7 @@ final class PlexampRenderer {
         case "item":
             ready = content.entry(at: n.queueIndex ?? 0)?.cover != nil
         case "cover": ready = content.cover != nil
-        case "artist": ready = content.artistPicture != nil
+        case "artist": ready = false // NullPlayer has no artist pictures
         default: ready = true
         }
         let spec = n.node.properties["appear"]
@@ -531,35 +535,51 @@ final class PlexampRenderer {
         return v
     }
 
+    /// A uniform's value now, before any easing: what the node gives it, else the program's variable or the input of
+    /// its name. Every reader of a shader's uniforms asks here, so a kept picture goes by what is drawn.
+    func uniform(_ n: PlexampSceneNode, _ name: String) -> (value: PlexampValue, given: Bool) {
+        if let raw = (n.node.properties["uniforms"] as? [String: Any])?[name],
+           let v = Self.bound(raw, machine) ?? n.node.value("uniforms." + name, raw: raw, machine: machine) { return (v, true) }
+        return (machine[name], false)
+    }
+
+    /// The node's shader, looked up once a skin by its name; nil while it is still compiling, or if it can't be.
+    func compiledShader(_ n: PlexampSceneNode) -> PlexampShaderRuntime.Compiled? {
+        guard let shaders, let name = n.node.properties["shader"] as? String else { return nil }
+        if let known = compiledShaders[name] { return known }
+        guard let source = skin.package.shaders[name] else { return nil }
+        do {
+            let compiled = try shaders.compile(name, source: source, library: skin.json["library"] as? String)
+            compiledShaders[name] = .some(compiled)
+            return compiled
+        } catch {
+            if error as? PlexampShaderError != .pending { compiledShaders[name] = .some(nil) }
+            return nil
+        }
+    }
+
     /// The node's shader drawn over `frame`, its picture at the device's pixels (`atDensity`: at the node's
     /// `density`, as a `feedback` keeps its frames). `extra` are textures of the frame's own (a `post`'s
     /// `content`, a `feedback`'s `previous`), which change every frame, so a shader given any is never cached.
     func shaderImage(_ n: PlexampSceneNode, frame: CGRect, image: CGImage?, _ dc: PlexampDrawContext,
                      extra: [String: PlexampShaderRuntime.Input] = [:], atDensity: Bool = false) -> CGImage? {
-        guard let shaders, let name = n.node.properties["shader"] as? String, let source = skin.package.shaders[name],
-              let compiled = try? shaders.compile(name, source: source, library: skin.json["library"] as? String) else { return nil }
+        guard let shaders, let compiled = compiledShader(n) else { return nil }
         let density = density(n, dc)
         let pixels = CGSize(width: (frame.width * density).rounded(.up), height: (frame.height * density).rounded(.up))
         let output = atDensity ? pixels : CGSize(width: (frame.width * dc.pixelScale).rounded(.up), height: (frame.height * dc.pixelScale).rounded(.up))
-        let uniforms = (n.node.properties["uniforms"] as? [String: Any]) ?? [:]
-        var values: [PlexampValue] = []
         func value(_ u: PlexampTranslatedShader.Uniform) -> PlexampValue {
             switch u.name {
             case "resolution": return .vector(SIMD4(frame.width, frame.height, 0, 0), 2)
             case "pixelRatio": return .float(density)
             default:
-                if let raw = uniforms[u.name], let v = Self.bound(raw, machine) ?? n.node.value("uniforms." + u.name, raw: raw, machine: machine) {
-                    guard let timing = PlexampMotionTiming.uniform(n.node, u.name) else { return v }
-                    let k = Self.key(n)
-                    return motion.ease(PlexampMotion.Key(node: k.node, entry: k.entry, property: "uniforms." + u.name), to: v,
-                                       seconds: timing.seconds, curve: timing.curve)
-                }
-                return machine[u.name]
+                let now = uniform(n, u.name)
+                guard now.given, let timing = PlexampMotionTiming.uniform(n.node, u.name) else { return now.value }
+                let k = Self.key(n)
+                return motion.ease(PlexampMotion.Key(node: k.node, entry: k.entry, property: "uniforms." + u.name), to: now.value,
+                                   seconds: timing.seconds, curve: timing.curve)
             }
         }
-        for u in compiled.shader.uniforms where !u.name.hasPrefix("_") && !u.name.hasSuffix("_xf") && !u.name.hasSuffix("_size") {
-            values.append(value(u))
-        }
+        let values = compiled.shader.skinUniforms.map(value)
         let key = slot(n, dc)
         if let hit = shaderCache[key], hit.signature == values, hit.image.width == PlexampValue.pixels(output.width), hit.image.height == PlexampValue.pixels(output.height),
            extra.isEmpty {
@@ -625,8 +645,7 @@ final class PlexampRenderer {
     func artImage(_ n: PlexampSceneNode) -> CGImage? {
         let key = n.node.value("image", machine: machine)?.text ?? "cover"
         switch key {
-        case "cover", "": return content.cover
-        case "artist": return content.artistPicture ?? content.cover
+        case "cover", "", "artist": return content.cover
         case "item", "itemArtist":
             return content.entry(at: n.queueIndex ?? 0)?.cover
         case "source", "addedBy", "roomHost", "partyQr": return nil

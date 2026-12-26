@@ -166,7 +166,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     // MARK: - The window's controls
 
-    /// The red traffic light does what a skin's `close` key does (`PlexampSkinHost`): the player goes to the Dock.
+    /// The red traffic light puts the player in the Dock; a skin's `close` key opens or closes the library (`PlexampSkinHost`).
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         sender.miniaturize(nil)
         return false

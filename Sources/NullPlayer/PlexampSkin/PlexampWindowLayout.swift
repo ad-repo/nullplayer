@@ -1,12 +1,22 @@
 import CoreGraphics
 import Foundation
 
+/// Where the queue goes, as the language numbers it (skins.md § `queueAt`).
+enum PlexampQueuePlace: Int {
+    /// NullPlayer's own playlist.
+    case app = -2
+    case none = -1
+    case below = 0
+    case right = 1
+    case left = 2
+
+    var isBeside: Bool { self == .right || self == .left }
+}
+
 /// How a window is shared between the player and its queue's column, and the scale the player is drawn at: worked out
 /// before a frame's program runs, which reads it (skins.md § `below`, `queueAt`, `queueWidth`).
 struct PlexampWindowLayout {
-    /// Where the queue goes (skins.md § `queueAt`): 0 below, 1 right, 2 left, -1 none, -2 the app's own (NullPlayer's
-    /// playlist).
-    let queueAt: Int
+    let queueAt: PlexampQueuePlace
     /// The player's part of the window and the queue's column, in window points; no column below.
     let player: CGRect
     let column: CGRect?
@@ -17,9 +27,9 @@ struct PlexampWindowLayout {
 
     /// `whole` is the whole window's own metrics, and `queueAt` where the skin asks for its queue: a window too narrow
     /// for a column has it below.
-    init(skin: PlexampSkin, window: CGSize, zoom: Double, whole: PlexampSkinMetrics, queueAt: Int) {
+    init(skin: PlexampSkin, window: CGSize, zoom: Double, whole: PlexampSkinMetrics, queueAt: PlexampQueuePlace) {
         var player = CGRect(origin: .zero, size: window), column: CGRect?
-        if queueAt > 0 {
+        if queueAt.isBeside {
             func width(_ playerScale: CGFloat) -> CGFloat {
                 Self.columnWidth(skin, window, playerScale: playerScale, wholeScale: CGFloat(whole.scale))
             }
@@ -33,12 +43,12 @@ struct PlexampWindowLayout {
             let cw = width(s)
             // "A screen that would leave the player under 320 points beside it keeps the queue below."
             if window.width - cw >= 320, (window.width - cw) / s >= 320 {
-                let onRight = queueAt == 1
+                let onRight = queueAt == .right
                 column = CGRect(x: onRight ? window.width - cw : 0, y: 0, width: cw, height: window.height)
                 player = CGRect(x: onRight ? 0 : cw, y: 0, width: window.width - cw, height: window.height)
             }
         }
-        self.queueAt = queueAt > 0 && column == nil ? 0 : queueAt
+        self.queueAt = queueAt.isBeside && column == nil ? .below : queueAt
         self.player = player
         self.column = column
         metrics = PlexampSkinMetrics.compute(skin.json, window: player.size, zoom: zoom)

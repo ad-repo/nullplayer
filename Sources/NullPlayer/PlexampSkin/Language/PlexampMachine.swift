@@ -8,8 +8,6 @@ final class PlexampMachine {
     enum Binding {
         case global(Int)
         case input(Int)
-        /// Supplied by the caller per evaluation: `item`, `self`, `nodes`, an item program's `i`…
-        case external(String)
     }
 
     struct Global {
@@ -75,6 +73,25 @@ final class PlexampMachine {
         set { if let slot = globalSlots[name] { storage[slot] = PlexampCoercion.coerce(newValue, to: globals[slot].type) } }
     }
 
+    /// The operations taken since the frame, or the handler, began (`PlexampLimits.operations`).
+    private(set) var operations = 0
+    /// The most any frame took so far, for the tests that keep the limit clear of real skins.
+    var mostOperations: Int { max(most, operations) }
+    private var most = 0
+    private var allowance = PlexampLimits.operations
+
+    /// Takes `cost` operations from the frame's; false once they are spent: a loop then ends and a call answers nothing.
+    /// A skin that spends them all once has far fewer from its next frame on, or every frame would hold the app up as long.
+    func spend(_ cost: Int) -> Bool {
+        operations += cost
+        guard operations > allowance else { return true }
+        if allowance > PlexampLimits.operationsOnceExhausted {
+            NSLog("PlexampSkin: a frame's program ran past %d operations and was cut short", allowance)
+            allowance = PlexampLimits.operationsOnceExhausted
+        }
+        return false
+    }
+
     func record(_ action: PlexampAction) { actions.append(action) }
 
     func takeActions() -> [PlexampAction] {
@@ -86,6 +103,7 @@ final class PlexampMachine {
     /// value until the program sets it again, as a `state` one does: language.md's own `oneAlbum` is set only on the
     /// frames `queueVersion` changes, and Lucid's `ink` only as its colours do.
     func beginFrame() {
+        most = mostOperations; operations = 0
         for site in sites { site.used = 0 }
     }
 
@@ -99,9 +117,16 @@ final class PlexampMachine {
     @discardableResult
     func runHandler(_ name: String, _ arguments: [PlexampValue]) -> Bool {
         guard let handler = functions[name] else { return false }
+        most = mostOperations; operations = 0
         _ = handler.call(self, arguments)
         return true
     }
+}
+
+/// Functions kept apart from the skin's own: an item program's helpers.
+final class PlexampFunctionTable {
+    var sources: [String: PlexampFunction] = [:]
+    var compiled: [String: PlexampCompiledFunction] = [:]
 }
 
 /// One evaluation's locals: a function call's arguments and its own variables, by slot.
@@ -119,21 +144,25 @@ typealias PlexampExec = (PlexampMachine, PlexampFrame) -> PlexampFlow
 
 struct PlexampCompiledFunction {
     var parameterTypes: [String]
-    var outParameters: [Int]
     var returnType: String
     var frameSize: Int
+    /// The operations its body holds, spent at each call.
+    var cost: Int
     var body: PlexampExec
 
-    /// Calls it with `arguments`; an `out`/`inout` parameter's value comes back in `outs`.
+    /// Calls it with `arguments`.
     func call(_ machine: PlexampMachine, _ arguments: [PlexampValue]) -> PlexampValue {
         callReturningFrame(machine, arguments).0
     }
 
+    /// Calls it and hands back its frame too: an `out`/`inout` parameter's value is in its slot. Past the frame's
+    /// operations, or with the stack nearly full (a function calling itself), it does nothing.
     func callReturningFrame(_ machine: PlexampMachine, _ arguments: [PlexampValue]) -> (PlexampValue, PlexampFrame) {
         let frame = PlexampFrame(count: max(frameSize, arguments.count))
         for (i, a) in arguments.enumerated() where i < parameterTypes.count {
             frame.slots[i] = PlexampCoercion.coerce(a, to: parameterTypes[i])
         }
+        guard machine.spend(cost), PlexampLimits.stackHasRoom(160 * 1_024) else { return (.void, frame) }
         if case .result(let v) = body(machine, frame) {
             return (PlexampCoercion.coerce(v, to: returnType), frame)
         }

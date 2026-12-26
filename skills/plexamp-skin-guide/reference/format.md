@@ -101,7 +101,7 @@ and `system` 1, and own `.ttf` faces 2. Icons: 25 names, most `source`, `more` (
 (40), `play`, `pause` (39), `pq` (35); an `icon` may also be raw SVG path data. Actions: `toggle`,
 `next`, `prev` (47), `play`, `menu` (46), `signalPath` (43), `cast` (41), `queue` (40), `speakers`
 (39), `repeat`, `shuffle` (30), `close` (29), then `rate`, `rate:<n>`, `showAlbum`, `showArtist`,
-`mute`, `dj`, `eq`, `flip:`, `cycle:`.
+`mute`, `dj`, `eq`, `flip:`, `cycle:`. Plexamp's `close` (the down arrow) returns to its main view; here it opens or closes the library window.
 
 ## Feedback, warp and blur as drawn here
 

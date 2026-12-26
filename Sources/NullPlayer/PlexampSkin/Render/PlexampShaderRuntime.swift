@@ -22,7 +22,6 @@ final class PlexampShaderRuntime {
         /// Pixels per point and the offset in pixels (`uv_px = p * scale + offset`).
         var scale = CGSize(width: 1, height: 1)
         var offset = CGPoint.zero
-        var nearest = false
         /// A picture that lasts (a cover, a skin's picture) keeps its texture; one drawn each frame
         /// (a `post` node's children) is uploaded and let go.
         var lasting = true

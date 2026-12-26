@@ -28,7 +28,7 @@ final class PlexampSkinHost {
     /// When each cover that didn't come was asked for, by its key: it is asked for again after `coverRetry`, not
     /// every frame (a server that is down, a track with no picture).
     private var failedCovers: [String: Date] = [:]
-    private static let coverRetry: TimeInterval = 60
+    private static let coverRetry: TimeInterval = 60, ratingRetry: TimeInterval = 60
     private var lastTrackID: UUID?
     private var trackChangedAt = Date()
     private var start = Date()
@@ -50,9 +50,9 @@ final class PlexampSkinHost {
     private let details = PlexampSkinTrackDetails()
     /// The volume `mute` put aside, given back by the next `mute`.
     private var mutedVolume: Float?
-    /// Each track's rating as last read or written, and the reads under way.
+    /// Each track's rating as last read or written.
     private var ratings: [UUID: PlexampRatingState] = [:]
-    private var pendingRatings: Set<UUID> = []
+    private var ratingObserver: NSObjectProtocol?
     var spectrum: [Float] = []
     /// Asked to draw again when a cover arrives.
     var onContentChange: (() -> Void)?
@@ -91,10 +91,20 @@ final class PlexampSkinHost {
             guard let left = note.userInfo?["left"] as? [Float], let right = note.userInfo?["right"] as? [Float] else { return }
             audio.process(left: left, right: right, sampleRate: note.userInfo?["sampleRate"] as? Double ?? 44_100)
         }
+        // A local file rated in another window: its rating here is read again, the old one shown until it comes.
+        ratingObserver = NotificationCenter.default.addObserver(forName: MediaLibrary.trackRatingDidChangeNotification, object: nil,
+                                                                queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                for t in self.engine.playlist where t.url.isFileURL {
+                    if case .known? = self.ratings[t.id] { self.readRating(t) }
+                }
+            }
+        }
     }
 
     isolated deinit {
-        if let audioObserver { NotificationCenter.default.removeObserver(audioObserver) }
+        for observer in [audioObserver, ratingObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
         WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID)
     }
 
@@ -309,27 +319,39 @@ final class PlexampSkinHost {
         return track.url.absoluteString
     }
 
-    /// The track's rating, read off the main thread (a local file's from the library, a server's over the network).
+    /// The track's rating read the first time it is asked for, and again a while after its source couldn't be reached.
     private func loadRating(_ track: Track) {
-        guard ratings[track.id] == nil, !pendingRatings.contains(track.id) else { return }
-        pendingRatings.insert(track.id)
+        switch ratings[track.id] {
+        case .reading?, .known?: return
+        case .unread(let at)? where Date().timeIntervalSince(at) < Self.ratingRetry: return
+        case .unread?, nil: break
+        }
+        ratings[track.id] = .reading
+        readRating(track)
+    }
+
+    /// Off the main thread: a local file's from the library, a server's over the network.
+    private func readRating(_ track: Track) {
         Task { [weak self] in
-            let rating = await TrackRatingService.shared.rating(for: track)
+            let state: PlexampRatingState
+            do { state = .known(try await TrackRatingService.shared.readRating(for: track)) } catch { state = .unread(Date()) }
             guard let self else { return }
-            self.pendingRatings.remove(track.id)
-            self.ratings[track.id] = PlexampRatingState(rating: rating)
+            self.ratings[track.id] = state
             self.onContentChange?()
         }
     }
 
-    /// A rating key: the playing track's rating made another, shown at once and written to its source. Not while the
-    /// track's rating is still being read: a step would start from nothing, and the read would take the new one back.
+    /// A rating key: the playing track's rating made another, shown at once and written to its source. Only from a
+    /// rating that is known: a step from one still being read, or that couldn't be, would write over the real one.
     private func rate(_ change: (Int?) -> Int?) -> Bool {
         guard let track = engine.currentTrack, TrackRatingService.isRateable(track),
-              !pendingRatings.contains(track.id) else { return false }
-        let rating = change(ratings[track.id]?.rating)
-        ratings[track.id] = PlexampRatingState(rating: rating)
-        Task { try? await TrackRatingService.shared.setRating(rating, for: track) }
+              case .known(let current)? = ratings[track.id] else { return false }
+        let rating = change(current)
+        ratings[track.id] = .known(rating)
+        Task { [weak self] in
+            // Not written: what the source holds is read again.
+            do { try await TrackRatingService.shared.setRating(rating, for: track) } catch { self?.ratings[track.id] = nil }
+        }
         return true
     }
 
@@ -434,7 +456,8 @@ final class PlexampSkinHost {
         case .queue: queue()
         // The signal path's nearest NullPlayer counterpart: the audio analysis of what plays.
         case .signalPath: WindowManager.shared.toggleAudioAnalysis()
-        case .close: WindowManager.shared.mainWindowController?.window?.miniaturize(nil)
+        // Plexamp's own leaves the player for its main view, the library; NullPlayer's is a window beside the player.
+        case .close: WindowManager.shared.toggleMediaLibrary()
         // No haptics on a Mac; the variables' are the machine's (`PlexampMachine.change`).
         case .haptic, .flip, .set, .cycle: return false
         }

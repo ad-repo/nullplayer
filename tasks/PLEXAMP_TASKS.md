@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P39.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P40.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -38,3 +38,4 @@ Measured against Plexamp desktop's captures (`reference/harness.md` § *The orac
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
+| P39 | **A node's properties are read as raw JSON while it draws.** `PlexampNode.properties` is `[String: Any]`, read by string key and cast at each use (about 70 places in `PlexampSkin/` and `Windows/PlexampSkin/`; `grep -rn 'properties\["' Sources/NullPlayer/PlexampSkin Sources/NullPlayer/Windows/PlexampSkin`), and its expressions compile the first time they are read. That let a repeat's `from` skip the compiled cache and lose its state every frame (fixed 2026-12-26 in the review of PR 1254; 18 of 98 skins give `from` an expression). Decode each node once, as the tree is expanded, into typed properties with every expression compiled, so a key read past the cache can't be written | all | no `properties["` read outside expansion; the sweep's pictures byte-identical |

@@ -18,7 +18,6 @@ struct PlexampSkinContent {
     /// `{title}`, `{artist}`, `{album}`, `{time}`, `{end}`… by name, already in words.
     var fields: [String: String] = [:]
     var cover: CGImage?
-    var artistPicture: CGImage?
     /// The queue's loaded entries, the ones round the playing one (skins.md: about 30 either side), and where in the
     /// whole queue the first of them is. Everything else names an entry by its position in the whole queue.
     var queue: [Entry] = []

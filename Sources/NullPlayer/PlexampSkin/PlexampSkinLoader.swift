@@ -14,16 +14,25 @@ struct PlexampSkinPackage {
     var url: URL
     var name: String
     var json: [String: Any]
-    /// The package's root, when it has one (a folder, or a bundle unpacked); nil for a bare `skin.json`.
+    /// The skin's folder, when it is one; nil for a bundle and a bare `skin.json`.
     var root: URL?
+    /// A bundle's files by path (`key`), read as it is opened: nothing is left on disk for anyone to delete.
+    var files: [String: Data] = [:]
+
+    /// A path as a bundle's files go by: in one case, as the folder a skin was made in reads it.
+    static func key(_ path: String) -> String { path.precomposedStringWithCanonicalMapping.lowercased() }
 
     /// A file the skin names by its path inside the package (`pictures/key.png`), held to the package
     /// and to `limit` bytes (PLX0005, PLX0006). Nil when it is missing; a warning is the caller's.
     func file(_ path: String, limit: Int) throws -> Data? {
-        guard let root else { return nil }
         let components = path.split(separator: "/").map(String.init)
         guard !path.hasPrefix("/"), !path.contains("\\"), !components.contains(".."), !components.isEmpty else {
             throw PlexampSkinLoadError(code: "PLX0006", message: "'\(path)' would reach outside the skin")
+        }
+        guard let root else {
+            guard let data = files[Self.key(components.joined(separator: "/"))] else { return nil }
+            guard data.count <= limit else { throw PlexampSkinLoadError(code: "PLX0005", message: "'\(path)' is over \(limit) bytes") }
+            return data
         }
         let url = components.reduce(root) { $0.appendingPathComponent($1) }
         let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey, .fileSizeKey, .isRegularFileKey])
@@ -49,9 +58,8 @@ enum PlexampSkinLoader {
     static let jsonBytes = 4 * 1_024 * 1_024
     static let sourceBytes = 512 * 1_024
 
-    /// Opens a `.plexampskin`, a `skin.json` or a skin folder. A bundle is unpacked into
-    /// `unpackRoot` (a folder the caller owns and discards). Off the main thread.
-    static func load(_ url: URL, unpackRoot: URL? = nil) throws -> PlexampSkinPackage {
+    /// Opens a `.plexampskin`, a `skin.json` or a skin folder. Off the main thread.
+    static func load(_ url: URL) throws -> PlexampSkinPackage {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) else {
             throw PlexampSkinLoadError(code: "PLX0002", message: "'\(url.lastPathComponent)' doesn't exist")
@@ -62,10 +70,26 @@ enum PlexampSkinLoader {
             if url.lastPathComponent.lowercased() != "skin.json" { package.root = nil }
             return package
         }
-        let destination = unpackRoot ?? FileManager.default.temporaryDirectory
+        // Unpacked only to be read, under the bundle's limits (64 MB in all).
+        let unpacked = FileManager.default.temporaryDirectory
             .appendingPathComponent("PlexampSkin-\(UUID().uuidString)", isDirectory: true)
-        try unpack(url, into: destination)
-        return try loadFolder(try skinFolder(in: destination), source: url)
+        defer { try? FileManager.default.removeItem(at: unpacked) }
+        try unpack(url, into: unpacked)
+        let folder = try skinFolder(in: unpacked)
+        var package = try loadFolder(folder, source: url)
+        package.files = try files(in: folder)
+        package.root = nil
+        return package
+    }
+
+    private static func files(in folder: URL) throws -> [String: Data] {
+        var out: [String: Data] = [:]
+        for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path) {
+            let url = folder.appendingPathComponent(path)
+            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+            out[PlexampSkinPackage.key(path)] = try Data(contentsOf: url)
+        }
+        return out
     }
 
     private static func loadFolder(_ folder: URL, source: URL, jsonURL: URL? = nil) throws -> PlexampSkinPackage {

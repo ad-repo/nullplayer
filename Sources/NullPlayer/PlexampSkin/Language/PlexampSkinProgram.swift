@@ -27,9 +27,8 @@ enum PlexampSkinProgram {
     }
 
     /// One node expression (`"=…"` without its `=`), compiled against the skin's machine.
-    static func compileExpression(_ source: String, machine: PlexampMachine,
-                                  extra: Set<String> = []) throws -> (PlexampMachine) -> PlexampValue {
-        var compiler = PlexampCompiler(machine: machine, externals: externals.union(extra))
+    static func compileExpression(_ source: String, machine: PlexampMachine) throws -> (PlexampMachine) -> PlexampValue {
+        var compiler = PlexampCompiler(machine: machine, externals: externals)
         return try compiler.compileExpression(PlexampParser.expression(source))
     }
 }

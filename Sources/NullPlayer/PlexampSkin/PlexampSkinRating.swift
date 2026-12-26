@@ -1,16 +1,16 @@
 import Foundation
 
-/// A track's rating as the skin host holds it: not read yet, read as unrated, or read as 0–10 (`TrackRatingService`).
-enum PlexampRatingState: Hashable {
-    case unknown
-    case unrated
-    case stars(Int)
+/// A track's rating as the skin host holds it (`TrackRatingService`).
+enum PlexampRatingState {
+    case reading
+    /// Its source couldn't be reached, at that time: read again later, and never stepped from meanwhile.
+    case unread(Date)
+    /// 0–10, nil unrated.
+    case known(Int?)
 
-    init(rating: Int?) { self = rating.map { .stars($0) } ?? .unrated }
-
-    /// The rating, 0–10; nil when unrated or not read yet.
+    /// The rating, 0–10; nil when unrated or not known.
     var rating: Int? {
-        if case .stars(let n) = self { return n }
+        if case .known(let n) = self { return n }
         return nil
     }
 }

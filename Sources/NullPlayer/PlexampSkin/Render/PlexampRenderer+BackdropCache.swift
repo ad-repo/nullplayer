@@ -1,6 +1,27 @@
 import CoreGraphics
 import Foundation
 
+/// What a kept backdrop was drawn with: drawn again, it would come out the same while this holds.
+struct PlexampBackdropSignature: Equatable {
+    /// A picture is itself, and is held, so a freed one's address is never taken for a new one's.
+    struct Picture: Equatable {
+        let image: CGImage?
+        static func == (a: Picture, b: Picture) -> Bool { a.image === b.image }
+    }
+    struct Layer: Equatable {
+        let node: ObjectIdentifier
+        let frame: CGRect
+        let state: [PlexampValue?]
+        let uniforms: [PlexampValue]
+        let picture: Picture
+    }
+    let transform: CGAffineTransform
+    let device: CGRect
+    let clip: CGRect
+    let pixelScale: Double
+    var layers: [Layer] = []
+}
+
 /// A skin's backdrop (Canon's paper, its blurred cover at a fifth and its grain) is drawn the same frame after
 /// frame, and blending it over the window cost half of a frame. The root's leading backdrop layers are drawn
 /// once as a picture and that picture is put back while everything they are drawn with is unchanged. A backdrop that
@@ -31,7 +52,7 @@ extension PlexampRenderer {
         let ctx = dc.cg
         let group = Array(children.prefix { Self.isBackdropLayer($0) && Self.keepable($0) })
         let t = ctx.userSpaceToDeviceSpaceTransform
-        guard !group.isEmpty, t.b == 0, t.c == 0, let shaders else { return 0 }
+        guard !group.isEmpty, t.b == 0, t.c == 0, shaders != nil else { return 0 }
         var area: CGRect?
         for n in group {
             guard let a = layerArea(n, reach: CGFloat((num(n, "blur") ?? 0) * 3), dc) else { return 0 }
@@ -41,23 +62,12 @@ extension PlexampRenderer {
         guard let area, case let device = area.intersection(clip).applying(t).integral
             .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height)), !device.isEmpty else { return 0 }
 
-        var signature = ["\(t)", "\(device)", "\(clip)", "\(dc.pixelScale)"]
+        var signature = PlexampBackdropSignature(transform: t, device: device, clip: clip, pixelScale: dc.pixelScale)
         func sign(_ n: PlexampSceneNode) {
-            signature.append("\(ObjectIdentifier(n.node))/\(n.frame)")
-            for key in Self.drawnKeys { signature.append(stateValue(n, key).map { "\($0)" } ?? "-") }
-            if n.type == "art", let image = artImage(n) { signature.append("\(ObjectIdentifier(image))") }
-            if let name = n.node.properties["shader"] as? String, let source = skin.package.shaders[name],
-               let compiled = try? shaders.compile(name, source: source, library: skin.json["library"] as? String) {
-                let uniforms = (n.node.properties["uniforms"] as? [String: Any]) ?? [:]
-                for u in compiled.shader.uniforms where !u.name.hasPrefix("_") {
-                    if let raw = uniforms[u.name] {
-                        signature.append("\(Self.bound(raw, machine) ?? n.node.value("uniforms." + u.name, raw: raw, machine: machine) ?? .void)")
-                    } else {
-                        signature.append("\(machine[u.name])")
-                    }
-                }
-                if compiled.shader.textures.contains("image") { signature.append(content.cover.map { "\(ObjectIdentifier($0))" } ?? "-") }
-            }
+            let shader = compiledShader(n)?.shader
+            let picture = n.type == "art" ? artImage(n) : shader?.textures.contains("image") == true ? content.cover : nil
+            signature.layers.append(.init(node: ObjectIdentifier(n.node), frame: n.frame, state: Self.drawnKeys.map { stateValue(n, $0) },
+                                          uniforms: shader?.skinUniforms.map { uniform(n, $0.name).value } ?? [], picture: .init(image: picture)))
             n.children.forEach(sign)
         }
         group.forEach(sign)

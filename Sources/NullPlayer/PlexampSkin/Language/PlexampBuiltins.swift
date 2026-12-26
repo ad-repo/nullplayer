@@ -168,7 +168,7 @@ enum PlexampBuiltins {
         case .vector, .color, .float, .int:
             let n = base.width, c = base.components(max(n, 1))
             let indices = field.compactMap { swizzleIndex[$0] }
-            guard indices.count == field.count, !indices.isEmpty else { return .float(0) }
+            guard indices.count == field.count, (1...4).contains(indices.count) else { return .float(0) }
             if indices.count == 1 { return .float(c[min(indices[0], 3)]) }
             var r = SIMD4<Double>.zero
             for (k, i) in indices.enumerated() { r[k] = c[min(i, 3)] }
@@ -185,6 +185,7 @@ enum PlexampBuiltins {
             return .record(fields)
         case .vector(var v, let n):
             let indices = field.compactMap { swizzleIndex[$0] }
+            guard indices.count == field.count, indices.count <= 4 else { return base }
             let c = value.components(max(value.width, 1))
             for (k, i) in indices.enumerated() where i < n { v[i] = value.width == 1 ? value.number : c[k] }
             return .vector(v, n)

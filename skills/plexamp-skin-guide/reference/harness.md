@@ -57,7 +57,9 @@ nodes' geometry the second reads. It raises no event and drives no control: it p
 PLEXAMP_RENDER_OUT=/tmp/plexamp-sweep swift test --filter PlexampRenderSweepTests 2>&1 | grep PLEXAMP_RENDER
 ```
 
-Confirm it took: `PLEXAMP_RENDER skins=<n> out=… failures=0`, and `<n>` × 2 PNGs in the folder.
+Confirm it took: `PLEXAMP_RENDER skins=<n> out=… operations=… failures=0`, and `<n>` × 2 PNGs in the folder.
+`operations` is the heaviest frame's; the test fails past half of what a frame may take (`PlexampLimits`). Lucid's,
+reading a cover as it arrives, is 13.2 million of the 60: a lower limit cuts it short and changes its colours.
 
    `PLEXAMP_RENDER_SKINS` (comma-separated names) limits it to those skins; `PLEXAMP_RENDER_FRAMES`
    draws that many frames a size (2 by default), the clock moving a 60th of a second each, so a
@@ -133,6 +135,7 @@ Telling a frame at rest, by comparing its bytes with the last one's, costs 0.03 
 | `PlexampCorpusParseTests` | every program, shader, item program and node expression parses |
 | `PlexampSkinLanguageTests` | the language's semantics, and every corpus program compiles |
 | `PlexampCorpusLoadTests` | every skin loads and expands both orientations; every node expression compiles |
+| `PlexampLimitsTests` | a malformed skin (recursion, endless loops, deep nesting, a style naming itself) is refused or cut short, on a 512 KB stack |
 | `PlexampShaderTests` | every corpus shader translates to Metal and compiles; a shader draws its pixels |
 | `PlexampShadowTests` | a shadowed group drawn with its shadow kept looks as Core Graphics' shadowed transparency layer does |
 

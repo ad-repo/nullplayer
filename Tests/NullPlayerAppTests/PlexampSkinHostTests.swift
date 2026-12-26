@@ -75,6 +75,15 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertFalse(host.perform(.stepRating, menuAt: { _ in }, queue: {}))
     }
 
+    /// Nor after a read that failed (no server here): "not known" is not "unrated", so a star would write over the real one.
+    func testARatingThatCouldNotBeReadIsNotStepped() async throws {
+        play([Track(url: URL(string: "http://plexamp-test.invalid/rated.mp3")!, title: "rated", jellyfinId: "42", jellyfinServerId: "none")])
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        try await run(host, machine, frames: 20)
+        XCTAssertFalse(host.perform(.stepRating, menuAt: { _ in }, queue: {}))
+        XCTAssertEqual(machine.inputs["rating"], .int(-1))
+    }
+
     /// Past 96 pictures the cache lets go of those the queue no longer loads, never the one being shown.
     func testThePlayingCoverSurvivesTheCacheTrim() async throws {
         let tracks = (0..<160).map { track("t\($0)", cover: "good\($0).png") }

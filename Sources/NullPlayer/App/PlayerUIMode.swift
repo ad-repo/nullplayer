@@ -169,6 +169,10 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// Classic and Original, whose windows line up with the player, nor the cube, whose window is UI Size's.
     var shrinksSkinOnly: Bool { hostsForeignSkin && self != .cube }
 
+    /// NullPlayer's windows beside the player take their colours from its skin, and redraw as those arrive or change
+    /// (`hostedSurfaceStyleDidChange`). Not the cube, whose faces' skins turn under them.
+    var coloursNativeWindows: Bool { hostsForeignSkin && self != .cube }
+
     /// The scale of NullPlayer's own windows beside a player drawn at `playerScale`.
     func nativeWindowScale(playerScale: CGFloat) -> CGFloat {
         shrinksSkinOnly ? max(1, playerScale) : playerScale

@@ -13,17 +13,12 @@ enum PlexampProperty {
         }
     }
 
-    var isConstant: Bool {
-        if case .constant = self { return true }
-        return false
-    }
-
     /// A JSON value as a property: `"=…"` compiles against the skin's machine, `#…` is a colour.
-    static func compile(_ raw: Any, machine: PlexampMachine, externals: Set<String> = []) throws -> PlexampProperty {
+    static func compile(_ raw: Any, machine: PlexampMachine) throws -> PlexampProperty {
         switch raw {
         case let s as String:
             if s.hasPrefix("=") {
-                return .expression(try PlexampSkinProgram.compileExpression(String(s.dropFirst()), machine: machine, extra: externals))
+                return .expression(try PlexampSkinProgram.compileExpression(String(s.dropFirst()), machine: machine))
             }
             if let c = PlexampColorLiteral.parseString(s) { return .constant(.color(c)) }
             return .constant(.string(s))
@@ -117,7 +112,7 @@ final class PlexampSkin {
         walk(package.json)
         for path in paths {
             guard let data = try? package.file(path, limit: 1_024 * 1_024) else { continue }
-            _ = PlexampFonts.register(data, key: package.url.path + "|" + path)
+            PlexampFonts.register(data, key: package.url.path + "|" + path)
         }
     }
 

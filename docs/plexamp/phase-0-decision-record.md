@@ -53,10 +53,14 @@ work is `tasks/PLEXAMP_TASKS.md`.
 |---|---|
 | `PLX0001` | archive at most 32 MiB, 256 entries, inflated at most 64 MiB, ratio per entry at most 100 |
 | `PLX0002` | `skin.json` at most 4 MiB, valid JSON, an object with `root` |
-| `PLX0003` | a node tree after parts are placed: at most 20,000 nodes, parts nested at most 32 deep |
-| `PLX0004` | program, library, each shader: at most 512 KiB of source; a loop at most 4,096 turns (the spec's) |
+| `PLX0003` | a node tree after parts are placed: at most 20,000 nodes, parts and named styles nested at most 32 deep |
+| `PLX0004` | program, library, each shader: at most 512 KiB of source; a loop at most 4,096 turns (the spec's); an expression at most 256 deep; an array uniform 1 to 4,096 long |
 | `PLX0005` | a picture at most 16 megapixels; a font at most 1 MiB (the spec's); a sound at most 1 MiB |
 | `PLX0006` | a path into the package stays inside it (no `..`, no absolute path, no link) |
+
+A frame's program, expressions and item programs together take at most 60 million operations (`PlexampLimits`), and
+a function calling itself stops short of the thread's stack: past either, that frame is cut short and logged once,
+and a skin that spends them all has 500,000 a frame from then on.
 
 A shader that does not translate, or a program that does not compile, fails the load naming line and
 column, as the spec's engine refuses it. A missing picture, font or sound degrades with a warning.

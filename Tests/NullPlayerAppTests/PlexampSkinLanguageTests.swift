@@ -61,6 +61,22 @@ final class PlexampSkinLanguageTests: XCTestCase {
         XCTAssertNotNil(stage.frame(window: CGSize(width: 300, height: 300), pixelRatio: 1))
     }
 
+    /// A node's expressions compile once: a repeat's `from` that eases keeps its state from frame to frame, and one that
+    /// doesn't compile isn't tried again.
+    func testNodeExpressionsCompileOnce() throws {
+        let row: [String: Any] = ["type": "box", "style": ["height": 40]]
+        let json: [String: Any] = ["format": 0, "name": "Once", "root": ["type": "box", "children": [
+            ["type": "repeat", "from": "=skin.ease(0.0, 4.0)", "item": row], ["type": "box", "opacity": "=skin.ease(nothing, 1.0)"]] as [[String: Any]]] as [String: Any]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/once.json"), name: "Once", json: json, root: nil))
+        let stage = PlexampSkinStage(skin: skin)
+        PlexampFixture.apply(to: stage)
+        let sites = (0..<3).map { _ -> Int in
+            _ = stage.frame(window: CGSize(width: 300, height: 300), pixelRatio: 1)
+            return skin.machine.sites.count
+        }
+        XCTAssertEqual(sites[0], sites[2])
+    }
+
     func testVectorsAndSwizzles() throws {
         XCTAssertEqual(try eval("float3(float2(1.0, 2.0), 3.0).zyx"), .vector(SIMD4(3, 2, 1, 0), 3))
         XCTAssertEqual(try eval("(float2(1.0, 2.0) * 2.0).y"), .float(4))

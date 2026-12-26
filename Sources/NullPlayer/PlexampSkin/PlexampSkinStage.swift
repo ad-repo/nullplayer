@@ -101,10 +101,10 @@ final class PlexampSkinStage {
     }
 
     /// Whether the skin's queue goes under the player this frame.
-    var hasBelow: Bool { (layout?.queueAt ?? 0) == 0 && skin.package.json["below"] != nil }
+    var hasBelow: Bool { (layout?.queueAt ?? .below) == .below && skin.package.json["below"] != nil }
 
     /// Whether the skin draws its own queue at all (under the player or beside it).
-    var hasQueue: Bool { (layout?.queueAt ?? 0) >= 0 && skin.package.json["below"] != nil }
+    var hasQueue: Bool { ![.none, .app].contains(layout?.queueAt ?? .below) && skin.package.json["below"] != nil }
 
     private lazy var queueAtExpression: ((PlexampMachine) -> PlexampValue)? = {
         guard let s = skin.package.json["queueAt"] as? String, s.hasPrefix("=") else { return nil }
@@ -112,14 +112,14 @@ final class PlexampSkinStage {
     }()
 
     /// `queueAt` worked out over the whole window's `width` and `height`, `beside` and `tv`.
-    private func resolveQueueAt() -> Int {
-        guard skin.package.json["below"] != nil else { return -2 }
-        if let e = queueAtExpression { return e(machine).whole }
-        if let word = skin.package.json["queueAt"] as? String { return PlexampBuiltins.namedConstant(word)?.whole ?? 0 }
+    private func resolveQueueAt() -> PlexampQueuePlace {
+        guard skin.package.json["below"] != nil else { return .app }
+        if let e = queueAtExpression { return PlexampQueuePlace(rawValue: e(machine).whole) ?? .below }
+        if let word = skin.package.json["queueAt"] as? String { return PlexampBuiltins.namedConstant(word).flatMap { PlexampQueuePlace(rawValue: $0.whole) } ?? .below }
         // With no `queueAt`, every skin follows the listener's Side by side: skins.md says only one written for
         // engine level 18 or later does, but Plexamp 5.0.1 puts CD Player and probe skins with none of its
         // markers beside too (the oracle, `reference/harness.md`).
-        return machine.inputs["beside"].truth ? 1 : 0
+        return machine.inputs["beside"].truth ? .right : .below
     }
 
     /// The desktop's small round close button in the window's top right corner, for a skin showing no `close`
@@ -150,21 +150,70 @@ final class PlexampSkinStage {
         ctx.restoreGState()
     }
 
-    /// One frame of the player for a window of `window` points at `pixelRatio` device pixels a point.
+    /// One frame of the player for a window of `window` points at `pixelRatio` device pixels a point: the window shared
+    /// out, the program run, the player laid out, then painted with its queue beside or under it.
     func frame(window: CGSize, pixelRatio: Double) -> CGImage? {
-        // `queueAt` alone reads the whole window (skins.md § `below`).
+        let layout = share(window)
+        self.layout = layout
+        if layout.column != nil { scroll = 0 }
+        let variant = setWindowInputs(layout)
+        PlexampFrameClock.measure("program") {
+            machine.beginFrame()
+            machine.runMain()
+        }
+        guard let tree = try? skin.tree(variant) else { return nil }
+        let pixelScale = pixelRatio * layout.metrics.scale
+        let scene = PlexampFrameClock.measure("scene") {
+            PlexampScene(skin: skin, tree: tree.root, size: layout.metrics.layoutSize, content: content, pixelRatio: pixelScale,
+                         hoveredEntry: hoveredEntry, topInset: topInset / layout.scale)
+        }
+        lastScene = scene
+        publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
+        guard let ctx = Self.canvas(window, pixelRatio: pixelRatio) else { return nil }
+        let surface = Surface(cg: ctx, window: window, scale: layout.scale, pixelScale: pixelScale)
+        if let column = layout.column {
+            paintBeside(scene, tree, player: layout.player, column: column, on: surface)
+        } else {
+            paintBelow(scene, tree, size: layout.metrics.layoutSize, on: surface)
+        }
+        drawHostClose(scene, window: window, ctx)
+        return PlexampFrameClock.measure("image") { ctx.makeImage() }
+    }
+
+    /// What a frame is painted on: the window's context in window points, and the skin's scale on it.
+    private struct Surface {
+        let cg: CGContext
+        let window: CGSize
+        let scale: CGFloat
+        /// Device pixels a skin point.
+        let pixelScale: Double
+
+        /// Draws `body` in the skin's points from `origin`.
+        func region(at origin: CGPoint, _ body: () -> Void) {
+            cg.saveGState()
+            cg.translateBy(x: origin.x, y: origin.y)
+            cg.scaleBy(x: scale, y: scale)
+            body()
+            cg.restoreGState()
+        }
+    }
+
+    private var hoveredEntry: Int? { renderer.hoveredControl.map(\.entry) }
+
+    /// The window shared between the player and its queue. `queueAt` alone reads the whole window (skins.md § `below`).
+    private func share(_ window: CGSize) -> PlexampWindowLayout {
         let whole = PlexampSkinMetrics.compute(skin.json, window: window, zoom: zoom)
         machine.inputs["width"] = .float(Double(whole.layoutSize.width))
         machine.inputs["height"] = .float(Double(whole.layoutSize.height))
-        let layout = PlexampWindowLayout(skin: skin, window: window, zoom: zoom, whole: whole, queueAt: resolveQueueAt())
-        self.layout = layout
-        machine.inputs["queueAt"] = .int(layout.queueAt)
-        if layout.column != nil { scroll = 0 }
+        return PlexampWindowLayout(skin: skin, window: window, zoom: zoom, whole: whole, queueAt: resolveQueueAt())
+    }
 
-        let metrics = layout.metrics
-        let size = metrics.layoutSize
+    /// The inputs that say what window the player has, and the tree it wears for it.
+    private func setWindowInputs(_ layout: PlexampWindowLayout) -> PlexampTreeVariant {
+        let size = layout.metrics.layoutSize
         var variant = variant(for: size)
         variant.beside = layout.column != nil
+        machine.inputs["queueAt"] = .int(layout.queueAt.rawValue)
         machine.inputs["width"] = .float(Double(size.width))
         machine.inputs["height"] = .float(Double(size.height))
         machine.inputs["landscape"] = .bool(variant.landscape)
@@ -172,19 +221,11 @@ final class PlexampSkinStage {
         machine.inputs["regular"] = .bool(variant.regular)
         machine.inputs["compact"] = .bool(!variant.regular)
         machine.inputs["queueScroll"] = .float(Double(columnScroll))
-        PlexampFrameClock.measure("program") {
-            machine.beginFrame()
-            machine.runMain()
-        }
-        guard let tree = try? skin.tree(variant) else { return nil }
-        let pixelScale = pixelRatio * metrics.scale
-        let hoveredEntry = renderer.hoveredControl.map(\.entry)
-        let scene = PlexampFrameClock.measure("scene") {
-            PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry,
-                         topInset: topInset / layout.scale)
-        }
-        lastScene = scene
-        publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
+        return variant
+    }
+
+    /// The window's picture, black, its user space the window's points, y down.
+    private static func canvas(_ window: CGSize, pixelRatio: Double) -> CGContext? {
         let w = PlexampValue.pixels((window.width * pixelRatio).rounded()), h = PlexampValue.pixels((window.height * pixelRatio).rounded())
         guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -193,78 +234,71 @@ final class PlexampSkinStage {
         ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.translateBy(x: 0, y: CGFloat(h))
         ctx.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
-        let s = layout.scale
-        func inRegion(_ origin: CGPoint, _ body: () -> Void) {
-            ctx.saveGState()
-            ctx.translateBy(x: origin.x, y: origin.y)
-            ctx.scaleBy(x: s, y: s)
-            body()
-            ctx.restoreGState()
-        }
+        return ctx
+    }
 
-        if let column = layout.column {
-            let backdrop = (skin.package.json["queueBackdrop"] as? String) ?? "continue"
-            if backdrop != "own" {
-                // The player's backdrop runs on behind the whole window, the column's rows over it.
-                let full = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: window.width / s, height: window.height / s),
-                                        content: content, pixelRatio: pixelScale)
-                // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),
-                // so drawing this one under it too cost a window-wide blend a frame. 120 points is measured: this one
-                // shows through the player's edge that far (Contact 0.1 worse against Plexamp clipped at the column),
-                // and a wider blur's reach is kept whole.
-                ctx.saveGState()
-                ctx.clip(to: column.insetBy(dx: -max(120, renderer.blurReach(full)), dy: 0))
-                inRegion(.zero) { renderer.draw(full, content: content, in: ctx, pixelScale: pixelScale, backdropOnly: true) }
-                ctx.restoreGState()
-                // The scrim is the below tree's own fill and backdropBlur while it's beside (skins.md § `queueBackdrop`),
-                // unless that tree has its own.
-                let below = tree.below?.properties
-                if backdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil {
-                    let blur = (skin.package.json["queueScrimBlur"] as? NSNumber)?.doubleValue ?? 20
-                    if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, key: "queue scrim", ctx) }
-                    let scrim = (skin.package.json["queueScrim"] as? String).flatMap(PlexampColorLiteral.parseString) ?? 0x8000_0000
-                    let c = PlexampColor.channels(scrim)
-                    ctx.setFillColor(CGColor(srgbRed: c.x, green: c.y, blue: c.z, alpha: c.w))
-                    ctx.fill(column)
-                }
-            }
-            inRegion(layout.player.origin) { renderer.draw(scene, content: content, in: ctx, pixelScale: pixelScale, pull: pull) }
-            let below = tree.below.map {
-                PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s),
-                             content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)
-            }
-            if let below {
-                scrollColumn(below)
-                publish(below, origin: CGPoint(x: column.minX / s, y: column.minY / s), merging: true)
-            }
-            let box = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
-            if let below { inRegion(column.origin) { renderer.draw(below, content: content, in: ctx, pixelScale: pixelScale, scrollBox: box) } }
-            belowHeight = 0
-            lastBelow = below
-            drawHostClose(scene, window: window, ctx)
-            return ctx.makeImage()
+    /// The player with the queue in its column.
+    private func paintBeside(_ scene: PlexampScene, _ tree: PlexampSkin.Tree, player: CGRect, column: CGRect, on surface: Surface) {
+        let s = surface.scale
+        paintColumnBackdrop(tree, column: column, on: surface)
+        surface.region(at: player.origin) { renderer.draw(scene, content: content, in: surface.cg, pixelScale: surface.pixelScale, pull: pull) }
+        lastBelow = tree.below.map {
+            PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s), content: content,
+                         pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)
         }
+        belowHeight = 0
+        guard let below = lastBelow else { return }
+        scrollColumn(below)
+        publish(below, origin: CGPoint(x: column.minX / s, y: column.minY / s), merging: true)
+        let box = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
+        surface.region(at: column.origin) {
+            renderer.draw(below, content: content, in: surface.cg, pixelScale: surface.pixelScale, scrollBox: box)
+        }
+    }
 
-        // The queue under the player is laid out while it shows, and once to learn how far the page scrolls.
+    /// The player's backdrop run on behind the queue's column, and the scrim over it (skins.md § `queueBackdrop`).
+    private func paintColumnBackdrop(_ tree: PlexampSkin.Tree, column: CGRect, on surface: Surface) {
+        let json = skin.package.json, ctx = surface.cg, s = surface.scale
+        let backdrop = (json["queueBackdrop"] as? String) ?? "continue"
+        guard backdrop != "own" else { return }
+        let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: surface.window.width / s, height: surface.window.height / s),
+                                 content: content, pixelRatio: surface.pixelScale, backdropOnly: true)
+        // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),
+        // so drawing this one under it too cost a window-wide blend a frame. 120 points is measured: this one
+        // shows through the player's edge that far (Contact 0.1 worse against Plexamp clipped at the column),
+        // and a wider blur's reach is kept whole.
+        ctx.saveGState()
+        ctx.clip(to: column.insetBy(dx: -max(120, renderer.blurReach(whole)), dy: 0))
+        surface.region(at: .zero) { renderer.draw(whole, content: content, in: ctx, pixelScale: surface.pixelScale, backdropOnly: true) }
+        ctx.restoreGState()
+        // The scrim is the below tree's own fill and backdropBlur while it's beside, unless that tree has its own.
+        let below = tree.below?.properties
+        guard backdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil else { return }
+        let blur = (json["queueScrimBlur"] as? NSNumber)?.doubleValue ?? 20
+        if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, key: "queue scrim", ctx) }
+        ctx.setFillColor(PlexampRenderer.cg((json["queueScrim"] as? String).flatMap(PlexampColorLiteral.parseString) ?? 0x8000_0000))
+        ctx.fill(column)
+    }
+
+    /// The player with the queue under it, laid out while it shows, and once to learn how far the page scrolls.
+    private func paintBelow(_ scene: PlexampScene, _ tree: PlexampSkin.Tree, size: CGSize, on surface: Surface) {
         let needsBelow = hasBelow && (scroll > 0 || belowHeight == 0)
         let below = PlexampFrameClock.measure("below") {
             needsBelow ? tree.below.map { PlexampScene(skin: skin, tree: $0, size: CGSize(width: size.width, height: .nan),
-                                                       content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry) } : nil
+                                                       content: content, pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry) } : nil
         }
         if let below { belowHeight = below.contentHeight } else if !hasBelow { belowHeight = 0 }
         scroll = min(max(0, scroll), belowHeight)
         scrollsBox = nil
         PlexampFrameClock.measure("draw") {
-            inRegion(.zero) {
-                renderer.draw(scene, content: content, in: ctx, pixelScale: pixelScale, scroll: scroll, pull: pull)
+            surface.region(at: .zero) {
+                renderer.draw(scene, content: content, in: surface.cg, pixelScale: surface.pixelScale, scroll: scroll, pull: pull)
                 if let below, scroll > 0 {
-                    renderer.draw(below, content: content, in: ctx, pixelScale: pixelScale, scroll: scroll - size.height, pull: pull)
+                    renderer.draw(below, content: content, in: surface.cg, pixelScale: surface.pixelScale, scroll: scroll - size.height, pull: pull)
                 }
             }
         }
         lastBelow = below
-        drawHostClose(scene, window: window, ctx)
-        return PlexampFrameClock.measure("image") { ctx.makeImage() }
     }
 
     private static func fade(_ json: [String: Any]) -> CGFloat { CGFloat((json["queueFade"] as? NSNumber)?.doubleValue ?? 0) }

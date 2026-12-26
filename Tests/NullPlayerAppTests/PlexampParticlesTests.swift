@@ -35,6 +35,29 @@ final class PlexampParticlesTests: XCTestCase {
         XCTAssertEqual(second.map(\.y), [1, 1, 1], "and each keeps its own into the next frame")
     }
 
+    /// Two nodes' helpers of one name, and the skin's own, each stay their own; one may be defined after its caller.
+    func testHelpersDoNotCollide() throws {
+        let machine = try PlexampSkinProgram.makeMachine(program: "float k() { return 1.0; } out float y; void main() { y = k(); }",
+                                                         library: nil, settings: [], published: [])
+        let programs = try [2, 3].map {
+            try PlexampItemProgram(source: "void item(int i, int n, out Particle p) { p.x = k(); } float k() { return \($0).0; }", machine: machine)
+        }
+        XCTAssertEqual(programs.map { $0.run(count: 1, size: .zero, origin: .zero, persist: false, machine: machine).first?.x }, [2, 3])
+        machine.beginFrame(); machine.runMain()
+        XCTAssertEqual(machine["y"], .float(1))
+    }
+
+    /// A warp's program has helpers and carries like any other.
+    func testAWarpIsAnItemProgram() throws {
+        let machine = try PlexampSkinProgram.makeMachine(program: nil, library: nil, settings: [], published: [])
+        let program = try PlexampItemProgram(source: "carry float t; float half1(float v) { return v * 0.5; } void item(out WarpPoint p) { t += 1.0; p.zoom = half1(p.zoom) + t; }",
+                                             machine: machine)
+        program.begin(machine)
+        let points = (0..<2).map { program.item($0, of: 2, record: ["zoom": .float(4), "dx": .float(7)], machine: machine) }
+        XCTAssertEqual(points.map { $0["zoom"] }, [.float(3), .float(4)])
+        XCTAssertEqual(points[0]["dx"], .float(7), "what it doesn't set keeps its default")
+    }
+
     func testTwoNodesItemsDoNotCollide() throws {
         let machine = try PlexampSkinProgram.makeMachine(program: nil, library: nil, settings: [], published: [])
         let a = try PlexampItemProgram(source: "void item(int i, int n, out Particle p) { p.x = 0.25; }", machine: machine)

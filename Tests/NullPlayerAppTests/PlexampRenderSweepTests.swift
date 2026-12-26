@@ -20,7 +20,7 @@ final class PlexampRenderSweepTests: XCTestCase {
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         try PlexampFixture.ensureIcons()
         let shaders = PlexampShaderRuntime()
-        var failures: [String] = []
+        var failures: [String] = [], operations = 0
         let start = Date()
         for url in urls {
             let name = url.deletingPathExtension().lastPathComponent
@@ -56,12 +56,14 @@ final class PlexampRenderSweepTests: XCTestCase {
                     }
                     stage.machine.inputs["beside"] = .bool(false)
                 }
+                operations = max(operations, stage.machine.mostOperations)
             } catch {
                 failures.append("\(name): \(error)")
             }
         }
         for f in failures { print("PLEXAMP_RENDER_FAIL \(f)") }
-        print("PLEXAMP_RENDER skins=\(urls.count) out=\(out.path) seconds=\(Int(Date().timeIntervalSince(start))) failures=\(failures.count)")
+        print("PLEXAMP_RENDER skins=\(urls.count) out=\(out.path) seconds=\(Int(Date().timeIntervalSince(start))) operations=\(operations) failures=\(failures.count)")
+        XCTAssertLessThan(operations, PlexampLimits.operations / 2, "a skin comes near the limit that cuts a frame short")
         XCTAssert(failures.isEmpty, failures.joined(separator: "\n"))
     }
 }

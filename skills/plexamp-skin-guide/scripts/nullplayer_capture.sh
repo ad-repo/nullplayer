@@ -20,7 +20,8 @@ fi
 n=0
 for name in "${SKINS[@]}"; do
   letter=$(printf '%s' "${name:0:1}" | tr '[:lower:]' '[:upper:]')
-  "$MCP" skin "{\"name\":\"Plexamp › $letter › $name\"}" | grep -q "✓" || { echo "CAPTURE SKIP $name: not picked"; continue; }
+  # The reply names what was picked: a loose match (the nano's own "Click wheel" setting, for `wheel`) is no pick.
+  "$MCP" skin "{\"name\":\"Plexamp 5 › $letter › $name\"}" | grep -qF "› $letter › $name ✓" || { echo "CAPTURE SKIP $name: not picked"; continue; }
   sleep 1
   for s in "${SIZES[@]}"; do
     size "${s%x*}" "${s#*x}"; sleep 1.5

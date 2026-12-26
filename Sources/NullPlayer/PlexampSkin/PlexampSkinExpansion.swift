@@ -25,8 +25,8 @@ final class PlexampNode {
     var blocks: [String: [String: Any]]
     /// The runtime `when` conditions that must all hold; the static ones are already decided.
     var when: [String]
-    /// Properties, conditions and text values compiled against the skin's machine, by key.
-    var compiled: [String: PlexampProperty] = [:]
+    /// Properties, conditions and text values compiled against the skin's machine, by key; nil for one that doesn't.
+    var compiled: [String: PlexampProperty?] = [:]
     /// The outer nil is not compiled yet, the inner one that it doesn't compile.
     private var compiledItemProgram: PlexampItemProgram??
     /// Whether this node or a child reads `item.at` (a repeat's eased place) or `item.swipe` (a swipe under
@@ -71,11 +71,15 @@ final class PlexampNode {
 struct PlexampSkinExpansion {
     static let maxNodes = 20_000
     static let maxDepth = 32
+    /// Values given to parts and named styles merged, each a step and a text's bytes: far past any skin's, it ends one
+    /// whose parts or styles double at every level.
+    static let maxWork = 5_000_000
 
     let parts: [String: Any]
     let styles: [String: Any]
     let variant: PlexampTreeVariant
     private(set) var count = 0
+    private var work = 0
     private(set) var published: [String] = []
 
     init(json: [String: Any], variant: PlexampTreeVariant) {
@@ -100,6 +104,11 @@ struct PlexampSkinExpansion {
     private static let blockKeys = ["hovered", "current", "buffering"]
     private static let layoutStyleKeys = ["styleRegular", "styleCompact", "styleTv", "styleBeside"]
 
+    private mutating func spend(_ cost: Int) throws {
+        work += cost
+        guard work <= Self.maxWork else { throw PlexampSkinLoadError(code: "PLX0003", message: "the skin's parts and styles never end") }
+    }
+
     mutating func expand(_ raw: [String: Any], depth: Int) throws -> [PlexampNode] {
         guard depth <= Self.maxDepth else {
             throw PlexampSkinLoadError(code: "PLX0003", message: "parts are placed more than \(Self.maxDepth) deep")
@@ -114,7 +123,7 @@ struct PlexampSkinExpansion {
         guard count <= Self.maxNodes else {
             throw PlexampSkinLoadError(code: "PLX0003", message: "the tree is over \(Self.maxNodes) nodes")
         }
-        let (keys, layout) = resolveStyle(node)
+        let (keys, layout) = try resolveStyle(node)
         var style = layout
         for k in Self.layoutStyleKeys where applies(k) {
             if let extra = keys[k] as? [String: Any] { style.merge(extra) { $1 } }
@@ -150,7 +159,7 @@ struct PlexampSkinExpansion {
         }
         var values = (part as? [String: Any])?["with"] as? [String: Any] ?? [:]
         values.merge((placing["with"] as? [String: Any]) ?? [:]) { $1 }
-        let given = Self.substitute(part, values)
+        let given = try substitute(part, values)
         if let list = given as? [Any] {
             var out: [PlexampNode] = []
             for case var element as [String: Any] in list {
@@ -161,8 +170,8 @@ struct PlexampSkinExpansion {
         }
         guard var merged = given as? [String: Any] else { return [] }
         merged.removeValue(forKey: "with")
-        let (partKeys, partLayout) = resolveStyle(merged)
-        let (placeKeys, placeLayout) = resolveStyle(placing)
+        let (partKeys, partLayout) = try resolveStyle(merged)
+        let (placeKeys, placeLayout) = try resolveStyle(placing)
         merged = partKeys
         for (k, v) in placeKeys where k != "with" {
             if Self.blockKeys.contains(k) || Self.layoutStyleKeys.contains(k),
@@ -184,11 +193,12 @@ struct PlexampSkinExpansion {
 
     /// `$name` given its value: alone, the value as it is; among other text, its text (inside an
     /// expression, an expression's in brackets).
-    static func substitute(_ value: Any, _ values: [String: Any]) -> Any {
+    private mutating func substitute(_ value: Any, _ values: [String: Any]) throws -> Any {
+        try spend(1)
         switch value {
         case let s as String:
             guard s.contains("$") else { return s }
-            if s.hasPrefix("$"), let v = values[String(s.dropFirst())], isIdentifier(String(s.dropFirst())) { return v }
+            if s.hasPrefix("$"), let v = values[String(s.dropFirst())], Self.isIdentifier(String(s.dropFirst())) { return v }
             let inExpression = s.hasPrefix("=")
             var out = ""
             var i = s.startIndex
@@ -198,7 +208,9 @@ struct PlexampSkinExpansion {
                     while j < s.endIndex, s[j].isLetter || s[j].isNumber || s[j] == "_" { j = s.index(after: j) }
                     let name = String(s[s.index(after: i)..<j])
                     if let v = values[name] {
-                        out += text(v, inExpression: inExpression)
+                        let given = Self.text(v, inExpression: inExpression)
+                        try spend(given.utf8.count)
+                        out += given
                         i = j
                         continue
                     }
@@ -209,9 +221,9 @@ struct PlexampSkinExpansion {
             return out
         case let d as [String: Any]:
             // A nested part placed here takes its own `with` defaults; ours reach only what it is given.
-            return d.mapValues { substitute($0, values) }
+            return try d.mapValues { try substitute($0, values) }
         case let a as [Any]:
-            return a.map { substitute($0, values) }
+            return try a.map { try substitute($0, values) }
         default:
             return value
         }
@@ -237,7 +249,11 @@ struct PlexampSkinExpansion {
     // MARK: - Styles and blocks
 
     /// A node's keys with its named styles' keys under its own, and its layout object.
-    private func resolveStyle(_ node: [String: Any]) -> ([String: Any], [String: Any]) {
+    private mutating func resolveStyle(_ node: [String: Any], depth: Int = 0) throws -> ([String: Any], [String: Any]) {
+        guard depth <= Self.maxDepth else {
+            throw PlexampSkinLoadError(code: "PLX0003", message: "styles are named more than \(Self.maxDepth) deep")
+        }
+        try spend(1)
         var keys: [String: Any] = [:]
         var layout: [String: Any] = [:]
         let entries: [Any]
@@ -248,7 +264,7 @@ struct PlexampSkinExpansion {
         }
         for entry in entries {
             if let name = entry as? String, let named = styles[name] as? [String: Any] {
-                let (namedKeys, namedLayout) = resolveStyle(named)
+                let (namedKeys, namedLayout) = try resolveStyle(named, depth: depth + 1)
                 for (k, v) in namedKeys where k != "style" {
                     if Self.blockKeys.contains(k), let a = keys[k] as? [String: Any], let b = v as? [String: Any] {
                         keys[k] = a.merging(b) { $1 }

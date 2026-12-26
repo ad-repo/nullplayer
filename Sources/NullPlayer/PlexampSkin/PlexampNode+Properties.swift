@@ -7,9 +7,15 @@ extension PlexampNode {
     func property(_ key: String, machine: PlexampMachine) -> PlexampProperty? {
         if let hit = compiled[key] { return hit }
         guard let raw = properties[key] else { return nil }
-        guard let p = try? PlexampProperty.compile(raw, machine: machine) else { return nil }
-        compiled[key] = p
-        return p
+        return once(key) { try PlexampProperty.compile(raw, machine: machine) }
+    }
+
+    /// What `key` compiles to, made the first time it is asked for, a failure too.
+    private func once(_ key: String, _ make: () throws -> PlexampProperty) -> PlexampProperty? {
+        if let hit = compiled[key] { return hit }
+        let made = try? make()
+        compiled[key] = .some(made)
+        return made
     }
 
     func value(_ key: String, machine: PlexampMachine) -> PlexampValue? {
@@ -18,11 +24,7 @@ extension PlexampNode {
 
     /// A value nested in a property (a shader's `uniforms.glow`), compiled under `key`.
     func value(_ key: String, raw: Any, machine: PlexampMachine) -> PlexampValue? {
-        if compiled[key] == nil {
-            guard let p = try? PlexampProperty.compile(raw, machine: machine) else { return nil }
-            compiled[key] = p
-        }
-        return compiled[key]?.value(machine)
+        once(key) { try PlexampProperty.compile(raw, machine: machine) }?.value(machine)
     }
 
     func number(_ key: String, machine: PlexampMachine) -> Double? {
@@ -49,12 +51,8 @@ extension PlexampNode {
 
     /// One runtime `when`: `"=…"`, or a word that follows the player (`mesh`, `!love`).
     func condition(_ when: String, machine: PlexampMachine) -> Bool {
-        let key = "when:" + when
-        if compiled[key] == nil {
-            let source = PlexampTemplate.whenExpression(when)
-            compiled[key] = (try? PlexampSkinProgram.compileExpression(source, machine: machine)).map { .expression($0) } ?? .constant(.bool(true))
-        }
-        return compiled[key]!.value(machine).truth
+        once("when:" + when) { .expression(try PlexampSkinProgram.compileExpression(PlexampTemplate.whenExpression(when), machine: machine)) }?
+            .value(machine).truth ?? true
     }
 
     /// A text's template filled for this frame: fields from the content (an item's from its entry),
@@ -77,11 +75,8 @@ extension PlexampNode {
                 return content.fields[name]
             },
             value: { expression in
-                let key = "{=" + expression
-                if compiled[key] == nil {
-                    compiled[key] = (try? PlexampSkinProgram.compileExpression(expression, machine: machine)).map { .expression($0) } ?? .constant(.string(""))
-                }
-                return compiled[key]!.value(machine)
+                once("{=" + expression) { .expression(try PlexampSkinProgram.compileExpression(expression, machine: machine)) }?
+                    .value(machine) ?? .string("")
             },
             word: { key, count in
                 depth < 4 ? fill(words.word(key, count: count), content: content, entry: entry, machine: machine,

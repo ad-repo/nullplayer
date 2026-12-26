@@ -5,6 +5,8 @@ import Foundation
 struct PlexampParser {
     private var tokens: [(PlexampToken, PlexampSourcePosition)]
     private var at = 0
+    /// The height of the last expression parsed: a long chain of operators is as deep a tree as brackets in brackets.
+    private var height = 0
 
     init(_ source: String) throws {
         var lexer = PlexampLexer(source)
@@ -139,6 +141,17 @@ struct PlexampParser {
         return PlexampDeclaration(qualifiers: qualifiers, type: type, variables: vars, position: start)
     }
 
+    /// Asked by everything that parses itself inside itself.
+    private func descend() throws {
+        guard PlexampLimits.stackHasRoom() else { throw error("nested too deeply") }
+    }
+
+    /// The expression just made stands on ones of these heights.
+    private mutating func grow(over heights: Int...) throws {
+        height = 1 + (heights.max() ?? 0)
+        guard height <= PlexampLimits.expressionHeight else { throw error("the expression is too long: split it up") }
+    }
+
     // MARK: - Statements
 
     private mutating func statements(until close: String) throws -> [PlexampStatement] {
@@ -151,6 +164,7 @@ struct PlexampParser {
     }
 
     private mutating func statement() throws -> PlexampStatement {
+        try descend()
         if accept("{") { return .block(try statements(until: "}")) }
         if accept(";") { return .block([]) }
         if case .identifier(let word) = current {
@@ -224,11 +238,14 @@ struct PlexampParser {
     private static let assignOps: Set<String> = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="]
 
     private mutating func assignment() throws -> PlexampExpr {
+        try descend()
         let start = position
         let lhs = try ternary()
         if case .symbol(let op) = current, Self.assignOps.contains(op) {
             at += 1
-            return .assign(op, lhs, try assignment(), start)
+            let left = height, value = try assignment()
+            try grow(over: left, height)
+            return .assign(op, lhs, value, start)
         }
         return lhs
     }
@@ -236,9 +253,11 @@ struct PlexampParser {
     private mutating func ternary() throws -> PlexampExpr {
         let condition = try binary(0)
         guard accept("?") else { return condition }
-        let a = try assignment()
+        let first = height, a = try assignment()
         try expect(":")
-        return .ternary(condition, a, try assignment())
+        let second = height, b = try assignment()
+        try grow(over: first, second, height)
+        return .ternary(condition, a, b)
     }
 
     private static let precedence: [String: Int] = [
@@ -251,17 +270,20 @@ struct PlexampParser {
         while case .symbol(let op) = current, let p = Self.precedence[op], p > minimum {
             let start = position
             at += 1
-            let rhs = try binary(p)
+            let left = height, rhs = try binary(p)
+            try grow(over: left, height)
             lhs = .binary(op, lhs, rhs, start)
         }
         return lhs
     }
 
     private mutating func unary() throws -> PlexampExpr {
+        try descend()
         let start = position
         if case .symbol(let op) = current, ["-", "+", "!", "~", "++", "--"].contains(op) {
             at += 1
             let operand = try unary()
+            try grow(over: height)
             if op == "++" || op == "--" { return .step(op, operand, prefix: true, start) }
             return .unary(op, operand, start)
         }
@@ -273,20 +295,24 @@ struct PlexampParser {
         while true {
             let start = position
             if accept(".") {
+                try grow(over: height)
                 e = .member(e, try identifier(), start)
             } else if accept("[") {
-                let i = try expression()
+                let left = height, i = try expression()
                 try expect("]")
+                try grow(over: left, height)
                 e = .index(e, i, start)
             } else if accept("(") {
-                var args: [PlexampExpr] = []
+                var args: [PlexampExpr] = [], tallest = height
                 if !accept(")") {
-                    repeat { args.append(try assignment()) } while accept(",")
+                    repeat { args.append(try assignment()); tallest = max(tallest, height) } while accept(",")
                     try expect(")")
                 }
+                try grow(over: tallest)
                 e = .call(e, args, start)
             } else if case .symbol(let op) = current, op == "++" || op == "--" {
                 at += 1
+                try grow(over: height)
                 e = .step(op, e, prefix: false, start)
             } else {
                 return e
@@ -296,6 +322,7 @@ struct PlexampParser {
 
     private mutating func primary() throws -> PlexampExpr {
         let start = position
+        height = 1
         switch current {
         case .number(let v, let isInt, let text):
             at += 1

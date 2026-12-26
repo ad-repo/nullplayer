@@ -67,9 +67,8 @@ extension PlexampRenderer {
             ctx.strokePath()
             return
         }
-        guard let path = PlexampIcons.shared.path(name) else { return }
-        let grid = PlexampIcons.shared.grid
-        ctx.addPath(fitted(path, box: CGRect(x: 0, y: 0, width: grid, height: grid), frame: square, stretch: false))
+        guard let icon = PlexampIcons.shared.icon(name) else { return }
+        ctx.addPath(fitted(icon.path, box: icon.box, frame: square, stretch: false))
         ctx.setFillColor(ink)
         ctx.fillPath()
     }
@@ -82,9 +81,8 @@ extension PlexampRenderer {
         let unlit = color(n, "track") ?? ((lit & 0x00FF_FFFF) | (UInt32(Double(lit >> 24) * 0.25) << 24))
         let size = CGFloat(num(n, "size") ?? 9), gap = CGFloat(num(n, "gap") ?? 2)
         if style == 0 {
-            guard rating >= 5, let heart = PlexampIcons.shared.path("heart-filled") else { return }
-            let grid = PlexampIcons.shared.grid
-            ctx.addPath(fitted(heart, box: CGRect(x: 0, y: 0, width: grid, height: grid),
+            guard rating >= 5, let heart = PlexampIcons.shared.icon("heart-filled") else { return }
+            ctx.addPath(fitted(heart.path, box: heart.box,
                                frame: CGRect(x: frame.minX, y: frame.midY - size / 2, width: size, height: size), stretch: false))
             ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
             return
