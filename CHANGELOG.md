@@ -61,6 +61,15 @@
 - **Smaller app and download.** The app bundle carries only the code its own architecture runs. The
   video, MilkDrop, Ogg and Vorbis libraries no longer bring their unused Intel half to Apple Silicon.
 
+#### Casting
+
+- **Each song of a `.cue` sheet casts its own part of the file.** Every song played the file from its
+  start, so they all sounded like the first one; and the sheet's last song was listed as long as the whole
+  file (#1249).
+- **A cast passes over a song it can't play** and says so: a file that is gone, a format Sonos refuses, or
+  a video on a speaker. The song shown is the one you hear. Before, a missing file on Sonos ran the clock in
+  silence for up to 30 seconds and could stop the queue there (#1249).
+
 #### Skins
 
 - **Fixed: Classic always stacks main window, EQ, playlist.** Switching to Classic from another family

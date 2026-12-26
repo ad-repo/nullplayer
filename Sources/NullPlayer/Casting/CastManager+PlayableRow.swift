@@ -1,0 +1,38 @@
+import Foundation
+
+extension CastManager {
+    /// Why `device` cannot play `track`, or nil when it can.
+    static func refusal(of track: Track, by device: CastDevice) async -> CastError? {
+        let url = track.url
+        // Off the main thread: the file can be on a network volume.
+        if url.isFileURL, await !Task.detached(operation: { FileManager.default.fileExists(atPath: url.path) }).value {
+            return .playbackFailed("'\(track.title)' was not found (\(url.lastPathComponent))")
+        }
+        if track.mediaType == .video {
+            return device.supportsVideo ? nil : .playbackFailed("'\(track.title)' is a video, which \(device.name) cannot play")
+        }
+        guard device.type == .sonos else { return nil }
+        let sampleRate = await resolveSonosSampleRate(for: track)
+        return isSonosCompatible(track, sampleRateOverride: sampleRate, allowUnknownSampleRate: url.isFileURL)
+            ? nil : .playbackFailed("'\(track.title)' is not a supported format on Sonos")
+    }
+
+    /// `track`, or the first of the rows `nextRow` gives that `device` can play. Nil when a newer request
+    /// took over (`isCurrent`); throws `nothingPlayable`, with the first refusal, when the rows run out.
+    @MainActor
+    func playableRow(from track: Track, on device: CastDevice, isCurrent: @MainActor () -> Bool,
+                     nextRow: @MainActor (Track, CastError) -> Track?) async throws -> Track? {
+        var row = track
+        var firstRefusal: CastError?
+        while let refusal = await Self.refusal(of: row, by: device) {
+            guard isCurrent() else { return nil }
+            NSLog("CastManager: passing over '%@': %@", row.title, refusal.localizedDescription)
+            firstRefusal = firstRefusal ?? refusal
+            guard let next = nextRow(row, refusal) else {
+                throw CastError.nothingPlayable((firstRefusal ?? refusal).localizedDescription)
+            }
+            row = next
+        }
+        return isCurrent() ? row : nil
+    }
+}

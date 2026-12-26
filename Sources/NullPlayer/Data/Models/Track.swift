@@ -387,9 +387,10 @@ struct Track: Identifiable, Equatable {
     }
 
     /// A copy with each unknown `Format` field taken from `format`; a field already known wins.
+    /// The format is the whole file's, so a cue song's length (the sheet's last has none) is taken between its marks.
     func filling(_ format: Format) -> Track {
         var filled = self
-        if !knowsDuration { filled.duration = format.duration }
+        if !knowsDuration { filled.duration = format.duration.map { (cueEndOffset ?? $0) - (cueStartOffset ?? 0) } }
         filled.bitrate = bitrate ?? format.bitrate
         filled.sampleRate = sampleRate ?? format.sampleRate
         filled.channels = channels ?? format.channels

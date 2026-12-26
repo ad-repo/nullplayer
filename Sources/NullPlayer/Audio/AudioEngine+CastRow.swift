@@ -1,0 +1,98 @@
+import Foundation
+
+/// Casting a row of the queue: every queue move that reaches a cast device ends here.
+extension AudioEngine {
+    /// Where the queue stood before a move, to go back to when nothing could be cast.
+    struct QueuePosition {
+        let index: Int
+        let track: Track?
+        let shuffle: ShufflePlaybackStateSnapshot
+    }
+
+    var queuePosition: QueuePosition {
+        QueuePosition(index: currentIndex, track: currentTrack, shuffle: captureShufflePlaybackState())
+    }
+
+    func restoreQueuePosition(_ position: QueuePosition) {
+        currentIndex = position.index
+        currentTrack = position.track
+        restoreShufflePlaybackState(position.shuffle)
+    }
+
+    /// How a row the device cannot play is passed over.
+    enum CastPassOver {
+        /// On to the end of the queue, as playback advances by itself.
+        case advance
+        /// As the Next and Previous buttons move, round the ends, but not back to the row they left.
+        case step(forward: Bool, from: Int)
+    }
+
+    /// Casts the row at `currentIndex`, or the first one after it the device can play, and makes that row
+    /// the current track. `onEnd` gets the error when nothing was cast; the queue is the caller's to put back.
+    func castCurrentRow(_ caller: String, passingOver: CastPassOver = .advance,
+                        onEnd: @escaping @MainActor (Error?) async -> Void) {
+        let track = playlist[currentIndex]
+        // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
+        // For streaming, update immediately since there's no async delay
+        let isLocalFile = !track.isRadioStream && track.url.isFileURL
+        if !isLocalFile { currentTrack = track }
+
+        Task { @MainActor in
+            var refused = 0
+            do {
+                let cast = try await CastManager.shared.castNewTrack(track) { row, reason in
+                    // One message for a run of them: an unmounted volume refuses every row on it.
+                    if refused == 0 { self.notifyTrackLoadFailure(track: row, error: reason, message: reason.localizedDescription) }
+                    refused += 1
+                    return refused < self.playlist.count ? self.rowAfterRefused(passingOver) : nil
+                }
+                if let cast, isLocalFile || cast.id != track.id { self.currentTrack = cast }
+                await onEnd(nil)
+            } catch {
+                NSLog("AudioEngine: %@ cast failed: %@", caller, error.localizedDescription.redactingSensitiveURLQueryItems)
+                await onEnd(error)
+            }
+        }
+    }
+
+    /// `castCurrentRow` for a row the user asked for. A failed cast goes back to `previous` or, with
+    /// `playsLocally`, plays the row here. When the device can play none, what it was playing goes on.
+    func castRequestedRow(_ caller: String, passingOver: CastPassOver = .advance,
+                          previous: QueuePosition?, playsLocally: Bool = false) {
+        let heard = currentTrack
+        castCurrentRow(caller, passingOver: passingOver) { error in
+            guard let error else { return }
+            if let refusal = error as? CastError, case .nothingPlayable = refusal {
+                if let previous { self.restoreQueuePosition(previous) } else { self.currentTrack = heard }
+                CastManager.shared.postError(refusal)
+            } else if playsLocally {
+                self.loadTrack(at: self.currentIndex)
+                self.play()
+            } else if let previous {
+                self.restoreQueuePosition(previous)
+            }
+        }
+    }
+
+    /// Moves the queue on from a refused row; nil when there is nowhere left to go.
+    func rowAfterRefused(_ passOver: CastPassOver) -> Track? {
+        guard playlist.indices.contains(currentIndex) else { return nil }
+        switch passOver {
+        case .advance:
+            guard let index = playbackAdvanceIndex() else { return nil }
+            currentIndex = index
+        case .step(let forward, let start):
+            guard let index = forward ? nextQueueIndex(from: currentIndex) : previousQueueIndex(from: currentIndex),
+                  index != start else { return nil }
+            moveQueue(to: index, forward: forward)
+        }
+        return playlist[currentIndex]
+    }
+
+    /// The row playback goes to when the current one ends, or nil at the end of the queue. Under shuffle
+    /// this moves the shuffle on.
+    func playbackAdvanceIndex() -> Int? {
+        if shuffleEnabled { return nextShuffleIndexForPlaybackAdvance() }
+        return currentIndex + 1 < playlist.count ? currentIndex + 1 : nil
+    }
+}

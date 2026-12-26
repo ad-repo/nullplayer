@@ -1135,6 +1135,7 @@ class CastManager {
     
     /// Cast a specific track to a device
     func castTrack(_ track: Track, to device: CastDevice, startPosition: TimeInterval = 0) async throws {
+        if track.url.isFileURL, let refusal = await Self.refusal(of: track, by: device) { throw refusal }
         NSLog("CastManager: castTrack called for '%@' - track.url: %@", track.title, track.url.redacted)
         NSLog("CastManager: track.subsonicId=%@, track.jellyfinId=%@, track.embyId=%@, track.plexRatingKey=%@",
               track.subsonicId ?? "nil", track.jellyfinId ?? "nil", track.embyId ?? "nil", track.plexRatingKey ?? "nil")
@@ -1157,6 +1158,7 @@ class CastManager {
             return
         }
         if eqFile != nil { effectiveContentType = "audio/flac" }
+        var cueCut: CueCast.Cut?
 
         if eqFile == nil, track.url.scheme == "http" || track.url.scheme == "https" {
             if needsSubsonicProxy || needsJellyfinProxy || needsEmbyProxy {
@@ -1184,7 +1186,9 @@ class CastManager {
                 }
             }
             
-            guard let serverURL = LocalMediaServer.shared.registerFile(eqFile ?? track.url) else {
+            cueCut = try await CueCast.shared.cut(track)
+            if cueCut != nil { effectiveContentType = "audio/flac" }
+            guard let serverURL = LocalMediaServer.shared.registerFile(eqFile ?? cueCut?.file ?? track.url) else {
                 throw CastError.localServerError("Could not register file with local media server")
             }
             castURL = serverURL
@@ -1202,7 +1206,7 @@ class CastManager {
             artist: track.artist,
             album: track.album,
             artworkURL: castArtworkURL(for: track),
-            duration: track.duration,
+            duration: cueCut?.duration ?? track.duration,
             contentType: contentType
         )
         
@@ -1212,21 +1216,32 @@ class CastManager {
         await EQCast.didCast(eqFile, from: resolvedAudioEngine, device: device.type)
     }
     
-    /// Cast a new track to the already connected device (for next/previous)
-    func castNewTrack(_ track: Track) async throws {
+    /// Cast a new track to the already connected device (for next/previous). A track the device cannot play
+    /// is passed over: `nextRow` gets it with the reason and gives the one to try instead.
+    /// Returns the track that was cast, or nil when a newer request took over.
+    @discardableResult
+    func castNewTrack(_ requested: Track, nextRow: @MainActor (Track, CastError) -> Track?) async throws -> Track? {
         NSLog("CastManager: castNewTrack '%@' (mediaType=%@, currentCast=%@)",
-              track.title, track.mediaType.rawValue, String(describing: currentCast))
+              requested.title, requested.mediaType.rawValue, String(describing: currentCast))
         let requestedGeneration = await MainActor.run {
             castTrackGeneration += 1
             return castTrackGeneration
         }
+        guard let sessionDevice = activeSession?.device else { throw CastError.sessionNotActive }
+        guard let track = try await playableRow(from: requested, on: sessionDevice,
+                                                isCurrent: { requestedGeneration == self.castTrackGeneration },
+                                                nextRow: nextRow) else {
+            NSLog("CastManager: castNewTrack '%@' abandoned before setup - superseded", requested.title)
+            return nil
+        }
+        var castTrack: Track?
 
         // Video tracks in an audio playlist dispatch to the video cast path.
         // Keep the teardown performed by _castVideoTrackCore serialized with audio track changes.
         if track.mediaType == .video {
             guard let device = activeSession?.device, device.supportsVideo else {
                 NSLog("CastManager: castNewTrack skipping video track '%@' — no video-capable session", track.title)
-                return
+                return nil
             }
             let task = await enqueueInflight { [self] in
                 guard requestedGeneration == self.castTrackGeneration else {
@@ -1235,9 +1250,10 @@ class CastManager {
                     return
                 }
                 try await self._castVideoTrackCore(track, to: device)
+                castTrack = track
             }
             try await task.value
-            return
+            return castTrack
         }
 
         let task = await enqueueInflight { [self] in
@@ -1252,71 +1268,13 @@ class CastManager {
             }
             let supersededVideoCast = session.metadata?.mediaType == .video
 
-            var trackToCast = track
-
-            // For Sonos: if format is unsupported, advance within this same serialized
-            // operation. Recursing into castNewTrack() from here would enqueue a task
-            // behind the current inflight task and deadlock the cast handoff.
-            if session.device.type == .sonos {
-                let engine = self.resolvedAudioEngine
-                var requestedTrackRejected = false
-
-                while true {
-                    let resolvedSampleRate = await Self.resolveSonosSampleRate(for: trackToCast)
-
-                    if Self.isSonosCompatible(
-                        trackToCast,
-                        sampleRateOverride: resolvedSampleRate,
-                        allowUnknownSampleRate: trackToCast.url.isFileURL
-                    ) {
-                        if trackToCast.id != track.id {
-                            NSLog("CastManager: castNewTrack Sonos using compatible replacement '%@' after skipping '%@'",
-                                  trackToCast.title, track.title)
-                        }
-                        break
-                    }
-
-                    NSLog("CastManager: castNewTrack Sonos rejecting '%@' (ext=%@ contentType=%@ sampleRate=%@ resolvedSampleRate=%@) — finding next compatible track",
-                          trackToCast.title,
-                          Self.sonosFormatExtension(for: trackToCast),
-                          trackToCast.contentType ?? "nil",
-                          trackToCast.sampleRate.map { "\($0) Hz" } ?? "nil",
-                          resolvedSampleRate.map { "\($0) Hz" } ?? "nil")
-
-                    if trackToCast.id == track.id {
-                        requestedTrackRejected = true
-                    }
-
-                    guard let compatible = engine.advanceToFirstSonosCompatibleTrack() else {
-                        NSLog("CastManager: castNewTrack Sonos found no compatible replacement after rejecting '%@' — keeping cast session, surfacing error",
-                              trackToCast.title)
-                        await MainActor.run {
-                            self.isCastingTrackChange = false
-                            self.pendingCastTrack = nil
-                            NotificationCenter.default.post(name: Self.trackChangeLoadingNotification, object: nil, userInfo: ["isLoading": false])
-                        }
-                        if requestedTrackRejected {
-                            self.postError(.playbackFailed("'\(track.title)' is not a supported format on Sonos"))
-                        }
-                        return
-                    }
-
-                    NSLog("CastManager: castNewTrack Sonos candidate replacement '%@' (ext=%@ contentType=%@ sampleRate=%@)",
-                          compatible.title,
-                          Self.sonosFormatExtension(for: compatible),
-                          compatible.contentType ?? "nil",
-                          compatible.sampleRate.map { "\($0) Hz" } ?? "nil")
-                    trackToCast = compatible
-                }
-            }
-
             // Check if this is a local file (needs loading state due to async registration)
-            let isLocalFile = trackToCast.url.scheme != "http" && trackToCast.url.scheme != "https"
+            let isLocalFile = track.url.scheme != "http" && track.url.scheme != "https"
         
         // Check if Subsonic/Jellyfin/Emby track to Sonos - also needs loading state since we use proxy
-        let needsSubsonicProxy = trackToCast.subsonicId != nil && session.device.type == .sonos
-        let needsJellyfinProxy = trackToCast.jellyfinId != nil && session.device.type == .sonos
-        let needsEmbyProxy = trackToCast.embyId != nil && session.device.type == .sonos
+        let needsSubsonicProxy = track.subsonicId != nil && session.device.type == .sonos
+        let needsJellyfinProxy = track.jellyfinId != nil && session.device.type == .sonos
+        let needsEmbyProxy = track.embyId != nil && session.device.type == .sonos
 
         // Check if this is a radio station to Sonos - needs loading state for click guarding
         let isRadioToSonos = RadioManager.shared.isActive && session.device.type == .sonos
@@ -1329,8 +1287,8 @@ class CastManager {
             // Set loading state for local files and Subsonic->Sonos proxy (they have async registration)
             if needsLoadingState {
                 isCastingTrackChange = true
-                pendingCastTrack = trackToCast
-                NotificationCenter.default.post(name: Self.trackChangeLoadingNotification, object: nil, userInfo: ["isLoading": true, "track": trackToCast])
+                pendingCastTrack = track
+                NotificationCenter.default.post(name: Self.trackChangeLoadingNotification, object: nil, userInfo: ["isLoading": true, "track": track])
             }
             
             return requestedGeneration
@@ -1339,12 +1297,12 @@ class CastManager {
         await MainActor.run {
             session.state = .loaded
             session.position = 0
-            session.duration = trackToCast.duration ?? 0
+            session.duration = track.duration ?? 0
             session.playbackStartDate = nil
             session.isPlaying = false
         }
         
-        NSLog("CastManager: castNewTrack '%@' starting (generation %d)", trackToCast.title, myGeneration)
+        NSLog("CastManager: castNewTrack '%@' starting (generation %d)", track.title, myGeneration)
         
         // Helper to clear loading state and notify UI
         // Always posts notification to ensure loading overlay is cleared even for non-local failures
@@ -1363,15 +1321,16 @@ class CastManager {
         
         // Get castable URL and effective content type
         let castURL: URL
-        var effectiveContentType: String? = trackToCast.contentType
-        let eqFile = await EQCast.castableFile(for: trackToCast, device: session.device.type,
+        var effectiveContentType: String? = track.contentType
+        let eqFile = await EQCast.castableFile(for: track, device: session.device.type,
                                                generation: { myGeneration == self.castTrackGeneration })
         if eqFile != nil { effectiveContentType = "audio/flac" }
-        if eqFile == nil, trackToCast.url.scheme == "http" || trackToCast.url.scheme == "https" {
+        var cueCut: CueCast.Cut?
+        if eqFile == nil, track.url.scheme == "http" || track.url.scheme == "https" {
             if needsSubsonicProxy || needsJellyfinProxy || needsEmbyProxy {
                 // Subsonic/Jellyfin/Emby to Sonos: Use proxy with HEAD-based content type detection
                 do {
-                    let result = try await prepareProxyURL(for: trackToCast, device: session.device)
+                    let result = try await prepareProxyURL(for: track, device: session.device)
                     castURL = result.url
                     effectiveContentType = result.contentType
                     NSLog("CastManager: castNewTrack using proxy for Subsonic/Jellyfin/Emby->Sonos: %@", castURL.redacted)
@@ -1379,10 +1338,10 @@ class CastManager {
                     clearLoadingState()
                     throw error
                 }
-            } else if let tokenizedURL = PlexManager.shared.getCastableStreamURL(for: trackToCast.url) {
+            } else if let tokenizedURL = PlexManager.shared.getCastableStreamURL(for: track.url) {
                 castURL = rewriteLocalhostForCasting(tokenizedURL)
             } else {
-                castURL = rewriteLocalhostForCasting(trackToCast.url)
+                castURL = rewriteLocalhostForCasting(track.url)
             }
         } else {
             // Local file - register with HTTP server
@@ -1396,7 +1355,15 @@ class CastManager {
                 }
             }
             
-            guard let serverURL = LocalMediaServer.shared.registerFile(eqFile ?? trackToCast.url) else {
+            do {
+                cueCut = try await CueCast.shared.cut(track)
+            } catch {
+                clearLoadingState()
+                throw error
+            }
+            if cueCut != nil { effectiveContentType = "audio/flac" }
+
+            guard let serverURL = LocalMediaServer.shared.registerFile(eqFile ?? cueCut?.file ?? track.url) else {
                 clearLoadingState()
                 throw CastError.localServerError("Could not register file with local media server")
             }
@@ -1406,11 +1373,11 @@ class CastManager {
         // Check if we've been superseded by a newer track change
         let currentGen1 = await MainActor.run { castTrackGeneration }
         guard myGeneration == currentGen1 else {
-            NSLog("CastManager: castNewTrack '%@' abandoned - superseded by generation %d", trackToCast.title, currentGen1)
+            NSLog("CastManager: castNewTrack '%@' abandoned - superseded by generation %d", track.title, currentGen1)
             // Only clear loading state if we OWN it (pendingCastTrack still matches our track)
             // If another track with loading state superseded us, it set its own pendingCastTrack and we shouldn't clear
             await MainActor.run {
-                if needsLoadingState && pendingCastTrack?.id == trackToCast.id {
+                if needsLoadingState && pendingCastTrack?.id == track.id {
                     isCastingTrackChange = false
                     pendingCastTrack = nil
                     NotificationCenter.default.post(name: Self.trackChangeLoadingNotification, object: nil, userInfo: ["isLoading": false])
@@ -1421,21 +1388,21 @@ class CastManager {
         
         // Use effective content type (from track or upstream HEAD detection),
         // otherwise fall back to URL extension detection (works for Plex and local files)
-        let contentType = effectiveContentType ?? Self.detectAudioContentType(for: trackToCast.url)
+        let contentType = effectiveContentType ?? Self.detectAudioContentType(for: track.url)
 
         // For radio streams cast to Sonos, use x-rincon-mp3radio:// scheme (Fix 10)
         let finalCastURL = sonosRadioURL(for: castURL, device: session.device)
         
         let metadata = CastMetadata(
-            title: trackToCast.title,
-            artist: trackToCast.artist,
-            album: trackToCast.album,
-            artworkURL: castArtworkURL(for: trackToCast),
-            duration: trackToCast.duration,
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            artworkURL: castArtworkURL(for: track),
+            duration: cueCut?.duration ?? track.duration,
             contentType: contentType
         )
         
-        NSLog("CastManager: Casting new track '%@' to %@, contentType: %@", trackToCast.title, session.device.name, contentType)
+        NSLog("CastManager: Casting new track '%@' to %@, contentType: %@", track.title, session.device.name, contentType)
 
         // Cast to the existing connected device
         // Wrap in do/catch to ensure loading state is cleared on failure
@@ -1467,7 +1434,7 @@ class CastManager {
                 try await upnpManager.cast(url: finalCastURL, metadata: metadata)
             }
         } catch {
-            NSLog("CastManager: castNewTrack '%@' failed: %@", trackToCast.title, error.localizedDescription.redactingSensitiveURLQueryItems)
+            NSLog("CastManager: castNewTrack '%@' failed: %@", track.title, error.localizedDescription.redactingSensitiveURLQueryItems)
             clearLoadingState()
             throw error
         }
@@ -1475,11 +1442,11 @@ class CastManager {
         // Check again after the network call - another track change may have started
         let currentGen2 = await MainActor.run { castTrackGeneration }
         guard myGeneration == currentGen2 else {
-            NSLog("CastManager: castNewTrack '%@' post-cast abandoned - superseded by generation %d", trackToCast.title, currentGen2)
+            NSLog("CastManager: castNewTrack '%@' post-cast abandoned - superseded by generation %d", track.title, currentGen2)
             // Only clear loading state if we OWN it (pendingCastTrack still matches our track)
             // If another track with loading state superseded us, it set its own pendingCastTrack and we shouldn't clear
             await MainActor.run {
-                if needsLoadingState && pendingCastTrack?.id == trackToCast.id {
+                if needsLoadingState && pendingCastTrack?.id == track.id {
                     isCastingTrackChange = false
                     pendingCastTrack = nil
                     NotificationCenter.default.post(name: Self.trackChangeLoadingNotification, object: nil, userInfo: ["isLoading": false])
@@ -1489,18 +1456,18 @@ class CastManager {
         }
         
         // Reset cast playback time tracking from position 0 for new track
-        await MainActor.run {
+        let didCast = await MainActor.run {
             // Final check on main thread before updating UI
             guard myGeneration == self.castTrackGeneration else {
-                NSLog("CastManager: castNewTrack '%@' UI update abandoned - superseded", trackToCast.title)
+                NSLog("CastManager: castNewTrack '%@' UI update abandoned - superseded", track.title)
                 // Only clear loading state if we OWN it (pendingCastTrack still matches our track)
                 // If another track with loading state superseded us, it set its own pendingCastTrack and we shouldn't clear
-                if needsLoadingState && self.pendingCastTrack?.id == trackToCast.id {
+                if needsLoadingState && self.pendingCastTrack?.id == track.id {
                     self.isCastingTrackChange = false
                     self.pendingCastTrack = nil
                     NotificationCenter.default.post(name: Self.trackChangeLoadingNotification, object: nil, userInfo: ["isLoading": false])
                 }
-                return
+                return false
             }
             
             // Clear loading state - cast completed successfully
@@ -1528,10 +1495,13 @@ class CastManager {
             if !AudioEngine.isHeadless {
                 WindowManager.shared.closeVideoPlayerForCastTransition(wasVideoCast: supersededVideoCast)
             }
+            return true
         }
+        if didCast { castTrack = track }
         }
 
         try await task.value
+        return castTrack
     }
 
     // MARK: - Video Casting
@@ -1935,6 +1905,7 @@ class CastManager {
         }
         let task = await enqueueInflight { [self] in
             await self._stopCastingCore()
+            await CueCast.shared.removeAll()
         }
         try? await task.value
     }
@@ -2075,6 +2046,7 @@ class CastManager {
     func stopCastingSync() {
         NSLog("CastManager: Stopping casting (sync for termination)")
         MainActor.assumeIsolated { EQCast.stop() }
+        try? FileManager.default.removeItem(at: CueCast.folder)
         
         // Stop Sonos polling and topology refresh
         stopSonosPolling()

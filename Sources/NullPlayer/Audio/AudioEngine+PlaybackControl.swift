@@ -460,8 +460,9 @@ extension AudioEngine {
 
     /// Makes the row `target` names the current one, and plays, casts or loads it as the current track was.
     /// `target` only looks the row up: the index and the shuffle position move here, and a cast that fails
-    /// puts both back. Only a step `forward` can run into the next round of the shuffle.
-    func stepQueue(_ caller: String, forward: Bool, to target: () -> Int?) {
+    /// puts both back. Only a step `forward` can run into the next round of the shuffle. On a cast, a row the
+    /// device cannot play is passed over in the same direction, or in `passingOverForward`.
+    func stepQueue(_ caller: String, forward: Bool, passingOverForward: Bool? = nil, to target: () -> Int?) {
         // Cancel any in-progress crossfade
         cancelCrossfade()
         
@@ -473,51 +474,27 @@ extension AudioEngine {
             return
         }
         
-        // Capture previous index before changing (for rollback on cast failure)
-        let previousIndex = currentIndex
-        let previousTrack = currentTrack
-        let shuffleSnapshot = captureShufflePlaybackState()
-        
+        let previous = queuePosition
         guard let index = target() else { return }
-        if forward { commitShufflePlaybackAdvance(to: index) } else { alignShufflePlaybackPositionForSelectedTrack(index) }
-        currentIndex = index
+        moveQueue(to: index, forward: forward)
         
         // When casting, cast the new track instead of playing locally.
         // Use isAudioCastRoutingActive so the .loaded phase is included.
         if isAudioCastRoutingActive {
-            let track = playlist[currentIndex]
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-
-            // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-            // For streaming, update immediately since there's no async delay
-            if !isLocalFile {
-                currentTrack = track
-            }
-
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    // For local files, update UI after successful cast
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("AudioEngine: %@() cast failed: %@", caller, error.localizedDescription.redactingSensitiveURLQueryItems)
-                    await MainActor.run {
-                        self.currentIndex = previousIndex
-                        self.currentTrack = previousTrack
-                        self.restoreShufflePlaybackState(shuffleSnapshot)
-                    }
-                }
-            }
+            castRequestedRow(caller, passingOver: .step(forward: passingOverForward ?? forward, from: previous.index),
+                             previous: previous)
             return
         }
         
         loadTrack(at: currentIndex, intent: localPlaybackIntent)
     }
     
+    /// Makes `index` the current row and moves the shuffle there with it.
+    func moveQueue(to index: Int, forward: Bool) {
+        if forward { commitShufflePlaybackAdvance(to: index) } else { alignShufflePlaybackPositionForSelectedTrack(index) }
+        currentIndex = index
+    }
+
     /// Seek relative to current position
     /// Uses the last reported time from the delegate (most accurate for UI sync)
     func seekBy(seconds: TimeInterval) {
@@ -547,8 +524,7 @@ extension AudioEngine {
             return
         }
         
-        // Capture previous index before changing (for rollback on cast failure)
-        let previousIndex = currentIndex
+        let previous = queuePosition
         
         // Calculate new index with wraparound
         var newIndex = currentIndex + count
@@ -560,34 +536,7 @@ extension AudioEngine {
         // When casting, cast the new track instead of playing locally.
         // Use isAudioCastRoutingActive so the .loaded phase is included.
         if isAudioCastRoutingActive {
-            let track = playlist[currentIndex]
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-
-            // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-            // For streaming, update immediately since there's no async delay
-            if !isLocalFile {
-                currentTrack = track
-            }
-            
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    // For local files, update UI after successful cast
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("AudioEngine: skipTracks() cast failed: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    // Restore index on failure to keep playlist navigation consistent
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentIndex = previousIndex
-                        }
-                    }
-                }
-            }
+            castRequestedRow("skipTracks", passingOver: .step(forward: count > 0, from: previous.index), previous: previous)
             return
         }
         

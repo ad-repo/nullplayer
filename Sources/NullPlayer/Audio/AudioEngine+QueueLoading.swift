@@ -166,38 +166,10 @@ extension AudioEngine {
             }
             
             if wasCasting {
-                // When casting, don't set up local playback - just set the track metadata
-                // and cast to the active device
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-                // For streaming, update immediately since there's no async delay
-                if !isLocalFile {
-                    currentTrack = track
-                }
+                // When casting, don't set up local playback - just cast to the active device
                 _currentTime = 0
                 lastReportedTime = 0
-                
-                NSLog("loadTracks: casting is active, casting new track '%@' (local=%d)", track.title, isLocalFile ? 1 : 0)
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        // For local files, update UI after successful cast
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("loadTracks: failed to cast new track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        // Fall back to local playback if casting fails
-                        await MainActor.run {
-                            self.loadTrack(at: self.currentIndex)
-                            self.play()
-                        }
-                    }
-                }
+                castRequestedRow("loadTracks", previous: nil, playsLocally: true)
             } else {
                 // Normal local playback
                 NSLog("loadTracks: loading track at index %d", currentIndex)
@@ -470,37 +442,10 @@ extension AudioEngine {
             let wasCasting = isCastingActive
             
             if wasCasting {
-                // When casting, don't set up local playback - just update track metadata and cast
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-                // For streaming, update immediately since there's no async delay
-                if !isLocalFile {
-                    currentTrack = track
-                }
+                // When casting, don't set up local playback - just cast to the active device
                 _currentTime = 0
                 lastReportedTime = 0
-                
-                NSLog("insertTracksAfterCurrent: casting is active, casting track at index %d (local=%d)", currentIndex, isLocalFile ? 1 : 0)
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        // For local files, update UI after successful cast
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("insertTracksAfterCurrent: failed to cast track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        // Fall back to local playback if casting fails
-                        await MainActor.run {
-                            self.loadTrack(at: self.currentIndex)
-                            self.play()
-                        }
-                    }
-                }
+                castRequestedRow("insertTracksAfterCurrent", previous: nil, playsLocally: true)
             } else {
                 loadTrack(at: currentIndex)
                 // A failed load leaves `currentTrack` nil; see `playNow`.
@@ -547,37 +492,10 @@ extension AudioEngine {
         let wasCasting = isCastingActive
         
         if wasCasting {
-            // When casting, don't set up local playback - just update track metadata and cast
-            let track = playlist[currentIndex]
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-            
-            // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-            // For streaming, update immediately since there's no async delay
-            if !isLocalFile {
-                currentTrack = track
-            }
+            // When casting, don't set up local playback - just cast to the active device
             _currentTime = 0
             lastReportedTime = 0
-            
-            NSLog("playNow: casting is active, casting track at index %d (local=%d)", currentIndex, isLocalFile ? 1 : 0)
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    // For local files, update UI after successful cast
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("playNow: failed to cast track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    // Fall back to local playback if casting fails
-                    await MainActor.run {
-                        self.loadTrack(at: self.currentIndex)
-                        self.play()
-                    }
-                }
-            }
+            castRequestedRow("playNow", previous: nil, playsLocally: true)
         } else {
             startPlayNowLocally(PlayNowRequest(insertedRange: insertedRange,
                                                insertedTrackIDs: tracks.map(\.id),

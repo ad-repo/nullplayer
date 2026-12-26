@@ -135,7 +135,7 @@ actor EQCastCache {
 
     /// Where `track`'s render lives and what it must match; nil when EQ Cast does not apply.
     private func target(for track: Track) -> Target? {
-        // ponytail: cue tracks are skipped; render the range when cue casting exists.
+        // ponytail: cue songs are cast without their EQ; pass their offsets to `encode` when that is wanted.
         guard Self.isEnabled, let root = Self.folder, track.mediaType == .audio,
               track.playHistorySource != .radio, track.cueStartOffset == nil,
               let scope = track.eqProfileScopes.first,
@@ -241,7 +241,7 @@ actor EQCastCache {
         let part = file.deletingPathExtension().appendingPathExtension("part.flac")
         try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         do {
-            try await encode(source, curve: curve, to: part) { await report(.rendering, $0) }
+            try await encode(AVAudioFile(forReading: source), curve: curve, into: part) { await report(.rendering, $0) }
         } catch {
             try? files.removeItem(at: part)
             throw error
@@ -251,9 +251,10 @@ actor EQCastCache {
 
     /// 16-bit FLAC at the source's rate: Sonos S1 decodes only 16-bit FLAC, and any device may play it.
     /// Writing from an Int16 buffer is what makes Core Audio encode 16-bit; Float32 input gives 24.
-    private static func encode(_ source: URL, curve: EQCurve, to part: URL,
-                               report: (Double) async -> Void) async throws {
-        let input = try AVAudioFile(forReading: source)
+    /// `start` and `end`, in seconds, take a stretch of the file; a nil `curve` leaves the sound as it is.
+    static func encode(_ input: AVAudioFile, from start: TimeInterval = 0, to end: TimeInterval? = nil,
+                       curve: EQCurve?, into part: URL,
+                       report: (Double) async -> Void = { _ in }) async throws {
         let format = input.processingFormat
         let channels = Int(format.channelCount)
         guard channels <= 2 else { throw RenderError(reason: "\(channels) channels") }
@@ -268,17 +269,24 @@ actor EQCastCache {
               let float = samples.floatChannelData, let int16 = pcm.int16ChannelData else {
             throw RenderError(reason: "no buffers")
         }
-        let kernel = EQProfileKernel(maximumFrames: Int(chunk), sampleRate: format.sampleRate)
-        EQProfileCoefficients.design(curve, sampleRate: format.sampleRate)
-            .withUnsafeBufferPointer { kernel.reset(with: $0.baseAddress!) }
+        let kernel = curve.map { curve in
+            let kernel = EQProfileKernel(maximumFrames: Int(chunk), sampleRate: format.sampleRate)
+            EQProfileCoefficients.design(curve, sampleRate: format.sampleRate)
+                .withUnsafeBufferPointer { kernel.reset(with: $0.baseAddress!) }
+            return kernel
+        }
+        let first = AVAudioFramePosition((start * format.sampleRate).rounded())
+        let last = min(input.length, end.map { AVAudioFramePosition(($0 * format.sampleRate).rounded()) } ?? input.length)
+        guard first < last else { throw RenderError(reason: "nothing between \(start) and \(end ?? 0) s") }
+        input.framePosition = first
         // ponytail: hard clip at ±1.0 on hot boosts; add a peak-normalize pass if users hear it.
         var low: Float = -1, high: Float = 1, scale = Float(Int16.max)
-        while input.framePosition < input.length {
+        while input.framePosition < last {
             try Task.checkCancellation()
-            try input.read(into: samples, frameCount: chunk)
+            try input.read(into: samples, frameCount: min(chunk, AVAudioFrameCount(last - input.framePosition)))
             let frames = Int(samples.frameLength)
             guard frames > 0 else { break }
-            kernel.process(left: float[0], right: channels == 2 ? float[1] : nil, frames: frames)
+            kernel?.process(left: float[0], right: channels == 2 ? float[1] : nil, frames: frames)
             for channel in 0..<channels {
                 vDSP_vclip(float[channel], 1, &low, &high, float[channel], 1, vDSP_Length(frames))
                 vDSP_vsmul(float[channel], 1, &scale, float[channel], 1, vDSP_Length(frames))
@@ -286,7 +294,7 @@ actor EQCastCache {
             }
             pcm.frameLength = samples.frameLength
             try output.write(from: pcm)
-            await report(Double(input.framePosition) / Double(max(1, input.length)))
+            await report(Double(input.framePosition - first) / Double(last - first))
         }
     }
 
