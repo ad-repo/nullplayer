@@ -170,11 +170,14 @@ final class PlexampSkinStage {
 
     /// Where each `as` node was laid out, as `<name>X`… and `nodes.<name>` (`skins.md` § `as`). The
     /// program and the expressions read it from the next frame on, as they read anything a frame lays out.
-    private func publish(_ scene: PlexampScene) {
-        var nodes: [String: PlexampValue] = [:]
+    /// The player and a queue beside it are laid out apart but published in one space, the window's in skin
+    /// points (`origin`, where the scene sits), so a skin can join them (Trinitron's tube across both);
+    /// `merging` adds a second scene's to the first's.
+    private func publish(_ scene: PlexampScene, origin: CGPoint = .zero, merging: Bool = false) {
+        var nodes: [String: PlexampValue] = merging ? (machine.externals["nodes"].flatMap { if case .record(let r) = $0 { r } else { nil } } ?? [:]) : [:]
         scene.visit { n in
             guard let name = n.node.properties["as"] as? String else { return }
-            let r = n.frame
+            let r = n.frame.offsetBy(dx: origin.x, dy: origin.y)
             machine[name + "X"] = .float(Double(r.minX))
             machine[name + "Y"] = .float(Double(r.minY))
             machine[name + "W"] = .float(Double(r.width))
@@ -309,7 +312,7 @@ final class PlexampSkinStage {
                          topInset: topInset / CGFloat(metrics.scale))
         }
         lastScene = scene
-        publish(scene)
+        publish(scene, origin: CGPoint(x: playerRect.minX / CGFloat(metrics.scale), y: playerRect.minY / CGFloat(metrics.scale)))
         let w = Int((window.width * pixelRatio).rounded()), h = Int((window.height * pixelRatio).rounded())
         guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -352,7 +355,10 @@ final class PlexampSkinStage {
                 PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s),
                              content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)
             }
-            if let below { scrollColumn(below) }
+            if let below {
+                scrollColumn(below)
+                publish(below, origin: CGPoint(x: column.minX / s, y: column.minY / s), merging: true)
+            }
             renderer.scrollBox = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
             if let below { inRegion(column.origin) { renderer.draw(below, content: content, in: ctx) } }
             renderer.scrollBox = nil
