@@ -18,7 +18,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "eqConfiguration", "eqProfileController", "fillPlaceholders", "flushActiveRadioSession", "fullStereoNeeded",
         "gaplessPlaybackEnabled", "getEQBand", "getPreamp", "initializeCastPlayback",
         "insertTracksAfterCurrent", "isAnyCastingActive", "isAudioCastRoutingActive",
-        "isCastingActive", "isEQEnabled", "isHeadless", "isShufflingAlbums", "isStreamingPlayback", "lastReportedTime",
+        "isCastingActive", "isEQEnabled", "isHeadless", "isLoading", "isShufflingAlbums", "isStreamingPlayback", "lastReportedTime",
         "loadFiles", "loadFolder", "loadTracks", "magnitudesNeeded", "matchingEQPreset", "moveTrack", "moveTracks",
         "next", "nextAlbum", "pause", "pauseCastPlayback", "pauseFadeEnabled", "play", "playNow", "playTrack",
         "playbackSpeed", "playlist", "playlistName", "previous", "previousAlbum", "readPlaybackSnapshot", "removeBeatConsumer",

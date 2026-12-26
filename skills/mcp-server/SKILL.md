@@ -125,6 +125,9 @@ each family's remembered skin; at a menu's top level "current" follows only the 
 "what skin is this?" is one call (`Classic › A › Aj`). Deeper, a ticked submenu is not a branch
 choice: the cube ticks the face in front, and all six faces stay current.
 
+- A bare name is matched across families, first family first: `amp` picks AIMP's AMP, not Plexamp's
+  Amp. Pick a Plexamp skin by its path, `skin {name:"Plexamp › A › amp"}`, or list the group first
+  (`skin {filter:"Plexamp › A"}`) and pick its ref.
 - `name:"random"` fires an unticked row among `filter`'s, drawn only from groups of 8+ choices (a
   family's or a face's skins, letter groups pooled), never a setting group like `cPro-Cube › Size`,
   nor a command listed beside skins (`Favorites › Remove …`).
@@ -204,7 +207,7 @@ per-family code. A new menu item reaches models with no change here.
 Two hooks on `MCPMenu.Source` keep tool-specific behaviour out of the shared menu code:
 - **`settle`**, what a pick waits for before it answers (300 ms when not given). `skin` uses
   `MCPSkinLoad.settle`: a skin file that loads after the click (`.wal`, `.wmz`, Audion, Sonique,
-  AIMP) is waited for until no load holds `SkinLoadingOverlay` and `WindowManager.hostedSkinIdentity`
+  AIMP, Plexamp) is waited for until no load holds `SkinLoadingOverlay` and `WindowManager.hostedSkinIdentity`
   is the file picked, up to 60 s, then `Done: … ✓ (loaded)`; a timeout is an error naming what is on
   screen. It reads shared state only, so no family's load path changes. A family switch does not wait.
   Next/Previous Skin and Next/Previous Favorite are fired as the row they step to

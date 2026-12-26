@@ -1,0 +1,48 @@
+import CoreGraphics
+import XCTest
+@testable import NullPlayer
+
+/// What a Plexamp frame costs (`plexamp-skin-guide/reference/harness.md` § *Frame cost*): six skins at
+/// 390×760 points, 2x (780×1520 px), the clock and position moving a 30th of a second a frame as they do
+/// live. Prints `PLEXAMP_FRAME <skin> ms=<mean> <phase>=<ms>…`; run it on an optimised build to compare.
+final class PlexampFrameCostTests: XCTestCase {
+    func testFrameCost() throws {
+        let names = (ProcessInfo.processInfo.environment["PLEXAMP_FRAME_SKINS"] ?? "ipod-nano-4th-generation,wheel,amp,glass,flow,tracer")
+            .split(separator: ",").map(String.init)
+        let urls = try PlexampCorpus.skinURLs()
+        let shaders = PlexampShaderRuntime()
+        let frames = Int(ProcessInfo.processInfo.environment["PLEXAMP_FRAME_COUNT"] ?? "") ?? 30
+        // `PLEXAMP_FRAME_SIZE=960x640` measures the live window's size instead.
+        let dims = (ProcessInfo.processInfo.environment["PLEXAMP_FRAME_SIZE"] ?? "390x760").split(separator: "x").compactMap { Double($0) }
+        let window = dims.count == 2 ? CGSize(width: dims[0], height: dims[1]) : CGSize(width: 390, height: 760)
+        for name in names {
+            guard let url = urls.first(where: { $0.deletingPathExtension().lastPathComponent == name }) else { continue }
+            let skin = try PlexampSkin(url: url)
+            let stage = PlexampSkinStage(skin: skin, shaders: shaders)
+            PlexampFixture.apply(to: stage)
+            let m = stage.machine
+            func step(_ k: Int) {
+                let t = 12 + Double(k) / 30
+                m.inputs["time"] = .float(t); m.inputs["realTime"] = .float(t)
+                m.inputs["dt"] = .float(1.0 / 30); m.inputs["realDt"] = .float(1.0 / 30)
+                m.inputs["position"] = .float(48 + Double(k) / 30)
+                m.inputs["progress"] = .float((48 + Double(k) / 30) / 214)
+            }
+            for k in 0..<3 { step(k); _ = stage.frame(window: window, pixelRatio: 2) }
+            // The best of three rounds: other work on the machine only ever adds time.
+            var ms = Double.infinity
+            var best: [String: Double] = [:]
+            for round in 0..<3 {
+                PlexampFrameClock.reset()
+                let start = CFAbsoluteTimeGetCurrent()
+                for k in 0..<frames { step(3 + round * frames + k); _ = stage.frame(window: window, pixelRatio: 2) }
+                let mean = (CFAbsoluteTimeGetCurrent() - start) * 1000 / Double(frames)
+                if mean < ms { ms = mean; best = PlexampFrameClock.totals }
+            }
+            PlexampFrameClock.enabled = false
+            let phases = best.sorted { $0.key < $1.key }
+                .map { "\($0.key)=\(String(format: "%.2f", $0.value * 1000 / Double(frames)))" }.joined(separator: " ")
+            print("PLEXAMP_FRAME \(name) ms=\(String(format: "%.2f", ms)) \(phases)")
+        }
+    }
+}

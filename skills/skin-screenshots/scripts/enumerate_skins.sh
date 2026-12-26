@@ -18,7 +18,7 @@ export NULLPLAYER_PID="$PID"
 rows=$(mcp_skin_rows) || { echo "FAIL  could not read the Skins menu over MCP" >&2; exit 1; }
 printf '%s\n' "$rows" | awk -F'\t' -v OFS='\t' '
   BEGIN { sys["Classic"] = "classic"; sys["Original"] = "original"; sys["Modern"] = "modern"; sys["Media Player"] = "wmp"
-          sys["Audion Faces"] = "audion"; sys["Sonique"] = "sonique"; sys["AIMP"] = "aimp" }
+          sys["Audion Faces"] = "audion"; sys["Sonique"] = "sonique"; sys["AIMP"] = "aimp"; sys["Plexamp"] = "plexamp" }
   $1 in sys { label = $2; gsub(/[^A-Za-z0-9._-]+/, "-", label); gsub(/^-|-$/, "", label)
               print sys[$1], $1, $2, sys[$1] "_" label }' |
 if [ -s "$EXCLUDE_FILE" ]; then grep -vFf "$EXCLUDE_FILE"; else cat; fi

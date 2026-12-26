@@ -39,6 +39,9 @@ protocol LibraryBrowserWindowProviding: ModeDependentWindow, LibraryBackdropHost
     /// Reload browser data (called when source changes or servers refresh)
     func reloadData()
 
+    /// Open the Artists tab on a track's artist, or its album under the artist
+    func reveal(_ track: Track, album: Bool)
+
     /// Show the Plex account linking sheet
     func showLinkSheet()
 

@@ -24,10 +24,7 @@ enum UnfocusedSelection {
     /// keeps its selection when the skin declares neither.
     static func dims(in window: NSWindow?) -> Bool {
         let isKey = window?.isKeyWindow ?? true
-        switch WindowManager.shared.uiMode.controllerFamily {
-        case .winampModern, .cube: return false
-        case .classic, .nullPlayerModern, .wmp, .audion, .sonique, .aimp: return !isKey
-        }
+        return !WindowManager.shared.uiMode.controllerFamily.runsWalEngine && !isKey
     }
 
     /// `WindowManager.hostedSurfaceStyle` for a surface in `window`. An unfocused `.wal` fallback

@@ -76,7 +76,7 @@ enum MCPSkinLoad {
             // A face is a folder named in full: its dot is not an extension ("BiPolar 1.0").
             return { URL(fileURLWithPath: $0).lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }
         case #selector(MenuActions.selectWMPSkin(_:)), #selector(MenuActions.selectSoniqueSkin(_:)),
-             #selector(MenuActions.selectAIMPSkin(_:)):
+             #selector(MenuActions.selectAIMPSkin(_:)), #selector(MenuActions.selectPlexampSkin(_:)):
             guard let name = item.representedObject as? String else { return nil }
             // Named by its file without the extension, so "corona.wmz.wmz" is "corona.wmz": matching
             // the full file name too would take corona.wmz's own file for that pick.

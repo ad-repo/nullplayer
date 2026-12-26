@@ -1,6 +1,6 @@
 ---
 name: app-control
-description: Launch, configure, drive, screenshot and measure the running NullPlayer app. Use when asked to run / launch / start the app, click or drag a control, reproduce a defect on screen, "open skin X", "show me it working", set up a test scenario, capture a window, check that every window opens, stretches and closes, or hand the user a loaded interactive session. Covers every skin family (Classic, Original, Original-Metal, Winamp Modern .wal, Windows Media Player .wmz, Audion faces, Sonique .sgf) and names the canonical test-data targets.
+description: Launch, configure, drive, screenshot and measure the running NullPlayer app. Use when asked to run / launch / start the app, click or drag a control, reproduce a defect on screen, "open skin X", "show me it working", set up a test scenario, capture a window, check that every window opens, stretches and closes, or hand the user a loaded interactive session. Covers every skin family (Classic, Original, Original-Metal, Winamp Modern .wal, Windows Media Player .wmz, Audion faces, Sonique .sgf, AIMP, Plexamp) and names the canonical test-data targets.
 ---
 
 # Controlling the app
@@ -107,6 +107,8 @@ skills/app-control/scripts/launch.sh modern:NeonWave        # Original submenu
 skills/app-control/scripts/launch.sh "metal:Brushed Steel"  # Original-Metal submenu
 skills/app-control/scripts/launch.sh "audion:Black Bar"     # Audion face → -uiMode audion
 skills/app-control/scripts/launch.sh cube                   # cube mode, its saved faces → -uiMode cube
+skills/app-control/scripts/launch.sh plexamp:wheel          # installed Plexamp skin → -uiMode plexamp (DEBUG)
+skills/app-control/scripts/launch.sh /abs/x.plexampskin     # a Plexamp skin by path, imported via -plexampSkinPath (DEBUG)
 ```
 
 It prints one line — `LAUNCH PASS: wmp skin 'corona'  pid … log /tmp/np.log` — or `LAUNCH FAIL: …`
@@ -201,7 +203,7 @@ $C play '{"query":"kid a"}'; $C now_playing
   `groupshot.py`, `size-isolation-test.sh` and `skin-mode-switch-test.sh` drive the app through it;
   the window census and interaction matrix use it to clear windows, and keep the menu toggles they test.
 - **A skin pick waits for the load.** For a skin file that loads after the click (`.wal`, `.wmz`,
-  Audion, Sonique, AIMP), `skin` returns once no load holds the loader and the skin on screen is
+  Audion, Sonique, AIMP, Plexamp), `skin` returns once no load holds the loader and the skin on screen is
   the one picked, replying `Done: … ✓ (loaded)`, or fails after 60 s naming what is on screen
   (`MCPSkinLoad`). A family switch ("Switch to …") does not wait for the family's own skin.
 - **`window {name:"all", show:false}`** hides every window but the main one: the rows the Windows
