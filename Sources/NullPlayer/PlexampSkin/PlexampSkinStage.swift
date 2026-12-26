@@ -16,8 +16,11 @@ final class PlexampSkinStage {
     /// the window (`PlexampSkinMetrics.compute`).
     var zoom = 1.0
     /// Window points at the top kept clear for the window's controls: the desktop's traffic lights
-    /// (28 in Plexamp's window, measured), 0 without them.
+    /// (`desktopTopInset`), 0 without them.
     var topInset: CGFloat = 0
+    /// The traffic lights' band in Plexamp's window, measured with a probe skin: 28 points, whatever height the
+    /// system's own title bar is (32 points on current macOS).
+    static let desktopTopInset: CGFloat = 28
     /// How far the page is pulled past its end, in skin points (a trackpad's rubber-band; 0 at rest): down past
     /// the player's top above 0, up past the below tree's end below 0.
     var pull: CGFloat = 0

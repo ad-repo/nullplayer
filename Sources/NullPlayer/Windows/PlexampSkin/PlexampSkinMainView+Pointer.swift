@@ -14,6 +14,9 @@ extension PlexampSkinMainView {
             window?.performDrag(with: event)
             return
         }
+        // A double click's second press on a queue row: the first played the row and the queue moved under the
+        // pointer, so this one would play another.
+        if event.clickCount > 1, h.node.entry != nil { return }
         let n = h.node, p = h.local(viewPoint(event))
         pressedAt = viewPoint(event)
         pressedTime = ProcessInfo.processInfo.systemUptime

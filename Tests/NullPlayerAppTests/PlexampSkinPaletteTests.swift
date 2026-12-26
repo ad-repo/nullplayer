@@ -24,6 +24,21 @@ final class PlexampSkinPaletteTests: XCTestCase {
         }
     }
 
+    /// The ground is the player's body: the nano's blue case, not the white screen inside it, which covers more of
+    /// the frame; GBA SP's blue device, not the dark backdrop at its sides.
+    func testTheGroundIsThePlayersBody() throws {
+        let folder = PlexampCorpus.folder
+        let nano = folder.appendingPathComponent("ipod-nano-4th-generation.plexampskin")
+        let gba = folder.appendingPathComponent("gba-sp.plexampskin")
+        guard FileManager.default.fileExists(atPath: nano.path), FileManager.default.fileExists(atPath: gba.path) else {
+            throw XCTSkip("no Plexamp corpus")
+        }
+        for url in [nano, gba] {
+            let ground = PlexampSkinPalette.windowStyle(for: try PlexampSkin(url: url)).background.usingColorSpace(.sRGB)!
+            XCTAssertGreaterThan(ground.blueComponent - ground.redComponent, 0.3, "\(url.lastPathComponent) wears its blue")
+        }
+    }
+
     /// The cover's palette skips its black ground, as Plexamp's does for the oracle's cover (ProbeD: art0
     /// #4b4044 and three dark reds, no black). Against all 47 skins at 960x640 this took the mean from 9.94 to 8.89.
     func testTheArtPaletteSkipsTheCoversBlackGround() throws {

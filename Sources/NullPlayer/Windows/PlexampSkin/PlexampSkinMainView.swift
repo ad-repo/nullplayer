@@ -228,8 +228,9 @@ final class PlexampSkinMainView: NSView {
         content.held = held
         stage.content = content
         let pixelRatio = Double(window?.backingScaleFactor ?? 2), size = bounds.size
-        // The title bar the traffic lights sit in, which the skin is drawn under (`safe` keeps clear of it).
-        stage.topInset = window.map { $0.frame.height - $0.contentLayoutRect.height } ?? 0
+        // Under a title bar (none in full screen) the skin keeps clear of Plexamp's band, not the system's height.
+        let titled = window.map { $0.frame.height > $0.contentLayoutRect.height } ?? false
+        stage.topInset = titled ? PlexampSkinStage.desktopTopInset : 0
         needsFrame = false
         inFlight = true
         let state = frameState

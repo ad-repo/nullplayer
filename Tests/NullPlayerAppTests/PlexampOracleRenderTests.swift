@@ -101,7 +101,7 @@ enum PlexampOracleFixture {
         stage.content = content
         stage.zoom = 0.8
         // Plexamp's window draws the traffic lights over the skin, a 28-point band a `safe` node keeps clear of.
-        stage.topInset = 28
+        stage.topInset = PlexampSkinStage.desktopTopInset
         let m = stage.machine
         m.inputs["playing"] = .bool(false)
         m.inputs["position"] = .float(position)

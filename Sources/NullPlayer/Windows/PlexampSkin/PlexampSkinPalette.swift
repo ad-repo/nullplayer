@@ -18,7 +18,9 @@ struct PlexampPresentedSkin {
 /// The colours NullPlayer's own windows wear beside a Plexamp skin. A skin declares no palette, so
 /// they are read from the player it draws, as Audion's are from its drawn face:
 ///
-/// - **ground**: the dominant colour of the drawn player;
+/// - **ground**: the player's body, the dominant colour at its sides (a flat screen inside a shaded case, the
+///   nano's white in its blue, outvotes the case over the whole frame), unless the whole frame's is clearly more
+///   vivid (a coloured device on a dark backdrop, GBA SP);
 /// - **text / current text**: the colour most of its words are set in, and its largest text's (the title);
 /// - **selection**: its most vivid colour (its accent), kept apart from the ground.
 ///
@@ -39,7 +41,7 @@ enum PlexampSkinPalette {
 
     static func roles(drawn: CGImage, scene: PlexampScene) -> SkinnedSurfaceRoles {
         let palette = PlexampArtPalette.compute(drawn)
-        let ground = SkinnedSurfaceStyle.dominantColor(of: drawn) ?? color(palette.colors[0])
+        let ground = body(of: drawn) ?? color(palette.colors[0])
         var area: [UInt32: CGFloat] = [:]
         var largest: (size: Double, color: UInt32)?
         scene.visit { n in
@@ -54,6 +56,27 @@ enum PlexampSkinPalette {
             preferring: [color(palette.accent), SkinnedSurfaceStyle.blend(ground, toward: readable, by: 0.35)],
             on: ground, threshold: 1.3)
         return roles(background: ground, text: text, currentText: current, selection: selection)
+    }
+
+    /// The ground (see the type's comment): measured over the 47 corpus skins, it changes only the nano (white to
+    /// its blue case), CD Player (its dark disc to its silver body), Discovery (its black panels to its pale
+    /// console), Haight, Trinitron and Kaleido.
+    static func body(of drawn: CGImage) -> NSColor? {
+        let whole = SkinnedSurfaceStyle.dominantColor(of: drawn)
+        let w = drawn.width, h = drawn.height, side = Int(Double(w) * 0.06)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return whole }
+        ctx.draw(drawn, in: CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.clear(CGRect(x: side, y: 0, width: w - 2 * side, height: h))
+        guard let sides = ctx.makeImage().flatMap({ SkinnedSurfaceStyle.dominantColor(of: $0) }) else { return whole }
+        func chroma(_ c: NSColor) -> CGFloat {
+            guard let c = c.usingColorSpace(.sRGB) else { return 0 }
+            let v = [c.redComponent, c.greenComponent, c.blueComponent]
+            return v.max()! - v.min()!
+        }
+        guard let whole, chroma(whole) > chroma(sides) + 0.1 else { return sides }
+        return whole
     }
 
     private static func color(_ c: UInt32) -> NSColor {
