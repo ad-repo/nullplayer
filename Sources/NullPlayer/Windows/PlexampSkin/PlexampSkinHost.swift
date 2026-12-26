@@ -11,6 +11,12 @@ final class PlexampSkinHost {
     /// The light theme in place of Plexamp's default dark one (the `dark` input).
     static let lightThemeKey = "plexampLightTheme"
 
+    /// The app's theme as the `dark` input: Plexamp's own, Dark unless the listener picks Light (its default,
+    /// whatever the Mac's appearance: measured against the oracle on a Light Mac).
+    nonisolated static func applyTheme(to machine: PlexampMachine) {
+        machine.inputs["dark"] = .bool(!UserDefaults.standard.bool(forKey: lightThemeKey))
+    }
+
     /// The desktop state Plexamp opens in: the queue beside the player, as its Side by Side is by default.
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [besideKey: true])
@@ -123,10 +129,8 @@ final class PlexampSkinHost {
         // A volume raised while muted ends the mute: the next `mute` puts the new one aside.
         if engine.volume > 0 { mutedVolume = nil }
         machine.inputs["muted"] = .bool(mutedVolume != nil)
-        // The app's theme: read each frame, so a change in System Settings reaches the skin live.
-        // Plexamp's own theme, Dark unless the listener picks Light (its default, whatever the Mac's
-        // appearance: measured against the oracle on a Light Mac).
-        machine.inputs["dark"] = .bool(!UserDefaults.standard.bool(forKey: Self.lightThemeKey))
+        // Read each frame, so the theme's change reaches the skin live.
+        Self.applyTheme(to: machine)
         machine.inputs["buffering"] = .bool(engine.isLoading)
         machine.inputs["eq"] = .bool(engine.isEQEnabled())
         machine.inputs["seekprint"] = .array(details.seekprint)

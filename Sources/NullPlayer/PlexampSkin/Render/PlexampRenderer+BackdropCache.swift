@@ -12,6 +12,18 @@ extension PlexampRenderer {
                                     "translateY", "rotate", "rotateX", "rotateY", "blend", "shadow", "shadowBlur",
                                     "shadowX", "shadowY", "density", "fit"]
 
+    /// How far the scene's blurs spread past their frames, in points (`drawBlurred` and `drawBackdropBlur` pad by
+    /// three sigmas): the widest of them, so a clip to the column and that reach keeps every one whole.
+    func blurReach(_ scene: PlexampScene) -> CGFloat {
+        var reach = 0.0
+        scene.visit { n in
+            for key in ["blur", "backdropBlur"] {
+                if let amount = num(n, key), amount > 0.01 { reach = max(reach, amount * 3) }
+            }
+        }
+        return CGFloat(reach)
+    }
+
     /// Draws as many of `children` (the root's, in order) as lead with backdrop layers that can be kept, as one
     /// picture, and returns how many it drew.
     func drawBackdropGroup(_ children: [PlexampSceneNode], in ctx: CGContext) -> Int {

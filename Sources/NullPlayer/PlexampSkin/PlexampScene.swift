@@ -134,8 +134,8 @@ final class PlexampScene {
         let y = newYoga(scene)
         scene.yoga = y
         let machine = skin.machine
-        let picture = scene.node.properties["image"] as? String == "artist" ? "artistAspect" : "artAspect"
-        PlexampYogaStyle.apply(scene.node.style, to: y, pictureAspect: machine.inputs[picture].number)
+        PlexampYogaStyle.apply(scene.node.style, to: y,
+                               pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: machine))
         if let entry = scene.entry { machine.externals["item"] = entry }
 
         if scene.type == "text" {
@@ -267,7 +267,7 @@ final class PlexampScene {
         scene.frame = frame
         if let inner = scene.innerRoot {
             let fitted = PlexampYogaStyle.contained(frame, style: scene.node.style, properties: scene.node.properties,
-                                                    artAspect: skin.machine.inputs["artAspect"].number)
+                                                    pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: skin.machine))
             scene.frame = fitted
             YGNodeStyleSetWidth(inner, Float(fitted.width))
             YGNodeStyleSetHeight(inner, Float(fitted.height))

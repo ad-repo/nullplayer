@@ -565,10 +565,8 @@ final class PlexampRenderer {
     /// The node's shader drawn over `frame`, its picture at the device's pixels (`atDensity`: at the node's
     /// `density`, as a `feedback` keeps its frames). `extra` are textures of the frame's own (a `post`'s
     /// `content`, a `feedback`'s `previous`), which change every frame, so a shader given any is never cached.
-    /// `waits`: this frame's result, even in the window, for a shader that reads its own last one (`feedback`):
-    /// one handed back a frame late would start each frame from the one two before, two chains drawn in turn.
     func shaderImage(_ n: PlexampSceneNode, frame: CGRect, image: CGImage?,
-                     extra: [String: PlexampShaderRuntime.Input] = [:], atDensity: Bool = false, waits: Bool = false) -> CGImage? {
+                     extra: [String: PlexampShaderRuntime.Input] = [:], atDensity: Bool = false) -> CGImage? {
         guard let shaders, let name = n.node.properties["shader"] as? String, let source = skin.package.shaders[name],
               let compiled = try? shaders.compile(name, source: source, library: skin.json["library"] as? String) else { return nil }
         let density = num(n, "density").map { min($0, pixelScale) } ?? pixelScale
@@ -593,7 +591,7 @@ final class PlexampRenderer {
         for u in compiled.shader.uniforms where !u.name.hasPrefix("_") && !u.name.hasSuffix("_xf") && !u.name.hasSuffix("_size") {
             values.append(value(u))
         }
-        let key = "\(ObjectIdentifier(n.node))/\(n.entry.map { "\(PlexampBuiltins.member($0, "queueIndex").number)" } ?? "")"
+        let key = Self.shaderKey(n)
         if let hit = shaderCache[key], hit.signature == values, hit.image.width == Int(output.width), hit.image.height == Int(output.height),
            extra.isEmpty {
             shaderCurrent.insert(key)
@@ -612,7 +610,9 @@ final class PlexampRenderer {
                 }
             }
         }
-        if waits { return shaders.run(compiled, pixels: pixels, output: output, scale: density, value: value, inputs: inputs) }
+        // A `feedback` shader reads its own last frame, so its result is waited for, even in the window: one handed
+        // back a frame late would start each frame from the one two before, two chains drawn in turn.
+        if n.type == "feedback" { return shaders.run(compiled, pixels: pixels, output: output, scale: density, value: value, inputs: inputs) }
         guard let result = shaders.run(compiled, key: key, tag: values, pixels: pixels, output: output, scale: density, value: value, inputs: inputs)
         else { return nil }
         if shaderCache.count > 512 { shaderCache.removeAll() }
@@ -624,7 +624,12 @@ final class PlexampRenderer {
 
     /// Whether a shader node's last draw showed its own values' result (`drawBackdropGroup` keeps only such a picture).
     func shaderDrawnCurrent(_ n: PlexampSceneNode) -> Bool {
-        shaderCurrent.contains("\(ObjectIdentifier(n.node))/\(n.entry.map { "\(PlexampBuiltins.member($0, "queueIndex").number)" } ?? "")")
+        shaderCurrent.contains(Self.shaderKey(n))
+    }
+
+    /// A shader node's cache slot: its tree node, and the queue entry it draws for.
+    private static func shaderKey(_ n: PlexampSceneNode) -> String {
+        "\(ObjectIdentifier(n.node))/\(n.entry.map { "\(PlexampBuiltins.member($0, "queueIndex").number)" } ?? "")"
     }
 
     /// The cover cropped to fill a node of `size` points, as a shader's `image` sees it.

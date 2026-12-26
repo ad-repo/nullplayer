@@ -16,7 +16,9 @@ extension MenuActions {
     @objc func togglePlexampLightTheme() {
         let defaults = UserDefaults.standard
         defaults.set(!defaults.bool(forKey: PlexampSkinHost.lightThemeKey), forKey: PlexampSkinHost.lightThemeKey)
-        // The window style is read from the skin drawn in its theme, so it is read again.
+        // The window style is read from a frame drawn in the theme, and that frame is drawn through the skin's own
+        // machine, which the live view is drawing with. Recomputing it in place would race that view, so the skin
+        // is loaded afresh (off the main thread) instead of only the palette being redone.
         (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.reloadSelectedSkin()
     }
 

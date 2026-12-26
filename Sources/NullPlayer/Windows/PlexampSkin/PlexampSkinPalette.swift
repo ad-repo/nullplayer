@@ -37,7 +37,7 @@ enum PlexampSkinPalette {
     static func windowStyle(for skin: PlexampSkin) -> SkinnedSurfaceStyle {
         let stage = PlexampSkinStage(skin: skin)
         // In the theme the window draws it in (`PlexampSkinHost`): Canon's paper is cream only in the light one.
-        stage.machine.inputs["dark"] = .bool(!UserDefaults.standard.bool(forKey: PlexampSkinHost.lightThemeKey))
+        PlexampSkinHost.applyTheme(to: stage.machine)
         guard let drawn = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return neutral }
         return SkinnedSurfaceStyle(roles: roles(drawn: drawn, scene: scene)).wearing(face: drawn)
     }

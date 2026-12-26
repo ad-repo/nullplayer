@@ -126,11 +126,18 @@ enum PlexampYogaStyle {
         }
     }
 
+    /// The width over height of the picture a node shows, which `"aspectRatio": "art"` takes: the artist's
+    /// where the node shows it (`image: "artist"`), else the cover's (`PlexampRenderer.artImage` resolves it alike).
+    static func pictureAspect(for node: PlexampNode, machine: PlexampMachine) -> Double {
+        let artist = node.value("image", machine: machine)?.text == "artist"
+        return machine.inputs[artist ? "artistAspect" : "artAspect"].number
+    }
+
     /// A `contain` node's box: the largest of its aspect ratio inside the one its style gave it, placed
     /// by `containAlign` (`start`, `center`, `end`, or one word per axis).
-    static func contained(_ frame: CGRect, style: [String: Any], properties: [String: Any], artAspect: Double) -> CGRect {
+    static func contained(_ frame: CGRect, style: [String: Any], properties: [String: Any], pictureAspect: Double) -> CGRect {
         let raw = style["aspectRatio"] ?? properties["aspectRatio"]
-        var aspect = (raw as? String) == "art" ? artAspect : Double(float(raw) ?? 0)
+        var aspect = (raw as? String) == "art" ? pictureAspect : Double(float(raw) ?? 0)
         if aspect <= 0 { aspect = (raw as? String) == "art" ? 1 : 0 }
         guard aspect > 0, frame.width > 0, frame.height > 0 else { return frame }
         var size = frame.size

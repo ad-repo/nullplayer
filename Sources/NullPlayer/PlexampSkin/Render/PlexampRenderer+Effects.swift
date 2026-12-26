@@ -44,7 +44,7 @@ extension PlexampRenderer {
             base = previous
             for _ in 0..<max(1, min(64, Int(num(n, "iterations") ?? 1))) {
                 let input = PlexampShaderRuntime.Input(image: base, scale: CGSize(width: density, height: density), lasting: false)
-                base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input], atDensity: true, waits: true) ?? base
+                base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input], atDensity: true) ?? base
             }
         } else {
             base = transformed(n, frame: frame, density: density, previous: previous)
