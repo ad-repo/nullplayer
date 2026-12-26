@@ -102,13 +102,13 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     /// Each setting's value as the skin reads it now.
     var skinSettingValues: [String: Double] {
-        guard let skin = skinView.skin else { return [:] }
-        return Dictionary(uniqueKeysWithValues: skinSettings.map { ($0.key, skin.machine[$0.key].number) })
+        skinView.shown?.settings ?? [:]
     }
 
     func setSkinSetting(_ key: String, to value: Double) {
         guard let skin = skinView.skin else { return }
-        skin.machine[key] = .float(value)
+        skinView.change { $0.machine[key] = .float(value) }
+        skinView.drawFrame()
         settingsStore.set(value, for: key, skin: skin.name)
     }
 
@@ -116,7 +116,10 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     func resetSkinSettings() {
         guard let skin = skinView.skin else { return }
         settingsStore.reset(skin: skin.name)
-        for s in skinSettings { skin.machine[s.key] = .float(s.initial) }
+        skinView.change { stage in
+            for s in stage.skin.settings { stage.machine[s.key] = .float(s.initial) }
+        }
+        skinView.drawFrame()
     }
 
     // MARK: - The window's controls
@@ -192,16 +195,16 @@ extension PlexampSkinMainWindowController: SkinFileMainWindow {}
 /// scrolled up into under the player, or already on screen in its column beside it (skins.md § `below`).
 /// A skin without one, or whose `queueAt` is `app` or `none`, leaves the playlist NullPlayer's.
 extension PlexampSkinMainWindowController: SkinSurfaceRouter {
-    func drawsSurface(_ surface: SkinSurface) -> Bool { surface == .playlist && skinView.stage?.hasQueue == true }
+    func drawsSurface(_ surface: SkinSurface) -> Bool { surface == .playlist && skinView.shown?.hasQueue == true }
 
     func isShowingSurface(_ surface: SkinSurface) -> Bool { surface == .playlist && skinView.isQueueShowing }
 
     /// Beside the player the column is always there: nothing for a toggle to put away.
-    func toggleClosesSurface(_ surface: SkinSurface) -> Bool { skinView.stage?.columnRect == nil }
+    func toggleClosesSurface(_ surface: SkinSurface) -> Bool { skinView.shown?.columnRect == nil }
 
     func revealSurface(_ surface: SkinSurface, toggle: Bool, restoredFrame: NSRect?) {
-        guard surface == .playlist, toggle || !skinView.isQueueShowing else { return }
-        skinView.toggleQueue()
+        guard surface == .playlist else { return }
+        skinView.scrollToQueue { toggle ? !$0 : true }
     }
 }
 

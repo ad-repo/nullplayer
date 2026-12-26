@@ -13,9 +13,9 @@ struct PlexampTreeVariant: Hashable {
 /// One node of an expanded tree: parts placed, parameters given, named styles and blocks merged.
 /// What is still `"=…"` is worked out per frame.
 final class PlexampNode {
-    var type: String
+    let type: String
     /// Every key but `children`, `item`, `style` and the blocks, as the JSON gave it.
-    var properties: [String: Any]
+    let properties: [String: Any]
     /// The Yoga layout, merged.
     var style: [String: Any]
     var children: [PlexampNode]
@@ -27,8 +27,8 @@ final class PlexampNode {
     var when: [String]
     /// Properties, conditions and text values compiled against the skin's machine, by key.
     var compiled: [String: PlexampProperty] = [:]
-    /// A `particles` node's or a text's `glyphs` item program, compiled the first time it draws.
-    var itemProgram: PlexampItemProgram?
+    /// The outer nil is not compiled yet, the inner one that it doesn't compile.
+    private var compiledItemProgram: PlexampItemProgram??
     /// Whether this node or a child reads `item.at` (a repeat's eased place) or `item.swipe` (a swipe under
     /// way): found once, when the node is built, as the properties never change after that.
     let readsItemAt: Bool
@@ -46,6 +46,17 @@ final class PlexampNode {
         func props(_ text: String) -> Bool { properties.values.contains { ($0 as? String)?.contains(text) == true } }
         readsItemAt = props("item.at") || children.contains { $0.readsItemAt }
         readsItemSwipe = props("item.swipe") || children.contains { $0.readsItemSwipe }
+    }
+
+    /// A `particles` node's or a text's `glyphs` item program, compiled the first time it draws; nil if it doesn't.
+    func itemProgram(_ source: String, machine: PlexampMachine) -> PlexampItemProgram? {
+        if let compiledItemProgram { return compiledItemProgram }
+        var program: PlexampItemProgram?
+        do { program = try PlexampItemProgram(source: source, machine: machine) } catch {
+            NSLog("PlexampSkin: an item program doesn't compile: %@", "\(error)")
+        }
+        compiledItemProgram = .some(program)
+        return program
     }
 
     func visit(_ body: (PlexampNode) -> Void) {

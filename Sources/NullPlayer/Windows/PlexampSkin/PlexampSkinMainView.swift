@@ -5,18 +5,20 @@ import AppKit
 /// a dial. Anywhere else a press drags the window.
 ///
 /// The frames are drawn on a thread of their own (`frames`), so the main thread only sets a frame's inputs
-/// and shows its picture. A frame is only ever started from the main thread, and the main thread waits for
-/// the one being drawn before it reads or sets anything of the skin's (`stage`, `skin`), so the two never
-/// touch the skin at once.
+/// and shows its picture. The stage and the skin's machine are the frame thread's while it draws: the main thread
+/// reads the last frame's snapshot (`shown`) and leaves what it changes for the frame to be in (`change`). Only a
+/// resize and a skin switch wait for a frame.
 @MainActor
 final class PlexampSkinMainView: NSView {
-    /// The stage, once the frame being drawn (if any) is in: the main thread's every read and write of it waits so.
-    var stage: PlexampSkinStage? {
-        settle()
-        return drawnStage
-    }
-    private var drawnStage: PlexampSkinStage?
-    private let frames = DispatchQueue(label: "NullPlayer.PlexampFrames", qos: .userInteractive)
+    /// Touched only here and in `change`, with no frame in flight.
+    private var stage: PlexampSkinStage?
+    /// The frame on screen, for the pointer, accessibility and the menus.
+    private(set) var shown: PlexampFrameSnapshot?
+    /// What the main thread changes of the skin while a frame is being drawn, for when it is in.
+    private var changes: [(PlexampSkinStage) -> Void] = []
+    /// What the skin's program asked for, done by the next tick.
+    private var actions: [PlexampAction] = []
+    let frames = DispatchQueue(label: "NullPlayer.PlexampFrames", qos: .userInteractive)
     /// What the frame thread is handed and hands back (`PlexampFrameState`).
     private let frameState = PlexampFrameState()
     /// Whether a frame is being drawn and not yet shown.
@@ -25,9 +27,9 @@ final class PlexampSkinMainView: NSView {
     lazy var queueMenu = PlexampQueueMenuTarget()
     private var displayLink: CADisplayLink?
     /// What the pointer is doing: a press on a control and how it is moved (`PlexampSkinMainView+Pointer`).
-    var gesture: Gesture = .idle {
-        didSet { stage?.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key) }
-    }
+    var gesture: Gesture = .idle
+    /// The control under the pointer.
+    private var hovered: PlexampRenderer.ControlKey?
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
 
@@ -79,32 +81,30 @@ final class PlexampSkinMainView: NSView {
 
     /// UI Size, as Plexamp desktop's Font Size: it zooms the skin inside the window, which keeps its size.
     var uiScale: CGFloat = 1 {
-        didSet { stage?.zoom = Self.zoom(uiScale); drawFrame() }
+        didSet { drawFrame() }
     }
     /// Window points per skin point: Plexamp's Normal Font Size is 0.8 (skins.md § `scale`), at UI Size 100%.
     nonisolated static func zoom(_ uiScale: CGFloat) -> Double { 0.8 * Double(max(0.1, uiScale)) }
 
+    /// Its name and settings are read here; its variables belong to the frame (`change`, `shown`).
     var skin: PlexampSkin? {
-        get {
+        didSet {
             settle()
-            return wornSkin
-        }
-        set {
-            settle()
-            wornSkin = newValue
             // A live runtime of the skin's own: its frames never wait on a shader compiling or running, and no
             // other skin's results are ever in it (pipelines are shared, `PlexampShaderPipelines`).
-            drawnStage = newValue.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
-            drawnStage?.zoom = Self.zoom(uiScale)
-            frameState.stage = drawnStage
+            stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
+            frameState.stage = stage
+            shown = nil
+            actions = []
             gesture = .idle
+            hovered = nil
             accessibilityElements = [:]
-            drawFrame()
+            // Waited for: whether the skin draws a queue is asked as soon as it is worn (`SkinSurfaceRouter`).
+            drawFrame(waiting: true)
             // A screen reader keeps the last skin's elements until told the layout changed.
             NSAccessibility.post(element: self, notification: .layoutChanged)
         }
     }
-    private var wornSkin: PlexampSkin?
 
     private var needsFrame = true
     /// Kept across `accessibilityChildren()` calls, by control, so VoiceOver's focus survives a frame;
@@ -136,14 +136,14 @@ final class PlexampSkinMainView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         let key = hit(viewPoint(event)).map { PlexampRenderer.key($0.node) }
-        guard key != stage?.renderer.hoveredControl else { return }
-        stage?.renderer.hoveredControl = key
+        guard key != hovered else { return }
+        hovered = key
         (key == nil ? NSCursor.arrow : NSCursor.pointingHand).set()
         drawFrame()
     }
 
     override func mouseExited(with event: NSEvent) {
-        stage?.renderer.hoveredControl = nil
+        hovered = nil
         NSCursor.arrow.set()
         drawFrame()
     }
@@ -156,12 +156,15 @@ final class PlexampSkinMainView: NSView {
 
     /// In step with the display: the frame drawn since the last tick is shown now and the next one started, so
     /// every frame waits one tick to show, never part of one. A frame still being drawn lets this tick pass.
+    /// What the skin asked for is done here and nowhere else.
     func tick() {
-        guard let window, window.occlusionState.contains(.visible) else { return }
         if inFlight {
             guard frameState.isFinished else { return }
             settle()
         }
+        let asked = actions
+        actions = []
+        for action in asked { perform(action) }
         // Let go, a rubber-banded player springs back.
         if let stage, stage.pull != 0, ProcessInfo.processInfo.systemUptime - pulledAt > 0.08 {
             stage.pull = abs(stage.pull) < 0.5 ? 0 : stage.pull * 0.8
@@ -178,7 +181,7 @@ final class PlexampSkinMainView: NSView {
     /// The queue row a repeat drew for `index`, in skin points.
     func rowFrame(_ index: Int) -> CGRect? {
         var frame: CGRect?
-        for scene in [stage?.lastBelow, stage?.lastScene].compactMap({ $0 }) where frame == nil {
+        for scene in [shown?.below, shown?.scene].compactMap({ $0 }) where frame == nil {
             scene.visit { n in
                 guard frame == nil, n.type == "repeat" else { return }
                 frame = n.children.first { Int(PlexampBuiltins.member($0.entry ?? .void, "queueIndex").number) == index }?.frame
@@ -218,11 +221,21 @@ final class PlexampSkinMainView: NSView {
     /// tick for one. `waiting` draws it before returning.
     func drawFrame(waiting: Bool = false) {
         guard waiting || !inFlight else { needsFrame = true; return }
+        settle()
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
         var content = host.update(stage.machine, window: bounds.size)
         content.swipe = swipe
         content.held = held
         stage.content = content
+        stage.zoom = Self.zoom(uiScale)
+        stage.renderer.hoveredControl = hovered
+        stage.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key)
+        if case .dial(_, let angle, _) = gesture {
+            stage.machine.inputs["dialTouch"] = .float(1)
+            stage.machine.inputs["dialAt"] = .float(angle)
+        } else {
+            stage.machine.inputs["dialTouch"] = .float(0)
+        }
         let pixelRatio = Double(window?.backingScaleFactor ?? 2), size = bounds.size
         // Under a title bar (none in full screen) the skin keeps clear of Plexamp's band, not the system's height.
         let titled = window.map { $0.frame.height > $0.contentLayoutRect.height } ?? false
@@ -242,19 +255,30 @@ final class PlexampSkinMainView: NSView {
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
             let surface = same ? nil : image.flatMap(state.surface)
-            state.finish((surface, same, stage.machine.takeActions()))
+            state.finish((surface, same, PlexampFrameSnapshot(stage), stage.machine.takeActions()))
             state.log.note(CFAbsoluteTimeGetCurrent() - started, dropped: !same && image != nil && surface == nil)
         }
         if waiting { settle() }
     }
 
-    /// Waits for the frame being drawn, if any, and shows it: its picture, whether the skin rests, its actions.
+    /// Changes something of the skin's, for the next frame: now, or once the frame being drawn is in.
+    func change(_ body: @escaping (PlexampSkinStage) -> Void) {
+        if inFlight { changes.append(body) } else if let stage { body(stage) }
+    }
+
+    /// Waits for the frame being drawn, if any, and shows it: its picture, its snapshot, whether the skin rests.
     private func settle() {
         guard inFlight else { return }
         frames.sync {}
         let done = frameState.take()
         inFlight = false
+        defer {
+            let waited = changes
+            changes = []
+            if let stage { waited.forEach { $0(stage) } }
+        }
         guard let done else { return }
+        if let snapshot = done.shown { shown = snapshot }
         // A frame the same as the last is not shown again.
         if done.same {
             restingFrames += 1
@@ -266,7 +290,7 @@ final class PlexampSkinMainView: NSView {
             CATransaction.commit()
         }
         lastDrawn = Date()
-        for action in done.actions { perform(action) }
+        actions += done.actions
     }
 
     // MARK: - Hit testing
@@ -294,15 +318,15 @@ final class PlexampSkinMainView: NSView {
     /// The topmost control under a view point: the last drawn wins, a child over its parent; in the
     /// queue's column, or under the player once the page is scrolled into it, the queue's.
     func hit(_ v: NSPoint) -> Hit? {
-        guard let stage else { return nil }
-        let s = CGFloat(stage.lastMetrics?.scale ?? 1)
-        let boxKey = stage.scrollsBox.map { ObjectIdentifier($0.node) }
-        let columnScroll = stage.columnScroll
+        guard let shown else { return nil }
+        let s = shown.scale
+        let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
+        let columnScroll = shown.columnScroll
         // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
         func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat) -> (PlexampSceneNode, CGFloat)? {
             var inner = dy
             if ObjectIdentifier(n.node) == boxKey {
-                guard let frame = stage.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
+                guard let frame = shown.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
                 inner += columnScroll
             }
             let p = CGPoint(x: q.x, y: q.y + inner - dy)
@@ -314,32 +338,38 @@ final class PlexampSkinMainView: NSView {
             guard let scene, let (node, dy) = search(scene.root, base(v), 0) else { return nil }
             return Hit(node: node, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
         }
-        if let column = stage.columnRect {
-            return column.contains(v) ? found(stage.lastBelow, origin: column.origin, scroll: 0)
-                                      : found(stage.lastScene, origin: stage.playerRect.origin, scroll: 0)
+        if let column = shown.columnRect {
+            return column.contains(v) ? found(shown.below, origin: column.origin, scroll: 0)
+                                      : found(shown.scene, origin: shown.playerRect.origin, scroll: 0)
         }
-        let page = stage.lastMetrics?.layoutSize.height ?? 0
-        if stage.lastBelow != nil, stage.scroll > 0, v.y / s >= page - stage.scroll {
-            return found(stage.lastBelow, origin: .zero, scroll: stage.scroll - page)
+        let page = shown.metrics.layoutSize.height
+        if shown.below != nil, shown.scroll > 0, v.y / s >= page - shown.scroll {
+            return found(shown.below, origin: .zero, scroll: shown.scroll - page)
         }
-        return found(stage.lastScene, origin: .zero, scroll: stage.scroll)
+        return found(shown.scene, origin: .zero, scroll: shown.scroll)
     }
 
     /// Scrolls the page up into the queue, or back to the player (the `queue` key, skins.md § Actions);
     /// beside the player the queue already shows; NullPlayer's playlist where the skin draws none.
     func toggleQueue() {
-        guard let stage, stage.hasQueue else {
+        guard shown?.hasQueue == true else {
             WindowManager.shared.togglePlaylist()
             return
         }
-        guard stage.hasBelow else { return }
-        let page = stage.lastMetrics?.layoutSize.height ?? 0
-        stage.scroll = stage.scroll > 0 ? 0 : min(stage.belowHeight, page)
+        scrollToQueue { !$0 }
+    }
+
+    /// Scrolls the page to the queue below the player or back: `show` is given whether it is there now.
+    func scrollToQueue(_ show: @escaping (Bool) -> Bool) {
+        change { stage in
+            guard stage.hasBelow else { return }
+            stage.scroll = show(stage.scroll > 0) ? min(stage.belowHeight, stage.lastMetrics?.layoutSize.height ?? 0) : 0
+        }
         drawFrame()
     }
 
     /// Whether the skin's queue is on screen: beside the player, or the page scrolled into it.
-    var isQueueShowing: Bool { stage.map { $0.columnRect != nil || $0.scroll > 0 } ?? false }
+    var isQueueShowing: Bool { shown.map { $0.columnRect != nil || $0.scroll > 0 } ?? false }
 
     func share(_ p: CGPoint, in n: PlexampSceneNode) -> Double {
         let vertical = n.node.properties["vertical"] as? Bool == true
@@ -363,6 +393,6 @@ private final class DisplayLinkTarget: NSObject {
 
     @objc func tick() {
         guard let view else { link?.invalidate(); return }
-        view.tick()
+        if view.window?.occlusionState.contains(.visible) == true { view.tick() }
     }
 }

@@ -132,9 +132,9 @@ final class PlexampSkinHostTests: XCTestCase {
         /// The middle of a row in the view, and a row's height there.
         func row(_ i: Int) throws -> (at: NSPoint, height: CGFloat) {
             view.drawFrame(waiting: true)
-            let f = try XCTUnwrap(view.rowFrame(i), "row \(i) is drawn"), stage = try XCTUnwrap(view.stage)
-            let s = CGFloat(try XCTUnwrap(stage.lastMetrics).scale), column = try XCTUnwrap(stage.columnRect)
-            return (NSPoint(x: column.minX + f.midX * s, y: column.minY + (f.midY - stage.columnScroll) * s), f.height * s)
+            let f = try XCTUnwrap(view.rowFrame(i), "row \(i) is drawn"), shown = try XCTUnwrap(view.shown)
+            let s = shown.scale, column = try XCTUnwrap(shown.columnRect)
+            return (NSPoint(x: column.minX + f.midX * s, y: column.minY + (f.midY - shown.columnScroll) * s), f.height * s)
         }
         func event(_ type: NSEvent.EventType, _ p: NSPoint) throws -> NSEvent {
             try XCTUnwrap(NSEvent.mouseEvent(with: type, location: view.convert(p, to: nil), modifierFlags: [], timestamp: 0,

@@ -101,17 +101,8 @@ enum PlexampParticles {
     /// its own colour or the node's `ink`. With a shader as their paint (`paint`) the shapes clip it.
     static func draw(_ n: PlexampSceneNode, frame: CGRect, machine: PlexampMachine, ink: UInt32, paint: CGImage?, in ctx: CGContext) {
         let node = n.node
-        guard let source = node.properties["particle"] as? String else { return }
-        if node.itemProgram == nil {
-            do {
-                node.itemProgram = try PlexampItemProgram(source: source, machine: machine)
-            } catch {
-                NSLog("PlexampSkin: a particle program doesn't compile: %@", "\(error)")
-                node.properties["particle"] = nil
-                return
-            }
-        }
-        guard let program = node.itemProgram else { return }
+        guard let source = node.properties["particle"] as? String,
+              let program = node.itemProgram(source, machine: machine) else { return }
         let count = min(2_000, max(0, PlexampValue.whole(countValue(node, machine: machine))))
         guard count > 0 else { return }
         let particles = program.run(count: count, size: frame.size, origin: frame.origin,

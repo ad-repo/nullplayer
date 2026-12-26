@@ -36,7 +36,8 @@ work is `tasks/PLEXAMP_TASKS.md`.
   the same. A layer list composited in one Metal pass was not needed: Glass and Flow draw in 13 and
   15 ms a frame in a live 960×640 Retina window. The window draws its frames on a thread of its own and
   shows them as sRGB-tagged IOSurfaces, so the main thread only sets inputs and shows pictures
-  (`PlexampSkinMainView`).
+  (`PlexampSkinMainView`). While a frame is drawn the stage and the skin's variables are that thread's: the main
+  thread reads the last frame's snapshot (`PlexampFrameSnapshot`) and leaves its changes for the frame to be in.
 - **One resizable window is the player.** The skin's tree fills it and is laid out for its size
   (`scale`, `landscape`, `landscapeAt`). The `below` tree is the skin's queue, scrolled up into inside the
   same window as in Plexamp, and it is this family's playlist surface (`SkinSurfaceRouter`).

@@ -113,11 +113,13 @@ final class PlexampShaderTests: XCTestCase {
     @MainActor
     func testEachWornSkinHasItsOwnRuntime() throws {
         let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
-        view.skin = try PlexampSkinDefault.skin()
-        let first = try XCTUnwrap(view.stage?.renderer.shaders)
-        XCTAssertTrue(first.live)
-        view.skin = try PlexampSkinDefault.skin()
-        XCTAssertFalse(try XCTUnwrap(view.stage?.renderer.shaders) === first)
+        var runtimes: [PlexampShaderRuntime] = []
+        for _ in 0..<2 {
+            view.skin = try PlexampSkinDefault.skin()
+            view.change { if let r = $0.renderer.shaders { runtimes.append(r) } }
+        }
+        XCTAssertEqual(runtimes.map(\.live), [true, true])
+        XCTAssertFalse(runtimes[0] === runtimes[1])
     }
 
     /// A uniform named bare binds to the program's variable (Cassette's reels, `"sl": "sl"`, and its needles

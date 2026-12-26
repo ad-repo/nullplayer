@@ -8,7 +8,7 @@ import IOSurface
 /// pixels, to tell a skin at rest; and the frame drawn and not yet shown, which the main thread's tick
 /// looks for without waiting (locked).
 final class PlexampFrameState: @unchecked Sendable {
-    typealias Finished = (image: IOSurface?, same: Bool, actions: [PlexampAction])
+    typealias Finished = (image: IOSurface?, same: Bool, shown: PlexampFrameSnapshot?, actions: [PlexampAction])
     var stage: PlexampSkinStage?
     var lastPixels: CFData?
     let log = PlexampFrameLog()
