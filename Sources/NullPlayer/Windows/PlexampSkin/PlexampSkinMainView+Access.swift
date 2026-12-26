@@ -59,18 +59,16 @@ extension PlexampSkinMainView {
                 if slider {
                     element.setAccessibilityRole(.slider)
                     let volume = n.type == "volume"
-                    element.setAccessibilityValue(volume ? MainActor.assumeIsolated { host.volume } : machine.inputs["progress"].number)
+                    element.setAccessibilityValue(volume ? host.volume : machine.inputs["progress"].number)
                     let dial = n.type == "dial"
                     element.step = { [weak self, weak n] up in
                         guard let self else { return }
                         // A dial turns a step as a click of the scroll wheel over it does.
                         if dial, let n { self.turnDial(n, by: up ? 1 : -1); self.drawFrame(); return }
-                        MainActor.assumeIsolated {
-                            if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
-                                let engine = WindowManager.shared.audioEngine
-                                let length = engine.currentTrack?.duration ?? 0
-                                if length > 0 { engine.seek(to: min(length, max(0, engine.currentTime + (up ? 1 : -1) * length / 20))) }
-                            }
+                        if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
+                            let engine = WindowManager.shared.audioEngine
+                            let length = engine.currentTrack?.duration ?? 0
+                            if length > 0 { engine.seek(to: min(length, max(0, engine.currentTime + (up ? 1 : -1) * length / 20))) }
                         }
                     }
                     element.press = nil

@@ -1,0 +1,213 @@
+import AppKit
+
+/// The Plexamp player's pointer: a press on a control, its drag (a seek, the volume, a dial, a queue row
+/// swiped out or held to a new place), its release, the wheel and the right click. Every change of
+/// `gesture` is made here, in one place per event.
+extension PlexampSkinMainView {
+    override func mouseDown(with event: NSEvent) {
+        // The host's round close button (`PlexampSkinStage.hostCloseRect`) does what a skin's `close` key does.
+        if let stage, let r = stage.hostCloseRect, r.contains(viewPoint(event)) {
+            _ = host.perform("close", entry: nil, machine: stage.machine, menuAt: { _ in }, queue: {})
+            return
+        }
+        guard let h = hit(viewPoint(event)) else {
+            window?.performDrag(with: event)
+            return
+        }
+        let n = h.node, p = h.local(viewPoint(event))
+        pressedAt = viewPoint(event)
+        pressedTime = ProcessInfo.processInfo.systemUptime
+        switch n.type {
+        case "seek", "seekprint":
+            gesture = .seek(h)
+            host.scrubPosition = share(p, in: n)
+        case "volume":
+            gesture = .volume(h)
+            host.setVolume(share(p, in: n))
+        case "dial":
+            gesture = .dial(h, lastAngle: Self.angle(p, n), turned: 0)
+            stage?.machine.inputs["dialTouch"] = .float(1)
+            stage?.machine.inputs["dialAt"] = .float(Self.angle(p, n))
+        default:
+            gesture = .key(h)
+        }
+        drawFrame()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let v = viewPoint(event)
+        switch gesture {
+        case .idle:
+            break
+        case .seek(let h):
+            host.scrubPosition = share(h.local(v), in: h.node)
+        case .volume(let h):
+            host.setVolume(share(h.local(v), in: h.node))
+        case .dial(let h, let last, let turned):
+            let a = Self.angle(h.local(v), h.node)
+            var d = a - last
+            if d > 0.5 { d -= 1 } else if d < -0.5 { d += 1 }
+            let detent = 1.0 / 30
+            var total = turned + d
+            stage?.machine.inputs["dialAt"] = .float(a)
+            while abs(total) >= detent {
+                let step = total > 0 ? 1.0 : -1.0
+                total -= step * detent
+                turnDial(h.node, by: step)
+            }
+            gesture = .dial(h, lastAngle: a, turned: total)
+        case .key(let h):
+            // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
+            // out of the queue (skins.md § *A play queue*). A party's host swipes only.
+            guard let stage, let entry = h.node.entry, let start = pressedAt else { break }
+            let index = Int(PlexampBuiltins.member(entry, "queueIndex").number)
+            let s = CGFloat(stage.lastMetrics?.scale ?? 1)
+            let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
+            if ProcessInfo.processInfo.systemUptime - pressedTime >= Self.holdToMove, abs(dy) > 4 {
+                gesture = .hold(index: index, y: Double(dy))
+            } else if dx < -6, abs(dx) > abs(dy) * 1.5, index > WindowManager.shared.audioEngine.currentIndex {
+                gesture = .swipe(index: index, x: Double(min(0, dx)), width: Double(rowFrame(index)?.width ?? h.node.frame.width))
+            }
+        case .swipe(let index, _, let width):
+            guard let stage, let start = pressedAt,
+                  index > WindowManager.shared.audioEngine.currentIndex else { break }
+            let dx = (v.x - start.x) / CGFloat(stage.lastMetrics?.scale ?? 1)
+            gesture = .swipe(index: index, x: Double(min(0, dx)), width: width)
+        case .hold(let index, _):
+            guard let stage, let start = pressedAt else { break }
+            let dy = (v.y - start.y) / CGFloat(stage.lastMetrics?.scale ?? 1)
+            gesture = .hold(index: index, y: Double(dy))
+        }
+        drawFrame()
+    }
+
+    /// One detent of a dial: the volume a 32nd, the position 2 s (dial: `targets`, `select`).
+    func turnDial(_ n: PlexampSceneNode, by step: Double) {
+        guard let machine = stage?.machine else { return }
+        machine.inputs["dialTick"] = .float(1)
+        machine.inputs["dialDir"] = .float(step)
+        machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + step)
+        let targets: [String]
+        switch n.node.properties["targets"] {
+        case let list as [String]: targets = list
+        case let one as String: targets = [one]
+        default: targets = ["volume"]
+        }
+        var index = 0
+        if let select = n.node.properties["select"] as? String { index = Int(machine[select].number) }
+        let target = targets.isEmpty ? "volume" : targets[min(max(index, 0), targets.count - 1)]
+        switch target {
+        case "volume": host.setVolume(host.volume + step / 32)
+        case "seek":
+            let duration = machine.inputs["duration"].number
+            if duration > 0 { host.seek(toShare: (machine.inputs["position"].number + step * 2) / duration) }
+        default:
+            if target.hasPrefix("var:") {
+                let name = String(target.dropFirst(4))
+                machine[name] = .float(machine[name].number + step)
+            }
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let v = viewPoint(event)
+        defer {
+            gesture = .idle
+            stage?.machine.inputs["dialTouch"] = .float(0)
+            drawFrame()
+        }
+        switch gesture {
+        case .hold(let index, let y):
+            // Its new place: as many rows on as the drag went, by the row's own height.
+            let rowHeight = rowFrame(index)?.height ?? 1
+            let target = index + Int((y / Double(max(rowHeight, 1))).rounded())
+            let engine = WindowManager.shared.audioEngine
+            let to = min(max(0, target), engine.playlist.count - 1)
+            if to != index { engine.moveTrack(from: index, to: to) }
+        case .swipe(let index, let x, let width):
+            if x / max(width, 1) <= -PlexampSkinContent.swipeArms {
+                PlaylistMenuBuilder.removeTracks(at: [index])
+            }
+        case .seek(let h):
+            host.seek(toShare: share(h.local(v), in: h.node))
+            host.scrubPosition = nil
+        case .key(let h) where h.node.frame.contains(h.local(v)):
+            activate(h.node, at: h.local(v), viewPoint: v)
+        default:
+            break
+        }
+    }
+
+    /// A key let go over itself: its action, or its `onTap` for a node with a role.
+    func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
+        guard let machine = stage?.machine else { return }
+        machine.externals["item"] = n.entry ?? .void
+        if n.node.properties["role"] as? String == "button" {
+            machine.runHandler("onTap", [.record(["node": .node(0), "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
+        }
+        let action = n.type == "text" ? Self.textAction(n) : (n.node.value("action", machine: machine)?.text ?? "")
+        guard !action.isEmpty else { return }
+        _ = host.perform(action, entry: n.entry, machine: machine, menuAt: { [weak self] menu in
+            guard let self else { return }
+            if let menu { menu.popUp(positioning: nil, at: viewPoint, in: self) } else { self.onMenu?(viewPoint) }
+        },
+                         queue: { [weak self] in self?.toggleQueue() })
+    }
+
+    /// A right-click on a queue row opens NullPlayer's playlist menu for it; anywhere else the skin's menu.
+    override func rightMouseDown(with event: NSEvent) {
+        let at = convert(event.locationInWindow, from: nil)
+        if let entry = hit(at)?.node.entry {
+            let row = Int(PlexampBuiltins.member(entry, "queueIndex").number)
+            if WindowManager.shared.audioEngine.playlist.indices.contains(row) {
+                queueMenu.menu(row: row).popUp(positioning: nil, at: at, in: self)
+                return
+            }
+        }
+        onMenu?(at)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        let v = viewPoint(event)
+        guard let stage else { return }
+        let s = CGFloat(stage.lastMetrics?.scale ?? 1)
+        let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / s
+        guard let h = hit(v), h.node.type == "dial" || h.node.type == "volume" else {
+            // A trackpad pulling the player down past its top rubber-bands it (skins.md § `bleed`).
+            let overPlayer = stage.columnRect.map { !$0.contains(v) } ?? true
+            if event.hasPreciseScrollingDeltas, overPlayer, stage.scroll <= 0, delta > 0 || stage.pull > 0 {
+                stage.pull = min(160, max(0, stage.pull + delta * 0.5))
+                pulledAt = ProcessInfo.processInfo.systemUptime
+                drawFrame()
+                return
+            }
+            // And pushed up past the end of its queue below.
+            if event.hasPreciseScrollingDeltas, stage.columnRect == nil, stage.atPageEnd, delta < 0 || stage.pull < 0 {
+                stage.pull = max(-160, min(0, stage.pull + delta * 0.5))
+                pulledAt = ProcessInfo.processInfo.systemUptime
+                drawFrame()
+                return
+            }
+            if let column = stage.columnRect {
+                // Beside the player only the column's rows scroll.
+                guard column.contains(v) else { return }
+                stage.columnScroll -= delta
+                stage.columnScrolledAt = Date()
+            } else {
+                // Below it, the page: the player up into its queue.
+                guard stage.hasBelow else { return }
+                stage.scroll -= delta
+            }
+            drawFrame()
+            return
+        }
+        let step: Double = event.scrollingDeltaY > 0 ? 1 : event.scrollingDeltaY < 0 ? -1 : 0
+        guard step != 0 else { return }
+        switch h.node.type {
+        case "dial": turnDial(h.node, by: step)
+        case "volume": host.setVolume(host.volume + step / 32)
+        default: return
+        }
+        drawFrame()
+    }
+}

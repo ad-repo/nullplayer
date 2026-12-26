@@ -85,18 +85,25 @@ final class PlexampSkinTrackDetails {
                            sampleRate: media?.audioSampleRate ?? 0, bitrate: media?.bitrate ?? 0, duration: t.durationInSeconds)
         }
         if let id = track.subsonicId, let client = SubsonicManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
-            return Details(year: s.year ?? 0, trackNumber: s.track ?? 0, discNumber: s.discNumber ?? 0, codec: codecName(s.suffix),
-                           sampleRate: s.samplingRate ?? 0, bitrate: s.bitRate ?? 0, duration: Double(s.duration))
+            return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.suffix,
+                        sampleRate: s.samplingRate, bitrate: s.bitRate, duration: s.duration)
         }
         if let id = track.jellyfinId, let client = JellyfinManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
-            return Details(year: s.year ?? 0, trackNumber: s.track ?? 0, discNumber: s.discNumber ?? 0, codec: codecName(s.contentType),
-                           sampleRate: s.sampleRate ?? 0, bitrate: s.bitRate ?? 0, duration: Double(s.duration))
+            return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.contentType,
+                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration)
         }
         if let id = track.embyId, let client = EmbyManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
-            return Details(year: s.year ?? 0, trackNumber: s.track ?? 0, discNumber: s.discNumber ?? 0, codec: codecName(s.contentType),
-                           sampleRate: s.sampleRate ?? 0, bitrate: s.bitRate ?? 0, duration: Double(s.duration))
+            return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.contentType,
+                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration)
         }
         return nil
+    }
+
+    /// A server song's details, from the fields the Subsonic, Jellyfin and Emby song records share.
+    private static func song(year: Int?, track: Int?, discNumber: Int?, codec: String?, sampleRate: Int?, bitrate: Int?,
+                             duration: Int) -> Details {
+        Details(year: year ?? 0, trackNumber: track ?? 0, discNumber: discNumber ?? 0, codec: codecName(codec),
+                sampleRate: sampleRate ?? 0, bitrate: bitrate ?? 0, duration: Double(duration))
     }
 
     /// A local file's codec, bit depth and sample rate from AudioToolbox, or nil for a file it can't open

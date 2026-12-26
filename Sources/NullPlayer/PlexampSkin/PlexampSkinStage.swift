@@ -2,99 +2,6 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// How big a skin is laid out for a window, and how much it is then scaled (`skins.md` § `scale`, `fit`).
-struct PlexampSkinMetrics {
-    /// The skin's own size, in its points.
-    var layoutSize: CGSize
-    /// Window points per skin point.
-    var scale: Double
-
-    /// `zoom`: window points per skin point before the skin's own scale rules, the desktop's Font Size
-    /// (Plexamp's Normal is 0.8: "a skin lays out in the window's size over 0.8", skins.md § `scale`).
-    /// A `fit` design is drawn as large as fits, whatever the zoom.
-    static func compute(_ json: [String: Any], window: CGSize, zoom: Double = 1) -> PlexampSkinMetrics {
-        let w = max(Double(window.width), 1), h = max(Double(window.height), 1)
-        // `fit` is one of the `scale` settings (skins.md § *A skin grows with a big window*).
-        if let fit = (json["scale"] as? [String: Any])?["fit"] as? [NSNumber], fit.count == 2 {
-            let fw = fit[0].doubleValue, fh = fit[1].doubleValue
-            let s = min(w / fw, h / fh)
-            return PlexampSkinMetrics(layoutSize: CGSize(width: w / s, height: h / s), scale: s)
-        }
-        let z = max(zoom, 0.1)
-        let m = unzoomed(json, w: w / z, h: h / z)
-        return PlexampSkinMetrics(layoutSize: m.layoutSize, scale: m.scale * z)
-    }
-
-    private static func unzoomed(_ json: [String: Any], w: Double, h: Double) -> PlexampSkinMetrics {
-        let window = CGSize(width: w, height: h)
-        if json["scale"] as? Bool == false { return PlexampSkinMetrics(layoutSize: window, scale: 1) }
-        let config = (json["scale"] as? [String: Any]) ?? [:]
-        func value(_ k: String, _ d: Double) -> Double { (config[k] as? NSNumber)?.doubleValue ?? d }
-        let reference = value("reference", 600), maxScale = value("max", 2.5)
-        let below = value("below", 360), minScale = value("min", 0.75)
-        let belowLong = value("belowLong", below * 16 / 9)
-        let shorter = min(w, h), longer = max(w, h)
-        var s = 1.0
-        if shorter > reference {
-            s = min(shorter / reference, maxScale)
-            // A design that says how tall it needs (`belowLong`) grows no further than its longer side
-            // allows: measured with probe skins in Plexamp's desktop window at four sizes (`reference/harness.md`
-            // § *The oracle*); without one it grows by its shorter side alone.
-            if config["belowLong"] != nil { s = min(s, longer / belowLong) }
-        } else if shorter < below || longer < belowLong {
-            s = max(min(shorter / below, longer / belowLong, 1), minScale)
-        }
-        return PlexampSkinMetrics(layoutSize: CGSize(width: w / s, height: h / s), scale: s)
-    }
-}
-
-/// The cover's palette, as the inputs `art0`…`art3`, `artAccent` and `artAspect` read it.
-enum PlexampArtPalette {
-    static func compute(_ image: CGImage?) -> (colors: [UInt32], accent: UInt32, aspect: Double) {
-        guard let image else { return ([0xFF20_2020, 0xFF40_4040, 0xFF60_6060, 0xFF80_8080], 0xFF80_8080, 1) }
-        let n = 24
-        var bytes = [UInt8](repeating: 0, count: n * n * 4)
-        guard let ctx = CGContext(data: &bytes, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            return ([0xFF80_8080], 0xFF80_8080, 1)
-        }
-        ctx.interpolationQuality = .medium
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: n, height: n))
-        var buckets: [Int: (count: Int, sum: SIMD3<Double>)] = [:]
-        for i in 0..<(n * n) {
-            let r = Int(bytes[i * 4]), g = Int(bytes[i * 4 + 1]), b = Int(bytes[i * 4 + 2])
-            let key = (r >> 5) << 6 | (g >> 5) << 3 | (b >> 5)
-            var e = buckets[key] ?? (0, .zero)
-            e.count += 1
-            e.sum += SIMD3(Double(r), Double(g), Double(b)) / 255
-            buckets[key] = e
-        }
-        // Ties by the bucket's own key: a dictionary's order changes from one run to the next, and with it
-        // the palette a skin read (five skins drew differently on the same code, P34).
-        let ranked = buckets.sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }
-            .map { $0.value.sum / Double($0.value.count) }
-        var picked: [SIMD3<Double>] = []
-        // The cover's own colours, not its black or white ground (Plexamp's palette for The Cult's Love skips
-        // its near-black: ProbeD, `reference/harness.md`).
-        let coloured = ranked.filter { c in let v = max(c.x, c.y, c.z), s = v > 0 ? (v - min(c.x, c.y, c.z)) / v : 0
-            return v >= 0.12 && !(s < 0.08 && v > 0.88) }
-        for c in (coloured.isEmpty ? ranked : coloured) where picked.allSatisfy({ simd_distance($0, c) > 0.18 }) {
-            picked.append(c)
-            if picked.count == 4 { break }
-        }
-        while picked.count < 4 { picked.append(picked.last ?? SIMD3(repeating: 0.5)) }
-        let colors = picked.map { PlexampColor.pack(SIMD4($0.x, $0.y, $0.z, 1)) }
-        let vivid = ranked.prefix(16).max { a, b in
-            let ha = PlexampColor.toHSV(SIMD4(a.x, a.y, a.z, 1)), hb = PlexampColor.toHSV(SIMD4(b.x, b.y, b.z, 1))
-            return ha.y * ha.z < hb.y * hb.z
-        } ?? picked[0]
-        var hsv = PlexampColor.toHSV(SIMD4(vivid.x, vivid.y, vivid.z, 1))
-        hsv.z = max(hsv.z, 0.55)
-        let accent = PlexampColor.hsv(hsv.x, hsv.y, hsv.z)
-        return (colors, PlexampColor.pack(SIMD4(accent.x, accent.y, accent.z, 1)), Double(image.width) / Double(max(image.height, 1)))
-    }
-}
-
 /// Draws a skin's frames: the window's size worked out to the skin's, the program run, the tree
 /// laid out and painted. The host sets the player's inputs and the content before each frame.
 final class PlexampSkinStage {
@@ -174,7 +81,7 @@ final class PlexampSkinStage {
     /// points (`origin`, where the scene sits), so a skin can join them (Trinitron's tube across both);
     /// `merging` adds a second scene's to the first's.
     private func publish(_ scene: PlexampScene, origin: CGPoint = .zero, merging: Bool = false) {
-        var nodes: [String: PlexampValue] = merging ? (machine.externals["nodes"].flatMap { if case .record(let r) = $0 { r } else { nil } } ?? [:]) : [:]
+        var nodes = merging ? publishedNodes() : [:]
         scene.visit { n in
             guard let name = n.node.properties["as"] as? String else { return }
             let r = n.frame.offsetBy(dx: origin.x, dy: origin.y)
@@ -189,6 +96,12 @@ final class PlexampSkinStage {
                                    "hovered": .bool(false), "held": .bool(false)])
         }
         machine.externals["nodes"] = .record(nodes)
+    }
+
+    /// The nodes already published this frame, for `merging` to add to.
+    private func publishedNodes() -> [String: PlexampValue] {
+        guard case .record(let r)? = machine.externals["nodes"] else { return [:] }
+        return r
     }
 
     /// Whether the skin's queue goes under the player this frame.

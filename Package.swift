@@ -257,8 +257,6 @@ let package = Package(
             // ImageIO and CoreGraphics: the converter's texture atlas
             linkerSettings: [.linkedFramework("ImageIO"), .linkedFramework("CoreGraphics")]
         ),
-        // Lightweight core library containing model types
-        // Unit tests depend only on this target for fast compilation
         // Yoga, the flexbox layout the Plexamp skin format names for its `style` (MIT, vendored
         // unchanged; Sources/CYoga/README.md).
         .target(
@@ -269,6 +267,8 @@ let package = Package(
             publicHeadersPath: ".",
             cxxSettings: [.headerSearchPath("."), .unsafeFlags(["-w"])]
         ),
+        // Lightweight core library containing model types
+        // Unit tests depend only on this target for fast compilation
         .target(
             name: "NullPlayerCore",
             dependencies: [],

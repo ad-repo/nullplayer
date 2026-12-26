@@ -245,8 +245,6 @@ final class PlexampRenderer {
         if layered { ctx.endTransparencyLayer() }
     }
 
-    /// What can carry paint outside the frames under a node: a transform, an entrance, a 3D turn, its own
-    /// shadow or blur.
     /// Whether `scale` is the only thing that moves a node, in its properties and its state blocks.
     private static func onlyScales(_ node: PlexampNode) -> Bool {
         let keys = node.properties.keys.filter(movers.contains) + node.blocks.values.flatMap { $0.keys.filter(movers.contains) }
@@ -353,7 +351,7 @@ final class PlexampRenderer {
         for k in kids { rows[index(k)] = k }
         let previous = lastRows[id] ?? [:]
         lastRows[id] = rows
-        guard let move = PlexampMotionTiming.repeatMove(n.node), let item = n.node.item, !Self.readsAt(item), !previous.isEmpty else {
+        guard let move = PlexampMotionTiming.repeatMove(n.node), let item = n.node.item, !item.readsItemAt, !previous.isEmpty else {
             kids.forEach { drawSwiped($0, in: ctx) }
             return
         }
@@ -403,18 +401,6 @@ final class PlexampRenderer {
         }
     }
 
-    private static var readsAtCache: [ObjectIdentifier: Bool] = [:]
-    private static func readsAt(_ node: PlexampNode) -> Bool {
-        let key = ObjectIdentifier(node)
-        if let hit = readsAtCache[key] { return hit }
-        func walk(_ n: PlexampNode) -> Bool {
-            n.properties.values.contains { ($0 as? String)?.contains("item.at") == true } || n.children.contains(where: walk)
-        }
-        let reads = walk(node)
-        readsAtCache[key] = reads
-        return reads
-    }
-
     /// A repeat's item, and the swipe under way on it: an item that reads `item.swipe`/`item.swipeX` draws the
     /// swipe itself; any other slides whole with the pointer over the standard player's look, Up Next's red
     /// with a trash can that fills once letting go takes the row out (skins.md § *A play queue*).
@@ -430,7 +416,7 @@ final class PlexampRenderer {
         }
         guard let swipe = content.swipe, swipe.x < 0,
               Int(PlexampBuiltins.member(item.entry ?? .void, "queueIndex").number) == swipe.index,
-              !Self.readsSwipe(item.node) else { draw(item, in: ctx); return }
+              !item.node.readsItemSwipe else { draw(item, in: ctx); return }
         let row = item.frame
         ctx.saveGState()
         ctx.clip(to: row)
@@ -443,18 +429,6 @@ final class PlexampRenderer {
         ctx.translateBy(x: CGFloat(swipe.x), y: 0)
         draw(item, in: ctx)
         ctx.restoreGState()
-    }
-
-    private static var readsSwipeCache: [ObjectIdentifier: Bool] = [:]
-    private static func readsSwipe(_ node: PlexampNode) -> Bool {
-        let key = ObjectIdentifier(node)
-        if let hit = readsSwipeCache[key] { return hit }
-        func walk(_ n: PlexampNode) -> Bool {
-            n.properties.values.contains { ($0 as? String)?.contains("item.swipe") == true } || n.children.contains(where: walk)
-        }
-        let reads = walk(node)
-        readsSwipeCache[key] = reads
-        return reads
     }
 
     /// When each node that waits (`waitFor`) was first drawn and when its pictures came, by node and entry.
@@ -643,10 +617,7 @@ final class PlexampRenderer {
     func offscreen(_ frame: CGRect, scale: Double? = nil, _ body: (CGContext) -> Void) -> CGImage? {
         let pixelScale = scale ?? self.pixelScale
         let w = Int((frame.width * pixelScale).rounded(.up)), h = Int((frame.height * pixelScale).rounded(.up))
-        guard w > 0, h > 0, w * h < 16_000_000,
-              let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
+        guard w > 0, h > 0, w * h < 16_000_000, let c = CGContext.premultipliedSRGB(width: w, height: h) else { return nil }
         c.translateBy(x: 0, y: CGFloat(h))
         c.scaleBy(x: pixelScale, y: -pixelScale)
         c.translateBy(x: -frame.minX, y: -frame.minY)
@@ -784,9 +755,7 @@ final class PlexampRenderer {
         guard w > 0, h > 0, w * h < 16_000_000 else { return image }
         let key = Resampled(source: ObjectIdentifier(image), width: w, height: h)
         if let hit = resampledPictures[key], hit.source === image { return hit.image }
-        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return image }
+        guard let c = CGContext.premultipliedSRGB(width: w, height: h) else { return image }
         c.interpolationQuality = .high
         c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let scaled = c.makeImage() else { return image }
@@ -1027,30 +996,4 @@ final class PlexampRenderer {
         "difference": .difference, "exclusion": .exclusion, "hue": .hue, "saturation": .saturation, "color": .color,
         "luminosity": .luminosity,
     ]
-}
-
-extension CGContext {
-    /// Draws an image upright in a context whose user space is y-down. A picture within a pixel of `rect`'s
-    /// size in device pixels (an offscreen layer or a shader's output, made at whole pixels; a cover scaled
-    /// by `resampled`) lands on whole pixels at exactly its own size: Core Graphics copies such a draw
-    /// (0.23 ms for 1560x1520) where a fraction of a pixel's offset or scale resamples it all (7.5 ms).
-    func draw(flipped image: CGImage, in rect: CGRect) {
-        let rect = pixelAligned(rect, for: image) ?? rect
-        saveGState()
-        translateBy(x: rect.minX, y: rect.maxY)
-        scaleBy(x: 1, y: -1)
-        draw(image, in: CGRect(origin: .zero, size: rect.size))
-        restoreGState()
-    }
-
-    /// `rect` moved to whole device pixels and sized to `image`'s own, in an unturned space where the
-    /// picture is within a pixel of it; nil otherwise. The picture moves at most half a pixel.
-    func pixelAligned(_ rect: CGRect, for image: CGImage) -> CGRect? {
-        let t = userSpaceToDeviceSpaceTransform
-        guard t.b == 0, t.c == 0 else { return nil }
-        let device = rect.applying(t)
-        let w = CGFloat(image.width), h = CGFloat(image.height)
-        guard abs(device.width - w) < 1.01, abs(device.height - h) < 1.01 else { return nil }
-        return CGRect(x: device.minX.rounded(), y: device.minY.rounded(), width: w, height: h).applying(t.inverted())
-    }
 }

@@ -29,6 +29,10 @@ final class PlexampNode {
     var compiled: [String: PlexampProperty] = [:]
     /// A `particles` node's or a text's `glyphs` item program, compiled the first time it draws.
     var itemProgram: PlexampItemProgram?
+    /// Whether this node or a child reads `item.at` (a repeat's eased place) or `item.swipe` (a swipe under
+    /// way): found once, when the node is built, as the properties never change after that.
+    let readsItemAt: Bool
+    let readsItemSwipe: Bool
 
     init(type: String, properties: [String: Any], style: [String: Any], children: [PlexampNode],
          item: PlexampNode?, blocks: [String: [String: Any]], when: [String]) {
@@ -39,6 +43,9 @@ final class PlexampNode {
         self.item = item
         self.blocks = blocks
         self.when = when
+        func props(_ text: String) -> Bool { properties.values.contains { ($0 as? String)?.contains(text) == true } }
+        readsItemAt = props("item.at") || children.contains { $0.readsItemAt }
+        readsItemSwipe = props("item.swipe") || children.contains { $0.readsItemSwipe }
     }
 
     func visit(_ body: (PlexampNode) -> Void) {

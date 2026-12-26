@@ -3,26 +3,45 @@ import AppKit
 /// The Plexamp player's one view: it runs the skin a frame at a time (the host's inputs, the program,
 /// the layout, the paint) and takes the pointer: a key's action or `onTap`, the seek bar, the volume,
 /// a dial. Anywhere else a press drags the window.
+@MainActor
 final class PlexampSkinMainView: NSView {
     private let shaders = PlexampShaderRuntime()
     private(set) var stage: PlexampSkinStage?
-    let host = MainActor.assumeIsolated { PlexampSkinHost() }
+    let host = PlexampSkinHost()
+    lazy var queueMenu = PlexampQueueMenuTarget()
     private var timer: Timer?
-    /// The control a press went down on, and how it is being moved.
-    private var press: Press?
+    /// What the pointer is doing: a press on a control and how it is moved (`PlexampSkinMainView+Pointer`).
+    var gesture: Gesture = .idle {
+        didSet { stage?.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key) }
+    }
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
 
-    private enum Press {
+    /// What a press is doing. Each case is one transition's result; `mouseDragged` and `mouseUp` switch on it.
+    enum Gesture {
+        case idle
+        /// A press on a key: a tap, or a drag that becomes a swipe or a hold.
         case key(Hit)
+        /// A queue row dragged left and not yet let go: its queue index, how far it is pulled (0 and below) and its width.
+        case swipe(index: Int, x: Double, width: Double)
+        /// A queue row held and dragged to a new place: its queue index and how far it is moved, in points.
+        case hold(index: Int, y: Double)
         case seek(Hit)
         case volume(Hit)
         case dial(Hit, lastAngle: Double, turned: Double)
+
+        /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
+        var pressedNode: PlexampSceneNode? {
+            switch self {
+            case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
+            case .idle, .swipe, .hold: return nil
+            }
+        }
     }
 
     /// A control under the pointer, and how a view point maps into the skin points its frame is in
     /// (the player's part or the queue's, scrolled), kept for the drag that follows.
-    private struct Hit {
+    struct Hit {
         var node: PlexampSceneNode
         var local: (NSPoint) -> CGPoint
     }
@@ -36,7 +55,7 @@ final class PlexampSkinMainView: NSView {
         wantsLayer = true
         layer?.contentsGravity = .resize
         layer?.backgroundColor = NSColor.black.cgColor
-        MainActor.assumeIsolated { host.onContentChange = { [weak self] in self?.needsFrame = true } }
+        host.onContentChange = { [weak self] in self?.needsFrame = true }
         setAccessibilityIdentifier("PlexampSkinMainView")
         setAccessibilityRole(.group)
         registerForDraggedTypes([.fileURL])
@@ -49,13 +68,13 @@ final class PlexampSkinMainView: NSView {
         didSet { stage?.zoom = Self.zoom(uiScale); drawFrame() }
     }
     /// Window points per skin point: Plexamp's Normal Font Size is 0.8 (skins.md § `scale`), at UI Size 100%.
-    static func zoom(_ uiScale: CGFloat) -> Double { 0.8 * Double(max(0.1, uiScale)) }
+    nonisolated static func zoom(_ uiScale: CGFloat) -> Double { 0.8 * Double(max(0.1, uiScale)) }
 
     var skin: PlexampSkin? {
         didSet {
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: shaders) }
             stage?.zoom = Self.zoom(uiScale)
-            press = nil
+            gesture = .idle
             accessibilityElements = [:]
             drawFrame()
             // A screen reader keeps the last skin's elements until told the layout changed.
@@ -73,7 +92,8 @@ final class PlexampSkinMainView: NSView {
         timer?.invalidate()
         guard window != nil else { return }
         // 60 fps while anything moves; a skin at rest draws a few times a second (`tick`).
-        let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.tick() }
+        // The timer fires on the main run loop it is added to below, so the block is on the main actor.
+        let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -104,7 +124,7 @@ final class PlexampSkinMainView: NSView {
         drawFrame()
     }
 
-    private func tick() {
+    func tick() {
         guard let window, window.occlusionState.contains(.visible) else { return }
         // Let go, a rubber-banded player springs back.
         if let stage, stage.pull != 0, ProcessInfo.processInfo.systemUptime - pulledAt > 0.08 {
@@ -120,7 +140,7 @@ final class PlexampSkinMainView: NSView {
 
     static let restInterval: TimeInterval = 0.25
     /// The queue row a repeat drew for `index`, in skin points.
-    private func rowFrame(_ index: Int) -> CGRect? {
+    func rowFrame(_ index: Int) -> CGRect? {
         var frame: CGRect?
         for scene in [stage?.lastBelow, stage?.lastScene].compactMap({ $0 }) where frame == nil {
             scene.visit { n in
@@ -131,14 +151,20 @@ final class PlexampSkinMainView: NSView {
         return frame
     }
 
-    /// Where the pointer went down, and the queue row being swiped out (`PlexampSkinContent.swipe`).
-    private var pressedAt: NSPoint?
-    private var swipe: (index: Int, x: Double, width: Double)?
-    /// The row held and dragged to a new place, and when the press began (`holdToMove` after it).
-    private var held: (index: Int, y: Double)?
-    private var pressedTime: TimeInterval = 0
+    /// Where the pointer went down, and when (`holdToMove` after it).
+    var pressedAt: NSPoint?
+    var pressedTime: TimeInterval = 0
+    /// The queue row being swiped out or held, as the frame draws it (`PlexampSkinContent.swipe`, `.held`).
+    var swipe: (index: Int, x: Double, width: Double)? {
+        if case .swipe(let index, let x, let width) = gesture { return (index, x, width) }
+        return nil
+    }
+    var held: (index: Int, y: Double)? {
+        if case .hold(let index, let y) = gesture { return (index, y) }
+        return nil
+    }
     /// When the trackpad last pulled the player past its top (`PlexampSkinStage.pull`).
-    private var pulledAt: TimeInterval = 0
+    var pulledAt: TimeInterval = 0
     static let holdToMove: TimeInterval = 0.4
     /// How many frames in a row came out the same as the one before, and that frame's pixels.
     private var restingFrames = 0
@@ -151,11 +177,11 @@ final class PlexampSkinMainView: NSView {
         return memcmp(pa, pb, CFDataGetLength(a)) == 0
     }
 
-    func updateSpectrum(_ levels: [Float]) { MainActor.assumeIsolated { host.spectrum = levels } }
+    func updateSpectrum(_ levels: [Float]) { host.spectrum = levels }
 
     func drawFrame() {
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
-        var content = MainActor.assumeIsolated { host.update(stage.machine, window: bounds.size) }
+        var content = host.update(stage.machine, window: bounds.size)
         content.swipe = swipe
         content.held = held
         stage.content = content
@@ -175,14 +201,13 @@ final class PlexampSkinMainView: NSView {
         // One-frame inputs: lit for the frame after their event, then off.
         stage.machine.inputs["dialTick"] = .float(0)
         stage.machine.inputs["seekTap"] = .float(0)
-        let actions = stage.machine.takeActions()
-        MainActor.assumeIsolated { for a in actions { host.perform(a) } }
+        for action in stage.machine.takeActions() { host.perform(action) }
         needsFrame = false
     }
 
     // MARK: - Hit testing
 
-    private func viewPoint(_ event: NSEvent) -> NSPoint { convert(event.locationInWindow, from: nil) }
+    func viewPoint(_ event: NSEvent) -> NSPoint { convert(event.locationInWindow, from: nil) }
 
     /// What a tap on a text does: its `action`, `""` for nothing; without one, a text showing `{end}`
     /// switches it and one showing the track's words opens the menu (skins.md § `text`: `action`).
@@ -204,7 +229,7 @@ final class PlexampSkinMainView: NSView {
 
     /// The topmost control under a view point: the last drawn wins, a child over its parent; in the
     /// queue's column, or under the player once the page is scrolled into it, the queue's.
-    private func hit(_ v: NSPoint) -> Hit? {
+    func hit(_ v: NSPoint) -> Hit? {
         guard let stage else { return nil }
         let s = CGFloat(stage.lastMetrics?.scale ?? 1)
         let boxKey = stage.scrollsBox.map { ObjectIdentifier($0.node) }
@@ -240,7 +265,7 @@ final class PlexampSkinMainView: NSView {
     /// beside the player the queue already shows; NullPlayer's playlist where the skin draws none.
     func toggleQueue() {
         guard let stage, stage.hasQueue else {
-            MainActor.assumeIsolated { WindowManager.shared.togglePlaylist() }
+            WindowManager.shared.togglePlaylist()
             return
         }
         guard stage.hasBelow else { return }
@@ -252,233 +277,15 @@ final class PlexampSkinMainView: NSView {
     /// Whether the skin's queue is on screen: beside the player, or the page scrolled into it.
     var isQueueShowing: Bool { stage.map { $0.columnRect != nil || $0.scroll > 0 } ?? false }
 
-    private func share(_ p: CGPoint, in n: PlexampSceneNode) -> Double {
+    func share(_ p: CGPoint, in n: PlexampSceneNode) -> Double {
         let vertical = n.node.properties["vertical"] as? Bool == true
         let v = vertical ? 1 - (p.y - n.frame.minY) / max(n.frame.height, 1) : (p.x - n.frame.minX) / max(n.frame.width, 1)
         return Double(min(1, max(0, v)))
     }
 
-    private static func angle(_ p: CGPoint, _ n: PlexampSceneNode) -> Double {
+    static func angle(_ p: CGPoint, _ n: PlexampSceneNode) -> Double {
         // Turns clockwise from the top.
         let a = atan2(Double(p.x - n.frame.midX), -Double(p.y - n.frame.midY)) / (2 * .pi)
         return a < 0 ? a + 1 : a
-    }
-
-    // MARK: - The pointer
-
-    override func mouseDown(with event: NSEvent) {
-        // The host's round close button (`PlexampSkinStage.hostCloseRect`) does what a skin's `close` key does.
-        if let stage, let r = stage.hostCloseRect, r.contains(viewPoint(event)) {
-            MainActor.assumeIsolated { _ = host.perform("close", entry: nil, machine: stage.machine, menuAt: { _ in }, queue: {}) }
-            return
-        }
-        guard let h = hit(viewPoint(event)) else {
-            window?.performDrag(with: event)
-            return
-        }
-        let n = h.node, p = h.local(viewPoint(event))
-        pressedAt = viewPoint(event)
-        pressedTime = ProcessInfo.processInfo.systemUptime
-        switch n.type {
-        case "seek", "seekprint":
-            press = .seek(h)
-            MainActor.assumeIsolated { host.scrubPosition = share(p, in: n) }
-        case "volume":
-            press = .volume(h)
-            MainActor.assumeIsolated { host.setVolume(share(p, in: n)) }
-        case "dial":
-            press = .dial(h, lastAngle: Self.angle(p, n), turned: 0)
-            stage?.machine.inputs["dialTouch"] = .float(1)
-            stage?.machine.inputs["dialAt"] = .float(Self.angle(p, n))
-        default:
-            press = .key(h)
-        }
-        stage?.renderer.pressedControl = PlexampRenderer.key(n)
-        drawFrame()
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        let v = viewPoint(event)
-        switch press {
-        case .seek(let h): MainActor.assumeIsolated { host.scrubPosition = share(h.local(v), in: h.node) }
-        case .volume(let h): MainActor.assumeIsolated { host.setVolume(share(h.local(v), in: h.node)) }
-        case .dial(let h, let last, let turned):
-            let a = Self.angle(h.local(v), h.node)
-            var d = a - last
-            if d > 0.5 { d -= 1 } else if d < -0.5 { d += 1 }
-            let detent = 1.0 / 30
-            var total = turned + d
-            stage?.machine.inputs["dialAt"] = .float(a)
-            while abs(total) >= detent {
-                let step = total > 0 ? 1.0 : -1.0
-                total -= step * detent
-                turnDial(h.node, by: step)
-            }
-            press = .dial(h, lastAngle: a, turned: total)
-        case .key(let h):
-            // A row still to play dragged right to left is swiped out of the queue (skins.md § *A play queue*).
-            guard let stage, let entry = h.node.entry, let start = pressedAt else { break }
-            let index = Int(PlexampBuiltins.member(entry, "queueIndex").number)
-            let s = CGFloat(stage.lastMetrics?.scale ?? 1)
-            let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
-            // Held a moment and then dragged, a row moves (skins.md § *A play queue*); a party's host swipes only.
-            if held != nil || (swipe == nil && ProcessInfo.processInfo.systemUptime - pressedTime >= Self.holdToMove && abs(dy) > 4) {
-                held = (index, Double(dy))
-                stage.renderer.pressedControl = nil
-                break
-            }
-            guard swipe != nil || (dx < -6 && abs(dx) > abs(dy) * 1.5),
-                  index > MainActor.assumeIsolated({ WindowManager.shared.audioEngine.currentIndex }) else { break }
-            swipe = (index, Double(min(0, dx)), Double(rowFrame(index)?.width ?? h.node.frame.width))
-            stage.renderer.pressedControl = nil
-        default: break
-        }
-        drawFrame()
-    }
-
-    /// One detent of a dial: the volume a 32nd, the position 2 s (dial: `targets`, `select`).
-    func turnDial(_ n: PlexampSceneNode, by step: Double) {
-        guard let machine = stage?.machine else { return }
-        machine.inputs["dialTick"] = .float(1)
-        machine.inputs["dialDir"] = .float(step)
-        machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + step)
-        let targets: [String]
-        switch n.node.properties["targets"] {
-        case let list as [String]: targets = list
-        case let one as String: targets = [one]
-        default: targets = ["volume"]
-        }
-        var index = 0
-        if let select = n.node.properties["select"] as? String { index = Int(machine[select].number) }
-        let target = targets.isEmpty ? "volume" : targets[min(max(index, 0), targets.count - 1)]
-        MainActor.assumeIsolated {
-            switch target {
-            case "volume": host.setVolume(host.volume + step / 32)
-            case "seek":
-                let duration = machine.inputs["duration"].number
-                if duration > 0 { host.seek(toShare: (machine.inputs["position"].number + step * 2) / duration) }
-            default:
-                if target.hasPrefix("var:") {
-                    let name = String(target.dropFirst(4))
-                    machine[name] = .float(machine[name].number + step)
-                }
-            }
-        }
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        let v = viewPoint(event)
-        defer {
-            press = nil
-            stage?.renderer.pressedControl = nil
-            stage?.machine.inputs["dialTouch"] = .float(0)
-            drawFrame()
-        }
-        if let h = held {
-            held = nil
-            // Its new place: as many rows on as the drag went, by the row's own height.
-            let rowHeight = rowFrame(h.index)?.height ?? 1
-            let target = h.index + Int((h.y / Double(max(rowHeight, 1))).rounded())
-            MainActor.assumeIsolated {
-                let engine = WindowManager.shared.audioEngine
-                let to = min(max(0, target), engine.playlist.count - 1)
-                if to != h.index { engine.moveTrack(from: h.index, to: to) }
-            }
-            return
-        }
-        if let s = swipe {
-            swipe = nil
-            if s.x / max(s.width, 1) <= -PlexampSkinContent.swipeArms {
-                MainActor.assumeIsolated { PlaylistMenuBuilder.removeTracks(at: [s.index]) }
-            }
-            return
-        }
-        switch press {
-        case .seek(let h):
-            MainActor.assumeIsolated {
-                host.seek(toShare: share(h.local(v), in: h.node))
-                host.scrubPosition = nil
-            }
-        case .key(let h) where h.node.frame.contains(h.local(v)):
-            activate(h.node, at: h.local(v), viewPoint: v)
-        default:
-            break
-        }
-    }
-
-    /// A key let go over itself: its action, or its `onTap` for a node with a role.
-    func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
-        guard let machine = stage?.machine else { return }
-        machine.externals["item"] = n.entry ?? .void
-        if n.node.properties["role"] as? String == "button" {
-            machine.runHandler("onTap", [.record(["node": .node(0), "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
-        }
-        let action = n.type == "text" ? Self.textAction(n) : (n.node.value("action", machine: machine)?.text ?? "")
-        guard !action.isEmpty else { return }
-        MainActor.assumeIsolated {
-            _ = host.perform(action, entry: n.entry, machine: machine, menuAt: { [weak self] menu in
-                guard let self else { return }
-                if let menu { menu.popUp(positioning: nil, at: viewPoint, in: self) } else { self.onMenu?(viewPoint) }
-            },
-                             queue: { [weak self] in self?.toggleQueue() })
-        }
-    }
-
-    /// A right-click on a queue row opens NullPlayer's playlist menu for it; anywhere else the skin's menu.
-    override func rightMouseDown(with event: NSEvent) {
-        let at = convert(event.locationInWindow, from: nil)
-        if let entry = hit(at)?.node.entry {
-            let row = Int(PlexampBuiltins.member(entry, "queueIndex").number)
-            if MainActor.assumeIsolated({ WindowManager.shared.audioEngine.playlist.indices.contains(row) }) {
-                MainActor.assumeIsolated { queueMenu.menu(row: row) }.popUp(positioning: nil, at: at, in: self)
-                return
-            }
-        }
-        onMenu?(at)
-    }
-    private lazy var queueMenu = MainActor.assumeIsolated { PlexampQueueMenuTarget() }
-
-    override func scrollWheel(with event: NSEvent) {
-        let v = viewPoint(event)
-        guard let stage else { return }
-        let s = CGFloat(stage.lastMetrics?.scale ?? 1)
-        let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / s
-        guard let h = hit(v), h.node.type == "dial" || h.node.type == "volume" else {
-            // A trackpad pulling the player down past its top rubber-bands it (skins.md § `bleed`).
-            let overPlayer = stage.columnRect.map { !$0.contains(v) } ?? true
-            if event.hasPreciseScrollingDeltas, overPlayer, stage.scroll <= 0, delta > 0 || stage.pull > 0 {
-                stage.pull = min(160, max(0, stage.pull + delta * 0.5))
-                pulledAt = ProcessInfo.processInfo.systemUptime
-                drawFrame()
-                return
-            }
-            // And pushed up past the end of its queue below.
-            if event.hasPreciseScrollingDeltas, stage.columnRect == nil, stage.atPageEnd, delta < 0 || stage.pull < 0 {
-                stage.pull = max(-160, min(0, stage.pull + delta * 0.5))
-                pulledAt = ProcessInfo.processInfo.systemUptime
-                drawFrame()
-                return
-            }
-            if let column = stage.columnRect {
-                // Beside the player only the column's rows scroll.
-                guard column.contains(v) else { return }
-                stage.columnScroll -= delta
-                stage.columnScrolledAt = Date()
-            } else {
-                // Below it, the page: the player up into its queue.
-                guard stage.hasBelow else { return }
-                stage.scroll -= delta
-            }
-            drawFrame()
-            return
-        }
-        let step: Double = event.scrollingDeltaY > 0 ? 1 : event.scrollingDeltaY < 0 ? -1 : 0
-        guard step != 0 else { return }
-        switch h.node.type {
-        case "dial": turnDial(h.node, by: step)
-        case "volume": MainActor.assumeIsolated { host.setVolume(host.volume + step / 32) }
-        default: return
-        }
-        drawFrame()
     }
 }

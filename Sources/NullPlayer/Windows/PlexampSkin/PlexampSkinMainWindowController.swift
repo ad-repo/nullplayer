@@ -19,6 +19,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
     private var lastDockingFrame: NSRect?
     private(set) var surfaceStyle = unskinnedSurfaceStyle
+    private let settingsStore = PlexampSkinSettingsStore()
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
     init() {
@@ -96,8 +97,6 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     // MARK: - Skin settings (skins.md § `settings`)
 
-    private let settingsStore = PlexampSkinSettingsStore()
-
     /// The worn skin's settings, for Skins › Plexamp › Skin Settings.
     var skinSettings: [PlexampSkinSetting] { skinView.skin.map { PlexampSkinSetting.parse($0.json["settings"]) } ?? [] }
 
@@ -137,8 +136,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     func restoreFrame(_ frame: NSRect) {
         guard frame != .zero, let window else { return }
-        window.setFrame(NSRect(origin: frame.origin, size: NSSize(width: max(frame.width, Self.minimumSize.width),
-                                                                    height: max(frame.height, Self.minimumSize.height))), display: true)
+        window.setFrame(clampRestoredFrame(frame), display: true)
     }
 
     func clampRestoredFrame(_ frame: NSRect) -> NSRect {
