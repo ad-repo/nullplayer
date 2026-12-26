@@ -54,6 +54,8 @@ final class PlexampSkinLanguageTests: XCTestCase {
             ["type": "repeat", "count": huge, "item": row], ["type": "repeat", "from": huge, "item": row],
             ["type": "particles", "count": huge, "particle": "void item(int i, int n, out Particle p) { p.x = 1.0; }", "style": ["width": 40, "height": 40]],
             ["type": "feedback", "iterations": huge, "style": ["width": 1e30, "height": 1e30]],
+            ["type": "spectrum", "bars": huge, "gap": "=-pow(10.0, 30.0)", "style": ["width": 40, "height": 40]],
+            ["type": "spectrum", "bars": "=-pow(10.0, 30.0)", "style": ["width": 40, "height": 40]],
             ["type": "text", "text": "x", "lines": huge]] as [[String: Any]]] as [String: Any]]
         let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/huge.json"), name: "Huge", json: json, root: nil))
         let stage = PlexampSkinStage(skin: skin)

@@ -670,7 +670,7 @@ class WindowManager {
     private(set) var equalizerWindowController: EQWindowProviding?
     
     /// Library browser window controller (classic or modern, accessed via protocol)
-    private var plexBrowserWindowController: LibraryBrowserWindowProviding?
+    private(set) var plexBrowserWindowController: LibraryBrowserWindowProviding?
 
     /// Last known Library window frame, remembered across hide/close so the
     /// window reopens where the user left it instead of the default right-of-stack layout.
@@ -2599,13 +2599,6 @@ class WindowManager {
         showPlexBrowser()
     }
     
-    /// Opens the library, if it isn't open, on a track's artist, or on its album under the artist.
-    func showInMediaLibrary(_ track: Track, album: Bool) {
-        if !isMediaLibraryVisible { showMediaLibrary() }
-        plexBrowserWindowController?.window?.orderFront(nil)
-        plexBrowserWindowController?.reveal(track, album: album)
-    }
-
     var isMediaLibraryVisible: Bool {
         // Redirects to unified browser visibility
         isPlexBrowserVisible

@@ -401,11 +401,11 @@ final class PlexampSkinHost {
         if !levels.isEmpty {
             // The levels come with the audio's buffers, fewer than the frames: each bar glides to its new one, or it steps.
             let glide = 1 - exp(-realDt / 0.035)
-            for i in 0..<64 { bars[i] += (levels[min(levels.count - 1, i * levels.count / 64)] - bars[i]) * glide }
             // Dropped from where the bar last lifted them, slow at first: the bars ease down at up to about a height a
             // second, and caps that eased or fell at a steady rate hardly left them.
             // ponytail: the fall is by eye, not measured in Plexamp.
             for i in 0..<64 {
+                bars[i] += (levels[min(levels.count - 1, i * levels.count / 64)] - bars[i]) * glide
                 peakFalls[i] += realDt
                 peaks[i] -= peakFalls[i] * realDt
                 if bars[i] >= peaks[i] { (peaks[i], peakFalls[i]) = (bars[i], 0) }

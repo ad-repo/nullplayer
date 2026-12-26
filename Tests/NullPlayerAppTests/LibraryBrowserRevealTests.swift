@@ -11,19 +11,21 @@ final class LibraryBrowserRevealTests: XCTestCase {
 
     func testAPlayingTracksArtistAndAlbumAreOnItsOwnServer() throws {
         let model = LibraryBrowserModel(keyPrefix: "RevealTests")
-        let (source, target) = try XCTUnwrap(model.revealTarget(of: track(server: "one", artist: "The Cult")))
+        let (source, target) = try XCTUnwrap(model.playingTrackRevealTarget(track(server: "one", artist: "The Cult")))
         XCTAssertEqual(source, .plex(serverId: "one"))
         XCTAssertEqual(target.artist.name, "The Cult")
         XCTAssertEqual(target.album?.name, "Love")
-        XCTAssertNil(model.revealTarget(of: track(server: "one", artist: nil)), "no artist named")
-        XCTAssertNil(model.revealTarget(of: track(server: nil, artist: "The Cult")), "not in the library")
+        XCTAssertNil(model.playingTrackRevealTarget(track(server: "one", artist: nil)), "no artist named")
+        XCTAssertNil(model.playingTrackRevealTarget(track(server: nil, artist: "The Cult")), "not in the library")
     }
 
     /// A press while the artist is listed selects it there, with no load of its own.
     func testAListedArtistIsSelectedWithoutALoad() {
         let model = LibraryBrowserModel(keyPrefix: "RevealTests")
-        let saved = LibraryBrowserSource.load()
-        defer { saved?.save() }
+        // Setting the source saves it to the real defaults key: put back what was there, or none (nil removes it).
+        let key = LibraryBrowserSource.userDefaultsKey
+        let saved = UserDefaults.standard.data(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
         model.currentSource = .plex(serverId: "one")
         model.browseMode = .artists
         model.loadState = .idle
@@ -31,6 +33,17 @@ final class LibraryBrowserRevealTests: XCTestCase {
         let generation = model.loadGeneration
         for _ in 0..<3 { model.reveal(track(server: "one", artist: "The Cult"), album: false) }
         XCTAssertEqual(model.selectedIndices, [0])
+        model.selectedIndices = []
+        model.reveal(.init(artist: .init(id: nil, name: "The Cult")))
+        XCTAssertEqual(model.selectedIndices, [0], "the row menu's Go to Artist")
         XCTAssertEqual(model.loadGeneration, generation)
+
+        model.selectedIndices = []
+        model.loadState = .loading
+        model.reveal(.init(artist: .init(id: nil, name: "The Cult")))
+        XCTAssertEqual(model.loadGeneration, generation, "the load under way is waited for")
+        model.loadState = .idle
+        model.resolvePendingReveal()
+        XCTAssertEqual(model.selectedIndices, [0])
     }
 }

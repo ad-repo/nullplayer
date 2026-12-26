@@ -39,14 +39,15 @@ extension PlexampSkinMainView {
                 let inBox = inBox || ObjectIdentifier(n.node) == scrollsBox
                 defer { n.children.forEach { visit($0, inBox: inBox) } }
                 let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume" || n.type == "dial"
-                guard Self.isControl(n), slider || ["button", "text", "widget"].contains(n.type) || n.node.properties["role"] != nil else { return }
+                let rates = PlexampRatingWidget.isOne(n)
+                guard Self.isControl(n), slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
                 let rowName = n.entry.map { e -> String in
                     let title = PlexampBuiltins.member(e, "title").text, artist = PlexampBuiltins.member(e, "artist").text
                     return artist.isEmpty ? title : "\(title), \(artist)"
                 }?.nonEmpty
                 let label = shown.text("label", of: n)?.nonEmpty ?? rowName
                     ?? (slider ? (n.type == "volume" ? "Volume" : n.type == "dial" ? "Dial" : "Seek") : nil)
-                    ?? (n.type == "widget" ? "Rating" : nil) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
+                    ?? (rates ? "Rating" : nil) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
                 let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
                 let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
                 guard view.intersects(bounds) else { return }
@@ -73,7 +74,6 @@ extension PlexampSkinMainView {
                 } else {
                     element.setAccessibilityRole(.button)
                     element.step = nil
-                    let rates = n.type == "widget"
                     if rates { element.setAccessibilityValue(host.rating.map { "\(TrackRatingService.stars(fromRating: $0)) of 5 stars" } ?? "Unrated") }
                     element.press = { [weak self] in
                         guard let self else { return }

@@ -161,14 +161,17 @@ extension PlexampRenderer {
     func drawSpectrum(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
         guard case .array(let levels) = machine.inputs["spectrum"], case .array(let peaks) = machine.inputs["peaks"],
               !levels.isEmpty, levels.count == peaks.count, frame.width > 0, frame.height > 0 else { return }
-        let bars = max(1, min(levels.count, Int(min(num(n, "bars") ?? 32, 1_024))))
+        let bars = max(1, min(levels.count, PlexampValue.pixels(num(n, "bars") ?? 32)))
         let gap = CGFloat(num(n, "gap") ?? 2), width = (frame.width - gap * CGFloat(bars - 1)) / CGFloat(bars)
-        guard width > 0 else { return }
+        guard width > 0, width.isFinite else { return }
         ctx.setFillColor(Self.cg(color(n, "color") ?? 0xFFFF_FFFF))
+        let travel = max(0, frame.height - 3)
+        func height(_ level: Double) -> CGFloat { travel * CGFloat(min(1, max(0, level))) }
         for b in 0..<bars {
             let band = b * levels.count / bars, x = frame.minX + CGFloat(b) * (width + gap)
-            func height(_ level: Double) -> CGFloat { max(0, frame.height - 3) * CGFloat(min(1, max(0, level))) }
-            let bar = height(levels[band]), under = max(bar, height(peaks[band])) + min(1, bar)
+            // The cap sits a point above a bar it is down on (less, under a bar shorter than a point).
+            let bar = height(levels[band]), clearance = min(1, bar)
+            let under = max(bar, height(peaks[band])) + clearance
             ctx.addRect(CGRect(x: x, y: frame.maxY - bar, width: width, height: bar))
             ctx.addRect(CGRect(x: x, y: frame.maxY - under - 2, width: width, height: 2))
         }
@@ -184,25 +187,5 @@ extension PlexampRenderer {
             let name = halves >= 2 ? "star-full" : halves >= 1 ? "star-half" : "star-empty"
             drawIcon(named: name, color: halves >= 1 ? 0xFFFF_FFFF : 0x99FF_FFFF, in: PlexampRatingWidget.cell(star, in: frame).insetBy(dx: 0.9, dy: 0), ctx)
         }
-    }
-}
-
-/// The player's own rating control, which a skin places with `"widget": "rating"` (skins.md § `widget`): five stars, as
-/// NullPlayer rates, in the middle of the node. The other widgets are Plexamp's own player's parts; no skin in the
-/// corpus places one, and they draw nothing.
-enum PlexampRatingWidget {
-    static func isOne(_ n: PlexampSceneNode) -> Bool { n.type == "widget" && n.node.properties["widget"] as? String == "rating" }
-
-    /// The star of five at a point of the node, 1 to 5; nil beside them.
-    static func star(at p: CGPoint, in frame: CGRect) -> Int? {
-        (1...5).first { cell($0, in: frame).contains(p) }
-    }
-
-    /// Points from one star to the next: Plexamp's 32 pixels in a 960x640 window.
-    // ponytail: in the skin's points, so the stars grow with the skin; Plexamp's may keep the app's own size.
-    private static let pitch = 16.4
-
-    static func cell(_ i: Int, in frame: CGRect) -> CGRect {
-        CGRect(x: frame.midX + (CGFloat(i) - 3.5) * pitch, y: frame.minY, width: pitch, height: frame.height)
     }
 }
