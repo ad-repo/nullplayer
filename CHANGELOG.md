@@ -12,7 +12,7 @@
   skins of every family but Classic, and **Webamp Classic** searches the Webamp Skin Museum's Classic skins
   (about 106,000): clicking one not installed downloads it, checks it is the file the museum lists, and
   applies it. A preview is a snapshot of the player, else the site's thumbnail, else, for most families, the
-  skin drawn without applying it (#1198, #1207).
+  skin drawn without applying it (#1198, #1207, #1256).
 - **Favorite skins.** **Skins ▸ Favorites** holds the skins you star, of every family. **⌘D** adds or
   removes the skin on screen, and **⇧⌘]** and **⇧⌘[** step through the favorites, switching family where
   needed. In Search Skins, the star on an installed skin does the same, and **Favorites** lists only those (#1228).

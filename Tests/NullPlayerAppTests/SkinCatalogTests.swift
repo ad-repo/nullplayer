@@ -84,7 +84,7 @@ final class SkinCatalogTests: XCTestCase {
     }
 
     /// A skin that draws one colour, or nothing, keeps its icon.
-    func testAOneColourPictureIsBlank() throws {
+    func testOneColourPictureIsBlank() throws {
         let context = try XCTUnwrap(CGContext(data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpaceCreateDeviceRGB(),
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

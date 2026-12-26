@@ -8,15 +8,7 @@ import AppKit
 /// settings and window state; and Original and Metal, whose renderer reads the one shared current skin.
 /// `.wmz` is drawn as authored, before its scripts.
 enum SkinHeadlessRenderer {
-    static func canDraw(_ mode: PlayerUIMode) -> Bool {
-        switch mode {
-        case .classic, .wmp, .audion, .sonique, .aimp, .plexamp: return true
-        case .winampModern, .cube, .modern, .metal: return false
-        }
-    }
-
-    /// Nil for a skin that is gone, will not load, or draws nothing but one colour. Only Classic draws on the main
-    /// thread: loading its skin builds `NSCursor`s.
+    /// Nil for a skin that is gone, will not load, or draws nothing but one colour.
     static func picture(mode: PlayerUIMode, name: String, classicFile: URL?) async -> CGImage? {
         await draw(mode: mode, name: name, classicFile: classicFile).flatMap { isBlank($0) ? nil : $0 }
     }
@@ -38,8 +30,9 @@ enum SkinHeadlessRenderer {
     private static func draw(mode: PlayerUIMode, name: String, classicFile: URL?) async -> CGImage? {
         switch mode {
         case .classic:
-            guard let classicFile else { return nil }
-            return await MainActor.run { classic(classicFile) }
+            guard let classicFile,
+                  let skin = try? SkinLoader.shared.load(from: classicFile, withCursors: false) else { return nil }
+            return await classic(skin)
         case .audion:
             guard let folder = AudionFaceImporter().face(named: name)?.url,
                   let face = try? await AudionFaceLoader.load(folder: folder) else { return nil }
@@ -70,9 +63,9 @@ enum SkinHeadlessRenderer {
         }
     }
 
-    /// The main window as `MainWindowView` draws it stopped, at twice the skin's size.
-    @MainActor private static func classic(_ file: URL) -> CGImage? {
-        guard let skin = try? SkinLoader.shared.load(from: file) else { return nil }
+    /// The main window as `MainWindowView` draws it stopped, at twice the skin's size. On the main
+    /// thread, as the skin is not loaded there: `SkinRenderer` shares its cast indicator with the live window.
+    @MainActor private static func classic(_ skin: Skin) -> CGImage? {
         let size = Skin.baseMainSize, scale: CGFloat = 2
         guard let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale),
                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
@@ -105,7 +98,8 @@ enum SkinHeadlessRenderer {
               let skin = try? await WMPSkinLoader().load(from: file) else { return nil }
         let images = WMPImageStore(provider: skin.archive)
         let builder = WMPSceneBuilder(loadedSkin: skin, imageStore: images)
-        for view in [WMPDeclaredHostState.authoredStartupViewID(in: skin)].compactMap({ $0 }) + skin.views.map(\.id) {
+        let startup = WMPDeclaredHostState.authoredStartupViewID(in: skin)
+        for view in (startup.map { [$0] } ?? []) + skin.views.map(\.id) {
             guard let scene = try? await builder.build(viewID: view),
                   let image = try? await WMPRenderer(imageStore: images).render(scene: scene).image,
                   !isBlank(image) else { continue }
@@ -122,11 +116,13 @@ enum SkinHeadlessRenderer {
         let size = AIMPSkinRenderer.initialSize(skin, natural: natural) ?? natural
         let host = AIMPSkinHostState()
         var state = AIMPSkinScript.perform([.load], skin: skin, host: host, state: .init()).state
-        for step in [{ $0.fireTimers() }, { $0.settle() }] as [(AIMPSkinScript.Engine) -> Void] {
+        func step(_ run: (AIMPSkinScript.Engine) -> Void) {
             let engine = AIMPSkinScript.Engine(skin: skin, host: host, state: state)
-            step(engine)
+            run(engine)
             state = engine.state
         }
+        step { $0.fireTimers() }
+        step { $0.settle() }
         return AIMPSkinRenderer.frame(skin, size: size, host: host, state: state)?.image
     }
 

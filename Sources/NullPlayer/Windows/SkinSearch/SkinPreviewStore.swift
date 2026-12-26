@@ -23,16 +23,16 @@ enum SkinPreviewStore {
     /// A snapshot taken here first, else the server's picture: the copy saved by an earlier download,
     /// else downloaded from `thumbnail` and saved, else drawn from the installed skin and saved, else nil.
     /// `key` is the in-memory cache key only; `skin` is the installed skin, nil when it is not installed.
-    /// `mayDownload` is false for a skin no loaded catalog lists: its saved copy still shows, and nothing is
-    /// fetched. Callers build `thumbnail`
-    /// from a checked slug or MD5, so its last path component is a safe file name.
+    /// `download` is nil for a skin no loaded catalog lists: its saved copy still shows, and nothing is
+    /// fetched. `thumbnail` names the saved copy and is fetched from only when `download` is set; callers
+    /// build it from a checked slug or MD5, so its last path component is a safe file name.
     /// Saved pictures are kept per host (`server/<host>/<file>`), so a `NULLPLAYER_SITE_URL` test build
     /// never fills the production cache.
     /// ponytail: a saved picture is never refreshed; delete `SkinPreviews/server/` to pick up a
     /// changed one, or compare ETags if a server starts replacing pictures.
-    static func preview(key: String, skin: SkinCatalog.LocalSkin?, thumbnail: URL?, mayDownload: Bool) async -> NSImage? {
+    static func preview(key: String, skin: SkinCatalog.LocalSkin?, thumbnail: URL?, download: URL?) async -> NSImage? {
         if let hit = cached(key: key) { return hit }
-        let download = thumbnail.flatMap { !mayDownload || misses.contains($0.absoluteString) ? nil : $0 }
+        let download = download.flatMap { misses.contains($0.absoluteString) ? nil : $0 }
         let saved = thumbnail.map {
             previewsFolder.appendingPathComponent("server/\($0.host ?? "site")/\($0.lastPathComponent)")
         }
@@ -54,6 +54,8 @@ enum SkinPreviewStore {
 
     /// The last skin asked to be drawn: each waits for the one before, so a screenful of cards never loads
     /// a screenful of skins at once.
+    /// ponytail: one serial chain across every family, no timeout. A renderer that hangs (AIMP's worker has
+    /// none) stalls every later draw for the session; per-family chains or a draw timeout are the fix if that shows.
     private static var lastDraw: Task<CGImage?, Never>?
 
     /// Draws `skin` without applying it, or reads the copy an earlier draw saved in `drawn/`, apart from the
@@ -63,7 +65,7 @@ enum SkinPreviewStore {
     private static func draw(_ skin: SkinCatalog.LocalSkin) async -> CGImage? {
         let key = skin.previewKey, folder = previewsFolder.appendingPathComponent("drawn", isDirectory: true)
         let (mode, name, classicFile) = (skin.mode, skin.name, skin.classicFile)
-        guard SkinHeadlessRenderer.canDraw(mode), !misses.contains(key) else { return nil }
+        guard !misses.contains(key) else { return nil }
         let before = lastDraw
         let turn = Task.detached(priority: .utility) { () -> CGImage? in
             if let saved = decode(url: folder.appendingPathComponent("\(key).png")) { return saved }

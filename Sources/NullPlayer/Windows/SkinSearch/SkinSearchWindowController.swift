@@ -32,7 +32,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         /// A server's picture of the skin, or where its saved copy is looked up when `mayDownload` is false.
         let thumbnail: URL?
         /// Whether a server lists the skin, so its picture may be fetched when no copy is saved.
-        var mayDownload = true
+        let mayDownload: Bool
         /// A Webamp museum skin, which a click installs when it is not installed here.
         let museum: WebampMuseum.Skin?
         var installed: Bool { local != nil }
@@ -212,7 +212,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
             !SkinCatalog.isClassicSlug($0.slug) && SkinCatalog.isSlug($0.slug, of: family) && matches($0.name, query)
         }.map {
             Card(name: $0.name, family: $0.family, local: bySlug[$0.slug],
-                 thumbnail: SkinCatalog.thumbnailURL(slug: $0.slug), museum: nil)
+                 thumbnail: SkinCatalog.thumbnailURL(slug: $0.slug), mayDownload: true, museum: nil)
         }
     }
 
@@ -222,7 +222,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         found.map { skin in
             let local = installedByMD5[skin.md5].flatMap { file in installed.first { $0.classicFile == file } }
             return Card(name: skin.name, family: PlayerUIMode.classic.displayName, local: local,
-                        thumbnail: skin.screenshotURL, museum: skin)
+                        thumbnail: skin.screenshotURL, mayDownload: true, museum: skin)
         }
     }
 
@@ -374,7 +374,7 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
             refreshInstalledHashes()
             if museumQuery != query, museumSearch == nil { fetchMuseumPage(query: query, offset: 0, replacing: true) }
         }
-        // The cards show now; the snapshot below only updates the shown skin's.
+        // The cards show now, not once the snapshot is written; the second refresh reads them from memory.
         refresh()
         Task { @MainActor in
             await SkinPreviewStore.saveShownSkin(of: installed.first(where: \.isShown))
@@ -496,8 +496,8 @@ private final class SkinCardItem: NSCollectionViewItem {
         picture.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 32, weight: .light))
         loading = Task { @MainActor in
-            let image = await SkinPreviewStore.preview(key: card.previewKey, skin: card.local,
-                                                       thumbnail: card.thumbnail, mayDownload: card.mayDownload)
+            let image = await SkinPreviewStore.preview(key: card.previewKey, skin: card.local, thumbnail: card.thumbnail,
+                                                       download: card.mayDownload ? card.thumbnail : nil)
             if let image, previewKey == card.previewKey { picture.image = image }
         }
     }
