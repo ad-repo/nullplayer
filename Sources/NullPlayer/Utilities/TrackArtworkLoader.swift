@@ -6,12 +6,14 @@ import AppKit
 /// `artworkThumb`. If that source has none or its fetch fails, the result is nil; no other source
 /// is tried. The skin sees the pixels, never a file path, server token or track.
 enum TrackArtworkLoader {
-    static func loadArtwork(for track: Track) async -> CGImage? {
+    /// `size`: the pixels a server is asked for. 300 suits a small cover; a family drawing the cover
+    /// large (Plexamp's full-screen players) asks for more.
+    static func loadArtwork(for track: Track, size: Int = 300) async -> CGImage? {
         if track.url.isFileURL {
             return await LocalArtwork.image(for: track.url).flatMap(cgImage)
         }
         let remoteURL: URL?
-        if let serverURL = track.serverArtworkURL(size: 300) {
+        if let serverURL = track.serverArtworkURL(size: size) {
             remoteURL = serverURL
         } else if let value = track.artworkThumb, let url = URL(string: value),
                   ["http", "https"].contains(url.scheme?.lowercased()) {

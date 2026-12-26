@@ -268,6 +268,8 @@ class ClassicLibraryBrowserWindowController: NSWindowController, LibraryBrowserW
     func reloadData() {
         browserView.model.reloadData()
     }
+
+    func reveal(_ track: Track, album: Bool) { browserView.model.reveal(track, album: album) }
     
     /// Current browse mode raw value for state save/restore
     var browseModeRawValue: Int {

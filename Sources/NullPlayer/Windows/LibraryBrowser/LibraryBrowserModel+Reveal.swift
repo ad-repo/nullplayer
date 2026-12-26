@@ -38,6 +38,17 @@ extension LibraryBrowserModel {
     /// A row's own artist is in the tab's cached rows; `unfiltered` refetches every artist, for one
     /// found outside the selected folder or library (a search result, or a playlist entry's).
     func reveal(_ target: RevealTarget, unfiltered: Bool = false) {
+        // Already listed, or a server's list on its way: a load of its own would rebuild every artist's row on the
+        // main thread, and a skin's key pressed a few times in a row held up the skin's drawing. A local list on its
+        // way may be another page's.
+        if !unfiltered, browseMode == .artists {
+            let loading = loadState == .loading
+            if loading ? !currentSource.isLocal : index(of: target.artist, in: displayItems.indices, where: \.isArtist) != nil {
+                pendingReveal = .artist(target, unfiltered: false)
+                if !loading { resolvePendingReveal() }
+                return
+            }
+        }
         if unfiltered {
             plex.artists.removeAll()
             subsonic.artists.removeAll()
@@ -111,13 +122,42 @@ extension LibraryBrowserModel {
         case .embyAlbum(let album): return serverRevealTarget(album)
         case .localTrack(let track): return localRevealTarget(track)
         // A playlist entry the library has not scanned has no Artists-tab row.
-        case .localPlaylistTrack(let track): return MediaLibraryStore.shared.track(forURL: track.url).flatMap(localRevealTarget)
+        case .localPlaylistTrack(let track): return localRevealTarget(url: track.url)
         case .track(let track): return plexRevealTarget(track)
         case .subsonicTrack(let song): return serverRevealTarget(song)
         case .jellyfinTrack(let song): return serverRevealTarget(song)
         case .embyTrack(let song): return serverRevealTarget(song)
         default: return nil
         }
+    }
+
+    /// Where a playing track's artist and album sit, and the source that holds them; nil for one the library
+    /// doesn't hold (a file not scanned, a radio stream) or that names no artist. A server's track matches by
+    /// title, as it carries its artist's and album's names but not their ids.
+    func playingTrackRevealTarget(_ track: Track) -> (source: LibraryBrowserSource, target: RevealTarget)? {
+        let source: LibraryBrowserSource
+        if let id = track.plexServerId { source = .plex(serverId: id) }
+        else if let id = track.subsonicServerId { source = .subsonic(serverId: id) }
+        else if let id = track.jellyfinServerId { source = .jellyfin(serverId: id) }
+        else if let id = track.embyServerId { source = .emby(serverId: id) }
+        else {
+            return localRevealTarget(url: track.url).map { (.local, $0) }
+        }
+        return nonEmpty(track.artist).map { artist in
+            (source, RevealTarget(artist: .init(id: nil, name: artist), album: nonEmpty(track.album).map { .init(id: nil, name: $0) }))
+        }
+    }
+
+    /// Go to Artist or Go to Album for a playing track, on the source it came from.
+    func reveal(_ track: Track, album: Bool) {
+        guard let (source, target) = playingTrackRevealTarget(track) else { return }
+        if currentSource != source { currentSource = source }
+        reveal(album ? target : .init(artist: target.artist))
+    }
+
+    /// The row of a file the library has scanned, by its URL; nil for one it has not.
+    private func localRevealTarget(url: URL) -> RevealTarget? {
+        MediaLibraryStore.shared.track(forURL: url).flatMap(localRevealTarget)
     }
 
     /// The library files a track under its first album artist.

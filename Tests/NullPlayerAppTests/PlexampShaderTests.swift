@@ -1,0 +1,194 @@
+import CoreGraphics
+import XCTest
+@testable import NullPlayer
+
+/// P4: every corpus shader translates to Metal and compiles; a translated shader draws what its SkSL says.
+final class PlexampShaderTests: XCTestCase {
+    func testEveryCorpusShaderCompilesOnMetal() throws {
+        guard let runtime = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        var failures: [String] = []
+        var count = 0
+        for url in try PlexampCorpus.skinURLs() {
+            let package = try PlexampSkinLoader.load(url)
+            let library = package.json["library"] as? String
+            for (name, source) in package.shaders.sorted(by: { $0.key < $1.key }) {
+                count += 1
+                do {
+                    _ = try runtime.compile(url.lastPathComponent + "/" + name, source: source, library: library)
+                } catch {
+                    failures.append("\(url.lastPathComponent) \(name): " + "\(error)".components(separatedBy: "\n").filter { $0.contains("error:") }.prefix(2).joined(separator: " | "))
+                }
+            }
+        }
+        for f in failures { print("PLEXAMP_SHADER_FAIL \(f)") }
+        print("PLEXAMP_SHADERS count=\(count) failures=\(failures.count)")
+        XCTAssert(failures.isEmpty, "\(failures.count) of \(count) shaders fail")
+    }
+
+    func testATranslatedShaderDrawsItsPixels() throws {
+        guard let runtime = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        let source = """
+        uniform float2 resolution;
+        uniform float3 tint;
+        half4 main(float2 p) { return p.x < resolution.x * 0.5 ? half4(tint, 1) : half4(0, 0, 1, 1); }
+        """
+        let c = try runtime.compile("t", source: source, library: nil)
+        let image = try XCTUnwrap(runtime.run(c, pixels: CGSize(width: 8, height: 2), scale: 2, value: { u in
+            u.name == "resolution" ? .vector(SIMD4(4, 1, 0, 0), 2) : .color(0xFFFF_0000)
+        }, inputs: [:]))
+        let data = try XCTUnwrap(image.dataProvider?.data) as Data
+        XCTAssertEqual(Array(data[0..<4]), [255, 0, 0, 255], "left half takes the colour uniform")
+        XCTAssertEqual(Array(data[28..<32]), [0, 0, 255, 255], "right half is blue")
+    }
+
+    /// A live runtime (the window's) never waits on a compile: a new shader is pending until its background
+    /// compile is done. And each result carries the values it was run for, so what it shows is never taken
+    /// for a later frame's.
+    func testALiveRuntimeCompilesAsideAndTagsItsResults() throws {
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        let source = "uniform float3 tint;\nhalf4 main(float2 p) { return half4(tint, 1) + half4(0.0 * \(Int.random(in: 0..<1_000_000)).0); }"
+        XCTAssertThrowsError(try runtime.compile("live", source: source, library: nil), "the first ask starts it aside")
+        var c: PlexampShaderRuntime.Compiled?
+        for _ in 0..<500 where c == nil {
+            c = try? runtime.compile("live", source: source, library: nil)
+            if c == nil { Thread.sleep(forTimeInterval: 0.01) }
+        }
+        let compiled = try XCTUnwrap(c, "ready once compiled")
+        func run(_ color: UInt32) throws -> (red: UInt8, tag: [PlexampValue]) {
+            let r = try XCTUnwrap(runtime.run(compiled, key: "n", tag: [.color(color)], pixels: CGSize(width: 2, height: 2), scale: 1,
+                                              value: { _ in .color(color) }, inputs: [:]))
+            return ((try XCTUnwrap(r.image.dataProvider?.data) as Data)[0], r.tag)
+        }
+        let first = try run(0xFFFF_0000)
+        XCTAssertEqual(first.red, 255, "the node's first is waited for")
+        for _ in 0..<50 {
+            let r = try run(0xFF00_0000 | 0x0000_FF00)
+            XCTAssertEqual(r.red == 255, r.tag == [.color(0xFFFF_0000)], "a result is tagged with the values it was run for")
+            if r.red == 0 { return }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        XCTFail("the new values' result never came")
+    }
+
+    /// A headless render (a sweep, a skin's palette) never comes back empty because the window is still
+    /// compiling the same shader aside: it builds it there and then.
+    func testAHeadlessRuntimeDoesNotWaitOnALiveOnesCompile() throws {
+        guard let live = PlexampShaderRuntime(live: true), let headless = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        let source = "half4 main(float2 p) { return half4(1) * \(Int.random(in: 0..<1_000_000)).0; }"
+        XCTAssertThrowsError(try live.compile("aside", source: source, library: nil), "the live runtime starts it aside")
+        XCTAssertNoThrow(try headless.compile("aside", source: source, library: nil), "the headless one builds it now")
+    }
+
+    /// A resize replaces a node's result instead of keeping one a size, and until the new size's is in, the last
+    /// one stands in, stretched.
+    func testAResizeKeepsOneResultANode() throws {
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        let source = "half4 main(float2 p) { return half4(1.0, 0.0, 0.0, 1.0); }"
+        _ = PlexampShaderPipelines.shared.lookup(source: source, library: nil, device: runtime.device, background: false)
+        let shader = try runtime.compile("red", source: source, library: nil)
+        for i in 0..<300 {
+            XCTAssertNotNil(runtime.run(shader, key: "node", tag: [], pixels: CGSize(width: 40 + i, height: 30), scale: 1,
+                                        value: { _ in .float(0) }, inputs: [:]))
+        }
+        XCTAssertLessThanOrEqual(runtime.running.count, 1)
+        XCTAssertEqual(runtime.finished.count, 1)
+    }
+
+    /// A blur of what is under a node is cut out of the drawing at a place, so one cut from elsewhere never stands in.
+    func testABackdropBlurIsOnlyEverItsOwnPlaces() throws {
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        for k in 1...20 {
+            let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 20 + k, height: 20))
+            c.setFillColor(CGColor(gray: CGFloat(k) / 20, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 20 + k, height: 20))
+            let blurred = try XCTUnwrap(runtime.blur(XCTUnwrap(c.makeImage()), sigma: 2, clamp: true, key: "node",
+                                                     place: CGRect(x: 0, y: 0, width: 20 + k, height: 20)))
+            XCTAssertEqual(blurred.width, 20 + k)
+        }
+        XCTAssertEqual(runtime.running.count + runtime.finished.count, 1)
+    }
+
+    /// A worn skin's results are its own: node addresses are reused, so one runtime for both could hand a skin the
+    /// last one's picture.
+    @MainActor
+    func testEachWornSkinHasItsOwnRuntime() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+        var runtimes: [PlexampShaderRuntime] = []
+        for _ in 0..<2 {
+            view.skin = try PlexampSkinDefault.skin()
+            view.change { if let r = $0.renderer.shaders { runtimes.append(r) } }
+        }
+        XCTAssertEqual(runtimes.map(\.live), [true, true])
+        XCTAssertFalse(runtimes[0] === runtimes[1])
+    }
+
+    /// A uniform named bare binds to the program's variable (Cassette's reels, `"sl": "sl"`, and its needles
+    /// through a part's `$level`): read as text it was 0, and the reels and needles never moved.
+    func testABareUniformNameBindsToTheVariable() throws {
+        let json: [String: Any] = ["format": 0, "name": "Bind", "program": "state float sl;\nvoid main() { sl = 0.25; }",
+                                   "root": ["type": "box", "style": ["flex": 1]]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/bind.json"), name: "Bind", json: json, root: nil))
+        let stage = PlexampSkinStage(skin: skin)
+        _ = stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1)
+        XCTAssertEqual(PlexampRenderer.bound("sl", stage.machine)?.number, 0.25)
+        XCTAssertEqual(PlexampRenderer.bound("playing", stage.machine)?.truth, false, "an input by name too")
+        XCTAssertNil(PlexampRenderer.bound("=sl", stage.machine), "an expression is worked out, not bound")
+        XCTAssertNil(PlexampRenderer.bound("#ff0000", stage.machine), "a colour stays a colour")
+        XCTAssertNil(PlexampRenderer.bound("nothing", stage.machine), "an unknown name stays text")
+    }
+
+    /// A feedback shader reads its own last frame (`previous`), so the window waits for it as a headless render
+    /// does: handed back a frame late, each frame started from the one two before, and the window showed two
+    /// chains in turn (Canon's score and waveform jumping back and forth, even paused).
+    func testAFeedbackShaderBuildsOnItsLastFrameInTheWindow() throws {
+        let shader = "uniform shader previous;\nhalf4 main(float2 p) { half4 c = previous.eval(p); return half4(min(c.r + 0.1, 1.0), 0.0, 0.0, 1.0); }"
+        let json: [String: Any] = ["format": 0, "name": "Step", "shaders": ["step": shader],
+                                   "root": ["type": "box", "style": ["flex": 1], "children": [
+                                       ["type": "feedback", "shader": "step", "style": ["width": 4, "height": 4]]]]]
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/step.json"), name: "Step", json: json, root: nil))
+        guard let runtime = PlexampShaderRuntime(live: true) else { throw XCTSkip("no Metal device") }
+        _ = PlexampShaderPipelines.shared.lookup(source: shader, library: nil, device: runtime.device, background: false)
+        let stage = PlexampSkinStage(skin: skin, shaders: runtime)
+        var red: [UInt8] = []
+        for _ in 0..<5 {
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 10, height: 10), pixelRatio: 1))
+            var px = [UInt8](repeating: 0, count: 4)
+            let c = try XCTUnwrap(CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            c.draw(image, in: CGRect(x: -1, y: -(CGFloat(image.height) - 3), width: CGFloat(image.width), height: CGFloat(image.height)))
+            red.append(px[0])
+        }
+        for k in 1..<red.count { XCTAssertGreaterThan(red[k], red[k - 1], "frame \(k) builds on frame \(k - 1): \(red)") }
+    }
+
+    /// An icon's name that begins with an M is a name, not path data: Rose's ⋯ key (`more`) drew nothing.
+    func testAnIconNamedWithAnMIsAName() {
+        XCTAssertFalse(PlexampRenderer.isPathData("more"))
+        XCTAssertFalse(PlexampRenderer.isPathData("menu"))
+        XCTAssertFalse(PlexampRenderer.isPathData("music"))
+        XCTAssertTrue(PlexampRenderer.isPathData("M4 12h16"))
+        XCTAssertTrue(PlexampRenderer.isPathData("m-2,4l3 3"))
+        XCTAssertTrue(PlexampRenderer.isPathData("M 4 12"))
+    }
+
+    /// A still backdrop is drawn once and put back; one that changes every frame is never made a picture of.
+    func testOnlyAStillBackdropIsKept() throws {
+        for (opacity, stays) in [("=0.5", true), ("=fract(time)", false)] {
+            let json: [String: Any] = ["format": 0, "name": "Paper", "root": ["type": "box", "style": ["flex": 1], "children": [
+                ["type": "box", "fill": "#336699", "opacity": opacity,
+                 "style": ["position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0]]]]]
+            let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/paper.json"), name: "Paper", json: json, root: nil))
+            let stage = PlexampSkinStage(skin: skin)
+            var pictures: [CGImage?] = []
+            for k in 0..<5 {
+                stage.machine.inputs["time"] = .float(0.1 + Double(k) / 10)
+                XCTAssertNotNil(stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1))
+                XCTAssertEqual(stage.renderer.effects.backdrops.count, 1)
+                pictures.append(stage.renderer.effects.backdrops.values.first?.picture?.image)
+            }
+            XCTAssertNil(pictures[0], "nothing to compare the first frame with")
+            XCTAssertEqual(pictures[1] != nil, stays, opacity)
+            for p in pictures[2...] { XCTAssertTrue(p === pictures[1], opacity) }
+        }
+    }
+}

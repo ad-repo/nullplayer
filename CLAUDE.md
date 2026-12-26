@@ -28,6 +28,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `audion-face-guide`: Panic Audion faces — a FaceKit port with a FaceKit oracle, so a diff against the oracle is a defect
 - `sonique-skin-guide`: Sonique `.sgf` skins — the decoded format, the corpus, and real Sonique under Wine as the oracle
 - `aimp-skin-guide`: AIMP `.acs5`/`.acs4`/`.acs3` skins — the decoded format, the script engine, and real AIMP under Wine as the oracle
+- `plexamp-skin-guide`: Plexamp `.plexampskin`/`skin.json` skins — the published spec, the skin language, SkSL→Metal, and Plexamp desktop as the oracle
 - `cube-mode`: six ClassicPro `.wal` skins on one turnable cube — faces, mirrors, the content the cube owns
 - `plex-integration`, `jellyfin-integration`, `subsonic-integration`, `emby-integration`: media servers
 - `sonos-casting`, `chromecast-casting`: casting protocols and debugging; `cast-testing`: live CLI casting checks against the LAN's TVs; `visualization-cast`: casting the Visualizations window live
@@ -56,7 +57,7 @@ never a new file, a code comment, or prose handed back. (GitHub issues are for u
 issue a PR must link; see `CONTRIBUTING.md`.)
 
 - `WMP_TASKS.md` (`.wmz`), `WINAMP5_TASKS.md` (`.wal`), `AUDION_TASKS.md` (Audion faces),
-  `SONIQUE_TASKS.md` (`.sgf`), `AIMP_TASKS.md` (AIMP skins), and `MISC_TASKS.md` for everything else, including the local library.
+  `SONIQUE_TASKS.md` (`.sgf`), `AIMP_TASKS.md` (AIMP skins), `PLEXAMP_TASKS.md` (Plexamp skins), and `MISC_TASKS.md` for everything else, including the local library.
   Classic and Original have no backlog of their own; their rows go in `MISC_TASKS.md`.
 - Read the file's header before adding a row: it says how a row is numbered and laid out, and where
   closed rows go (usually that family's archive, in the change that closes them).

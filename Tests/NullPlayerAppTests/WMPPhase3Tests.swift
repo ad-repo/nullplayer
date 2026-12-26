@@ -33,6 +33,7 @@ final class WMPPhase3Tests: XCTestCase {
                     case .sonique: XCTAssertTrue(controller is SoniqueSkinMainWindowController)
                     case .aimp: XCTAssertTrue(controller is AIMPSkinMainWindowController)
                     case .cube: XCTAssertTrue(controller is CubeWindowController)
+                    case .plexamp: XCTAssertTrue(controller is PlexampSkinMainWindowController)
                     }
                     controller.prepareForUITeardown()
                     controller.window?.close()

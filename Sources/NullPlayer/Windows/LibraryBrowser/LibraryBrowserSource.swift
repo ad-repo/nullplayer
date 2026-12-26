@@ -60,7 +60,7 @@ enum LibraryBrowserSource: Equatable, Codable {
     }
 
     /// Persistence key
-    private static let userDefaultsKey = "BrowserSource"
+    static let userDefaultsKey = "BrowserSource"
     
     /// Save to UserDefaults
     func save() {
