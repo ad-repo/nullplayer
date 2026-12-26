@@ -177,11 +177,11 @@ extension AIMPSkinMainView {
             return
         }
         // Over the playlist tabs or the bare row beside them, where some are out of view: a tab a notch,
-        // or one for 30 points of a trackpad's swipe, along the row or up and down. AIMP's wheel turns to
-        // the next playlist there, which here would replace the queue.
+        // more where the wheel is spun fast, or one for 30 points of a trackpad's swipe, along the row or
+        // up and down. AIMP's wheel turns to the next playlist there, which here would replace the queue.
         if case .playlistTab(_, let scroll)? = target?.kind, scroll.maxTop > 0 {
             let x = event.scrollingDeltaX, y = event.scrollingDeltaY, delta = abs(x) > abs(y) ? -x : -y
-            let tabs = event.hasPreciseScrollingDeltas ? wholeRows(delta / 30) : delta == 0 ? 0 : delta > 0 ? 1 : -1
+            let tabs = event.hasPreciseScrollingDeltas ? wholeRows(delta / 30) : Int(delta.rounded(.awayFromZero))
             if tabs != 0 { runtime?.scrollPlaylistTabs(scroll, by: tabs) }
             return
         }

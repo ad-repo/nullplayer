@@ -362,6 +362,10 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         try scroll(-1, y: 68)
         XCTAssertEqual(place?.first, "id-B", "over the bare part of the column too, with no menu of its own")
         try scroll(1)
+        XCTAssertEqual(place?.first, "id-A")
+        try scroll(9)
+        try scroll(-2)
+        XCTAssertEqual(place?.first, "id-B", "a fast spin, as many tabs as it says, from the queue's")
         XCTAssertEqual(performed.count, sent, "the wheel over the tabs leaves the volume")
     }
 
