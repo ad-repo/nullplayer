@@ -121,6 +121,28 @@ final class PlexampSkin {
         }
     }
 
+    /// A skin with no `landscape` of either kind is laid out for a tall window only.
+    var isPortraitOnly: Bool { json["landscape"] == nil }
+
+    /// What is wrong with the skin's own files, for the log: it is worn all the same, with whatever they would draw
+    /// left out. A bare `skin.json` brings no files, so each picture, font and sound it names is missing.
+    func fileProblems() -> [String] {
+        var paths: Set<String> = []
+        func walk(_ v: Any) {
+            if let s = v as? String {
+                if ["pictures/", "fonts/", "sounds/"].contains(where: s.hasPrefix), !s.contains("$") { paths.insert(s) }
+            } else if let d = v as? [String: Any] {
+                for (k, child) in d where k != "program" && k != "library" && k != "shaders" { walk(child) }
+            } else if let a = v as? [Any] {
+                a.forEach(walk)
+            }
+        }
+        walk(json)
+        return paths.sorted().compactMap { path in
+            do { return try package.file(path, limit: 64 * 1_024 * 1_024) == nil ? "'\(path)' is missing" : nil } catch { return "\(error)" }
+        }
+    }
+
     private static func literalNames(_ value: Any) -> Set<String> {
         var names: Set<String> = []
         func walk(_ v: Any) {

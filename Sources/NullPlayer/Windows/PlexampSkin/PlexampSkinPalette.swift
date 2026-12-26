@@ -6,11 +6,14 @@ import Metal
 struct PlexampPresentedSkin {
     let skin: PlexampSkin
     let style: SkinnedSurfaceStyle
+    /// What the skin draws without: files it names and doesn't bring, shaders that don't compile. It is worn all the same.
+    let problems: [String]
 
     /// Off the main thread, as the skin loads: its shaders compiled for the window, and its window style.
     init(skin: PlexampSkin) {
         self.skin = skin
-        if let device = MTLCreateSystemDefaultDevice() { PlexampShaderPipelines.shared.warm(skin, device: device) }
+        let shaders = MTLCreateSystemDefaultDevice().map { PlexampShaderPipelines.shared.warm(skin, device: $0) } ?? []
+        problems = skin.fileProblems() + shaders
         style = PlexampSkinPalette.windowStyle(for: skin)
     }
 }

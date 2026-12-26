@@ -5,12 +5,15 @@ import UniformTypeIdentifiers
 /// traffic lights sit over the skin's top left, as Plexamp desktop's window has them; laid out for its size
 /// (`skins.md` § `scale`, `landscape`). Loads the selected skin off the main thread and shows it
 /// through `PlexampSkinMainView`; with none selected, or one that fails to load, it shows
-/// `PlexampSkinDefault`, the family's own fallback. The user sizes the window; a skin switch keeps it.
+/// `PlexampSkinDefault`, the family's own fallback. The user sizes the window; a skin switch keeps it, but for a skin
+/// laid out only for a tall window (`PlexampSkin.isPortraitOnly`), which a wide one is made tall for.
 final class PlexampSkinMainWindowController: NSWindowController, MainWindowProviding, NSWindowDelegate {
     /// Plexamp desktop's Desktop window, the state it opens in (measured: 960×640). A narrower or
     /// taller window steps the skin through its other states (portrait, the queue below, compact).
     static let defaultSize = NSSize(width: 960, height: 640)
     static let minimumSize = NSSize(width: 240, height: 240)
+    /// A phone's shape, what a portrait-only skin is made for (skins.md § `/debug/window/size`).
+    static let tallSize = NSSize(width: 402, height: 874)
 
     private let importer = PlexampSkinImporter()
     private let skinView = PlexampSkinMainView()
@@ -18,6 +21,9 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private(set) var loadedSkinURL: URL?
     /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
     private var lastDockingFrame: NSRect?
+    /// The size the window had before a portrait-only skin made it tall, and the tall one it was given: the next skin
+    /// with a landscape gets the first back, unless the user has sized the window since.
+    private var madeTall: (from: NSSize, to: NSSize)?
     private(set) var surfaceStyle = unskinnedSurfaceStyle
     private let settingsStore = PlexampSkinSettingsStore()
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
@@ -81,7 +87,12 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// With nil the default skin stands in; a skin that failed is logged, never shown as an error.
     func present(_ shown: (skin: PlexampPresentedSkin, url: URL)?, error: Error?) {
         if let shown { NSLog("PlexampSkin: loaded '%@'", shown.url.lastPathComponent) }
+        if let shown, !shown.skin.problems.isEmpty {
+            NSLog("PlexampSkin: '%@' has problems: %@", shown.url.lastPathComponent, shown.skin.problems.joined(separator: "; "))
+        }
         if let error { NSLog("PlexampSkin: %@", "\(error)") }
+        // A theme change presents the same skin again: the window is the user's by then.
+        let isAnother = loadedSkinURL != shown?.url
         loadedSkinURL = shown?.url
         let presented = shown?.skin ?? (try? PlexampSkinDefault.skin()).map(PlexampPresentedSkin.init)
         let style = presented?.style ?? Self.unskinnedSurfaceStyle
@@ -93,6 +104,37 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
             settingsStore.apply(to: skin)
         }
         skinView.skin = presented?.skin
+        if isAnother, let skin = presented?.skin { fitWindow(toPortraitOnly: skin.isPortraitOnly) }
+    }
+
+    /// Makes a wide window tall for a portrait-only skin, whose foot a wide one cuts off, and back for the next skin.
+    private func fitWindow(toPortraitOnly portraitOnly: Bool) {
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        let screen = window.screen?.visibleFrame ?? NSRect(origin: .zero, size: Self.tallSize)
+        if portraitOnly {
+            guard let tall = Self.tallFrame(for: window.frame, on: screen) else { return }
+            let from = window.frame.size
+            window.setFrame(tall, display: true)
+            madeTall = (from, window.frame.size)
+        } else if let made = madeTall {
+            madeTall = nil
+            guard window.frame.size == made.to else { return }
+            window.setFrame(Self.frame(of: made.from, atTopLeftOf: window.frame, on: screen), display: true)
+        }
+    }
+
+    /// The frame a portrait-only skin needs in place of `frame`, or nil when that is already tall enough.
+    static func tallFrame(for frame: NSRect, on screen: NSRect) -> NSRect? {
+        // Measured on the two such skins (Groen Scherm, Retro TV): from 1.6 times as tall as wide all of them shows.
+        guard frame.height < frame.width * 1.6 else { return nil }
+        let height = min(tallSize.height, screen.height)
+        return Self.frame(of: NSSize(width: (height * tallSize.width / tallSize.height).rounded(), height: height), atTopLeftOf: frame, on: screen)
+    }
+
+    /// `size` where `frame` has its top left corner, moved up or left as far as `screen` needs.
+    private static func frame(of size: NSSize, atTopLeftOf frame: NSRect, on screen: NSRect) -> NSRect {
+        NSRect(x: max(screen.minX, min(frame.minX, screen.maxX - size.width)),
+               y: max(screen.minY, min(frame.maxY - size.height, screen.maxY - size.height)), width: size.width, height: size.height)
     }
 
     // MARK: - Skin settings (skins.md § `settings`)

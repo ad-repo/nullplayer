@@ -45,11 +45,14 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     }
 
     /// Every shader a skin declares and the warp pipeline, built on the caller's thread (a skin loading in the
-    /// background), so the window finds them ready.
-    func warm(_ skin: PlexampSkin, device: MTLDevice) {
+    /// background), so the window finds them ready. Returns why each one that can't be built can't, for the log.
+    func warm(_ skin: PlexampSkin, device: MTLDevice) -> [String] {
         let library = skin.json["library"] as? String
-        for source in skin.package.shaders.values { _ = lookup(source: source, library: library, device: device, background: false) }
         _ = warpPipeline(device)
+        return skin.package.shaders.sorted { $0.key < $1.key }.compactMap { name, source in
+            guard case .failed(let why) = lookup(source: source, library: library, device: device, background: false) else { return nil }
+            return "shader '\(name)' doesn't compile: \(why)"
+        }
     }
 
     /// The compositor's warp kernel: `out` samples `flat` through a 3x3 map from output pixels to its pixels.
