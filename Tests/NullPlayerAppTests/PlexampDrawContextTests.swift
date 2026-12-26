@@ -28,4 +28,16 @@ final class PlexampDrawContextTests: XCTestCase {
         XCTAssertEqual(try pixel(XCTUnwrap(image), 10, 10), [255, 0, 0])
         XCTAssertEqual(try pixel(XCTUnwrap(image), 60, 10), [0, 0, 0])
     }
+
+    /// Beside its queue a skin's backdrop is drawn twice a frame, the window's size and the player's, and a feedback in
+    /// it keeps a trail for each: with one between them, each started the other afresh and nothing ever trailed.
+    func testAFeedbackBackdropKeepsATrailForEachPass() throws {
+        let cover: [String: Any] = ["position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0]
+        let stage = try stage(["format": 0, "name": "Draw", "scale": false, "queueAt": "right",
+                               "root": ["type": "box", "style": ["flex": 1], "children": [["type": "feedback", "decay": 0.9, "style": cover]]],
+                               "below": ["type": "box", "style": ["flex": 1]]])
+        for _ in 0..<2 { _ = stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1) }
+        let column = try XCTUnwrap(stage.layout?.column)
+        XCTAssertEqual(Set(stage.renderer.effects.frames.values.map(\.width)), [1_000, Int(1_000 - column.width)])
+    }
 }

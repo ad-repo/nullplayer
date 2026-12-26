@@ -23,17 +23,13 @@ final class PlexampEffectsStore {
 /// `feedback` (its last frame zoomed, spun and faded under its children, or moved by a `warp`, or run
 /// through its `shader` as `previous`), `blur` and `backdropBlur` (skins.md § node types, § A warp).
 extension PlexampRenderer {
-    private func feedbackKey(_ n: PlexampSceneNode) -> String {
-        "\(ObjectIdentifier(n.node))/\(Self.key(n).entry)"
-    }
-
     /// The skin's frames so far, at 60 a second: `decay`, `zoom` and `spin` are per frame at 60 fps, and on
     /// the skin's clock, so a trail holds still while the music is paused.
     private var frameSteps: Double { machine.inputs["dt"].number * 60 }
 
     func drawFeedback(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ dc: PlexampDrawContext) {
         let ctx = dc.cg, density = density(n, dc)
-        let key = feedbackKey(n)
+        let key = slot(n, dc)
         let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
         // A resized node starts afresh: its last frame no longer lines up with it.
         let previous = effects.frames[key].flatMap { $0.width == w && $0.height == h ? $0 : nil }
