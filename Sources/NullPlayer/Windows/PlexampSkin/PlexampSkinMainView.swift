@@ -356,20 +356,12 @@ final class PlexampSkinMainView: NSView {
             WindowManager.shared.togglePlaylist()
             return
         }
-        scrollToQueue { !$0 }
-    }
-
-    /// Scrolls the page to the queue below the player or back: `show` is given whether it is there now.
-    func scrollToQueue(_ show: @escaping (Bool) -> Bool) {
         change { stage in
             guard stage.hasBelow else { return }
-            stage.scroll = show(stage.scroll > 0) ? min(stage.belowHeight, stage.layout?.metrics.layoutSize.height ?? 0) : 0
+            stage.scroll = stage.scroll == 0 ? min(stage.belowHeight, stage.layout?.metrics.layoutSize.height ?? 0) : 0
         }
         drawFrame()
     }
-
-    /// Whether the skin's queue is on screen: beside the player, or the page scrolled into it.
-    var isQueueShowing: Bool { shown.map { $0.layout.column != nil || $0.scroll > 0 } ?? false }
 
     func share(_ p: CGPoint, in n: PlexampSceneNode) -> Double {
         let vertical = n.node.properties["vertical"] as? Bool == true

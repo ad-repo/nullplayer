@@ -40,7 +40,8 @@ work is `tasks/PLEXAMP_TASKS.md`.
   thread reads the last frame's snapshot (`PlexampFrameSnapshot`) and leaves its changes for the frame to be in.
 - **One resizable window is the player.** The skin's tree fills it and is laid out for its size
   (`scale`, `landscape`, `landscapeAt`). The `below` tree is the skin's queue, scrolled up into inside the
-  same window as in Plexamp, and it is this family's playlist surface (`SkinSurfaceRouter`).
+  same window as in Plexamp. It holds only the tracks round the playing one, so the playlist toggle opens
+  NullPlayer's playlist window, which holds them all.
 - **No new player behaviour for a skin.** Every action maps to an existing NullPlayer action; an
   action NullPlayer lacks (`dj`, `room`, `speakers` without Sonos, `signalPath`) is hidden through its
   `…Control` input set to 2, as the spec lets a host do.

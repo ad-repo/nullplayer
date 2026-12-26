@@ -191,23 +191,6 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
 extension PlexampSkinMainWindowController: SkinFileMainWindow {}
 
-/// A skin with a `below` tree draws its own play queue, so NullPlayer's playlist toggle shows it:
-/// scrolled up into under the player, or already on screen in its column beside it (skins.md § `below`).
-/// A skin without one, or whose `queueAt` is `app` or `none`, leaves the playlist NullPlayer's.
-extension PlexampSkinMainWindowController: SkinSurfaceRouter {
-    func drawsSurface(_ surface: SkinSurface) -> Bool { surface == .playlist && skinView.shown?.hasQueue == true }
-
-    func isShowingSurface(_ surface: SkinSurface) -> Bool { surface == .playlist && skinView.isQueueShowing }
-
-    /// Beside the player the column is always there: nothing for a toggle to put away.
-    func toggleClosesSurface(_ surface: SkinSurface) -> Bool { skinView.shown?.layout.column == nil }
-
-    func revealSurface(_ surface: SkinSurface, toggle: Bool, restoredFrame: NSRect?) {
-        guard surface == .playlist else { return }
-        skinView.scrollToQueue { toggle ? !$0 : true }
-    }
-}
-
 extension PlexampSkinMainWindowController {
     static let mode = PlayerUIMode.plexamp
     static let feature = AppFeature.plexampSkinMode

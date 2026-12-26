@@ -67,7 +67,8 @@ demos carry none.
   `tapT`, and Lucid sets `ink` only as its colours change (cleared each frame, its texts were transparent).
 - **A skin's queue holds the playing track and 30 either side** (language.md § *The queue's entries*), whatever the
   playlist's length (`PlexampSkinHost.loadedPositions`); `PlexampSkinContent` names every entry by its place in the
-  whole playlist, so read one through `entry(at:)`, never `queue[i]`. The playlist window shows them all.
+  whole playlist, so read one through `entry(at:)`, never `queue[i]`. NullPlayer's playlist window shows
+  them all, so the family has no `SkinSurfaceRouter`: one that claimed the playlist left no way to the rest.
 - **A scrolling box its parents don't grow** (Lava's and Liquid's `flex: 1` box in a box without one) still
   shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty.
 - **`"aspectRatio": "art"` sizes a box without `contain` too** (Lucid's, Bleeding Edge's, Stretch's), by the

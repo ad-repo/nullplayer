@@ -1179,12 +1179,12 @@ class WindowManager {
     /// decides by adding its case.
     var skinSurfaceRouter: SkinSurfaceRouter? {
         switch uiMode.controllerFamily {
-        case .classic, .nullPlayerModern, .audion: return nil
+        // A Plexamp skin's queue holds only the tracks round the playing one: the whole list is NullPlayer's window.
+        case .classic, .nullPlayerModern, .audion, .plexamp: return nil
         case .winampModern, .cube: return winampModernSurfaces
         case .wmp: return (mainWindowController as? WMPMainWindowController).map(WMPSkinSurfaceRouter.init)
         case .sonique: return mainWindowController as? SoniqueSkinMainWindowController
         case .aimp: return mainWindowController as? AIMPSkinMainWindowController
-        case .plexamp: return mainWindowController as? PlexampSkinMainWindowController
         }
     }
 

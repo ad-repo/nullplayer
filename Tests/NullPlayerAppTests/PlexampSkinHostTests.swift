@@ -94,6 +94,11 @@ final class PlexampSkinHostTests: XCTestCase {
 
     // MARK: - The queue's window
 
+    /// A skin's queue is part of the playlist, so the skin never stands in for NullPlayer's playlist window.
+    func testThePlaylistWindowStaysNullPlayers() {
+        XCTAssertFalse(PlexampSkinMainWindowController.self is any SkinSurfaceRouter.Type)
+    }
+
     func testTheLoadedEntriesAreThirtyEitherSide() {
         XCTAssertEqual(PlexampSkinHost.loadedPositions(count: 5_000, current: 2_500), 2_470..<2_531)
         XCTAssertEqual(PlexampSkinHost.loadedPositions(count: 5_000, current: 0), 0..<31)
