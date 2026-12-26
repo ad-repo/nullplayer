@@ -25,6 +25,10 @@ final class PlexampSkinHost {
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
     private var covers: [String: CGImage] = [:]
     private var pendingCovers: Set<String> = []
+    /// When each cover that didn't come was asked for, by its key: it is asked for again after `coverRetry`, not
+    /// every frame (a server that is down, a track with no picture).
+    private var failedCovers: [String: Date] = [:]
+    private static let coverRetry: TimeInterval = 60
     private var lastTrackID: UUID?
     private var trackChangedAt = Date()
     private var start = Date()
@@ -280,6 +284,7 @@ final class PlexampSkinHost {
     private func loadCover(_ track: Track) {
         let key = Self.coverKey(track)
         guard covers[key] == nil, !pendingCovers.contains(key) else { return }
+        if let failed = failedCovers[key], Date().timeIntervalSince(failed) < Self.coverRetry { return }
         pendingCovers.insert(key)
         Task { [weak self] in
             // A skin draws its cover up to the window's size, a backdrop at full screen: ask the server for
@@ -287,6 +292,7 @@ final class PlexampSkinHost {
             let image = await TrackArtworkLoader.loadArtwork(for: track, size: 1200)
             guard let self else { return }
             self.pendingCovers.remove(key)
+            self.failedCovers[key] = image == nil ? Date() : nil
             if let image {
                 #if DEBUG
                 // The oracle comparison's fixture takes the very cover the window shows (harness.md § The oracle).
