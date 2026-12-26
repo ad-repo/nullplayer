@@ -69,6 +69,11 @@ enum PlexampOperators {
         case (.string(let x), .string(let y)): return x == y
         case (.color(let x), .color(let y)): return x == y
         case (.node(let x), .node(let y)): return x == y
+        // A laid-out node is its record, and is itself by its name (`as`): one not laid out, or without a name, is none.
+        case (.record(let x), .record(let y)):
+            guard case .string(let name)? = x["as"], case .string(let other)? = y["as"] else { return false }
+            return name == other
+        case (.record, _), (_, .record): return false
         case (.vector, _), (_, .vector), (.color, _), (_, .color):
             let n = max(a.width, b.width)
             let x = a.components(n), y = b.components(n)

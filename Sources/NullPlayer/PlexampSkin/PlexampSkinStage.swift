@@ -85,7 +85,7 @@ final class PlexampSkinStage {
             machine[name + "Y"] = .float(Double(r.minY))
             machine[name + "W"] = .float(Double(r.width))
             machine[name + "H"] = .float(Double(r.height))
-            nodes[name] = .record(["rect": .vector(SIMD4(r.minX, r.minY, r.width, r.height), 4),
+            nodes[name] = .record(["as": .string(name), "rect": .vector(SIMD4(r.minX, r.minY, r.width, r.height), 4),
                                    "size": .vector(SIMD4(r.width, r.height, 0, 0), 2),
                                    "center": .vector(SIMD4(r.midX, r.midY, 0, 0), 2),
                                    "x": .float(r.minX), "y": .float(r.minY), "w": .float(r.width), "h": .float(r.height),
@@ -94,8 +94,8 @@ final class PlexampSkinStage {
         machine.externals["nodes"] = .record(nodes)
     }
 
-    /// The nodes already published this frame, for `merging` to add to.
-    private func publishedNodes() -> [String: PlexampValue] {
+    /// The nodes published last, by name: for `merging` to add to, and a tap's own (`t.node`).
+    func publishedNodes() -> [String: PlexampValue] {
         guard case .record(let r)? = machine.externals["nodes"] else { return [:] }
         return r
     }

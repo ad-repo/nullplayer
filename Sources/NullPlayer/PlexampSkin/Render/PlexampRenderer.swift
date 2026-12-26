@@ -85,7 +85,7 @@ final class PlexampRenderer {
         machine.externals["item"] = entry
         guard skin.readsSelf else { return }
         let r = n.frame
-        machine.externals["self"] = .record(["rect": .vector(SIMD4(r.minX, r.minY, r.width, r.height), 4),
+        machine.externals["self"] = .record(["as": (n.node.properties["as"] as? String).map { .string($0) } ?? .void, "rect": .vector(SIMD4(r.minX, r.minY, r.width, r.height), 4),
                                              "size": .vector(SIMD4(r.width, r.height, 0, 0), 2),
                                              "center": .vector(SIMD4(r.midX, r.midY, 0, 0), 2),
                                              "x": .float(r.minX), "y": .float(r.minY), "w": .float(r.width), "h": .float(r.height),

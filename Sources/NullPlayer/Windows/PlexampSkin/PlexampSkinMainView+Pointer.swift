@@ -145,7 +145,8 @@ extension PlexampSkinMainView {
         if n.node.properties["role"] as? String == "button" {
             change { stage in
                 stage.machine.externals["item"] = n.entry ?? .void
-                stage.machine.runHandler("onTap", [.record(["node": .node(0), "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
+                let node = (n.node.properties["as"] as? String).flatMap { stage.publishedNodes()[$0] } ?? .node(-1)
+                stage.machine.runHandler("onTap", [.record(["node": node, "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
             }
         }
         let written = n.type == "text" ? Self.textAction(n) : shown?.text("action", of: n) ?? ""

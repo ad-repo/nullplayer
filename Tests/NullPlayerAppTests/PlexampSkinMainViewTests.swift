@@ -6,9 +6,11 @@ import XCTest
 @MainActor
 final class PlexampSkinMainViewTests: XCTestCase {
     /// A view wearing one key over a program.
-    private func view(program: String, key: [String: Any]) throws -> PlexampSkinMainView {
+    private func view(program: String, key: [String: Any]) throws -> PlexampSkinMainView { try view(program: program, keys: [key]) }
+
+    private func view(program: String, keys: [[String: Any]]) throws -> PlexampSkinMainView {
         let json: [String: Any] = ["format": 0, "name": "Keys", "program": program,
-                                   "root": ["type": "box", "style": ["flex": 1], "children": [key]]]
+                                   "root": ["type": "box", "style": ["flex": 1], "children": keys]]
         let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
         view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/keys.json"), name: "Keys", json: json, root: nil))
         return view
@@ -76,5 +78,33 @@ final class PlexampSkinMainViewTests: XCTestCase {
         var on = 0.0
         view.change { on = $0.machine["on"].number }
         XCTAssertEqual(on, 1)
+    }
+
+    /// `onTap` is told which key was tapped, and a key that isn't laid out is never it (Blades 360's side tabs, which all
+    /// opened its last page).
+    func testATapNamesTheKeyTapped() throws {
+        let program = """
+        state float page;
+        void onTap(Tap t) {
+            page = 0.0;
+            if (t.node == nodes.one) page += 1.0;
+            if (t.node == nodes.two) page += 10.0;
+            if (t.node == nodes.hidden) page += 100.0;
+            if (t.node != nodes.one) page += 1000.0;
+        }
+        """
+        let plain: [String: Any] = ["role": "button", "style": ["width": 50, "height": 50]]
+        let view = try view(program: program, keys: [key(plain.merging(["as": "one"]) { $1 }), key(plain.merging(["as": "two"]) { $1 }),
+                                                     key(plain), key(plain.merging(["as": "hidden", "when": "=false"]) { $1 })])
+        var keys: [PlexampSceneNode] = []
+        view.shown?.scene.visit { if $0.type == "button" { keys.append($0) } }
+        XCTAssertEqual(keys.count, 3)
+        for (i, expected) in [(0, 1.0), (1, 1010), (2, 1000), (0, 1)] {
+            view.activate(keys[i], at: .zero, viewPoint: .zero)
+            var page = -1.0
+            view.change { page = $0.machine["page"].number }
+            XCTAssertEqual(page, expected, "key \(i)")
+            view.drawFrame(waiting: true)
+        }
     }
 }
