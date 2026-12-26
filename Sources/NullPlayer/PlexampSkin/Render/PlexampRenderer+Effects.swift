@@ -14,7 +14,7 @@ final class PlexampEffectsStore {
     /// Each wide blur's small layer and what the GPU made of it (`drawWideBlur`), by the node and where it lands.
     var wideBlurs: [String: (layer: Data, blurred: CGImage)] = [:]
     /// The root's leading backdrop layers as one picture, by what they were drawn with (`drawBackdropGroup`).
-    var backdrops: [String: (signature: [String], image: CGImage, opaque: Bool)] = [:]
+    var backdrops: [String: (signature: [String], picture: (image: CGImage, opaque: Bool)?)] = [:]
     var warps: [ObjectIdentifier: PlexampCompiledFunction] = [:]
     /// Warps that don't compile, so each is tried once.
     var brokenWarps: Set<ObjectIdentifier> = []

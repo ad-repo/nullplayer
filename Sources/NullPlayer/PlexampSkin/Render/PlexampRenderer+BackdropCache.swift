@@ -3,7 +3,8 @@ import Foundation
 
 /// A skin's backdrop (Canon's paper, its blurred cover at a fifth and its grain) is drawn the same frame after
 /// frame, and blending it over the window cost half of a frame. The root's leading backdrop layers are drawn
-/// once as a picture and that picture is put back while everything they are drawn with is unchanged.
+/// once as a picture and that picture is put back while everything they are drawn with is unchanged. A backdrop that
+/// changes every frame (Lava's) is never kept: making its picture cost 70 times drawing it.
 extension PlexampRenderer {
     /// The node types a kept backdrop may hold: ones whose drawing their properties and the cover settle.
     private static let keptTypes: Set<String> = ["box", "art", "shader"]
@@ -60,9 +61,16 @@ extension PlexampRenderer {
         }
         group.forEach(sign)
 
-        let key = "\(ObjectIdentifier(group[0].node))@\(device)"
-        if effects.backdrops[key]?.signature != signature {
-            effects.backdrops[key] = nil
+        // Kept only once a frame comes out as the one before: a backdrop that never stops moving is drawn straight, for
+        // the cost of its signature.
+        let key = slot(group[0])
+        guard let last = effects.backdrops[key], last.signature == signature else {
+            if effects.backdrops.count > 8 { effects.backdrops.removeAll() }
+            effects.backdrops[key] = (signature, nil)
+            return 0
+        }
+        var kept = last.picture
+        if kept == nil {
             guard let c = CGContext.premultipliedSRGB(width: Int(device.width), height: Int(device.height)) else { return 0 }
             // The window's device pixels, moved to the picture's corner, in its user space (as `drawShadowed`).
             c.concatenate(t.concatenating(CGAffineTransform(translationX: -device.minX, y: -device.minY))
@@ -75,18 +83,10 @@ extension PlexampRenderer {
             var current = true
             func check(_ n: PlexampSceneNode) { if n.node.properties["shader"] != nil, !shaderDrawnCurrent(n) { current = false }; n.children.forEach(check) }
             group.forEach(check)
-            let opaque = Self.isOpaque(c)
-            if current {
-                if effects.backdrops.count > 8 { effects.backdrops.removeAll() }
-                effects.backdrops[key] = (signature, image, opaque)
-            }
-            ctx.saveGState()
-            if opaque { ctx.setBlendMode(.copy) }
-            ctx.draw(flipped: image, in: device.applying(t.inverted()))
-            ctx.restoreGState()
-            return group.count
+            kept = (image, current && Self.isOpaque(c))
+            if current { effects.backdrops[key]?.picture = kept }
         }
-        guard let kept = effects.backdrops[key] else { return 0 }
+        guard let kept else { return 0 }
         ctx.saveGState()
         // Opaque, it replaces what is under it, as drawing it over would: a copy, not a blend.
         if kept.opaque { ctx.setBlendMode(.copy) }

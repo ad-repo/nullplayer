@@ -632,7 +632,7 @@ final class PlexampRenderer {
 
     /// What a node's kept pictures go by: its tree node, the queue entry it draws for, and the pass, as a frame
     /// draws a backdrop's nodes twice, behind the queue's column at the window's size and in the player at its own.
-    private func slot(_ n: PlexampSceneNode) -> String {
+    func slot(_ n: PlexampSceneNode) -> String {
         let key = Self.key(n)
         return "\(key.node)/\(key.entry)\(inBackdropPass ? "/backdrop" : "")"
     }

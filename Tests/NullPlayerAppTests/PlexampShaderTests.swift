@@ -170,4 +170,25 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertTrue(PlexampRenderer.isPathData("m-2,4l3 3"))
         XCTAssertTrue(PlexampRenderer.isPathData("M 4 12"))
     }
+
+    /// A still backdrop is drawn once and put back; one that changes every frame is never made a picture of.
+    func testOnlyAStillBackdropIsKept() throws {
+        for (opacity, stays) in [("=0.5", true), ("=fract(time)", false)] {
+            let json: [String: Any] = ["format": 0, "name": "Paper", "root": ["type": "box", "style": ["flex": 1], "children": [
+                ["type": "box", "fill": "#336699", "opacity": opacity,
+                 "style": ["position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0]]]]]
+            let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/paper.json"), name: "Paper", json: json, root: nil))
+            let stage = PlexampSkinStage(skin: skin)
+            var pictures: [CGImage?] = []
+            for k in 0..<5 {
+                stage.machine.inputs["time"] = .float(0.1 + Double(k) / 10)
+                XCTAssertNotNil(stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1))
+                XCTAssertEqual(stage.renderer.effects.backdrops.count, 1)
+                pictures.append(stage.renderer.effects.backdrops.values.first?.picture?.image)
+            }
+            XCTAssertNil(pictures[0], "nothing to compare the first frame with")
+            XCTAssertEqual(pictures[1] != nil, stays, opacity)
+            for p in pictures[2...] { XCTAssertTrue(p === pictures[1], opacity) }
+        }
+    }
 }
