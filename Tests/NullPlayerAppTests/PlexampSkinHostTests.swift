@@ -65,6 +65,33 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(id(), 2)
     }
 
+    /// A rating is not stepped while its read is out: the step would start from nothing, and the read would take it back.
+    func testARatingIsNotSteppedWhileItIsBeingRead() throws {
+        let rated = Track(url: URL(string: "http://plexamp-test.invalid/rated.mp3")!, title: "rated",
+                          plexRatingKey: "42", plexServerId: "server")
+        play([rated])
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        _ = host.update(machine, window: CGSize(width: 960, height: 640))
+        XCTAssertFalse(host.perform(.stepRating, menuAt: { _ in }, queue: {}))
+    }
+
+    /// Past 96 pictures the cache lets go of those the queue no longer loads, never the one being shown.
+    func testThePlayingCoverSurvivesTheCacheTrim() async throws {
+        let tracks = (0..<160).map { track("t\($0)", cover: "good\($0).png") }
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        // Each has 30 more covers either side; the last one's own is in already when its neighbours pass 96.
+        for current in [30, 60, 68] {
+            play(tracks, at: current)
+            var content = PlexampSkinContent()
+            for _ in 0..<400 where content.queue.isEmpty || !content.queue.allSatisfy({ $0.cover != nil }) {
+                content = host.update(machine, window: CGSize(width: 960, height: 640))
+                if current == 68 { XCTAssertTrue(machine.inputs["artCurrent"].truth, "the cover shown was let go") }
+                try await Task.sleep(nanoseconds: 5_000_000)
+            }
+            XCTAssertTrue(content.queue.allSatisfy { $0.cover != nil })
+        }
+    }
+
     // MARK: - The queue's window
 
     func testTheLoadedEntriesAreThirtyEitherSide() {

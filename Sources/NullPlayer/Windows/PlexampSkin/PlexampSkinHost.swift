@@ -309,13 +309,9 @@ final class PlexampSkinHost {
         return track.url.absoluteString
     }
 
-    /// The track's rating: a local file's from the library at once, a server's when it answers.
+    /// The track's rating, read off the main thread (a local file's from the library, a server's over the network).
     private func loadRating(_ track: Track) {
         guard ratings[track.id] == nil, !pendingRatings.contains(track.id) else { return }
-        if track.url.isFileURL {
-            ratings[track.id] = PlexampRatingState(rating: TrackRatingService.shared.localRating(for: track))
-            return
-        }
         pendingRatings.insert(track.id)
         Task { [weak self] in
             let rating = await TrackRatingService.shared.rating(for: track)
@@ -326,9 +322,11 @@ final class PlexampSkinHost {
         }
     }
 
-    /// A rating key: the playing track's rating made another, shown at once and written to its source.
+    /// A rating key: the playing track's rating made another, shown at once and written to its source. Not while the
+    /// track's rating is still being read: a step would start from nothing, and the read would take the new one back.
     private func rate(_ change: (Int?) -> Int?) -> Bool {
-        guard let track = engine.currentTrack, TrackRatingService.isRateable(track) else { return false }
+        guard let track = engine.currentTrack, TrackRatingService.isRateable(track),
+              !pendingRatings.contains(track.id) else { return false }
         let rating = change(ratings[track.id]?.rating)
         ratings[track.id] = PlexampRatingState(rating: rating)
         Task { try? await TrackRatingService.shared.setRating(rating, for: track) }
@@ -356,8 +354,12 @@ final class PlexampSkinHost {
                     CGImageDestinationFinalize(dest)
                 }
                 #endif
-                // ponytail: cleared whole past 96 pictures; an LRU if a long mixed queue thrashes it.
-                if self.covers.count > 96 { self.covers.removeAll() }
+                // Past 96 pictures, those the queue no longer loads go; never the one shown.
+                if self.covers.count > 96 {
+                    let loaded = Self.loadedPositions(count: self.engine.playlist.count, current: self.engine.currentIndex)
+                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 }).map(Self.coverKey))
+                    self.covers = self.covers.filter { keep.contains($0.key) }
+                }
                 self.covers[key] = image
                 self.onContentChange?()
             }
