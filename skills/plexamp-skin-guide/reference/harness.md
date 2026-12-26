@@ -63,6 +63,39 @@ k=0; while [ $k -lt ${#files[@]} ]; do montage "${files[@]:$k:16}" -tile 8x -geo
 Confirm it took: `sheet0.png`… in `$S`, each a row of gallery/render pairs. The gallery pictures
 show other tracks than the fixture's: compare structure and colour, not words.
 
+## Frame cost
+
+What a frame costs, headless and in the window. A skin under 16 ms draws at 60 fps; the window draws
+each frame on its own thread (`PlexampSkinMainView`) and shows it at the next display tick.
+
+1. Headless: six skins (`PLEXAMP_FRAME_SKINS` for others) at 390×760 points, 2x, the clock moving a 30th
+   of a second a frame. `PLEXAMP_FRAME_SIZE=960x640` measures the desktop window's size instead, and
+   `PLEXAMP_FRAME_COUNT=300` draws that many frames a round, long enough to `sample` (step 3).
+
+```bash
+PLEXAMP_FRAME_SIZE=960x640 PLEXAMP_FRAME_SKINS=glass,flow swift test --filter PlexampFrameCostTests 2>&1 | grep PLEXAMP_FRAME
+```
+
+Confirm it took: a `PLEXAMP_FRAME <skin> ms=… draw=… sh.gpu=…` line a skin.
+
+2. Live, which the headless test can't stand in for: the music moves things there (a cover's `pulse` scale,
+   the seek bar). Launch with the frame log on and play, then read the log, nothing attached (`sample`
+   slows what it measures).
+
+```bash
+PLEXAMP_FRAME_LOG=1 skills/app-control/scripts/launch.sh plexamp:glass --no-play
+skills/mcp-server/scripts/mcp-call.sh play '{"query":"The Cult Love"}'
+grep PLEXAMP_LIVE /tmp/np.log | tail -3
+```
+
+Confirm it took: `PLEXAMP_LIVE fps=… ms=…` every two seconds. A resting skin logs about 4 fps; skip a
+track to make one move. Measured 2026-12-25 at 960×640 on a Retina screen: Glass 60 fps at 12.7 ms,
+Flow 60 fps at 14.6 ms.
+
+3. Where the time goes: `sample <pid> 4 -file out.txt` while it plays, and total the samples under the
+   `NullPlayer.PlexampFrames` thread (the frame) and `com.apple.main-thread` (inputs and showing it) by
+   the `NullPlayer` caller and the library call beneath it.
+
 ## The other gates
 
 | Test | What it proves |
@@ -71,6 +104,7 @@ show other tracks than the fixture's: compare structure and colour, not words.
 | `PlexampSkinLanguageTests` | the language's semantics, and every corpus program compiles |
 | `PlexampCorpusLoadTests` | every skin loads and expands both orientations; every node expression compiles |
 | `PlexampShaderTests` | every corpus shader translates to Metal and compiles; a shader draws its pixels |
+| `PlexampShadowTests` | a shadowed group drawn with its shadow kept looks as Core Graphics' shadowed transparency layer does |
 
 ## The oracle
 

@@ -32,6 +32,7 @@ not unclassified (`skin-subsystem-blueprint` § *A sweep diff is unclassified*).
 | a skin refuses to load | `reference/format.md` § *Containers*; the decision record § *Loading limits* |
 | a node sits in the wrong place or size | `reference/format.md` § *How a skin is built* (layout row) |
 | a shader draws wrong or fails to compile | `reference/format.md` § *Decoded* |
+| the window stutters, or a frame is slow | `reference/harness.md` § *Frame cost* |
 
 ## Debugging a live defect
 

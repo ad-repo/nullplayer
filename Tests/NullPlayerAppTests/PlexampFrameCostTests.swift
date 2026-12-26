@@ -11,7 +11,10 @@ final class PlexampFrameCostTests: XCTestCase {
             .split(separator: ",").map(String.init)
         let urls = try PlexampCorpus.skinURLs()
         let shaders = PlexampShaderRuntime()
-        let frames = 30
+        let frames = Int(ProcessInfo.processInfo.environment["PLEXAMP_FRAME_COUNT"] ?? "") ?? 30
+        // `PLEXAMP_FRAME_SIZE=960x640` measures the live window's size instead.
+        let dims = (ProcessInfo.processInfo.environment["PLEXAMP_FRAME_SIZE"] ?? "390x760").split(separator: "x").compactMap { Double($0) }
+        let window = dims.count == 2 ? CGSize(width: dims[0], height: dims[1]) : CGSize(width: 390, height: 760)
         for name in names {
             guard let url = urls.first(where: { $0.deletingPathExtension().lastPathComponent == name }) else { continue }
             let skin = try PlexampSkin(url: url)
@@ -25,14 +28,14 @@ final class PlexampFrameCostTests: XCTestCase {
                 m.inputs["position"] = .float(48 + Double(k) / 30)
                 m.inputs["progress"] = .float((48 + Double(k) / 30) / 214)
             }
-            for k in 0..<3 { step(k); _ = stage.frame(window: CGSize(width: 390, height: 760), pixelRatio: 2) }
+            for k in 0..<3 { step(k); _ = stage.frame(window: window, pixelRatio: 2) }
             // The best of three rounds: other work on the machine only ever adds time.
             var ms = Double.infinity
             var best: [String: Double] = [:]
             for round in 0..<3 {
                 PlexampFrameClock.reset()
                 let start = CFAbsoluteTimeGetCurrent()
-                for k in 0..<frames { step(3 + round * frames + k); _ = stage.frame(window: CGSize(width: 390, height: 760), pixelRatio: 2) }
+                for k in 0..<frames { step(3 + round * frames + k); _ = stage.frame(window: window, pixelRatio: 2) }
                 let mean = (CFAbsoluteTimeGetCurrent() - start) * 1000 / Double(frames)
                 if mean < ms { ms = mean; best = PlexampFrameClock.totals }
             }

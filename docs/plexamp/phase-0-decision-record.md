@@ -30,7 +30,13 @@ work is `tasks/PLEXAMP_TASKS.md`.
   Metal Shading Language from the same parser the skin language uses, and render into shared-storage
   textures the compositor draws as images. Boxes, art, text (Core Text), paths, shadows, clips and
   every blend mode the spec lists are Core Graphics's own. Frame cost is measured in Phase 2 before
-  anything moves to the GPU.
+  anything moves to the GPU. Measured (2026-12-25), the GPU takes what Core Graphics was slow at and
+  nothing else: low-density shader output and wide blurs are stretched onto the device's pixels there,
+  the 3D turn is warped there, and a shadowed group's shadow is cast once and kept while the group looks
+  the same. A layer list composited in one Metal pass was not needed: Glass and Flow draw in 13 and
+  15 ms a frame in a live 960×640 Retina window. The window draws its frames on a thread of its own and
+  shows them as sRGB-tagged IOSurfaces, so the main thread only sets inputs and shows pictures
+  (`PlexampSkinMainView`).
 - **One resizable window is the player.** The skin's tree fills it and is laid out for its size
   (`scale`, `landscape`, `landscapeAt`). The `below` tree is the skin's queue, scrolled up into inside the
   same window as in Plexamp, and it is this family's playlist surface (`SkinSurfaceRouter`).

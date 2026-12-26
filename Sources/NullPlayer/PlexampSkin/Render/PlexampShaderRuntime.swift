@@ -80,10 +80,10 @@ final class PlexampShaderRuntime {
         _ = warpPipeline
     }
 
-    private func makeTexture(width: Int, height: Int) -> MTLTexture? {
+    private func makeTexture(width: Int, height: Int, shared: Bool = true) -> MTLTexture? {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: max(width, 1), height: max(height, 1), mipmapped: false)
         d.usage = [.shaderRead, .shaderWrite]
-        d.storageMode = .shared
+        d.storageMode = shared ? .shared : .private
         return device.makeTexture(descriptor: d)
     }
 
@@ -110,14 +110,16 @@ final class PlexampShaderRuntime {
         return t
     }
 
-    /// A node's shader over `pixels`, with the uniform values it was run for (`tag`). A live runtime runs it for
-    /// `tag` and hands back the newest result the GPU has finished, waiting only for the node's first; a headless
-    /// one waits for this run. `key` names the node.
-    func run(_ c: Compiled, key: String, tag: [PlexampValue], pixels: CGSize, scale: Double,
+    /// A node's shader over `pixels`, with the uniform values it was run for (`tag`), its picture stretched on
+    /// the GPU to `output` pixels when given (a `density` below the screen's, so Core Graphics copies the picture
+    /// instead of resampling it). A live runtime runs it for `tag` and hands back the newest result the GPU has
+    /// finished, waiting only for the node's first; a headless one waits for this run. `key` names the node.
+    func run(_ c: Compiled, key: String, tag: [PlexampValue], pixels: CGSize, output: CGSize? = nil, scale: Double,
              value: (PlexampTranslatedShader.Uniform) -> PlexampValue, inputs: [String: Input]) -> (image: CGImage, tag: [PlexampValue])? {
-        guard live else { return run(c, pixels: pixels, scale: scale, value: value, inputs: inputs).map { ($0, tag) } }
-        return latest(key, tag: tag, width: Int(pixels.width.rounded()), height: Int(pixels.height.rounded())) {
-            encode(c, pixels: pixels, scale: scale, value: value, inputs: inputs)
+        guard live else { return run(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs).map { ($0, tag) } }
+        let size = output ?? pixels
+        return latest(key, tag: tag, width: Int(size.width.rounded()), height: Int(size.height.rounded())) {
+            encode(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs)
         }
     }
 
@@ -149,19 +151,24 @@ final class PlexampShaderRuntime {
     }
 
     /// Runs a compiled shader over `pixels`, waiting for it; `value` gives each uniform by name, `inputs` each texture.
-    func run(_ c: Compiled, pixels: CGSize, scale: Double, value: (PlexampTranslatedShader.Uniform) -> PlexampValue,
+    func run(_ c: Compiled, pixels: CGSize, output: CGSize? = nil, scale: Double, value: (PlexampTranslatedShader.Uniform) -> PlexampValue,
              inputs: [String: Input]) -> CGImage? {
-        guard let (commands, image) = encode(c, pixels: pixels, scale: scale, value: value, inputs: inputs) else { return nil }
+        guard let (commands, image) = encode(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs) else { return nil }
         commands.commit()
         PlexampFrameClock.measure("sh.gpu") { commands.waitUntilCompleted() }
         return image
     }
 
-    /// A shader's run encoded, not yet committed, and the picture it writes into.
-    private func encode(_ c: Compiled, pixels: CGSize, scale: Double, value: (PlexampTranslatedShader.Uniform) -> PlexampValue,
-                        inputs: [String: Input]) -> (MTLCommandBuffer, CGImage?)? {
+    /// A shader's run encoded, not yet committed, and the picture it writes into: over `pixels`, then stretched
+    /// to `output` when that is another size.
+    private func encode(_ c: Compiled, pixels: CGSize, output: CGSize? = nil, scale: Double,
+                        value: (PlexampTranslatedShader.Uniform) -> PlexampValue, inputs: [String: Input]) -> (MTLCommandBuffer, CGImage?)? {
         let w = Int(pixels.width.rounded()), h = Int(pixels.height.rounded())
-        guard w > 0, h > 0, w * h <= 16_000_000, let (out, pixelsBuffer, rowBytes) = makeOutput(width: w, height: h),
+        let ow = Int((output ?? pixels).width.rounded()), oh = Int((output ?? pixels).height.rounded())
+        let stretched = ow != w || oh != h
+        guard w > 0, h > 0, w * h <= 16_000_000, ow > 0, oh > 0, ow * oh <= 16_000_000,
+              let (final, pixelsBuffer, rowBytes) = makeOutput(width: ow, height: oh),
+              let out = stretched ? makeTexture(width: w, height: h, shared: false) : final,
               let buffer = device.makeBuffer(length: c.shader.bufferSize, options: .storageModeShared) else { return nil }
         let base = buffer.contents()
         for u in c.shader.uniforms {
@@ -189,7 +196,11 @@ final class PlexampShaderRuntime {
         let tw = c.pipeline.threadExecutionWidth, th = max(1, c.pipeline.maxTotalThreadsPerThreadgroup / tw)
         encoder.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
         encoder.endEncoding()
-        return (commands, Self.image(pixelsBuffer, width: w, height: h, bytesPerRow: rowBytes))
+        if stretched {
+            let map = simd_float3x3(diagonal: SIMD3(Float(w) / Float(ow), Float(h) / Float(oh), 1))
+            guard encodeWarp(out, into: final, map: map, sampler: linear, commands) else { return nil }
+        }
+        return (commands, Self.image(pixelsBuffer, width: ow, height: oh, bytesPerRow: rowBytes))
     }
 
     // MARK: - The compositor's own GPU work
@@ -225,29 +236,39 @@ final class PlexampShaderRuntime {
     /// `image` mapped into a `width` x `height` picture: each output pixel's centre goes through `map` to
     /// the picture's pixels, transparent outside it (a node's 3D turn).
     func warp(_ image: CGImage, width w: Int, height h: Int, map: simd_float3x3) -> CGImage? {
-        guard w > 0, h > 0, w * h <= 16_000_000, let pipeline = warpPipeline, let sampler = clampToZero,
+        guard w > 0, h > 0, w * h <= 16_000_000, let sampler = clampToZero,
               let flat = texture(for: image, lasting: false), let (out, buffer, rowBytes) = makeOutput(width: w, height: h),
-              let commands = queue.makeCommandBuffer(), let encoder = commands.makeComputeCommandEncoder() else { return nil }
-        var m = map
-        encoder.setComputePipelineState(pipeline)
-        encoder.setTexture(out, index: 0)
-        encoder.setTexture(flat, index: 1)
-        encoder.setSamplerState(sampler, index: 0)
-        encoder.setBytes(&m, length: MemoryLayout<simd_float3x3>.size, index: 0)
-        let tw = pipeline.threadExecutionWidth, th = max(1, pipeline.maxTotalThreadsPerThreadgroup / tw)
-        encoder.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
-        encoder.endEncoding()
+              let commands = queue.makeCommandBuffer(), encodeWarp(flat, into: out, map: map, sampler: sampler, commands) else { return nil }
         commands.commit()
         commands.waitUntilCompleted()
         return Self.image(buffer, width: w, height: h, bytesPerRow: rowBytes)
     }
 
+    /// `source` mapped into `out` through `map` (an output pixel's centre to the source's pixels).
+    private func encodeWarp(_ source: MTLTexture, into out: MTLTexture, map: simd_float3x3, sampler: MTLSamplerState,
+                            _ commands: MTLCommandBuffer) -> Bool {
+        guard let pipeline = warpPipeline, let encoder = commands.makeComputeCommandEncoder() else { return false }
+        var m = map
+        encoder.setComputePipelineState(pipeline)
+        encoder.setTexture(out, index: 0)
+        encoder.setTexture(source, index: 1)
+        encoder.setSamplerState(sampler, index: 0)
+        encoder.setBytes(&m, length: MemoryLayout<simd_float3x3>.size, index: 0)
+        let tw = pipeline.threadExecutionWidth, th = max(1, pipeline.maxTotalThreadsPerThreadgroup / tw)
+        encoder.dispatchThreads(MTLSize(width: out.width, height: out.height, depth: 1), threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
+        encoder.endEncoding()
+        return true
+    }
+
     /// `image` under a Gaussian blur `sigma` pixels wide, past its edges transparent or, with `clamp`, its
-    /// edge pixels again; blurred as its bytes stand (gamma-encoded, premultiplied).
-    /// A live runtime given the node's `key` hands back the newest blur finished, a frame late at most.
-    func blur(_ image: CGImage, sigma: Double, clamp: Bool = false, key: String? = nil) -> CGImage? {
-        guard live, let key else {
-            guard let (commands, picture) = encodeBlur(image, sigma: sigma, clamp: clamp) else { return nil }
+    /// edge pixels again; blurred as its bytes stand (gamma-encoded, premultiplied). With `output`, the blur is
+    /// mapped into a picture of that size (`map`: an output pixel's centre to the image's pixels, transparent
+    /// outside it), waited for. A live runtime given the node's `key` hands back the newest blur finished, a
+    /// frame late at most.
+    func blur(_ image: CGImage, sigma: Double, clamp: Bool = false, key: String? = nil,
+              output: (width: Int, height: Int, map: simd_float3x3)? = nil) -> CGImage? {
+        guard live, let key, output == nil else {
+            guard let (commands, picture) = encodeBlur(image, sigma: sigma, clamp: clamp, output: output) else { return nil }
             commands.commit()
             commands.waitUntilCompleted()
             return picture
@@ -257,9 +278,13 @@ final class PlexampShaderRuntime {
         }?.image
     }
 
-    private func encodeBlur(_ image: CGImage, sigma: Double, clamp: Bool) -> (MTLCommandBuffer, CGImage?)? {
+    private func encodeBlur(_ image: CGImage, sigma: Double, clamp: Bool,
+                            output: (width: Int, height: Int, map: simd_float3x3)? = nil) -> (MTLCommandBuffer, CGImage?)? {
         let w = image.width, h = image.height
-        guard sigma > 0.01, let source = texture(for: image, lasting: false), let (out, buffer, rowBytes) = makeOutput(width: w, height: h),
+        let ow = output?.width ?? w, oh = output?.height ?? h
+        guard sigma > 0.01, ow > 0, oh > 0, ow * oh <= 16_000_000, let source = texture(for: image, lasting: false),
+              let (final, buffer, rowBytes) = makeOutput(width: ow, height: oh),
+              let out = output == nil ? final : makeTexture(width: w, height: h, shared: false),
               let commands = queue.makeCommandBuffer() else { return nil }
         let key = "\(Float(sigma))/\(clamp)"
         let kernel = blurs[key] ?? MPSImageGaussianBlur(device: device, sigma: Float(sigma))
@@ -267,7 +292,10 @@ final class PlexampShaderRuntime {
         if blurs.count > 16 { blurs.removeAll() }
         blurs[key] = kernel
         kernel.encode(commandBuffer: commands, sourceTexture: source, destinationTexture: out)
-        return (commands, Self.image(buffer, width: w, height: h, bytesPerRow: rowBytes))
+        if let output {
+            guard let sampler = clampToZero, encodeWarp(out, into: final, map: output.map, sampler: sampler, commands) else { return nil }
+        }
+        return (commands, Self.image(buffer, width: ow, height: oh, bytesPerRow: rowBytes))
     }
 
     /// 8-bit RGBA premultiplied in device RGB or sRGB, row by row: what `image(_:)` and the renderer's

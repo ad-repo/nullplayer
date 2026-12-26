@@ -1,11 +1,14 @@
 import CoreGraphics
 import Foundation
+import simd
 
 /// What a renderer keeps from frame to frame for its skin: each `feedback` node's last frame and each
 /// warp's compiled program, by tree node and queue entry. A skin switch makes a new renderer, so a
 /// new skin starts with none.
 final class PlexampEffectsStore {
     var frames: [String: CGImage] = [:]
+    /// Each shadowed group's last picture, the shadow it was cast with, and that shadow alone (`drawShadowed`).
+    var shadows: [String: (layer: Data, shadow: PlexampShadow, cast: CGImage)] = [:]
     var warps: [ObjectIdentifier: PlexampCompiledFunction] = [:]
     /// Warps that don't compile, so each is tried once.
     var brokenWarps: Set<ObjectIdentifier> = []
@@ -35,7 +38,7 @@ extension PlexampRenderer {
             base = previous
             for _ in 0..<max(1, min(64, Int(num(n, "iterations") ?? 1))) {
                 let input = PlexampShaderRuntime.Input(image: base, scale: CGSize(width: density, height: density), lasting: false)
-                base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input]) ?? base
+                base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input], atDensity: true) ?? base
             }
         } else {
             base = transformed(n, frame: frame, density: density, previous: previous)
@@ -185,9 +188,38 @@ extension PlexampRenderer {
     func drawBlurred(frame: CGRect, amount: Double, key: String, _ ctx: CGContext, _ body: (CGContext) -> Void) {
         let pad = CGFloat(amount * 3)
         let padded = frame.insetBy(dx: -pad, dy: -pad)
+        if drawWideBlur(padded, amount: amount, ctx, body) { return }
         // ponytail: a blur is drawn again every frame; cache a still one by what it reads if it shows in a profile.
         guard let layer = offscreen(padded, body), let blurred = shaders?.blur(layer, sigma: amount * pixelScale, key: "\(key)@\(padded)") else { body(ctx); return }
         ctx.draw(flipped: blurred, in: padded)
+    }
+
+    /// A blur wider than 8 points (a cover blurred into a backdrop) keeps no detail a few pixels a point
+    /// would show: its layer is drawn at 16 pixels to the blur's width, and the GPU maps the blurred layer
+    /// straight onto the device pixels it covers, where the clip shows it, so Core Graphics copies it (a full
+    /// layer resampled into a scaled space cost half of Glass's live frame). That small GPU run is waited for, as
+    /// the device pixels it is mapped onto move with the node. False, having drawn nothing, where it doesn't
+    /// apply (a narrow blur, a turned space).
+    private func drawWideBlur(_ padded: CGRect, amount: Double, _ ctx: CGContext, _ body: (CGContext) -> Void) -> Bool {
+        let scale = 16 / amount, t = ctx.userSpaceToDeviceSpaceTransform
+        guard scale < pixelScale, t.b == 0, t.c == 0, let shaders else { return false }
+        let device = padded.intersection(ctx.boundingBoxOfClipPath).applying(t).integral
+            .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
+        guard !device.isEmpty else { return true }
+        let screen = pixelScale
+        pixelScale = scale
+        let layer = offscreen(padded, body)
+        pixelScale = screen
+        guard let layer else { return false }
+        // An output pixel's centre, a device point, back to user space and on into the layer's pixels.
+        let sx = scale / t.a, sy = scale / t.d
+        let map = simd_float3x3(columns: (SIMD3(Float(sx), 0, 0), SIMD3(0, Float(sy), 0),
+                                          SIMD3(Float(((device.minX - t.tx) / t.a - padded.minX) * scale),
+                                                Float(((device.minY - t.ty) / t.d - padded.minY) * scale), 1)))
+        guard let blurred = shaders.blur(layer, sigma: amount * scale,
+                                         output: (Int(device.width), Int(device.height), map)) else { return false }
+        ctx.draw(flipped: blurred, in: device.applying(t.inverted()))
+        return true
     }
 
     /// What is already drawn under the node, blurred `amount` points and drawn back inside its shape:
@@ -195,10 +227,9 @@ extension PlexampRenderer {
     /// surface here is.
     func drawBackdropBlur(frame: CGRect, radius: CGFloat, amount: Double, key: String, _ ctx: CGContext) {
         guard let under = ctx.makeImage() else { return }
-        // The node's box in the drawing's pixels; the image's rows run top down, the device's y up.
+        // The node's box in the drawing's pixels: a bitmap's device space runs down from its top left, as the image's rows do.
         let device = frame.applying(ctx.userSpaceToDeviceSpaceTransform)
-        let crop = CGRect(x: device.minX, y: CGFloat(under.height) - device.maxY, width: device.width, height: device.height)
-            .integral.intersection(CGRect(x: 0, y: 0, width: under.width, height: under.height))
+        let crop = device.integral.intersection(CGRect(x: 0, y: 0, width: under.width, height: under.height))
         guard !crop.isEmpty else { return }
         let sigma = amount * Double(device.width / max(frame.width, 1))
         // The box and three sigmas round it, blurred with its edge pixels repeated past the drawing's own edge.
@@ -212,4 +243,60 @@ extension PlexampRenderer {
         ctx.draw(flipped: blurred, in: frame)
         ctx.restoreGState()
     }
+
+    // MARK: - Shadow
+
+    /// Whether a node or anything in it reads what is drawn under it (`backdropBlur`).
+    static func readsBackdrop(_ n: PlexampSceneNode) -> Bool {
+        n.node.properties["backdropBlur"] != nil || n.node.blocks.values.contains { $0["backdropBlur"] != nil }
+            || n.children.contains(where: readsBackdrop)
+    }
+
+    /// A shadowed group drawn into a layer of its own over `area`, on the device's pixels, its shadow kept: Core
+    /// Graphics' shadow blur, a third of a heavy skin's frame (`PlexampFrameCostTests`), runs again only when the
+    /// layer comes out different or the shadow changes. The shadow and then the layer are drawn at the group's
+    /// opacity, as a shadowed transparency layer composites them, and the layer is clipped as one would be, to
+    /// the clip's bounds. False, having drawn nothing, where it can't be made on whole pixels (a turned or
+    /// rotated space).
+    func drawShadowed(key: String, area: CGRect, shadow: PlexampShadow, opacity: Double, _ ctx: CGContext,
+                      _ content: (CGContext) -> Void) -> Bool {
+        let t = ctx.userSpaceToDeviceSpaceTransform
+        guard t.b == 0, t.c == 0 else { return false }
+        let clip = ctx.boundingBoxOfClipPath
+        let device = area.intersection(clip).applying(t).integral.intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
+        guard !device.isEmpty, let c = CGContext.premultipliedSRGB(width: Int(device.width), height: Int(device.height)) else { return false }
+        // The window's device pixels, moved to the layer's corner, in the layer's user space (y up over its own device's y down).
+        c.concatenate(t.concatenating(CGAffineTransform(translationX: -device.minX, y: -device.minY))
+            .concatenating(c.userSpaceToDeviceSpaceTransform.inverted()))
+        if !clip.contains(area) { c.clip(to: clip) }
+        content(c)
+        guard let bytes = c.data, let image = c.makeImage() else { return false }
+        let layer = Data(bytesNoCopy: bytes, count: c.bytesPerRow * c.height, deallocator: .none)
+        var cast = effects.shadows[key].flatMap { $0.layer == layer && $0.shadow == shadow ? $0.cast : nil }
+        // The shadow reaches its blur twice over past the layer, and its offset.
+        let pad = (shadow.blur * 2 + max(abs(shadow.offset.width), abs(shadow.offset.height))).rounded(.up)
+        let w = device.width + 2 * pad
+        if cast == nil, let s = CGContext.premultipliedSRGB(width: Int(w), height: Int(device.height + 2 * pad)) {
+            // The shadow alone: the layer drawn a whole picture's width off to the left, its shadow cast back by as much.
+            s.setShadow(offset: CGSize(width: shadow.offset.width + w, height: shadow.offset.height), blur: shadow.blur, color: shadow.color)
+            s.draw(image, in: CGRect(x: pad - w, y: pad, width: device.width, height: device.height))
+            cast = s.makeImage()
+            if effects.shadows.count > 64 { effects.shadows.removeAll() }
+            if let cast { effects.shadows[key] = (Data(layer), shadow, cast) }
+        }
+        guard let cast else { return false }
+        ctx.saveGState()
+        ctx.setAlpha(opacity)
+        ctx.draw(flipped: cast, in: device.insetBy(dx: -pad, dy: -pad).applying(t.inverted()))
+        ctx.draw(flipped: image, in: device.applying(t.inverted()))
+        ctx.restoreGState()
+        return true
+    }
+}
+
+/// A node's `shadow` in the device's pixels, as Core Graphics casts it.
+struct PlexampShadow: Equatable {
+    var offset: CGSize
+    var blur: CGFloat
+    var color: CGColor
 }
