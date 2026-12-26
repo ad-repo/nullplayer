@@ -226,7 +226,7 @@ enum PlayerUIMode: String, CaseIterable {
         case .sonique: return "Sonique"
         case .aimp: return "AIMP"
         case .cube: return "cPro-Cube"
-        case .plexamp: return "Plexamp"
+        case .plexamp: return "Plexamp 5"
         }
     }
 

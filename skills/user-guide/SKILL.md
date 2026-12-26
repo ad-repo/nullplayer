@@ -57,7 +57,7 @@ show the current preamp, balance and speed but cannot be turned. See `skills/son
 
 ### Plexamp skins (debug builds only)
 
-**Skins > Plexamp** wears skins made for Plexamp: a `.plexampskin` bundle or a bare `skin.json`.
+**Skins > Plexamp 5** wears skins made for Plexamp 5: a `.plexampskin` bundle or a bare `skin.json`.
 **Load Skin...** installs one and switches to it; **Get More Skins...** opens the skins site
 (caldera.homes/music/skins), whose skins download as `.plexampskin`; **Open Skins Folder...** shows the
 installed copies; **Remove “name”...** deletes the installed copy. With none installed, NullPlayer's own
