@@ -388,9 +388,8 @@ struct PlexampCompiler {
         }
         if name == "art" || name == "artArea" {
             return { m, f in
-                let v = a.map { $0(m, f).number }
-                let w = v.count > 2 ? v[2] : 0, h = v.count > 3 ? v[3] : 0
-                return .color(m.artSample(v.first ?? 0, v.count > 1 ? v[1] : 0, w, h))
+                let v = a.map { $0(m, f).number } + [0, 0, 0, 0]
+                return .color(name == "art" ? m.cover.color(v[0], v[1]) : m.cover.area(v[0], v[1], v[2], v[3]))
             }
         }
         guard let fn = PlexampBuiltins.skinFunction(name) else {

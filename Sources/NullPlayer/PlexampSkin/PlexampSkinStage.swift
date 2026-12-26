@@ -63,6 +63,7 @@ final class PlexampSkinStage {
     var machine: PlexampMachine { skin.machine }
 
     private func applyPalette() {
+        machine.cover = PlexampCoverSampler(content.cover)
         let palette = PlexampArtPalette.compute(content.cover)
         for (i, c) in palette.colors.enumerated() { machine.inputs["art\(i)"] = .color(c) }
         machine.inputs["artAccent"] = .color(palette.accent)

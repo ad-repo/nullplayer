@@ -38,8 +38,8 @@ final class PlexampMachine {
     var externals: [String: PlexampValue] = [:]
     /// A queue entry by its position from 0 (`queue[i]`), for the program.
     var queueEntry: (Int) -> PlexampValue = { _ in .record([:]) }
-    /// The cover's colour at u, v and over a rectangle (`skin.art`, `skin.artArea`).
-    var artSample: (Double, Double, Double, Double) -> UInt32 = { _, _, _, _ in 0xFF00_0000 }
+    /// The cover, for `skin.art` and `skin.artArea`.
+    var cover = PlexampCoverSampler(nil)
     private(set) var actions: [PlexampAction] = []
 
     /// Each stateful call (`skin.ease` and the rest) has a site; each call in a frame takes the next
