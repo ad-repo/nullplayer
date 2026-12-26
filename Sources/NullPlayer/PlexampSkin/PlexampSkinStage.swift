@@ -10,8 +10,6 @@ final class PlexampSkinStage {
     var content = PlexampSkinContent() {
         didSet { if content.cover !== oldValue.cover { applyPalette() } }
     }
-    /// A desktop window wears the landscape tree once it is this much wider than tall, unless the skin says.
-    var landscapeAt = 1.3
     /// Window points per skin point before the skin's scale rules: 1 in the harness, the desktop's 0.8 in
     /// the window (`PlexampSkinMetrics.compute`).
     var zoom = 1.0
@@ -32,18 +30,13 @@ final class PlexampSkinStage {
     /// The skin's queue as last laid out: under the player (`below`) or in its column beside it; nil
     /// while neither shows.
     private(set) var lastBelow: PlexampScene?
-    private(set) var lastMetrics: PlexampSkinMetrics?
     /// How far the page is scrolled up into the queue below the player, in the skin's points.
     var scroll: CGFloat = 0
     /// The queue's height as last laid out below the player: how far the page can scroll.
     private(set) var belowHeight: CGFloat = 0
 
-    /// Where the queue went this frame (skins.md § `queueAt`): 0 below, 1 right, 2 left, -1 none, -2 the
-    /// app's own (NullPlayer's playlist).
-    private(set) var queueAt = 0
-    /// The player's part of the window and the queue's column, in window points; no column below.
-    private(set) var playerRect: CGRect = .zero
-    private(set) var columnRect: CGRect?
+    /// How the window was shared by the last frame; nil before the first.
+    private(set) var layout: PlexampWindowLayout?
     /// How far the column's scrolling box is scrolled (`scrolls`), in the skin's points, and how far it can go.
     var columnScroll: CGFloat = 0
     private(set) var columnScrollMax: CGFloat = 0
@@ -74,8 +67,7 @@ final class PlexampSkinStage {
     }
 
     func variant(for layoutSize: CGSize) -> PlexampTreeVariant {
-        let at = (skin.json["landscapeAt"] as? NSNumber)?.doubleValue ?? landscapeAt
-        return PlexampTreeVariant(landscape: Double(layoutSize.width) > Double(layoutSize.height) * at,
+        PlexampTreeVariant(landscape: Double(layoutSize.width) > Double(layoutSize.height) * skin.landscapeAt,
                                   regular: min(layoutSize.width, layoutSize.height) >= 500)
     }
 
@@ -109,10 +101,10 @@ final class PlexampSkinStage {
     }
 
     /// Whether the skin's queue goes under the player this frame.
-    var hasBelow: Bool { queueAt == 0 && skin.package.json["below"] != nil }
+    var hasBelow: Bool { (layout?.queueAt ?? 0) == 0 && skin.package.json["below"] != nil }
 
     /// Whether the skin draws its own queue at all (under the player or beside it).
-    var hasQueue: Bool { queueAt >= 0 && skin.package.json["below"] != nil }
+    var hasQueue: Bool { (layout?.queueAt ?? 0) >= 0 && skin.package.json["below"] != nil }
 
     private lazy var queueAtExpression: ((PlexampMachine) -> PlexampValue)? = {
         guard let s = skin.package.json["queueAt"] as? String, s.hasPrefix("=") else { return nil }
@@ -128,22 +120,6 @@ final class PlexampSkinStage {
         // engine level 18 or later does, but Plexamp 5.0.1 puts CD Player and probe skins with none of its
         // markers beside too (the oracle, `reference/harness.md`).
         return machine.inputs["beside"].truth ? 1 : 0
-    }
-
-    /// The column's width in window points, as Plexamp's desktop lays it out (measured with probe skins and
-    /// the nano at six sizes, `reference/harness.md` § *The oracle*): a share of the window, 38% by default
-    /// and never under 320 window points, or `queueWidth` points at the whole window's scale in a landscape
-    /// window and at the player's otherwise.
-    // ponytail: the points rule is fitted to the measurements; the spec says only "points".
-    private func columnWidth(_ window: CGSize, playerScale: CGFloat, wholeScale: CGFloat) -> CGFloat {
-        switch skin.package.json["queueWidth"] {
-        case let n as NSNumber:
-            let at = (skin.json["landscapeAt"] as? NSNumber)?.doubleValue ?? landscapeAt
-            let wide = Double(window.width) >= Double(window.height) * at
-            return CGFloat(n.doubleValue) * (wide ? wholeScale : playerScale)
-        case let s as String where s.hasSuffix("%"): return max(320, window.width * CGFloat(Double(s.dropLast()) ?? 38) / 100)
-        default: return max(320, window.width * 0.38)
-        }
     }
 
     /// The desktop's small round close button in the window's top right corner, for a skin showing no `close`
@@ -180,36 +156,15 @@ final class PlexampSkinStage {
         let whole = PlexampSkinMetrics.compute(skin.json, window: window, zoom: zoom)
         machine.inputs["width"] = .float(Double(whole.layoutSize.width))
         machine.inputs["height"] = .float(Double(whole.layoutSize.height))
-        queueAt = resolveQueueAt()
-        playerRect = CGRect(origin: .zero, size: window)
-        columnRect = nil
-        if queueAt > 0 {
-            // The player's scale is its part's, and its part is what the column leaves: settle both.
-            // Each step swings back most of the last, so it is damped by half; a dozen settle it.
-            var s = CGFloat(whole.scale)
-            for _ in 0..<12 {
-                let part = CGSize(width: max(1, window.width - columnWidth(window, playerScale: s, wholeScale: CGFloat(whole.scale))),
-                                  height: window.height)
-                s = (s + CGFloat(PlexampSkinMetrics.compute(skin.json, window: part, zoom: zoom).scale)) / 2
-            }
-            let cw = columnWidth(window, playerScale: s, wholeScale: CGFloat(whole.scale))
-            // "A screen that would leave the player under 320 points beside it keeps the queue below."
-            if window.width - cw >= 320, (window.width - cw) / s >= 320 {
-                let onRight = queueAt == 1
-                columnRect = CGRect(x: onRight ? window.width - cw : 0, y: 0, width: cw, height: window.height)
-                playerRect = CGRect(x: onRight ? 0 : cw, y: 0, width: window.width - cw, height: window.height)
-            } else {
-                queueAt = 0
-            }
-        }
-        machine.inputs["queueAt"] = .int(queueAt)
-        if columnRect != nil { scroll = 0 }
+        let layout = PlexampWindowLayout(skin: skin, window: window, zoom: zoom, whole: whole, queueAt: resolveQueueAt())
+        self.layout = layout
+        machine.inputs["queueAt"] = .int(layout.queueAt)
+        if layout.column != nil { scroll = 0 }
 
-        let metrics = PlexampSkinMetrics.compute(skin.json, window: playerRect.size, zoom: zoom)
-        lastMetrics = metrics
+        let metrics = layout.metrics
         let size = metrics.layoutSize
         var variant = variant(for: size)
-        variant.beside = columnRect != nil
+        variant.beside = layout.column != nil
         machine.inputs["width"] = .float(Double(size.width))
         machine.inputs["height"] = .float(Double(size.height))
         machine.inputs["landscape"] = .bool(variant.landscape)
@@ -226,10 +181,10 @@ final class PlexampSkinStage {
         let hoveredEntry = renderer.hoveredControl.map(\.entry)
         let scene = PlexampFrameClock.measure("scene") {
             PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry,
-                         topInset: topInset / CGFloat(metrics.scale))
+                         topInset: topInset / layout.scale)
         }
         lastScene = scene
-        publish(scene, origin: CGPoint(x: playerRect.minX / CGFloat(metrics.scale), y: playerRect.minY / CGFloat(metrics.scale)))
+        publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
         let w = PlexampValue.pixels((window.width * pixelRatio).rounded()), h = PlexampValue.pixels((window.height * pixelRatio).rounded())
         guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -239,7 +194,7 @@ final class PlexampSkinStage {
         ctx.translateBy(x: 0, y: CGFloat(h))
         ctx.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
         renderer.pixelScale = pixelScale
-        let s = CGFloat(metrics.scale)
+        let s = layout.scale
         func inRegion(_ origin: CGPoint, _ body: () -> Void) {
             ctx.saveGState()
             ctx.translateBy(x: origin.x, y: origin.y)
@@ -248,7 +203,7 @@ final class PlexampSkinStage {
             ctx.restoreGState()
         }
 
-        if let column = columnRect {
+        if let column = layout.column {
             let backdrop = (skin.package.json["queueBackdrop"] as? String) ?? "continue"
             if backdrop != "own" {
                 // The player's backdrop runs on behind the whole window, the column's rows over it.
@@ -274,7 +229,7 @@ final class PlexampSkinStage {
                     ctx.fill(column)
                 }
             }
-            inRegion(playerRect.origin) { renderer.draw(scene, content: content, in: ctx, pull: pull) }
+            inRegion(layout.player.origin) { renderer.draw(scene, content: content, in: ctx, pull: pull) }
             let below = tree.below.map {
                 PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s),
                              content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)

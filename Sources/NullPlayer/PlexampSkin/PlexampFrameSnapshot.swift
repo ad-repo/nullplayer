@@ -7,9 +7,7 @@ struct PlexampFrameSnapshot {
     let scene: PlexampScene
     /// The skin's queue, under the player or in its column.
     let below: PlexampScene?
-    let metrics: PlexampSkinMetrics
-    let playerRect: CGRect
-    let columnRect: CGRect?
+    let layout: PlexampWindowLayout
     let scroll: CGFloat
     let columnScroll: CGFloat
     let scrollsBox: (node: PlexampNode, frame: CGRect)?
@@ -22,8 +20,6 @@ struct PlexampFrameSnapshot {
     /// The `label` and `action` a node writes as an expression, worked out for this frame.
     private let words: [PlexampRenderer.ControlKey: [String: String]]
 
-    var scale: CGFloat { CGFloat(metrics.scale) }
-
     /// A node's `label` or `action`, as written or as this frame worked it out.
     func text(_ key: String, of n: PlexampSceneNode) -> String? {
         words[PlexampRenderer.key(n)]?[key] ?? n.node.properties[key] as? String
@@ -31,12 +27,10 @@ struct PlexampFrameSnapshot {
 
     /// The last frame `stage` drew; nil before its first.
     init?(_ stage: PlexampSkinStage) {
-        guard let scene = stage.lastScene, let metrics = stage.lastMetrics else { return nil }
+        guard let scene = stage.lastScene, let layout = stage.layout else { return nil }
         self.scene = scene
-        self.metrics = metrics
+        self.layout = layout
         below = stage.lastBelow
-        playerRect = stage.playerRect
-        columnRect = stage.columnRect
         scroll = stage.scroll
         columnScroll = stage.columnScroll
         scrollsBox = stage.scrollsBox

@@ -133,7 +133,7 @@ final class PlexampSkinHostTests: XCTestCase {
         func row(_ i: Int) throws -> (at: NSPoint, height: CGFloat) {
             view.drawFrame(waiting: true)
             let f = try XCTUnwrap(view.rowFrame(i), "row \(i) is drawn"), shown = try XCTUnwrap(view.shown)
-            let s = shown.scale, column = try XCTUnwrap(shown.columnRect)
+            let s = shown.layout.scale, column = try XCTUnwrap(shown.layout.column)
             return (NSPoint(x: column.minX + f.midX * s, y: column.minY + (f.midY - shown.columnScroll) * s), f.height * s)
         }
         func event(_ type: NSEvent.EventType, _ p: NSPoint) throws -> NSEvent {

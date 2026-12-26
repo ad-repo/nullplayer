@@ -23,7 +23,7 @@ final class PlexampRepeatMotionTests: XCTestCase {
         func redY(at t: Double) throws -> CGFloat {
             m.inputs["realTime"] = .float(t)
             let image = try XCTUnwrap(stage.frame(window: size, pixelRatio: 1))
-            let column = try XCTUnwrap(stage.columnRect)
+            let column = try XCTUnwrap(stage.layout?.column)
             let data = try XCTUnwrap(image.dataProvider?.data as Data?)
             let x = Int(column.midX), row = image.bytesPerRow
             let ys = (0..<image.height).filter { y in data[y * row + x * 4] > 200 && data[y * row + x * 4 + 2] < 60 }

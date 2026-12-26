@@ -32,7 +32,7 @@ extension PlexampSkinMainView {
     /// the volume are sliders, stepped by a twentieth and a sixteenth.
     override func accessibilityChildren() -> [Any]? {
         guard let shown else { return [] }
-        let s = shown.scale
+        let s = shown.layout.scale
         var children: [PlexampSkinAccessibilityElement] = []
         func add(_ root: PlexampSceneNode, origin: CGPoint, scroll: CGFloat, scrollsBox: ObjectIdentifier?, boxScroll: CGFloat) {
             func visit(_ n: PlexampSceneNode, inBox: Bool) {
@@ -83,8 +83,8 @@ extension PlexampSkinMainView {
             }
             visit(root, inBox: false)
         }
-        if let column = shown.columnRect {
-            add(shown.scene.root, origin: shown.playerRect.origin, scroll: 0, scrollsBox: nil, boxScroll: 0)
+        if let column = shown.layout.column {
+            add(shown.scene.root, origin: shown.layout.player.origin, scroll: 0, scrollsBox: nil, boxScroll: 0)
             if let below = shown.below {
                 add(below.root, origin: column.origin, scroll: 0, scrollsBox: shown.scrollsBox.map { ObjectIdentifier($0.node) },
                     boxScroll: shown.columnScroll)

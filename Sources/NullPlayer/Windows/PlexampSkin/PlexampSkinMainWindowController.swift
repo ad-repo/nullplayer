@@ -200,7 +200,7 @@ extension PlexampSkinMainWindowController: SkinSurfaceRouter {
     func isShowingSurface(_ surface: SkinSurface) -> Bool { surface == .playlist && skinView.isQueueShowing }
 
     /// Beside the player the column is always there: nothing for a toggle to put away.
-    func toggleClosesSurface(_ surface: SkinSurface) -> Bool { skinView.shown?.columnRect == nil }
+    func toggleClosesSurface(_ surface: SkinSurface) -> Bool { skinView.shown?.layout.column == nil }
 
     func revealSurface(_ surface: SkinSurface, toggle: Bool, restoredFrame: NSRect?) {
         guard surface == .playlist else { return }

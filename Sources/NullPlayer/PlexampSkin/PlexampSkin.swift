@@ -47,6 +47,8 @@ final class PlexampSkin {
     let machine: PlexampMachine
     /// The choices it gives the listener (skins.md § `settings`).
     let settings: [PlexampSkinSetting]
+    /// A window wears the landscape tree once it is this many times wider than tall: a desktop's 1.3 unless the skin says.
+    let landscapeAt: Double
     private var trees: [PlexampTreeVariant: Tree] = [:]
 
     lazy var words = PlexampSkinWords(json: package.json)
@@ -63,6 +65,7 @@ final class PlexampSkin {
     init(package: PlexampSkinPackage) throws {
         self.package = package
         settings = PlexampSkinSetting.parse(package.json["settings"])
+        landscapeAt = (package.json["landscapeAt"] as? NSNumber)?.doubleValue ?? 1.3
         // A node can publish its geometry in a tree no variant here wears (`when: "tv"`), and another
         // tree still reads it: every literal `as` counts, as well as those parameters give.
         var published = Self.literalNames(package.json)

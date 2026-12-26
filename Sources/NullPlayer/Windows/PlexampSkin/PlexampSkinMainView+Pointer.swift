@@ -63,7 +63,7 @@ extension PlexampSkinMainView {
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
             guard let shown, let entry = h.node.entry, let start = pressedAt else { break }
             let index = Int(PlexampBuiltins.member(entry, "queueIndex").number)
-            let s = shown.scale
+            let s = shown.layout.scale
             let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
             if ProcessInfo.processInfo.systemUptime - pressedTime >= Self.holdToMove, abs(dy) > 4 {
                 gesture = .hold(index: index, y: Double(dy))
@@ -73,11 +73,11 @@ extension PlexampSkinMainView {
         case .swipe(let index, _, let width):
             guard let shown, let start = pressedAt,
                   index > WindowManager.shared.audioEngine.currentIndex else { break }
-            let dx = (v.x - start.x) / shown.scale
+            let dx = (v.x - start.x) / shown.layout.scale
             gesture = .swipe(index: index, x: Double(min(0, dx)), width: width)
         case .hold(let index, _):
             guard let shown, let start = pressedAt else { break }
-            let dy = (v.y - start.y) / shown.scale
+            let dy = (v.y - start.y) / shown.layout.scale
             gesture = .hold(index: index, y: Double(dy))
         }
         drawFrame()
@@ -187,7 +187,7 @@ extension PlexampSkinMainView {
         case (_, "volume")?:
             if step != 0 { host.setVolume(host.volume + step / 32) }
         default:
-            let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.scale
+            let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas)
         }
         drawFrame()
@@ -198,14 +198,14 @@ extension PlexampSkinMainView {
     private func scroll(by delta: CGFloat, at v: NSPoint, pulls: Bool) {
         change { [weak self] stage in
             // Pulled down past the player's top (skins.md § `bleed`), or pushed up past the end of its queue below.
-            let overPlayer = stage.columnRect.map { !$0.contains(v) } ?? true
+            let overPlayer = stage.layout?.column.map { !$0.contains(v) } ?? true
             let down = overPlayer && stage.scroll <= 0 && (delta > 0 || stage.pull > 0)
-            let up = stage.columnRect == nil && stage.atPageEnd && (delta < 0 || stage.pull < 0)
+            let up = stage.layout?.column == nil && stage.atPageEnd && (delta < 0 || stage.pull < 0)
             if pulls, down || up {
                 let pull = stage.pull + delta * 0.5
                 stage.pull = down ? min(160, max(0, pull)) : max(-160, min(0, pull))
                 self?.pulledAt = ProcessInfo.processInfo.systemUptime
-            } else if let column = stage.columnRect {
+            } else if let column = stage.layout?.column {
                 // Beside the player only the column's rows scroll.
                 guard column.contains(v) else { return }
                 stage.columnScroll -= delta

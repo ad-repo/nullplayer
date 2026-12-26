@@ -319,7 +319,7 @@ final class PlexampSkinMainView: NSView {
     /// queue's column, or under the player once the page is scrolled into it, the queue's.
     func hit(_ v: NSPoint) -> Hit? {
         guard let shown else { return nil }
-        let s = shown.scale
+        let s = shown.layout.scale
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
         let columnScroll = shown.columnScroll
         // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
@@ -338,11 +338,11 @@ final class PlexampSkinMainView: NSView {
             guard let scene, let (node, dy) = search(scene.root, base(v), 0) else { return nil }
             return Hit(node: node, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
         }
-        if let column = shown.columnRect {
+        if let column = shown.layout.column {
             return column.contains(v) ? found(shown.below, origin: column.origin, scroll: 0)
-                                      : found(shown.scene, origin: shown.playerRect.origin, scroll: 0)
+                                      : found(shown.scene, origin: shown.layout.player.origin, scroll: 0)
         }
-        let page = shown.metrics.layoutSize.height
+        let page = shown.layout.metrics.layoutSize.height
         if shown.below != nil, shown.scroll > 0, v.y / s >= page - shown.scroll {
             return found(shown.below, origin: .zero, scroll: shown.scroll - page)
         }
@@ -363,13 +363,13 @@ final class PlexampSkinMainView: NSView {
     func scrollToQueue(_ show: @escaping (Bool) -> Bool) {
         change { stage in
             guard stage.hasBelow else { return }
-            stage.scroll = show(stage.scroll > 0) ? min(stage.belowHeight, stage.lastMetrics?.layoutSize.height ?? 0) : 0
+            stage.scroll = show(stage.scroll > 0) ? min(stage.belowHeight, stage.layout?.metrics.layoutSize.height ?? 0) : 0
         }
         drawFrame()
     }
 
     /// Whether the skin's queue is on screen: beside the player, or the page scrolled into it.
-    var isQueueShowing: Bool { shown.map { $0.columnRect != nil || $0.scroll > 0 } ?? false }
+    var isQueueShowing: Bool { shown.map { $0.layout.column != nil || $0.scroll > 0 } ?? false }
 
     func share(_ p: CGPoint, in n: PlexampSceneNode) -> Double {
         let vertical = n.node.properties["vertical"] as? Bool == true
