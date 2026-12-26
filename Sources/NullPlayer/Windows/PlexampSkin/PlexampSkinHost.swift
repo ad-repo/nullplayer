@@ -46,7 +46,10 @@ final class PlexampSkinHost {
     private var frameCount = 0
     private let audio = PlexampSkinAudio()
     private var audioObserver: NSObjectProtocol?
+    private var bars = [Double](repeating: 0, count: 64)
     private var peaks = [Double](repeating: 0, count: 64)
+    /// How fast each peak is falling, in heights a second.
+    private var peakFalls = [Double](repeating: 0, count: 64)
     private let details = PlexampSkinTrackDetails()
     /// The volume `mute` put aside, given back by the next `mute`.
     private var mutedVolume: Float?
@@ -231,8 +234,7 @@ final class PlexampSkinHost {
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
                               "number": .float(Double(library.trackNumber)), "disc": .float(Double(library.discNumber))])
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
-        for hidden in ["roomControl", "djControl", "showAlbumControl",
-                       "showArtistControl"] { machine.inputs[hidden] = .int(2) }
+        for hidden in ["roomControl", "djControl"] { machine.inputs[hidden] = .int(2) }
         // `cast` is NullPlayer's output and cast menu, always there; `speakers` its Sonos rooms, while there are some.
         let sonos = !CastManager.shared.sonosDevices.isEmpty
         machine.inputs["castControl"] = .int(0)
@@ -241,6 +243,7 @@ final class PlexampSkinHost {
         machine.inputs["casting"] = .bool(engine.isAnyCastingActive)
         // Stars, as NullPlayer rates (`TrackRatingService`).
         machine.inputs["ratingStyle"] = .int(1)
+        machine.inputs["stars"] = .bool(true)
         if let track { loadRating(track) }
         machine.inputs["rating"] = .int(PlexampSkinRating.input(track.flatMap { ratings[$0.id]?.rating }))
     }
@@ -341,6 +344,9 @@ final class PlexampSkinHost {
         }
     }
 
+    /// The playing track's rating, 0–10; nil when unrated or not known.
+    var rating: Int? { engine.currentTrack.flatMap { ratings[$0.id]?.rating } }
+
     /// A rating key: the playing track's rating made another, shown at once and written to its source. Only from a
     /// rating that is known: a step from one still being read, or that couldn't be, would write over the real one.
     private func rate(_ change: (Int?) -> Int?) -> Bool {
@@ -393,9 +399,17 @@ final class PlexampSkinHost {
     private func updateBands(_ machine: PlexampMachine, realDt: Double) {
         let levels = spectrum.map(Double.init)
         if !levels.isEmpty {
-            let bars = (0..<64).map { i -> Double in levels[min(levels.count - 1, i * levels.count / 64)] }
-            let fall = pow(0.5, realDt / 0.4)
-            for i in 0..<64 { peaks[i] = max(bars[i], peaks[i] * fall) }
+            // The levels come with the audio's buffers, fewer than the frames: each bar glides to its new one, or it steps.
+            let glide = 1 - exp(-realDt / 0.035)
+            for i in 0..<64 { bars[i] += (levels[min(levels.count - 1, i * levels.count / 64)] - bars[i]) * glide }
+            // Dropped from where the bar last lifted them, slow at first: the bars ease down at up to about a height a
+            // second, and caps that eased or fell at a steady rate hardly left them.
+            // ponytail: the fall is by eye, not measured in Plexamp.
+            for i in 0..<64 {
+                peakFalls[i] += realDt
+                peaks[i] -= peakFalls[i] * realDt
+                if bars[i] >= peaks[i] { (peaks[i], peakFalls[i]) = (bars[i], 0) }
+            }
             machine.inputs["spectrum"] = .array(bars)
             machine.inputs["peaks"] = .array(peaks)
             machine.inputs["peakmax"] = .float(peaks.max() ?? 0)
@@ -459,6 +473,9 @@ final class PlexampSkinHost {
         case .signalPath: WindowManager.shared.toggleAudioAnalysis()
         // Plexamp's own leaves the player for its main view, the library; NullPlayer's is a window beside the player.
         case .close: WindowManager.shared.toggleMediaLibrary()
+        case .showAlbum, .showArtist:
+            guard let track = engine.currentTrack else { return false }
+            WindowManager.shared.showInMediaLibrary(track, album: action == .showAlbum)
         // No haptics on a Mac; the variables' are the machine's (`PlexampMachine.change`).
         case .haptic, .flip, .set, .cycle: return false
         }

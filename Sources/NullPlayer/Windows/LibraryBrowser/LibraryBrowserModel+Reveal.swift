@@ -120,6 +120,39 @@ extension LibraryBrowserModel {
         }
     }
 
+    /// Where a playing track's artist and album sit, and the source that holds them; nil for one the library
+    /// doesn't hold (a file not scanned, a radio stream) or that names no artist. A server's track matches by
+    /// title, as it carries its artist's and album's names but not their ids.
+    func revealTarget(of track: Track) -> (source: LibraryBrowserSource, target: RevealTarget)? {
+        let source: LibraryBrowserSource
+        if let id = track.plexServerId { source = .plex(serverId: id) }
+        else if let id = track.subsonicServerId { source = .subsonic(serverId: id) }
+        else if let id = track.jellyfinServerId { source = .jellyfin(serverId: id) }
+        else if let id = track.embyServerId { source = .emby(serverId: id) }
+        else {
+            return MediaLibraryStore.shared.track(forURL: track.url).flatMap(localRevealTarget).map { (.local, $0) }
+        }
+        return nonEmpty(track.artist).map { artist in
+            (source, RevealTarget(artist: .init(id: nil, name: artist), album: nonEmpty(track.album).map { .init(id: nil, name: $0) }))
+        }
+    }
+
+    /// Go to Artist or Go to Album for a playing track, on the source it came from.
+    func reveal(_ track: Track, album: Bool) {
+        guard let (source, target) = revealTarget(of: track) else { return }
+        let wanted = album ? target : .init(artist: target.artist)
+        // Already listed, or being listed: a load of its own would fetch and rebuild every artist on each press
+        // of a skin's key, and pressed a few times in a row that held up the skin's drawing.
+        if currentSource == source, browseMode == .artists,
+           loadState == .loading || index(of: target.artist, in: displayItems.indices, where: \.isArtist) != nil {
+            pendingReveal = .artist(wanted, unfiltered: false)
+            if loadState != .loading { resolvePendingReveal() }
+            return
+        }
+        if currentSource != source { currentSource = source }
+        reveal(wanted)
+    }
+
     /// The library files a track under its first album artist.
     private func localRevealTarget(_ track: LibraryTrack) -> RevealTarget? {
         guard let artist = MediaLibraryStore.albumArtistNames(of: track)?.first else { return nil }

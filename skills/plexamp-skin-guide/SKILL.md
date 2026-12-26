@@ -75,7 +75,8 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 | `signalPath`, `eq` | Audio Analysis; the Equalizer |
 | `endFormat` | the time's end as time left or whole length |
 | `flip:`, `set:`, `cycle:` | the skin's own variable |
-| `dj`, `room`, `showAlbum`, `showArtist` | nothing: hidden through their `…Control` input |
+| `showArtist`, `showAlbum` | opens the library if it is closed, on the playing track's own source, and selects its artist, or its album under the artist: the library's Go to Artist and Go to Album (`LibraryBrowserModel.reveal`) |
+| `dj`, `room` | nothing: hidden through their `…Control` input |
 | `addToQueue`, `playNext` | nothing: the corpus uses them only in the recommendation lists, empty here |
 
 ## Symptom → where to look

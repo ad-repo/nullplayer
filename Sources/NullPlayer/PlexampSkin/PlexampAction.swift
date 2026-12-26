@@ -16,6 +16,8 @@ enum PlexampAction: Equatable {
     /// The time's end shown as the time left or the whole length.
     case endFormat
     case menu, outputs, queue, signalPath, close
+    /// The playing track's album or artist page.
+    case showAlbum, showArtist
     /// `flip:name`, `set:name=value`, `cycle:name=count`: one of the program's own variables.
     case flip(String), set(String, Double), cycle(String, Double)
 
@@ -55,6 +57,8 @@ enum PlexampAction: Equatable {
         case "queue": self = .queue
         case "signalPath": self = .signalPath
         case "close": self = .close
+        case "showAlbum": self = .showAlbum
+        case "showArtist": self = .showArtist
         default: return nil
         }
     }

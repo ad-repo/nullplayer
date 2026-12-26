@@ -43,7 +43,7 @@ work is `tasks/PLEXAMP_TASKS.md`.
   same window as in Plexamp. It holds only the tracks round the playing one, so the playlist toggle opens
   NullPlayer's playlist window, which holds them all.
 - **No new player behaviour for a skin.** Every action maps to an existing NullPlayer action; an
-  action NullPlayer lacks (`dj`, `room`, `showAlbum`, `showArtist`, `speakers` without Sonos) is hidden through its
+  action NullPlayer lacks (`dj`, `room`, `speakers` without Sonos) is hidden through its
   `…Control` input set to 2, as the spec lets a host do.
 - **The loading limits below are locked**, and never relaxed to make one skin load.
 

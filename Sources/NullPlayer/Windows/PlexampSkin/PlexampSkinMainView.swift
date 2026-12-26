@@ -311,6 +311,7 @@ final class PlexampSkinMainView: NSView {
         switch n.type {
         case "button", "seek", "seekprint", "volume", "dial": return true
         case "text": return !Self.textAction(n).isEmpty
+        case "widget": return PlexampRatingWidget.isOne(n)
         default: return n.node.properties["role"] as? String == "button"
         }
     }

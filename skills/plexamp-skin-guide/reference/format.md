@@ -95,7 +95,7 @@ program; none uses `frame` statements.
 | `path` | 87 | `feedback` | 25 | | |
 | `icon` | 85 | | | | |
 
-- **Not drawn or played yet:** the `spectrum` and `widget` nodes (P40) and a key's or dial's `sound` (P41).
+- **Not played yet:** a key's or dial's `sound` (P41). Of the `widget` nodes only `rating` is drawn, the one the corpus uses.
 - **Actions:** `next`, `prev`, `menu` 97, `toggle` 96, `play` 91, `signalPath` 84, `queue` 78, `cast` 76, `repeat` 71,
   `shuffle` 70, `close` 69, `speakers` 58, `rate` 26, the rest under 20. What each does here: `SKILL.md` § *What a key does here*.
 - **Built-in fonts:** `inter` 49, `mono` 25, `serif` 12, `italic` 10, `pixel` 7, `heavy` 6, the rest under 5. 16 bundles

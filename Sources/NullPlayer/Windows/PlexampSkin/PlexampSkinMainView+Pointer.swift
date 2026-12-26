@@ -142,6 +142,10 @@ extension PlexampSkinMainView {
 
     /// A key let go over itself: its action, or its `onTap` for a node with a role.
     func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
+        if PlexampRatingWidget.isOne(n) {
+            if let star = PlexampRatingWidget.star(at: p, in: n.frame) { perform(.setRating(star * 2)) }
+            return
+        }
         if n.node.properties["role"] as? String == "button" {
             change { stage in
                 stage.machine.externals["item"] = n.entry ?? .void

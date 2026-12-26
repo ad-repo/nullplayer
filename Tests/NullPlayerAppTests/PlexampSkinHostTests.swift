@@ -84,6 +84,19 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(machine.inputs["rating"], .int(-1))
     }
 
+    /// A bar's peak stays behind as the bar falls, then comes down after it.
+    func testPeaksFallBehindTheirBars() async throws {
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        func peak() -> Double { if case .array(let p) = machine.inputs["peaks"] { return p[0] } else { return -1 } }
+        host.spectrum = [Float](repeating: 1, count: 75)
+        try await run(host, machine, frames: 40)
+        XCTAssertEqual(peak(), 1, accuracy: 0.01)
+        host.spectrum = [Float](repeating: 0.2, count: 75)
+        try await run(host, machine, frames: 6)
+        XCTAssertGreaterThan(peak(), 0.5)
+        XCTAssertLessThan(peak(), 1)
+    }
+
     /// `nextAlbum` skips what is left of the album; `next` one track of it.
     func testNextAlbumSkipsTheRestOfTheAlbum() {
         let shuffled = engine.shuffleEnabled

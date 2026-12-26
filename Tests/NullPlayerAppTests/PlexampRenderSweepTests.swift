@@ -125,6 +125,7 @@ enum PlexampFixture {
         m.inputs["queueLoadedBehind"] = .int(2)
         m.inputs["rating"] = .int(8)
         m.inputs["ratingStyle"] = .int(1)
+        m.inputs["stars"] = .bool(true)
         m.inputs["time"] = .float(12)
         m.inputs["realTime"] = .float(12)
         m.inputs["dt"] = .float(1.0 / 60)

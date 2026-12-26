@@ -56,7 +56,7 @@ final class PlexampRenderer {
         ctx.restoreGState()
     }
 
-    private static let readOrTouch: Set<String> = ["text", "button", "seek", "seekprint", "volume", "dial", "rating", "icon", "spinner", "repeat"]
+    private static let readOrTouch: Set<String> = ["text", "button", "seek", "seekprint", "volume", "dial", "rating", "icon", "spinner", "repeat", "widget"]
 
     /// Absolute, at or past all four of its parent's edges: laid out alike whatever stands beside it.
     static func coversParent(_ node: PlexampNode) -> Bool {
@@ -480,6 +480,10 @@ final class PlexampRenderer {
             drawSlider(n, frame: frame, ctx)
         case "spinner":
             drawSpinner(n, frame: frame, ctx)
+        case "spectrum":
+            drawSpectrum(n, frame: frame, ctx)
+        case "widget" where PlexampRatingWidget.isOne(n):
+            drawRatingWidget(in: frame, ctx)
         case "particles":
             PlexampParticles.draw(n, frame: frame, machine: machine, ink: color(n, "color") ?? 0xFFFF_FFFF,
                                   paint: n.node.properties["shader"] == nil ? nil : shaderImage(n, frame: frame, image: content.cover, dc), in: ctx)
