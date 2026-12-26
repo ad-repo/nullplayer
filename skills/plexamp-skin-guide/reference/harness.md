@@ -113,10 +113,14 @@ Canon 13.4 ms (it was 37 ms before its backdrop was kept, below).
 
 What keeps a frame cheap, in `PlexampRenderer+BackdropCache.swift` and `+Effects.swift`: the root's leading
 backdrop layers (box, art or shader, no transition or backdrop blur) are drawn once off-screen and copied in
-while their signature (frames, the state their keys read, the cover, shader uniforms) holds; a wide blur
+while their signature (frames, the state their keys read, the cover, shader uniforms) holds, from the second
+frame it does, so one that never stands still (Lava's) is drawn straight; a wide blur
 reuses its output while the small layer under it is byte-identical; and the beside-mode full-window
 backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
 misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
+
+Telling a frame at rest, by comparing its bytes with the last one's, costs 0.03 to 0.27 ms of a 15 to 29 ms frame
+(debug build), so it needs no cleverer test.
 
 3. Where the time goes: `sample <pid> 4 -file out.txt` while it plays, and total the samples under the
    `NullPlayer.PlexampFrames` thread (the frame) and `com.apple.main-thread` (inputs and showing it) by
