@@ -42,6 +42,14 @@ final class BMPParserTests: XCTestCase {
         XCTAssertNil(BMPParser.parse(data: header))
     }
 
+    /// An RLE4 absolute run whose nibbles run past the end of the file must end the decode, not trap.
+    func testTruncatedRLE4AbsoluteRunDoesNotTrap() {
+        var data = makeBMP(width: 8, height: 1, bitsPerPixel: 4, palette: [],
+                           rows: [[0x00, 0x08, 0x00, 0x00]])
+        data[30] = 2  // BI_RGB -> BI_RLE4; the run claims 8 nibbles but only 2 bytes remain
+        _ = BMPParser.parse(data: data)
+    }
+
     private func makeFourBitBMP() -> Data {
         let palette: [(r: UInt8, g: UInt8, b: UInt8)] = [
             (0, 0, 0),

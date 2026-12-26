@@ -17,10 +17,11 @@ enum SkinCatalog {
         var slug: String { SkinCatalog.slug(mode: mode, name: name) }
         /// Names this skin's snapshot. Family-qualified, so Original and Metal skins with one name stay apart,
         /// and prefixed, so it never equals a site slug. The name's digest keeps "Foo (Blue)" and "Foo-Blue",
-        /// which share a slug, apart.
+        /// which share a slug, apart. The slug is capped so the snapshot's file name stays within 255 bytes;
+        /// the digest still tells long names apart. A slug is ASCII, so the cap cannot split a character.
         var previewKey: String {
             let digest = SHA256.hash(data: Data(name.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
-            return "local-\(mode.rawValue)-\(slug)-\(digest)"
+            return "local-\(mode.rawValue)-\(slug.prefix(150))-\(digest)"
         }
         /// On screen now: a `.wal` row stays ticked while another family is shown.
         var isShown: Bool { row.state == .on && mode == WindowManager.shared.uiMode }

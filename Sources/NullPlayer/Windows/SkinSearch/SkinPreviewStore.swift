@@ -51,7 +51,10 @@ enum SkinPreviewStore {
         if let picture { return remember(picture, in: cache, key: key) }
         guard let skin else { return nil }
         if let drawn = drawnFallback(key: key) { return drawn }
-        return await draw(skin).map { remember($0, in: drawnCache, key: key) }
+        let drawn = await draw(skin)
+        // A snapshot saved while the draw ran is the preview, not the fallback.
+        if let hit = cached(key: key) { return hit }
+        return drawn.map { remember($0, in: drawnCache, key: key) }
     }
 
     private static func remember(_ picture: CGImage, in store: NSCache<NSString, NSImage>, key: String) -> NSImage {

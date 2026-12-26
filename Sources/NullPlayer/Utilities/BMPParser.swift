@@ -303,6 +303,8 @@ class BMPParser {
                 default:
                     for j in 0..<value {
                         if x < width && y >= 0 {
+                            // A run cut short by the end of the file ends the decode, rather than trapping on the read.
+                            guard i + j/2 < data.count else { break }
                             let colorIndex: Int
                             if j % 2 == 0 {
                                 colorIndex = Int((data[i + j/2] >> 4) & 0x0F)

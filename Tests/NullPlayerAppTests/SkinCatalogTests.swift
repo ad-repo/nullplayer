@@ -13,6 +13,15 @@ final class SkinCatalogTests: XCTestCase {
         XCTAssertEqual(SkinCatalog.slug(mode: .audion, name: "+++iBALL+++"), "audion-iball")
     }
 
+    /// A snapshot's file name is `previewKey` plus `.png`, which must fit in the 255 bytes a file name allows.
+    @MainActor
+    func testPreviewKeyStaysWithinAFileName() {
+        let long = String(repeating: "skin ", count: 80)
+        let key = SkinCatalog.LocalSkin(mode: .winampModern, row: NSMenuItem(title: long, action: nil, keyEquivalent: ""),
+                                        classicFile: nil).previewKey
+        XCTAssertLessThanOrEqual(key.utf8.count + 4, 255)
+    }
+
     func testCatalogRowsIgnoreExtraColumns() throws {
         let json = #"[["classic-aj", "Aj", "Winamp Classic", 368, 169], ["wmp-x", "X", "Windows Media Player"]]"#
         XCTAssertEqual(try SkinCatalog.decodeCatalog(Data(json.utf8)), [
