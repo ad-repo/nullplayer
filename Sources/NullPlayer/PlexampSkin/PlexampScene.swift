@@ -8,6 +8,8 @@ final class PlexampSceneNode {
     let node: PlexampNode
     /// The entry, as `item` reads it, for a node inside a repeat's item.
     let entry: PlexampValue?
+    /// The entry's place in the queue; nil outside a repeat's item.
+    let queueIndex: Int?
     var children: [PlexampSceneNode] = []
     var frame: CGRect = .zero
     /// A text node's words, set for this frame.
@@ -22,6 +24,7 @@ final class PlexampSceneNode {
     init(node: PlexampNode, entry: PlexampValue?) {
         self.node = node
         self.entry = entry
+        queueIndex = entry.map { PlexampBuiltins.member($0, "queueIndex").whole }
     }
 
     var type: String { node.type }

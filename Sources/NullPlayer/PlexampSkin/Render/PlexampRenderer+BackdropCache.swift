@@ -27,20 +27,21 @@ extension PlexampRenderer {
 
     /// Draws as many of `children` (the root's, in order) as lead with backdrop layers that can be kept, as one
     /// picture, and returns how many it drew.
-    func drawBackdropGroup(_ children: [PlexampSceneNode], in ctx: CGContext) -> Int {
+    func drawBackdropGroup(_ children: [PlexampSceneNode], in dc: PlexampDrawContext) -> Int {
+        let ctx = dc.cg
         let group = Array(children.prefix { Self.isBackdropLayer($0) && Self.keepable($0) })
         let t = ctx.userSpaceToDeviceSpaceTransform
         guard !group.isEmpty, t.b == 0, t.c == 0, let shaders else { return 0 }
         var area: CGRect?
         for n in group {
-            guard let a = layerArea(n, reach: CGFloat((num(n, "blur") ?? 0) * 3)) else { return 0 }
+            guard let a = layerArea(n, reach: CGFloat((num(n, "blur") ?? 0) * 3), dc) else { return 0 }
             area = area.map { $0.union(a) } ?? a
         }
         let clip = ctx.boundingBoxOfClipPath
         guard let area, case let device = area.intersection(clip).applying(t).integral
             .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height)), !device.isEmpty else { return 0 }
 
-        var signature = ["\(t)", "\(device)", "\(clip)", "\(pixelScale)"]
+        var signature = ["\(t)", "\(device)", "\(clip)", "\(dc.pixelScale)"]
         func sign(_ n: PlexampSceneNode) {
             signature.append("\(ObjectIdentifier(n.node))/\(n.frame)")
             for key in Self.drawnKeys { signature.append(stateValue(n, key).map { "\($0)" } ?? "-") }
@@ -63,7 +64,7 @@ extension PlexampRenderer {
 
         // Kept only once a frame comes out as the one before: a backdrop that never stops moving is drawn straight, for
         // the cost of its signature.
-        let key = slot(group[0])
+        let key = slot(group[0], dc)
         guard let last = effects.backdrops[key], last.signature == signature else {
             if effects.backdrops.count > 8 { effects.backdrops.removeAll() }
             effects.backdrops[key] = (signature, nil)
@@ -76,12 +77,12 @@ extension PlexampRenderer {
             c.concatenate(t.concatenating(CGAffineTransform(translationX: -device.minX, y: -device.minY))
                 .concatenating(c.userSpaceToDeviceSpaceTransform.inverted()))
             if !clip.contains(area) { c.clip(to: clip) }
-            for n in group { draw(n, in: c) }
+            for n in group { draw(n, in: dc.onto(c)) }
             guard let image = c.makeImage() else { return 0 }
             // A shader still showing an earlier frame's result (the window's GPU a frame behind) is drawn this frame
             // and not kept, or the picture would hold that result while nothing in its signature changed.
             var current = true
-            func check(_ n: PlexampSceneNode) { if n.node.properties["shader"] != nil, !shaderDrawnCurrent(n) { current = false }; n.children.forEach(check) }
+            func check(_ n: PlexampSceneNode) { if n.node.properties["shader"] != nil, !shaderDrawnCurrent(n, dc) { current = false }; n.children.forEach(check) }
             group.forEach(check)
             kept = (image, current && Self.isOpaque(c))
             if current { effects.backdrops[key]?.picture = kept }

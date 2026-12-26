@@ -61,8 +61,7 @@ extension PlexampSkinMainView {
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
-            guard let shown, let entry = h.node.entry, let start = pressedAt else { break }
-            let index = Int(PlexampBuiltins.member(entry, "queueIndex").number)
+            guard let shown, let index = h.node.queueIndex, let start = pressedAt else { break }
             let s = shown.layout.scale
             let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
             if ProcessInfo.processInfo.systemUptime - pressedTime >= Self.holdToMove, abs(dy) > 4 {
@@ -150,7 +149,7 @@ extension PlexampSkinMainView {
             }
         }
         let written = n.type == "text" ? Self.textAction(n) : shown?.text("action", of: n) ?? ""
-        guard let action = PlexampAction(key: written, entry: n.entry) else { return }
+        guard let action = PlexampAction(key: written, queueIndex: n.queueIndex) else { return }
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }
         default: perform(action, menuAt: viewPoint)
@@ -167,12 +166,9 @@ extension PlexampSkinMainView {
     /// A right-click on a queue row opens NullPlayer's playlist menu for it; anywhere else the skin's menu.
     override func rightMouseDown(with event: NSEvent) {
         let at = convert(event.locationInWindow, from: nil)
-        if let entry = hit(at)?.node.entry {
-            let row = Int(PlexampBuiltins.member(entry, "queueIndex").number)
-            if WindowManager.shared.audioEngine.playlist.indices.contains(row) {
-                queueMenu.menu(row: row).popUp(positioning: nil, at: at, in: self)
-                return
-            }
+        if let row = hit(at)?.node.queueIndex, WindowManager.shared.audioEngine.playlist.indices.contains(row) {
+            queueMenu.menu(row: row).popUp(positioning: nil, at: at, in: self)
+            return
         }
         onMenu?(at)
     }

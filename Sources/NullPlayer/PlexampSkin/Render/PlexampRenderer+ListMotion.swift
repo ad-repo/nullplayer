@@ -16,7 +16,8 @@ struct PlexampListMotion {
 extension PlexampRenderer {
     /// A node that came in with `animate` as its `when` turned on goes the same way as it turns off: drawn
     /// where it was last, fading out and sliding back to its `from` (skins.md § `animate`: `exit`, on by default).
-    func drawExits(of parent: PlexampSceneNode, _ kids: [PlexampSceneNode], in ctx: CGContext) {
+    func drawExits(of parent: PlexampSceneNode, _ kids: [PlexampSceneNode], in dc: PlexampDrawContext) {
+        let ctx = dc.cg
         let pid = Self.key(parent)
         var now: [PlexampRenderer.ControlKey: PlexampSceneNode] = [:]
         for k in kids where PlexampMotionTiming.entrance(k.node) != nil { now[Self.key(k)] = k }
@@ -35,7 +36,7 @@ extension PlexampRenderer {
             ctx.translateBy(x: spec.from.x * CGFloat(p), y: spec.from.y * CGFloat(p))
             ctx.setAlpha(spec.fade ? 1 - p : 1)
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-            draw(e.node, in: ctx)
+            draw(e.node, in: dc)
             ctx.endTransparencyLayer()
             ctx.restoreGState()
         }
@@ -50,15 +51,15 @@ extension PlexampRenderer {
     /// one that stays glides from its old place to its new, one that arrives slides in from past the edge the
     /// rest moved away from and fades in, and one that goes slides on out and fades away. A repeat whose item
     /// reads `item.at` places its entries itself, and `"animate": false` turns it off.
-    func drawRepeat(_ n: PlexampSceneNode, _ kids: [PlexampSceneNode], in ctx: CGContext) {
+    func drawRepeat(_ n: PlexampSceneNode, _ kids: [PlexampSceneNode], in dc: PlexampDrawContext) {
+        let ctx = dc.cg
         let id = ObjectIdentifier(n.node)
-        func index(_ k: PlexampSceneNode) -> Int { Int(PlexampBuiltins.member(k.entry ?? .void, "queueIndex").number) }
         var rows: [Int: PlexampSceneNode] = [:]
-        for k in kids { rows[index(k)] = k }
+        for k in kids { rows[k.queueIndex ?? 0] = k }
         let previous = listMotion.lastRows[id] ?? [:]
         listMotion.lastRows[id] = rows
         guard let move = PlexampMotionTiming.repeatMove(n.node), let item = n.node.item, !item.readsItemAt, !previous.isEmpty else {
-            kids.forEach { drawSwiped($0, in: ctx) }
+            kids.forEach { drawSwiped($0, in: dc) }
             return
         }
         let now = machine.inputs["realTime"].number
@@ -86,7 +87,7 @@ extension PlexampRenderer {
             ctx.saveGState()
             ctx.translateBy(x: dx, y: dy)
             if alpha < 0.998 { ctx.setAlpha(alpha); ctx.beginTransparencyLayer(auxiliaryInfo: nil) }
-            drawSwiped(k, in: ctx)
+            drawSwiped(k, in: dc)
             if alpha < 0.998 { ctx.endTransparencyLayer() }
             ctx.restoreGState()
         }
@@ -94,7 +95,7 @@ extension PlexampRenderer {
         let fades = n.node.properties["crossfade"] as? Bool != false
         for l in leavers { let p = progress(l.start); drawFaded(l.node, dx: 0, dy: l.to * CGFloat(p), alpha: fades ? 1 - p : 1) }
         for k in kids {
-            let q = index(k)
+            let q = k.queueIndex ?? 0
             if let g = glides[q] {
                 let p = progress(g.start)
                 drawFaded(k, dx: g.from.x * CGFloat(1 - p), dy: g.from.y * CGFloat(1 - p), alpha: 1)
@@ -102,7 +103,7 @@ extension PlexampRenderer {
                 let p = progress(a.start)
                 drawFaded(k, dx: 0, dy: a.from * CGFloat(1 - p), alpha: fades ? p : 1)
             } else {
-                drawSwiped(k, in: ctx)
+                drawSwiped(k, in: dc)
             }
         }
     }

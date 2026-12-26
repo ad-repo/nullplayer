@@ -20,7 +20,7 @@ enum PlexampAction: Equatable {
     case flip(String), set(String, Double), cycle(String, Double)
 
     /// A key's `action` as written, on the queue entry its row stands for; nil for one NullPlayer has nothing for.
-    init?(key text: String, entry: PlexampValue? = nil) {
+    init?(key text: String, queueIndex: Int? = nil) {
         let parts = text.split(separator: ":", maxSplits: 1).map(String.init)
         if parts.count == 2 {
             let pair = parts[1].split(separator: "=", maxSplits: 1).map(String.init)
@@ -47,7 +47,7 @@ enum PlexampAction: Equatable {
         case "skipForward": self = .skipForward
         case "mute": self = .mute
         case "eq": self = .equalizer
-        case "play": self = .playEntry(PlexampBuiltins.member(entry ?? .void, "queueIndex").whole)
+        case "play": self = .playEntry(queueIndex ?? 0)
         case "rate": self = .stepRating
         case "endFormat": self = .endFormat
         case "menu": self = .menu

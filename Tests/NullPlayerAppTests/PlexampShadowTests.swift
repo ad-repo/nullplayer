@@ -63,7 +63,7 @@ final class PlexampShadowTests: XCTestCase {
         let node = PlexampSceneNode(node: box, entry: nil)
         node.frame = CGRect(x: 10, y: 10, width: 20, height: 20)
         let c = window()
-        renderer.draw(node, in: c)
+        renderer.draw(node, in: PlexampDrawContext(cg: c, pixelScale: 2))
         // Point (38, 20) is inside the moved box (20 to 40) and past the unmoved one's layer (6 to 34).
         let i = 20 * c.bytesPerRow + 76 * 4
         let p = Array(pixels(c)[i..<i + 4])

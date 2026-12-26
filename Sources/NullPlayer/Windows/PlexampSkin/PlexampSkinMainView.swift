@@ -184,7 +184,7 @@ final class PlexampSkinMainView: NSView {
         for scene in [shown?.below, shown?.scene].compactMap({ $0 }) where frame == nil {
             scene.visit { n in
                 guard frame == nil, n.type == "repeat" else { return }
-                frame = n.children.first { Int(PlexampBuiltins.member($0.entry ?? .void, "queueIndex").number) == index }?.frame
+                frame = n.children.first { $0.queueIndex == index }?.frame
             }
         }
         return frame

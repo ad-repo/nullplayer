@@ -21,7 +21,7 @@ final class PlexampQueueTests: XCTestCase {
         return out
     }
 
-    private func index(_ n: PlexampSceneNode) -> Int { Int(PlexampBuiltins.member(n.entry ?? .void, "queueIndex").number) }
+    private func index(_ n: PlexampSceneNode) -> Int { n.queueIndex ?? 0 }
 
     /// Plexamp's desktop grants Side by side only in a window at least as wide as it is tall (the oracle:
     /// 700x900 and 800x900 below, 900x900 and 700x600 beside).

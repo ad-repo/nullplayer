@@ -193,7 +193,6 @@ final class PlexampSkinStage {
         ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.translateBy(x: 0, y: CGFloat(h))
         ctx.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
-        renderer.pixelScale = pixelScale
         let s = layout.scale
         func inRegion(_ origin: CGPoint, _ body: () -> Void) {
             ctx.saveGState()
@@ -215,7 +214,7 @@ final class PlexampSkinStage {
                 // and a wider blur's reach is kept whole.
                 ctx.saveGState()
                 ctx.clip(to: column.insetBy(dx: -max(120, renderer.blurReach(full)), dy: 0))
-                inRegion(.zero) { renderer.draw(full, content: content, in: ctx, backdropOnly: true) }
+                inRegion(.zero) { renderer.draw(full, content: content, in: ctx, pixelScale: pixelScale, backdropOnly: true) }
                 ctx.restoreGState()
                 // The scrim is the below tree's own fill and backdropBlur while it's beside (skins.md § `queueBackdrop`),
                 // unless that tree has its own.
@@ -229,7 +228,7 @@ final class PlexampSkinStage {
                     ctx.fill(column)
                 }
             }
-            inRegion(layout.player.origin) { renderer.draw(scene, content: content, in: ctx, pull: pull) }
+            inRegion(layout.player.origin) { renderer.draw(scene, content: content, in: ctx, pixelScale: pixelScale, pull: pull) }
             let below = tree.below.map {
                 PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s),
                              content: content, pixelRatio: pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)
@@ -238,9 +237,8 @@ final class PlexampSkinStage {
                 scrollColumn(below)
                 publish(below, origin: CGPoint(x: column.minX / s, y: column.minY / s), merging: true)
             }
-            renderer.scrollBox = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
-            if let below { inRegion(column.origin) { renderer.draw(below, content: content, in: ctx) } }
-            renderer.scrollBox = nil
+            let box = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
+            if let below { inRegion(column.origin) { renderer.draw(below, content: content, in: ctx, pixelScale: pixelScale, scrollBox: box) } }
             belowHeight = 0
             lastBelow = below
             drawHostClose(scene, window: window, ctx)
@@ -258,9 +256,9 @@ final class PlexampSkinStage {
         scrollsBox = nil
         PlexampFrameClock.measure("draw") {
             inRegion(.zero) {
-                renderer.draw(scene, content: content, in: ctx, scroll: scroll, pull: pull)
+                renderer.draw(scene, content: content, in: ctx, pixelScale: pixelScale, scroll: scroll, pull: pull)
                 if let below, scroll > 0 {
-                    renderer.draw(below, content: content, in: ctx, scroll: scroll - size.height, pull: pull)
+                    renderer.draw(below, content: content, in: ctx, pixelScale: pixelScale, scroll: scroll - size.height, pull: pull)
                 }
             }
         }
@@ -319,7 +317,7 @@ final class PlexampSkinStage {
             let first = followTarget == nil
             followTarget = target
             let quiet = columnScrolledAt.map { Date().timeIntervalSince($0) > 3 } ?? true
-            if quiet, let row = rows.first(where: { Int(PlexampBuiltins.member($0.entry ?? .void, "queueIndex").number) == target }) {
+            if quiet, let row = rows.first(where: { $0.queueIndex == target }) {
                 let goal = Self.followScroll(row: row.frame, box: frame, scroll: columnScroll,
                                              align: box.node.properties["followAlign"] as? String ?? "center")
                 if first { columnScroll = goal } else { followGoal = goal }

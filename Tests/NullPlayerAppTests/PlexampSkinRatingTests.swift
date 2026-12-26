@@ -17,14 +17,13 @@ final class PlexampSkinRatingTests: XCTestCase {
 
     /// Every form a key's `action` takes, and what NullPlayer has nothing for.
     func testAKeysActionIsReadOnce() throws {
-        let row = PlexampValue.record(["queueIndex": .int(7)])
         let read: [(String, PlexampAction?)] = [
             ("toggle", .toggle), ("prev", .previous), ("skipBack", .skipBack), ("cast", .outputs), ("speakers", .outputs),
             ("play", .playEntry(7)), ("rate", .stepRating), ("rate:6", .setRating(6)), ("rate:x", nil),
             ("flip:vizOn", .flip("vizOn")), ("set:tab=2", .set("tab", 2)), ("set:tab", nil), ("cycle:mode=3", .cycle("mode", 3)),
             ("dj", nil), ("", nil), ("other:thing", nil),
         ]
-        for (text, action) in read { XCTAssertEqual(PlexampAction(key: text, entry: row), action, text) }
+        for (text, action) in read { XCTAssertEqual(PlexampAction(key: text, queueIndex: 7), action, text) }
 
         let m = try PlexampSkinProgram.makeMachine(program: "state float mode = 2.0; state float on;", library: nil, settings: [], published: [])
         XCTAssertTrue(m.change(.cycle("mode", 3)))

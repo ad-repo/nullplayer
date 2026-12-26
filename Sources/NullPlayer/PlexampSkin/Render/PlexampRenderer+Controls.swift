@@ -1,0 +1,159 @@
+import CoreGraphics
+import Foundation
+
+/// The player's controls as the standard player draws them where a skin leaves that to it, and its icons (skins.md
+/// § `button`, `rating`, `seek`, `volume`, `spinner`, `icon`).
+extension PlexampRenderer {
+    /// A `button` with nothing inside draws its icon, or its action's as the standard player draws the
+    /// key, lit while it is on (skins.md § `button`: "an icon; a real button underneath").
+    func drawStandardKey(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
+        // A button that says nothing of how it looks is a hit area laid over a skin's own drawing (the
+        // nano's whole-cover play key): only one giving an icon, a colour or a size draws a key.
+        let p = n.node.properties
+        guard p["icon"] != nil || p["color"] != nil || p["size"] != nil else { return }
+        let action = n.node.value("action", machine: machine)?.text ?? ""
+        var name = value(n, "icon")?.text ?? ""
+        if name.isEmpty {
+            switch action {
+            case "shuffle": name = machine.inputs["shuffled"].truth ? "button-shuffle-on" : "button-shuffle"
+            case "repeat":
+                switch Int(machine.inputs["repeat"].number) {
+                case 1: name = "button-repeat-one-on"
+                case 2: name = "button-repeat-on"
+                default: name = "button-repeat"
+                }
+            case "toggle": name = machine.inputs["playing"].truth ? "pause" : "play"
+            case "prev": name = "previous"
+            case "next", "nextAlbum": name = "next"
+            case "menu": name = "more"
+            case "queue": name = "pq"
+            case "cast": name = "chromecast"
+            case "close": name = "chevron-down"
+            case "skipBack": name = "track-skip-back-10"
+            case "skipForward": name = "track-skip-forward-30"
+            case "mute": name = machine.inputs["muted"].truth ? "volume-mute" : "volume-high"
+            default: return
+            }
+        }
+        let side = CGFloat(num(n, "size") ?? 24)
+        let box = CGRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side)
+        drawIcon(named: name, color: color(n, "color") ?? 0xFFFF_FFFF, in: box, ctx)
+    }
+
+    /// Path data in place of an icon's name: an M and then a number ("M4 12h16"). A name that only
+    /// begins with an M is a name: `more`, `menu`, `music` (Rose's ⋯ key drew nothing).
+    static func isPathData(_ name: String) -> Bool {
+        guard name.first.map({ "Mm".contains($0) }) == true else { return false }
+        let rest = name.dropFirst().drop(while: { $0 == " " || $0 == "," })
+        return rest.first.map { $0.isNumber || $0 == "-" || $0 == "." } ?? false
+    }
+
+    func drawIcon(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
+        guard let name = value(n, "icon")?.text, !name.isEmpty else { return }
+        drawIcon(named: name, color: color(n, "color") ?? 0xFFFF_FFFF, in: frame, ctx)
+    }
+
+    func drawIcon(named name: String, color ink32: UInt32, in frame: CGRect, _ ctx: CGContext) {
+        let ink = Self.cg(ink32)
+        let side = min(frame.width, frame.height)
+        let square = CGRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side)
+        if Self.isPathData(name) {
+            // Path data in place of a name: a 24-unit stroked outline.
+            let path = fitted(PlexampSVGPath.path(name), box: CGRect(x: 0, y: 0, width: 24, height: 24), frame: square, stretch: false)
+            ctx.addPath(path)
+            ctx.setStrokeColor(ink)
+            ctx.setLineWidth(side / 12)
+            ctx.setLineCap(.round); ctx.setLineJoin(.round)
+            ctx.strokePath()
+            return
+        }
+        guard let path = PlexampIcons.shared.path(name) else { return }
+        let grid = PlexampIcons.shared.grid
+        ctx.addPath(fitted(path, box: CGRect(x: 0, y: 0, width: grid, height: grid), frame: square, stretch: false))
+        ctx.setFillColor(ink)
+        ctx.fillPath()
+    }
+
+    func drawRating(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
+        let rating = n.entry.map { PlexampBuiltins.member($0, "rating").number } ?? machine.inputs["rating"].number
+        guard rating > 0 else { return }
+        let style = Int(machine.inputs["ratingStyle"].number)
+        let lit = color(n, "color") ?? 0xFFFF_FFFF
+        let unlit = color(n, "track") ?? ((lit & 0x00FF_FFFF) | (UInt32(Double(lit >> 24) * 0.25) << 24))
+        let size = CGFloat(num(n, "size") ?? 9), gap = CGFloat(num(n, "gap") ?? 2)
+        if style == 0 {
+            guard rating >= 5, let heart = PlexampIcons.shared.path("heart-filled") else { return }
+            let grid = PlexampIcons.shared.grid
+            ctx.addPath(fitted(heart, box: CGRect(x: 0, y: 0, width: grid, height: grid),
+                               frame: CGRect(x: frame.minX, y: frame.midY - size / 2, width: size, height: size), stretch: false))
+            ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
+            return
+        }
+        let stars = rating / 2
+        for i in 0..<5 {
+            let box = CGRect(x: frame.minX + CGFloat(i) * (size + gap), y: frame.midY - size / 2, width: size, height: size)
+            let star = Self.star(in: box)
+            ctx.addPath(star); ctx.setFillColor(Self.cg(unlit)); ctx.fillPath()
+            let amount = max(0, min(1, stars - Double(i)))
+            guard amount > 0 else { continue }
+            ctx.saveGState()
+            ctx.clip(to: CGRect(x: box.minX, y: box.minY, width: box.width * CGFloat(amount >= 0.75 ? 1 : 0.5), height: box.height))
+            ctx.addPath(star); ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
+            ctx.restoreGState()
+        }
+    }
+
+    private static func star(in r: CGRect) -> CGPath {
+        let p = CGMutablePath()
+        let c = CGPoint(x: r.midX, y: r.midY + r.height * 0.04), outer = r.width / 2, inner = outer * 0.42
+        for k in 0..<10 {
+            let a = -CGFloat.pi / 2 + CGFloat(k) * .pi / 5
+            let rr = k % 2 == 0 ? outer : inner
+            let pt = CGPoint(x: c.x + cos(a) * rr, y: c.y + sin(a) * rr)
+            if k == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        p.closeSubpath()
+        return p
+    }
+
+    func drawSlider(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
+        let lit = color(n, "color") ?? 0xFFFF_FFFF
+        let rest = color(n, "track") ?? ((lit & 0x00FF_FFFF) | 0x4D00_0000)
+        guard lit >> 24 > 0 || rest >> 24 > 0 else { return }
+        let value = n.type == "volume" ? machine.inputs["volume"].number : machine.inputs["progress"].number
+        let vertical = n.node.properties["vertical"] as? Bool == true
+        if n.type == "seekprint" {
+            let print: [Double]
+            if case .array(let a) = machine.inputs["seekprint"] { print = a } else { print = [] }
+            let bars = max(1, min(4_096, PlexampValue.pixels(frame.width / 3)))
+            for b in 0..<bars {
+                let u = (Double(b) + 0.5) / Double(bars)
+                let level = print.isEmpty ? 0.5 : print[min(print.count - 1, Int(u * Double(print.count)))]
+                let h = max(1, frame.height * CGFloat(max(level, 0.04)))
+                let x = frame.minX + CGFloat(b) * frame.width / CGFloat(bars)
+                ctx.setFillColor(Self.cg(u <= value ? lit : rest))
+                ctx.fill(CGRect(x: x, y: frame.midY - h / 2, width: max(1, frame.width / CGFloat(bars) - 1), height: h))
+            }
+            return
+        }
+        let thick: CGFloat = min(vertical ? frame.width : frame.height, 4)
+        let track = vertical ? CGRect(x: frame.midX - thick / 2, y: frame.minY, width: thick, height: frame.height)
+                             : CGRect(x: frame.minX, y: frame.midY - thick / 2, width: frame.width, height: thick)
+        ctx.addPath(CGPath(roundedRect: track, cornerWidth: thick / 2, cornerHeight: thick / 2, transform: nil))
+        ctx.setFillColor(Self.cg(rest)); ctx.fillPath()
+        let played = vertical ? CGRect(x: track.minX, y: track.maxY - track.height * CGFloat(value), width: thick, height: track.height * CGFloat(value))
+                              : CGRect(x: track.minX, y: track.minY, width: track.width * CGFloat(value), height: thick)
+        ctx.addPath(CGPath(roundedRect: played, cornerWidth: thick / 2, cornerHeight: thick / 2, transform: nil))
+        ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
+    }
+
+    func drawSpinner(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
+        let size = CGFloat(num(n, "size") ?? 22)
+        let ink = color(n, "color") ?? (machine.inputs["dark"].truth ? 0xFFFF_FFFF : 0xFF00_0000)
+        let width = CGFloat(num(n, "strokeWidth") ?? max(1.5, Double(size) / 9))
+        let turn = CGFloat(machine.inputs["realTime"].number * 1.1) * 2 * .pi
+        ctx.addArc(center: CGPoint(x: frame.midX, y: frame.midY), radius: size / 2 - width / 2, startAngle: turn, endAngle: turn + 1.5 * .pi, clockwise: false)
+        ctx.setStrokeColor(Self.cg(ink)); ctx.setLineWidth(width); ctx.setLineCap(.round)
+        ctx.strokePath()
+    }
+}

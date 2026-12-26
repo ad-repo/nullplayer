@@ -31,8 +31,8 @@ extension PlexampRenderer {
     /// the skin's clock, so a trail holds still while the music is paused.
     private var frameSteps: Double { machine.inputs["dt"].number * 60 }
 
-    func drawFeedback(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ ctx: CGContext) {
-        let density = num(n, "density").map { min($0, pixelScale) } ?? pixelScale
+    func drawFeedback(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ dc: PlexampDrawContext) {
+        let ctx = dc.cg, density = density(n, dc)
         let key = feedbackKey(n)
         let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
         // A resized node starts afresh: its last frame no longer lines up with it.
@@ -44,14 +44,14 @@ extension PlexampRenderer {
             base = previous
             for _ in 0..<max(1, min(64, PlexampValue.whole(num(n, "iterations") ?? 1))) {
                 let input = PlexampShaderRuntime.Input(image: base, scale: CGSize(width: density, height: density), lasting: false)
-                base = shaderImage(n, frame: frame, image: content.cover, extra: ["previous": input], atDensity: true) ?? base
+                base = shaderImage(n, frame: frame, image: content.cover, dc, extra: ["previous": input], atDensity: true) ?? base
             }
         } else {
-            base = transformed(n, frame: frame, density: density, previous: previous)
+            base = transformed(n, frame: frame, density: density, previous: previous, dc)
         }
         // The children are drawn over what it returns, and are part of the frame the next one starts from.
-        let composed = offscreen(frame, scale: density) { c in
-            if let base { c.draw(flipped: base, in: frame) }
+        let composed = offscreen(frame, dc, scale: density) { c in
+            if let base { c.cg.draw(flipped: base, in: frame) }
             for child in self.ordered(n.children) { self.draw(child, in: c) }
         }
         effects.frames[key] = composed
@@ -59,13 +59,14 @@ extension PlexampRenderer {
     }
 
     /// The last frame faded by `decay`, zoomed by `zoom` and turned by `spin` (turns) about the node's centre.
-    private func transformed(_ n: PlexampSceneNode, frame: CGRect, density: Double, previous: CGImage?) -> CGImage? {
+    private func transformed(_ n: PlexampSceneNode, frame: CGRect, density: Double, previous: CGImage?, _ dc: PlexampDrawContext) -> CGImage? {
         guard let previous else { return nil }
         let steps = frameSteps
         let decay = pow(max(0, num(n, "decay") ?? 1), steps)
         let zoom = pow(max(0.01, num(n, "zoom") ?? 1), steps)
         let spin = (num(n, "spin") ?? 0) * steps
-        return offscreen(frame, scale: density) { c in
+        return offscreen(frame, dc, scale: density) {
+            let c = $0.cg
             c.setAlpha(decay)
             c.translateBy(x: frame.midX, y: frame.midY)
             if spin != 0 { c.rotate(by: spin * 2 * .pi) }
@@ -191,13 +192,13 @@ extension PlexampRenderer {
 
     /// `body` drawn into a layer `amount` points of Gaussian blur wide (as CSS's `blur()`, the standard
     /// deviation), the layer padded so the blur spreads past the node's edges, then drawn in place.
-    func drawBlurred(frame: CGRect, amount: Double, key: String, _ ctx: CGContext, _ body: (CGContext) -> Void) {
+    func drawBlurred(frame: CGRect, amount: Double, key: String, _ dc: PlexampDrawContext, _ body: (PlexampDrawContext) -> Void) {
         let pad = CGFloat(amount * 3)
         let padded = frame.insetBy(dx: -pad, dy: -pad)
-        if drawWideBlur(padded, amount: amount, key: key, ctx, body) { return }
+        if drawWideBlur(padded, amount: amount, key: key, dc, body) { return }
         // ponytail: a blur is drawn again every frame; cache a still one by what it reads if it shows in a profile.
-        guard let layer = offscreen(padded, body), let blurred = shaders?.blur(layer, sigma: amount * pixelScale, key: key) else { body(ctx); return }
-        ctx.draw(flipped: blurred, in: padded)
+        guard let layer = offscreen(padded, dc, body), let blurred = shaders?.blur(layer, sigma: amount * dc.pixelScale, key: key) else { body(dc); return }
+        dc.cg.draw(flipped: blurred, in: padded)
     }
 
     /// A blur wider than 16 device pixels (8 points at 2x; a cover blurred into a backdrop) keeps no detail
@@ -206,13 +207,16 @@ extension PlexampRenderer {
     /// layer resampled into a scaled space cost half of Glass's live frame). That small GPU run is waited for, as
     /// the device pixels it is mapped onto move with the node. False, having drawn nothing, where it doesn't
     /// apply (a narrow blur, a turned space).
-    private func drawWideBlur(_ padded: CGRect, amount: Double, key: String, _ ctx: CGContext, _ body: (CGContext) -> Void) -> Bool {
+    private func drawWideBlur(_ padded: CGRect, amount: Double, key: String, _ dc: PlexampDrawContext, _ body: (PlexampDrawContext) -> Void) -> Bool {
+        let ctx = dc.cg
         let scale = 16 / amount, t = ctx.userSpaceToDeviceSpaceTransform
-        guard scale < pixelScale, t.b == 0, t.c == 0, let shaders else { return false }
+        guard scale < dc.pixelScale, t.b == 0, t.c == 0, let shaders else { return false }
         let device = padded.intersection(ctx.boundingBoxOfClipPath).applying(t).integral
             .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
         guard !device.isEmpty else { return true }
-        guard let layer = withPixelScale(scale, { offscreen(padded, body) }) else { return false }
+        var coarse = dc
+        coarse.pixelScale = scale
+        guard let layer = offscreen(padded, coarse, body) else { return false }
         // An output pixel's centre, a device point, back to user space and on into the layer's pixels.
         let sx = scale / t.a, sy = scale / t.d
         let map = simd_float3x3(columns: (SIMD3(Float(sx), 0, 0), SIMD3(0, Float(sy), 0),
