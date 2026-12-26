@@ -38,15 +38,7 @@ class ContextMenuBuilder {
         menu.addItem(NSMenuItem.separator())
 
         if includeRepeatShuffle {
-            let repeatItem = NSMenuItem(title: "Repeat", action: #selector(MenuActions.toggleRepeat), keyEquivalent: "")
-            repeatItem.target = MenuActions.shared
-            repeatItem.state = wm.audioEngine.repeatEnabled ? .on : .off
-            menu.addItem(repeatItem)
-
-            let shuffleItem = NSMenuItem(title: "Shuffle", action: #selector(MenuActions.toggleShuffle), keyEquivalent: "")
-            shuffleItem.target = MenuActions.shared
-            shuffleItem.state = wm.audioEngine.shuffleEnabled ? .on : .off
-            menu.addItem(shuffleItem)
+            addRepeatShuffleItems(to: menu)
             menu.addItem(NSMenuItem.separator())
         }
 
@@ -1014,6 +1006,32 @@ class ContextMenuBuilder {
     
     // MARK: - Options Submenu
     
+    /// Repeat and the Shuffle submenu, for the player's context menu and the options menu.
+    private static func addRepeatShuffleItems(to menu: NSMenu) {
+        let engine = WindowManager.shared.audioEngine
+        func add(_ title: String, _ action: Selector, on: Bool = false, albumKey: String = "", to menu: NSMenu) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: albumKey)
+            if !albumKey.isEmpty { item.keyEquivalentModifierMask = [.command, .option] }
+            item.target = MenuActions.shared
+            item.state = on ? .on : .off
+            menu.addItem(item)
+        }
+        add("Repeat", #selector(MenuActions.toggleRepeat), on: engine.repeatEnabled, to: menu)
+
+        let shuffleMenu = NSMenu()
+        shuffleMenu.autoenablesItems = false
+        add("Shuffle", #selector(MenuActions.toggleShuffle), on: engine.shuffleEnabled, to: shuffleMenu)
+        add("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), on: engine.isShufflingAlbums, to: shuffleMenu)
+        shuffleMenu.addItem(NSMenuItem.separator())
+        // The Playback menu's copy answers the keys, so they work whatever skin or window is in front.
+        add("Next Album", #selector(MenuActions.nextAlbum), albumKey: "b", to: shuffleMenu)
+        add("Previous Album", #selector(MenuActions.previousAlbum), albumKey: "z", to: shuffleMenu)
+        // Not ticked itself: a ticked submenu tells the MCP `option` tool that only its branch is live.
+        let shuffleItem = NSMenuItem(title: "Shuffle", action: nil, keyEquivalent: "")
+        shuffleItem.submenu = shuffleMenu
+        menu.addItem(shuffleItem)
+    }
+
     /// Internal, not private: the MCP `option` tool lists and fires this menu.
     static func buildOptionsMenu() -> NSMenu {
         let optionsMenu = NSMenu()
@@ -1026,16 +1044,7 @@ class ContextMenuBuilder {
         
         optionsMenu.addItem(NSMenuItem.separator())
         
-        // Repeat/Shuffle
-        let repeatItem = NSMenuItem(title: "Repeat", action: #selector(MenuActions.toggleRepeat), keyEquivalent: "")
-        repeatItem.target = MenuActions.shared
-        repeatItem.state = engine.repeatEnabled ? .on : .off
-        optionsMenu.addItem(repeatItem)
-        
-        let shuffleItem = NSMenuItem(title: "Shuffle", action: #selector(MenuActions.toggleShuffle), keyEquivalent: "")
-        shuffleItem.target = MenuActions.shared
-        shuffleItem.state = engine.shuffleEnabled ? .on : .off
-        optionsMenu.addItem(shuffleItem)
+        addRepeatShuffleItems(to: optionsMenu)
 
         let radioItem = NSMenuItem(title: "Radio", action: nil, keyEquivalent: "")
         let radioMenu = NSMenu()
@@ -4197,6 +4206,18 @@ class MenuActions: NSObject {
     
     @objc func toggleShuffle() {
         WindowManager.shared.audioEngine.shuffleEnabled.toggle()
+    }
+
+    @objc func toggleShuffleByAlbum() {
+        WindowManager.shared.audioEngine.isShufflingAlbums.toggle()
+    }
+
+    @objc func nextAlbum() {
+        WindowManager.shared.audioEngine.nextAlbum()
+    }
+
+    @objc func previousAlbum() {
+        WindowManager.shared.audioEngine.previousAlbum()
     }
     
     @objc func toggleGaplessPlayback() {

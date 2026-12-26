@@ -139,6 +139,17 @@ Shuffle-specific behavior in `AudioEngine`:
 - Shuffle playback uses a persistent cycle order instead of choosing a fresh random index for each advance.
 - A shuffled cycle visits each playlist index once before stopping or reshuffling for repeat.
 - Explicit track selection while shuffle is enabled re-anchors the cycle on that selected track.
+- **Shuffle by Album** (`shuffleByAlbum`, `AudioEngine+ShuffleByAlbum.swift`) moves runs of neighbouring rows with one
+  album name as a unit, in queue order. An album anchored part-way in goes on from there; its earlier rows
+  lie behind the position, so Previous reaches them. It only has an effect with Shuffle on, and is a
+  setting of its own: every skin's Shuffle button still switches `shuffleEnabled`. `isShufflingAlbums` is both.
+- A move of rows (`moveTracks`) carries the order along; under Shuffle by Album it then puts each album of the
+  changed queue together again where its first row came up. The round drawn ahead for Repeat moves along too, unless
+  another album is then last in this round or the current one first in that. Every other queue edit draws a new order.
+- `next()`, `previous()`, `nextAlbum()` and `previousAlbum()` only look a row up; `stepQueue` moves the index and
+  shuffle position, plays, casts or loads the row, and puts both back when a cast fails (a new order if Shuffle by
+  Album was switched meanwhile). An album skip steps over the
+  album as play order has it, which after a Play Now can be a piece of the queue's album.
 - Queue replacement, `playNow`, and empty-queue insertion all start playback from the shuffled `currentIndex`, not from index `0`.
 
 ### Track change vs. format fill-in

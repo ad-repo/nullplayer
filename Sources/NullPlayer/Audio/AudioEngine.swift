@@ -248,6 +248,7 @@ class AudioEngine {
         let order: [Int]
         let position: Int
         let pendingRepeatOrder: [Int]?
+        let byAlbum: Bool
     }
 
     struct RadioSession {
@@ -1119,11 +1120,15 @@ class AudioEngine {
         ShufflePlaybackStateSnapshot(
             order: shufflePlaybackOrder,
             position: shufflePlaybackPosition,
-            pendingRepeatOrder: pendingRepeatShuffleOrder
+            pendingRepeatOrder: pendingRepeatShuffleOrder,
+            byAlbum: shuffleByAlbum
         )
     }
 
+    /// Puts back the order a failed cast moved on from, once `currentIndex` is back. If Shuffle by Album
+    /// was switched meanwhile, that order is of the other kind and a new one is drawn instead.
     func restoreShufflePlaybackState(_ snapshot: ShufflePlaybackStateSnapshot) {
+        guard snapshot.byAlbum == shuffleByAlbum else { return rebuildShufflePlaybackOrder(anchoredAt: currentIndex) }
         shufflePlaybackOrder = snapshot.order
         shufflePlaybackPosition = snapshot.position
         pendingRepeatShuffleOrder = snapshot.pendingRepeatOrder
@@ -1146,15 +1151,14 @@ class AudioEngine {
             return
         }
 
-        var indices = Array(0..<playlist.count)
-        if let index, index >= 0, index < playlist.count {
-            indices.removeAll { $0 == index }
-            indices.shuffle()
-            shufflePlaybackOrder = [index] + indices
-            shufflePlaybackPosition = 0
+        if let index, playlist.indices.contains(index) {
+            // An album anchored part-way in goes on from there; the rows before it are behind the position.
+            let run = shuffleRun(around: index)
+            let others = playlist.indices.filter { !run.contains($0) }
+            shufflePlaybackOrder = Array(run) + shuffledRuns(of: others).flatMap { $0 }
+            shufflePlaybackPosition = index - run.lowerBound
         } else {
-            indices.shuffle()
-            shufflePlaybackOrder = indices
+            shufflePlaybackOrder = shuffledRuns(of: Array(playlist.indices)).flatMap { $0 }
             shufflePlaybackPosition = -1
         }
 
@@ -1168,21 +1172,13 @@ class AudioEngine {
             .filter { $0 >= 0 && $0 < playlist.count }
         let deduplicatedPreferredIndices = Array(NSOrderedSet(array: validPreferredIndices)) as? [Int] ?? validPreferredIndices
         let preferredPool = deduplicatedPreferredIndices.isEmpty ? Array(playlist.indices) : deduplicatedPreferredIndices
-        guard let startIndex = preferredPool.randomElement() else { return nil }
-
         let preferredSet = Set(preferredPool)
-        var remainingPreferred = preferredPool.filter { $0 != startIndex }
-        remainingPreferred.shuffle()
+        let others = playlist.indices.filter { !preferredSet.contains($0) }
 
-        var remainingOther = playlist.indices.filter { index in
-            index != startIndex && !preferredSet.contains(index)
-        }
-        remainingOther.shuffle()
-
-        shufflePlaybackOrder = [startIndex] + remainingPreferred + remainingOther
+        shufflePlaybackOrder = (shuffledRuns(of: preferredPool) + shuffledRuns(of: others)).flatMap { $0 }
         shufflePlaybackPosition = 0
         pendingRepeatShuffleOrder = nil
-        return startIndex
+        return shufflePlaybackOrder.first
     }
 
     func invalidateShufflePlaybackStateAfterPlaylistMutation() {
@@ -1196,7 +1192,7 @@ class AudioEngine {
         rebuildShufflePlaybackOrder(anchoredAt: currentIndex)
     }
 
-    private func ensureShufflePlaybackOrderAligned(anchoredAt index: Int?) {
+    func ensureShufflePlaybackOrderAligned(anchoredAt index: Int?) {
         guard shuffleEnabled else {
             clearShufflePlaybackState()
             return
@@ -1226,15 +1222,11 @@ class AudioEngine {
     }
 
     private func makeRepeatedShuffleOrder(avoidingImmediateRepeatOf index: Int?) -> [Int] {
-        var order = Array(0..<playlist.count)
-        order.shuffle()
-
-        if let index, order.count > 1, order.first == index {
-            let swapIndex = Int.random(in: 1..<order.count)
-            order.swapAt(0, swapIndex)
+        var runs = shuffledRuns(of: Array(playlist.indices))
+        if let index, runs.count > 1, runs[0].contains(index) {
+            runs.swapAt(0, Int.random(in: 1..<runs.count))
         }
-
-        return order
+        return runs.flatMap { $0 }
     }
 
     private func preparedRepeatShuffleOrder() -> [Int] {
@@ -1331,61 +1323,26 @@ class AudioEngine {
         return first
     }
 
-    func nextShuffleIndexForManualNavigation() -> Int? {
+    /// The row a manual Next goes to from `index`: past the end of the order the first of another round,
+    /// with or without Repeat. Looks only: `commitShufflePlaybackAdvance` moves the position.
+    func nextShuffleIndexForManualNavigation(from index: Int) -> Int? {
         guard !playlist.isEmpty else { return nil }
 
         ensureShufflePlaybackOrderAligned(anchoredAt: currentIndex)
 
-        if currentIndex < 0 || currentIndex >= playlist.count {
-            if shufflePlaybackOrder.isEmpty {
-                rebuildShufflePlaybackOrder(anchoredAt: nil)
-            }
-            guard let first = shufflePlaybackOrder.first else { return nil }
-            shufflePlaybackPosition = 0
-            pendingRepeatShuffleOrder = nil
-            return first
-        }
-
-        if shufflePlaybackPosition >= 0,
-           shufflePlaybackPosition + 1 < shufflePlaybackOrder.count {
-            shufflePlaybackPosition += 1
-            pendingRepeatShuffleOrder = nil
-            return shufflePlaybackOrder[shufflePlaybackPosition]
-        }
-
-        let nextOrder = makeRepeatedShuffleOrder(avoidingImmediateRepeatOf: currentIndex)
-        guard let first = nextOrder.first else { return nil }
-        shufflePlaybackOrder = nextOrder
-        shufflePlaybackPosition = 0
-        pendingRepeatShuffleOrder = nil
-        return first
+        guard let position = shufflePlaybackOrder.firstIndex(of: index) else { return shufflePlaybackOrder.first }
+        guard position + 1 < shufflePlaybackOrder.count else { return preparedRepeatShuffleOrder().first }
+        return shufflePlaybackOrder[position + 1]
     }
 
-    func previousShuffleIndexForManualNavigation() -> Int? {
+    /// The row a manual Previous goes to from `index`, round to the last of the order. Looks only.
+    func previousShuffleIndexForManualNavigation(from index: Int) -> Int? {
         guard !playlist.isEmpty else { return nil }
 
         ensureShufflePlaybackOrderAligned(anchoredAt: currentIndex)
 
-        if currentIndex < 0 || currentIndex >= playlist.count {
-            if shufflePlaybackOrder.isEmpty {
-                rebuildShufflePlaybackOrder(anchoredAt: nil)
-            }
-            guard !shufflePlaybackOrder.isEmpty else { return nil }
-            shufflePlaybackPosition = shufflePlaybackOrder.count - 1
-            pendingRepeatShuffleOrder = nil
-            return shufflePlaybackOrder[shufflePlaybackPosition]
-        }
-
-        if shufflePlaybackPosition > 0 {
-            shufflePlaybackPosition -= 1
-            pendingRepeatShuffleOrder = nil
-            return shufflePlaybackOrder[shufflePlaybackPosition]
-        }
-
-        guard !shufflePlaybackOrder.isEmpty else { return nil }
-        shufflePlaybackPosition = shufflePlaybackOrder.count - 1
-        pendingRepeatShuffleOrder = nil
-        return shufflePlaybackOrder[shufflePlaybackPosition]
+        guard let position = shufflePlaybackOrder.firstIndex(of: index), position > 0 else { return shufflePlaybackOrder.last }
+        return shufflePlaybackOrder[position - 1]
     }
 
     func peekNextShuffleIndexForPlayback() -> Int? {
@@ -1411,11 +1368,15 @@ class AudioEngine {
     /// the end: the wrap draws a new order (`preparedRepeatShuffleOrder`). Reads only — nothing is realigned.
     var upcomingIndices: [Int] {
         if repeatEnabled && !shuffleEnabled { return playlist.indices.contains(currentIndex) ? [currentIndex] : [] }
-        let shuffled = shuffleEnabled && shufflePlaybackOrder.count == playlist.count
-        let order = shuffled ? shufflePlaybackOrder : Array(playlist.indices)
-        let position = min(max(shuffled ? shufflePlaybackPosition : currentIndex, -1), order.count - 1)
+        let order = playOrder
+        let position = min(max(hasShuffleOrder ? shufflePlaybackPosition : currentIndex, -1), order.count - 1)
         return Array(order[(position + 1)...])
     }
+
+    /// Every row in play order: the shuffle order, or the list's own.
+    var playOrder: [Int] { hasShuffleOrder ? shufflePlaybackOrder : Array(playlist.indices) }
+
+    private var hasShuffleOrder: Bool { shuffleEnabled && shufflePlaybackOrder.count == playlist.count }
 
     @objc private func handleSpectrumSettingsChanged() {
         if let saved = UserDefaults.standard.string(forKey: "spectrumNormalizationMode"),
