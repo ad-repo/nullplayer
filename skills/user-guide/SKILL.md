@@ -16,7 +16,7 @@ A faithful recreation of Winamp 2.x for macOS with Plex/Jellyfin/Subsonic integr
 
 ### Skins menu
 
-Every family's submenu (Classic, Original, Modern, Media Player, Audion Faces, Sonique) lists its
+Every family's submenu (Classic, Original, Modern, Media Player, Audion Faces, Sonique, AIMP, Plexamp) lists its
 installed skins, in A–Z submenus once a list passes 40. **Group Skins Alphabetically** in any family
 turns that off for all of them (on by default, remembered).
 
@@ -54,6 +54,19 @@ visual mode screen hosts the effects (Spikes, Bars, Ambience, Cava, vis_classic)
 up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the equalizer, and the
 Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
+
+### Plexamp skins (debug builds only)
+
+**Skins > Plexamp 5** wears skins made for Plexamp 5: a `.plexampskin` bundle or a bare `skin.json`.
+**Load Skin...** installs one and switches to it; **Get More Skins...** opens the skins site
+(caldera.homes/music/skins), whose skins download as `.plexampskin`; **Open Skins Folder...** shows the
+installed copies; **Remove “name”...** deletes the installed copy. With none installed, NullPlayer's own
+simple Plexamp skin shows. The player is one window you size freely; the skin lays itself out for that
+size, and wears its landscape layout once the window is wider than tall. Its keys, seek bar, volume and
+dials drive playback; scrolling over the player moves up into the skin's own play queue, and the
+skin's queue key (or Windows > Playlist) does the same. **Queue Beside Player** puts the queue in a
+column beside a wide player instead. NullPlayer's own windows take their colours from the skin.
+See `skills/plexamp-skin-guide`.
 
 ### cPro-Cube
 

@@ -360,8 +360,8 @@ final class EqualizerStudioView: NSView {
             return ModernSkinEngine.shared.currentSkin.map {
                 SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(modern: $0.config.palette))
             } ?? Self.neutralStyle
-        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube:
-            // These lend a style once their skin is up; until then, the neutral one.
+        // A foreign skin lends a style once it is up; until then, the neutral one.
+        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp:
             return Self.neutralStyle
         }
     }
@@ -381,7 +381,7 @@ final class EqualizerStudioView: NSView {
             if let colors = wm.currentSkin?.visColors, colors.count >= 18 { return [colors[17], colors[9], colors[2]] }
         case .nullPlayerModern:
             if let skin = ModernSkinEngine.shared.currentSkin { return [skin.eqLowColor, skin.eqMidColor, skin.eqHighColor] }
-        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube:
+        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp:
             break
         }
         return Self.winampMeter

@@ -1,0 +1,205 @@
+# Plexamp skins harness
+
+The only place a Plexamp probe flag, corpus command or oracle step is documented.
+
+## The corpus
+
+Outside the repo, never committed. `PlexampSkins` holds the skins (bundled demos as `<name>.json`,
+gallery downloads as `.plexampskin`); `PlexampSkinGallery` holds the site's preview pictures, the
+demo index and copies of the spec.
+
+1. Count what is there; print the count, never assert one.
+
+```bash
+find "$HOME/Library/Application Support/NullPlayer/PlexampSkins" -maxdepth 1 -type f \( -iname '*.json' -o -iname '*.plexampskin' \) | wc -l
+```
+
+Confirm it took: a number (98 on 2026-12-26: 45 demos and 53 gallery skins).
+
+2. Refresh the bundled demos from the site's index.
+
+```bash
+C="$HOME/Library/Application Support/NullPlayer/PlexampSkins"; G="$HOME/Library/Application Support/NullPlayer/PlexampSkinGallery"
+curl -sSL -o "$G/index.json" https://caldera.homes/music/skins/docs/demos/index.json
+python3 -I -c 'import json,sys; [print(s["source"]) for s in json.load(open(sys.argv[1]))["skins"]]' "$G/index.json" \
+  | while read u; do curl -sSL -o "$C/$(basename "$u")" "$u"; done
+```
+
+Confirm it took: the count in step 1 again, and no file under 1 KB (`find "$C" -size -1k`).
+
+3. Add the gallery's skins: its list (`/api/skins?sort=new|trending|loved`, 50 each, no paging) needs the user's
+API token, `PLEXAMP_TOKEN` in `~/.zshrc` (never print it); a skin's feed at the engine's level gives its bundle.
+A skin only on the gallery's front page (Tension) is in none of the lists. Keep `gba-sp` at version 1, the one
+Plexamp's oracle captures wore, until it is captured again.
+
+```bash
+source ~/.zshrc >/dev/null 2>&1
+for s in new trending loved; do curl -sS -H "Authorization: Bearer $PLEXAMP_TOKEN" "https://caldera.homes/music/skins/api/skins?sort=$s"; echo; done \
+  | python3 -I -c 'import json,sys; [print(k["slug"]) for l in sys.stdin if l.strip() for k in json.loads(l)["skins"]]' | sort -u \
+  | while read s; do [ -e "$C/$s.plexampskin" ] || ls "$C/$s.json" >/dev/null 2>&1 && continue
+      u=$(curl -sSL "https://caldera.homes/music/skins/feed/$s.json?level=35" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("bundle",""))')
+      [ -n "$u" ] && curl -sSL -o "$C/$s.plexampskin" "$u"; done
+```
+
+Confirm it took: the count in step 1 again, and every new bundle holds a `skin.json` (`unzip -l`). The skins'
+licences differ: three are all rights reserved (`ipod-classic`, `lucid`, `obsidian-kintsugi`), fine to wear here
+for testing but never to copy elsewhere (P36).
+
+## The render sweep
+
+Every corpus skin drawn portrait (390×844) and landscape (844×390) at 2x with `PlexampFixture`'s
+track, cover and queue, one PNG each. It draws two frames a size: the first publishes the `as`
+nodes' geometry the second reads. It raises no event and drives no control: it proves the default state only.
+
+1. Run it, naming where the pictures go.
+
+```bash
+PLEXAMP_RENDER_OUT=/tmp/plexamp-sweep swift test --filter PlexampRenderSweepTests 2>&1 | grep PLEXAMP_RENDER
+```
+
+Confirm it took: `PLEXAMP_RENDER skins=<n> out=… failures=0`, and `<n>` × 2 PNGs in the folder.
+
+   `PLEXAMP_RENDER_SKINS` (comma-separated names) limits it to those skins; `PLEXAMP_RENDER_FRAMES`
+   draws that many frames a size (2 by default), the clock moving a 60th of a second each, so a
+   `feedback` trail builds up. The feedback and frosted-glass skins at 30 frames take 150 s:
+
+```bash
+PLEXAMP_RENDER_OUT=/tmp/plexamp-sweep-feedback PLEXAMP_RENDER_FRAMES=30 PLEXAMP_RENDER_SKINS=amp,apollonian,bloom,canon,datamosh,delay,dusk,hud,kaleido,liquid,marble,morphogen,phonautograph,phosphor,rose,scope,trinitron,washi,glass,rain swift test --filter PlexampRenderSweepTests 2>&1 | grep PLEXAMP_RENDER
+```
+
+   Confirm it took: `PLEXAMP_RENDER skins=20 … failures=0`. Marble's marbling moves only for 2 s
+   after a track change, and the fixture's track changed 12 s before, so it stays blank here.
+
+2. Pair each render with the site's preview picture, eight pairs a sheet (ImageMagick's `montage`).
+
+```bash
+R=/tmp/plexamp-sweep; G="$HOME/Library/Application Support/NullPlayer/PlexampSkinGallery"; S=/tmp/plexamp-sheets; mkdir -p $S
+files=(); for f in "$G"/*.jpg; do n=$(basename "$f" .jpg); [ -f "$R/$n-portrait.png" ] && files+=("$f" "$R/$n-portrait.png"); done
+k=0; while [ $k -lt ${#files[@]} ]; do montage "${files[@]:$k:16}" -tile 8x -geometry 180x390+4+4 -background '#444' $S/sheet$((k/16)).png; k=$((k+16)); done
+```
+
+Confirm it took: `sheet0.png`… in `$S`, each a row of gallery/render pairs. The gallery pictures
+show other tracks than the fixture's: compare structure and colour, not words.
+
+## Frame cost
+
+What a frame costs, headless and in the window. A skin under 16 ms draws at 60 fps; the window draws
+each frame on its own thread (`PlexampSkinMainView`) and shows it at the next display tick.
+
+1. Headless: six skins (`PLEXAMP_FRAME_SKINS` for others) at 390×760 points, 2x, the clock moving a 30th
+   of a second a frame. `PLEXAMP_FRAME_SIZE=960x640` measures the desktop window's size instead, and
+   `PLEXAMP_FRAME_COUNT=300` draws that many frames a round, long enough to `sample` (step 3).
+
+```bash
+PLEXAMP_FRAME_SIZE=960x640 PLEXAMP_FRAME_SKINS=glass,flow swift test --filter PlexampFrameCostTests 2>&1 | grep PLEXAMP_FRAME
+```
+
+Confirm it took: a `PLEXAMP_FRAME <skin> ms=… draw=… sh.gpu=…` line a skin.
+
+2. Live, which the headless test can't stand in for: the music moves things there (a cover's `pulse` scale,
+   the seek bar). Launch with the frame log on and play, then read the log, nothing attached (`sample`
+   slows what it measures).
+
+```bash
+PLEXAMP_FRAME_LOG=1 skills/app-control/scripts/launch.sh plexamp:glass --no-play
+skills/mcp-server/scripts/mcp-call.sh play '{"query":"The Cult Love"}'
+grep PLEXAMP_LIVE /tmp/np.log | tail -3
+```
+
+Confirm it took: `PLEXAMP_LIVE fps=… ms=…` every two seconds. A resting skin logs about 4 fps; skip a
+track to make one move. `dropped=` counts frames the pool had no free surface for; it should stay 0.
+Measured 2026-12-26 at 960×640 on a Retina screen: Glass 60 fps at 11.8 ms, Flow 12.8 ms, Lava 14.1 ms,
+Canon 13.4 ms (it was 37 ms before its backdrop was kept, below).
+
+What keeps a frame cheap, in `PlexampRenderer+BackdropCache.swift` and `+Effects.swift`: the root's leading
+backdrop layers (box, art or shader, no transition or backdrop blur) are drawn once off-screen and copied in
+while their signature (frames, the state their keys read, the cover, shader uniforms) holds, from the second
+frame it does, so one that never stands still (Lava's) is drawn straight; a wide blur
+reuses its output while the small layer under it is byte-identical; and the beside-mode full-window
+backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
+misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
+
+Telling a frame at rest, by comparing its bytes with the last one's, costs 0.03 to 0.27 ms of a 15 to 29 ms frame
+(debug build), so it needs no cleverer test.
+
+3. Where the time goes: `sample <pid> 4 -file out.txt` while it plays, and total the samples under the
+   `NullPlayer.PlexampFrames` thread (the frame) and `com.apple.main-thread` (inputs and showing it) by
+   the `NullPlayer` caller and the library call beneath it.
+
+## The other gates
+
+| Test | What it proves |
+|---|---|
+| `PlexampCorpusParseTests` | every program, shader, item program and node expression parses |
+| `PlexampSkinLanguageTests` | the language's semantics, and every corpus program compiles |
+| `PlexampCorpusLoadTests` | every skin loads and expands both orientations; every node expression compiles |
+| `PlexampShaderTests` | every corpus shader translates to Metal and compiles; a shader draws its pixels |
+| `PlexampShadowTests` | a shadowed group drawn with its shadow kept looks as Core Graphics' shadowed transparency layer does |
+
+## The oracle
+
+Plexamp desktop (beta channel, `~/Applications/Plexamp.app`, 5.0.1 on 2026-12-25) wears each corpus skin
+through its Skins Folder: `oracle_capture.sh` rewrites the worn skin, `~/PlexampOracle/oracle/skin.json`
+(named Oracle), and Plexamp re-applies it within a second. Plexamp's Debug File Server is not in the
+release build (Settings › Debugging shows only Show Logs), so nothing here uses port 32500's
+`/debug/…` routes; its companion routes (`/player/timeline/poll`, `/player/playback/pause|seekTo`) answer.
+
+One-time setup in Plexamp, by hand or by clicks posted with `plexamp_click.swift` (it refuses any point
+not on Plexamp's window): open the full-screen player, its ⋯ › Skin… › the picker's ⋯ › Skins Folder… →
+`~/PlexampOracle`, then wear **Oracle**. Never type into Plexamp without a text field or panel focused:
+its keys are shortcuts.
+
+1. Put both players in one state: the same album, paused at the same place, the same volume.
+
+```bash
+H='X-Plex-Client-Identifier: oracle'
+curl -s -H "$H" "http://127.0.0.1:32500/player/playback/seekTo?offset=90000&commandID=1" >/dev/null
+curl -s -H "$H" "http://127.0.0.1:32500/player/playback/pause?commandID=2" >/dev/null
+C=skills/mcp-server/scripts/mcp-call.sh; $C set_playback '{"position":"1:30"}'; $C transport '{"action":"pause"}'; $C set_playback '{"volume":100}'
+```
+
+Confirm it took: the timeline poll shows `state="paused" time="90000"`, and `now_playing` `⏸ … 1:30`.
+
+2. Capture Plexamp (Desktop window, 960x640 1280x800 640x900 by default; `PLEXAMP_ORACLE_SIZES` for others).
+
+```bash
+skills/plexamp-skin-guide/scripts/oracle_capture.sh "$HOME/Library/Application Support/NullPlayer/PlexampOracle/run1"
+```
+
+Confirm it took: `ORACLE skins=47 sizes=3 …`, and `state.txt` holds the paused timeline.
+
+3. Capture the debug build in the same state (`launch.sh plexamp:<skin> --no-play`, then step 1), or
+render it headless in the oracle's state (`PlexampOracleFixture`, the cover cropped from a capture as
+`PlexampOracle/cover-oracle.png`, never `cover.png`, which a `PLEXAMP_DUMP_COVER` run overwrites, and the track's
+`seekprint` as Plexamp draws it, 64 heights read off Flurry's seek bar into `PlexampOracle/seekprint-nirvana.json`), and compare.
+
+```bash
+P="$HOME/Library/Application Support/NullPlayer/PlexampOracle"
+skills/plexamp-skin-guide/scripts/nullplayer_capture.sh "$P/np-run1"
+PLEXAMP_ORACLE_RENDER_OUT=/tmp/plexamp-oracle PLEXAMP_ORACLE_SKINS=wheel swift test --filter PlexampOracleRenderTests
+python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$P/run1" "$P/np-run1" "$P/cmp-live1" > "$P/cmp-live1.tsv"
+```
+
+Confirm it took: `CAPTURE skins=47 …`, `PLEXAMP_ORACLE_RENDER skins=1 …`, and the TSV ranks every pair
+(mean difference 0–255, share of pixels off by more than 24), a sheet per pair beside it.
+
+### Measured from the oracle
+
+| Fact | Evidence |
+|---|---|
+| Plexamp opens in its Desktop window, 960x640; Compact is 336x608 (the phone layout, no full-screen player kept); Classic is its own mini player | Window menu, `winid` sizes |
+| The queue is beside the player only when the window is at least as wide as tall (and Side by side is on, its default) | `probe-beside/`: 700x900 and 800x900 below; 900x900, 1000x900, 700x600, 800x600 beside |
+| Plexamp's theme is Dark whatever the Mac's appearance (`dark` true) | Delay and Rose dark on a Light Mac |
+| `{end}` shows the whole length until tapped | Wheel 5:27 at 1:31 |
+| Above the 600-point reference the desktop zoom cancels out; it shows below it | Delay at 640x900 identical at zoom 1 and 0.8 |
+| A skin that sets `belowLong` grows no further than its longer side over `belowLong`, whatever its shorter side allows | `scripts/probes/probeb.json` worn at 960x640, 1280x800, 700x600 and 640x900 (`probe-scale/`): 0.97, 1.21, 0.91, 1.36 |
+| A column given as a share is at least 320 window points; one given in points is at the whole window's scale in a landscape window (`landscapeAt`, or 1.3, inclusive) and at the player's otherwise | `probea` 320 pt at 700x600; `probeb` 460 and 613 pt landscape, 288 portrait; the nano 335 at 700x600 and 431 at 900x900 |
+| Every skin with a `below` and no `queueAt` follows Side by side, not only one with the spec's level-18 markers | CD Player and both probes beside at 960x640 |
+| A skin with no `landscape` tree leaves a landscape window (from 1.3 wide) to Plexamp's own player | the probes, before `"landscape": "root"` |
+| The desktop window's top inset is 28 window points, under the traffic lights: a `safe` node is padded clear of it, and the column pads its top by it; the side and bottom insets are 0. The window gives the skin these 28 whatever height the system's title bar is (`PlexampSkinStage.desktopTopInset`; 32 on current macOS) | `scripts/probes/probec.json` at 960x640 and 640x900 |
+| A skin worn while paused: `time` and `dt` stay 0, `realTime` and `changed` count from 0 as it goes on | `scripts/probes/probeg.json` at 5.4 s: 0, 0, 5.4, 5.4. A probe's layout style may not read an input (Plexamp shows the error over the window and keeps the last skin), and its expressions can't call `float()`: move a box by `translateX` instead |
+| Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
+
+The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours, worn with
+`PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same
+way (`PLEXAMP_ORACLE_CORPUS=… swift test --filter PlexampOracleRenderTests`) for a box-by-box comparison.

@@ -1,0 +1,302 @@
+import CoreGraphics
+import CYoga
+import Foundation
+
+/// One node as laid out for a frame: a tree node, the queue entry it stands for inside a repeat,
+/// and where it sits, in the skin's points from its top left.
+final class PlexampSceneNode {
+    let node: PlexampNode
+    /// The entry, as `item` reads it, for a node inside a repeat's item.
+    let entry: PlexampValue?
+    /// The entry's place in the queue; nil outside a repeat's item.
+    let queueIndex: Int?
+    var children: [PlexampSceneNode] = []
+    var frame: CGRect = .zero
+    /// A text node's words, set for this frame.
+    var text: PlexampTextLayout?
+    var textStyle = PlexampTextStyle()
+    var textWords = ""
+    var textColor: UInt32 = 0xFFFF_FFFF
+    var yoga: YGNodeRef?
+    /// A `contain` node's children are laid out again inside the box it fits (`skins.md` § `contain`).
+    fileprivate var innerRoot: YGNodeRef?
+
+    init(node: PlexampNode, entry: PlexampValue?) {
+        self.node = node
+        self.entry = entry
+        queueIndex = entry.map { PlexampBuiltins.member($0, "queueIndex").whole }
+    }
+
+    var type: String { node.type }
+
+    /// Whether this node or anything in it reads what is drawn under it (`backdropBlur`), found once: the
+    /// tree is built whole before anything draws it.
+    private(set) lazy var readsBackdrop: Bool = node.properties["backdropBlur"] != nil
+        || node.blocks.values.contains { $0["backdropBlur"] != nil } || children.contains { $0.readsBackdrop }
+}
+
+/// A frame's tree: built from a skin's tree for its window, every runtime `when` decided, each repeat
+/// given its entries, each text set, then laid out by Yoga.
+final class PlexampScene {
+    let skin: PlexampSkin
+    let root: PlexampSceneNode
+    /// The skin's own size, in its points.
+    let size: CGSize
+    /// The padding at the foot of the tree, in its points: where a list running to the column's foot stops.
+    var footPadding: CGFloat { root.yoga.map { CGFloat(YGNodeLayoutGetPadding($0, YGEdgeBottom)) } ?? 0 }
+    private var yogaNodes: [YGNodeRef] = []
+    private let config: YGConfigRef
+
+    /// The queue entry whose row the pointer is over (`item.hovered`).
+    private let hoveredEntry: Int?
+
+    /// `topInset`: the band at the window's top a `safe` node keeps clear of, in the tree's points (on the
+    /// desktop the traffic lights'); `padsTop` pads the whole tree clear of it (the queue's column).
+    init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double,
+         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false) {
+        self.skin = skin
+        self.size = size
+        self.hoveredEntry = hoveredEntry
+        config = YGConfigNew()
+        YGConfigSetPointScaleFactor(config, Float(pixelRatio))
+        root = PlexampSceneNode(node: tree, entry: nil)
+        build(root, content: content)
+        if let y = root.yoga {
+            YGNodeStyleSetWidth(y, Float(size.width))
+            // A `below` tree is as tall as it lays out (`height` nan); the player is the window's height.
+            if size.height.isFinite { YGNodeStyleSetHeight(y, Float(size.height)) }
+            if padsTop, topInset > 0 { Self.addPadding(y, topInset) }
+            layout(y, origin: .zero, scene: root)
+            if !padsTop, topInset > 0, Self.clearTopInset(root, inset: topInset) { layout(y, origin: .zero, scene: root) }
+            // `step` and `baselineGrid` move texts by margins worked out from this layout; one more lays them out.
+            if PlexampBaselines.adjust(root) { layout(y, origin: .zero, scene: root) }
+        }
+    }
+
+    private static func addPadding(_ y: YGNodeRef, _ amount: CGFloat) {
+        let p = YGNodeStyleGetPadding(y, YGEdgeTop)
+        YGNodeStyleSetPadding(y, YGEdgeTop, (p.unit == YGUnitPoint ? p.value : 0) + Float(amount))
+    }
+
+    /// `safe` (skins.md § *Every node*) pads the outermost safe node clear of the top band as far as it reaches
+    /// into it, and a `spill: top` node inside one reaches back up over that padding. On the desktop the band
+    /// is the traffic lights' (28 window points, measured with a probe skin); the side and bottom insets are 0.
+    private static func clearTopInset(_ root: PlexampSceneNode, inset: CGFloat) -> Bool {
+        var changed = false
+        func visit(_ n: PlexampSceneNode, padded: CGFloat) {
+            var padded = padded
+            if padded == 0, let y = n.yoga, safeAtTop(n.node.properties["safe"]) {
+                let overlap = max(0, inset - n.frame.minY)
+                if overlap > 0 { addPadding(y, overlap); padded = overlap; changed = true }
+            } else if padded > 0, n.node.properties["spill"] as? String == "top", let y = n.yoga {
+                let m = YGNodeStyleGetMargin(y, YGEdgeTop)
+                YGNodeStyleSetMargin(y, YGEdgeTop, (m.unit == YGUnitPoint ? m.value : 0) - Float(padded))
+                changed = true
+                padded = -1   // what is inside it spills with it
+            }
+            n.children.forEach { visit($0, padded: padded) }
+        }
+        visit(root, padded: 0)
+        return changed
+    }
+
+    private static func safeAtTop(_ v: Any?) -> Bool {
+        switch v {
+        case let s as String: return s == "both" || s == "top"
+        case let b as Bool: return b
+        default: return false
+        }
+    }
+
+    /// How tall the tree laid out: the window's height for the player, its rows' for a `below` tree.
+    var contentHeight: CGFloat { root.frame.height }
+
+    deinit {
+        for n in yogaNodes { YGNodeFree(n) }
+        YGConfigFree(config)
+    }
+
+    private func newYoga(_ scene: PlexampSceneNode) -> YGNodeRef {
+        let y = YGNodeNewWithConfig(config)!
+        yogaNodes.append(y)
+        YGNodeSetContext(y, Unmanaged.passUnretained(scene).toOpaque())
+        return y
+    }
+
+    // MARK: - Building
+
+    /// Whether a node shows: its runtime `when`s all hold for its entry.
+    func shows(_ node: PlexampNode, entry: PlexampValue?) -> Bool {
+        guard !node.when.isEmpty else { return true }
+        let machine = skin.machine
+        if let entry { machine.externals["item"] = entry }
+        return node.when.allSatisfy { node.condition($0, machine: machine) }
+    }
+
+    private func build(_ scene: PlexampSceneNode, content: PlexampSkinContent) {
+        let y = newYoga(scene)
+        scene.yoga = y
+        let machine = skin.machine
+        PlexampYogaStyle.apply(scene.node.style, to: y,
+                               pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: machine))
+        if let entry = scene.entry { machine.externals["item"] = entry }
+
+        if scene.type == "text" {
+            setText(scene, content: content)
+            YGNodeSetMeasureFunc(y) { node, width, widthMode, _, _ in
+                guard let node, let context = YGNodeGetContext(node) else { return YGSize(width: 0, height: 0) }
+                let scene = Unmanaged<PlexampSceneNode>.fromOpaque(context).takeUnretainedValue()
+                return scene.measure(width: widthMode == YGMeasureModeUndefined ? nil : CGFloat(width))
+            }
+            return
+        }
+        if scene.type == "rating" || scene.type == "spinner" {
+            let s = scene.node.number("size", machine: machine) ?? (scene.type == "rating" ? 9 : 22)
+            let g = scene.node.number("gap", machine: machine) ?? 2
+            if YGNodeStyleGetWidth(y).unit == YGUnitUndefined || YGNodeStyleGetWidth(y).unit == YGUnitAuto {
+                YGNodeStyleSetWidth(y, Float(scene.type == "rating" ? s * 5 + g * 4 : s))
+            }
+            if YGNodeStyleGetHeight(y).unit == YGUnitUndefined || YGNodeStyleGetHeight(y).unit == YGUnitAuto {
+                YGNodeStyleSetHeight(y, Float(s))
+            }
+        }
+
+        var kids: [PlexampSceneNode] = []
+        if scene.type == "repeat", let item = scene.node.item {
+            for entry in entries(scene.node, content: content) where shows(item, entry: entry) {
+                kids.append(PlexampSceneNode(node: item, entry: entry))
+            }
+        } else {
+            for child in scene.node.children where shows(child, entry: scene.entry) {
+                kids.append(PlexampSceneNode(node: child, entry: scene.entry))
+            }
+        }
+        scene.children = kids
+        let parent: YGNodeRef
+        if scene.node.properties["contain"] as? Bool == true {
+            let inner = newYoga(scene)
+            PlexampYogaStyle.apply(scene.node.style, to: inner, inner: true)
+            scene.innerRoot = inner
+            parent = inner
+        } else {
+            parent = y
+        }
+        for (i, kid) in kids.enumerated() {
+            build(kid, content: content)
+            guard let k = kid.yoga else { continue }
+            // A `contain` box its style and this parent already size both ways fills that space, and its
+            // contents take the largest box of its shape inside it (`contained`): its aspect ratio must not
+            // size the box itself, or it is pinned to the start (Scope's screen, measured against the oracle).
+            // One sized on one axis only (Cassette's deck, `width: 100%`) keeps it, for its other size.
+            if kid.node.properties["contain"] as? Bool == true, Self.sizedBothWays(kid.node.style, in: scene.node.style) {
+                YGNodeStyleSetAspectRatio(k, .nan)
+            }
+            YGNodeInsertChild(parent, k, UInt32(i))
+        }
+    }
+
+    /// Whether a box's size is fixed on both axes without its aspect ratio: by `width`/`height`, `flex`
+    /// along its parent's direction, or stretching across it (`alignSelf`, else the parent's `alignItems`).
+    static func sizedBothWays(_ style: [String: Any], in parent: [String: Any]) -> Bool {
+        func set(_ key: String) -> Bool { style[key].map { ($0 as? String) != "auto" } ?? false }
+        let row = (parent["flexDirection"] as? String)?.hasPrefix("row") == true
+        let flexes = ((style["flex"] ?? style["flexGrow"]) as? NSNumber).map { $0.doubleValue > 0 } ?? false
+        let own = style["alignSelf"] as? String
+        let align = (own == nil || own == "auto" ? parent["alignItems"] as? String : own) ?? "stretch"
+        let stretches = align == "stretch"
+        let wide = set("width") || (row ? flexes : stretches)
+        let tall = set("height") || (row ? stretches : flexes)
+        return wide && tall
+    }
+
+    private func setText(_ scene: PlexampSceneNode, content: PlexampSkinContent) {
+        let node = scene.node, machine = skin.machine
+        var style = PlexampTextStyle()
+        if let f = node.properties["font"] as? String { style.font = skin.fontKey(f) }
+        style.size = node.number("size", machine: machine) ?? style.size
+        if let w = node.properties["weight"] { style.weight = Int(("\(w)" as NSString).intValue) }
+        style.lineHeight = node.number("lineHeight", machine: machine)
+        style.tracking = node.number("tracking", machine: machine) ?? 0
+        style.align = (node.properties["align"] as? String) ?? "left"
+        style.lines = PlexampValue.whole(node.number("lines", machine: machine) ?? 0)
+        if node.properties["scroll"] is String { style.lines = 1 }
+        style.textCase = node.properties["case"] as? String
+        scene.textStyle = style
+        let words = node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words)
+        let color = node.color("color", machine: machine) ?? 0xFFFF_FFFF
+        scene.textWords = words
+        scene.textColor = color
+        scene.text = nil
+    }
+
+    /// The entries a repeat draws (`skins.md` § `repeat`: `from`, `count`, `order`).
+    private func entries(_ node: PlexampNode, content: PlexampSkinContent) -> [PlexampValue] {
+        guard (node.properties["of"] as? String ?? "queue") == "queue" else { return [] }
+        let machine = skin.machine
+        let current = content.current ?? 0
+        var start = current + 1
+        var end = content.positions.upperBound
+        switch node.properties["from"] {
+        case "current" as String: start = current
+        case "start" as String: start = 0
+        case "previous" as String: start = 0; end = current
+        case "next" as String, nil: start = current + 1
+        case let n as NSNumber: start = current + n.intValue
+        case let s as String where s.hasPrefix("="):
+            start = current + ((try? PlexampProperty.compile(s, machine: machine))?.value(machine).whole ?? 0)
+        default: break
+        }
+        // Only the loaded entries can be drawn.
+        start = max(start, content.positions.lowerBound)
+        var indices = Array(start..<max(start, min(end, content.positions.upperBound)))
+        if node.properties["from"] as? String == "previous" { indices.reverse() }
+        if let count = node.number("count", machine: machine) { indices = Array(indices.prefix(max(0, PlexampValue.whole(count)))) }
+        if node.properties["order"] as? String == "reversed" { indices.reverse() }
+        return indices.enumerated().map { drawn, index in
+            let entry = content.record(index, drawnAt: drawn, count: indices.count)
+            return index == hoveredEntry ? PlexampBuiltins.setMember(entry, "hovered", .bool(true)) : entry
+        }
+    }
+
+    // MARK: - Layout
+
+    private func layout(_ y: YGNodeRef, origin: CGPoint, scene: PlexampSceneNode) {
+        YGNodeCalculateLayout(y, Float(size.width), size.height.isFinite ? Float(size.height) : .nan, YGDirectionLTR)
+        place(scene, origin: origin)
+    }
+
+    private func place(_ scene: PlexampSceneNode, origin: CGPoint) {
+        guard let y = scene.yoga else { return }
+        let frame = CGRect(x: origin.x + CGFloat(YGNodeLayoutGetLeft(y)), y: origin.y + CGFloat(YGNodeLayoutGetTop(y)),
+                           width: CGFloat(YGNodeLayoutGetWidth(y)), height: CGFloat(YGNodeLayoutGetHeight(y)))
+        scene.frame = frame
+        if let inner = scene.innerRoot {
+            let fitted = PlexampYogaStyle.contained(frame, style: scene.node.style, properties: scene.node.properties,
+                                                    pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: skin.machine))
+            scene.frame = fitted
+            YGNodeStyleSetWidth(inner, Float(fitted.width))
+            YGNodeStyleSetHeight(inner, Float(fitted.height))
+            YGNodeCalculateLayout(inner, Float(fitted.width), Float(fitted.height), YGDirectionLTR)
+            for kid in scene.children { place(kid, origin: fitted.origin) }
+            return
+        }
+        for kid in scene.children { place(kid, origin: frame.origin) }
+    }
+
+    /// Every scene node, painter's order.
+    func visit(_ body: (PlexampSceneNode) -> Void) {
+        func walk(_ n: PlexampSceneNode) {
+            body(n)
+            n.children.forEach(walk)
+        }
+        walk(root)
+    }
+}
+
+extension PlexampSceneNode {
+    fileprivate func measure(width: CGFloat?) -> YGSize {
+        let layout = PlexampText.layout(textWords, textStyle, maxWidth: width)
+        text = layout
+        return YGSize(width: Float(width.map { min(layout.size.width, $0) } ?? layout.size.width), height: Float(layout.size.height))
+    }
+}

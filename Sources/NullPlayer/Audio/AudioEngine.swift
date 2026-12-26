@@ -346,6 +346,8 @@ class AudioEngine {
     
     /// Guard against concurrent loadTrack() calls which can cause both local and streaming players to be active
     var isLoadingTrack: Bool = false
+    /// Whether a track, local or streamed, is still loading: what a player shows as buffering.
+    var isLoading: Bool { isLoadingTrack || isLoadingNewStreamingTrack }
 
     /// Background queue for normalization analysis and failure filesystem checks.
     let deferredIOQueue = DispatchQueue(label: "NullPlayer.AudioEngine.deferredIO", qos: .userInitiated)

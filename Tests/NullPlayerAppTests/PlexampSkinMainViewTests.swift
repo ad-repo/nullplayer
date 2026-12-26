@@ -1,0 +1,110 @@
+import AppKit
+import XCTest
+@testable import NullPlayer
+
+/// The player's view against its frame thread: what the main thread reads, changes and does while a frame is drawn.
+@MainActor
+final class PlexampSkinMainViewTests: XCTestCase {
+    /// A view wearing one key over a program.
+    private func view(program: String, key: [String: Any]) throws -> PlexampSkinMainView { try view(program: program, keys: [key]) }
+
+    private func view(program: String, keys: [[String: Any]]) throws -> PlexampSkinMainView {
+        let json: [String: Any] = ["format": 0, "name": "Keys", "program": program,
+                                   "root": ["type": "box", "style": ["flex": 1], "children": keys]]
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+        view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/keys.json"), name: "Keys", json: json, root: nil))
+        return view
+    }
+
+    private func key(_ more: [String: Any]) -> [String: Any] {
+        ["type": "button", "style": ["width": 100, "height": 100]].merging(more) { $1 }
+    }
+
+    /// Runs `body` with a frame started and not yet drawn, then draws it.
+    private func whileDrawing(_ view: PlexampSkinMainView, _ body: () throws -> Void) rethrows {
+        let gate = DispatchSemaphore(value: 0)
+        view.frames.async { gate.wait() }
+        view.drawFrame()
+        defer { gate.signal(); view.drawFrame(waiting: true) }
+        try body()
+    }
+
+    /// Hover, clicks and accessibility read the last frame's snapshot, and a change waits its turn: with the frame thread
+    /// held in a frame, any of them waiting for it would hang here.
+    func testAFrameInFlightIsNeverWaitedFor() throws {
+        let view = try view(program: "state float on;",
+                            key: key(["action": "flip:on", "label": "=on > 0 ? \"On\" : \"Off\""]))
+        let at = NSPoint(x: 20, y: 20)
+        var on: Double?
+        try whileDrawing(view) {
+            let hit = try XCTUnwrap(view.hit(at))
+            XCTAssertEqual(hit.node.type, "button")
+            XCTAssertEqual(view.accessibilityChildren()?.count, 1)
+            XCTAssertEqual((view.accessibilityChildren()?.first as? NSAccessibilityElement)?.accessibilityLabel(), "Off")
+            view.activate(hit.node, at: hit.local(at), viewPoint: at)
+            view.change { on = $0.machine["on"].number }
+            XCTAssertNil(on, "the skin's variables are the frame's while it draws")
+        }
+        XCTAssertEqual(on, 1, "changed once it was in")
+        XCTAssertEqual(view.shown?.text("label", of: try XCTUnwrap(view.hit(at)).node), "On")
+    }
+
+    /// What a skin's program asks the player for is done by the display's tick, once, not by whatever next reads the skin.
+    func testASkinsActionsAreDoneOnceByTheTick() throws {
+        let engine = WindowManager.shared.audioEngine
+        let volume = engine.volume
+        defer { engine.volume = volume }
+        engine.volume = 0.5
+        let view = try view(program: "void onTap(Tap t) { skin.setVolume(0.25); }", key: key(["role": "button"]))
+        let at = NSPoint(x: 20, y: 20), hit = try XCTUnwrap(view.hit(at))
+        view.activate(hit.node, at: hit.local(at), viewPoint: at)
+        view.drawFrame(waiting: true)
+        _ = view.hit(at)
+        XCTAssertEqual(engine.volume, 0.5, accuracy: 1e-6, "not from a frame's end")
+        view.tick()
+        XCTAssertEqual(engine.volume, 0.25, accuracy: 1e-6)
+        engine.volume = 0.5
+        view.drawFrame(waiting: true)
+        view.tick()
+        XCTAssertEqual(engine.volume, 0.5, accuracy: 1e-6, "once")
+    }
+
+    /// A screen reader reads a key and presses it when the listener says, many frames later.
+    func testAKeyReadByAScreenReaderStillPressesFramesLater() throws {
+        let view = try view(program: "state float on;", key: key(["action": "flip:on", "label": "Light"]))
+        let element = try XCTUnwrap(view.accessibilityChildren()?.first as? NSAccessibilityElement)
+        for _ in 0..<3 { view.drawFrame(waiting: true) }
+        XCTAssertTrue(element.accessibilityPerformPress())
+        var on = 0.0
+        view.change { on = $0.machine["on"].number }
+        XCTAssertEqual(on, 1)
+    }
+
+    /// `onTap` is told which key was tapped, and a key that isn't laid out is never it (Blades 360's side tabs, which all
+    /// opened its last page).
+    func testATapNamesTheKeyTapped() throws {
+        let program = """
+        state float page;
+        void onTap(Tap t) {
+            page = 0.0;
+            if (t.node == nodes.one) page += 1.0;
+            if (t.node == nodes.two) page += 10.0;
+            if (t.node == nodes.hidden) page += 100.0;
+            if (t.node != nodes.one) page += 1000.0;
+        }
+        """
+        let plain: [String: Any] = ["role": "button", "style": ["width": 50, "height": 50]]
+        let view = try view(program: program, keys: [key(plain.merging(["as": "one"]) { $1 }), key(plain.merging(["as": "two"]) { $1 }),
+                                                     key(plain), key(plain.merging(["as": "hidden", "when": "=false"]) { $1 })])
+        var keys: [PlexampSceneNode] = []
+        view.shown?.scene.visit { if $0.type == "button" { keys.append($0) } }
+        XCTAssertEqual(keys.count, 3)
+        for (i, expected) in [(0, 1.0), (1, 1010), (2, 1000), (0, 1)] {
+            view.activate(keys[i], at: .zero, viewPoint: .zero)
+            var page = -1.0
+            view.change { page = $0.machine["page"].number }
+            XCTAssertEqual(page, expected, "key \(i)")
+            view.drawFrame(waiting: true)
+        }
+    }
+}

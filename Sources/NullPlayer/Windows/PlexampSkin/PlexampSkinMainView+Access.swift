@@ -1,0 +1,125 @@
+import AppKit
+
+/// The Plexamp player's keys, dropped files and accessibility, each as the other families' player
+/// views have them (`MainWindowKeys`, `PlaylistDrop`, an element per control as Audion's faces).
+extension PlexampSkinMainView {
+    // MARK: - Keys
+
+    override func keyDown(with event: NSEvent) {
+        if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
+    }
+
+    // MARK: - Dropped files
+
+    /// Files, folders, playlists or cue sheets dropped on the player join the playlist and the first of
+    /// them plays, as on NullPlayer's other players. A drop of nothing playable shows no copy cursor.
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { PlaylistDrop.operation(for: sender) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        PlaylistDrop.gather(PlaylistDrop.urls(in: sender)) { tracks in
+            let engine = WindowManager.shared.audioEngine
+            let first = engine.playlist.count
+            engine.appendTracks(tracks)
+            if first < engine.playlist.count { engine.playTrack(at: first) }
+        }
+    }
+
+    // MARK: - Accessibility
+
+    /// An element per control as last drawn, the player's and the queue's (skins.md: a `role: "button"`
+    /// node "a screen reader reads by its label"): a key or a queue row is a button read by its `label`
+    /// (else a row's title and artist, else its action) and pressed as a click on it would; the seek bar and
+    /// the volume are sliders, stepped by a twentieth and a sixteenth.
+    override func accessibilityChildren() -> [Any]? {
+        guard let shown else { return [] }
+        let s = shown.layout.scale
+        var children: [PlexampSkinAccessibilityElement] = []
+        func add(_ root: PlexampSceneNode, origin: CGPoint, scroll: CGFloat, scrollsBox: ObjectIdentifier?, boxScroll: CGFloat) {
+            func visit(_ n: PlexampSceneNode, inBox: Bool) {
+                let inBox = inBox || ObjectIdentifier(n.node) == scrollsBox
+                defer { n.children.forEach { visit($0, inBox: inBox) } }
+                let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume" || n.type == "dial"
+                guard Self.isControl(n), slider || ["button", "text"].contains(n.type) || n.node.properties["role"] != nil else { return }
+                let rowName = n.entry.map { e -> String in
+                    let title = PlexampBuiltins.member(e, "title").text, artist = PlexampBuiltins.member(e, "artist").text
+                    return artist.isEmpty ? title : "\(title), \(artist)"
+                }?.nonEmpty
+                let label = shown.text("label", of: n)?.nonEmpty ?? rowName
+                    ?? (slider ? (n.type == "volume" ? "Volume" : n.type == "dial" ? "Dial" : "Seek") : nil)
+                    ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
+                let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
+                let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
+                guard view.intersects(bounds) else { return }
+                let key = PlexampRenderer.key(n)
+                let element = accessibilityElements[key] ?? PlexampSkinAccessibilityElement(parent: self)
+                accessibilityElements[key] = element
+                element.setAccessibilityLabel(label)
+                if slider {
+                    element.setAccessibilityRole(.slider)
+                    let volume = n.type == "volume"
+                    element.setAccessibilityValue(volume ? host.volume : shown.progress)
+                    let dial = n.type == "dial"
+                    element.step = { [weak self] up in
+                        guard let self else { return }
+                        // A dial turns a step as a click of the scroll wheel over it does.
+                        if dial { self.turnDial(n, by: up ? 1 : -1); self.drawFrame(); return }
+                        if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
+                            let engine = WindowManager.shared.audioEngine
+                            let length = engine.currentTrack?.duration ?? 0
+                            if length > 0 { engine.seek(to: min(length, max(0, engine.currentTime + (up ? 1 : -1) * length / 20))) }
+                        }
+                    }
+                    element.press = nil
+                } else {
+                    element.setAccessibilityRole(.button)
+                    element.step = nil
+                    element.press = { [weak self] in
+                        guard let self else { return }
+                        self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
+                    }
+                }
+                if let window { element.setAccessibilityFrame(window.convertToScreen(convert(view, to: nil))) }
+                children.append(element)
+            }
+            visit(root, inBox: false)
+        }
+        if let column = shown.layout.column {
+            add(shown.scene.root, origin: shown.layout.player.origin, scroll: 0, scrollsBox: nil, boxScroll: 0)
+            if let below = shown.below {
+                add(below.root, origin: column.origin, scroll: 0, scrollsBox: shown.scrollsBox.map { ObjectIdentifier($0.node) },
+                    boxScroll: shown.columnScroll)
+            }
+        } else {
+            add(shown.scene.root, origin: .zero, scroll: shown.scroll, scrollsBox: nil, boxScroll: 0)
+        }
+        // Each holds its control, as the frame it was read from is long gone by the press: only those on screen are kept.
+        accessibilityElements = accessibilityElements.filter { e in children.contains { $0 === e.value } }
+        return children
+    }
+}
+
+/// One of the player's keys to a screen reader.
+final class PlexampSkinAccessibilityElement: NSAccessibilityElement {
+    var press: (() -> Void)?
+    /// A slider's step: up or down.
+    var step: ((Bool) -> Void)?
+
+    init(parent: NSView) {
+        super.init()
+        setAccessibilityRole(.button)
+        setAccessibilityElement(true)
+        setAccessibilityParent(parent)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        press?()
+        return press != nil
+    }
+
+    override func accessibilityPerformIncrement() -> Bool { step?(true); return step != nil }
+    override func accessibilityPerformDecrement() -> Bool { step?(false); return step != nil }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+}

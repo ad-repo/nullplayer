@@ -1,0 +1,166 @@
+import CoreGraphics
+import XCTest
+@testable import NullPlayer
+
+/// P9: a skin's own queue (`below`) under the player and beside it (skins.md § `below`, `queueAt`,
+/// `queueWidth`, `scrolls`, `follow`), laid out with the fixture's queue.
+final class PlexampQueueTests: XCTestCase {
+    private func stage(_ name: String, beside: Bool) throws -> PlexampSkinStage {
+        let url = PlexampCorpus.folder.appendingPathComponent(name)
+        guard FileManager.default.fileExists(atPath: url.path) else { throw XCTSkip("no \(name) in the corpus") }
+        let stage = PlexampSkinStage(skin: try PlexampSkin(url: url), shaders: nil)
+        PlexampFixture.apply(to: stage)
+        stage.machine.inputs["beside"] = .bool(beside)
+        return stage
+    }
+
+    /// The rows a repeat of the queue laid out, by their entries' queue index.
+    private func rows(_ scene: PlexampScene?) -> [PlexampSceneNode] {
+        var out: [PlexampSceneNode] = []
+        scene?.visit { if $0.type == "repeat" { out += $0.children } }
+        return out
+    }
+
+    private func index(_ n: PlexampSceneNode) -> Int { n.queueIndex ?? 0 }
+
+    /// Plexamp's desktop grants Side by side only in a window at least as wide as it is tall (the oracle:
+    /// 700x900 and 800x900 below, 900x900 and 700x600 beside).
+    func testATallWindowKeepsTheQueueBelowWhateverTheListenerWants() throws {
+        XCTAssertFalse(PlexampSkinHost.beside(wanted: true, window: CGSize(width: 700, height: 900)))
+        XCTAssertTrue(PlexampSkinHost.beside(wanted: true, window: CGSize(width: 900, height: 900)), "square is wide enough")
+        XCTAssertFalse(PlexampSkinHost.beside(wanted: false, window: CGSize(width: 1200, height: 600)))
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: PlexampSkinHost.beside(wanted: true, window: CGSize(width: 700, height: 900)))
+        _ = stage.frame(window: CGSize(width: 700, height: 900), pixelRatio: 1)
+        XCTAssertEqual(stage.layout?.queueAt, 0, "below")
+        XCTAssertNil(stage.layout?.column)
+    }
+
+    /// The nano beside its queue in Plexamp's 960x640 desktop window (the oracle): the column 460 points,
+    /// the player drawn at 0.97 (its rows 53.4 points apart), `belowLong` capping its growth.
+    func testTheNanoBesideItsQueueAsPlexampDrawsIt() throws {
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
+        stage.zoom = 0.8
+        _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+        XCTAssertEqual(try XCTUnwrap(stage.layout?.column).width, 460, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(stage.layout).scale, 0.97, accuracy: 0.01)
+    }
+
+    func testTheNanoQueueGoesBesideAWideWindowAtItsWidth() throws {
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
+        _ = stage.frame(window: CGSize(width: 1100, height: 700), pixelRatio: 1)
+        XCTAssertEqual(stage.layout?.queueAt, 1, "`=… beside ? right : below` with the listener's choice on")
+        let column = try XCTUnwrap(stage.layout?.column)
+        let whole = PlexampSkinMetrics.compute(stage.skin.json, window: CGSize(width: 1100, height: 700), zoom: stage.zoom).scale
+        XCTAssertEqual(column.width, 316 * CGFloat(whole), accuracy: 1, "queueWidth 316 at the whole window's scale, the window landscape")
+        XCTAssertEqual(column.maxX, 1100, accuracy: 0.01, "on the right")
+        XCTAssertEqual(stage.layout?.player.width ?? 0, 1100 - column.width, accuracy: 0.01)
+        // `from: current`: the playing entry (2) and the five after it, each row 55 points, one under another.
+        let laid = rows(stage.lastBelow)
+        XCTAssertEqual(laid.map(index), [2, 3, 4, 5, 6, 7])
+        // Yoga rounds each row to the device's pixels, at the player's scale.
+        for (k, row) in laid.enumerated() {
+            XCTAssertEqual(row.frame.height, 55, accuracy: 1)
+            if k > 0 { XCTAssertEqual(row.frame.minY, laid[k - 1].frame.maxY, accuracy: 1, "row \(k) under the one before") }
+        }
+        XCTAssertNotNil(stage.scrollsBox, "the box marked `scrolls`")
+    }
+
+    /// Lava's scrolling box has `flex: 1` but the box round it doesn't grow, so it lays out with no height; Plexamp
+    /// shows its rows to the column's foot, inside the column's padding (the oracle at 960x640).
+    func testAScrollingBoxLaidOutEmptyRunsToTheColumnsFoot() throws {
+        let stage = try stage("lava.json", beside: true)
+        stage.zoom = 0.8
+        _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+        let box = try XCTUnwrap(stage.scrollsBox).frame
+        let below = try XCTUnwrap(stage.lastBelow)
+        XCTAssertEqual(box.maxY, below.size.height - below.footPadding, accuracy: 1)
+        XCTAssertGreaterThan(box.height, 200, "room for its rows")
+    }
+
+    func testANarrowWindowKeepsTheQueueBelow() throws {
+        let stage = try stage("ipod-nano-4th-generation.plexampskin", beside: true)
+        _ = stage.frame(window: CGSize(width: 600, height: 800), pixelRatio: 1)
+        XCTAssertEqual(stage.layout?.queueAt, 0, "600 less a 320-point column leaves the player under 320")
+        XCTAssertNil(stage.layout?.column)
+        XCTAssertTrue(stage.hasBelow)
+        XCTAssertGreaterThan(stage.belowHeight, 0)
+        stage.scroll = 10_000
+        _ = stage.frame(window: CGSize(width: 600, height: 800), pixelRatio: 1)
+        XCTAssertEqual(stage.scroll, stage.belowHeight, "the page scrolls no further than the queue's foot")
+    }
+
+    func testFollowKeepsThePlayingRowInTheColumn() throws {
+        let stage = try stage("cassette.json", beside: true)
+        var content = stage.content
+        content.current = 7
+        stage.content = content
+        stage.machine.queueEntry = { content.record($0) }
+        let window = CGSize(width: 1200, height: 420)
+        _ = stage.frame(window: window, pixelRatio: 1)
+        _ = stage.frame(window: window, pixelRatio: 1)
+        let box = try XCTUnwrap(stage.scrollsBox).frame
+        let row = try XCTUnwrap(rows(stage.lastBelow).first { index($0) == 7 }, "the playing row is laid out")
+        let shown = row.frame.offsetBy(dx: 0, dy: -stage.columnScroll)
+        XCTAssertTrue(box.intersects(shown), "row \(shown) scrolled into box \(box) (scroll \(stage.columnScroll) of \(stage.columnScrollMax))")
+        XCTAssertLessThanOrEqual(stage.columnScroll, stage.columnScrollMax)
+    }
+
+    func testFollowAlignments() {
+        let box = CGRect(x: 0, y: 100, width: 300, height: 200)
+        let row = CGRect(x: 0, y: 500, width: 300, height: 50)
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "start"), 400)
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "center"), 325)
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 0, align: "nearest"), 250, "just far enough to show its foot")
+        XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 300, align: "nearest"), 300, "already in view: stays")
+    }
+
+    /// Entries loaded from the middle of a long queue lay out, are followed and keep their places as a whole queue's do.
+    func testALoadedWindowIsDrawnByItsPlacesInTheQueue() throws {
+        let stage = try stage("cassette.json", beside: true)
+        var content = stage.content
+        content.queue = (4_970..<5_031).map { .init(title: "T\($0)", artist: "A", album: "B", duration: 200) }
+        content.queueStart = 4_970
+        content.current = 5_000
+        stage.content = content
+        stage.machine.queueEntry = { content.record($0) }
+        for _ in 0..<2 { _ = stage.frame(window: CGSize(width: 1200, height: 420), pixelRatio: 1) }
+        let laid = rows(stage.lastBelow)
+        XCTAssertFalse(laid.isEmpty)
+        XCTAssertTrue(laid.allSatisfy { content.positions.contains(index($0)) })
+        for r in laid { XCTAssertEqual(PlexampBuiltins.member(r.entry ?? .void, "title").text, "T\(index(r))") }
+        let row = try XCTUnwrap(laid.first { index($0) == 5_000 }, "the playing row")
+        XCTAssertTrue(try XCTUnwrap(stage.scrollsBox).frame.intersects(row.frame.offsetBy(dx: 0, dy: -stage.columnScroll)))
+    }
+
+    /// A design of one fixed size (`"scale": {"fit": [w, h]}`, Wheel's iPod) is drawn as large as fits,
+    /// whatever the zoom: it was read at the top level, where no skin puts it, and Wheel came out at the
+    /// zoom alone, 600x800 points for a 480x640 part, its iPod squeezed.
+    func testFitIsAScaleSetting() {
+        let m = PlexampSkinMetrics.compute(["scale": ["fit": [360, 594]]], window: CGSize(width: 480, height: 640), zoom: 0.8)
+        XCTAssertEqual(m.scale, 640.0 / 594, accuracy: 1e-9, "as large as fits: the height binds")
+        XCTAssertEqual(m.layoutSize.height, 594, accuracy: 1e-6)
+        XCTAssertEqual(m.layoutSize.width, 480 / (640.0 / 594), accuracy: 1e-6)
+    }
+
+    /// UI Size zooms the skin as Plexamp desktop's Font Size does: 100% is Plexamp's Normal, 0.8.
+    func testUISizeIsTheDesktopZoom() {
+        XCTAssertEqual(PlexampSkinMainView.zoom(1), 0.8, accuracy: 1e-9)
+        XCTAssertEqual(PlexampSkinMainView.zoom(1.5), 1.2, accuracy: 1e-9)
+    }
+
+    /// A row being swiped reads how far it's pulled, as a share and in points, and armed past 40%.
+    func testASwipedRowReadsItsSwipe() {
+        var content = PlexampSkinContent()
+        content.queue = (0..<3).map { .init(title: "T\($0)", artist: "A", album: "B", duration: 200, rating: -1,
+                                              albumID: 1, artistID: 1, cover: nil) }
+        content.current = 0
+        content.swipe = (index: 2, x: -150, width: 300)
+        let row = content.record(2), other = content.record(1)
+        XCTAssertEqual(PlexampBuiltins.member(row, "swipe").number, -0.5, accuracy: 1e-9)
+        XCTAssertEqual(PlexampBuiltins.member(row, "swipeX").number, -150)
+        XCTAssertTrue(PlexampBuiltins.member(row, "swipeArmed").truth)
+        XCTAssertEqual(PlexampBuiltins.member(other, "swipe").number, 0, "only the row swiped")
+        content.swipe = (index: 2, x: -60, width: 300)
+        XCTAssertFalse(PlexampBuiltins.member(content.record(2), "swipeArmed").truth, "a fifth: not yet")
+    }
+}

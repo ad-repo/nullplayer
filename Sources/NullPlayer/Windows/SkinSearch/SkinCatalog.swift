@@ -81,6 +81,7 @@ enum SkinCatalog {
         case .audion: return "audion"
         case .sonique: return "sonique"
         case .aimp: return "aimp"
+        case .plexamp: return "plexamp"
         }
     }
 

@@ -385,6 +385,11 @@ final class MCPServerTests: XCTestCase {
         let isAIMP = try XCTUnwrap(MCPSkinLoad.picked(aimp))
         XCTAssertTrue(isAIMP("/Skins/AIMP/black glass.acs5"), "a named family matches the file name, any case")
         XCTAssertFalse(isAIMP("/Skins/AIMP/Black Glass 2.acs5"))
+        let plexamp = NSMenuItem(title: "wheel", action: #selector(MenuActions.selectPlexampSkin(_:)), keyEquivalent: "")
+        plexamp.representedObject = "wheel"
+        let isPlexamp = try XCTUnwrap(MCPSkinLoad.picked(plexamp), "a Plexamp pick waits for its off-main load")
+        XCTAssertTrue(isPlexamp("/PlexampSkins/wheel.json"))
+        XCTAssertFalse(isPlexamp("/PlexampSkins/wheel-2.json"))
         let dotted = NSMenuItem(title: "corona.wmz", action: #selector(MenuActions.selectWMPSkin(_:)), keyEquivalent: "")
         dotted.representedObject = "corona.wmz"
         let isDotted = try XCTUnwrap(MCPSkinLoad.picked(dotted))

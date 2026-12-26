@@ -50,6 +50,7 @@ if [ -z "$LIST" ]; then LIST="$(mktemp)"; trap 'rm -f "$LIST"' EXIT; ./enumerate
 main_title() { case "$1" in
   modern) echo "NullPlayer — Winamp Modern";; wmp) echo "NullPlayer — Windows Media Player";;
   audion) echo "NullPlayer — Audion Faces";; sonique) echo "NullPlayer — Sonique";; aimp) echo "NullPlayer — AIMP";;
+  plexamp) echo "NullPlayer — Plexamp";;
   *) echo "NullPlayer";; esac; }
 # Time for animations after the skin is confirmed loaded.
 family_settle() { case "$1" in modern) echo 13;; wmp) echo 15;; sonique) echo 0;; *) echo 0.5;; esac; }
@@ -94,7 +95,7 @@ while IFS=$'\t' read -r sys sub item label <&3; do   # the list is fd 3: command
   # Only the file-backed families are checked for their load (MCPSkinLoad); a Classic or Original
   # pick answers before anything loads, so the skin must be the ticked row or it failed to load.
   case "$sys" in
-    modern|wmp|audion|sonique|aimp) ;;
+    modern|wmp|audion|sonique|aimp|plexamp) ;;
     *) mcp_is_current "$sub" "$item" || { echo "NOT-LOADED"; rec "$label" "$sys" "$item" not-loaded "" "" "" "" "$want"; continue; } ;;
   esac
   sleep "$(settle_for "$sys" "$item")"
