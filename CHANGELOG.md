@@ -11,7 +11,9 @@
   switching family first if another is on screen. **nullplayer.fyi** lists the site's certified skins
   with their thumbnails, and one installed here is marked **Installed** and applies on click. A
   preview is a snapshot of the player taken when the Search window comes to the front while the skin
-  is on screen, else the site's thumbnail (#1198).
+  is on screen, else the site's thumbnail (#1198). A Classic, Media Player, Audion, Sonique, AIMP or
+  Plexamp skin with neither is drawn without applying it, saved previews show as soon as the window
+  opens, and a menu beside the search field narrows the list to one family.
 - **Search Skins' Webamp Classic tab.** It searches the Webamp Skin Museum's Classic skins (about
   106,000) and shows each one's screenshot. Clicking a skin applies it from any family; one not
   installed is downloaded into the Skins folder first, after checking it is the file the museum lists.

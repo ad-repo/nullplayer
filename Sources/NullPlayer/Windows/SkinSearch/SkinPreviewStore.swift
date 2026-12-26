@@ -2,13 +2,14 @@ import AppKit
 import ImageIO
 
 /// Skin Search's preview pictures: a snapshot of a skin taken here, else a server's picture of it
-/// (nullplayer.fyi's thumbnail or the Webamp museum's screenshot). Each is kept in memory, on disk,
+/// (nullplayer.fyi's thumbnail or the Webamp museum's screenshot), else, for an installed skin, one drawn
+/// here without applying it (`SkinHeadlessRenderer`). Each is kept in memory, on disk,
 /// and, when the server has none, remembered as a miss for the session.
 /// Disk reads, downloads and PNG encodes run off the main thread; only the decoded picture comes back.
 @MainActor
 enum SkinPreviewStore {
     private static let cache = NSCache<NSString, NSImage>()
-    /// Pictures whose download failed this session; not requested again.
+    /// Pictures whose download failed this session, and skins that would not draw; not tried again.
     private static var misses = Set<String>()
 
     private nonisolated static var previewsFolder: URL {
@@ -16,25 +17,32 @@ enum SkinPreviewStore {
             .appendingPathComponent("NullPlayer/SkinPreviews", isDirectory: true)
     }
 
+    /// The picture already in memory, so a redrawn card shows it at once instead of its icon.
+    static func cached(key: String) -> NSImage? { cache.object(forKey: key as NSString) }
+
     /// A snapshot taken here first, else the server's picture: the copy saved by an earlier download,
-    /// else downloaded from `thumbnail` and saved, else nil. `key` is the in-memory cache key only;
-    /// `snapshot` names the installed skin's snapshot file (`<snapshot>.png`), nil when no skin is installed.
-    /// `thumbnail` is nil for a skin no server lists, and nothing is fetched for it. Callers build `thumbnail`
+    /// else downloaded from `thumbnail` and saved, else drawn from the installed skin and saved, else nil.
+    /// `key` is the in-memory cache key only; `skin` is the installed skin, nil when it is not installed.
+    /// `mayDownload` is false for a skin no loaded catalog lists: its saved copy still shows, and nothing is
+    /// fetched. Callers build `thumbnail`
     /// from a checked slug or MD5, so its last path component is a safe file name.
     /// Saved pictures are kept per host (`server/<host>/<file>`), so a `NULLPLAYER_SITE_URL` test build
     /// never fills the production cache.
     /// ponytail: a saved picture is never refreshed; delete `SkinPreviews/server/` to pick up a
     /// changed one, or compare ETags if a server starts replacing pictures.
-    static func preview(key: String, snapshot: String?, thumbnail: URL?) async -> NSImage? {
-        if let hit = cache.object(forKey: key as NSString) { return hit }
-        let download = thumbnail.flatMap { misses.contains($0.absoluteString) ? nil : $0 }
+    static func preview(key: String, skin: SkinCatalog.LocalSkin?, thumbnail: URL?, mayDownload: Bool) async -> NSImage? {
+        if let hit = cached(key: key) { return hit }
+        let download = thumbnail.flatMap { !mayDownload || misses.contains($0.absoluteString) ? nil : $0 }
         let saved = thumbnail.map {
             previewsFolder.appendingPathComponent("server/\($0.host ?? "site")/\($0.lastPathComponent)")
         }
-        let picture = await loadPicture(snapshot: snapshot.map { previewsFolder.appendingPathComponent("\($0).png") },
-                                        saved: saved, download: download)
+        let snapshot = skin.map { previewsFolder.appendingPathComponent("\($0.previewKey).png") }
+        var picture = await loadPicture(snapshot: snapshot, saved: saved, download: download)
+        // The card scrolled away: nothing is drawn for it, and a download it cut short is no miss.
+        if picture == nil, Task.isCancelled { return nil }
+        if picture == nil, let skin { picture = await draw(skin) }
         // A snapshot saved while a download waited is the preview, not the picture that came back.
-        if let hit = cache.object(forKey: key as NSString) { return hit }
+        if let hit = cached(key: key) { return hit }
         guard let picture else {
             if let download { misses.insert(download.absoluteString) }
             return nil
@@ -42,6 +50,34 @@ enum SkinPreviewStore {
         let image = NSImage(cgImage: picture, size: .zero)
         cache.setObject(image, forKey: key as NSString)
         return image
+    }
+
+    /// The last skin asked to be drawn: each waits for the one before, so a screenful of cards never loads
+    /// a screenful of skins at once.
+    private static var lastDraw: Task<CGImage?, Never>?
+
+    /// Draws `skin` without applying it, or reads the copy an earlier draw saved in `drawn/`, apart from the
+    /// snapshots, which are of the real window and win. A card that scrolled away gives up its turn.
+    /// ponytail: a skin replaced by another of its name keeps its picture until it is next applied here;
+    /// compare file dates if that shows.
+    private static func draw(_ skin: SkinCatalog.LocalSkin) async -> CGImage? {
+        let key = skin.previewKey, folder = previewsFolder.appendingPathComponent("drawn", isDirectory: true)
+        let (mode, name, classicFile) = (skin.mode, skin.name, skin.classicFile)
+        guard SkinHeadlessRenderer.canDraw(mode), !misses.contains(key) else { return nil }
+        let before = lastDraw
+        let turn = Task.detached(priority: .utility) { () -> CGImage? in
+            if let saved = decode(url: folder.appendingPathComponent("\(key).png")) { return saved }
+            _ = await before?.value
+            guard !Task.isCancelled else { return nil }
+            guard let drawn = await SkinHeadlessRenderer.picture(mode: mode, name: name, classicFile: classicFile),
+                  let picture = writeSnapshot(drawn, key: key, folder: folder) else {
+                await MainActor.run { _ = misses.insert(key) }
+                return nil
+            }
+            return picture
+        }
+        lastDraw = turn
+        return await withTaskCancellationHandler { await turn.value } onCancel: { turn.cancel() }
     }
 
     /// Saves the main window as the preview of `skin`, at most 480 px wide. AppKit draws the window
@@ -71,12 +107,15 @@ enum SkinPreviewStore {
         return picture
     }
 
+    /// Decodes here, off the main thread; ImageIO otherwise puts it off until the picture is first drawn.
+    private nonisolated static var decodeNow: CFDictionary { [kCGImageSourceShouldCacheImmediately: true] as CFDictionary }
+
     private nonisolated static func decode(url: URL) -> CGImage? {
-        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, decodeNow) }
     }
 
     private nonisolated static func decode(data: Data) -> CGImage? {
-        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, decodeNow) }
     }
 
     /// Scales the render to 480 px wide, writes it as `<key>.png`, and returns the scaled picture.

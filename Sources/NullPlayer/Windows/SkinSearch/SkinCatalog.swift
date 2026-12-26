@@ -85,6 +85,17 @@ enum SkinCatalog {
         }
     }
 
+    /// The families the window's family filter offers. A family is its `sitePrefix`, the one name an installed
+    /// skin and a listed one share, so Original stands for Original-Metal too, as in the Skins menu.
+    nonisolated static let filterFamilies = PlayerUIMode.allCases.filter {
+        $0.isAvailable && $0 != .cube && $0 != .metal
+    }
+
+    /// Whether the skin named by `slug` is of `family`; nil is every family.
+    nonisolated static func isSlug(_ slug: String, of family: PlayerUIMode?) -> Bool {
+        family.map { slug == sitePrefix($0) || slug.hasPrefix(sitePrefix($0) + "-") } ?? true
+    }
+
     /// The site's slug: the family prefix, then the name lowercased with every run of other
     /// characters as one `-` ("Base 2.91" → `classic-base-2-91`).
     nonisolated static func slug(mode: PlayerUIMode, name: String) -> String {
@@ -93,7 +104,7 @@ enum SkinCatalog {
     }
 
     /// Classic skins on nullplayer.fyi carry the Classic prefix; the Webamp Classic tab lists them instead.
-    nonisolated static func isClassicSlug(_ slug: String) -> Bool { slug.hasPrefix(sitePrefix(.classic) + "-") }
+    nonisolated static func isClassicSlug(_ slug: String) -> Bool { isSlug(slug, of: .classic) }
 
     /// A slug names a thumbnail file on disk, so only the characters `slug(mode:name:)` produces pass.
     /// Rows with any other slug are skipped; the rest of the catalog still loads.
