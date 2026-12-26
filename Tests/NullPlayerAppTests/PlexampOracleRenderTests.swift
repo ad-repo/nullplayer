@@ -134,6 +134,7 @@ enum PlexampOracleFixture {
         m.inputs["qualityColor"] = .color(PlexampSkinHost.qualityColor(4))
         m.inputs["artCurrent"] = .bool(true)
         m.inputs["artId"] = .int(1)
+        m.inputs["skipBackSecs"] = .float(PlexampSkinHost.skipBackSecs); m.inputs["skipForwardSecs"] = .float(PlexampSkinHost.skipForwardSecs)
         m.inputs["awake"] = .float(1)
         m.inputs["track"] = .record(["title": .string("Nirvana"), "artist": .string("The Cult"), "album": .string("Love"),
                                      "addedBy": .string(""), "dj": .string(""), "number": .float(1), "disc": .float(1)])

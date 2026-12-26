@@ -62,6 +62,9 @@ demos carry none.
 - **Only Qobuz paints particles with a shader** (`"shader": "balls"`): the shapes clip the shader drawn over the node.
 - **A program may call a function defined after it** (Lucid's `hueish`, called on line 127 and defined on 129);
   the site, which takes only skins its engine compiles, published it.
+- **An `out` variable keeps its value** until the program sets it again; "worked out each frame" in language.md
+  is not a reset. Its own `oneAlbum` example is set only as `queueVersion` changes, Tracer adds to its last
+  `tapT`, and Lucid sets `ink` only as its colours change (cleared each frame, its texts were transparent).
 - **A scrolling box its parents don't grow** (Lava's and Liquid's `flex: 1` box in a box without one) still
   shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty.
 - **`"aspectRatio": "art"` sizes a box without `contain` too** (Lucid's, Bleeding Edge's, Stretch's), by the

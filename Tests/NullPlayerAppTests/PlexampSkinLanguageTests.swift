@@ -77,20 +77,28 @@ final class PlexampSkinLanguageTests: XCTestCase {
         XCTAssertEqual(try eval("true ? #eeeeef : #78818b"), .color(0xFFEE_EEEF))
     }
 
-    func testStateKeepsAndOutStartsAfresh() throws {
+    /// An `out` value stays until the program sets it again: language.md's example works `oneAlbum` out only on the
+    /// frames `queueVersion` changes, and reads it on every one.
+    func testStateAndOutKeepTheirValues() throws {
         let m = try machine("""
         state float count;
-        out float shown;
+        state float checked;
+        out bool fresh;
         out color ink = #ff0000;
-        void main() { count += 1.0; if (count > 1.5) shown = count; }
+        void main() {
+            count += 1.0;
+            if (float(queueVersion) != checked) { checked = float(queueVersion); fresh = true; ink = #00ff00; }
+        }
         """)
         m.beginFrame(); m.runMain()
-        XCTAssertEqual(m["count"], .float(1))
-        XCTAssertEqual(m["shown"], .float(0))
-        XCTAssertEqual(m["ink"], .color(0xFFFF_0000))
-        m.beginFrame(); m.runMain()
-        XCTAssertEqual(m["count"], .float(2))
-        XCTAssertEqual(m["shown"], .float(2))
+        XCTAssertEqual(m["ink"], .color(0xFFFF_0000), "its first value until it is set")
+        m.inputs["queueVersion"] = .int(1)
+        for _ in 0..<2 {
+            m.beginFrame(); m.runMain()
+            XCTAssertEqual(m["fresh"], .bool(true))
+            XCTAssertEqual(m["ink"], .color(0xFF00_FF00))
+        }
+        XCTAssertEqual(m["count"], .float(3))
     }
 
     /// A function may call one defined after it (Lucid's `hueish`); the Related tab's lists are inputs, empty here.

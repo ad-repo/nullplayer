@@ -138,6 +138,7 @@ enum PlexampFixture {
         m.inputs["vol"] = .float(1); m.inputs["vol_att"] = .float(1)
         m.inputs["artCurrent"] = .bool(true)
         m.inputs["artId"] = .int(1)
+        m.inputs["skipBackSecs"] = .float(PlexampSkinHost.skipBackSecs); m.inputs["skipForwardSecs"] = .float(PlexampSkinHost.skipForwardSecs)
         m.inputs["track"] = .record(["title": .string("Slow Weather"), "artist": .string("The Tidewater Band"),
                                      "album": .string("Coastline"), "addedBy": .string(""), "dj": .string(""),
                                      "number": .float(3), "disc": .float(1)])

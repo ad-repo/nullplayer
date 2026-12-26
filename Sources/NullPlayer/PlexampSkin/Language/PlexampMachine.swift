@@ -90,10 +90,10 @@ final class PlexampMachine {
         return actions
     }
 
-    /// Starts a frame: `out` variables are worked out afresh, and every stateful call starts again
-    /// from its site's first cell.
+    /// Starts a frame: every stateful call starts again from its site's first cell. An `out` variable keeps its
+    /// value until the program sets it again, as a `state` one does: language.md's own `oneAlbum` is set only on the
+    /// frames `queueVersion` changes, and Lucid's `ink` only as its colours do.
     func beginFrame() {
-        for (slot, g) in globals.enumerated() where g.qualifier == "out" { storage[slot] = g.initial }
         for site in sites { site.used = 0 }
     }
 

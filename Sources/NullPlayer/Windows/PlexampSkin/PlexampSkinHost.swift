@@ -74,7 +74,7 @@ final class PlexampSkinHost {
 
     /// How far the skip keys go, Plexamp's own defaults, which the icons they draw say (`track-skip-back-10`,
     /// `track-skip-forward-30`).
-    static let skipBackSecs: TimeInterval = 10, skipForwardSecs: TimeInterval = 30
+    nonisolated static let skipBackSecs: TimeInterval = 10, skipForwardSecs: TimeInterval = 30
 
     /// The seek bar's drag, shown in place of the player's position until it is let go.
     var scrubPosition: Double?
