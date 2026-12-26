@@ -29,8 +29,12 @@
 - **Plexamp skins, in debug builds.** **Skins ▸ Plexamp** wears skins written for Plexamp, a
   `.plexampskin` bundle or a bare `skin.json`, including every skin that ships with Plexamp: their
   layout, shaders, programs, particles, feedback trails, cover flows and their own play queue, in one
-  window you size freely. NullPlayer's windows take the skin's colours. Under construction and off in
-  release builds until it is finished.
+  window you size freely. NullPlayer's windows take the skin's colours. It opens as Plexamp's desktop
+  player does, measured against Plexamp itself: 960×640 with the queue beside the player, the traffic
+  lights over the skin, dark unless **Light Theme** is on, and the queue moving under the player in a
+  tall window. Right-click a queue row for the playlist menu; swipe a row away to remove it, hold and
+  drag to move it. Skin Settings, ratings, the waveform seek bar, casting, keyboard keys, dropped files,
+  UI Size and VoiceOver work with it. Under construction and off in release builds until it is finished.
 
 #### Classic skins and Audion faces
 
