@@ -428,7 +428,7 @@ Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
 
 Many AIMP skins show playlists as tabs: the playlists of the source the library is on (local, Plex,
 Subsonic, Jellyfin or Emby), by name, the one playing lit. When the queue came from none of them, it has
-a tab of its own before them ("Queue", or its name).
+a tab of its own before them, "Now Playing".
 
 - Double-click a playlist's tab to play it. It replaces the queue, as **Play and Replace Queue** does. The tab
   shows a spinner until the playlist's tracks are in, which for a long one on a server takes a few seconds.
