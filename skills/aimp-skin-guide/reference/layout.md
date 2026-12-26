@@ -24,7 +24,7 @@ What `AIMPSkinRenderer` implements, and what it does not yet.
    drawing order, resolving how each looks (`AIMPSkinLayout.Look`: everything the painter needs,
    from a key's frame and caption to a list's rows in view) and what it offers the pointer. It
    measures each item once a frame. Once laid out, each playlist scroll bar is sized by the
-   playlist laid out last before it (`withScrollBars`): its thumb in proportion to the rows in
+   playlist laid out last before it (`withScrolling`): its thumb in proportion to the rows in
    view, but a thumb picture with nothing to stretch by (no slice margins, no stretch rows) keeps
    its own height (`AIMPSkinLayout.thumb`; AIMP 5.40 draws CyberLink PowerPlayer's 31-px thumb 31
    px over a 42-row playlist, and the same picture sliced 6 and 6 about twice that).
@@ -526,7 +526,8 @@ until its first measure, so a saved corner is always the one of the window in us
 | `<control link="PlaylistSearch">` (classless, `.acs3`'s legacy box) | the same search over the box; its `Focused` and `Text` pins are not indexed and read 0, whatever the search state |
 | `SearchEdit` on `MLTable`/`MLGroupingTree.QuickSearch` | the empty box, inert: the library browser has its own search |
 | `TabControl` whose `Action` is a tabbed group's `Pages` | a tab per page from the row's start, captioned by the page's `DisplayName` through the `.lng` strings, each its caption's width plus `TextOffsetsActive` either side (at least its picture's, at most `AutoSizeMaxWidth`), at its picture's height; the shown page's in frame 1, the rest frame 0, in `FontActive` and `Font`; a click on a tab shows its page (Bliss_AIO's main tabs, A4's and Dark's settings tabs, as AIMP 5.40 draws them; `AIMPControlClass.pageTabs`) |
-| `PlaylistTabs`, `TabControl` on `prvPlaylistManager`/`prvMusicLibraryManager` | one lit tab: "Playlist", "Music Library", in the row `TabsOffset` sets in from the control's edges (FUi's library tabs 170 px in, after its title; `AIMPSkinControl.Tabs.row(in:)`) |
+| `PlaylistTabs`, `TabControl` on `prvPlaylistManager` | the library source's playlists, after the queue's own tab where it is none of them (`AIMPSkinPlayerSnapshot.playlistTabs`), the open one lit in frame 1, `IndentBetweenTabs` apart, in the row `TabsOffset` sets in. Only whole tabs draw, from the one `AIMPSkinTabScroll` starts at; the wheel and the `ScrollUp`/`ScrollDown` keys move it. In a row each is its picture's width, or with `AutoSize` its name's, at most `AutoSizeMaxWidth`; a longer name ends in "…". A double click opens a playlist: it replaces the queue, its tab lit, a spinner for its name, until its tracks are in; one with no track that can be loaded leaves the queue as it is. A server's playlists are listed only while it is the one connected (`AIMPSkinSourcePlaylists.refresh`). AIMP 5.40 instead turns to the next playlist by the wheel and keys, which here would replace the queue |
+| `TabControl` on `prvMusicLibraryManager` | one lit tab, "Music Library", in the row `TabsOffset` sets in from the control's edges (FUi's library tabs 170 px in, after its title; `AIMPSkinControl.Tabs.row(in:)`) |
 | `<control link="MLGroupingTree">`, `<control link="MLTable">` | the list's fill (`Look.libraryArea`), with NullPlayer's library browser over it in the window (`AIMPSkinLibraryHost`): over the lists' union where they lie together, over the largest alone where their union is more than a quarter bigger than they are (Soot's tree down the left, its table top right over its playlist: the browser over the table); a script's `Style.RowContentOffsets.Top`/`Bottom` on `MLTable` (BECHA's row-spacing key: 8, 4 or 2 a side) adds what passes 2 + 2 to the browser's rows |
 
 **The library lists are NullPlayer's library browser**, never a second one (review round 4,
@@ -754,5 +755,5 @@ playlist placement, ad-repo/nullplayer#1121).
 ## Not yet
 
 `LayoutSplitView` dragging, `AllowColoration` tinting,
-bundled fonts, scripts beyond the subset; bookmarks, playlist manager, several playlists; the skin's
+bundled fonts, scripts beyond the subset; bookmarks, playlist manager; the skin's
 library grouping presets, delete and search boxes (accepted as inert, `docs/aimp/backlog-archive.md` A115).

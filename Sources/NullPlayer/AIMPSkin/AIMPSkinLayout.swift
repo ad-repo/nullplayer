@@ -36,8 +36,7 @@ final class AIMPSkinLayout {
         var look: Look
         /// Its click targets, topmost last, and its tooltip.
         var targets: [AIMPSkinTarget]
-        /// Its item's rect, which a view scroll bar's clicks stop at once `withScrollBars` gives it
-        /// its target (`controls(of:in:)`).
+        /// Its item's rect, where the clicks of a target `withScrolling` gives it stop (`controls(of:in:)`).
         var hitClip: CGRect? = nil
         let hint: String?
         /// A key wired to what NullPlayer does not do: dimmed, and its tooltip says so.
@@ -96,11 +95,9 @@ final class AIMPSkinLayout {
         /// when the text shown is the empty box's hint (a `SearchEdit`'s), drawn in its colour and alignment.
         /// Left-aligned text starts `indent` in from the box's left edge.
         case search(String?, font: AIMPSkinFont, fill: UInt32? = nil, hint: AIMPSkinSearchHint? = nil, indent: CGFloat = AIMPSkinLayout.searchMinIndent)
-        /// `library`: the tab is the music library's, not the playlist's; `playing`: NullPlayer is playing.
-        case tabControl(AIMPSkinControl.Tabs, library: Bool, playing: Bool)
-        case playlistTabs(AIMPSkinControl.Tabs, playing: Bool)
-        /// A `TabControl`'s tabs over a tabbed group's pages (`AIMPControlClass.pageTabs`).
-        case pageTabs(AIMPSkinControl.Tabs, [AIMPSkinPageTab])
+        /// The tabs in view of a `TabControl` (over the playlists, the library or a tabbed group's pages) or
+        /// of `PlaylistTabs`, each `picture`'s first frame, its second where lit, drawn within `clip`.
+        case tabs([AIMPSkinTab], picture: AIMPSkinImage?, clip: CGRect?)
         case playlistBox(font: AIMPSkinFont?, centred: Bool)
         case equalizer(preamp: UInt32?, curve: UInt32?)
         case coverArt(AIMPControlClass.Cover)
@@ -189,8 +186,11 @@ final class AIMPSkinLayout {
     /// Items this layout hid by their `AutoHide` (`autoHides`).
     private(set) var autoHidden: Set<String> = []
     /// Each scroll view laid out, by name: how far it is scrolled, how far it can be, how much of
-    /// it is in sight and how tall its content is (`withScrollBars` sizes its bar by it).
+    /// it is in sight and how tall its content is (`withScrolling` sizes its bar by it).
     private(set) var scrolls: [String: Scroll] = [:]
+    /// Each playlist tab control laid out, by name: which of its tabs are in view (`withScrolling`
+    /// turns on the keys that scroll them where some are not).
+    var tabScrolls: [String: AIMPSkinTabScroll] = [:]
 
     struct Scroll {
         let top: CGFloat
@@ -277,7 +277,7 @@ final class AIMPSkinLayout {
         } else {
             root = form
         }
-        return Tree(root: withScrollBars(tree(root, in: CGRect(origin: .zero, size: size))), rootIsItem: rootName != nil,
+        return Tree(root: withScrolling(tree(root, in: CGRect(origin: .zero, size: size))), rootIsItem: rootName != nil,
                     autoHidden: autoHidden)
     }
 

@@ -53,7 +53,13 @@ extension AIMPSkinMainView {
             return
         }
         guard isInside(convert(event.locationInWindow, from: nil)) else { return }
-        guard let target = inputFrame?.target(at: canvasPoint(event)), !target.kind.movesWindow else { return drag.begin(event) }
+        let pressed = inputFrame?.target(at: canvasPoint(event))
+        // A double click alone, not the third press of a triple one: opening replaces the queue.
+        if case .playlistTab(let id?, let scroll)? = pressed?.kind, event.clickCount == 2 {
+            runtime?.openPlaylist(id, from: scroll)
+            return
+        }
+        guard let target = pressed, !target.kind.movesWindow else { return drag.begin(event) }
         let under = target.kind.passesDragsThrough ? draggable(at: canvasPoint(event)) : nil
         press.begin(target, under: under.map { ($0, event.locationInWindow) })
         interaction.pressed = target.control
@@ -148,7 +154,7 @@ extension AIMPSkinMainView {
         let rows = event.hasPreciseScrollingDeltas ? -event.scrollingDeltaY / 12 : -event.scrollingDeltaY * 3
         /// The whole rows the wheel moves: a trackpad's fractions of a row add up across its events
         /// (each of a slow swipe is less than one); a notched wheel's three rows a notch as they come.
-        func wholeRows() -> Int {
+        func wholeRows(_ rows: CGFloat) -> Int {
             guard event.hasPreciseScrollingDeltas else { return Int(rows.rounded()) }
             if event.phase == .began { playlistWheelRemainder = 0 }
             playlistWheelRemainder += rows
@@ -165,9 +171,18 @@ extension AIMPSkinMainView {
         default: maxTop = nil
         }
         if let maxTop {
-            let step = wholeRows()
+            let step = wholeRows(rows)
             guard step != 0 else { return }
             scrollPlaylist(by: step, maxTop: maxTop)
+            return
+        }
+        // Over the playlist tabs or the bare row beside them, where some are out of view: a tab a notch,
+        // more where the wheel is spun fast, or one for 30 points of a trackpad's swipe, along the row or
+        // up and down. AIMP's wheel turns to the next playlist there, which here would replace the queue.
+        if case .playlistTab(_, let scroll)? = target?.kind, scroll.maxTop > 0 {
+            let x = event.scrollingDeltaX, y = event.scrollingDeltaY, delta = abs(x) > abs(y) ? -x : -y
+            let tabs = event.hasPreciseScrollingDeltas ? wholeRows(delta / 30) : Int(delta.rounded(.awayFromZero))
+            if tabs != 0 { runtime?.scrollPlaylistTabs(scroll, by: tabs) }
             return
         }
         // Over a scroll view, even over a key in it, the wheel scrolls the view: 40 px a notch, or

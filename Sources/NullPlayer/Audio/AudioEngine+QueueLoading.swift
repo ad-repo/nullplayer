@@ -2,34 +2,35 @@ import AppKit
 import NullPlayerCore
 import Foundation
 
+/// A playlist as the queue knows it (`AudioEngine.queuePlaylist`), made by `LibraryPlayable.queuePlaylist`.
+struct QueuePlaylist: Equatable {
+    let name: String
+    /// Unlike its name, no other playlist's: the source and its server, then the playlist's own id there.
+    let id: String
+}
+
 extension AudioEngine {
     // MARK: - File Loading
 
-    /// Replaces the queue's tracks. A replacement is not the queue it was, so it drops the queue's name too;
-    /// a caller that loaded a playlist sets the name after this.
-    func replaceQueue(with tracks: [Track]) {
+    /// Replaces the queue's tracks, and with them the playlist it is: the one `tracks` are, nil for none.
+    func replaceQueue(with tracks: [Track], from source: QueuePlaylist? = nil) {
         playlist.removeAll()
         playlist.append(contentsOf: tracks)
-        playlistName = nil
+        queuePlaylist = source
     }
 
-    func loadFiles(_ urls: [URL]) {
+    func loadFiles(_ urls: [URL], from source: QueuePlaylist? = nil) {
         NSLog("loadFiles: %d URLs", urls.count)
         let tracks = importableTracks(urls)
-        loadTracks(tracks)
+        loadTracks(tracks, from: source)
         enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
 
     /// The playlist's Add ▸: `loadFiles` on an empty queue, otherwise appends behind it and leaves
     /// the current track playing.
     func appendFiles(_ urls: [URL]) {
-        // An empty queue loads, which replaces it and so drops its name; adding to it keeps the name.
-        guard !playlist.isEmpty else {
-            let name = playlistName
-            loadFiles(urls)
-            playlistName = name
-            return
-        }
+        // An empty queue loads, and stays the playlist it is.
+        guard !playlist.isEmpty else { return loadFiles(urls, from: queuePlaylist) }
         let tracks = importableTracks(urls)
         appendTracks(tracks)
         enrichPlaylistFormatsAsync(for: tracks.map(\.id))
@@ -102,24 +103,18 @@ extension AudioEngine {
         return RadioManager.shared.isActive && !shouldStopRadio
     }
     
-    /// Load tracks with metadata (for Plex and other sources with pre-populated info)
-    func loadTracks(_ tracks: [Track]) {
+    /// Whether `loadTracks` takes a track: a remote URL (a Plex or Subsonic stream) as it is, a local file while it exists.
+    static func isLoadable(_ track: Track) -> Bool {
+        track.url.scheme == "http" || track.url.scheme == "https" || FileManager.default.fileExists(atPath: track.url.path)
+    }
+
+    /// Load tracks with metadata (for Plex and other sources with pre-populated info). `source`: the
+    /// playlist they are.
+    func loadTracks(_ tracks: [Track], from source: QueuePlaylist? = nil) {
         NSLog("loadTracks: %d tracks, currentTrack=%@", tracks.count, currentTrack?.title ?? "nil")
         
-        // Filter out missing local files (remote URLs pass through)
-        var missingCount = 0
-        let validTracks = tracks.filter { track in
-            // Remote URLs (Plex/Subsonic streams) don't need file existence check
-            if track.url.scheme == "http" || track.url.scheme == "https" {
-                return true
-            }
-            // Local file - check existence
-            if FileManager.default.fileExists(atPath: track.url.path) {
-                return true
-            }
-            missingCount += 1
-            return false
-        }
+        let validTracks = tracks.filter(Self.isLoadable)
+        let missingCount = tracks.count - validTracks.count
         
         // Show single alert if any files were missing
         if missingCount > 0 {
@@ -153,7 +148,7 @@ extension AudioEngine {
         }
         isStreamingPlayback = false
         
-        replaceQueue(with: validTracks)
+        replaceQueue(with: validTracks, from: source)
 
         enrichPlaylistFormatsAsync(for: validTracks.map(\.id))
 

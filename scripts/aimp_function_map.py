@@ -88,6 +88,7 @@ NOTES = [
  ("provider", "prvEqualizer.Enabled", ("EQ on/off", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("provider", "prvEqualizer.Preamp", ("EQ preamp, read 0–100", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("menu", "pmStopOptions", ("Sleep Timer menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
+ ("menu", "pmPlaylistList", ("the library source's playlists, the open one checked; the playlist menu where it has none", "mapped", "seen 5.40", "it lists its playlists under W10's key, the open one bold (#1240)")),
  ("menu", "pmPlaylist[TL]*", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist")),
  ("menu", "pmNewPlaylist", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),
  ("menu", "pmPlayingFileBookmarks", ("the playlist menu", "mapped", "unverified", "the maintainer's assignment (`docs/aimp/control-assignments.md`)")),

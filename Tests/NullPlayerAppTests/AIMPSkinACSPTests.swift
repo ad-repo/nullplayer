@@ -415,9 +415,9 @@ final class AIMPSkinACSPTests: XCTestCase {
     /// Aorn AIO v1.0's tab row (#1169), which AIMP 5.40's conversion writes as `TabsOffset` 8,0,0,0,
     /// `TextOffsetsActive` 6,0,6,0 and a centred caption; version 2 keeps the keys in `[SKIN_WIDTHS]`.
     func testTheTabRowTakesItsOffsetsAndCentresItsCaption() throws {
-        let keys = "Offset=8\nActiveTabMargineOffset=4\nActiveTabTextOffset=-2\n"
+        let keys = "Offset=8\nActiveTabMargineOffset=4\nActiveTabTextOffset=-2\nCustomTabMargineOffset=6\nCustomTabTextOffset=2\n"
         for (version, text) in [(3, "[TabCtrl]\nActiveTab=Verdana,255,13,2\n\(keys)"),
-                                (2, "[SKIN_OBJS]\n[SKIN_FONTS]\nactivetab=Verdana,255,13,2\n[SKIN_WIDTHS]\n\(keys)")] {
+                                (2, "[SKIN_OBJS]\n[SKIN_FONTS]\nactivetab=Verdana,255,13,2\ncustomtab=Arial,255,12,0\n[SKIN_WIDTHS]\n\(keys)")] {
             let suffix = version == 2 ? "_skin" : ""
             let skin = try AIMPSkinLoader.load(data: Self.package(version: UInt8(version), entries: [
                 ("main.ini", Self.ini(text)), ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"PlaylistFrame\"/>".utf8)),
@@ -431,6 +431,8 @@ final class AIMPSkinACSPTests: XCTestCase {
             XCTAssertEqual(tabs.alignment, .center)
             XCTAssertEqual(tabs.offsets, AIMPSkinImage.Margins("6,-2,6,0"))
             XCTAssertEqual(tabs.activeFont.name, "Verdana")
+            XCTAssertEqual(tabs.idleOffsets, AIMPSkinImage.Margins("8,2,8,0"))
+            XCTAssertEqual(tabs.idleFont?.name, version == 2 ? "Arial" : nil)
         }
     }
 

@@ -48,6 +48,17 @@ enum LibraryBrowserSource: Equatable, Codable {
         }
     }
     
+    /// Whether its manager is connected to the server it names. The browser saves a source before that connects.
+    var isConnected: Bool {
+        switch self {
+        case .local, .radio, .youtube: return true
+        case .plex(let id): return PlexManager.shared.currentServer?.id == id
+        case .subsonic(let id): return SubsonicManager.shared.currentServer?.id == id
+        case .jellyfin(let id): return JellyfinManager.shared.currentServer?.id == id
+        case .emby(let id): return EmbyManager.shared.currentServer?.id == id
+        }
+    }
+
     /// Persistence key
     private static let userDefaultsKey = "BrowserSource"
     

@@ -284,8 +284,46 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// NullPlayer's playlist, for a skin's own playlist (Akai GX-F90's screen), and the playing row.
     var playlist = Playlist()
     var playlistIndex = -1
-    /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
+    /// The queue's name (`AudioEngine.queuePlaylist`), `defaultPlaylistName` for one that has none.
     var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
+    /// The playlists of the source the library is on, for a skin's playlist tabs, after the queue's own
+    /// (`AIMPSkinSourcePlaylists`), by `QueuePlaylist.id`; and the one the queue was loaded from, which
+    /// may be none of them, nil for no playlist: only then has the queue no name of its own.
+    var sourcePlaylists: [SourcePlaylist] = []
+    var openPlaylist: String?
+    /// The one being opened, its tracks still on their way.
+    var openingPlaylist: String?
+
+    struct SourcePlaylist: Equatable, Sendable {
+        let id: String
+        let name: String
+    }
+
+    struct PlaylistTab: Equatable, Sendable {
+        /// Nil for the queue's own.
+        let id: String?
+        let name: String
+        let lit: Bool
+        let isLoading: Bool
+    }
+
+    /// The playlist tabs a skin shows: the source's playlists, the one the queue was loaded from lit,
+    /// or the one on its way. A queue from none of them has its own tab before them:
+    /// under its name, or beside other playlists "Queue", where AIMP's "Default" would read as one of them.
+    var playlistTabs: [PlaylistTab] {
+        let unnamed = openPlaylist == nil && !sourcePlaylists.isEmpty, lit = litPlaylist
+        let queue = PlaylistTab(id: nil, name: unnamed ? "Queue" : playlistName, lit: lit == nil, isLoading: false)
+        let queueHasTab = !sourcePlaylists.contains { $0.id == openPlaylist }
+        return (queueHasTab ? [queue] : []) + sourcePlaylists.map {
+            PlaylistTab(id: $0.id, name: $0.name, lit: $0.id == lit, isLoading: $0.id == openingPlaylist)
+        }
+    }
+
+    /// The playlist whose tab is lit, by ID; nil for the queue's own.
+    var litPlaylist: String? {
+        [openingPlaylist, openPlaylist].compactMap { $0 }.first { id in sourcePlaylists.contains { $0.id == id } }
+    }
+
     /// Whether NullPlayer's music library is scanning (`prvMusicLibraryManager`'s background tasks).
     var libraryScanning = false
 

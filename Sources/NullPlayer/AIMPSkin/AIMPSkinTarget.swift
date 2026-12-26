@@ -57,6 +57,13 @@ struct AIMPSkinTarget: Equatable, Sendable {
         /// An AIMP 3.0 scroll bar's arrow key: a click scrolls the playlist `rows` (-1 up, 1 down),
         /// no further than `maxTop`.
         case playlistStep(rows: Int, maxTop: Int)
+        /// A playlist's tab in the skin's row of them, drawn from tab `scroll.top` on; `id`: the source's
+        /// playlist it stands for, nil the queue's own, or the bare row beside the tabs. A double click opens
+        /// it, the wheel scrolls the row.
+        case playlistTab(id: String?, scroll: AIMPSkinTabScroll)
+        /// A key that scrolls the playlist tabs (`PlaylistTabs.ScrollUp`, `ScrollDown`): a click moves
+        /// the row `tabs` (-1 or 1).
+        case playlistTabStep(tabs: Int, scroll: AIMPSkinTabScroll)
         /// A scroll view (`view`), over all it shows, which the wheel scrolls; or its scroll bar
         /// (`thumb` > 0), whose thumb a press or drag puts under the pointer. `maxTop` px of it can
         /// scroll out of sight.
@@ -80,8 +87,13 @@ struct AIMPSkinTarget: Equatable, Sendable {
             }
         }
 
-        /// A press on it moves the window (`face`).
-        var movesWindow: Bool { self == .face }
+        /// A press on it moves the window: a `face`, or a playlist's tab, which takes a double click.
+        var movesWindow: Bool {
+            switch self {
+            case .face, .playlistTab: true
+            default: false
+            }
+        }
 
         /// A key a press on may become a drag of the knob or slider under it, once the pointer moves.
         var passesDragsThrough: Bool {
@@ -189,6 +201,9 @@ enum AIMPSkinPopup: Sendable, Equatable {
     /// The playlist's own (`pmPlaylistMain`, `pmMisc`), adding files (`pmAdd`), taking them out
     /// (`pmDelete`), sorting (`pmSorting`).
     case playlist, add, remove, sort
+    /// The playlists the tabs show (`pmPlaylistList`), the open one checked: AIMP 5.40's way to those
+    /// out of view. The playlist's own menu where there are none.
+    case playlistList
     /// The EQ presets.
     case equalizer
     /// The library window's own menu (`pmMLMisc`, `pmMLMainMenu`): adding to the library and
@@ -226,8 +241,9 @@ enum AIMPSkinPopup: Sendable, Equatable {
         if Self.unavailableNames.contains(name) { self = .unavailable; return }
         switch name {
         case "pmManagePlaylist": self = .managePlaylist
-        // NullPlayer has one playlist: AIMP's playlist tabs, list and bookmarks menus are its menu.
-        case "pmPlaylistMain", "pmMisc", "pmPlaylistTabs", "pmPlaylistList", "pmNewPlaylist", "pmPlayingFileBookmarks":
+        case "pmPlaylistList": self = .playlistList
+        // NullPlayer has one playlist: AIMP's playlist tabs and bookmarks menus are its menu.
+        case "pmPlaylistMain", "pmMisc", "pmPlaylistTabs", "pmNewPlaylist", "pmPlayingFileBookmarks":
             self = .playlist
         case "pmStopOptions": self = .sleepTimer
         case "pmUtilities": self = .utilities

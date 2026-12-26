@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **204**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **205**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -119,7 +119,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
-   browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
+   browser since review round 4); left there: bookmarks, the playlist manager. The library source's
+   playlists are in the skin's playlist tabs (#1240).
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
 147. **An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site is not drawn** (split from
     row 48 (d), 2026-12-18; ad-repo/nullplayer#851): 35 catalogue skins dock their equalizer in such a
@@ -300,6 +301,13 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Analogue's `tcCoverArt` page locks neither side and still sizes only across. The least and most
     width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
     locks, and both limits are measured in AIMP 5.40.
+
+204. **A playlist saved to a server gets no tab until the source reloads** (review of #1240, 2026-12-25; read from
+    code). `createPlaylist` in `SubsonicManager`, `JellyfinManager` and `EmbyManager`, `SubsonicManager.deletePlaylist`
+    and `PlexManager.fetchPlaylists` set `cachedPlaylists` and post nothing, so `LibrarySourceObserver` never hears
+    and the skin's playlist tabs keep the old list. A WMP skin's playlist chooser has the same gap and shares the
+    observer, so a fix there changes both families and needs the maintainer's say. **Done when** each manager says
+    its playlists changed, the tabs list a playlist just saved, and what WMP skins do about it is decided.
 
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
@@ -484,9 +492,9 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     which `AIMPSkinAIMP3+Shape` has already placed by its `TabsOffset`; only a comment ties the two,
     so a later change passing that offset for an AIMP 3.0 tab would apply it twice. `row(in:)`'s doc
     says it is nil only when the offsets leave no room, but a row can be non-nil and lie wholly
-    outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a
+    outside the control (`0,30,0,-40` on a 20-px control), where `drawTabs` draws nothing. And a
     `PlaylistTabs` tab with no picture now takes its fallback height (`min(height, 20)`) from the
-    offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
+    offset row, not the control (`AIMPSkinLayout.playlistTabs`; a `TabControl`'s `controlTabSize` uses a fixed 20).
     **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
     the fallback height's source is chosen and tested.
 

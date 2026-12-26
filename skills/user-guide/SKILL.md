@@ -424,6 +424,20 @@ record:
 
 Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
 
+### Playlist tabs (AIMP skins)
+
+Many AIMP skins show playlists as tabs: the playlists of the source the library is on (local, Plex,
+Subsonic, Jellyfin or Emby), by name, the one playing lit. When the queue came from none of them, it has
+a tab of its own before them ("Queue", or its name).
+
+- Double-click a playlist's tab to play it. It replaces the queue, as **Play and Replace Queue** does. The tab
+  shows a spinner until the playlist's tracks are in, which for a long one on a server takes a few seconds.
+  A playlist whose files are all missing leaves the queue as it is.
+- A server's playlists show once NullPlayer has connected to it.
+- Where more tabs than fit, scroll over them with the wheel or a trackpad swipe, or use the skin's own arrow keys
+  for them, if it has any.
+- A skin's "Playlists list" key (W10's three lines at the end of its tabs) lists them all in a menu.
+
 ### Mini Player (AIMP skins)
 
 Most AIMP skins ship a Mini Player. The skin's Minimize key swaps the player for it, where the

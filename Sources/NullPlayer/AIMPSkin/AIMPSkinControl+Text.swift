@@ -269,14 +269,14 @@ extension AIMPSkinControl {
         }
     }
 
-    /// NullPlayer's one playlist as the skin draws its tabs: AIMP 4's `TabControl` over
-    /// `prvPlaylistManager` (or the library's), and `PlaylistTabs`.
+    /// How a skin draws its tabs: AIMP 4's `TabControl` over `prvPlaylistManager` (the playlists), the
+    /// library or a tabbed group's pages, and `PlaylistTabs`.
     struct Tabs: Sendable {
         /// The manager a `TabControl` is bound to; one bound to neither is a picture.
-        let source: String?
+        var source: String?
         /// `SkinTab` (or `TabSkin`), and `TabsOptions`' `Skin`.
-        let picture: String?
-        let optionsPicture: String?
+        var picture: String?
+        var optionsPicture: String?
         /// A `TabControl`'s caption font; `PlaylistTabs`' lit tab's, and while playing.
         let font: AIMPSkinFont
         let activeFont: AIMPSkinFont
@@ -284,20 +284,29 @@ extension AIMPSkinControl {
         /// `VerticalLayout`: a column of tabs.
         let isVertical: Bool
         /// `TextOffsetsActive` (l, t, r, b), and the caption's `TextAlignment` (centred unless it says not).
-        let offsets: AIMPSkinImage.Margins?
+        var offsets: AIMPSkinImage.Margins?
         let alignment: AIMPSkinTextAlign
         /// `TabsOffset` (l, t, r, b): the row of tabs set in from the control's edges, the first tab
         /// `left` in. FUi v2.1.2's library tabs start 170 px in, after the "Media Library" title over
         /// the same control (ad-repo/nullplayer#1055). Nil for an AIMP 3.0 skin, which places its
         /// tab itself (`AIMPSkinAIMP3`).
-        let rowOffsets: AIMPSkinImage.Margins?
+        var rowOffsets: AIMPSkinImage.Margins?
         /// Bound to the library's `DataSources`: its tabs are the sources, NullPlayer's library its
         /// local files (AIMP 5.40 names Soot's first tab "Local files").
         var listsSources = false
         /// `TabsOptions`' `Font`: an idle tab's caption, beside the lit one's `activeFont`.
         var idleFont: AIMPSkinFont?
-        /// `TabsOptions`' `AutoSizeMaxWidth`: the widest a tab grows for its caption.
+        /// `TabsOptions`' `AutoSize`: a tab in a row grows for its caption (`tabWidth`), no wider than
+        /// `AutoSizeMaxWidth`.
+        var autoSizes = false
         var maxWidth: CGFloat?
+        /// `TextOffsets`: an idle tab's caption set in, as `offsets` sets in the lit one's; nil for the same.
+        var idleOffsets: AIMPSkinImage.Margins?
+        /// `IndentBetweenTabs`: the gap between two tabs, an overlap where negative.
+        var spacing: CGFloat = 0
+
+        /// How far a playlist tab's caption is set in from its edges.
+        func captionOffsets(lit: Bool) -> AIMPSkinImage.Margins? { lit ? offsets : idleOffsets ?? offsets }
 
         /// Where the row of tabs lies in `control`: set in by `rowOffsets`, which may reach above it
         /// (`2,-3,2,0`; the tabs are drawn within the control); nil when they leave no room.
