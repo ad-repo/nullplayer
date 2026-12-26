@@ -90,7 +90,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         }
         if let skin = presented?.skin {
-            settingsStore.apply(to: skin.machine, skin: skin.name, settings: PlexampSkinSetting.parse(skin.json["settings"]))
+            settingsStore.apply(to: skin)
         }
         skinView.skin = presented?.skin
     }
@@ -98,7 +98,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     // MARK: - Skin settings (skins.md § `settings`)
 
     /// The worn skin's settings, for Skins › Plexamp › Skin Settings.
-    var skinSettings: [PlexampSkinSetting] { skinView.skin.map { PlexampSkinSetting.parse($0.json["settings"]) } ?? [] }
+    var skinSettings: [PlexampSkinSetting] { skinView.skin?.settings ?? [] }
 
     /// Each setting's value as the skin reads it now.
     var skinSettingValues: [String: Double] {

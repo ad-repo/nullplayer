@@ -130,8 +130,8 @@ struct PlexampSkinSettingsStore {
     func reset(skin: String) { defaults.removeObject(forKey: Self.key(skin)) }
 
     /// Puts the kept choices into a machine just loaded (each a `state float` the skin needn't declare).
-    func apply(to machine: PlexampMachine, skin: String, settings: [PlexampSkinSetting]) {
-        let kept = values(for: skin)
-        for s in settings { machine[s.key] = .float(kept[s.key] ?? s.initial) }
+    func apply(to skin: PlexampSkin) {
+        let kept = values(for: skin.name)
+        for s in skin.settings { skin.machine[s.key] = .float(kept[s.key] ?? s.initial) }
     }
 }

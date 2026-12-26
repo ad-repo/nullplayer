@@ -353,17 +353,14 @@ final class EqualizerStudioView: NSView {
     private var surfaceStyle: SkinnedSurfaceStyle {
         let wm = WindowManager.shared
         if let style = hostStyle { return style }
-        let family = wm.uiMode.controllerFamily
-        // A foreign skin lends a style once it is up; until then, the neutral one.
-        if family.hostsForeignSkin { return Self.neutralStyle }
-        switch family {
+        switch wm.uiMode.controllerFamily {
         case .classic:
             return SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(classic: wm.currentSkin?.playlistColors ?? .default))
         case .nullPlayerModern:
             return ModernSkinEngine.shared.currentSkin.map {
                 SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(modern: $0.config.palette))
             } ?? Self.neutralStyle
-        // Foreign families returned above, once `hostsForeignSkin` is checked.
+        // A foreign skin lends a style once it is up; until then, the neutral one.
         case .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp:
             return Self.neutralStyle
         }

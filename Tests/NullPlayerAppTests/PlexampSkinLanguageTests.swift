@@ -3,7 +3,7 @@ import XCTest
 
 /// The skin language's semantics (`plexamp-skin-guide/reference/format.md`, the spec's `language.md`).
 final class PlexampSkinLanguageTests: XCTestCase {
-    private func machine(_ program: String, settings: [PlexampSkinProgram.Setting] = []) throws -> PlexampMachine {
+    private func machine(_ program: String, settings: [PlexampSkinSetting] = []) throws -> PlexampMachine {
         try PlexampSkinProgram.makeMachine(program: program, library: nil, settings: settings, published: [])
     }
 
@@ -138,7 +138,7 @@ final class PlexampSkinLanguageTests: XCTestCase {
         let m = try machine("""
         state float mode;
         void onTap(Tap t) { mode = mode >= 2.0 ? 0.0 : mode + 1.0; skin.haptic("select"); skin.next(); }
-        """, settings: [.init(key: "finish", initial: 3)])
+        """, settings: PlexampSkinSetting.parse([["key": "finish", "default": 3]]))
         XCTAssertEqual(try eval("finish == 3", m), .bool(true))
         XCTAssertTrue(m.runHandler("onTap", [.record([:])]))
         XCTAssertEqual(m["mode"], .float(1))
@@ -197,7 +197,7 @@ final class PlexampSkinLanguageTests: XCTestCase {
             PlexampCorpus.walk(json) { key, value in if key == "as", let s = value as? String, !s.hasPrefix("$") { published.append(s) } }
             do {
                 _ = try PlexampSkinProgram.makeMachine(program: json["program"] as? String, library: json["library"] as? String,
-                                                       settings: PlexampSkinProgram.settings(from: json["settings"]),
+                                                       settings: PlexampSkinSetting.parse(json["settings"]),
                                                        published: published)
             } catch {
                 failures.append("\(name): \(error)")

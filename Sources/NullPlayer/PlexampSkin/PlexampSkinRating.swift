@@ -15,26 +15,19 @@ enum PlexampRatingState: Hashable {
     }
 }
 
-/// What a rating key's action does to the track's rating.
-enum PlexampRatingAction: Equatable {
-    /// Not a rating key's action.
-    case notRating
-    /// The track's new rating, nil to clear it.
-    case set(Int?)
-}
-
 /// A rating key's action on the track's rating, 0–10 as the app keeps it (`TrackRatingService`), nil
-/// unrated (skins.md § Actions: `rate` steps one more star each press, clearing after five; `rate:<n>`
-/// sets n, or clears it when it is already n).
+/// unrated (skins.md § Actions).
 enum PlexampSkinRating {
-    static func rated(_ action: String, current: Int?) -> PlexampRatingAction {
-        if action == "rate" {
-            let stars = TrackRatingService.stars(fromRating: current ?? 0)
-            return .set(stars >= 5 ? nil : TrackRatingService.rating(fromStars: stars + 1))
-        }
-        guard action.hasPrefix("rate:"), let n = Int(action.dropFirst(5)) else { return .notRating }
+    /// `rate`: one more star each press, clearing after five.
+    static func stepped(_ current: Int?) -> Int? {
+        let stars = TrackRatingService.stars(fromRating: current ?? 0)
+        return stars >= 5 ? nil : TrackRatingService.rating(fromStars: stars + 1)
+    }
+
+    /// `rate:<n>`: sets n, or clears it when it is already n.
+    static func set(_ n: Int, current: Int?) -> Int? {
         let wanted = max(0, min(10, n))
-        return .set(current == wanted || wanted == 0 ? nil : wanted)
+        return current == wanted || wanted == 0 ? nil : wanted
     }
 
     /// The `rating` input: 0–10, -1 unrated (language.md § Inputs).

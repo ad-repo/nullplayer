@@ -289,10 +289,10 @@ final class PlexampSkinHost {
         }
     }
 
-    /// A rating key: the playing track's rating stepped or set, shown at once and written to its source.
-    private func rate(_ action: String) -> Bool {
-        guard let track = engine.currentTrack, TrackRatingService.isRateable(track),
-              case .set(let rating) = PlexampSkinRating.rated(action, current: ratings[track.id]?.rating) else { return false }
+    /// A rating key: the playing track's rating made another, shown at once and written to its source.
+    private func rate(_ change: (Int?) -> Int?) -> Bool {
+        guard let track = engine.currentTrack, TrackRatingService.isRateable(track) else { return false }
+        let rating = change(ratings[track.id]?.rating)
         ratings[track.id] = PlexampRatingState(rating: rating)
         Task { try? await TrackRatingService.shared.setRating(rating, for: track) }
         return true
@@ -359,65 +359,10 @@ final class PlexampSkinHost {
 
     // MARK: - Actions
 
-    /// A key's `action`, as its NullPlayer counterpart; false for one it has none for. `menuAt` opens a
+    /// A skin's action, a key's or its program's, as NullPlayer's own; false for one it can't do now. `menuAt` opens a
     /// menu over the key: the player's (nil) or the one given.
     @discardableResult
-    func perform(_ action: String, entry: PlexampValue?, machine: PlexampMachine, menuAt: (NSMenu?) -> Void,
-                 queue: () -> Void) -> Bool {
-        if action.hasPrefix("flip:") {
-            let name = String(action.dropFirst(5))
-            machine[name] = .float(machine[name].truth ? 0 : 1)
-            return true
-        }
-        if action.hasPrefix("set:") || action.hasPrefix("cycle:") {
-            let body = action.drop { $0 != ":" }.dropFirst()
-            let parts = body.split(separator: "=", maxSplits: 1).map(String.init)
-            guard parts.count == 2, let n = Double(parts[1]) else { return false }
-            if action.hasPrefix("set:") {
-                machine[parts[0]] = .float(n)
-            } else {
-                machine[parts[0]] = .float((machine[parts[0]].number + 1).truncatingRemainder(dividingBy: max(n, 1)))
-            }
-            return true
-        }
-        if action.hasPrefix("rate") { return rate(action) }
-        switch action {
-        case "toggle": engine.state == .playing ? engine.pause() : engine.play()
-        case "prev": engine.previous()
-        case "next", "nextAlbum": engine.next()
-        case "shuffle": engine.shuffleEnabled.toggle()
-        case "repeat": engine.repeatEnabled.toggle()
-        case "skipBack": engine.seekBy(seconds: -Self.skipBackSecs)
-        case "skipForward": engine.seekBy(seconds: Self.skipForwardSecs)
-        case "endFormat":
-            UserDefaults.standard.set(!showsRemaining, forKey: Self.endFormatKey)
-        case "mute":
-            if let kept = mutedVolume {
-                engine.volume = kept
-                mutedVolume = nil
-            } else {
-                mutedVolume = engine.volume
-                engine.volume = 0
-            }
-        case "menu": menuAt(nil)
-        case "cast", "speakers": menuAt(ContextMenuBuilder.buildOutputDevicesMenu())
-        case "queue": queue()
-        // The signal path's nearest NullPlayer counterpart: the audio analysis of what plays.
-        case "signalPath": WindowManager.shared.toggleAudioAnalysis()
-        case "eq": WindowManager.shared.toggleEqualizer()
-        case "close": WindowManager.shared.mainWindowController?.window?.miniaturize(nil)
-        case "play":
-            let index = Int(PlexampBuiltins.member(entry ?? .void, "queueIndex").number)
-            guard engine.playlist.indices.contains(index) else { return false }
-            engine.playTrack(at: index)
-        default:
-            return false
-        }
-        return true
-    }
-
-    /// A handler's request (`skin.next()`…).
-    func perform(_ action: PlexampAction) {
+    func perform(_ action: PlexampAction, menuAt: (NSMenu?) -> Void, queue: () -> Void) -> Bool {
         switch action {
         case .play: engine.play()
         case .pause: engine.pause()
@@ -426,10 +371,35 @@ final class PlexampSkinHost {
         case .previous: engine.previous()
         case .shuffle: engine.shuffleEnabled.toggle()
         case .repeatMode: engine.repeatEnabled.toggle()
+        case .skipBack: engine.seekBy(seconds: -Self.skipBackSecs)
+        case .skipForward: engine.seekBy(seconds: Self.skipForwardSecs)
         case .seek(let seconds): engine.seek(to: max(0, seconds))
         case .setVolume(let level): setVolume(level)
-        case .haptic: break
+        case .mute:
+            if let kept = mutedVolume {
+                engine.volume = kept
+                mutedVolume = nil
+            } else {
+                mutedVolume = engine.volume
+                engine.volume = 0
+            }
+        case .equalizer: WindowManager.shared.toggleEqualizer()
+        case .playEntry(let index):
+            guard engine.playlist.indices.contains(index) else { return false }
+            engine.playTrack(at: index)
+        case .stepRating: return rate(PlexampSkinRating.stepped)
+        case .setRating(let n): return rate { PlexampSkinRating.set(n, current: $0) }
+        case .endFormat: UserDefaults.standard.set(!showsRemaining, forKey: Self.endFormatKey)
+        case .menu: menuAt(nil)
+        case .outputs: menuAt(ContextMenuBuilder.buildOutputDevicesMenu())
+        case .queue: queue()
+        // The signal path's nearest NullPlayer counterpart: the audio analysis of what plays.
+        case .signalPath: WindowManager.shared.toggleAudioAnalysis()
+        case .close: WindowManager.shared.mainWindowController?.window?.miniaturize(nil)
+        // No haptics on a Mac; the variables' are the machine's (`PlexampMachine.change`).
+        case .haptic, .flip, .set, .cycle: return false
         }
+        return true
     }
 
     func seek(toShare share: Double) {

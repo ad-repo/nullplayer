@@ -7,7 +7,7 @@ extension PlexampSkinMainView {
     override func mouseDown(with event: NSEvent) {
         // The host's round close button (`PlexampSkinStage.hostCloseRect`) does what a skin's `close` key does.
         if let stage, let r = stage.hostCloseRect, r.contains(viewPoint(event)) {
-            _ = host.perform("close", entry: nil, machine: stage.machine, menuAt: { _ in }, queue: {})
+            perform(.close)
             return
         }
         guard let h = hit(viewPoint(event)) else {
@@ -151,12 +151,15 @@ extension PlexampSkinMainView {
             machine.runHandler("onTap", [.record(["node": .node(0), "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
         }
         let action = n.type == "text" ? Self.textAction(n) : (n.node.value("action", machine: machine)?.text ?? "")
-        guard !action.isEmpty else { return }
-        _ = host.perform(action, entry: n.entry, machine: machine, menuAt: { [weak self] menu in
-            guard let self else { return }
-            if let menu { menu.popUp(positioning: nil, at: viewPoint, in: self) } else { self.onMenu?(viewPoint) }
-        },
-                         queue: { [weak self] in self?.toggleQueue() })
+        guard let action = PlexampAction(key: action, entry: n.entry), !machine.change(action) else { return }
+        perform(action, menuAt: viewPoint)
+    }
+
+    /// Does one of the player's actions, a menu it opens at `point`.
+    func perform(_ action: PlexampAction, menuAt point: NSPoint = .zero) {
+        host.perform(action, menuAt: { menu in
+            if let menu { menu.popUp(positioning: nil, at: point, in: self) } else { onMenu?(point) }
+        }, queue: toggleQueue)
     }
 
     /// A right-click on a queue row opens NullPlayer's playlist menu for it; anywhere else the skin's menu.

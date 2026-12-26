@@ -1,13 +1,5 @@
 import Foundation
 
-/// What a handler asked the player for (`language.md` § *Events and actions*).
-enum PlexampAction: Equatable {
-    case play, pause, toggle, next, previous, nextAlbum, shuffle, repeatMode
-    case seek(Double)
-    case setVolume(Double)
-    case haptic(String)
-}
-
 /// A compiled skin program and its storage: the `state`, `out` and `const` variables, the settings
 /// and the published node geometry, kept from frame to frame. One machine runs a skin's `main()`, its
 /// handlers and every expression of its tree, which all read the same names.

@@ -25,15 +25,16 @@ final class PlexampSkinSettingsTests: XCTestCase {
         defaults.removePersistentDomain(forName: "PlexampSkinSettingsTests")
         let store = PlexampSkinSettingsStore(defaults: defaults)
         store.set(1, for: "finish", skin: "Nano")
-        let machine = try PlexampSkinProgram.makeMachine(program: nil, library: nil,
-                                                         settings: PlexampSkinProgram.settings(from: json), published: [])
-        store.apply(to: machine, skin: "Nano", settings: settings)
-        XCTAssertEqual(machine["finish"], .float(1), "the kept choice comes back")
-        XCTAssertEqual(machine["glow"], .float(1), "an unchosen one keeps the skin's default")
-        let other = try PlexampSkinProgram.makeMachine(program: nil, library: nil,
-                                                       settings: PlexampSkinProgram.settings(from: json), published: [])
-        store.apply(to: other, skin: "Wheel", settings: settings)
-        XCTAssertEqual(other["finish"], .float(0), "another skin's choices are its own")
+        func skin(_ name: String) throws -> PlexampSkin {
+            try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/\(name).json"), name: name, json: [
+                "format": 0, "name": name, "settings": json, "root": ["type": "box"]], root: nil))
+        }
+        let nano = try skin("Nano"), other = try skin("Wheel")
+        store.apply(to: nano)
+        XCTAssertEqual(nano.machine["finish"], .float(1), "the kept choice comes back")
+        XCTAssertEqual(nano.machine["glow"], .float(1), "an unchosen one keeps the skin's default")
+        store.apply(to: other)
+        XCTAssertEqual(other.machine["finish"], .float(0), "another skin's choices are its own")
         store.reset(skin: "Nano")
         XCTAssertTrue(store.values(for: "Nano").isEmpty)
     }

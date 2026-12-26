@@ -266,7 +266,7 @@ final class PlexampSkinMainView: NSView {
             CATransaction.commit()
         }
         lastDrawn = Date()
-        for action in done.actions { host.perform(action) }
+        for action in done.actions { perform(action) }
     }
 
     // MARK: - Hit testing

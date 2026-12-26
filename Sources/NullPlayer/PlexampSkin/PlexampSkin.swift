@@ -45,6 +45,8 @@ final class PlexampSkin {
 
     let package: PlexampSkinPackage
     let machine: PlexampMachine
+    /// The choices it gives the listener (skins.md § `settings`).
+    let settings: [PlexampSkinSetting]
     private var trees: [PlexampTreeVariant: Tree] = [:]
 
     lazy var words = PlexampSkinWords(json: package.json)
@@ -60,6 +62,7 @@ final class PlexampSkin {
     /// or a tree that doesn't expand, fails the load naming why.
     init(package: PlexampSkinPackage) throws {
         self.package = package
+        settings = PlexampSkinSetting.parse(package.json["settings"])
         // A node can publish its geometry in a tree no variant here wears (`when: "tv"`), and another
         // tree still reads it: every literal `as` counts, as well as those parameters give.
         var published = Self.literalNames(package.json)
@@ -72,7 +75,7 @@ final class PlexampSkin {
         do {
             machine = try PlexampSkinProgram.makeMachine(program: package.json["program"] as? String,
                                                          library: package.json["library"] as? String,
-                                                         settings: PlexampSkinProgram.settings(from: package.json["settings"]),
+                                                         settings: settings,
                                                          published: published.sorted())
         } catch let error as PlexampSyntaxError {
             throw PlexampSkinLoadError(code: "PLX0004", message: "the program doesn't compile: \(error)")

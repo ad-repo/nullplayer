@@ -10,25 +10,7 @@ enum PlexampSkinProgram {
     static let externals: Set<String> = ["nodes", "item", "self", "i", "n", "x", "y", "rad", "ang", "nw", "nh",
                                          "nx", "ny", "w", "wn", "c", "link", "linkHovered"]
 
-    struct Setting {
-        var key: String
-        var initial: Double
-    }
-
-    static func settings(from json: Any?) -> [Setting] {
-        ((json as? [[String: Any]]) ?? []).compactMap { entry in
-            guard let key = entry["key"] as? String else { return nil }
-            let initial: Double
-            switch entry["default"] {
-            case let b as Bool: initial = b ? 1 : 0
-            case let n as NSNumber: initial = n.doubleValue
-            default: initial = 0
-            }
-            return Setting(key: key, initial: initial)
-        }
-    }
-
-    static func makeMachine(program: String?, library: String?, settings: [Setting], published: [String]) throws -> PlexampMachine {
+    static func makeMachine(program: String?, library: String?, settings: [PlexampSkinSetting], published: [String]) throws -> PlexampMachine {
         let machine = PlexampMachine()
         for s in settings {
             machine.declare(s.key, type: "float", qualifier: "setting", initial: .float(s.initial))
