@@ -24,6 +24,24 @@ final class BMPParserTests: XCTestCase {
         XCTAssertEqual(pixel(atX: 1, y: 0, in: image), RGBA(0, 0, 255, 255))
     }
 
+    func testOversizedDimensionsAreRejectedBeforeAllocation() {
+        // A 54-byte header claiming 2^31 - 1 by 2^31 - 1 pixels: the product overflows Int.
+        var header = Data(count: 54)
+        header[0] = 0x42
+        header[1] = 0x4D
+        header[10] = 54
+        header[14] = 40
+        for offset in [18, 22] {
+            header[offset] = 0xFF
+            header[offset + 1] = 0xFF
+            header[offset + 2] = 0xFF
+            header[offset + 3] = 0x7F
+        }
+        header[26] = 1
+        header[28] = 24
+        XCTAssertNil(BMPParser.parse(data: header))
+    }
+
     private func makeFourBitBMP() -> Data {
         let palette: [(r: UInt8, g: UInt8, b: UInt8)] = [
             (0, 0, 0),

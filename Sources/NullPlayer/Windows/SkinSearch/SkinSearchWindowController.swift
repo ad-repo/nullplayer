@@ -393,6 +393,12 @@ final class SkinSearchWindowController: NSWindowController, NSWindowDelegate, NS
         return item
     }
 
+    /// A card that scrolled off gives up its picture's turn in the draw queue, even if no card reuses its item.
+    func collectionView(_ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
+                        forRepresentedObjectAt indexPath: IndexPath) {
+        (item as? SkinCardItem)?.cancelPreview()
+    }
+
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
         collectionView.deselectItems(at: indexPaths)
         guard let index = indexPaths.first?.item, cards.indices.contains(index) else { return }
@@ -425,8 +431,10 @@ private final class SkinCardItem: NSCollectionViewItem {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        loading?.cancel()
+        cancelPreview()
     }
+
+    func cancelPreview() { loading?.cancel() }
 
     override func loadView() {
         let card = NSView()
@@ -493,7 +501,9 @@ private final class SkinCardItem: NSCollectionViewItem {
             picture.image = image
             return
         }
-        picture.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)?
+        // A drawn fallback stays up while a server picture is asked for; the server's replaces it.
+        picture.image = SkinPreviewStore.drawnFallback(key: card.previewKey)
+            ?? NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 32, weight: .light))
         loading = Task { @MainActor in
             let image = await SkinPreviewStore.preview(key: card.previewKey, skin: card.local, thumbnail: card.thumbnail,

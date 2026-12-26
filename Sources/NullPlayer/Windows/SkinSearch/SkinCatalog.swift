@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 
 /// The skins Skin Search and Favorites list: every skin installed on this Mac and, for Skin Search,
 /// nullplayer.fyi's catalog of certified skins. It knows nothing of any one family: a local skin is its
@@ -15,8 +16,12 @@ enum SkinCatalog {
         var name: String { row.title }
         var slug: String { SkinCatalog.slug(mode: mode, name: name) }
         /// Names this skin's snapshot. Family-qualified, so Original and Metal skins with one name stay apart,
-        /// and prefixed, so it never equals a site slug.
-        var previewKey: String { "local-\(mode.rawValue)-\(slug)" }
+        /// and prefixed, so it never equals a site slug. The name's digest keeps "Foo (Blue)" and "Foo-Blue",
+        /// which share a slug, apart.
+        var previewKey: String {
+            let digest = SHA256.hash(data: Data(name.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+            return "local-\(mode.rawValue)-\(slug)-\(digest)"
+        }
         /// On screen now: a `.wal` row stays ticked while another family is shown.
         var isShown: Bool { row.state == .on && mode == WindowManager.shared.uiMode }
         /// The skin's file when it is a Classic `.wsz` in the Skins folder, read once from the row in `localSkins()`.

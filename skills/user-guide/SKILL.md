@@ -835,7 +835,7 @@ visual mode.
   family's menu row does, switching family first. The card of the skin on screen is outlined. The
   star on an installed skin's card adds it to Favorites or removes it, and the **Favorites** tab shows only
   those. A card's preview is a snapshot of the main window, saved to
-  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>.png` (family-qualified,
+  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>-<name digest>.png` (family-qualified,
   so an Original and a Metal skin of one name stay apart) whenever the window comes to the
   front, else the nullplayer.fyi thumbnail, else the skin drawn here without applying it
   (`SkinHeadlessRenderer`, when its card is first shown, kept in `SkinPreviews/drawn/`), else an icon: a

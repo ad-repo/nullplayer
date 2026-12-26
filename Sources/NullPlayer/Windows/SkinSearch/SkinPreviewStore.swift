@@ -8,7 +8,9 @@ import ImageIO
 /// Disk reads, downloads and PNG encodes run off the main thread; only the decoded picture comes back.
 @MainActor
 enum SkinPreviewStore {
+    /// Snapshots and server pictures. A drawn fallback is kept apart, so a server picture that arrives later still wins.
     private static let cache = NSCache<NSString, NSImage>()
+    private static let drawnCache = NSCache<NSString, NSImage>()
     /// Pictures whose download failed this session, and skins that would not draw; not tried again.
     private static var misses = Set<String>()
 
@@ -19,6 +21,9 @@ enum SkinPreviewStore {
 
     /// The picture already in memory, so a redrawn card shows it at once instead of its icon.
     static func cached(key: String) -> NSImage? { cache.object(forKey: key as NSString) }
+
+    /// The drawn fallback already in memory: shown while a server picture is still on its way.
+    static func drawnFallback(key: String) -> NSImage? { drawnCache.object(forKey: key as NSString) }
 
     /// A snapshot taken here first, else the server's picture: the copy saved by an earlier download,
     /// else downloaded from `thumbnail` and saved, else drawn from the installed skin and saved, else nil.
@@ -37,18 +42,21 @@ enum SkinPreviewStore {
             previewsFolder.appendingPathComponent("server/\($0.host ?? "site")/\($0.lastPathComponent)")
         }
         let snapshot = skin.map { previewsFolder.appendingPathComponent("\($0.previewKey).png") }
-        var picture = await loadPicture(snapshot: snapshot, saved: saved, download: download)
+        let picture = await loadPicture(snapshot: snapshot, saved: saved, download: download)
         // The card scrolled away: nothing is drawn for it, and a download it cut short is no miss.
         if picture == nil, Task.isCancelled { return nil }
-        if picture == nil, let skin { picture = await draw(skin) }
+        if picture == nil, let download { misses.insert(download.absoluteString) }
         // A snapshot saved while a download waited is the preview, not the picture that came back.
         if let hit = cached(key: key) { return hit }
-        guard let picture else {
-            if let download { misses.insert(download.absoluteString) }
-            return nil
-        }
+        if let picture { return remember(picture, in: cache, key: key) }
+        guard let skin else { return nil }
+        if let drawn = drawnFallback(key: key) { return drawn }
+        return await draw(skin).map { remember($0, in: drawnCache, key: key) }
+    }
+
+    private static func remember(_ picture: CGImage, in store: NSCache<NSString, NSImage>, key: String) -> NSImage {
         let image = NSImage(cgImage: picture, size: .zero)
-        cache.setObject(image, forKey: key as NSString)
+        store.setObject(image, forKey: key as NSString)
         return image
     }
 
@@ -66,9 +74,14 @@ enum SkinPreviewStore {
         let key = skin.previewKey, folder = previewsFolder.appendingPathComponent("drawn", isDirectory: true)
         let (mode, name, classicFile) = (skin.mode, skin.name, skin.classicFile)
         guard !misses.contains(key) else { return nil }
+        // A saved copy is read at once: it neither waits for a render nor becomes the tail a later render waits on.
+        let savedFile = folder.appendingPathComponent("\(key).png")
+        if FileManager.default.fileExists(atPath: savedFile.path),
+           let saved = await Task.detached(priority: .utility, operation: { decode(url: savedFile) }).value {
+            return saved
+        }
         let before = lastDraw
         let turn = Task.detached(priority: .utility) { () -> CGImage? in
-            if let saved = decode(url: folder.appendingPathComponent("\(key).png")) { return saved }
             _ = await before?.value
             guard !Task.isCancelled else { return nil }
             guard let drawn = await SkinHeadlessRenderer.picture(mode: mode, name: name, classicFile: classicFile),
@@ -132,8 +145,12 @@ enum SkinPreviewStore {
         context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let picture = context.makeImage(),
               let png = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:]) else { return nil }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? png.write(to: folder.appendingPathComponent("\(key).png"))
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try png.write(to: folder.appendingPathComponent("\(key).png"))
+        } catch {
+            NSLog("SkinPreviewStore: could not save the preview for %@: %@", key, error.localizedDescription)
+        }
         return picture
     }
 }
