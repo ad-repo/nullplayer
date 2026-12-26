@@ -44,6 +44,15 @@ final class PlexampSkinHostTests: XCTestCase {
         try await run(host, machine, frames: 60)
         XCTAssertEqual(StubCovers.requests["missing.png"], 1)
     }
+
+    /// A skin's texts say how far the skip keys go, as their icons do.
+    func testTheSkipTimesAreTheIcons() throws {
+        play([track("a")])
+        let machine = try PlexampSkinDefault.skin().machine
+        _ = PlexampSkinHost().update(machine, window: CGSize(width: 960, height: 640))
+        XCTAssertEqual(machine.inputs["skipBackSecs"], .float(10))
+        XCTAssertEqual(machine.inputs["skipForwardSecs"], .float(30))
+    }
 }
 
 /// Covers on `plexamp-test.invalid`: a small picture for a name that starts with `good`, no connection for any other.

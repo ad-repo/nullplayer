@@ -69,6 +69,10 @@ final class PlexampSkinHost {
     static let endFormatKey = "plexampEndShowsRemaining"
     private var showsRemaining: Bool { UserDefaults.standard.bool(forKey: Self.endFormatKey) }
 
+    /// How far the skip keys go, Plexamp's own defaults, which the icons they draw say (`track-skip-back-10`,
+    /// `track-skip-forward-30`).
+    static let skipBackSecs: TimeInterval = 10, skipForwardSecs: TimeInterval = 30
+
     /// The seek bar's drag, shown in place of the player's position until it is let go.
     var scrubPosition: Double?
 
@@ -129,6 +133,8 @@ final class PlexampSkinHost {
         machine.inputs["position"] = .float(position); machine.inputs["duration"] = .float(duration)
         machine.inputs["progress"] = .float(duration > 0 ? min(1, position / duration) : 0)
         machine.inputs["scrubbing"] = .float(scrubPosition == nil ? 0 : 1)
+        machine.inputs["skipBackSecs"] = .float(Self.skipBackSecs)
+        machine.inputs["skipForwardSecs"] = .float(Self.skipForwardSecs)
         machine.inputs["volume"] = .float(Double(engine.volume))
         // A volume raised while muted ends the mute: the next `mute` puts the new one aside.
         if engine.volume > 0 { mutedVolume = nil }
@@ -370,8 +376,8 @@ final class PlexampSkinHost {
         case "next", "nextAlbum": engine.next()
         case "shuffle": engine.shuffleEnabled.toggle()
         case "repeat": engine.repeatEnabled.toggle()
-        case "skipBack": engine.seek(to: max(0, engine.currentTime - 15))
-        case "skipForward": engine.seek(to: engine.currentTime + 30)
+        case "skipBack": engine.seekBy(seconds: -Self.skipBackSecs)
+        case "skipForward": engine.seekBy(seconds: Self.skipForwardSecs)
         case "endFormat":
             UserDefaults.standard.set(!showsRemaining, forKey: Self.endFormatKey)
         case "mute":
