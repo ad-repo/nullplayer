@@ -356,12 +356,17 @@ final class EqualizerStudioView: NSView {
         let family = wm.uiMode.controllerFamily
         // A foreign skin lends a style once it is up; until then, the neutral one.
         if family.hostsForeignSkin { return Self.neutralStyle }
-        if family == .classic {
+        switch family {
+        case .classic:
             return SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(classic: wm.currentSkin?.playlistColors ?? .default))
+        case .nullPlayerModern:
+            return ModernSkinEngine.shared.currentSkin.map {
+                SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(modern: $0.config.palette))
+            } ?? Self.neutralStyle
+        // Foreign families returned above, once `hostsForeignSkin` is checked.
+        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp:
+            return Self.neutralStyle
         }
-        return ModernSkinEngine.shared.currentSkin.map {
-            SkinnedSurfaceStyle(roles: SkinnedSurfaceRoles(modern: $0.config.palette))
-        } ?? Self.neutralStyle
     }
 
     /// Winamp's own EQ and spectrum colours: green, yellow, red.
@@ -379,7 +384,7 @@ final class EqualizerStudioView: NSView {
             if let colors = wm.currentSkin?.visColors, colors.count >= 18 { return [colors[17], colors[9], colors[2]] }
         case .nullPlayerModern:
             if let skin = ModernSkinEngine.shared.currentSkin { return [skin.eqLowColor, skin.eqMidColor, skin.eqHighColor] }
-        default:
+        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp:
             break
         }
         return Self.winampMeter

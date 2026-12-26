@@ -1,4 +1,5 @@
 import AppKit
+import Metal
 
 /// A Plexamp skin as the window presents it: the skin, and the style NullPlayer's own windows wear
 /// beside it, worked out as it loads (off the main thread, before any view holds the skin).
@@ -9,7 +10,7 @@ struct PlexampPresentedSkin {
     /// Off the main thread, as the skin loads: its shaders compiled for the window, and its window style.
     init(skin: PlexampSkin) {
         self.skin = skin
-        PlexampShaderRuntime()?.warm(skin)
+        if let device = MTLCreateSystemDefaultDevice() { PlexampShaderPipelines.shared.warm(skin, device: device) }
         style = PlexampSkinPalette.windowStyle(for: skin)
     }
 }

@@ -5,7 +5,7 @@ import MetalPerformanceShaders
 import simd
 
 /// Runs a skin's translated shaders on the GPU, each into a shared-storage texture handed to the
-/// compositor as a premultiplied `CGImage`. Pipelines are shared by every runtime on a device (`Pipelines`).
+/// compositor as a premultiplied `CGImage`. Pipelines are shared by every runtime on a device (`PlexampShaderPipelines`).
 ///
 /// A `live` runtime (the window's) never holds up its thread: a shader not yet compiled is compiled in the
 /// background and its node draws once it is, and a node's shader result is taken as the GPU finishes it, a
@@ -35,6 +35,8 @@ final class PlexampShaderRuntime {
     /// A live runtime's shader runs by the node they draw: the one the GPU is on, and the last it finished.
     private var running: [String: (commands: MTLCommandBuffer, image: CGImage?, tag: [PlexampValue])] = [:]
     private var finished: [String: (image: CGImage, tag: [PlexampValue])] = [:]
+    /// Each node's newest finished result, at whatever size it was run (`latest`).
+    private var newest: [String: (image: CGImage, tag: [PlexampValue])] = [:]
     /// By the picture, which the entry keeps alive, so a freed picture's address is never taken for a new one's.
     private var textureCache: [ObjectIdentifier: (image: CGImage, texture: MTLTexture)] = [:]
     private lazy var blank: MTLTexture = makeTexture(width: 1, height: 1)!
@@ -54,30 +56,13 @@ final class PlexampShaderRuntime {
 
     /// Compiles a shader once, by its source (skins share names: every skin may have a `meter`); one
     /// that doesn't translate or compile is remembered as failed. A live runtime compiles a new one in the
-    /// background and throws `pending` until it is ready.
+    /// background and throws `pending` until it is ready (`PlexampShaderPipelines.lookup`).
     func compile(_ name: String, source: String, library: String?) throws -> Compiled {
-        let key = "\(device.registryID)/" + (library ?? "") + "\u{1}" + source
-        switch Pipelines.shared.state(key) {
+        switch PlexampShaderPipelines.shared.lookup(source: source, library: library, device: device, background: live) {
         case .ready(let c): return c
+        case .pending: throw PlexampShaderError.pending
         case .failed(let message): throw PlexampShaderError(message: "\(name): \(message)")
-        case .compiling: throw PlexampShaderError.pending
-        case nil:
-            guard live else { return try Pipelines.shared.compile(key, source: source, library: library, device: device) }
-            Pipelines.shared.begin(key)
-            let device = device
-            DispatchQueue.global(qos: .userInitiated).async {
-                _ = try? Pipelines.shared.compile(key, source: source, library: library, device: device)
-            }
-            throw PlexampShaderError.pending
         }
-    }
-
-    /// Compiles every shader a skin declares, on the caller's thread (a skin loading in the background), so
-    /// the window finds them ready.
-    func warm(_ skin: PlexampSkin) {
-        let library = skin.json["library"] as? String
-        for (name, source) in skin.package.shaders { _ = try? compile(name, source: source, library: library) }
-        _ = warpPipeline
     }
 
     private func makeTexture(width: Int, height: Int, shared: Bool = true) -> MTLTexture? {
@@ -143,7 +128,7 @@ final class PlexampShaderRuntime {
                         _ encode: () -> (MTLCommandBuffer, CGImage?)?) -> (image: CGImage, tag: [PlexampValue])? {
         let key = "\(node)@\(w)x\(h)"
         if let job = running[key], job.commands.status.rawValue >= MTLCommandBufferStatus.completed.rawValue {
-            if let image = job.image { finished[key] = (image, job.tag) }
+            if let image = job.image { record(key, node, image, job.tag) }
             running[key] = nil
         }
         if running[key] == nil {
@@ -153,14 +138,23 @@ final class PlexampShaderRuntime {
                 running[key] = (commands, image, tag)
             }
         }
-        if let done = finished[key] { return (done.image, done.tag) }
-        // The node's first at this size: nothing to show yet, so this once it is waited for.
+        if let done = finished[key] { return done }
+        // This size's first result is on the GPU: the node's newest at another size stands in, stretched, so a
+        // resize never waits on the GPU. Only a node's very first result is waited for.
+        if let stale = newest[node] { return stale }
         guard let job = running[key] else { return nil }
         job.commands.waitUntilCompleted()
         running[key] = nil
         guard let image = job.image else { return nil }
-        finished[key] = (image, job.tag)
+        record(key, node, image, job.tag)
         return (image, job.tag)
+    }
+
+    /// Keeps a finished result by its size and as its node's newest.
+    private func record(_ key: String, _ node: String, _ image: CGImage, _ tag: [PlexampValue]) {
+        finished[key] = (image, tag)
+        if newest.count > 512 { newest.removeAll() }
+        newest[node] = (image, tag)
     }
 
     /// Runs a compiled shader over `pixels`, waiting for it; `value` gives each uniform by name, `inputs` each texture.
@@ -218,23 +212,6 @@ final class PlexampShaderRuntime {
 
     // MARK: - The compositor's own GPU work
 
-    private lazy var warpPipeline: MTLComputePipelineState? = {
-        let source = """
-        #include <metal_stdlib>
-        using namespace metal;
-        kernel void plexamp_warp(texture2d<float, access::write> out [[texture(0)]], texture2d<float> flat [[texture(1)]],
-                                 sampler s [[sampler(0)]], constant float3x3 &map [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {
-            if (gid.x >= out.get_width() || gid.y >= out.get_height()) return;
-            float3 q = map * float3(float2(gid) + 0.5, 1.0);
-            if (q.z <= 0.0) { out.write(float4(0.0), gid); return; }
-            out.write(flat.sample(s, q.xy / q.z / float2(flat.get_width(), flat.get_height())), gid);
-        }
-        """
-        return Pipelines.shared.builtin("\(device.registryID)/plexamp_warp") {
-            guard let lib = try? device.makeLibrary(source: source, options: nil), let fn = lib.makeFunction(name: "plexamp_warp") else { return nil }
-            return try? device.makeComputePipelineState(function: fn)
-        }
-    }()
     /// Bilinear, transparent past the picture's edge, so a turned picture's edges are smoothed.
     private lazy var clampToZero: MTLSamplerState? = {
         let d = MTLSamplerDescriptor()
@@ -260,7 +237,7 @@ final class PlexampShaderRuntime {
     /// `source` mapped into `out` through `map` (an output pixel's centre to the source's pixels).
     private func encodeWarp(_ source: MTLTexture, into out: MTLTexture, map: simd_float3x3, sampler: MTLSamplerState,
                             _ commands: MTLCommandBuffer) -> Bool {
-        guard let pipeline = warpPipeline, let encoder = commands.makeComputeCommandEncoder() else { return false }
+        guard let pipeline = PlexampShaderPipelines.shared.warpPipeline(device), let encoder = commands.makeComputeCommandEncoder() else { return false }
         var m = map
         encoder.setComputePipelineState(pipeline)
         encoder.setTexture(out, index: 0)
@@ -274,21 +251,23 @@ final class PlexampShaderRuntime {
     }
 
     /// `image` under a Gaussian blur `sigma` pixels wide, past its edges transparent or, with `clamp`, its
-    /// edge pixels again; blurred as its bytes stand (gamma-encoded, premultiplied). With `output`, the blur is
-    /// mapped into a picture of that size (`map`: an output pixel's centre to the image's pixels, transparent
-    /// outside it), waited for. A live runtime given the node's `key` hands back the newest blur finished, a
-    /// frame late at most.
-    func blur(_ image: CGImage, sigma: Double, clamp: Bool = false, key: String? = nil,
-              output: (width: Int, height: Int, map: simd_float3x3)? = nil) -> CGImage? {
-        guard live, let key, output == nil else {
-            guard let (commands, picture) = encodeBlur(image, sigma: sigma, clamp: clamp, output: output) else { return nil }
-            commands.commit()
-            commands.waitUntilCompleted()
-            return picture
-        }
+    /// edge pixels again; blurred as its bytes stand (gamma-encoded, premultiplied). A live runtime hands back
+    /// the node's (`key`) newest blur finished, a frame late at most; a headless one waits (`blurNow`).
+    func blur(_ image: CGImage, sigma: Double, clamp: Bool = false, key: String) -> CGImage? {
+        guard live else { return blurNow(image, sigma: sigma, clamp: clamp) }
         return latest("blur/" + key, tag: [], width: image.width, height: image.height) {
             encodeBlur(image, sigma: sigma, clamp: clamp)
         }?.image
+    }
+
+    /// `image` blurred and waited for. With `output`, the blur is mapped into a picture of that size (`map`: an
+    /// output pixel's centre to the image's pixels, transparent outside it).
+    func blurNow(_ image: CGImage, sigma: Double, clamp: Bool = false,
+                 output: (width: Int, height: Int, map: simd_float3x3)? = nil) -> CGImage? {
+        guard let (commands, picture) = encodeBlur(image, sigma: sigma, clamp: clamp, output: output) else { return nil }
+        commands.commit()
+        commands.waitUntilCompleted()
+        return picture
     }
 
     private func encodeBlur(_ image: CGImage, sigma: Double, clamp: Bool,
@@ -371,46 +350,5 @@ final class PlexampShaderRuntime {
             let c = v.components(n)
             for k in 0..<n { (p + k * 4).storeBytes(of: Float(PlexampValue.clean(c[k])), as: Float.self) }
         }
-    }
-}
-
-/// Every runtime's compiled pipelines, by device, library and source: a skin warmed as it loads in the
-/// background (`PlexampShaderRuntime.warm`) is ready for the window's runtime. Locked, as warming and
-/// a live runtime's background compiles run off the main thread.
-private final class Pipelines: @unchecked Sendable {
-    enum State {
-        case compiling
-        case ready(PlexampShaderRuntime.Compiled)
-        case failed(String)
-    }
-
-    static let shared = Pipelines()
-    private let lock = NSLock()
-    private var states: [String: State] = [:]
-    private var builtins: [String: MTLComputePipelineState] = [:]
-
-    func state(_ key: String) -> State? { lock.withLock { states[key] } }
-
-    func begin(_ key: String) { lock.withLock { if states[key] == nil { states[key] = .compiling } } }
-
-    func compile(_ key: String, source: String, library: String?, device: MTLDevice) throws -> PlexampShaderRuntime.Compiled {
-        do {
-            let shader = try PlexampShaderTranslator.translate(source, library: library)
-            let lib = try device.makeLibrary(source: shader.source, options: nil)
-            guard let fn = lib.makeFunction(name: "plexamp_kernel") else { throw PlexampShaderError(message: "no kernel") }
-            let c = PlexampShaderRuntime.Compiled(shader: shader, pipeline: try device.makeComputePipelineState(function: fn))
-            lock.withLock { states[key] = .ready(c) }
-            return c
-        } catch {
-            lock.withLock { states[key] = .failed("\(error)") }
-            throw error
-        }
-    }
-
-    func builtin(_ key: String, make: () -> MTLComputePipelineState?) -> MTLComputePipelineState? {
-        if let hit = lock.withLock({ builtins[key] }) { return hit }
-        guard let made = make() else { return nil }
-        lock.withLock { builtins[key] = made }
-        return made
     }
 }

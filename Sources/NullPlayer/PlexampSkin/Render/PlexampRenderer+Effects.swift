@@ -192,7 +192,7 @@ extension PlexampRenderer {
         let padded = frame.insetBy(dx: -pad, dy: -pad)
         if drawWideBlur(padded, amount: amount, ctx, body) { return }
         // ponytail: a blur is drawn again every frame; cache a still one by what it reads if it shows in a profile.
-        guard let layer = offscreen(padded, body), let blurred = shaders?.blur(layer, sigma: amount * pixelScale, key: "\(key)@\(padded)") else { body(ctx); return }
+        guard let layer = offscreen(padded, body), let blurred = shaders?.blur(layer, sigma: amount * pixelScale, key: key) else { body(ctx); return }
         ctx.draw(flipped: blurred, in: padded)
     }
 
@@ -214,7 +214,7 @@ extension PlexampRenderer {
         let map = simd_float3x3(columns: (SIMD3(Float(sx), 0, 0), SIMD3(0, Float(sy), 0),
                                           SIMD3(Float(((device.minX - t.tx) / t.a - padded.minX) * scale),
                                                 Float(((device.minY - t.ty) / t.d - padded.minY) * scale), 1)))
-        guard let blurred = shaders.blur(layer, sigma: amount * scale,
+        guard let blurred = shaders.blurNow(layer, sigma: amount * scale,
                                          output: (Int(device.width), Int(device.height), map)) else { return false }
         ctx.draw(flipped: blurred, in: device.applying(t.inverted()))
         return true

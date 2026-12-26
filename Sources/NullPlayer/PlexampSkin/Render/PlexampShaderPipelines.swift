@@ -1,0 +1,96 @@
+import Metal
+
+/// Every runtime's compiled pipelines, by device, library and source, and the compositor's own warp pipeline.
+/// A skin warmed as it loads (`warm`) is ready for the window's runtime. Locked, as warming and a live
+/// runtime's background compiles run off the main thread.
+final class PlexampShaderPipelines: @unchecked Sendable {
+    /// One request's answer: the pipeline, not yet (a background compile is on its way), or why it can't be built.
+    enum Lookup {
+        case ready(PlexampShaderRuntime.Compiled)
+        case pending
+        case failed(String)
+    }
+
+    private enum State {
+        case compiling
+        case ready(PlexampShaderRuntime.Compiled)
+        case failed(String)
+    }
+
+    static let shared = PlexampShaderPipelines()
+    private let lock = NSLock()
+    private var states: [String: State] = [:]
+    private var builtins: [String: MTLComputePipelineState] = [:]
+
+    /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
+    /// background queue and `pending` until then. Otherwise it is built now, and a shader still compiling aside
+    /// is built here too, so a headless render never comes back empty.
+    func lookup(source: String, library: String?, device: MTLDevice, background: Bool) -> Lookup {
+        let key = "\(device.registryID)/" + (library ?? "") + "\u{1}" + source
+        let claimed = lock.withLock { () -> Bool in
+            guard states[key] == nil, background else { return false }
+            states[key] = .compiling
+            return true
+        }
+        if claimed {
+            DispatchQueue.global(qos: .userInitiated).async { _ = self.build(key, source: source, library: library, device: device) }
+            return .pending
+        }
+        switch lock.withLock({ states[key] }) {
+        case .ready(let c)?: return .ready(c)
+        case .failed(let message)?: return .failed(message)
+        case .compiling? where background: return .pending
+        case .compiling?, nil: return build(key, source: source, library: library, device: device)
+        }
+    }
+
+    /// Every shader a skin declares and the warp pipeline, built on the caller's thread (a skin loading in the
+    /// background), so the window finds them ready.
+    func warm(_ skin: PlexampSkin, device: MTLDevice) {
+        let library = skin.json["library"] as? String
+        for source in skin.package.shaders.values { _ = lookup(source: source, library: library, device: device, background: false) }
+        _ = warpPipeline(device)
+    }
+
+    /// The compositor's warp kernel: `out` samples `flat` through a 3x3 map from output pixels to its pixels.
+    func warpPipeline(_ device: MTLDevice) -> MTLComputePipelineState? {
+        let source = """
+        #include <metal_stdlib>
+        using namespace metal;
+        kernel void plexamp_warp(texture2d<float, access::write> out [[texture(0)]], texture2d<float> flat [[texture(1)]],
+                                 sampler s [[sampler(0)]], constant float3x3 &map [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {
+            if (gid.x >= out.get_width() || gid.y >= out.get_height()) return;
+            float3 q = map * float3(float2(gid) + 0.5, 1.0);
+            if (q.z <= 0.0) { out.write(float4(0.0), gid); return; }
+            out.write(flat.sample(s, q.xy / q.z / float2(flat.get_width(), flat.get_height())), gid);
+        }
+        """
+        return builtin("\(device.registryID)/plexamp_warp") {
+            guard let lib = try? device.makeLibrary(source: source, options: nil), let fn = lib.makeFunction(name: "plexamp_warp") else { return nil }
+            return try? device.makeComputePipelineState(function: fn)
+        }
+    }
+
+    /// Translates and compiles a shader, and records the result under its key.
+    private func build(_ key: String, source: String, library: String?, device: MTLDevice) -> Lookup {
+        do {
+            let shader = try PlexampShaderTranslator.translate(source, library: library)
+            let lib = try device.makeLibrary(source: shader.source, options: nil)
+            guard let fn = lib.makeFunction(name: "plexamp_kernel") else { throw PlexampShaderError(message: "no kernel") }
+            let c = PlexampShaderRuntime.Compiled(shader: shader, pipeline: try device.makeComputePipelineState(function: fn))
+            lock.withLock { states[key] = .ready(c) }
+            return .ready(c)
+        } catch {
+            let message = "\(error)"
+            lock.withLock { states[key] = .failed(message) }
+            return .failed(message)
+        }
+    }
+
+    private func builtin(_ key: String, make: () -> MTLComputePipelineState?) -> MTLComputePipelineState? {
+        if let hit = lock.withLock({ builtins[key] }) { return hit }
+        guard let made = make() else { return nil }
+        lock.withLock { builtins[key] = made }
+        return made
+    }
+}

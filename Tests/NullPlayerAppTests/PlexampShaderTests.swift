@@ -71,6 +71,16 @@ final class PlexampShaderTests: XCTestCase {
         XCTFail("the new values' result never came")
     }
 
+    /// A headless render (a sweep, a skin's palette) never comes back empty because the window is still
+    /// compiling the same shader aside: it builds it there and then.
+    func testAHeadlessRuntimeDoesNotWaitOnALiveOnesCompile() throws {
+        guard let live = PlexampShaderRuntime(), let headless = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        live.live = true
+        let source = "half4 main(float2 p) { return half4(1) * \(Int.random(in: 0..<1_000_000)).0; }"
+        XCTAssertThrowsError(try live.compile("aside", source: source, library: nil), "the live runtime starts it aside")
+        XCTAssertNoThrow(try headless.compile("aside", source: source, library: nil), "the headless one builds it now")
+    }
+
     /// A uniform named bare binds to the program's variable (Cassette's reels, `"sl": "sl"`, and its needles
     /// through a part's `$level`): read as text it was 0, and the reels and needles never moved.
     func testABareUniformNameBindsToTheVariable() throws {

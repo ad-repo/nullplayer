@@ -122,7 +122,10 @@ final class PlexampSkinMainView: NSView {
         displayLink = nil
         guard window != nil else { return }
         // In step with the display, at 60 fps while anything moves; a skin at rest draws a few times a second (`tick`).
-        let link = displayLink(target: self, selector: #selector(tick))
+        let target = DisplayLinkTarget()
+        let link = displayLink(target: target, selector: #selector(DisplayLinkTarget.tick))
+        target.view = self
+        target.link = link
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         displayLink = link
@@ -157,7 +160,7 @@ final class PlexampSkinMainView: NSView {
 
     /// In step with the display: the frame drawn since the last tick is shown now and the next one started, so
     /// every frame waits one tick to show, never part of one. A frame still being drawn lets this tick pass.
-    @objc func tick() {
+    func tick() {
         guard let window, window.occlusionState.contains(.visible) else { return }
         if inFlight {
             guard frameState.isFinished else { return }
@@ -350,5 +353,18 @@ final class PlexampSkinMainView: NSView {
         // Turns clockwise from the top.
         let a = atan2(Double(p.x - n.frame.midX), -Double(p.y - n.frame.midY)) / (2 * .pi)
         return a < 0 ? a + 1 : a
+    }
+}
+
+/// The display link's target. The link retains its target until it is invalidated, so the link holds this
+/// proxy, which holds the view weakly and invalidates the link itself once the view is gone.
+@MainActor
+private final class DisplayLinkTarget: NSObject {
+    weak var view: PlexampSkinMainView?
+    weak var link: CADisplayLink?
+
+    @objc func tick() {
+        guard let view else { link?.invalidate(); return }
+        view.tick()
     }
 }
