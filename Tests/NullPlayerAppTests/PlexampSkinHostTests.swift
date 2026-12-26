@@ -45,6 +45,26 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(StubCovers.requests["missing.png"], 1)
     }
 
+    /// `artId` goes up when the cover shown becomes another: as it comes, not for a track that shares it, and as a
+    /// track without one plays.
+    func testArtIdGoesUpWithTheCoverShown() async throws {
+        let tracks = [track("a", cover: "good1.png"), track("b", cover: "good1.png"), track("c")]
+        play(tracks)
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        func id() -> Int { machine.inputs["artId"].whole }
+        _ = host.update(machine, window: CGSize(width: 960, height: 640))
+        XCTAssertEqual(id(), 0, "nothing shown yet")
+        try await run(host, machine, frames: 120) { id() > 0 }
+        XCTAssertEqual(id(), 1)
+        XCTAssertTrue(machine.inputs["artCurrent"].truth)
+        play(tracks, at: 1)
+        try await run(host, machine, frames: 3)
+        XCTAssertEqual(id(), 1, "the same picture")
+        play(tracks, at: 2)
+        try await run(host, machine, frames: 3)
+        XCTAssertEqual(id(), 2)
+    }
+
     /// A skin's texts say how far the skip keys go, as their icons do.
     func testTheSkipTimesAreTheIcons() throws {
         play([track("a")])

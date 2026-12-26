@@ -39,6 +39,9 @@ final class PlexampSkinHost {
     /// The queue's entries and ratings as last seen, and how many times they have changed (`queueVersion`).
     private var queueSignature: Int?
     private var queueVersion = 0
+    /// The cover shown, by its key, and how many times it has become another (`artId`).
+    private var shownCover: String?
+    private var artID = 0
     private var clockSpeed = 1.0
     private var frameCount = 0
     private let audio = PlexampSkinAudio()
@@ -172,7 +175,11 @@ final class PlexampSkinHost {
         machine.inputs["sampleRate"] = .float(Double(sampleRate))
         machine.inputs["bitrate"] = .float(Double(bitrate))
         machine.inputs["channels"] = .int(track?.channels ?? 0)
-        machine.inputs["artCurrent"] = .bool(track.map { covers[Self.coverKey($0)] != nil } ?? false)
+        // The picture shown, by its key, as two tracks of an album share one; nil for a track with none (yet).
+        let shown = track.map(Self.coverKey).flatMap { covers[$0] == nil ? nil : $0 }
+        if shown != shownCover { shownCover = shown; artID += 1 }
+        machine.inputs["artId"] = .int(artID)
+        machine.inputs["artCurrent"] = .bool(shown != nil)
         machine.inputs["awake"] = .float(1)
         machine.inputs["beside"] = .bool(Self.beside(wanted: UserDefaults.standard.bool(forKey: Self.besideKey), window: window))
         machine.inputs["hasBattery"] = .bool(false)
