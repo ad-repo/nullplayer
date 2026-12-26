@@ -247,6 +247,12 @@ final class PlexampRenderer {
 
     /// What can carry paint outside the frames under a node: a transform, an entrance, a 3D turn, its own
     /// shadow or blur.
+    /// Whether `scale` is the only thing that moves a node, in its properties and its state blocks.
+    private static func onlyScales(_ node: PlexampNode) -> Bool {
+        let keys = node.properties.keys.filter(movers.contains) + node.blocks.values.flatMap { $0.keys.filter(movers.contains) }
+        return keys.allSatisfy { $0 == "scale" }
+    }
+
     private static let movers: Set<String> = ["translateX", "translateY", "rotate", "scale", "rotateX", "rotateY", "animate", "shadow", "blur"]
 
     /// The area a layered node and everything in it paints, `reach` points wider, to bound its transparency
@@ -268,14 +274,28 @@ final class PlexampRenderer {
             let em = CGFloat(m.textStyle.size)
             return f.insetBy(dx: -max(0, text.size.width - f.width) - em, dy: -max(0, text.size.height - f.height) - max(em, text.lineHeight))
         }
-        var area = painted(n)
-        func add(_ m: PlexampSceneNode) -> Bool {
-            guard m.type != "particles", !moves(m.node), scrollBox?.node != ObjectIdentifier(m.node) else { return false }
-            area = area.union(painted(m))
-            return m.children.allSatisfy(add)
+        /// Where a node and everything in it paint, or nil when that can't be known before drawing. A node
+        /// that only scales (a key pressed in) paints its own area grown about its centre by today's scale.
+        func extent(_ m: PlexampSceneNode) -> CGRect? {
+            guard m.type != "particles", scrollBox?.node != ObjectIdentifier(m.node) else { return nil }
+            var area = painted(m)
+            for k in m.children {
+                guard let e = extent(k) else { return nil }
+                area = area.union(e)
+            }
+            guard moves(m.node) else { return area }
+            guard Self.onlyScales(m.node) else { return nil }
+            let s = CGFloat(max(1, abs(num(m, "scale") ?? 1)))
+            let c = CGPoint(x: m.frame.midX, y: m.frame.midY)
+            return CGRect(x: c.x + (area.minX - c.x) * s, y: c.y + (area.minY - c.y) * s,
+                          width: area.width * s, height: area.height * s)
         }
-        guard scrollBox?.node != ObjectIdentifier(n.node), n.children.allSatisfy(add), area.width.isFinite, area.height.isFinite
-        else { return nil }
+        var area = painted(n)
+        for k in n.children {
+            guard let e = extent(k) else { return nil }
+            area = area.union(e)
+        }
+        guard scrollBox?.node != ObjectIdentifier(n.node), area.width.isFinite, area.height.isFinite else { return nil }
         // A stroke's half and an icon's overhang past its box.
         return area.insetBy(dx: -reach - 4, dy: -reach - 4)
     }
