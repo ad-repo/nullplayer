@@ -22,7 +22,6 @@ that touches shared code, gated on `.plexamp`.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P18 | **The cast key's light while casting, live.** Checked 2026-12-25: `cast` opens NullPlayer's output and cast menu, and `speakers` shows with the LAN's Sonos rooms found. Not checked: a skin's cast key lit while casting, which needs a cast to one of the user's TVs or speakers (`cast-testing`) | 47 | a skin's `cast` key lights while casting and goes out when it ends |
 
 ## From the oracle (2026-12-25)
 
