@@ -24,7 +24,7 @@ target level (35).
 | Form | What it is |
 |---|---|
 | `skin.json` | the whole skin, shaders inline: every bundled demo |
-| `<name>.plexampskin` | a zip of the folder below; both corpus downloads hold only `skin.json` and `preview.jpg` |
+| `<name>.plexampskin` | a zip of the folder below: every gallery skin; some bring fonts, pictures, shader files or sounds (`harness.md` § *The corpus*, step 4) |
 | a folder | `skin.json`, `shaders/<name>.sksl` (an inline shader wins), `pictures/`, `sounds/`, `fonts/`, `preview.png` |
 
 The preview (`.png` or `.jpg`) is never read by the engine. A downloaded skin carries a `published`
@@ -36,10 +36,10 @@ demos carry none.
 | Layer | Spec section | NullPlayer component |
 |---|---|---|
 | node tree: `root`, `landscape`, `below`; `parts`/`use`/`with`, `styles`, `hovered`/`current`/`landscape`/`buffering` blocks | skins.md § *Parts, blocks and styles* | `PlexampSkinExpansion` |
-| layout: `style` is Yoga, plus `contain`, `safe`, `spill`, `step`, `baselineGrid`, `cap` sizes | skins.md § *Every node* | `PlexampSkinLayout` over `CYoga` |
-| `program`, `library`, node `"=…"` expressions, item programs | language.md | `PlexampSkinLanguage` (parser), `PlexampSkinInterpreter` |
+| layout: `style` is Yoga, plus `contain`, `safe`, `spill`, `step`, `baselineGrid`, `cap` sizes | skins.md § *Every node* | `PlexampYogaStyle`, `PlexampBaselines` and `PlexampScene`, over `CYoga` |
+| `program`, `library`, node `"=…"` expressions, item programs | language.md | `PlexampParser`, `PlexampCompiler`, `PlexampBuiltins`; run by `PlexampMachine` |
 | shaders: Skia runtime-effect SkSL, `half4 main(float2 p)` | skins.md § shaders | `PlexampShaderTranslator` → Metal |
-| inputs: the player, the music, the queue, the window | language.md § *Inputs* | `PlexampSkinInputs` |
+| inputs: the player, the music, the queue, the window | language.md § *Inputs* | `PlexampSkinInputs` (the table), filled by `PlexampSkinHost` |
 
 ## Decoded: what the documents leave out
 
@@ -83,25 +83,24 @@ demos carry none.
 
 ## What the corpus uses
 
-Measured over the 47 corpus skins with the census in `harness.md`. Every skin is in the skin language;
-none uses `frame` statements.
+Skins using each, of the 98 on 2026-12-26 (`harness.md` § *The corpus*, step 4, prints it afresh). Every skin has a
+program; none uses `frame` statements.
 
-| Node | Skins | Node | Skins |
-|---|---|---|---|
-| `box`, `text`, `button` | 47 | `particles` | 18 |
-| `art`, `shader`, `repeat`, `path` | 46 | `feedback` | 18 |
-| `icon` | 45 | `post` | 12 |
-| `rating` | 43 | `seekprint` | 7 |
-| `volume` | 42 | `dial` | 4 |
-| `seek` | 38 | `spinner` | 1 |
+| Node | Skins | Node | Skins | Node | Skins |
+|---|---|---|---|---|---|
+| `box`, `text`, `button` | 98 | `seek` | 82 | `post`, `seekprint` | 19 |
+| `art` | 96 | `volume` | 75 | `dial` | 13 |
+| `shader` | 95 | `rating` | 59 | `spinner`, `spectrum` | 3 |
+| `repeat` | 92 | `particles` | 30 | `widget` | 1 |
+| `path` | 87 | `feedback` | 25 | | |
+| `icon` | 85 | | | | |
 
-No corpus skin uses `spectrum`, `widget`, sounds, or `frame`. Fonts by skins: `inter` 29, `mono` 9,
-`pixel` 5, `serif` 4, `italic` 4, `display`, `marker`, `heavy`, `typewriter`, `chicago` 2 each, `groovy`
-and `system` 1, and own `.ttf` faces 2. Icons: 25 names, most `source`, `more` (41), `next`, `previous`
-(40), `play`, `pause` (39), `pq` (35); an `icon` may also be raw SVG path data. Actions: `toggle`,
-`next`, `prev` (47), `play`, `menu` (46), `signalPath` (43), `cast` (41), `queue` (40), `speakers`
-(39), `repeat`, `shuffle` (30), `close` (29), then `rate`, `rate:<n>`, `showAlbum`, `showArtist`,
-`mute`, `dj`, `eq`, `flip:`, `cycle:`. Plexamp's `close` (the down arrow) returns to its main view; here it opens or closes the library window.
+- **Not drawn or played yet:** the `spectrum` and `widget` nodes (P40) and a key's or dial's `sound` (P41).
+- **Actions:** `next`, `prev`, `menu` 97, `toggle` 96, `play` 91, `signalPath` 84, `queue` 78, `cast` 76, `repeat` 71,
+  `shuffle` 70, `close` 69, `speakers` 58, `rate` 26, the rest under 20. What each does here: `SKILL.md` § *What a key does here*.
+- **Built-in fonts:** `inter` 49, `mono` 25, `serif` 12, `italic` 10, `pixel` 7, `heavy` 6, the rest under 5. 16 bundles
+  bring `.ttf` or `.otf` files.
+- **Icons:** `play` 68, `pause` 64 and `source` 52 lead; an `icon` may also be raw SVG path data.
 
 ## Feedback, warp and blur as drawn here
 

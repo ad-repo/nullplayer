@@ -45,6 +45,14 @@ Confirm it took: the count in step 1 again, and every new bundle holds a `skin.j
 licences differ: three are all rights reserved (`ipod-classic`, `lucid`, `obsidian-kintsugi`), fine to wear here
 for testing but never to copy elsewhere (P36).
 
+4. What the skins use: how many hold each node, action, icon, font, top-level key and kind of file.
+
+```bash
+python3 -I skills/plexamp-skin-guide/scripts/census.py
+```
+
+Confirm it took: `CENSUS skins=<the count in step 1> bundles=…`. When it moves, update `format.md` § *What the corpus uses*.
+
 ## The render sweep
 
 Every corpus skin drawn portrait (390×844) and landscape (844×390) at 2x with `PlexampFixture`'s
@@ -169,7 +177,7 @@ Confirm it took: the timeline poll shows `state="paused" time="90000"`, and `now
 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$HOME/Library/Application Support/NullPlayer/PlexampOracle/run1"
 ```
 
-Confirm it took: `ORACLE skins=47 sizes=3 …`, and `state.txt` holds the paused timeline.
+Confirm it took: `ORACLE skins=<n> sizes=3 …` (`run1` holds the 47 of 2026-12-25), and `state.txt` holds the paused timeline.
 
 3. Capture the debug build in the same state (`launch.sh plexamp:<skin> --no-play`, then step 1), or
 render it headless in the oracle's state (`PlexampOracleFixture`, the cover cropped from a capture as
@@ -183,7 +191,7 @@ PLEXAMP_ORACLE_RENDER_OUT=/tmp/plexamp-oracle PLEXAMP_ORACLE_SKINS=wheel swift t
 python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$P/run1" "$P/np-run1" "$P/cmp-live1" > "$P/cmp-live1.tsv"
 ```
 
-Confirm it took: `CAPTURE skins=47 …`, `PLEXAMP_ORACLE_RENDER skins=1 …`, and the TSV ranks every pair
+Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture only those), `PLEXAMP_ORACLE_RENDER skins=1 …`, and the TSV ranks every pair
 (mean difference 0–255, share of pixels off by more than 24), a sheet per pair beside it.
 
 ### Measured from the oracle

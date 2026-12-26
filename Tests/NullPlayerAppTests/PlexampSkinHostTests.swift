@@ -84,6 +84,22 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(machine.inputs["rating"], .int(-1))
     }
 
+    /// `nextAlbum` skips what is left of the album; `next` one track of it.
+    func testNextAlbumSkipsTheRestOfTheAlbum() {
+        let shuffled = engine.shuffleEnabled
+        defer { engine.stop(); engine.shuffleEnabled = shuffled }
+        engine.shuffleEnabled = false
+        let tracks = ["A", "A", "A", "B"].enumerated().map { i, album in
+            Track(url: URL(fileURLWithPath: "/plexamp-test-missing/\(i).mp3"), title: "\(i)", album: album)
+        }
+        let host = PlexampSkinHost()
+        for (action, lands) in [(PlexampAction.next, 1), (.nextAlbum, 3)] {
+            play(tracks)
+            XCTAssertTrue(host.perform(action, menuAt: { _ in }, queue: {}))
+            XCTAssertEqual(engine.currentIndex, lands, "\(action)")
+        }
+    }
+
     /// Past 96 pictures the cache lets go of those the queue no longer loads, never the one being shown.
     func testThePlayingCoverSurvivesTheCacheTrim() async throws {
         let tracks = (0..<160).map { track("t\($0)", cover: "good\($0).png") }
