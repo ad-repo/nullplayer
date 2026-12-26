@@ -161,13 +161,15 @@ final class PlexampSkinHost {
         machine.inputs["repeat"] = .int(engine.repeatEnabled ? 2 : 0)
         machine.inputs["queuePosition"] = .int(engine.currentIndex >= 0 ? engine.currentIndex + 1 : 0)
         machine.inputs["queueLength"] = .int(engine.playlist.count)
-        machine.inputs["queueLoadedAhead"] = .int(max(0, engine.playlist.count - engine.currentIndex - 1))
-        machine.inputs["queueLoadedBehind"] = .int(max(0, engine.currentIndex))
-        // `queueVersion` (language.md § Inputs): up by 1 each time the queue's entries change (added, removed,
-        // moved, rated), from 1 for the first queue seen, so a program that looks the queue over on a change
+        // Only the tracks round the playing one are loaded, so a frame costs the same however long the playlist is.
+        let loaded = Self.loadedPositions(count: engine.playlist.count, current: engine.currentIndex)
+        machine.inputs["queueLoadedAhead"] = .int(max(0, loaded.upperBound - engine.currentIndex - 1))
+        machine.inputs["queueLoadedBehind"] = .int(max(0, engine.currentIndex - loaded.lowerBound))
+        // `queueVersion` (language.md § Inputs): up by 1 each time the loaded entries change (added, removed,
+        // moved, rated, or shifted as the music moves on), from 1 for the first queue seen, so a program that looks the queue over on a change
         // does (Cassette's album sides: never, at 0).
         var hasher = Hasher()
-        for t in engine.playlist { hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating) }
+        for t in engine.playlist[loaded] { hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating) }
         let signature = hasher.finalize()
         if signature != queueSignature { queueSignature = signature; queueVersion += 1 }
         machine.inputs["queueVersion"] = .int(queueVersion)
@@ -202,7 +204,8 @@ final class PlexampSkinHost {
         updateBands(machine, realDt: realDt)
 
         var content = PlexampSkinContent()
-        content.queue = engine.playlist.map { t in
+        content.queueStart = loaded.lowerBound
+        content.queue = engine.playlist[loaded].map { t in
             // Whole seconds, nearest: a row reads its length as Plexamp's queue does.
             .init(title: t.title, artist: t.artist ?? "", album: t.album ?? "",
                   duration: (t.id == track?.id ? duration : (t.duration ?? 0)).rounded(),
@@ -216,7 +219,8 @@ final class PlexampSkinHost {
             loadCover(track)
             // Each entry a repeat draws, its cover and its rating (a queue row's stars, `item.rating`).
             // ponytail: a server's ratings are fetched one track at a time; `fetchTrackDetails(trackIDs:)` batches Plex's.
-            for t in Self.coverWindow(count: engine.playlist.count, current: engine.currentIndex).map({ engine.playlist[$0] }) {
+            let playing = engine.currentIndex
+            for t in loaded.sorted(by: { abs($0 - playing) < abs($1 - playing) }).map({ engine.playlist[$0] }) {
                 loadCover(t)
                 loadRating(t)
             }
@@ -254,12 +258,12 @@ final class PlexampSkinHost {
         return content
     }
 
-    /// The queue entries whose covers are fetched: those the host loads round the playing one (about as
-    /// many as a repeat draws, skins.md § `repeat`), the playing one's neighbours first.
-    nonisolated static func coverWindow(count: Int, current: Int, reach: Int = 20) -> [Int] {
-        guard count > 0 else { return [] }
+    /// The playlist positions a skin's queue holds: the playing one and 30 either side, as Plexamp loads them
+    /// (language.md § *The queue's entries*). NullPlayer's playlist window still shows them all.
+    nonisolated static func loadedPositions(count: Int, current: Int, reach: Int = 30) -> Range<Int> {
+        guard count > 0 else { return 0..<0 }
         let i = min(max(current, 0), count - 1)
-        return (0...reach).flatMap { d in d == 0 ? [i] : [i + d, i - d] }.filter { (0..<count).contains($0) }
+        return max(0, i - reach)..<min(count, i + reach + 1)
     }
 
     /// One picture per cover, not per track: an album's tracks share their server's thumb.

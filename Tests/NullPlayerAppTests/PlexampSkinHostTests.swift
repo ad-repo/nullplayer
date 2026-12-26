@@ -65,6 +65,104 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(id(), 2)
     }
 
+    // MARK: - The queue's window
+
+    func testTheLoadedEntriesAreThirtyEitherSide() {
+        XCTAssertEqual(PlexampSkinHost.loadedPositions(count: 5_000, current: 2_500), 2_470..<2_531)
+        XCTAssertEqual(PlexampSkinHost.loadedPositions(count: 5_000, current: 0), 0..<31)
+        XCTAssertEqual(PlexampSkinHost.loadedPositions(count: 5_000, current: 4_999), 4_969..<5_000)
+        XCTAssertEqual(PlexampSkinHost.loadedPositions(count: 8, current: -1), 0..<8, "nothing playing")
+        XCTAssertEqual(PlexampSkinHost.loadedPositions(count: 0, current: -1), 0..<0)
+    }
+
+    /// Of a long playlist a skin is given the entries round the playing one, each by its place in the whole of it.
+    func testALongPlaylistIsLoadedRoundThePlayingTrack() throws {
+        let tracks = (0..<5_000).map { track("t\($0)") }
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        for (current, behind, ahead) in [(2_500, 30, 30), (0, 0, 30), (4_999, 30, 0)] {
+            play(tracks, at: current)
+            let content = host.update(machine, window: CGSize(width: 960, height: 640))
+            XCTAssertEqual(content.queue.count, behind + ahead + 1)
+            XCTAssertEqual(content.current, current)
+            for i in content.positions {
+                XCTAssertEqual(content.entry(at: i)?.title, "t\(i)")
+                XCTAssertEqual(PlexampBuiltins.member(content.record(i), "queueIndex").whole, i)
+                XCTAssertEqual(PlexampBuiltins.member(machine.queueEntry(i), "rel").whole, i - current)
+            }
+            XCTAssertEqual(PlexampBuiltins.member(machine.queueEntry(current + behind + ahead + 1), "title").text, "", "past what is loaded")
+            XCTAssertEqual(machine.inputs["queueLoadedBehind"].whole, behind)
+            XCTAssertEqual(machine.inputs["queueLoadedAhead"].whole, ahead)
+            XCTAssertEqual(machine.inputs["queueLength"].whole, 5_000)
+            XCTAssertEqual(machine.inputs["queuePosition"].whole, current + 1)
+        }
+    }
+
+    /// `queueVersion` goes up as the loaded entries shift or change, and not for a change far outside them.
+    func testTheQueueVersionFollowsTheLoadedEntries() throws {
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        func version() -> Int {
+            _ = host.update(machine, window: CGSize(width: 960, height: 640))
+            return machine.inputs["queueVersion"].whole
+        }
+        let tracks = (0..<200).map { track("t\($0)") }
+        play(tracks, at: 100)
+        XCTAssertEqual(version(), 1)
+        XCTAssertEqual(version(), 1)
+        play(Array(tracks.dropLast()), at: 100)
+        XCTAssertEqual(version(), 1)
+        play(tracks, at: 101)
+        XCTAssertEqual(version(), 2)
+    }
+
+    /// In the window, the row under the pointer is the track it shows, deep in a long playlist: a tap plays it, a
+    /// held row dragged down moves it and a swipe takes it out.
+    func testARowOfALongPlaylistActsOnItsOwnTrack() throws {
+        let url = PlexampCorpus.folder.appendingPathComponent("ipod-nano-4th-generation.plexampskin")
+        guard FileManager.default.fileExists(atPath: url.path) else { throw XCTSkip("no nano in the corpus") }
+        let tracks = (0..<5_000).map { track("t\($0)") }
+        play(tracks, at: 2_500)
+        PlexampSkinHost.registerDefaults()
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 960, height: 640))
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        view.skin = try PlexampSkin(url: url)
+        view.drawFrame(waiting: true)
+
+        /// The middle of a row in the view, and a row's height there.
+        func row(_ i: Int) throws -> (at: NSPoint, height: CGFloat) {
+            view.drawFrame(waiting: true)
+            let f = try XCTUnwrap(view.rowFrame(i), "row \(i) is drawn"), stage = try XCTUnwrap(view.stage)
+            let s = CGFloat(try XCTUnwrap(stage.lastMetrics).scale), column = try XCTUnwrap(stage.columnRect)
+            return (NSPoint(x: column.minX + f.midX * s, y: column.minY + (f.midY - stage.columnScroll) * s), f.height * s)
+        }
+        func event(_ type: NSEvent.EventType, _ p: NSPoint) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: view.convert(p, to: nil), modifierFlags: [], timestamp: 0,
+                                             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+
+        var r = try row(2_502)
+        view.mouseDown(with: try event(.leftMouseDown, r.at))
+        view.pressedTime -= 1
+        for k in 1...2 { view.mouseDragged(with: try event(.leftMouseDragged, NSPoint(x: r.at.x, y: r.at.y + r.height * CGFloat(k)))) }
+        view.mouseUp(with: try event(.leftMouseUp, NSPoint(x: r.at.x, y: r.at.y + r.height * 2)))
+        XCTAssertEqual(engine.playlist[2_501...2_505].map(\.title), ["t2501", "t2503", "t2504", "t2502", "t2505"], "moved two on")
+
+        r = try row(2_503)
+        view.mouseDown(with: try event(.leftMouseDown, r.at))
+        for x in [20.0, 200, 420] { view.mouseDragged(with: try event(.leftMouseDragged, NSPoint(x: r.at.x - x, y: r.at.y))) }
+        view.mouseUp(with: try event(.leftMouseUp, NSPoint(x: r.at.x - 420, y: r.at.y)))
+        XCTAssertEqual(engine.playlist.count, 4_999)
+        XCTAssertEqual(engine.playlist[2_501...2_504].map(\.title), ["t2501", "t2503", "t2502", "t2505"], "t2504 taken out")
+
+        r = try row(2_504)
+        view.mouseDown(with: try event(.leftMouseDown, r.at))
+        view.mouseUp(with: try event(.leftMouseUp, r.at))
+        XCTAssertEqual(engine.currentTrack?.title, "t2505")
+        XCTAssertEqual(engine.currentIndex, 2_504)
+        engine.stop()
+    }
+
     /// A skin's texts say how far the skip keys go, as their icons do.
     func testTheSkipTimesAreTheIcons() throws {
         play([track("a")])

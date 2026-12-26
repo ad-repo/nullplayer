@@ -19,27 +19,35 @@ struct PlexampSkinContent {
     var fields: [String: String] = [:]
     var cover: CGImage?
     var artistPicture: CGImage?
+    /// The queue's loaded entries, the ones round the playing one (skins.md: about 30 either side), and where in the
+    /// whole queue the first of them is. Everything else names an entry by its position in the whole queue.
     var queue: [Entry] = []
-    /// The playing entry's index in `queue`; nil with nothing playing.
+    var queueStart = 0
+    /// The playing entry's position in the queue; nil with nothing playing.
     var current: Int?
-    /// A row being swiped out of the queue: its queue index, how far it's pulled in points (0 and below)
+    /// The positions loaded.
+    var positions: Range<Int> { queueStart..<queueStart + queue.count }
+
+    /// The entry at a position in the whole queue; nil outside the loaded ones.
+    func entry(at position: Int) -> Entry? { positions.contains(position) ? queue[position - queueStart] : nil }
+
+    /// A row being swiped out of the queue: its position, how far it's pulled in points (0 and below)
     /// and its width (skins.md § *A play queue*: `item.swipe`, `item.swipeX`, `item.swipeArmed`).
     var swipe: (index: Int, x: Double, width: Double)?
-    /// A row held and being dragged to a new place: its queue index and how far it's moved in points.
+    /// A row held and being dragged to a new place: its position and how far it's moved in points.
     var held: (index: Int, y: Double)?
     /// The share of its width past which letting a swiped row go takes it out.
     static let swipeArms = 0.4
 
-    /// A queue entry as the language reads it (`queue[i]` and a repeat's `item`).
+    /// The entry at a position as the language reads it (`queue[i]` and a repeat's `item`).
     func record(_ index: Int, drawnAt drawn: Int = 0, count: Int = 0) -> PlexampValue {
-        guard queue.indices.contains(index) else {
+        guard let e = entry(at: index) else {
             return .record(["albumId": .float(0), "artistId": .float(0), "rating": .float(-1), "title": .string(""),
                             "artist": .string(""), "album": .string(""), "addedBy": .string("")])
         }
-        let e = queue[index]
         let rel = index - (current ?? 0)
         let swiped = swipe.flatMap { $0.index == index ? (x: $0.x, share: $0.x / max($0.width, 1)) : nil } ?? (x: 0, share: 0)
-        let playing = current.map { queue.indices.contains($0) ? queue[$0] : nil } ?? nil
+        let playing = current.flatMap(entry(at:))
         return .record([
             "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.album), "addedBy": .string(""),
             "dj": .string(""), "duration": .string(PlexampTemplate.format(.float(e.duration), "time")),

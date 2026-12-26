@@ -359,7 +359,7 @@ final class PlexampRenderer {
         switch waitFor {
         case "item":
             let index = Int(PlexampBuiltins.member(n.entry ?? .void, "queueIndex").number)
-            ready = content.queue.indices.contains(index) && content.queue[index].cover != nil
+            ready = content.entry(at: index)?.cover != nil
         case "cover": ready = content.cover != nil
         case "artist": ready = content.artistPicture != nil
         default: ready = true
@@ -663,7 +663,7 @@ final class PlexampRenderer {
         case "artist": return content.artistPicture ?? content.cover
         case "item", "itemArtist":
             let index = Int(PlexampBuiltins.member(n.entry ?? .void, "queueIndex").number)
-            return content.queue.indices.contains(index) ? content.queue[index].cover : nil
+            return content.entry(at: index)?.cover
         case "source", "addedBy", "roomHost", "partyQr": return nil
         default:
             if key.hasPrefix("roomListener") { return nil }

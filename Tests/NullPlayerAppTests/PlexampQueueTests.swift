@@ -114,6 +114,24 @@ final class PlexampQueueTests: XCTestCase {
         XCTAssertEqual(PlexampSkinStage.followScroll(row: row, box: box, scroll: 300, align: "nearest"), 300, "already in view: stays")
     }
 
+    /// Entries loaded from the middle of a long queue lay out, are followed and keep their places as a whole queue's do.
+    func testALoadedWindowIsDrawnByItsPlacesInTheQueue() throws {
+        let stage = try stage("cassette.json", beside: true)
+        var content = stage.content
+        content.queue = (4_970..<5_031).map { .init(title: "T\($0)", artist: "A", album: "B", duration: 200) }
+        content.queueStart = 4_970
+        content.current = 5_000
+        stage.content = content
+        stage.machine.queueEntry = { content.record($0) }
+        for _ in 0..<2 { _ = stage.frame(window: CGSize(width: 1200, height: 420), pixelRatio: 1) }
+        let laid = rows(stage.lastBelow)
+        XCTAssertFalse(laid.isEmpty)
+        XCTAssertTrue(laid.allSatisfy { content.positions.contains(index($0)) })
+        for r in laid { XCTAssertEqual(PlexampBuiltins.member(r.entry ?? .void, "title").text, "T\(index(r))") }
+        let row = try XCTUnwrap(laid.first { index($0) == 5_000 }, "the playing row")
+        XCTAssertTrue(try XCTUnwrap(stage.scrollsBox).frame.intersects(row.frame.offsetBy(dx: 0, dy: -stage.columnScroll)))
+    }
+
     /// A design of one fixed size (`"scale": {"fit": [w, h]}`, Wheel's iPod) is drawn as large as fits,
     /// whatever the zoom: it was read at the top level, where no skin puts it, and Wheel came out at the
     /// zoom alone, 600x800 points for a 480x640 part, its iPod squeezed.

@@ -232,7 +232,7 @@ final class PlexampScene {
         let machine = skin.machine
         let current = content.current ?? 0
         var start = current + 1
-        var end = content.queue.count
+        var end = content.positions.upperBound
         switch node.properties["from"] {
         case "current" as String: start = current
         case "start" as String: start = 0
@@ -243,7 +243,9 @@ final class PlexampScene {
             start = current + ((try? PlexampProperty.compile(s, machine: machine))?.value(machine).whole ?? 0)
         default: break
         }
-        var indices = Array(max(0, start)..<max(max(0, start), end))
+        // Only the loaded entries can be drawn.
+        start = max(start, content.positions.lowerBound)
+        var indices = Array(start..<max(start, min(end, content.positions.upperBound)))
         if node.properties["from"] as? String == "previous" { indices.reverse() }
         if let count = node.number("count", machine: machine) { indices = Array(indices.prefix(max(0, PlexampValue.whole(count)))) }
         if node.properties["order"] as? String == "reversed" { indices.reverse() }
