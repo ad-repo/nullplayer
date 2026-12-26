@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 
 /// The skins Skin Search and Favorites list: every skin installed on this Mac and, for Skin Search,
 /// nullplayer.fyi's catalog of certified skins. It knows nothing of any one family: a local skin is its
@@ -15,8 +16,13 @@ enum SkinCatalog {
         var name: String { row.title }
         var slug: String { SkinCatalog.slug(mode: mode, name: name) }
         /// Names this skin's snapshot. Family-qualified, so Original and Metal skins with one name stay apart,
-        /// and prefixed, so it never equals a site slug.
-        var previewKey: String { "local-\(mode.rawValue)-\(slug)" }
+        /// and prefixed, so it never equals a site slug. The name's digest keeps "Foo (Blue)" and "Foo-Blue",
+        /// which share a slug, apart. The slug is capped so the snapshot's file name stays within 255 bytes;
+        /// the digest still tells long names apart. A slug is ASCII, so the cap cannot split a character.
+        var previewKey: String {
+            let digest = SHA256.hash(data: Data(name.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+            return "local-\(mode.rawValue)-\(slug.prefix(150))-\(digest)"
+        }
         /// On screen now: a `.wal` row stays ticked while another family is shown.
         var isShown: Bool { row.state == .on && mode == WindowManager.shared.uiMode }
         /// The skin's file when it is a Classic `.wsz` in the Skins folder, read once from the row in `localSkins()`.
@@ -85,6 +91,17 @@ enum SkinCatalog {
         }
     }
 
+    /// The families the window's family filter offers. A family is its `sitePrefix`, the one name an installed
+    /// skin and a listed one share, so Original stands for Original-Metal too, as in the Skins menu.
+    nonisolated static let filterFamilies = PlayerUIMode.allCases.filter {
+        $0.isAvailable && $0 != .cube && $0 != .metal
+    }
+
+    /// Whether the skin named by `slug` is of `family`; nil is every family.
+    nonisolated static func isSlug(_ slug: String, of family: PlayerUIMode?) -> Bool {
+        family.map { slug == sitePrefix($0) || slug.hasPrefix(sitePrefix($0) + "-") } ?? true
+    }
+
     /// The site's slug: the family prefix, then the name lowercased with every run of other
     /// characters as one `-` ("Base 2.91" → `classic-base-2-91`).
     nonisolated static func slug(mode: PlayerUIMode, name: String) -> String {
@@ -93,7 +110,7 @@ enum SkinCatalog {
     }
 
     /// Classic skins on nullplayer.fyi carry the Classic prefix; the Webamp Classic tab lists them instead.
-    nonisolated static func isClassicSlug(_ slug: String) -> Bool { slug.hasPrefix(sitePrefix(.classic) + "-") }
+    nonisolated static func isClassicSlug(_ slug: String) -> Bool { isSlug(slug, of: .classic) }
 
     /// A slug names a thumbnail file on disk, so only the characters `slug(mode:name:)` produces pass.
     /// Rows with any other slug are skipped; the rest of the catalog still loads.

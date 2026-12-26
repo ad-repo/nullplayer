@@ -13,6 +13,15 @@ final class SkinCatalogTests: XCTestCase {
         XCTAssertEqual(SkinCatalog.slug(mode: .audion, name: "+++iBALL+++"), "audion-iball")
     }
 
+    /// A snapshot's file name is `previewKey` plus `.png`, which must fit in the 255 bytes a file name allows.
+    @MainActor
+    func testPreviewKeyStaysWithinAFileName() {
+        let long = String(repeating: "skin ", count: 80)
+        let key = SkinCatalog.LocalSkin(mode: .winampModern, row: NSMenuItem(title: long, action: nil, keyEquivalent: ""),
+                                        classicFile: nil).previewKey
+        XCTAssertLessThanOrEqual(key.utf8.count + 4, 255)
+    }
+
     func testCatalogRowsIgnoreExtraColumns() throws {
         let json = #"[["classic-aj", "Aj", "Winamp Classic", 368, 169], ["wmp-x", "X", "Windows Media Player"]]"#
         XCTAssertEqual(try SkinCatalog.decodeCatalog(Data(json.utf8)), [
@@ -47,8 +56,11 @@ final class SkinCatalogTests: XCTestCase {
         XCTAssertEqual(local.map(\.installed), [true])
         XCTAssertEqual(local.map(\.thumbnail?.lastPathComponent), ["wmp-base-2-91.webp"],
                        "a listed skin can show the site's thumbnail on This Mac")
-        XCTAssertEqual(SkinSearchWindowController.localCards(installed, serverSlugs: [], matching: "").map(\.thumbnail),
-                       [nil], "nothing is downloaded before the catalog has loaded")
+        XCTAssertEqual(local.map(\.mayDownload), [true])
+        let offline = SkinSearchWindowController.localCards(installed, serverSlugs: [], matching: "")
+        XCTAssertEqual(offline.map(\.mayDownload), [false], "nothing is downloaded before the catalog has loaded")
+        XCTAssertEqual(offline.map(\.thumbnail?.lastPathComponent), ["wmp-base-2-91.webp"],
+                       "a thumbnail saved on an earlier launch shows before the catalog has loaded")
 
         let server = SkinSearchWindowController.serverCards(listed, installed: installed, matching: "")
         XCTAssertEqual(server.map(\.installed), [true, false])
@@ -56,6 +68,42 @@ final class SkinCatalogTests: XCTestCase {
                        ["Base 2.91"])
         XCTAssertEqual(SkinSearchWindowController.serverCards(listed, installed: [], matching: "").map(\.installed),
                        [false, false])
+    }
+
+    /// One filter over both lists: Original stands for Original-Metal too, and the site's own family names don't matter.
+    @MainActor
+    func testFamilyFilterCoversInstalledAndListedSkins() {
+        let installed = [(PlayerUIMode.wmp, "A"), (.modern, "B"), (.metal, "C")].map { mode, name in
+            SkinCatalog.LocalSkin(mode: mode, row: NSMenuItem(title: name, action: nil, keyEquivalent: ""), classicFile: nil)
+        }
+        let listed = [SkinCatalog.ServerSkin(slug: "wmp-a", name: "A", family: "Windows Media Player"),
+                      SkinCatalog.ServerSkin(slug: "modern-d", name: "D", family: "Winamp Modern")]
+        func local(_ family: PlayerUIMode?) -> [String] {
+            SkinSearchWindowController.localCards(installed, serverSlugs: [], family: family, matching: "").map(\.name)
+        }
+        func site(_ family: PlayerUIMode?) -> [String] {
+            SkinSearchWindowController.serverCards(listed, installed: [], family: family, matching: "").map(\.name)
+        }
+        XCTAssertEqual(local(nil), ["A", "B", "C"])
+        XCTAssertEqual(local(.wmp), ["A"])
+        XCTAssertEqual(local(.modern), ["B", "C"])
+        XCTAssertEqual(site(nil), ["A", "D"])
+        XCTAssertEqual(site(.winampModern), ["D"])
+        XCTAssertEqual(site(.aimp), [])
+    }
+
+    /// A skin that draws one colour, or nothing, keeps its icon.
+    func testOneColourPictureIsBlank() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        XCTAssertTrue(SkinHeadlessRenderer.isBlank(try XCTUnwrap(context.makeImage())))
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        XCTAssertTrue(SkinHeadlessRenderer.isBlank(try XCTUnwrap(context.makeImage())))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 20, y: 20, width: 60, height: 40))
+        XCTAssertFalse(SkinHeadlessRenderer.isBlank(try XCTUnwrap(context.makeImage())))
     }
 
     /// Classic skins come from the Webamp museum, so the nullplayer.fyi tab leaves them out.

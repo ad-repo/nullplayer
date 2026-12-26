@@ -830,16 +830,19 @@ visual mode.
   name: a deleted skin leaves the list and is starred again when a skin of that name, in any letter case, is installed. A look
   without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube; **Cmd+D** beeps there.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
-  searches every family's installed skins by name. Clicking a card applies that skin exactly as its
+  searches every family's installed skins by name; the family menu beside the field narrows every tab but
+  Webamp Classic to one family (Original includes Metal). Clicking a card applies that skin exactly as its
   family's menu row does, switching family first. The card of the skin on screen is outlined. The
   star on an installed skin's card adds it to Favorites or removes it, and the **Favorites** tab shows only
   those. A card's preview is a snapshot of the main window, saved to
-  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>.png` (family-qualified,
+  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>-<name digest>.png` (family-qualified,
   so an Original and a Metal skin of one name stay apart) whenever the window comes to the
-  front, else the nullplayer.fyi thumbnail, else an icon. A thumbnail is downloaded only once
+  front, else the nullplayer.fyi thumbnail, else the skin drawn here without applying it
+  (`SkinHeadlessRenderer`, when its card is first shown, kept in `SkinPreviews/drawn/`), else an icon: a
+  `.wal`, Original or Metal skin is not drawn, and a `.wmz` is drawn as authored, before its scripts. A thumbnail is downloaded only once
   that tab has loaded the catalog, then kept in `SkinPreviews/server/<site host>/<slug>.webp` (per host,
   so a `NULLPLAYER_SITE_URL` test build never fills the real cache) and shown from
-  there on later launches with no request; a snapshot still wins over it.
+  there on later launches with no request, before the catalog loads; a snapshot still wins over it.
   The **nullplayer.fyi** tab lists the site's certified skins (`/app/skins.json`) with their
   thumbnails; one installed here reads **Installed** and applies on click, the rest only show.
   A slug is the site's: family prefix plus the name lowercased, other characters as `-`

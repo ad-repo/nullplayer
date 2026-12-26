@@ -3,7 +3,9 @@ import AppKit
 /// Parser for Windows BMP files
 /// Handles various BMP formats including older OS/2 and Windows 3.x formats
 class BMPParser {
-    
+    /// Largest picture parsed: 64 Mpx (a 268 MB pixel buffer). Skins are a few hundred pixels across.
+    private static let maxPixels = 64 << 20
+
     /// Parse BMP data into an NSImage
     /// - Parameter data: Raw BMP file data
     /// - Returns: Parsed NSImage or nil if parsing fails
@@ -50,8 +52,12 @@ class BMPParser {
         // depths (1-bit, 4-bit) stay packed instead of becoming 1 byte/pixel.
         let rowSize = ((width * bitsPerPixel + 31) / 32) * 4
         
+        // Reject before allocating: a header can claim 2^31 x 2^31 pixels, whose product traps.
+        let (pixelCount, overflow) = width.multipliedReportingOverflow(by: height)
+        guard !overflow, pixelCount <= maxPixels else { return nil }
+
         // Create pixel buffer
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        var pixels = [UInt8](repeating: 0, count: pixelCount * 4)
         
         // Read color palette if needed
         var palette: [[UInt8]] = []
@@ -297,6 +303,8 @@ class BMPParser {
                 default:
                     for j in 0..<value {
                         if x < width && y >= 0 {
+                            // A run cut short by the end of the file ends the decode, rather than trapping on the read.
+                            guard i + j/2 < data.count else { break }
                             let colorIndex: Int
                             if j % 2 == 0 {
                                 colorIndex = Int((data[i + j/2] >> 4) & 0x0F)

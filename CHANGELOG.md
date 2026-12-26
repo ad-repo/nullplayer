@@ -6,16 +6,13 @@
 
 #### Skins
 
-- **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family. **This
-  Mac** lists every installed skin, searchable by name, each with a preview; clicking one applies it,
-  switching family first if another is on screen. **nullplayer.fyi** lists the site's certified skins
-  with their thumbnails, and one installed here is marked **Installed** and applies on click. A
-  preview is a snapshot of the player taken when the Search window comes to the front while the skin
-  is on screen, else the site's thumbnail (#1198).
-- **Search Skins' Webamp Classic tab.** It searches the Webamp Skin Museum's Classic skins (about
-  106,000) and shows each one's screenshot. Clicking a skin applies it from any family; one not
-  installed is downloaded into the Skins folder first, after checking it is the file the museum lists.
-  The nullplayer.fyi tab now lists every family but Classic (#1207).
+- **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family, searchable by
+  name and narrowed to one family from a menu, each skin with a preview. Clicking a skin on **This Mac**
+  applies it, switching family first if another is on screen. **nullplayer.fyi** lists the site's certified
+  skins of every family but Classic, and **Webamp Classic** searches the Webamp Skin Museum's Classic skins
+  (about 106,000): clicking one not installed downloads it, checks it is the file the museum lists, and
+  applies it. A preview is a snapshot of the player, else the site's thumbnail, else, for most families, the
+  skin drawn without applying it (#1198, #1207, #1256).
 - **Favorite skins.** **Skins ▸ Favorites** holds the skins you star, of every family. **⌘D** adds or
   removes the skin on screen, and **⇧⌘]** and **⇧⌘[** step through the favorites, switching family where
   needed. In Search Skins, the star on an installed skin does the same, and **Favorites** lists only those (#1228).
