@@ -23,7 +23,7 @@
   Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer
   windows wear brushed metal like its face:
   steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
-- **Plexamp skins, in debug builds.** **Skins ▸ Plexamp** wears skins written for Plexamp, a
+- **Plexamp 5 skins, in debug builds.** **Skins ▸ Plexamp** wears Plexamp 5's skins, a
   `.plexampskin` bundle or a bare `skin.json`, including every skin that ships with Plexamp, laid out
   as Plexamp's desktop player draws them: 960×640 with the skin's own queue beside the player, dark
   unless **Light Theme** is on. Its queue takes the playlist menu, swipes and drags; ratings, casting,
