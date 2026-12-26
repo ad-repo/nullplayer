@@ -87,6 +87,19 @@ final class PlexampShaderRuntime {
         return device.makeTexture(descriptor: d)
     }
 
+    /// A private texture a run works in before its result is stretched or blurred onto its output, one per size
+    /// and shared by every run: command buffers on the one queue run in order, so a run never reads another's
+    /// unfinished work.
+    private var intermediates: [String: MTLTexture] = [:]
+    private func intermediate(width: Int, height: Int) -> MTLTexture? {
+        let key = "\(width)x\(height)"
+        if let hit = intermediates[key] { return hit }
+        guard let t = makeTexture(width: width, height: height, shared: false) else { return nil }
+        if intermediates.count > 16 { intermediates.removeAll() }
+        intermediates[key] = t
+        return t
+    }
+
     private func texture(for image: CGImage, lasting: Bool) -> MTLTexture? {
         let key = ObjectIdentifier(image)
         if let hit = textureCache[key], hit.image === image { return hit.texture }
@@ -168,7 +181,7 @@ final class PlexampShaderRuntime {
         let stretched = ow != w || oh != h
         guard w > 0, h > 0, w * h <= 16_000_000, ow > 0, oh > 0, ow * oh <= 16_000_000,
               let (final, pixelsBuffer, rowBytes) = makeOutput(width: ow, height: oh),
-              let out = stretched ? makeTexture(width: w, height: h, shared: false) : final,
+              let out = stretched ? intermediate(width: w, height: h) : final,
               let buffer = device.makeBuffer(length: c.shader.bufferSize, options: .storageModeShared) else { return nil }
         let base = buffer.contents()
         for u in c.shader.uniforms {
@@ -284,7 +297,7 @@ final class PlexampShaderRuntime {
         let ow = output?.width ?? w, oh = output?.height ?? h
         guard sigma > 0.01, ow > 0, oh > 0, ow * oh <= 16_000_000, let source = texture(for: image, lasting: false),
               let (final, buffer, rowBytes) = makeOutput(width: ow, height: oh),
-              let out = output == nil ? final : makeTexture(width: w, height: h, shared: false),
+              let out = output == nil ? final : intermediate(width: w, height: h),
               let commands = queue.makeCommandBuffer() else { return nil }
         let key = "\(Float(sigma))/\(clamp)"
         let kernel = blurs[key] ?? MPSImageGaussianBlur(device: device, sigma: Float(sigma))

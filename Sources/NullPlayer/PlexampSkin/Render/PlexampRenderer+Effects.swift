@@ -9,6 +9,8 @@ final class PlexampEffectsStore {
     var frames: [String: CGImage] = [:]
     /// Each shadowed group's last picture, the shadow it was cast with, and that shadow alone (`drawShadowed`).
     var shadows: [String: (layer: Data, shadow: PlexampShadow, cast: CGImage)] = [:]
+    /// The bytes the shadows hold: each layer's copy and each cast picture.
+    var shadowBytes: Int { shadows.values.reduce(0) { $0 + $1.layer.count + $1.cast.bytesPerRow * $1.cast.height } }
     var warps: [ObjectIdentifier: PlexampCompiledFunction] = [:]
     /// Warps that don't compile, so each is tried once.
     var brokenWarps: Set<ObjectIdentifier> = []
@@ -194,8 +196,8 @@ extension PlexampRenderer {
         ctx.draw(flipped: blurred, in: padded)
     }
 
-    /// A blur wider than 8 points (a cover blurred into a backdrop) keeps no detail a few pixels a point
-    /// would show: its layer is drawn at 16 pixels to the blur's width, and the GPU maps the blurred layer
+    /// A blur wider than 16 device pixels (8 points at 2x; a cover blurred into a backdrop) keeps no detail
+    /// a few pixels a point would show: its layer is drawn at 16 pixels to the blur's width, and the GPU maps the blurred layer
     /// straight onto the device pixels it covers, where the clip shows it, so Core Graphics copies it (a full
     /// layer resampled into a scaled space cost half of Glass's live frame). That small GPU run is waited for, as
     /// the device pixels it is mapped onto move with the node. False, having drawn nothing, where it doesn't
@@ -206,11 +208,7 @@ extension PlexampRenderer {
         let device = padded.intersection(ctx.boundingBoxOfClipPath).applying(t).integral
             .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
         guard !device.isEmpty else { return true }
-        let screen = pixelScale
-        pixelScale = scale
-        let layer = offscreen(padded, body)
-        pixelScale = screen
-        guard let layer else { return false }
+        guard let layer = withPixelScale(scale, { offscreen(padded, body) }) else { return false }
         // An output pixel's centre, a device point, back to user space and on into the layer's pixels.
         let sx = scale / t.a, sy = scale / t.d
         let map = simd_float3x3(columns: (SIMD3(Float(sx), 0, 0), SIMD3(0, Float(sy), 0),
@@ -246,12 +244,6 @@ extension PlexampRenderer {
 
     // MARK: - Shadow
 
-    /// Whether a node or anything in it reads what is drawn under it (`backdropBlur`).
-    static func readsBackdrop(_ n: PlexampSceneNode) -> Bool {
-        n.node.properties["backdropBlur"] != nil || n.node.blocks.values.contains { $0["backdropBlur"] != nil }
-            || n.children.contains(where: readsBackdrop)
-    }
-
     /// A shadowed group drawn into a layer of its own over `area`, on the device's pixels, its shadow kept: Core
     /// Graphics' shadow blur, a third of a heavy skin's frame (`PlexampFrameCostTests`), runs again only when the
     /// layer comes out different or the shadow changes. The shadow and then the layer are drawn at the group's
@@ -281,7 +273,7 @@ extension PlexampRenderer {
             s.setShadow(offset: CGSize(width: shadow.offset.width + w, height: shadow.offset.height), blur: shadow.blur, color: shadow.color)
             s.draw(image, in: CGRect(x: pad - w, y: pad, width: device.width, height: device.height))
             cast = s.makeImage()
-            if effects.shadows.count > 64 { effects.shadows.removeAll() }
+            if effects.shadows.count > 64 || effects.shadowBytes > 128 << 20 { effects.shadows.removeAll() }
             if let cast { effects.shadows[key] = (Data(layer), shadow, cast) }
         }
         guard let cast else { return false }

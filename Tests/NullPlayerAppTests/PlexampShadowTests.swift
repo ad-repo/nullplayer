@@ -53,4 +53,20 @@ final class PlexampShadowTests: XCTestCase {
         XCTAssertTrue(renderer.drawShadowed(key: "k", area: area, shadow: blue, opacity: 0.7, recast, group))
         XCTAssertNotEqual(pixels(recast), b, "a changed shadow is cast again")
     }
+
+    /// A translated node at half opacity is layered to the area it paints where it is moved to, not its unmoved box:
+    /// the part past that box still shows.
+    func testATranslatedLayerIsNotClippedToItsUnmovedBox() throws {
+        let renderer = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+        let box = PlexampNode(type: "box", properties: ["fill": "#FF0000", "opacity": 0.5, "translateX": 10.0],
+                              style: [:], children: [], item: nil, blocks: [:], when: [])
+        let node = PlexampSceneNode(node: box, entry: nil)
+        node.frame = CGRect(x: 10, y: 10, width: 20, height: 20)
+        let c = window()
+        renderer.draw(node, in: c)
+        // Point (38, 20) is inside the moved box (20 to 40) and past the unmoved one's layer (6 to 34).
+        let i = 20 * c.bytesPerRow + 76 * 4
+        let p = Array(pixels(c)[i..<i + 4])
+        XCTAssertGreaterThan(Int(p[0]), Int(p[1]) + 60, "the moved part is red over the ground, not the ground alone")
+    }
 }

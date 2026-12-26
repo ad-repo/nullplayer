@@ -27,7 +27,7 @@
   `.plexampskin` bundle or a bare `skin.json`, including every skin that ships with Plexamp, laid out
   as Plexamp's desktop player draws them: 960×640 with the skin's own queue beside the player, dark
   unless **Light Theme** is on. Its queue takes the playlist menu, swipes and drags; ratings, casting,
-  Skin Settings, UI Size and VoiceOver work with it, and it draws at 60 fps on a thread of its own. Off in
+  Skin Settings, UI Size and VoiceOver work with it, and it draws its frames on a thread of its own. Off in
   release builds until it is finished.
 
 #### Playback

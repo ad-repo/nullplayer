@@ -25,6 +25,11 @@ final class PlexampSceneNode {
     }
 
     var type: String { node.type }
+
+    /// Whether this node or anything in it reads what is drawn under it (`backdropBlur`), found once: the
+    /// tree is built whole before anything draws it.
+    private(set) lazy var readsBackdrop: Bool = node.properties["backdropBlur"] != nil
+        || node.blocks.values.contains { $0["backdropBlur"] != nil } || children.contains { $0.readsBackdrop }
 }
 
 /// A frame's tree: built from a skin's tree for its window, every runtime `when` decided, each repeat

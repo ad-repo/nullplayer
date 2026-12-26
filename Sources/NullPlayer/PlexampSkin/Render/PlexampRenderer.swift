@@ -237,7 +237,7 @@ final class PlexampRenderer {
             }
         }
         // A shadowed group that reads nothing under it is drawn apart and its shadow kept while it looks the same.
-        if let shadow, blend == nil, let area, !Self.readsBackdrop(n),
+        if let shadow, blend == nil, let area, !n.readsBackdrop,
            drawShadowed(key: "\(Self.key(n))", area: area, shadow: shadow, opacity: opacity, ctx, content) {
             return
         }
@@ -290,9 +290,11 @@ final class PlexampRenderer {
             }
             guard moves(m.node) else { return area }
             guard Self.onlyShifts(m.node) else { return nil }
+            // As `applyTransform` draws it: scaled about the node's centre, then moved by its translate.
             let s = CGFloat(max(1, abs(num(m, "scale") ?? 1)))
-            let c = CGPoint(x: m.frame.midX + CGFloat(num(m, "translateX") ?? 0), y: m.frame.midY + CGFloat(num(m, "translateY") ?? 0))
-            return CGRect(x: c.x + (area.minX - c.x) * s, y: c.y + (area.minY - c.y) * s,
+            let c = CGPoint(x: m.frame.midX, y: m.frame.midY)
+            let tx = CGFloat(num(m, "translateX") ?? 0), ty = CGFloat(num(m, "translateY") ?? 0)
+            return CGRect(x: c.x + (area.minX - c.x) * s + tx, y: c.y + (area.minY - c.y) * s + ty,
                           width: area.width * s, height: area.height * s)
         }
         var area = painted(n)
@@ -472,10 +474,7 @@ final class PlexampRenderer {
         case "post":
             // Its children are drawn at the density its shader reads them at: a quarter of the pixels at 1 on a 2x screen.
             let density = num(n, "density").map { min($0, pixelScale) } ?? pixelScale
-            let screen = pixelScale
-            pixelScale = density
-            let children = offscreen(frame) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } }
-            pixelScale = screen
+            let children = withPixelScale(density) { offscreen(frame) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } } }
             let extra = children.map { ["content": PlexampShaderRuntime.Input(image: $0, scale: CGSize(width: density, height: density),
                                                                              lasting: false)] } ?? [:]
             if let image = shaderImage(n, frame: frame, image: content.cover, extra: extra) ?? children {
@@ -520,6 +519,14 @@ final class PlexampRenderer {
         ctx.clip()
         body()
         ctx.restoreGState()
+    }
+
+    /// Runs `body` with the device's density set to `scale`, as the density its offscreen pictures are made at.
+    func withPixelScale<T>(_ scale: Double, _ body: () -> T) -> T {
+        let screen = pixelScale
+        pixelScale = scale
+        defer { pixelScale = screen }
+        return body()
     }
 
     /// Draws `body` into a picture of `frame` at `scale` pixels a point (the device's unless given), the
