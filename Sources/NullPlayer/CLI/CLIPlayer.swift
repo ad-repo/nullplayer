@@ -11,7 +11,7 @@ private enum CLIPlayerError: LocalizedError {
         case .videoRequiresCast:
             return "Video casting in CLI mode requires --cast <Chromecast or DLNA TV>."
         case .unknownCastType(let type):
-            return "Unknown cast type '\(type)'. Use: sonos, chromecast, dlna"
+            return "Unknown cast type '\(type)'. Use: sonos, chromecast, dlna, plex"
         case .castDeviceNotFound(let name, let available):
             let list = available.isEmpty ? "none discovered" : available.joined(separator: ", ")
             return "Cast device '\(name)' not found. Available: \(list)"
@@ -187,6 +187,8 @@ class CLIPlayer: AudioEngineDelegate {
             return .chromecast
         case "dlna":
             return .dlnaTV
+        case "plex":
+            return .plexPlayer
         default:
             throw CLIPlayerError.unknownCastType(castType)
         }

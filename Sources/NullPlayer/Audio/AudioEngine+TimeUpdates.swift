@@ -78,7 +78,11 @@ extension AudioEngine {
         startTimeUpdates()
 
         // Report cast playback start to Plex (for dashboard "Now Playing" and the play count)
-        if let track = currentTrack {
+        // A Plex player reports its own plays, and a second report would count each one twice. This
+        // only ends the report of what was playing here before the cast.
+        if CastManager.shared.activeSession?.device.type == .plexPlayer {
+            PlexPlaybackReporter.shared.trackDidStop(at: position, finished: false)
+        } else if let track = currentTrack {
             PlexPlaybackReporter.shared.trackDidStart(track, at: position)
         }
 
@@ -125,6 +129,25 @@ extension AudioEngine {
         castTrackDidFinish()
     }
     
+    /// The cast device went to another track of its own queue. Playing a track draws a new shuffle
+    /// order, but the device keeps to its queue.
+    func castDeviceDidSkip(to index: Int) {
+        let order = playOrder
+        playTrack(at: index)
+        adoptShuffleOrder(order, at: index)
+    }
+
+    /// Takes up a cast that went on while the app was quit. With shuffle on, the tracks of the
+    /// device's `queue` come first, in its order.
+    func rejoinCast(at index: Int, queue: [UUID], position: TimeInterval, isPlaying: Bool) {
+        selectTrackForDisplay(at: index)
+        let rows = Dictionary(playlist.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let queued = queue.compactMap { rows[$0] }
+        adoptShuffleOrder(queued + Set(playlist.indices).subtracting(queued).shuffled(), at: index)
+        startCastPlayback(from: position)
+        if !isPlaying { pauseCastPlayback() }
+    }
+
     /// Reset cast time to 0 but keep cast session active
     /// Used when user presses stop - allows playing another track without re-selecting device
     func resetCastTime() {
@@ -329,7 +352,8 @@ extension AudioEngine {
             if self.isCastingActive,
                isCastPlaying,  // Casting is playing (not paused)
                trackDuration > 0,
-               current >= trackDuration - 0.5 {  // Within 0.5s of end
+               current >= trackDuration - 0.5,  // Within 0.5s of end
+               CastManager.shared.castTrackEndIsPredicted {
                 NSLog("AudioEngine: Cast track finished, advancing to next")
                 self.castTrackDidFinish()
             }

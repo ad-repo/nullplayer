@@ -3,6 +3,8 @@ import Foundation
 extension CastManager {
     /// Why `device` cannot play `track`, or nil when it can.
     static func refusal(of track: Track, by device: CastDevice) async -> CastError? {
+        // It fetches the song from the server itself, so nothing else about the track matters.
+        if device.type == .plexPlayer { return PlexCastQueue(track) == nil ? .notOnPlex : nil }
         let url = track.url
         // Off the main thread: the file can be on a network volume.
         if url.isFileURL, await !Task.detached(operation: { FileManager.default.fileExists(atPath: url.path) }).value {
