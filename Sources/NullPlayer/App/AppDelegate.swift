@@ -63,6 +63,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NowPlayingManager.shared.setup()
         // The MCP endpoint, when its switch is on (by default in a debug build) or the bridge launched us.
         MCPServer.shared.startIfWanted()
+        PhoneRemoteServer.shared.startIfWanted()
         
         // Set up audio engine delegate
         windowManager.audioEngine.delegate = self
@@ -469,6 +470,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(ContextMenuBuilder.mcpServerItem())
         appMenu.addItem(ContextMenuBuilder.analysisIndexItem())
+        appMenu.addItem(ContextMenuBuilder.phoneRemoteItem())
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Quit nullPlayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return appMenu

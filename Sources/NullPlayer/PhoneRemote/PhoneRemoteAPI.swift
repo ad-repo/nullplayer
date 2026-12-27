@@ -1,0 +1,95 @@
+import AppKit
+import FlyingFox
+import ImageIO
+import UniformTypeIdentifiers
+
+/// The phone remote's routes. The page itself holds nothing private and is served to anyone; everything
+/// under `/api/` needs the pairing key.
+///
+///     GET  /              the page
+///     GET  /icon.png      its Home Screen icon
+///     GET  /api/state     what plays, the volume and the modes (`PhoneRemoteState`)
+///     GET  /api/queue     rows of the queue, ?offset=&limit= (`PhoneRemoteQueue`)
+///     GET  /api/cover     the playing song's cover, a JPEG
+///     POST /api/command   one `PhoneRemoteCommand`; replies with the state it led to
+enum PhoneRemoteAPI {
+    static func respond(to request: HTTPRequest, key: String) async -> HTTPResponse {
+        switch (request.method, request.path) {
+        case (.GET, "/"): return page
+        case (.GET, "/icon.png"): return await icon()
+        default: break
+        }
+        guard request.path.hasPrefix("/api/") else { return HTTPResponse(statusCode: .notFound) }
+        guard request.headers[.authorization] == "Bearer \(key)" else { return HTTPResponse(statusCode: .unauthorized) }
+
+        switch (request.method, request.path) {
+        case (.GET, "/api/state"):
+            return json(await PhoneRemoteState.current())
+        case (.GET, "/api/queue"):
+            let number = { (name: String) in request.query.first { $0.name == name }.flatMap { Int($0.value) } }
+            return json(await PhoneRemoteQueue.current(offset: number("offset") ?? 0, limit: number("limit") ?? 100))
+        case (.GET, "/api/cover"):
+            guard let jpeg = await cover() else { return HTTPResponse(statusCode: .notFound) }
+            return HTTPResponse(statusCode: .ok, headers: headers("image/jpeg"), body: jpeg)
+        case (.POST, "/api/command"):
+            guard let body = try? await request.bodyData,
+                  let command = try? JSONDecoder().decode(PhoneRemoteCommand.self, from: body) else {
+                return HTTPResponse(statusCode: .badRequest)
+            }
+            await command.perform()
+            return json(await PhoneRemoteState.current())
+        default:
+            return HTTPResponse(statusCode: .notFound)
+        }
+    }
+
+    private static func headers(_ contentType: String) -> HTTPHeaders {
+        [.contentType: contentType, HTTPHeader("Cache-Control"): "no-store",
+         HTTPHeader("X-Content-Type-Options"): "nosniff"]
+    }
+
+    private static func json(_ value: some Encodable) -> HTTPResponse {
+        guard let body = try? JSONEncoder().encode(value) else { return HTTPResponse(statusCode: .internalServerError) }
+        return HTTPResponse(statusCode: .ok, headers: headers("application/json"), body: body)
+    }
+
+    // MARK: - The page
+
+    static let pageHTML: Data? = BundleHelper.url(forResource: "index", withExtension: "html", subdirectory: "PhoneRemote")
+        .flatMap { try? Data(contentsOf: $0) }
+
+    private static var page: HTTPResponse {
+        guard let pageHTML else { return HTTPResponse(statusCode: .internalServerError) }
+        var headers = headers("text/html; charset=utf-8")
+        // Song titles come from anywhere, so nothing but the page's own code may run or be reached from it.
+        headers[HTTPHeader("Content-Security-Policy")] = "default-src 'none'; script-src 'unsafe-inline'; "
+            + "style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'"
+        return HTTPResponse(statusCode: .ok, headers: headers, body: pageHTML)
+    }
+
+    @MainActor
+    private static func icon() -> HTTPResponse {
+        guard let icon = BundleHelper.url(forResource: "AppIcon", withExtension: "png").flatMap({ NSImage(contentsOf: $0) }),
+              let png = encode(icon, as: .png, maxPixels: 180) else { return HTTPResponse(statusCode: .notFound) }
+        return HTTPResponse(statusCode: .ok, headers: headers("image/png"), body: png)
+    }
+
+    // MARK: - The cover
+
+    /// The cover the app itself shows for the playing song, at a size a phone can use.
+    @MainActor
+    private static func cover() -> Data? {
+        NowPlayingManager.shared.currentArtwork.flatMap { encode($0, as: .jpeg, maxPixels: 900) }
+    }
+
+    static func encode(_ image: NSImage, as type: UTType, maxPixels: Int) -> Data? {
+        guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, source, [
+            kCGImageDestinationImageMaxPixelSize: maxPixels,
+            kCGImageDestinationLossyCompressionQuality: 0.85,
+        ] as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+}
