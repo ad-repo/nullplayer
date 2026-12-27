@@ -383,9 +383,12 @@ session and the engine, `PlexPlayerDiscovery` finds the players.
 - **A song that is not on Plex** is passed over as `sonos-casting` § *A row the device cannot play is
   passed over* describes. `plexPlayerMetadata` takes the songs after it from the row, as `currentTrack`
   is still the song before until the player has the new one.
-- **A song that could not be sent** is not played on the Mac instead, as on the other cast devices: the
-  player is still on the queue it had, and both would be heard. The queue here goes back to the song the
-  player is on, with a message (`castRequestedRow`).
+- **A song that could not be sent** shows a message (`CastError.songNotTaken`). Unlike on the other cast
+  devices, it is not played on the Mac instead: the player is still on the queue it had, and both would be
+  heard. The queue here goes back to the song the player is on. A player with nothing from here (after a
+  stop, say) leaves the picked song selected, and Play sends it again.
+- **A skip on the player to a song removed here** goes on to the next song of the player's queue that the
+  playlist still has. When there is none, the player is stopped.
 - **A stopped player reports no position**, so "finished" rests on NullPlayer's clock. After a sleep
   that clock is stale and a stop counts as someone else's, which pauses instead of starting a song.
 - **A player taken over by another controller is left alone**: pause, stop and seek send nothing until

@@ -740,7 +740,102 @@ final class PlexPlayerManagerTests: XCTestCase {
         }
     }
 
+    /// The second pick starts from the first, which the player never got either.
+    func testTwoPicksThatCouldNotBeSentGoBackToTheSongThePlayerIsOn() throws {
+        for shuffled in [false, true] {
+            try whileCasting(songs, shuffled: shuffled, at: 60) { engine in
+                player.commands = []
+                player.refuses = ["createPlayQueue"]
+                player.during["createPlayQueue"] = {
+                    engine.playTrack(at: 2)
+                    try? await Task.sleep(nanoseconds: 20_000_000)  // until it has taken over
+                }
+                let told = expectation(forNotification: CastManager.errorNotification, object: nil)
+                engine.playTrack(at: 1)
+                wait(for: [told], timeout: 2)
+                XCTAssertEqual(player.commands, ["createPlayQueue", "createPlayQueue"])
+                XCTAssertEqual(engine.currentIndex, 0)
+                XCTAssertEqual(engine.currentTrack?.id, songs[0].id)
+            }
+        }
+    }
+
+    func testAPickInAnOpenedPlaylistThatCouldNotBeSentEitherKeepsTheSongThePlayerIsOn() throws {
+        try whileCasting([songs[0]], at: 60) { engine in
+            player.refuses = ["createPlayQueue"]
+            player.during["createPlayQueue"] = {
+                engine.playTrack(at: 1)
+                try? await Task.sleep(nanoseconds: 20_000_000)  // until it has taken over
+            }
+            let told = expectation(forNotification: CastManager.errorNotification, object: nil)
+            engine.loadTracks([songs[1], songs[2]])
+            wait(for: [told], timeout: 2)
+            XCTAssertEqual(player.commands.count, 2)
+            XCTAssertEqual(engine.currentIndex, -1)
+            XCTAssertEqual(engine.currentTrack?.id, songs[0].id)
+        }
+    }
+
+    /// The player has nothing to go back to, so Play tries the picked song again.
+    func testASongThatCouldNotBeSentToAStoppedPlayerStaysPicked() throws {
+        try whileCasting([songs[0]], at: 60) { engine in
+            engine.stop()
+            settle { player.commands == ["stop"] && CastManager.shared.activeSession?.position == 0 }
+            player.refuses = ["createPlayQueue"]
+            let told = expectation(forNotification: CastManager.errorNotification, object: nil)
+            engine.loadTracks([songs[1], songs[2]])
+            wait(for: [told], timeout: 2)
+            XCTAssertFalse(engine.isStreamingPlayback, "playing on the Mac")
+            XCTAssertEqual(engine.currentIndex, 0)
+            XCTAssertEqual(engine.currentTrack?.id, songs[1].id)
+            player.refuses = []
+            engine.play()
+            settle { engine.state == .playing }
+            XCTAssertEqual(CastManager.shared.plexPlayerManager.queue?.entries.map(\.ratingKey), ["2", "3"])
+        }
+    }
+
     // MARK: - Following the player
+
+    /// The song after it is the next of the player's queue, not of the song that was playing here.
+    func testASkipPastSongsToARemovedOneGoesOnFromThere() throws {
+        let last = Track(url: URL(string: "http://192.0.2.2:32400/4.flac")!, title: "4", duration: 100,
+                         plexRatingKey: "4", plexServerId: "server1")
+        try whileCasting(songs + [last], at: 30) { engine in
+            engine.repeatEnabled = true  // would start the current song again
+            engine.removeTrack(at: 2)
+            player.plays("3", at: 1)
+            CastManager.shared.startFollowingPlexPlayer()
+            settle { !player.commands.isEmpty && engine.currentTrack?.id == last.id }
+            XCTAssertEqual(CastManager.shared.plexPlayerManager.queue?.current.ratingKey, "4")
+            XCTAssertEqual(engine.currentIndex, 2)
+        }
+    }
+
+    func testASkipBackToARemovedSongGoesOnFromThere() throws {
+        try whileCasting(songs, at: 30) { engine in
+            player.plays("2", at: 1)
+            CastManager.shared.startFollowingPlexPlayer()
+            settle { engine.currentIndex == 1 && engine.currentTrack?.id == songs[1].id }
+            engine.removeTrack(at: 0)
+            XCTAssertTrue(player.commands.isEmpty)
+            player.plays("1", at: 1)
+            settle { !player.commands.isEmpty }
+            XCTAssertEqual(CastManager.shared.plexPlayerManager.queue?.current.ratingKey, "2")
+            XCTAssertEqual(engine.currentIndex, 0)
+        }
+    }
+
+    func testASkipToARemovedSongWithNoneLeftAfterItStopsThePlayer() throws {
+        try whileCasting(songs, at: 30) { engine in
+            engine.removeTrack(at: 2)
+            player.plays("3", at: 1)
+            CastManager.shared.startFollowingPlexPlayer()
+            settle { !player.commands.isEmpty }
+            XCTAssertEqual(player.commands, ["stop"])
+            XCTAssertEqual(engine.currentTrack?.id, songs[0].id)
+        }
+    }
 
     /// The player keeps the song in its queue. A skip there cuts the song that was playing short.
     func testASkipToASongRemovedFromThePlaylistRecordsNoPlay() throws {

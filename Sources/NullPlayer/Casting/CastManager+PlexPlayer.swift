@@ -53,7 +53,7 @@ extension CastManager {
             guard generation == castTrackGeneration else { return false }
             resolvedAudioEngine.pauseCastPlayback()
             let player = plexPlayerManager.activeSession?.device.name ?? "The player"
-            throw error is CastError ? error : CastError.playbackFailed("\(player) did not take the song")
+            throw CastError.songNotTaken(player, playing: plexPlayerManager.queue?.current.track)
         }
         guard generation == castTrackGeneration else { return false }
         resolvedAudioEngine.publishCastRow(track)
@@ -110,9 +110,12 @@ extension CastManager {
             // is there already.
             if naturally {
                 engine.castPlaybackDidEndNaturally()
+            } else if let row = plexPlayerManager.queue?.entries[index...].lazy
+                .compactMap({ entry in engine.playlist.firstIndex { $0.id == entry.trackID } }).first {
+                // For a song that was removed here, the next one of the player's queue that was not.
+                engine.castDeviceDidSkip(to: row)
             } else {
-                let trackID = plexPlayerManager.queue?.entries[index].trackID
-                engine.castDeviceDidSkip(to: engine.playlist.firstIndex { $0.id == trackID })
+                Task { await softStopForActiveDevice() }  // the end of the queue
             }
         case .finished:
             engine.castPlaybackDidEndNaturally()

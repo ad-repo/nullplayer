@@ -5,8 +5,15 @@ import Foundation
 /// identities and never a stream URL or the user's token.
 struct PlexCastQueue: Equatable {
     struct Entry: Equatable {
-        let trackID: UUID
+        let track: Track
         let ratingKey: String
+
+        var trackID: UUID { track.id }
+
+        /// The same song, whatever was filled in on the track since.
+        static func == (one: Entry, other: Entry) -> Bool {
+            one.trackID == other.trackID && one.ratingKey == other.ratingKey
+        }
     }
 
     /// Keeps the request a sane length. A longer playlist gets a new queue when this one runs out.
@@ -31,12 +38,12 @@ struct PlexCastQueue: Equatable {
     /// the first.
     init?(_ track: Track, upcoming: [Track] = []) {
         guard let ratingKey = Self.songKey(of: track), let serverID = Self.serverID(of: track) else { return nil }
-        var entries = [Entry(trackID: track.id, ratingKey: ratingKey)]
+        var entries = [Entry(track: track, ratingKey: ratingKey)]
         var keys: Set = [ratingKey]
         for next in upcoming.prefix(Self.limit - 1) {
             guard let key = Self.songKey(of: next) else { continue }
             guard Self.serverID(of: next) == serverID, keys.insert(key).inserted else { break }
-            entries.append(Entry(trackID: next.id, ratingKey: key))
+            entries.append(Entry(track: next, ratingKey: key))
         }
         self.serverID = serverID
         self.entries = entries
@@ -50,7 +57,7 @@ struct PlexCastQueue: Equatable {
         for track in playlist where !track.isStreamingPlaceholder && Self.serverID(of: track) == cast.serverID {
             if let key = Self.songKey(of: track), tracks[key] == nil { tracks[key] = track }
         }
-        entries = cast.ratingKeys.prefix { tracks[$0] != nil }.map { Entry(trackID: tracks[$0]!.id, ratingKey: $0) }
+        entries = cast.ratingKeys.prefix { tracks[$0] != nil }.map { Entry(track: tracks[$0]!, ratingKey: $0) }
         serverID = cast.serverID
         guard let index = entries.firstIndex(where: { $0.ratingKey == ratingKey }) else { return nil }
         self.index = index

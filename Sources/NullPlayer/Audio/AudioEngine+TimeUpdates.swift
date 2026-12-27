@@ -129,14 +129,9 @@ extension AudioEngine {
         castTrackDidFinish()
     }
     
-    /// The cast device went to another track of its own queue, nil when the playlist no longer has it: then
-    /// the next one here is cast. Playing a track draws a new shuffle order, but the device keeps to its queue.
-    func castDeviceDidSkip(to index: Int?) {
-        guard let index else {
-            guard !isAdvancingCastTrack else { return }
-            isAdvancingCastTrack = true
-            return castNextAfterCurrent()
-        }
+    /// The cast device went to another track of its own queue. Playing a track draws a new shuffle
+    /// order, but the device keeps to its queue.
+    func castDeviceDidSkip(to index: Int) {
         let order = playOrder
         playTrack(at: index)
         adoptShuffleOrder(order, at: index)
@@ -618,11 +613,6 @@ extension AudioEngine {
             }
         }
 
-        castNextAfterCurrent()
-    }
-
-    /// Casts the track after the current one, or ends the cast's queue.
-    private func castNextAfterCurrent() {
         let previous = queuePosition
         guard !playlist.isEmpty else {
             isAdvancingCastTrack = false

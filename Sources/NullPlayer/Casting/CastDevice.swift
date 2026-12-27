@@ -247,6 +247,8 @@ enum CastError: Error, LocalizedError {
     case playbackFailed(String)
     /// Neither the requested row nor any it could be passed over for plays on the device.
     case nothingPlayable(String)
+    /// The device (its name) did not take the song and keeps what it had: `playing`, nil when that is nothing.
+    case songNotTaken(String, playing: Track?)
     case unsupportedDevice
     case invalidURL
     case noTrackPlaying
@@ -275,6 +277,8 @@ enum CastError: Error, LocalizedError {
             return "Playback failed: \(reason)"
         case .nothingPlayable(let reason):
             return reason
+        case .songNotTaken(let device, _):
+            return "\(device) did not take the song"
         case .unsupportedDevice:
             return "Device type not supported"
         case .invalidURL:
