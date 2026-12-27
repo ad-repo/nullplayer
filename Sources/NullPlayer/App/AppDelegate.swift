@@ -213,7 +213,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     #if DEBUG
     /// `-uiMode plexamp -plexampSkinPath /absolute/skin.plexampskin` (or a `skin.json`): install and
-    /// wear that skin, as the Skins menu's Load Skin does. DEBUG only, as the family is.
+    /// wear that skin, as the Skins menu's Load Skin does. DEBUG only: a harness hook.
     private func loadDiagnosticPlexampSkinIfRequested() {
         guard windowManager.uiMode == .plexamp,
               let path = UserDefaults.standard.string(forKey: "plexampSkinPath"), path.hasPrefix("/"),

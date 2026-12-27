@@ -3,7 +3,8 @@
 **Status:** draft 2026-12-25; the three product choices below are the user's (2026-12-25).
 **Implementation branch:** `feat/plexamp-skins`
 **Implementation base:** `35099aef` (`origin/main`)
-**Product exposure:** DEBUG builds only until Phase 2 closes (`AppCapabilities.supports`).
+**Product exposure:** every build since 2026-12-27, on the user's sign-off; DEBUG builds only before that.
+An edition may still refuse it (`AppCapabilities.supports`).
 
 Plexamp skins (`.plexampskin` bundles and bare `skin.json` files: the Caldera skin format, `"format": 0`)
 are the eighth skin family. The format is `skills/plexamp-skin-guide/reference/format.md`; the ranked
@@ -73,7 +74,7 @@ column, as the spec's engine refuses it. A missing picture, font or sound degrad
 | 1 | every corpus skin loads, compiles, lays out and renders headless to PNG at 390×844 and 844×390 |
 | 2 | the mode in the app: Skins menu, import, persistence, live inputs, keys, seek, volume, the queue |
 | 3 | particles, feedback, post, seekprint, dial, drag, swipe, transitions, `animate`, text scroll, glyphs |
-| 4 | oracle comparison of every corpus skin's default state; the debug gate removed with the user's sign-off |
+| 4 | oracle comparison of every corpus skin's default state; the debug gate removed with the user's sign-off (removed 2026-12-27; the comparison's open rows are P30 and P31) |
 
 ## Provenance
 

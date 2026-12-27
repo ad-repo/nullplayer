@@ -55,7 +55,7 @@ up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the
 Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
 
-### Plexamp skins (debug builds only)
+### Plexamp skins
 
 **Skins > Plexamp 5** wears skins made for Plexamp 5: a `.plexampskin` bundle or a bare `skin.json`.
 **Load Skin...** installs one and switches to it; **Get More Skins...** opens the skins site
@@ -63,9 +63,11 @@ show the current preamp, balance and speed but cannot be turned. See `skills/son
 installed copies; **Remove “name”...** deletes the installed copy. With none installed, NullPlayer's own
 simple Plexamp skin shows. The player is one window you size freely; the skin lays itself out for that
 size, and wears its landscape layout once the window is wider than tall. Its keys, seek bar, volume and
-dials drive playback; scrolling over the player moves up into the skin's own play queue, and the
-skin's queue key (or Windows > Playlist) does the same. **Queue Beside Player** puts the queue in a
-column beside a wide player instead. NullPlayer's own windows take their colours from the skin.
+dials drive playback. The skin's own play queue, the playing track and up to 30 either side, sits in a
+column beside a wide player; with **Queue Beside Player** off, or in a tall window, it is below, reached
+by scrolling or the skin's queue key. The **Playlist Editor** shows the whole list. **Light Theme** swaps
+a skin's dark colours for its light ones, and **Skin Settings** holds the options a skin offers.
+NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.
 
 ### cPro-Cube

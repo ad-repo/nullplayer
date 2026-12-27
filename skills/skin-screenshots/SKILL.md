@@ -1,13 +1,13 @@
 ---
 name: skin-screenshots
-description: Capture one centred main-window screenshot per skin across every skin system (Classic, Original, Original-Metal, Modern/.wal, Media Player/.wmz, Audion Faces, Sonique/.sgf, AIMP) and assemble them into a fixed-duration slideshow GIF. Use when producing marketing imagery, a skin gallery, or any before/after visual comparison across the skin corpus.
+description: Capture one centred main-window screenshot per skin across every skin system (Classic, Original, Original-Metal, Modern/.wal, Media Player/.wmz, Audion Faces, Sonique/.sgf, AIMP, Plexamp) and assemble them into a fixed-duration slideshow GIF. Use when producing marketing imagery, a skin gallery, or any before/after visual comparison across the skin corpus.
 ---
 
 # Skin screenshot sweep
 
 > **Scope.** This skill produces a **gallery GIF** and nothing else. It sweeps the skin
 > families — Classic, Original, Original-Metal, Modern, Media Player (`.wmz`), Audion Faces,
-> Sonique (`.sgf`) and AIMP: `enumerate_skins.sh` emits every skin in their Skins submenus, and
+> Sonique (`.sgf`), AIMP and Plexamp: `enumerate_skins.sh` emits every skin in their Skins submenus, and
 > `capture.sh` photographs each entry it emits. To launch, configure, drive,
 > screenshot or test the running app — for any reason other than assembling that GIF — see
 > **`app-control`**. It owns `winhelper` and `lib/mcp.sh` (the app's MCP server, for scripts), which this sweep only borrows.
@@ -209,7 +209,7 @@ window alone (framing gains `+extra-ignored`), and `scripts/groupshot.py <pid> <
 `makegif.sh` computes an integer centisecond delay per frame and spreads the remainder over the
 leading frames, so 114 frames over 30s is exact rather than drifting. It verifies the assembled
 duration and prints it. `--order random` interleaves the systems; `--order system` groups them
-Classic → Original → Original-Metal → Modern → Media Player → Audion Faces → Sonique → AIMP.
+Classic → Original → Original-Metal → Modern → Media Player → Audion Faces → Sonique → AIMP → Plexamp.
 
 ## Audion faces
 

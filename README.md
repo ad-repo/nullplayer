@@ -39,7 +39,7 @@ NullPlayer is also the **first macOS and only open-source engine capable of rend
 
 NullPlayer is not affiliated with, endorsed by, or connected to Winamp, Nullsoft, Microsoft, Winamp Group SA, Llama Group, Radionomy Group, Jamendo, Hotmix, Bridger, SHOUTcast, Sonos, Plex, WACUP, Emby, Jellyfin, Google, Panic, AIMP or anyone else
 
-No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distributed with the project, apart from the default `.wal` skin, [iTunes Miniplayer](https://github.com/spacecowgoesmoo/Old-iTunes-Miniplayer), shipped with its author's permission
+No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces are distributed with the project, apart from the default `.wal` skin, [iTunes Miniplayer](https://github.com/spacecowgoesmoo/Old-iTunes-Miniplayer), shipped with its author's permission
 
 ### General Features
 
@@ -96,8 +96,9 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - Panic Audion faces: the 2021 face archive, drawn by a port of Panic's own FaceKit viewer and checked against it face by face; every face button drives NullPlayer, and its windows take their colours from the face. Install and select from **Skins > Audion Faces**
 - Sonique 1.x `.sgf` skins: all three modes (navigator, mid and small) drawn from the skin, with the navigator's visual mode screen and equalizer drawer; checked against real Sonique 1.96 skin by skin. Install and select from **Skins > Sonique**
 - AIMP skins (`.acs5`, `.acs4`, `.acs3`, `.acs`): AIMP 3, 4 and 5 skins and AIMP 2's, drawn from the skin with its scripts running; the deck, playlist, equalizer and library windows drive NullPlayer, checked against real AIMP 5.40. Install and select from **Skins > AIMP**
-- Live skin switching. Cycle through Classic, Modern, Original, Original-Metal, Windows Media Player skins, Audion faces, Sonique and AIMP skins with no restart or interuption in playback. Skin menus with more than 40 skins are grouped A–Z
-- Full development harness for debugging and reverse engineering Winamp 5, ClassicPro, and Windows Media Player skins, and for checking Audion faces against Panic's FaceKit, Sonique skins against real Sonique, and AIMP skins against real AIMP 5.40
+- Plexamp 5 skins (`.plexampskin`, `skin.json`): drawn from the format's published spec in one window you size freely, with the skin's own queue beside or below the player; checked against Plexamp's desktop player, with known differences tracked in `tasks/PLEXAMP_TASKS.md`. Install and select from **Skins > Plexamp 5**
+- Live skin switching. Cycle through Classic, Modern, Original, Original-Metal, Windows Media Player skins, Audion faces, Sonique, AIMP and Plexamp skins with no restart or interuption in playback. Skin menus with more than 40 skins are grouped A–Z
+- Full development harness for debugging and reverse engineering Winamp 5, ClassicPro, and Windows Media Player skins, and for checking Audion faces against Panic's FaceKit, Sonique skins against real Sonique, AIMP skins against real AIMP 5.40, and Plexamp skins against Plexamp's desktop player
 - Native nullplayer windows are themed to the host skin (brushed metal beside a metal skin), with a diagonal resize cursor at their corners in every skin family on macOS 15 and later
 
 ### Media Support
@@ -161,13 +162,13 @@ NullPlayer's visualizations span its windows, from the in-skin main-window displ
  - **Subsystem skills** in [`skills/`](skills/) — maintained technical documentation, one owner per subsystem: audio and EQ, each skin engine, every media-server integration, casting, each visualizer, the local library, CLI, and testing. The clean-room skin engines add per-skin dossiers (what each problem skin taught the engine and what was ruled out), a canonical probe/harness reference, and a `skin-subsystem-blueprint` for adding a new skin family.
  - **Invocable skills, not just docs** — `/wal-skin-report <skin.wal>` produces a full compatibility report for a Winamp 5 skin; `skin-triage` takes one reported skin defect in any family through triage, fix and verification with a fill-in record; `skin-intake` runs a batch of new `.wal` skins from pick and automated live scan to fix, promote and PR; `skin-screenshots` captures one main-window frame per skin across every skin system and assembles a slideshow GIF; `window-census` records every window's default size and position, per skin or across the corpus.
  - **Automation-first surfaces** — a headless `--cli` mode for querying libraries, resolving sources, starting playback, and routing to Sonos / Chromecast / DLNA; an [MCP server](skills/mcp-server/SKILL.md) through which an AI client drives the running app; and a `--ui-testing` launch mode with accessibility identifiers so the UI can be driven programmatically.
- - **Scripted workflows** — one-command bootstrap, build-and-run, DMG and Mac App Store packaging, third-party notice generation and validation, render sweeps, censuses and oracle comparisons for the clean-room skin families (`.wal`, `.wmz`, Audion, Sonique, AIMP) with corpus exclusion lists and baseline diffing, and backlog validation, so an agent verifies its work the same way a maintainer does.
+ - **Scripted workflows** — one-command bootstrap, build-and-run, DMG and Mac App Store packaging, third-party notice generation and validation, render sweeps, censuses and oracle comparisons for the clean-room skin families (`.wal`, `.wmz`, Audion, Sonique, AIMP, Plexamp) with corpus exclusion lists and baseline diffing, and backlog validation, so an agent verifies its work the same way a maintainer does.
  - **A defined pipeline from change to release** — review ([`pre-pr-review`](skills/pre-pr-review/SKILL.md)), merge qualification ([`merge-qualification`](skills/merge-qualification/SKILL.md)) and release ([`nullplayer-release`](skills/nullplayer-release/SKILL.md)) are written procedures an agent runs end to end, with a human in the loop or fully automated.
  - **Live-defect workflow** — a `live-ui-testing` process skill for bugs that only show on screen: instrument first, drive the running app with AppleScript and synthesized input, and measure what is actually drawn; every subsystem skill routes its *Debugging a live defect* section there.
  - **Backlogs with evidence** — defects, gaps and follow-ups an agent finds go into the owning family's backlog under [`tasks/`](tasks/) as reproducible rows with measured evidence, not code comments or loose notes, and are archived in the change that closes them.
  - **Unit tests** under [`Tests/`](Tests/), with a documented testing philosophy (`skills/testing`) that forbids weakening a test, or changing app code solely to make one pass.
  - **Explicit architectural guardrails** encoded where an agent will read them: skin support is clean-room (no Winamp, Wasabi or Windows Media Player source is ever opened); skin engines must not cross-import; a fix for one skin family must not change another, with shared code gated on the active family; a long operation is never re-run to get around a bad first run; and the sprite-origin and `Data`-slicing gotchas are stated up front.
- - **App control: agents drive the real app** — the [`app-control`](skills/app-control/SKILL.md) skill lets an agent launch, configure, drive, screenshot, and measure the running debug build across every skin family (Classic, Original, Original-Metal, `.wal`, `.wmz`, Audion faces, Sonique `.sgf`, AIMP).
+ - **App control: agents drive the real app** — the [`app-control`](skills/app-control/SKILL.md) skill lets an agent launch, configure, drive, screenshot, and measure the running debug build across every skin family (Classic, Original, Original-Metal, `.wal`, `.wmz`, Audion faces, Sonique `.sgf`, AIMP, Plexamp).
    - **Token-friendly routing**: a routing table picks the cheapest way to answer a question, from a headless probe to handing the user a preloaded interactive session. Canonical test media and launch recipes included.
 
 ## Installation
@@ -426,7 +427,7 @@ Backups are stored in `~/Library/Application Support/NullPlayer/Backups/`.
 
 ## Skins
 
-NullPlayer has seven looks — Modern, Classic, Original, Original-Metal, Windows Media Player, Audion Faces, and Sonique — selectable from the right-click context menu under **Skins**. Switching between them happens **live, with no restart** — playback, casting, and the open playlist continue uninterrupted while the windows rebuild in the new look:
+NullPlayer has nine looks — Modern, Classic, Original, Original-Metal, Windows Media Player, Audion Faces, Sonique, AIMP, and Plexamp 5 — selectable from the right-click context menu under **Skins**. Switching between them happens **live, with no restart** — playback, casting, and the open playlist continue uninterrupted while the windows rebuild in the new look:
 
 **Skins ▸ Search Skins...** finds a skin by name across every family at once, with a preview of each, and applies it with one click, switching family if needed; its **nullplayer.fyi** tab searches the site's certified skins and shows their thumbnails, and its **Webamp Classic** tab searches the [Webamp Skin Museum](https://skins.webamp.org/)'s Classic skins and installs one with a click.
 
@@ -477,6 +478,16 @@ Sonique 1.x skins are drawn in all three of Sonique's modes — the navigator, m
 3. Pick an installed skin from **Skins > Sonique**, and a mode from **Skins > Sonique > Mode**; **Remove “name”...** deletes NullPlayer's copy and returns to the built-in skin.
 
 The navigator's menu screen opens NullPlayer's Playlist Editor, Library Browser and other windows; the visual mode screen shows NullPlayer's effects, stepped with the up/down rocker; the drawer is the equalizer.
+
+### Plexamp 5 (`.plexampskin`)
+
+Skins made for Plexamp 5, a `.plexampskin` bundle or a bare `skin.json`, are drawn from the format's published spec and checked against Plexamp's desktop player, with known differences tracked in `tasks/PLEXAMP_TASKS.md`. No Plexamp account or server is needed, and no third-party skins are bundled; until you install one, NullPlayer shows its own simple skin.
+
+1. **Skins > Plexamp 5 > Get More Skins...** opens the Plexamp skins site.
+2. **Load Skin...** installs a skin and switches to it.
+3. Pick an installed skin from **Skins > Plexamp 5**; **Remove “name”...** deletes NullPlayer's copy.
+
+The same menu holds **Queue Beside Player**, **Light Theme**, and the **Skin Settings** a skin offers.
 
 ### Winamp Classic Mode
 
