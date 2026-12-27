@@ -522,8 +522,9 @@ video, or a format Sonos refuses (`refusal(of:by:)`). For a refused row the engi
 
 - Next, Previous and `skipTracks` go on in their own direction, round the ends, and stop at the row they
   left. An album skip goes on forward. A picked row and the natural end go on to the end of the queue.
-- `castNewTrack` **returns the track it cast**, and that becomes `currentTrack`. Never publish the track
-  that was asked for.
+  A Play Now goes on through its own inserted rows only (`.within`), never into the queue it was put in front of.
+- `castNewTrack` **returns the track it cast**, and sets `currentTrack` to it before the start is reported
+  (Plex, the delegate). Never publish the track that was asked for.
 - The first refusal of a run is shown as a failed load, as local playback does.
 - Nothing left: `CastError.nothingPlayable`. A user's request goes back to the queue as it stood, so the
   track that is heard is the current one, and the alert shows; nothing plays locally. Where the queue was

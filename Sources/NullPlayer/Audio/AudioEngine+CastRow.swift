@@ -13,6 +13,12 @@ extension AudioEngine {
         QueuePosition(index: currentIndex, track: currentTrack, shuffle: captureShufflePlaybackState())
     }
 
+    /// The device took `track`, the row the cast settled on: it becomes the current track before the start of
+    /// its playback is reported. A stream already is, from `castCurrentRow`, and each set is announced.
+    func publishCastRow(_ track: Track) {
+        if track.url.isFileURL || currentTrack?.id != track.id { currentTrack = track }
+    }
+
     func restoreQueuePosition(_ position: QueuePosition) {
         currentIndex = position.index
         currentTrack = position.track
@@ -25,6 +31,8 @@ extension AudioEngine {
         case advance
         /// As the Next and Previous buttons move, round the ends, but not back to the row they left.
         case step(forward: Bool, from: Int)
+        /// As `advance`, but only through the rows of a Play Now: the others are the queue the user had.
+        case within(Range<Int>)
     }
 
     /// Casts the row at `currentIndex`, or the first one after it the device can play, and makes that row
@@ -41,7 +49,8 @@ extension AudioEngine {
         Task { @MainActor in
             do {
                 let cast = try await CastManager.shared.castNewTrack(track, nextRow: passingOverRows(passingOver))
-                if let cast, isLocalFile || cast.id != track.id { self.currentTrack = cast }
+                // Audio is published as it starts (`publishCastRow`), a video here.
+                if let cast, self.currentTrack?.id != cast.id { self.currentTrack = cast }
                 await onEnd(nil)
             } catch {
                 NSLog("AudioEngine: %@ cast failed: %@", caller, error.localizedDescription.redactingSensitiveURLQueryItems)
@@ -66,6 +75,8 @@ extension AudioEngine {
                 } else {
                     self.currentIndex = -1
                     self.currentTrack = heard
+                    // A load of the queue stopped the clock for the replacement; the heard track still plays.
+                    if self.isCastingActive { self.startTimeUpdates() }
                 }
                 CastManager.shared.postError(refusal)
             } else if playsLocally {
@@ -116,8 +127,19 @@ extension AudioEngine {
             guard let index = forward ? nextQueueIndex(from: currentIndex) : previousQueueIndex(from: currentIndex),
                   index != start else { return nil }
             moveQueue(to: index, forward: forward)
+        case .within(let rows):
+            // Under shuffle the rows of a Play Now come first in the order.
+            guard let index = playbackAdvanceIndex(), rows.contains(index) else { return nil }
+            currentIndex = index
         }
         return playlist[currentIndex]
+    }
+
+    /// The row a cast goes to when the current one ends: the same one under Repeat without shuffle. With no
+    /// row selected (a load the device refused, a cleared queue filled again) it starts at the top.
+    func castIndexAfterFinish() -> Int? {
+        if repeatEnabled, !shuffleEnabled, playlist.indices.contains(currentIndex) { return currentIndex }
+        return playbackAdvanceIndex()
     }
 
     /// The row playback goes to when the current one ends, or nil at the end of the queue. Under shuffle

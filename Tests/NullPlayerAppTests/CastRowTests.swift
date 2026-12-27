@@ -52,6 +52,50 @@ final class CastRowTests: XCTestCase {
         XCTAssertNil(superseded)
     }
 
+    /// A Play Now's traversal past a refused row stops at its last inserted row: the queue after it is not cast.
+    @MainActor
+    func testPlayNowPassesOverOnlyItsOwnRows() throws {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(try ["a.mp3", "x.mp3", "b.mp3"].map { try track($0) })
+
+        engine.currentIndex = 1
+        XCTAssertNil(engine.rowAfterRefused(.within(1..<2)))
+        XCTAssertEqual(engine.currentIndex, 1)
+
+        engine.currentIndex = 0
+        XCTAssertEqual(engine.rowAfterRefused(.within(0..<2))?.title, "x.mp3")
+        XCTAssertEqual(engine.currentIndex, 1)
+    }
+
+    /// Under shuffle every row of the Play Now is tried, wherever the order starts, and no other.
+    @MainActor
+    func testShuffledPlayNowTriesAllItsRows() throws {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(try ["a.mp3", "x.mp3", "y.mp3", "z.mp3", "b.mp3"].map { try track($0) })
+        let shuffled = engine.shuffleEnabled, byAlbum = engine.shuffleByAlbum
+        defer { engine.shuffleEnabled = shuffled; engine.shuffleByAlbum = byAlbum }
+        engine.shuffleEnabled = true
+        for _ in 0..<20 {
+            engine.currentIndex = try XCTUnwrap(engine.startShufflePlaybackCycle(preferredIndices: [1, 2, 3]))
+            var tried = [engine.currentIndex]
+            while engine.rowAfterRefused(.within(1..<4)) != nil { tried.append(engine.currentIndex) }
+            XCTAssertEqual(tried.sorted(), [1, 2, 3])
+        }
+    }
+
+    /// Repeat with no row selected, as a refused load leaves the queue, starts at the top.
+    func testRepeatWithNoRowSelected() throws {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(try ["a.mp3", "b.mp3"].map { try track($0) })
+        let repeats = engine.repeatEnabled
+        defer { engine.repeatEnabled = repeats }
+        engine.repeatEnabled = true
+        engine.currentIndex = -1
+        XCTAssertEqual(engine.castIndexAfterFinish(), 0)
+        engine.currentIndex = 1
+        XCTAssertEqual(engine.castIndexAfterFinish(), 1)
+    }
+
     func testStepsPastARefusedRow() throws {
         let engine = AudioEngine()
         engine.setPlaylistTracks(try ["a.mp3", "b.mp3", "c.mp3"].map { try track($0) })
@@ -107,8 +151,8 @@ final class CastRowTests: XCTestCase {
         XCTAssertEqual(engine.currentTrack?.title, "a.ape")
     }
 
-    /// Three seconds, each its own level: every song's cut holds its own second and nothing else.
-    func testCueSongIsCutToItsOwnStretch() async throws {
+    /// Three seconds, each its own level: the file a cue sheet's songs are cut from.
+    private func writeStepWav() throws -> URL {
         let wav = directory.appendingPathComponent("album.wav")
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2))
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 3 * 44_100))
@@ -120,6 +164,12 @@ final class CastRowTests: XCTestCase {
             let file = try AVAudioFile(forWriting: wav, settings: format.settings)
             try file.write(from: buffer)
         }
+        return wav
+    }
+
+    /// Every song's cut holds its own second and nothing else.
+    func testCueSongIsCutToItsOwnStretch() async throws {
+        let wav = try writeStepWav()
 
         for (index, end) in [1.0, 2.0, nil].enumerated() {
             let song = Track(url: wav, title: "Song", cueStartOffset: Double(index), cueEndOffset: end, cueSourceURL: wav)
@@ -135,6 +185,37 @@ final class CastRowTests: XCTestCase {
         }
         let plain = try await CueCast.shared.cut(Track(url: wav, title: "Whole file"))
         XCTAssertNil(plain)
+        await CueCast.shared.removeAll()
+    }
+
+    /// A cut a receiver refused is discarded and never evicts the cuts it took: the device still plays one.
+    func testRefusedCueCutDoesNotEvictTakenCuts() async throws {
+        let wav = try writeStepWav()
+        await CueCast.shared.removeAll()
+        func cut(_ index: Int) async throws -> CueCast.Cut {
+            let song = Track(url: wav, title: "Song \(index)", cueStartOffset: Double(index),
+                             cueEndOffset: Double(index + 1), cueSourceURL: wav)
+            let made = try await CueCast.shared.cut(song)
+            return try XCTUnwrap(made)
+        }
+        func exists(_ cut: CueCast.Cut) -> Bool { FileManager.default.fileExists(atPath: cut.file.path) }
+
+        let first = try await cut(0)
+        await CueCast.shared.accept(first)
+        let second = try await cut(1)
+        await CueCast.shared.accept(second)
+        let refused = try await cut(2)
+        await CueCast.shared.discard(refused)
+        XCTAssertFalse(exists(refused))
+        XCTAssertTrue(exists(first))
+        XCTAssertTrue(exists(second))
+
+        // A third taken cut retires the first: only the last two taken are kept.
+        let third = try await cut(0)
+        await CueCast.shared.accept(third)
+        XCTAssertFalse(exists(first))
+        XCTAssertTrue(exists(second))
+        XCTAssertTrue(exists(third))
         await CueCast.shared.removeAll()
     }
 

@@ -1120,6 +1120,10 @@ class CastManager {
     
     /// Cast a specific track to a device
     func castTrack(_ track: Track, to device: CastDevice, startPosition: TimeInterval = 0) async throws {
+        // A video row goes down the video path, as castNewTrack sends it.
+        if track.mediaType == .video {
+            return try await castVideoTrack(track, to: device, startPosition: startPosition)
+        }
         NSLog("CastManager: castTrack called for '%@' - track.url: %@", track.title, track.url.redacted)
         NSLog("CastManager: track.subsonicId=%@, track.jellyfinId=%@, track.embyId=%@, track.plexRatingKey=%@",
               track.subsonicId ?? "nil", track.jellyfinId ?? "nil", track.embyId ?? "nil", track.plexRatingKey ?? "nil")
@@ -1143,6 +1147,11 @@ class CastManager {
         }
         if eqFile != nil { effectiveContentType = "audio/flac" }
         var cueCut: CueCast.Cut?
+        // A cut that was not cast (refused, superseded, or a failed cast) is removed as this request ends.
+        var cueCutCast = false
+        defer {
+            if let cut = cueCut, !cueCutCast { Task { await CueCast.shared.discard(cut) } }
+        }
 
         if eqFile == nil, track.url.scheme == "http" || track.url.scheme == "https" {
             if needsSubsonicProxy || needsJellyfinProxy || needsEmbyProxy {
@@ -1172,6 +1181,11 @@ class CastManager {
             
             cueCut = try await CueCast.shared.cut(track)
             if cueCut != nil { effectiveContentType = "audio/flac" }
+            // A stop during the cut cancels this request: its cut is not registered or cast.
+            guard await MainActor.run(body: { generation == castTrackGeneration }) else {
+                NSLog("CastManager: castTrack '%@' abandoned - superseded during cue cut", track.title)
+                return
+            }
             guard let serverURL = LocalMediaServer.shared.registerFile(eqFile ?? cueCut?.file ?? track.url) else {
                 throw CastError.localServerError("Could not register file with local media server")
             }
@@ -1197,6 +1211,7 @@ class CastManager {
         NSLog("CastManager: castTrack URL: %@, contentType: %@", finalCastURL.redacted, contentType)
         
         try await cast(to: device, url: finalCastURL, metadata: metadata, startPosition: startPosition)
+        if let cut = cueCut { await CueCast.shared.accept(cut); cueCutCast = true }
         await EQCast.didCast(eqFile, from: resolvedAudioEngine, device: device.type)
     }
     
@@ -1307,6 +1322,10 @@ class CastManager {
                                                generation: { myGeneration == self.castTrackGeneration })
         if eqFile != nil { effectiveContentType = "audio/flac" }
         var cueCut: CueCast.Cut?
+        var cueCutCast = false
+        defer {
+            if let cut = cueCut, !cueCutCast { Task { await CueCast.shared.discard(cut) } }
+        }
         if eqFile == nil, track.url.scheme == "http" || track.url.scheme == "https" {
             if needsSubsonicProxy || needsJellyfinProxy || needsEmbyProxy {
                 // Subsonic/Jellyfin/Emby to Sonos: Use proxy with HEAD-based content type detection
@@ -1422,6 +1441,7 @@ class CastManager {
             clearLoadingState()
             throw error
         }
+        if let cut = cueCut { await CueCast.shared.accept(cut); cueCutCast = true }
         
         // Check again after the network call - another track change may have started
         let currentGen2 = await MainActor.run { castTrackGeneration }
@@ -1464,6 +1484,8 @@ class CastManager {
                 RadioManager.shared.castDidConnect()
             }
             
+            // The row the device took is the current track before its start is reported.
+            resolvedAudioEngine.publishCastRow(track)
             if session.device.type == .chromecast {
                 // Chromecast provides status updates - wait for PLAYING status to start timer
                 resolvedAudioEngine.initializeCastPlayback(from: 0)
@@ -2003,6 +2025,7 @@ class CastManager {
         NSLog("CastManager: stopCastingAndAwaitTeardown - waiting for session nil (currentCast=%@)",
               String(describing: currentCast))
         await _stopCastingCore()
+        await CueCast.shared.removeAll()
 
         // Wait for activeSession to become nil
         var attempts = 0
@@ -2296,7 +2319,10 @@ class CastManager {
                         // re-trip the threshold and enqueue a second teardown.
                         stopSonosPolling()
                         consecutiveSonosPollFailures = 0
-                        _ = enqueueInflight { [self] in await _stopCastingCore() }
+                        _ = enqueueInflight { [self] in
+                            await _stopCastingCore()
+                            await CueCast.shared.removeAll()
+                        }
                     }
                 }
                 return

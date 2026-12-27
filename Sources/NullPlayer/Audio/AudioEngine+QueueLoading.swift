@@ -287,6 +287,7 @@ extension AudioEngine {
         playlist.append(contentsOf: tracks)
         invalidateShufflePlaybackStateAfterPlaylistMutation()
         playlistDidChange()
+        enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
     
     /// Set the playlist from pre-built Track objects without starting playback.
@@ -450,6 +451,7 @@ extension AudioEngine {
         }
         
         playlistDidChange()
+        enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
     
     /// Insert tracks after current position and immediately play the first inserted track.
@@ -492,7 +494,8 @@ extension AudioEngine {
             // When casting, don't set up local playback - just cast to the active device
             _currentTime = 0
             lastReportedTime = 0
-            castRequestedRow("playNow", previous: previous, playsLocally: true)
+            castRequestedRow("playNow", passingOver: .within(insertedRange),
+                             previous: previous, playsLocally: true)
         } else {
             startPlayNowLocally(PlayNowRequest(insertedRange: insertedRange,
                                                insertedTrackIDs: tracks.map(\.id),
@@ -501,6 +504,7 @@ extension AudioEngine {
         }
         
         playlistDidChange()
+        enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
 
     func startPlayNowLocally(_ request: PlayNowRequest) {

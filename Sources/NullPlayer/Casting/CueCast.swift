@@ -13,10 +13,11 @@ actor CueCast {
 
     static let folder = FileManager.default.temporaryDirectory
         .appendingPathComponent("NullPlayer-cue-cast-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
-    /// Oldest first. The device may still be reading the song before the newest one.
-    private var files: [URL] = []
+    /// The cuts a receiver has taken, oldest first. The device may still be reading the one before the newest.
+    private var accepted: [URL] = []
 
-    /// Nil when `track` is not a cue song.
+    /// Nil when `track` is not a cue song. The cut is not kept until `accept`; a load that does not happen
+    /// hands it back to `discard`, so it never evicts a cut the device still plays.
     // ponytail: cut when the song is cast, ~0.25 s per minute of audio; cut the next one ahead if that gap is heard.
     func cut(_ track: Track) async throws -> Cut? {
         guard let start = track.cueStartOffset, track.url.isFileURL else { return nil }
@@ -29,17 +30,26 @@ actor CueCast {
             try? FileManager.default.removeItem(at: file)
             throw error
         }
-        files.append(file)
-        while files.count > 2 { try? FileManager.default.removeItem(at: files.removeFirst()) }
         let output = try AVAudioFile(forReading: file)
         let duration = Double(output.length) / output.fileFormat.sampleRate
         NSLog("CueCast: cut '%@' at %.1fs, %.1fs long", track.title, start, duration)
         return Cut(file: file, duration: duration)
     }
 
+    /// A receiver took `cut`. Only the last two taken cuts are kept.
+    func accept(_ cut: Cut) {
+        accepted.append(cut.file)
+        while accepted.count > 2 { try? FileManager.default.removeItem(at: accepted.removeFirst()) }
+    }
+
+    /// The load for `cut` did not happen (refused, superseded or failed): nothing reads it.
+    func discard(_ cut: Cut) {
+        try? FileManager.default.removeItem(at: cut.file)
+    }
+
     /// The cast ended: nothing reads the cuts any more.
     func removeAll() {
         try? FileManager.default.removeItem(at: Self.folder)
-        files = []
+        accepted = []
     }
 }

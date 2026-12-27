@@ -52,8 +52,11 @@ The two paths share only the parser. Part A is unaffected by the Part B toggle.
 
 A device plays whole files, so `CueCast.cut` writes the song's stretch of the backing file to a 16-bit FLAC
 in the temporary folder (`EQCastCache.encode`, without a curve), and `castTrack`/`castNewTrack` serve that.
-The device's clock, seeking and end are then the song's own, on every device type. The last two cuts are
-kept, since the device may still be reading the song before; all go when the cast ends.
+The device's clock, seeking and end are then the song's own, on every device type. A cut is kept once a
+receiver has taken it, and only the last two taken are kept, since the device may still be reading the song
+before. A cut no receiver took (refused, superseded or failed) is discarded at once, so it never evicts one the
+device still plays. All go when the cast ends (a stop, a video cast replacing it, or the Sonos poll giving up);
+a handoff between two casts keeps them.
 
 - The cut is made when the song is cast: about 0.25 s per minute of audio in a debug build, so a 25-minute
   song takes about 6 s.

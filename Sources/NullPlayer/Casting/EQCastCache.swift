@@ -283,7 +283,7 @@ actor EQCastCache {
         var low: Float = -1, high: Float = 1, scale = Float(Int16.max)
         while input.framePosition < last {
             try Task.checkCancellation()
-            try input.read(into: samples, frameCount: min(chunk, AVAudioFrameCount(last - input.framePosition)))
+            try input.read(into: samples, frameCount: min(chunk, AVAudioFrameCount(clamping: last - input.framePosition)))
             let frames = Int(samples.frameLength)
             guard frames > 0 else { break }
             kernel?.process(left: float[0], right: channels == 2 ? float[1] : nil, frames: frames)

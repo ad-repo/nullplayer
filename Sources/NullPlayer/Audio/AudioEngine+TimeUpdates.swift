@@ -594,8 +594,7 @@ extension AudioEngine {
             isAdvancingCastTrack = false
             return
         }
-        // Repeat without shuffle plays the same row again.
-        guard let next = repeatEnabled && !shuffleEnabled ? currentIndex : playbackAdvanceIndex() else {
+        guard let next = castIndexAfterFinish() else {
             endCastQueue()
             return
         }
