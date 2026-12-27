@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+### Fixes
+
+- **NullPlayer no longer crashes at launch on Winamp Modern skins with a visualizer in the player.** 1.1.0
+  crashed while loading such a skin, cPro Winamp3000 for one, and since it reopens your last skin it
+  crashed again at every start (#1274).
+
 ## 1.1.0
 
 ### New features
