@@ -18,8 +18,8 @@ and `\r`→newline `.txt`) land in `tmp/cast-test/`. About 3 minutes. It puts vi
 `--sonos <room>` adds a 60 s tone in that room and is the only way the Sonos check runs.
 `--plex <player>` does the same for a Plex player (Caldera, Plexamp) by its name in `--list-devices`:
 about a minute and a half of music at the player's own volume, as NullPlayer's `--volume 0` does not
-reach it. It fails, touching nothing, if the player is already playing. One song runs to its end, so the
-server counts a play.
+reach it. It fails, touching nothing, unless the player is stopped: a paused one still holds someone's
+queue. One song runs to its end, so the server counts a play.
 How the CLI ends *local* playback (exit codes, skipping bad files, repeat-all) is
 `skills/cli/scripts/cli-end-test.sh`, which needs no devices.
 

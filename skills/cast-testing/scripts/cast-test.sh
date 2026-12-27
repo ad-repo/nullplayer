@@ -161,42 +161,37 @@ a = dict(re.findall(r" (\w+)=\"([^\"]*)\"", line.group(0))) if line else {}
 print(a.get("state", "none"), a.get("ratingKey", "-"), a.get("playQueueID", "-"),
       int(a.get("time", 0)) // 1000, int(a.get("duration", 0)) // 1000)'
   }
+  plex_stop() { curl -s -m 4 --retry 2 "http://$PLEX_AT/player/playback/stop?type=music&commandID=1000" >/dev/null; }
   plex_mark() { echo "$1 $(plex_now)" >>"$OUT/plex.marks"; }
   # The keys for the run below, on stdout: next, seek to the last seconds, let the song end, pause, quit.
   plex_keys() {
-    local i state song queue at length
+    local i state song now queue at length
     for i in $(seq 40); do [ "$(plex_now | cut -d' ' -f1)" = playing ] && break; sleep 0.5; done
     sleep 2; plex_mark started
     printf '>'; sleep 4; plex_mark next
     read -r state song queue at length < <(plex_now)
-    for i in $(seq $(((length - at - 8) / 10))); do printf '\033[C'; sleep 0.1; done
+    # One seek (10 s) at a time: NullPlayer counts the next from where the player answered the last.
+    for i in $(seq 60); do
+      read -r state now queue at length < <(plex_now)
+      [ "$now" = "$song" ] && [ $((length - at)) -gt 18 ] || break
+      printf '\033[C'; sleep 0.5
+    done
     for i in $(seq 60); do [ "$(plex_now | cut -d' ' -f2)" != "$song" ] && break; sleep 0.5; done
     sleep 3; plex_mark ended
     printf ' '; sleep 2; plex_mark paused
     printf q; sleep 4
   }
-  IFS=$'\t' read -r PLEX_ARTIST PLEX_ALBUM < <(scripts/testdata.sh plex-album)
   if [ "$PLEX_AT" = "-" ]; then
     fail "list-devices: no Plex player '$PLEX_PLAYER' discovered"
-  elif [ -z "${PLEX_ALBUM:-}" ]; then
+  elif state=$(plex_now | cut -d' ' -f1); [ "$state" != stopped ]; then
+    fail "Plex player: '$PLEX_PLAYER' is not stopped but '$state' (none: no answer), maybe someone's; stop it and retry"
+  elif IFS=$'\t' read -r PLEX_ARTIST PLEX_ALBUM < <(scripts/testdata.sh plex-album); [ -z "${PLEX_ALBUM:-}" ]; then
     fail "Plex player: no album to play (scripts/testdata.sh plex-album)"
-  elif [ "$(plex_now | cut -d' ' -f1)" = playing ]; then
-    fail "Plex player: '$PLEX_PLAYER' is already playing for someone; stop it and retry"
   else
     pass "list-devices: Plex player '$PLEX_PLAYER' at $PLEX_AT"
 
-    # Neither of these may reach the player: it can only play what is on a Plex server.
-    run "$OUT/plex-local" 40 'sleep 15; printf q; sleep 5' --file "$AUDIO" --cast "$PLEX_PLAYER" --cast-type plex
-    if grep -q 'Cast failed: .*Plex' "$OUT/plex-local.txt" && [ "$(plex_now | cut -d' ' -f1)" != playing ]; then
-      pass "Plex player: a local file is refused, and the player is left alone"
-    else
-      fail "Plex player + local file: rc=$RC, $OUT/plex-local.txt"
-    fi
-    run "$OUT/plex-video" 40 'sleep 20' --file "$VIDEO" --cast "$PLEX_PLAYER" --cast-type plex
-    [ "$RC" = 1 ] && grep -q "'$PLEX_PLAYER' not found" "$OUT/plex-video.txt" \
-      && pass "Plex player: is no target for a video (exits 1)" \
-      || fail "Plex player + video: rc=$RC, $OUT/plex-video.txt"
-
+    # A run that hung or was cut short must not leave music on: the player has the queue and plays on.
+    trap plex_stop EXIT; trap 'exit 1' INT TERM HUP
     : >"$OUT/plex.marks"
     run "$OUT/plex" 120 plex_keys --source plex --artist "$PLEX_ARTIST" --album "$PLEX_ALBUM" \
       --cast "$PLEX_PLAYER" --cast-type plex --verbose
@@ -209,7 +204,7 @@ print(a.get("state", "none"), a.get("ratingKey", "-"), a.get("playQueueID", "-")
     [ "$(at next 2)" = playing ] && [ "$(at next 3)" != "$(at started 3)" ] \
       && pass "Plex player: Next puts the next song on" || fail "Plex player: Next: $seen"
     [ "$(at ended 2)" = playing ] && [ "$(at ended 3)" != "$(at next 3)" ] && [ "$(at ended 4)" = "$(at next 4)" ] \
-      && pass "Plex player goes on by itself at a song's end, in the queue it was sent" \
+      && [ "$(at next 4)" != - ] && pass "Plex player goes on by itself at a song's end, in the queue it was sent" \
       || fail "Plex player at a song's end: $seen"
     # One title per song it was on: the cast's first, the one after Next, the one the player went to.
     [ "$(grep -o 'startCastPlayback from=.* track=.*' "$OUT/plex.txt" | sed 's/.* track=//' | sort -u | wc -l)" -eq 3 ] \
@@ -217,8 +212,20 @@ print(a.get("state", "none"), a.get("ratingKey", "-"), a.get("playQueueID", "-")
     [ "$(at paused 2)" = paused ] && pass "Plex player pauses" || fail "Plex player: pause: $seen"
     [ "$RC" = 0 ] && [ "$(at quit 2)" = stopped ] && pass "quitting on q stops the Plex player and exits 0" \
       || fail "Plex player: quit: rc=$RC, $seen"
-    # A run that hung must not leave music on.
-    [ "$(at quit 2)" = playing ] && curl -s -m 4 "http://$PLEX_AT/player/playback/stop?type=music&commandID=1000" >/dev/null
+    [ "$(at quit 2)" = stopped ] && trap - EXIT INT TERM HUP
+
+    # Neither of these may reach the player: it can only play what is on a Plex server.
+    run "$OUT/plex-local" 40 'sleep 15; printf q; sleep 5' --file "$AUDIO" --cast "$PLEX_PLAYER" --cast-type plex
+    if grep -qF 'Plex players can only play music from a Plex server' "$OUT/plex-local.txt" \
+       && [ "$(plex_now | cut -d' ' -f1)" = stopped ]; then
+      pass "Plex player: a local file is refused, and the player is left alone"
+    else
+      fail "Plex player + local file: rc=$RC, $OUT/plex-local.txt"
+    fi
+    run "$OUT/plex-video" 40 'sleep 20' --file "$VIDEO" --cast "$PLEX_PLAYER" --cast-type plex
+    [ "$RC" = 1 ] && grep -qF "'$PLEX_PLAYER' not found" "$OUT/plex-video.txt" \
+      && pass "Plex player: is no target for a video (exits 1)" \
+      || fail "Plex player + video: rc=$RC, $OUT/plex-video.txt"
   fi
 fi
 

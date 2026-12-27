@@ -333,7 +333,11 @@ def ask(*args):
     try: return json.loads(out)
     except ValueError: return []
 for artist in ask("--list-artists")[:20]:
-    for album in ask("--list-albums", "--artist", artist)[:5]:
+    albums = ask("--list-albums", "--artist", artist)
+    titles = [a.lower() for a in albums]
+    for album in albums[:5]:
+        # Of two albums with one title, --list-tracks lists both and a cast plays only the first.
+        if titles.count(album.lower()) > 1: continue
         if len(set(ask("--list-tracks", "--artist", artist, "--album", album))) >= 3:
             print(artist, album, sep="\t"); sys.exit()
 sys.exit("testdata.sh: no album with 3 songs found on Plex (is a server connected?)")
