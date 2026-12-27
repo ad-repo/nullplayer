@@ -312,16 +312,17 @@ final class CoverFlowView: NSView, LibraryArtView {
 
     private func makeCoverLayer(for index: Int) -> CoverLayer {
         let coverLayer = CoverLayer()
-        coverLayer.contentsGravity = .resizeAspectFill
         coverLayer.masksToBounds = false
-        // Cheap solid-color placeholder (a layer background) until artwork resolves — never an
-        // NSImage.lockFocus bitmap, which is expensive per cover and was a source of main-thread hangs.
-        coverLayer.setPlaceholderColor(style.placeholderFill.cgColor)
         if items[index].isBack {
             // The Back cover shows a text label (a single cheap CATextLayer) instead of artwork.
+            coverLayer.backgroundColor = style.placeholderFill.cgColor
             coverLayer.setLabel(items[index].title, color: style.titleColor)
         } else if let image = loadedImages[index] {
             coverLayer.setImage(image)
+        } else {
+            // One shared bitmap until artwork resolves — never an NSImage.lockFocus bitmap per cover,
+            // which is expensive and was a source of main-thread hangs.
+            coverLayer.show(MissingArtPlaceholder.image, gravity: MissingArtPlaceholder.gravity)
         }
         containerLayer.addSublayer(coverLayer)
         coverLayers[index] = coverLayer
@@ -498,7 +499,6 @@ private final class CoverLayer: CALayer {
 
     override init() {
         super.init()
-        reflectionLayer.contentsGravity = .resizeAspectFill
         reflectionLayer.transform = CATransform3DMakeScale(1, -1, 1)
         reflectionMask.colors = [
             NSColor(white: 1, alpha: 1).cgColor,
@@ -518,21 +518,20 @@ private final class CoverLayer: CALayer {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private var placeholderColor: CGColor?
     private var textLayer: CATextLayer?
 
-    /// Solid fill shown until artwork resolves (cheap — no bitmap rendering).
-    func setPlaceholderColor(_ color: CGColor) {
-        placeholderColor = color
-        if contents == nil { backgroundColor = color }
+    func setImage(_ image: NSImage) {
+        // An image that will not decode leaves the placeholder up.
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        show(cgImage, gravity: .resizeAspectFill)
     }
 
-    func setImage(_ image: NSImage?) {
-        let cgImage = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        contents = cgImage
-        reflectionLayer.contents = cgImage
-        // Once real artwork is shown, drop the placeholder fill so it doesn't tint transparent art.
-        backgroundColor = cgImage == nil ? placeholderColor : nil
+    /// `image` on the cover and its reflection: the art, or the placeholder while there is none.
+    func show(_ image: CGImage?, gravity: CALayerContentsGravity) {
+        for layer in [self, reflectionLayer] {
+            layer.contentsGravity = gravity
+            layer.contents = image
+        }
     }
 
     /// A centered text label (used for the synthetic Back cover). One cheap CATextLayer.

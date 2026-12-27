@@ -1943,6 +1943,9 @@ final class WinampModernMainView: NSView {
         if renderer.objectOverridingDivider(at: point) == nil,
            let divider = renderer.frameDivider(at: point) {
             draggedDivider = divider
+            // ClassicPro stores where a drag leaves its dividers only between these two events, and
+            // puts the mini view's back to the stored place on any resize outside them (#1264).
+            dispatch(object: divider, event: "onleftbuttondown", point: point)
             return
         }
         // A `resize="…"` handle — the skin's own window border, and on a borderless window the only
@@ -2269,6 +2272,7 @@ final class WinampModernMainView: NSView {
             return
         }
         if let draggedDivider {
+            dispatch(object: draggedDivider, event: "onleftbuttonup", point: point)
             // Where the user let go is the position that outlives the session (B44). A script's own
             // `setPosition` is stored only once the load has settled (`loadHasSettled`, B358), so the
             // author's opening layout never becomes a preference the user did not express.

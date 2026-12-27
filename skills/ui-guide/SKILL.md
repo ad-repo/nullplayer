@@ -1176,7 +1176,7 @@ subtitle, the browser's in-memory full-size art (`cachedArtwork`), and the row's
   (`m34 ≈ -1/900`). The view's own layer sets `masksToBounds`: the stacked side covers are laid
   out past its width, and unclipped they drew over the host window's borders in every skin family
   (W261). Each cover is a `CoverLayer` (a `CALayer` with the artwork as `contents`, a
-  gradient-masked flipped reflection sublayer, and a solid-color placeholder). **Never** render
+  gradient-masked flipped reflection sublayer). **Never** render
   placeholders with `NSImage.lockFocus` — that bitmap path was a main-thread hang; use the layer's
   `backgroundColor`. The Back cover uses one cheap `CATextLayer`.
 - Full-size art: `cachedArtwork()`, else `art.load()`. Cover size is keyed to the view **height**
@@ -1211,6 +1211,12 @@ browser has a per-source switch for it: Plex gives genre, label (`studio`), rele
 length; Jellyfin and Emby genre and length, with the description fetched on open
 (`fetchOverview(itemId:)`, the single-item endpoint — the album list requests leave `Overview` out,
 and asking for it there would pull every description during preload).
+
+**Missing art** (#1263): Flow, Tiles and the album screen draw `MissingArtPlaceholder.image` until art loads
+or when there is none, a CD (`MissingArtDisc`, drawn once in code) or the image chosen in **Libraries ▸
+Missing Album Art** (a `PictureOverrides` picture). It is one shared `CGImage`, never drawn per cover.
+`LibraryArtLens` restyles the open views on `didChangeNotification`. The ‹ Back cover keeps the solid
+`placeholderFill`.
 
 **`ArtTileGridView`** (Tiles, `Windows/LibraryArt/ArtTileGridView.swift`):
 - Tiles at most 120 pt wide (columns round up against `maxTileSide`, so a narrower window never

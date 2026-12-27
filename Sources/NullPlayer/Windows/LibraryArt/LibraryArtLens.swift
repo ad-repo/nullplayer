@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 /// How the Library Browser shows its rows: the list, the Cover Flow carousel, or a grid of art
 /// tiles. One choice for both browsers, kept across relaunches and tab switches.
@@ -88,6 +89,7 @@ struct LibraryArtItem {
 struct LibraryArtStyle {
     var titleColor: NSColor
     var subtitleColor: NSColor
+    /// The ‹ Back item's box, which has a label and no art.
     var placeholderFill: NSColor
     var placeholderTextColor: NSColor
     var reflectionStrength: CGFloat = 0.35
@@ -187,11 +189,15 @@ final class LibraryArtLens<Row: LibraryArtRow> {
     /// After Back or a mode switch, centre this row once the level is rebuilt.
     private var pendingCenterId: String?
     private var rebuildScheduled = false
+    /// Redraws the art view when the user changes the missing-art picture.
+    private var placeholderObserver: AnyCancellable?
 
     init(container: NSView, flowLabelPlacement: CoverFlowView.LabelPlacement = .bottomBand, host: Host) {
         self.container = container
         self.flowLabelPlacement = flowLabelPlacement
         self.host = host
+        placeholderObserver = NotificationCenter.default.publisher(for: MissingArtPlaceholder.didChangeNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.restyle() } }
     }
 
     /// Search results sit one level below their synthetic category headers.

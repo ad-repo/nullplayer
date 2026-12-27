@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- **A CD for missing album art.** In the library's Flow, Tiles and album screens, an item with no art shows
+  a plain CD in place of a flat square that was hard to see on light skins. **Libraries ▸ Missing Album
+  Art ▸ Choose Image...** uses a picture of your own, and **Default CD** goes back (#1263).
+
+### Fixes and improvements
+
+- **ClassicPro (cPro) skins:**
+  - The bars between the library and the playlist, and between the playlist and the view above it, can be
+    dragged. Dragging one did nothing (#1264).
+  - The playlist's search shows its results above the player. They opened behind it with **Always On Top**
+    on, and searching a long playlist stopped the app for seconds (#1265).
+  - The Browser tab opens NullPlayer's search page, not the engine's old home page, whose address now
+    leads to advertising (#1261).
+  - Importing the ClassicPro engine says when it is installed (#1267).
+
 ## 1.1.0
 
 ### New features

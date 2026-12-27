@@ -190,13 +190,17 @@ extension WasabiSceneRenderer {
     /// claim on a strip the user is being shown a resize cursor over. **A surface whose only
     /// interactivity is `move="1"`** is window dragging, which is precisely the gesture a splitter
     /// exists to reinterpret over its own 8px strip. Everything else still wins.
+    ///
+    /// Nor does **the splitter itself**, which is under the pointer when a script hooks its presses:
+    /// ClassicPro's does (`mainFrame.onLeftButtonDown`), and no cPro divider moved for it (#1264).
     func objectOverridingDivider(at point: CGPoint) -> WasabiObject? {
-        object(at: point) { object in
+        let hit = object(at: point) { object in
             if (Int(object.attributes["alpha"] ?? "255") ?? 255) <= 0 { return true }
             // `move="1"` alone. An object that also carries an action, or is a button or a slider, is
             // a real control that happens to be draggable, and keeps its claim.
             return object.attributes["move"] == "1" && !Self.hasOwnCommand(object)
         }
+        return hit.flatMap { WasabiFrame.isFrame($0.tag) ? nil : $0 }
     }
 
     /// Whether an object carries a command of its own, independent of being draggable — the test that

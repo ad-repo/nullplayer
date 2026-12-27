@@ -1966,6 +1966,8 @@ class ContextMenuBuilder {
         librariesMenu.addItem(buildJellyfinMenuItem())
         librariesMenu.addItem(buildEmbyMenuItem())
         librariesMenu.addItem(buildYouTubeMenuItem())
+        librariesMenu.addItem(.separator())
+        librariesMenu.addItem(buildMissingArtMenuItem())
         return librariesMenu
     }
 
@@ -4063,6 +4065,10 @@ class MenuActions: NSObject {
                let selected = WinampModernSkinImporter.shared.selectedSkin() {
                 loadWinampModernSkinInPlace(at: selected.archiveURL)
             }
+            let alert = NSAlert()
+            alert.messageText = "ClassicPro Engine Installed"
+            alert.informativeText = "The ClassicPro engine was installed successfully. cPro skins can now be used."
+            alert.runModal()
         } catch {
             let alert = NSAlert()
             alert.messageText = "Failed to Import ClassicPro Engine"

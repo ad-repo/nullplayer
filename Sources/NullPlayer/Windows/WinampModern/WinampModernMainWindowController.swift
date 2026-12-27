@@ -1736,6 +1736,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             container.view.needsLayout = true
             container.view.layoutSubtreeIfNeeded()
             place(container)
+            applyLevel(to: container)
             if activate {
                 container.window.makeKeyAndOrderFront(nil)
             } else if container.noActivation {
@@ -2325,6 +2326,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         } else {
             container.view.needsDisplay = true
             place(container)
+            applyLevel(to: container)
             container.window.orderFront(nil)
         }
         container.view.setSceneVisible(container.window.isVisible)
@@ -2403,6 +2405,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         } else {
             container.view.needsDisplay = true
             place(container)
+            applyLevel(to: container)
             container.window.orderFront(nil)
         }
         container.view.setSceneVisible(container.window.isVisible)

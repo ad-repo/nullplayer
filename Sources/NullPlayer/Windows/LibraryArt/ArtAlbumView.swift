@@ -254,9 +254,10 @@ final class ArtAlbumView: NSView, LibraryArtView {
         if let cover {
             drawUpright(cover, in: aspectFill(CGSize(width: cover.width, height: cover.height), into: coverRect),
                         context: context)
-        } else {
-            context.setFillColor(style.placeholderFill.cgColor)
-            context.fill(coverRect)
+        } else if let placeholder = MissingArtPlaceholder.image {
+            // The cover's box is square, so the CD fills it whole.
+            drawUpright(placeholder, in: aspectFill(CGSize(width: placeholder.width, height: placeholder.height), into: coverRect),
+                        context: context)
         }
         context.restoreGState()
 

@@ -174,7 +174,8 @@ final class ArtTileGridView: NSView, LibraryArtView {
 
     private func makeTile(for index: Int) -> TileLayer {
         let item = items[index]
-        let tile = TileLayer(item: item, style: style)
+        let tile = TileLayer(item: item, style: style, placeholder: MissingArtPlaceholder.image,
+                             placeholderGravity: MissingArtPlaceholder.gravity)
         tile.setImage(item.loadedArt)
         layer?.addSublayer(tile)
         tiles[index] = tile
@@ -272,13 +273,17 @@ private final class TileLayer: CALayer {
     private var backLabel: CATextLayer?
     private(set) var hasImage = false
 
-    init(item: LibraryArtItem, style: LibraryArtStyle) {
+    init(item: LibraryArtItem, style: LibraryArtStyle, placeholder: CGImage?, placeholderGravity: CALayerContentsGravity) {
         super.init()
         let scale = NSScreen.main?.backingScaleFactor ?? 2
-        art.contentsGravity = .resizeAspectFill
         art.masksToBounds = true
         art.cornerRadius = 3
-        art.backgroundColor = style.placeholderFill.cgColor
+        if item.isBack {
+            art.backgroundColor = style.placeholderFill.cgColor
+        } else {
+            art.contentsGravity = placeholderGravity
+            art.contents = placeholder
+        }
         addSublayer(art)
         for (text, layer, size, weight, color) in [
             (item.isBack ? "" : item.title, title, CGFloat(12), NSFont.Weight.semibold, style.titleColor),
@@ -316,8 +321,8 @@ private final class TileLayer: CALayer {
 
     func setImage(_ image: CGImage?) {
         guard let image else { return }
+        art.contentsGravity = .resizeAspectFill
         art.contents = image
-        art.backgroundColor = nil
         hasImage = true
     }
 
