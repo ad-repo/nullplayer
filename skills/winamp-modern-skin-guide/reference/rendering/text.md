@@ -511,9 +511,11 @@ The height it takes now is `WasabiTextMetrics.lineHeight(of:)`, which is the sam
 > the same bug waiting to happen — auto-sizing belongs here, in the intrinsic-size rules.
 
 **A TrueType text with no `fontsize` is a 14 px cell** (`WasabiTextMetrics.undeclaredPixelHeight`, #1266
-and B290, 2026-12-27; it was 11). Two references: cPro Satin Carbon's preview draws its artist, which
-declares none, as tall as the `fontsize="14"` title under it, and MultiButtons' `screenshot.png` draws
-its title about 14 px high. `fontsize=""` counts as none. Host-drawn lists keep `defaultPixelHeight` (11).
+and B290, 2026-12-27; it was 11). Four references: XPlod's timer digits are 8 px tall on rows 64-71 in
+its `xplod-preview.png` and in our render, cPro Satin Carbon's preview draws its artist as tall as the
+`fontsize="14"` title under it, and MultiButtons' `screenshot.png` draws its title about 14 px high. cPro_WinampVista's screenshot draws `Search` 35 px wide, as we do.
+`fontsize=""` counts as none. **`<Wasabi:Text>` is 13**, the size in the copy of Winamp's definition 75
+skins ship (`WasabiFormWidgets`). Host-drawn lists keep `defaultPixelHeight` (11).
 
 **A bitmap-font text with no `fontsize` is at least 13 px tall** (intake #8, 2026-11-09). Its line is
 the sheet's `charheight`, and a 5-px font in a 5-px box sits against the control above it. Lara's

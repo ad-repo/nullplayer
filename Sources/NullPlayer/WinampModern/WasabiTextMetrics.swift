@@ -643,8 +643,8 @@ final class WasabiTextMetrics {
         return requested.isFinite ? min(max(requested, 1), maximumPixelHeight) : undeclaredPixelHeight
     }
 
-    /// The cell of a text that declares no `fontsize` (#1266, B290). cPro Satin Carbon's preview draws
-    /// its artist, which declares none, as tall as the `fontsize="14"` title under it.
+    /// The cell of a text that declares no `fontsize` (#1266, B290). XPlod's timer declares none, and
+    /// its digits are 8px tall on rows 64-71 in the skin's own preview, as they are here.
     static let undeclaredPixelHeight = 14.0
 
     static let pixelHeightToPointSize = 0.8
