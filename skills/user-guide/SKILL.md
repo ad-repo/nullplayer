@@ -388,7 +388,8 @@ Import discovery is now unified across classic + modern entry points (main windo
   play, pause, next, seek and volume in NullPlayer control it, and a song skipped on the player shows
   in NullPlayer
 - Quitting NullPlayer leaves the music playing; opening it again picks the player up where it is.
-  **Stop Casting** stops it
+  With **Save State on Quit** off it can't, as the playlist is gone: the music plays on until the
+  queue ends, or until it is stopped on the player. **Stop Casting** stops it
 - Only music from a Plex server plays there: other tracks in the playlist are passed over, and
   NullPlayer's EQ and effects do not apply
 

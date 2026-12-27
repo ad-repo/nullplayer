@@ -49,8 +49,11 @@ extension CastManager {
         do {
             try await plexPlayerManager.cast(metadata: plexPlayerMetadata(for: track))
         } catch {
+            // The newer request has moved the queue, which this one must not put back.
+            guard generation == castTrackGeneration else { return false }
             resolvedAudioEngine.pauseCastPlayback()
-            throw error
+            let player = plexPlayerManager.activeSession?.device.name ?? "The player"
+            throw error is CastError ? error : CastError.playbackFailed("\(player) did not take the song")
         }
         guard generation == castTrackGeneration else { return false }
         resolvedAudioEngine.publishCastRow(track)
@@ -105,11 +108,11 @@ extension CastManager {
         case .moved(let index, let naturally):
             // Either way the engine casts the track it lands on, and the manager sees that the player
             // is there already.
-            let trackID = plexPlayerManager.queue?.entries[index].trackID
-            if !naturally, let row = engine.playlist.firstIndex(where: { $0.id == trackID }) {
-                engine.castDeviceDidSkip(to: row)
-            } else {
+            if naturally {
                 engine.castPlaybackDidEndNaturally()
+            } else {
+                let trackID = plexPlayerManager.queue?.entries[index].trackID
+                engine.castDeviceDidSkip(to: engine.playlist.firstIndex { $0.id == trackID })
             }
         case .finished:
             engine.castPlaybackDidEndNaturally()

@@ -426,6 +426,21 @@ final class PlexPlayerManagerTests: XCTestCase {
         XCTAssertNotNil(manager.queue)
     }
 
+    /// It would take the new session's first song change for itself, and drop it.
+    func testACancelledLoopDoesNotPollTheNextSession() async throws {
+        manager.startPolling(onReading: { _ in }, onLost: {})
+        try await Task.sleep(nanoseconds: 20_000_000)  // the loop is asleep
+        manager.disconnect()
+        let earlier = PlexPlayerCast(deviceID: device.id, deviceName: device.name, product: nil, address: device.address,
+                                     port: device.port, playQueueID: "7", serverID: "server1", ratingKeys: [])
+        manager.rejoin(earlier, queue: queue(), status: PlexPlayerStatus(state: .playing, position: 60), metadata: metadata())
+        player.plays("2", at: 1)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(manager.queue?.index, 0)
+        let poll = await manager.poll()
+        XCTAssertEqual(poll, .read(.moved(to: 1, naturally: false)))
+    }
+
     // MARK: - Pause, stop and leaving
 
     func testPlayAfterAPauseGoesOnAndAfterAStopSendsTheQueue() async throws {
@@ -525,7 +540,8 @@ final class PlexPlayerManagerTests: XCTestCase {
 
     /// The app's own cast manager on the fake player. Unless `body` waits, it is over before the
     /// engine's cast task gets to run, and by then the cast is gone.
-    private func whileCasting(_ playlist: [Track], shuffled: Bool = false, _ body: (AudioEngine) -> Void) throws {
+    private func whileCasting(_ playlist: [Track], shuffled: Bool = false, at position: TimeInterval = 199,
+                              _ body: (AudioEngine) -> Void) throws {
         let shared = CastManager.shared.plexPlayerManager
         let (engine, restore) = try useSharedManager()
         defer { restore() }
@@ -534,9 +550,9 @@ final class PlexPlayerManagerTests: XCTestCase {
         let queue = try XCTUnwrap(PlexCastQueue(playlist[0], upcoming: Array(playlist.dropFirst())))
         let cast = PlexPlayerCast(deviceID: device.id, deviceName: device.name, product: nil, address: device.address,
                                   port: device.port, playQueueID: "7", serverID: "server1", ratingKeys: [])
-        shared.rejoin(cast, queue: queue, status: PlexPlayerStatus(state: .playing, position: 199),
+        shared.rejoin(cast, queue: queue, status: PlexPlayerStatus(state: .playing, position: position),
                       metadata: CastMetadata(title: "1", duration: 200, plexQueue: queue))
-        engine.rejoinCast(at: 0, queue: queue.entries.map(\.trackID), position: 199, isPlaying: true)
+        engine.rejoinCast(at: 0, queue: queue.entries.map(\.trackID), position: position, isPlaying: true)
         body(engine)
     }
 
@@ -672,6 +688,76 @@ final class PlexPlayerManagerTests: XCTestCase {
             engine.castPlaybackDidEndNaturally()
             wait(for: [stopped], timeout: 2)
             XCTAssertEqual(player.commands, ["stop"])
+        }
+    }
+
+    // MARK: - A song that could not be sent
+
+    /// Played here, it would be heard together with the one the player is still on.
+    func testAPickedSongThatCouldNotBeSentIsNotPlayedHere() throws {
+        try whileCasting(songs, at: 60) { engine in
+            player.refuses = ["createPlayQueue"]
+            let told = expectation(forNotification: CastManager.errorNotification, object: nil)
+            engine.playTrack(at: 1)
+            wait(for: [told], timeout: 2)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+            XCTAssertEqual(player.commands, ["createPlayQueue"], "sent again")
+            XCTAssertFalse(engine.isStreamingPlayback, "playing on the Mac")
+            XCTAssertEqual(engine.state, .paused)
+            XCTAssertEqual(engine.currentIndex, 0)
+            XCTAssertEqual(engine.currentTrack?.id, songs[0].id, "the song the player is on")
+        }
+    }
+
+    func testAnOpenedPlaylistThatCouldNotBeSentIsNotPlayedHere() throws {
+        try whileCasting([songs[0]], at: 60) { engine in
+            player.refuses = ["createPlayQueue"]
+            let told = expectation(forNotification: CastManager.errorNotification, object: nil)
+            engine.loadTracks([songs[1], songs[2]])
+            wait(for: [told], timeout: 2)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+            XCTAssertEqual(player.commands, ["createPlayQueue"], "sent again")
+            XCTAssertFalse(engine.isStreamingPlayback, "playing on the Mac")
+            XCTAssertEqual(engine.currentIndex, -1)
+            XCTAssertEqual(engine.currentTrack?.id, songs[0].id, "the song the player is on")
+        }
+    }
+
+    func testASongPickedBeforeTheLastOneFailedIsTheOnePlayed() throws {
+        try whileCasting(songs, at: 60) { engine in
+            player.refuses = ["createPlayQueue"]
+            player.during["createPlayQueue"] = { [player] in
+                engine.playTrack(at: 2)
+                try? await Task.sleep(nanoseconds: 20_000_000)
+                Task { player!.refuses = [] }  // after this one was refused
+            }
+            engine.playTrack(at: 1)
+            settle { player.commands.count == 2 && engine.state == .playing }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+            XCTAssertEqual(CastManager.shared.plexPlayerManager.queue?.current.ratingKey, "3")
+            XCTAssertEqual(engine.currentIndex, 2)
+            XCTAssertEqual(engine.currentTrack?.id, songs[2].id)
+        }
+    }
+
+    // MARK: - Following the player
+
+    /// The player keeps the song in its queue. A skip there cuts the song that was playing short.
+    func testASkipToASongRemovedFromThePlaylistRecordsNoPlay() throws {
+        // Not on a Plex song, whose play would be written to the user's own radio history.
+        let current = Track(url: URL(fileURLWithPath: "/Music/skipped.flac"), title: "skipped-\(UUID())", duration: 100)
+        let history = LocalRadioHistory.shared, retention = history.retentionInterval
+        history.retentionInterval = .off
+        defer { history.retentionInterval = retention }
+        MediaLibraryStore.shared.open()
+        try whileCasting([songs[0], current, songs[1], songs[2]], at: 30) { engine in
+            engine.selectTrackForDisplay(at: 1)
+            engine.removeTrack(at: 2)
+            player.plays("2", at: 1)
+            CastManager.shared.startFollowingPlexPlayer()
+            settle { !player.commands.isEmpty }
+            XCTAssertEqual(CastManager.shared.plexPlayerManager.queue?.current.ratingKey, "3", "the song after it here")
+            XCTAssertFalse(MediaLibraryStore.shared.fetchPlayEventsWithNullGenre().contains { $0.title == current.title })
         }
     }
 

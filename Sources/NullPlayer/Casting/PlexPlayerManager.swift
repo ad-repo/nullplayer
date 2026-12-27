@@ -397,6 +397,8 @@ final class PlexPlayerManager {
             var silentSince = Date()
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
+                // Before the poll, which would take in a song change meant for the next session's loop.
+                if Task.isCancelled { return }
                 guard let poll = await self?.poll(), !Task.isCancelled else { return }
                 switch poll {
                 case .outdated:

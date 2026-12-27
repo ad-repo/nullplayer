@@ -62,14 +62,17 @@ extension AudioEngine {
     /// `castCurrentRow` for a row the user asked for. `previous` is the queue as it stood before the move.
     /// When the device can play none of the rows, the queue goes back to `previous` (or, with no `previous`
     /// because the queue was replaced, to no track selected) and the track that is heard plays on, with the
-    /// error shown; nothing plays here, because a refusal is not a failed cast. Any other failure goes back
-    /// to `previous`, or with `playsLocally` plays the row at `currentIndex` here.
+    /// error shown; nothing plays here, because a refusal is not a failed cast. So too when a Plex player did
+    /// not get the row: it plays on with the queue it has. Any other failure goes back to `previous`, or with
+    /// `playsLocally` plays the row at `currentIndex` here.
     func castRequestedRow(_ caller: String, passingOver: CastPassOver = .advance,
                           previous: QueuePosition?, playsLocally: Bool = false) {
         let heard = currentTrack
         castCurrentRow(caller, passingOver: passingOver) { error in
             guard let error else { return }
-            if let refusal = error as? CastError, case .nothingPlayable = refusal {
+            var isRefusal = false
+            if case CastError.nothingPlayable = error { isRefusal = true }
+            if let error = error as? CastError, isRefusal || CastManager.shared.isCastingToPlexPlayer {
                 if let previous {
                     self.restoreQueuePosition(previous)
                 } else {
@@ -78,7 +81,7 @@ extension AudioEngine {
                     // A load of the queue stopped the clock for the replacement; the heard track still plays.
                     if self.isCastingActive { self.startTimeUpdates() }
                 }
-                CastManager.shared.postError(refusal)
+                CastManager.shared.postError(error)
             } else if playsLocally {
                 self.loadTrack(at: self.currentIndex)
                 self.play()
