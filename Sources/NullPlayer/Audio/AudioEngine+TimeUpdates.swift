@@ -640,7 +640,10 @@ extension AudioEngine {
             if shuffleEnabled {
                 // Repeat mode + shuffle: follow the shuffled cycle, skipping what the device can't play
                 var foundCompatibleTrack = false
-                while let nextIndex = nextShuffleIndexForPlaybackAdvance() {
+                // The cycle never ends, so it must not be entered with nothing for a Plex player in it.
+                let canContinue = !CastManager.shared.isCastingToPlexPlayer
+                    || playlist.contains(where: CastManager.shared.canCast)
+                while canContinue, let nextIndex = nextShuffleIndexForPlaybackAdvance() {
                     currentIndex = nextIndex
                     if CastManager.shared.canCast(playlist[nextIndex]) {
                         foundCompatibleTrack = true

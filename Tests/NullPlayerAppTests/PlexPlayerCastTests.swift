@@ -93,6 +93,8 @@ final class PlexPlayerCastTests: XCTestCase {
         XCTAssertEqual(reading(.init(state: .stopped), at: 217), .finished)
         XCTAssertEqual(reading(.init(state: .stopped), at: 100), .takenOver)
         XCTAssertEqual(reading(.init(state: .playing, position: 1, ratingKey: "9"), at: 100), .takenOver)
+        XCTAssertEqual(reading(.init(state: .playing, position: 1, ratingKey: "9"), at: 217), .takenOver, "someone else's song")
+        XCTAssertEqual(reading(.init(state: .buffering), at: 217), .finished, "between songs")
         XCTAssertEqual(reading(.init(state: .stopped), at: 100, of: 0), .takenOver, "an unknown length has no end")
     }
 

@@ -149,6 +149,8 @@ struct PlexPlayerStatus: Equatable {
             // Plex players fade songs into each other over up to 15 s.
             return .moved(to: index, naturally: index == queue.index + 1 && isWithin(20))
         }
+        // A song from outside the queue is someone else's, however near its end this one was.
+        if state != .stopped, ratingKey != nil { return .takenOver }
         // Two missed polls short of the end still counts as the end.
         return isWithin(3) ? .finished : .takenOver
     }
@@ -195,7 +197,8 @@ final class PlexPlayerManager {
     private var polling: Task<Void, Never>?
 
     private let controllerID = "nullplayer-\(UUID().uuidString)"
-    private let transport: Transport
+    /// Replaced in tests.
+    var transport: Transport
 
     @MainActor private lazy var volumeCoalescer = SonosVolumeCoalescer(
         send: { [weak self] percent in
@@ -250,12 +253,12 @@ final class PlexPlayerManager {
                               serverID: run.queue.serverID, ratingKeys: run.queue.entries.map(\.ratingKey))
     }
 
-    /// What the player of an earlier cast is doing, or nil when it stopped, plays something else or
-    /// doesn't answer.
+    /// What the player of an earlier cast is doing, or nil when it stopped or plays something else.
+    /// Throws when it doesn't answer.
     @MainActor
-    func status(of cast: PlexPlayerCast) async -> PlexPlayerStatus? {
-        guard let data = try? await request("timeline/poll", ["wait": "0"], on: cast.device),
-              let status = PlexPlayerStatus(timeline: data),
+    func status(of cast: PlexPlayerCast) async throws -> PlexPlayerStatus? {
+        let data = try await request("timeline/poll", ["wait": "0"], on: cast.device)
+        guard let status = PlexPlayerStatus(timeline: data),
               status.state != .stopped, status.playQueueID == cast.playQueueID else { return nil }
         return status
     }
@@ -411,23 +414,34 @@ final class PlexPlayerManager {
         guard activeSession === session, commandCount == commandsBefore, var run else { return .outdated }
         guard let data, let status = PlexPlayerStatus(timeline: data) else { return .unreachable }
 
+        let isStarting = Date().timeIntervalSince(run.sentAt) <= startupGrace
         var reading = status.reading(
             for: run.queue,
-            hasStarted: run.hasStarted || Date().timeIntervalSince(run.sentAt) > startupGrace,
+            hasStarted: run.hasStarted || !isStarting,
             lastPosition: run.hasStarted && session.playbackStartDate != nil && clockIsFresh ? position(of: session) : nil,
             duration: session.duration)
+        // Someone else's queue can have the same songs. At the start another id is no takeover: the player
+        // can report the queue it had before, on this very song (repeat one), and then the new one.
+        if !isStarting, status.state != .stopped, let known = run.playQueueID, let id = status.playQueueID, id != known {
+            reading = .takenOver
+        }
         if reading == .takenOver, !run.hasStarted { reading = .neverStarted }
         switch reading {
         case .following(let position, let isPlaying):
             let start = run.hasStarted ? 0 : run.start
             run.hasStarted = true
-            run.playQueueID = status.playQueueID
+            run.playQueueID = status.playQueueID ?? run.playQueueID
             self.run = run
             setClock(of: session, to: position, running: isPlaying)
             // Plexamp starts every queue at 0:00, and drops a seek sent before the song plays.
             if start - position > 5 {
-                if (try? await seek(to: start)) != nil, self.run?.sentAt == run.sentAt {
-                    session.updateTrackingAfterSeek(to: start)
+                let isThere = (try? await seek(to: start)) != nil
+                if self.run?.sentAt == run.sentAt {
+                    if isThere {
+                        session.updateTrackingAfterSeek(to: start)
+                    } else if isStarting {
+                        self.run?.hasStarted = false  // so that the next status sends it there again
+                    }
                 }
                 return .outdated
             }

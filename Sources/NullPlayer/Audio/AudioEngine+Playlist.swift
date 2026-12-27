@@ -119,7 +119,8 @@ extension AudioEngine {
             return
         }
         
-        if isAudioCastRoutingActive, CastManager.shared.isCastingToPlexPlayer,
+        // Without a current row a new playlist was opened, and `castNewTrack` then stops the player.
+        if currentIndex >= 0, isAudioCastRoutingActive, CastManager.shared.isCastingToPlexPlayer,
            !CastManager.shared.canCast(playlist[index]) {
             CastManager.shared.postError(.notOnPlex)
             return

@@ -479,15 +479,23 @@ extension AudioEngine {
         let shuffleSnapshot = captureShufflePlaybackState()
         
         // A Plex player plays only what is on a Plex server, so a step passes over the rest. A track
-        // Sonos rejects is replaced in `castNewTrack`, once its sample rate is known.
+        // Sonos rejects is replaced in `castNewTrack`, once its sample rate is known. Shuffle can have the
+        // rest of one round and all of the next to look through.
         var steps = 0
         repeat {
+            guard steps < 2 * playlist.count else {
+                // Nothing here is on Plex. As when such a track is picked, what is playing stays.
+                currentIndex = previousIndex
+                restoreShufflePlaybackState(shuffleSnapshot)
+                CastManager.shared.postError(.notOnPlex)
+                return
+            }
             guard let index = target() else { return }
             if forward { commitShufflePlaybackAdvance(to: index) } else { alignShufflePlaybackPositionForSelectedTrack(index) }
             currentIndex = index
             steps += 1
         } while isAudioCastRoutingActive && CastManager.shared.isCastingToPlexPlayer
-            && !CastManager.shared.canCast(playlist[currentIndex]) && steps < playlist.count
+            && !CastManager.shared.canCast(playlist[currentIndex])
         
         // When casting, cast the new track instead of playing locally.
         // Use isAudioCastRoutingActive so the .loaded phase is included.

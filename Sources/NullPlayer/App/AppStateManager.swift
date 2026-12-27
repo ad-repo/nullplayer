@@ -1209,9 +1209,15 @@ class AppStateManager {
         
         // Fetch streaming tracks asynchronously and fill in the placeholders
         let placeholders = allTracks.filter(\.isStreamingPlaceholder)
-        if !placeholders.isEmpty {
+        let plexPlaceholders = placeholders.filter { $0.plexRatingKey != nil }
+        let otherPlaceholders = placeholders.filter { $0.plexRatingKey == nil }
+        if !otherPlaceholders.isEmpty {
+            Task { await StreamingTrackResolver.resolveQueue(otherPlaceholders) { engine.fillPlaceholders($0) } }
+        }
+        // On their own, as taking up a Plex player needs only these and the other services take far longer.
+        if !plexPlaceholders.isEmpty {
             Task {
-                await StreamingTrackResolver.resolveQueue(placeholders) { engine.fillPlaceholders($0) }
+                await StreamingTrackResolver.resolveQueue(plexPlaceholders) { engine.fillPlaceholders($0) }
                 await CastManager.shared.rejoinPlexPlayer()
             }
         }

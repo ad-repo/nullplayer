@@ -3144,7 +3144,9 @@ class ContextMenuBuilder {
     /// The other Plex players on the network, in a submenu of their own as Sonos and AirPlay have.
     private static func addPlexPlayers(to menu: NSMenu) {
         let castManager = CastManager.shared
-        castManager.searchPlexPlayers()
+        // Looks again for players opened since the last search: discovery itself only repeats while
+        // nothing plays, and stops when it has been idle.
+        castManager.plexPlayerManager.discovery.start()
         let players = castManager.plexPlayerDevices
         guard !players.isEmpty else { return }
         let activeDevice = castManager.activeSession?.device

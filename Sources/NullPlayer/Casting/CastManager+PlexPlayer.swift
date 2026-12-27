@@ -12,12 +12,6 @@ extension CastManager {
         return [active] + found
     }
 
-    /// Looks again for players opened since the last search. The menu calls it, as discovery itself
-    /// only repeats while nothing plays.
-    func searchPlexPlayers() {
-        if isDiscovering { plexPlayerManager.discovery.start() }
-    }
-
     var isCastingToPlexPlayer: Bool { activeSession?.device.type == .plexPlayer }
 
     /// Whether the engine has to notice the end of the track being cast by its own clock. A Plex
@@ -136,8 +130,10 @@ extension CastManager {
     /// playing, and remembered.
     @MainActor
     func leavePlexPlayerPlaying() {
-        let ongoing = plexPlayerManager.ongoingCast.flatMap { try? JSONEncoder().encode($0) }
-        UserDefaults.standard.set(ongoing, forKey: Self.plexPlayerCastKey)
+        // Without a cast now, one whose player did not answer at launch stays remembered.
+        if let ongoing = plexPlayerManager.ongoingCast.flatMap({ try? JSONEncoder().encode($0) }) {
+            UserDefaults.standard.set(ongoing, forKey: Self.plexPlayerCastKey)
+        }
         if plexPlayerManager.activeSession != nil { plexPlayerManager.disconnect() }
     }
 
@@ -146,12 +142,13 @@ extension CastManager {
     /// meanwhile wins.
     @MainActor
     func rejoinPlexPlayer() async {
-        guard let data = UserDefaults.standard.data(forKey: Self.plexPlayerCastKey) else { return }
-        UserDefaults.standard.removeObject(forKey: Self.plexPlayerCastKey)
-        guard let cast = try? JSONDecoder().decode(PlexPlayerCast.self, from: data) else { return }
+        guard let data = UserDefaults.standard.data(forKey: Self.plexPlayerCastKey),
+              let cast = try? JSONDecoder().decode(PlexPlayerCast.self, from: data) else { return }
         let generation = castTrackGeneration
         let task = enqueueInflight { [self] in
-            let status = await plexPlayerManager.status(of: cast)
+            // Forgotten only once the player answers: one that is out of reach is asked at the next launch.
+            let status = try await plexPlayerManager.status(of: cast)
+            UserDefaults.standard.removeObject(forKey: Self.plexPlayerCastKey)
             let engine = resolvedAudioEngine
             guard let status, let queue = PlexCastQueue(cast, on: status.ratingKey, in: engine.playlist),
                   let row = engine.playlist.firstIndex(where: { $0.id == queue.current.trackID }),

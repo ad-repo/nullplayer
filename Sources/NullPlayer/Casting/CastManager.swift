@@ -1159,7 +1159,12 @@ class CastManager {
         if device.type == .plexPlayer {
             let metadata = try await plexPlayerMetadata(for: track)
             // The list can still have a player that was quit. `cast` stops what is playing now.
+            let generation = await MainActor.run { castTrackGeneration }
             try await plexPlayerManager.checkAnswer(from: device)
+            guard await MainActor.run(body: { generation == castTrackGeneration }) else {
+                NSLog("CastManager: castTrack '%@' abandoned - superseded while %@ was asked", track.title, device.name)
+                return
+            }
             try await cast(to: device, url: track.url, metadata: metadata, startPosition: startPosition)
             await EQCast.stop()  // it renders files for the device cast to before
             return
