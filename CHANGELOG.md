@@ -29,6 +29,11 @@
 
 #### Playback
 
+- **Cast to other Plex players.** **Output ▸ Plex Players** plays the queue on another Plex player on the
+  network, such as Plexamp or Caldera. The player gets the songs from the Plex server itself, and
+  NullPlayer stays its remote control: play, pause, next, previous, seek and volume. Songs that aren't on
+  a Plex server are passed over, and the player goes on playing when NullPlayer quits. From the CLI:
+  `--cast "<player>" --cast-type plex`. (#1269, thanks @tmichelbrink)
 - **Shuffle by Album.** **Shuffle ▸ Shuffle by Album**, in the right-click and Playback menus: whole albums
   play in random order, each from its first song to its last. It works with every skin's Shuffle button.
   **Shuffle** is now a submenu; **Shuffle ▸ Shuffle** switches it on and off (#1241).
