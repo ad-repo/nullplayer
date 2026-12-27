@@ -384,8 +384,11 @@ session and the engine, `PlexPlayerDiscovery` finds the players.
   that clock is stale and a stop counts as someone else's, which pauses instead of starting a song.
 - **A player taken over by another controller is left alone**: pause, stop and seek send nothing until
   Play or another track gives it a queue again. A song from outside the queue shows it, or another
-  `playQueueID`; not in a queue's first 10 s, when that can be the id of the one before. A player that
-  never starts the song it was sent pauses after 10 s with a message.
+  `playQueueID`. In a queue's first 10 s the player can still report the queue before: its id is passed
+  over, and when it isn't known (a first cast, or Play after a stop) another id is no takeover yet.
+- **A song the player never gets to** is given up after 10 s: NullPlayer shows the cast as paused, with
+  a message, and sends the player nothing. One the player reports as buffering counts as started, however
+  long that takes.
 - **Plays** are reported to the server by the player. `PlexPlaybackReporter` stays silent, or each
   would count twice.
 - **Quitting** leaves the player playing. Its `playQueueID` is saved, and `rejoinPlexPlayer()` takes

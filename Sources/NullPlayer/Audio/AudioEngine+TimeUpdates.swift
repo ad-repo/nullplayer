@@ -703,6 +703,11 @@ extension AudioEngine {
                           playlist[nextIndex].url.pathExtension)
                 }
                 if !foundCompatibleTrack {
+                    // Previous and Play go on from the last song a Plex player had, not from the search's end.
+                    if CastManager.shared.isCastingToPlexPlayer {
+                        currentIndex = previousIndex
+                        restoreShufflePlaybackState(shuffleSnapshot)
+                    }
                     Task {
                         await CastManager.shared.softStopForActiveDevice()
                         await MainActor.run { self.isAdvancingCastTrack = false }
@@ -746,6 +751,7 @@ extension AudioEngine {
                     currentIndex += 1
                 }
                 guard currentIndex < playlist.count else {
+                    if CastManager.shared.isCastingToPlexPlayer { currentIndex = previousIndex }  // as with shuffle
                     Task {
                         await CastManager.shared.softStopForActiveDevice()
                         await MainActor.run { self.isAdvancingCastTrack = false }

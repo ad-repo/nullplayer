@@ -1161,12 +1161,16 @@ class CastManager {
             // The list can still have a player that was quit. `cast` stops what is playing now.
             let generation = await MainActor.run { castTrackGeneration }
             try await plexPlayerManager.checkAnswer(from: device)
-            guard await MainActor.run(body: { generation == castTrackGeneration }) else {
-                NSLog("CastManager: castTrack '%@' abandoned - superseded while %@ was asked", track.title, device.name)
-                return
+            let task = await enqueueInflight { [self] in
+                // In here, as a stop can also come between the answer and this cast's turn.
+                guard generation == castTrackGeneration else {
+                    NSLog("CastManager: castTrack '%@' abandoned - superseded before %@ was cast to", track.title, device.name)
+                    return
+                }
+                try await _castCore(to: device, url: track.url, metadata: metadata, startPosition: startPosition)
+                EQCast.stop()  // it renders files for the device cast to before
             }
-            try await cast(to: device, url: track.url, metadata: metadata, startPosition: startPosition)
-            await EQCast.stop()  // it renders files for the device cast to before
+            try await task.value
             return
         }
 

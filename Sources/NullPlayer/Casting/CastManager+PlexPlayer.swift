@@ -47,8 +47,13 @@ extension CastManager {
         guard canCast(track) else {
             // Something with nothing for the player was opened. Its first track is on screen, so the
             // player must not go on with the last one.
-            try? await stopPlayback()
-            postError(.notOnPlex)
+            do {
+                try await stopPlayback()
+                postError(.notOnPlex)
+            } catch {
+                // Not thrown: the caller would load the track here, with the cast still on.
+                postError(.playbackFailed("\(plexPlayerManager.activeSession?.device.name ?? "The player") did not stop"))
+            }
             return
         }
         do {

@@ -181,6 +181,9 @@ final class PlexPlayerManager {
         var hasStarted = false
         /// The player's id for the queue, known once it has started on it.
         var playQueueID: String?
+        /// The id of the queue this one replaced, if known. For a moment the player can still report that
+        /// one, even on this very song (repeat one).
+        var replacedID: String?
         /// The song the player went to by itself. Casting that one next only has to follow it.
         var arrived: (trackID: UUID, position: TimeInterval, at: Date)?
     }
@@ -268,7 +271,8 @@ final class PlexPlayerManager {
     func rejoin(_ cast: PlexPlayerCast, queue: PlexCastQueue, status: PlexPlayerStatus, metadata: CastMetadata) {
         let session = CastSession(device: cast.device)
         activeSession = session
-        run = Run(queue: queue, sentAt: Date(), hasStarted: true, playQueueID: cast.playQueueID)
+        // Nothing was sent, so there is no start to wait for.
+        run = Run(queue: queue, sentAt: .distantPast, hasStarted: true, playQueueID: cast.playQueueID)
         setSong(of: session, to: metadata, at: status.position, running: status.state != .paused)
     }
 
@@ -301,7 +305,7 @@ final class PlexPlayerManager {
                       in session: CastSession) async throws {
         let previous = run
         let sentAt = Date()
-        run = Run(queue: queue, sentAt: sentAt, start: position)
+        run = Run(queue: queue, sentAt: sentAt, start: position, replacedID: previous?.playQueueID)
         do {
             try await send("playback/createPlayQueue", [
                 "type": "audio", "uri": queue.uri, "machineIdentifier": queue.serverID, "source": queue.serverID,
@@ -311,7 +315,10 @@ final class PlexPlayerManager {
         } catch {
             // The player is still on what it had. A stopped clock keeps the song's end from being
             // predicted, and this from being tried, again at every tick.
-            if run?.sentAt == sentAt { run = previous }
+            if run?.sentAt == sentAt {
+                run = previous
+                run?.playQueueID = nil  // the queue can have arrived all the same, so the next status tells
+            }
             setClock(of: session, to: previous == nil ? position : self.position(of: session), running: false)
             throw error
         }
@@ -420,10 +427,14 @@ final class PlexPlayerManager {
             hasStarted: run.hasStarted || !isStarting,
             lastPosition: run.hasStarted && session.playbackStartDate != nil && clockIsFresh ? position(of: session) : nil,
             duration: session.duration)
-        // Someone else's queue can have the same songs. At the start another id is no takeover: the player
-        // can report the queue it had before, on this very song (repeat one), and then the new one.
-        if !isStarting, status.state != .stopped, let known = run.playQueueID, let id = status.playQueueID, id != known {
-            reading = .takenOver
+        if status.state != .stopped, let id = status.playQueueID {
+            if isStarting, id == run.replacedID {
+                reading = .waiting
+            } else if let known = run.playQueueID, id != known, !isStarting || run.replacedID != nil {
+                // Someone else's queue can have the same songs. At the start, without knowing the id from
+                // before, `known` can be that one and this ours.
+                reading = .takenOver
+            }
         }
         if reading == .takenOver, !run.hasStarted { reading = .neverStarted }
         switch reading {
