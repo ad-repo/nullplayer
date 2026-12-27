@@ -35,6 +35,8 @@ extension MCPTools {
         let query: String
         let kind: String?
         let artist: String?
+        /// Leave each server on the library the app has selected, in the search and in what its rows play.
+        let keepsLibrary: Bool
 
         func wants(_ kind: String) -> Bool { self.kind == nil || self.kind == kind }
 
@@ -52,10 +54,10 @@ extension MCPTools {
     /// they search at once; their rows are merged in source order before ranking.
     @MainActor
     static func hits(_ query: String, source: String?, kind: String?,
-                     artist: String? = nil) async -> (hits: [Hit], notes: [String]) {
+                     artist: String? = nil, keepsLibrary: Bool = false) async -> (hits: [Hit], notes: [String]) {
         let searched: [String]
         if let source { searched = [source] } else { searched = await SourceQueries.sourceStatuses().filter(\.connected).map(\.name) }
-        let scope = Scope(query: query, kind: kind, artist: artist)
+        let scope = Scope(query: query, kind: kind, artist: artist, keepsLibrary: keepsLibrary)
         let results = await withTaskGroup(of: (Int, (hits: [Hit], note: String?)).self) { group in
             for (index, src) in searched.enumerated() {
                 group.addTask { @MainActor in (index, await sourceHits(src, scope)) }
@@ -84,7 +86,7 @@ extension MCPTools {
         var found: [Hit] = []
         do {
             try await CLISourceResolver.checkConnectivity(source: src)
-            try CLISourceResolver.ensureMusicLibrarySelected(source: src)
+            try CLISourceResolver.ensureMusicLibrarySelected(source: src, keepingSelection: scope.keepsLibrary)
             if scope.wants("artist"), scope.artist == nil { found += try await artistHits(src, scope) }
             if scope.wants("album") { found += try await albumHits(src, scope) }
             if scope.wants("track") { found += try await trackHits(src, scope) }
@@ -105,7 +107,8 @@ extension MCPTools {
     private static func artistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
         await closeNames(try await SourceQueries.artists(source: src), to: scope.query)
             .sorted { $0.score > $1.score }.prefix(perKind)
-            .map { Hit(label: "artist · \($0.name) (\(src))", target: .resolve(CLIOptions(source: src, artist: $0.name)), score: $0.score) }
+            .map { Hit(label: "artist · \($0.name) (\(src))",
+                       target: .resolve(CLIOptions(source: src, artist: $0.name, keepsLibrary: scope.keepsLibrary)), score: $0.score) }
     }
 
     @MainActor
@@ -120,7 +123,8 @@ extension MCPTools {
                 let year = album.year.map { " \($0)" } ?? ""
                 let score = max(MCPMatch.score(scope.query, album.title), MCPMatch.score(scope.query, "\(album.artist ?? "") \(album.title)"))
                 return Hit(label: "album · \(album.title)\(by)\(year) (\(src))",
-                           target: .resolve(CLIOptions(source: src, artist: album.artist, album: album.title)), score: score)
+                           target: .resolve(CLIOptions(source: src, artist: album.artist, album: album.title,
+                                                       keepsLibrary: scope.keepsLibrary)), score: score)
             }
     }
 

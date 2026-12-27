@@ -55,7 +55,8 @@ struct PhoneRemoteSearch: Encodable {
 
     @MainActor
     static func run(_ query: String) async -> PhoneRemoteSearch {
-        let (found, skipped) = await MCPTools.hits(query, source: nil, kind: nil)
+        // The library someone has open on the Mac stays open: a phone must not switch it, nor save another.
+        let (found, skipped) = await MCPTools.hits(query, source: nil, kind: nil, keepsLibrary: true)
         // Near misses are for a model to weigh.
         return keep(Array(found.filter { $0.score >= MCPTools.closeMatch }.prefix(maxRows)), skipped: skipped)
     }

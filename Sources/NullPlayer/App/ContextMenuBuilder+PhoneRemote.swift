@@ -3,17 +3,23 @@ import AppKit
 /// Phone Remote ▸ in the app menu (nullPlayer ▸) only, beside the MCP Server: the other way in from outside.
 extension ContextMenuBuilder {
     static func phoneRemoteItem() -> NSMenuItem {
-        let running = MainActor.assumeIsolated { PhoneRemoteServer.shared.isRunning }
+        let (allowed, running) = MainActor.assumeIsolated {
+            (PhoneRemoteServer.shared.isAllowed, PhoneRemoteServer.shared.isRunning)
+        }
         let menu = NSMenu()
         menu.autoenablesItems = false
-        func add(_ title: String, _ action: Selector, enabled: Bool = true) -> NSMenuItem {
+        func add(_ title: String, _ action: Selector?, enabled: Bool = true) -> NSMenuItem {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = MenuActions.shared
             item.isEnabled = enabled
             menu.addItem(item)
             return item
         }
-        add("Allow Phone Remote", #selector(MenuActions.togglePhoneRemote)).state = running ? .on : .off
+        add("Allow Phone Remote", #selector(MenuActions.togglePhoneRemote)).state = allowed ? .on : .off
+        if allowed, !running {
+            let port = MainActor.assumeIsolated { PhoneRemoteServer.port }
+            _ = add("Not running: port \(port) may be in use", nil, enabled: false)
+        }
         _ = add("Show QR Code…", #selector(MenuActions.showPhoneRemoteCode), enabled: running)
         menu.addItem(.separator())
         _ = add("Unpair All Phones", #selector(MenuActions.unpairPhones))
@@ -29,18 +35,21 @@ extension MenuActions {
     @objc func togglePhoneRemote() {
         MainActor.assumeIsolated {
             let server = PhoneRemoteServer.shared
-            if server.isRunning {
-                UserDefaults.standard.set(false, forKey: PhoneRemoteServer.enabledKey)
+            if server.isAllowed {
+                server.isAllowed = false
                 server.stop()
                 PhoneRemotePairingWindow.close()
                 return
             }
+            server.isAllowed = true
             Task { @MainActor in
                 do {
                     try await server.start()
-                    UserDefaults.standard.set(true, forKey: PhoneRemoteServer.enabledKey)
-                    PhoneRemotePairingWindow.show()
+                    // It can be switched off again while it starts. Then there is no code to show, and nothing failed.
+                    if server.isAllowed { PhoneRemotePairingWindow.show() }
                 } catch {
+                    guard server.isAllowed else { return }
+                    server.isAllowed = false
                     let alert = NSAlert()
                     alert.messageText = "Phone Remote couldn't start"
                     alert.informativeText = "Another app may be using port \(PhoneRemoteServer.port)."

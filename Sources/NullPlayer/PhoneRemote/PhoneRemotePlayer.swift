@@ -28,8 +28,10 @@ struct PhoneRemoteState: Encodable {
     var device: String?
     /// Changes with the cover; nil when there is none.
     var cover: String?
-    /// Changes with the queue's rows.
+    /// Changes with the queue's songs and their order.
     var queue: String
+    /// Changes with those and with what a row shows: a song's length can be filled in later.
+    var queueVersion: Int
     var queueCount: Int
     /// The current row; nil when there is none.
     var index: Int?
@@ -53,7 +55,8 @@ struct PhoneRemoteState: Encodable {
             isVideo: isVideo,
             device: CastManager.shared.activeSession?.device.name,
             cover: isVideo ? nil : coverRevision(),
-            queue: PhoneRemoteQueue.revision(of: engine.playlist),
+            queue: PhoneRemoteQueue.revision(of: engine),
+            queueVersion: engine.playlistVersion,
             queueCount: engine.playlist.count,
             index: engine.playlist.indices.contains(engine.currentIndex) ? engine.currentIndex : nil)
         // A station's song is the title, and the station takes the artist's line.
@@ -79,8 +82,8 @@ struct PhoneRemoteState: Encodable {
     @MainActor
     private static func coverRevision() -> String? {
         let manager = NowPlayingManager.shared
-        guard let cover = manager.currentArtwork else { return nil }
-        return "\(manager.currentTrackId?.uuidString ?? "")-\(ObjectIdentifier(cover).hashValue)"
+        guard manager.currentArtwork != nil else { return nil }
+        return "\(manager.currentTrackId?.uuidString ?? "")-\(manager.artworkVersion)"
     }
 }
 
@@ -94,17 +97,18 @@ struct PhoneRemoteQueue: Encodable {
         var duration: Double?
     }
 
-    var queue: String
+    /// The state's `queueVersion` these rows belong to.
+    var version: Int
     var offset: Int
     var rows: [Row]
 
     static let maxRows = 200
 
-    init(of tracks: [Track], offset: Int, limit: Int) {
+    init(of tracks: [Track], version: Int, offset: Int, limit: Int) {
         let start = min(max(0, offset), tracks.count)
         let end = start + min(max(0, limit), Self.maxRows, tracks.count - start)
         self.offset = start
-        queue = Self.revision(of: tracks)
+        self.version = version
         rows = tracks[start..<end].map {
             Row(id: $0.id.uuidString, title: $0.title, artist: $0.artist,
                 duration: $0.duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil })
@@ -113,7 +117,8 @@ struct PhoneRemoteQueue: Encodable {
 
     @MainActor
     static func current(offset: Int, limit: Int) -> PhoneRemoteQueue {
-        PhoneRemoteQueue(of: WindowManager.shared.audioEngine.playlist, offset: offset, limit: limit)
+        let engine = WindowManager.shared.audioEngine
+        return PhoneRemoteQueue(of: engine.playlist, version: engine.playlistVersion, offset: offset, limit: limit)
     }
 
     /// A hash of the rows' ids, not a count of the playlist's changes: a row filled in after a restore keeps its
@@ -122,6 +127,17 @@ struct PhoneRemoteQueue: Encodable {
         var hasher = Hasher()
         for track in tracks { hasher.combine(track.id) }
         return String(UInt(bitPattern: hasher.finalize()), radix: 36)
+    }
+
+    @MainActor private static var hashed: (version: Int, revision: String)?
+
+    /// The player's own queue, hashed once per change: every phone asks each second, and a queue can be long.
+    @MainActor
+    static func revision(of engine: AudioEngine) -> String {
+        if let hashed, hashed.version == engine.playlistVersion { return hashed.revision }
+        let revision = revision(of: engine.playlist)
+        hashed = (engine.playlistVersion, revision)
+        return revision
     }
 }
 
@@ -139,7 +155,8 @@ enum PhoneRemoteCommand {
     case sleepAtEnd(of: PhoneRemoteState.Sleep.End)
     case cancelSleep
 
-    /// Starting, skipping and pausing land a moment later, so each waits for that: the reply shows where it led.
+    /// Starting, skipping, pausing and seeking land a moment later, so each waits for that: the reply shows where
+    /// it led.
     @MainActor
     func perform() async {
         let windows = WindowManager.shared, engine = windows.audioEngine, timer = SleepTimerManager.shared
@@ -172,7 +189,12 @@ enum PhoneRemoteCommand {
             let duration = isVideo ? windows.videoDuration : engine.duration
             guard duration.isFinite, duration > 0 else { return }
             let time = min(max(0, seconds), duration)
+            let song = engine.currentTrack?.id
             isVideo ? windows.seekVideo(to: time) : engine.seek(to: time)
+            // A cast is at the new place only once the device has answered. A skip meanwhile ends the wait.
+            await MCPTools.settle {
+                abs((isVideo ? windows.videoCurrentTime : engine.currentTime) - time) <= 1 || engine.currentTrack?.id != song
+            }
         case .volume(let level): engine.volume = Float(min(max(0, level), 1))
         case .shuffle(let mode): engine.shuffleMode = mode
         case .repeat(let on): engine.repeatEnabled = on
@@ -187,7 +209,7 @@ enum PhoneRemoteCommand {
 /// As the page sends it: `{"action":"seek","value":42}`. A command without what its action needs is refused.
 extension PhoneRemoteCommand: Decodable {
     private enum Action: String, Decodable {
-        case play, pause, next, previous, nextAlbum, previousAlbum, jump, seek, volume, shuffle, `repeat`, sleep
+        case play, pause, next, previous, nextAlbum, previousAlbum, jump, seek, volume, shuffle, `repeat`, sleep, cancelSleep
     }
 
     /// `value` is seconds for `seek`, 0...1 for `volume`, the row for `jump` and minutes for `sleep`.
@@ -210,14 +232,14 @@ extension PhoneRemoteCommand: Decodable {
         case .sleep:
             if let end = try fields.decodeIfPresent(PhoneRemoteState.Sleep.End.self, forKey: .end) {
                 self = .sleepAtEnd(of: end)
-            } else if let minutes = try fields.decodeIfPresent(Int.self, forKey: .value) {
+            } else {
+                let minutes = try fields.decode(Int.self, forKey: .value)
                 guard (1...Int(MCPTools.maxSleepMinutes)).contains(minutes) else {
                     throw DecodingError.dataCorruptedError(forKey: .value, in: fields, debugDescription: "minutes out of range")
                 }
                 self = .sleep(minutes: minutes)
-            } else {
-                self = .cancelSleep
             }
+        case .cancelSleep: self = .cancelSleep
         }
     }
 }

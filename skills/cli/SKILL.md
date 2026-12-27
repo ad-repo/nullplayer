@@ -195,6 +195,8 @@ The CLI's music paths are audio-only, but Plex, Jellyfin, and Emby all expose no
 - If there is exactly one music library, it is auto-selected (and persists, since selection is written to UserDefaults).
 - If there are several and the current one isn't music, it throws a clear "specify one with `--library <name>`" error listing the available music libraries.
 
+`keepingSelection: true` never selects: it throws when the current library isn't music. The phone remote uses it, through `CLIOptions.keepsLibrary`, so a phone can't switch the library the app shows. No library selected on Jellyfin or Emby is the app's All Libraries, and counts as music there.
+
 How "is this a music library?" is decided per source:
 
 - **Plex:** `PlexLibrary.isMusicLibrary` (from `availableLibraries`).

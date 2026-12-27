@@ -18,6 +18,11 @@ final class PhoneRemoteServer {
 
     var isRunning: Bool { server != nil }
 
+    /// The menu's switch, kept across launches. On without `isRunning` when the port could not be had.
+    var isAllowed = UserDefaults.standard.bool(forKey: PhoneRemoteServer.enabledKey) {
+        didSet { UserDefaults.standard.set(isAllowed, forKey: Self.enabledKey) }
+    }
+
     static var port: UInt16 {
         let stored = UserDefaults.standard.integer(forKey: portKey)
         return (1...65535).contains(stored) ? UInt16(stored) : defaultPort
@@ -49,7 +54,7 @@ final class PhoneRemoteServer {
     // MARK: - Running
 
     func startIfWanted() {
-        guard UserDefaults.standard.bool(forKey: Self.enabledKey) else { return }
+        guard isAllowed else { return }
         Task {
             do { try await start() } catch {
                 NSLog("PhoneRemoteServer: could not start: %@", error.localizedDescription)

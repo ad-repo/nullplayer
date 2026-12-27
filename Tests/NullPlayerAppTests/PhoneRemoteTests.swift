@@ -44,7 +44,7 @@ final class PhoneRemoteTests: XCTestCase {
         let response = await reply(.GET, "/api/state", key: "right")
         XCTAssertEqual(response.statusCode, .ok)
         let state = try JSONSerialization.jsonObject(with: await response.bodyData) as? [String: Any]
-        for field in ["playing", "position", "duration", "volume", "shuffle", "repeats", "queue", "queueCount"] {
+        for field in ["playing", "position", "duration", "volume", "shuffle", "repeats", "queue", "queueVersion", "queueCount"] {
             XCTAssertNotNil(state?[field], field)
         }
     }
@@ -54,7 +54,7 @@ final class PhoneRemoteTests: XCTestCase {
         XCTAssertEqual(missing.statusCode, .notFound)
         for body in ["", "{}", #"{"action":"quit"}"#, #"{"action":"shuffle","shuffle":"artists"}"#,
                      #"{"action":"shuffle"}"#, #"{"action":"seek"}"#, #"{"action":"volume"}"#, #"{"action":"repeat"}"#,
-                     #"{"action":"jump","value":0}"#, #"{"action":"jump","value":0.5,"id":""}"#] {
+                     #"{"action":"jump","value":0}"#, #"{"action":"jump","value":0.5,"id":""}"#, #"{"action":"sleep"}"#] {
             let refused = await reply(.POST, "/api/command", key: "right", body: body)
             XCTAssertEqual(refused.statusCode, .badRequest, body)
         }
@@ -78,17 +78,17 @@ final class PhoneRemoteTests: XCTestCase {
             let now = await shuffle(mode)
             XCTAssertEqual(now.rawValue, mode)
             XCTAssertEqual(engine.shuffleEnabled, mode != "off")
-            XCTAssertEqual(engine.isShufflingAlbums, mode == "albums")
+            XCTAssertEqual(engine.shuffleMode.rawValue, mode)
         }
     }
 
     func testTheSleepTimerIsSetAndEnded() async throws {
         defer { SleepTimerManager.shared.cancel() }
-        func sleep(_ rest: String) async -> PhoneRemoteState.Sleep? {
-            _ = await reply(.POST, "/api/command", key: "right", body: #"{"action":"sleep"\#(rest)}"#)
+        func sleep(_ fields: String) async -> PhoneRemoteState.Sleep? {
+            _ = await reply(.POST, "/api/command", key: "right", body: "{\(fields)}")
             return PhoneRemoteState.current().sleep
         }
-        let timed = await sleep(#","value":30"#)
+        let timed = await sleep(#""action":"sleep","value":30"#)
         XCTAssertEqual(try XCTUnwrap(timed?.seconds), 1800, accuracy: 5)
         for bad in ["0", "-5", "1e300"] {
             let refused = await reply(.POST, "/api/command", key: "right", body: #"{"action":"sleep","value":\#(bad)}"#)
@@ -96,11 +96,11 @@ final class PhoneRemoteTests: XCTestCase {
             let kept = PhoneRemoteState.current().sleep
             XCTAssertNotNil(kept?.seconds, "\(bad) minutes changes nothing")
         }
-        let song = await sleep(#","end":"song""#)
+        let song = await sleep(#""action":"sleep","end":"song""#)
         XCTAssertEqual(song?.end, .song)
-        let queue = await sleep(#","end":"queue""#)
+        let queue = await sleep(#""action":"sleep","end":"queue""#)
         XCTAssertEqual(queue?.end, .queue)
-        let none = await sleep("")
+        let none = await sleep(#""action":"cancelSleep""#)
         XCTAssertNil(none)
     }
 
@@ -144,6 +144,41 @@ final class PhoneRemoteTests: XCTestCase {
         XCTAssertTrue(reason.contains("Search again"), reason)
     }
 
+    /// A Mac showing films stays on them: no other library is selected, and the reason is the phone's to show.
+    func testALibraryThatIsNotMusicIsLeftSelected() {
+        XCTAssertNil(PlexManager.shared.currentLibrary)
+        XCTAssertThrowsError(try CLISourceResolver.ensureMusicLibrarySelected(source: "plex", keepingSelection: true)) {
+            XCTAssertEqual($0.localizedDescription, "Choose a music library for Plex on the Mac.")
+        }
+        for source in ["local", "subsonic", "jellyfin", "emby"] {
+            XCTAssertNoThrow(try CLISourceResolver.ensureMusicLibrarySelected(source: source, keepingSelection: true), source)
+        }
+    }
+
+    // MARK: - Seeking
+
+    func testASeekOnACastIsAnsweredFromWhereItLed() async throws {
+        let engine = WindowManager.shared.audioEngine, casts = CastManager.shared
+        let before = engine.playlist, session = casts.debugActiveSessionForTesting
+        defer {
+            casts.debugActiveSessionForTesting = session
+            engine.clearPlaylist()
+            engine.setPlaylistTracks(before)
+        }
+        engine.setPlaylistTracks([Track(url: URL(fileURLWithPath: "/music/0.mp3"), title: "Song", duration: 200)])
+        engine.selectTrackForDisplay(at: 0)
+        casts.debugSetAudioCastSessionForTesting(
+            device: CastDevice(id: "seek", name: "Test", type: .sonos, address: "192.0.2.1", port: 1400))
+        let cast = try XCTUnwrap(casts.debugActiveSessionForTesting)
+        cast.position = 10
+        // The speaker answers a moment later.
+        let answer = Task { try await Task.sleep(for: .milliseconds(300)); cast.updateTrackingAfterSeek(to: 120) }
+        defer { answer.cancel() }
+        let response = await reply(.POST, "/api/command", key: "right", body: #"{"action":"seek","value":120}"#)
+        let state = try JSONSerialization.jsonObject(with: await response.bodyData) as? [String: Any]
+        XCTAssertEqual(try XCTUnwrap(state?["position"] as? Double), 120, accuracy: 1)
+    }
+
     // MARK: - The queue
 
     func testAJumpPlaysNothingWhenItsSongMovedAway() async {
@@ -164,6 +199,8 @@ final class PhoneRemoteTests: XCTestCase {
         let engine = WindowManager.shared.audioEngine
         let before = engine.playlist
         defer { engine.setPlaylistTracks(before) }
+        // `next` leaves the song current and playing, which the next test class would find.
+        defer { engine.clearPlaylist() }
         engine.setPlaylistTracks([Track(url: URL(string: "about:blank")!, title: "Only")])
         engine.next()
         let started = Date()
@@ -174,13 +211,13 @@ final class PhoneRemoteTests: XCTestCase {
 
     func testARequestForTheQueueGetsOnlyTheRowsItNames() {
         let songs = tracks(500)
-        XCTAssertEqual(PhoneRemoteQueue(of: songs, offset: 300, limit: 2).rows.map(\.title), ["Song 300", "Song 301"])
-        XCTAssertEqual(PhoneRemoteQueue(of: songs, offset: 0, limit: .max).rows.count, PhoneRemoteQueue.maxRows)
-        XCTAssertEqual(PhoneRemoteQueue(of: songs, offset: 499, limit: 100).rows.count, 1)
+        XCTAssertEqual(PhoneRemoteQueue(of: songs, version: 0, offset: 300, limit: 2).rows.map(\.title), ["Song 300", "Song 301"])
+        XCTAssertEqual(PhoneRemoteQueue(of: songs, version: 0, offset: 0, limit: .max).rows.count, PhoneRemoteQueue.maxRows)
+        XCTAssertEqual(PhoneRemoteQueue(of: songs, version: 0, offset: 499, limit: 100).rows.count, 1)
         for (offset, limit) in [(500, 10), (.max, .max), (0, 0), (0, -5)] {
-            XCTAssertTrue(PhoneRemoteQueue(of: songs, offset: offset, limit: limit).rows.isEmpty, "\(offset), \(limit)")
+            XCTAssertTrue(PhoneRemoteQueue(of: songs, version: 0, offset: offset, limit: limit).rows.isEmpty, "\(offset), \(limit)")
         }
-        XCTAssertEqual(PhoneRemoteQueue(of: songs, offset: .min, limit: 1).rows.first?.title, "Song 0")
+        XCTAssertEqual(PhoneRemoteQueue(of: songs, version: 0, offset: .min, limit: 1).rows.first?.title, "Song 0")
     }
 
     func testTheQueuesRevisionFollowsItsRowsAndTheirOrder() {
@@ -189,6 +226,25 @@ final class PhoneRemoteTests: XCTestCase {
         XCTAssertEqual(revision, PhoneRemoteQueue.revision(of: songs))
         XCTAssertNotEqual(revision, PhoneRemoteQueue.revision(of: songs.reversed()))
         XCTAssertNotEqual(revision, PhoneRemoteQueue.revision(of: Array(songs.dropLast())))
+    }
+
+    /// A length read later changes what a row says, not which song it is: the page keeps its place.
+    func testAFilledInLengthMovesTheVersionButNotTheRevision() {
+        let engine = WindowManager.shared.audioEngine
+        let before = engine.playlist
+        defer { engine.setPlaylistTracks(before) }
+        engine.setPlaylistTracks(tracks(3))
+        let empty = PhoneRemoteState.current()
+        var format = Track.Format()
+        format.duration = 200
+        engine.applyFormatUpdates([engine.playlist[1].id: format])
+        let filled = PhoneRemoteState.current(), page = PhoneRemoteQueue.current(offset: 0, limit: 3)
+        XCTAssertEqual(page.rows.map(\.duration), [nil, 200, nil])
+        XCTAssertEqual(filled.queue, empty.queue)
+        XCTAssertNotEqual(filled.queueVersion, empty.queueVersion)
+        XCTAssertEqual(page.version, filled.queueVersion)
+        engine.setPlaylistTracks(engine.playlist.reversed())
+        XCTAssertNotEqual(PhoneRemoteState.current().queue, filled.queue)
     }
 
     func testALargeCoverIsSentAtPhoneSize() throws {
@@ -223,6 +279,23 @@ final class PhoneRemoteTests: XCTestCase {
         }
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
         XCTAssertFalse(server.isRunning)
+    }
+
+    /// After a launch that could not have the port, the switch is still on, and can be switched off.
+    func testTheSwitchShowsTheSettingWhileNothingListens() throws {
+        let server = PhoneRemoteServer.shared, defaults = UserDefaults.standard
+        let before = defaults.object(forKey: PhoneRemoteServer.enabledKey), allowed = server.isAllowed
+        defer { server.isAllowed = allowed; defaults.set(before, forKey: PhoneRemoteServer.enabledKey) }
+        XCTAssertFalse(server.isRunning)
+        server.isAllowed = true
+        var items = try XCTUnwrap(ContextMenuBuilder.phoneRemoteItem().submenu).items
+        XCTAssertEqual(items[0].state, .on)
+        XCTAssertTrue(items[1].title.hasPrefix("Not running"), items[1].title)
+        MenuActions.shared.togglePhoneRemote()
+        XCTAssertFalse(defaults.bool(forKey: PhoneRemoteServer.enabledKey))
+        items = try XCTUnwrap(ContextMenuBuilder.phoneRemoteItem().submenu).items
+        XCTAssertEqual(items[0].state, .off)
+        XCTAssertFalse(items.contains { $0.title.hasPrefix("Not running") })
     }
 
     func testTheQRCodeReadsBackAsTheLink() throws {

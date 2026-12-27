@@ -128,17 +128,17 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         XCTAssertEqual(engine.currentIndex, 1)
     }
 
-    /// The menu item's state and action.
+    /// The menu item's action.
     func testShufflingAlbumsTurnsShuffleOnAndLeavesAShuffleOfSongs() {
         let engine = makeEngine()
         engine.shuffleEnabled = false
-        XCTAssertFalse(engine.isShufflingAlbums, "the kind used last, while Shuffle is off")
+        XCTAssertEqual(engine.shuffleMode, .off, "whatever kind was used last")
 
-        engine.isShufflingAlbums = true
+        engine.shuffleMode = .albums
         XCTAssertTrue(engine.shuffleEnabled)
         XCTAssertEqual(Set(split(engine.upcomingIndices)), runs)
 
-        engine.isShufflingAlbums = false
+        engine.shuffleMode = .songs
         XCTAssertTrue(engine.shuffleEnabled)
         XCTAssertFalse(engine.shuffleByAlbum)
     }

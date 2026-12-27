@@ -16,7 +16,9 @@ class NowPlayingManager {
     /// appears *after* the load finished — a `.wal` skin's `<AlbumArt>`, which is created when the
     /// skin loads, not when the track starts — can show the art without waiting for the next track
     /// change to re-post `artworkDidLoadNotification`.
-    private(set) var currentArtwork: NSImage?
+    private(set) var currentArtwork: NSImage? { didSet { artworkVersion += 1 } }
+    /// Tells one cover from the next: a radio song's replaces the last under the same `currentTrackId`.
+    private(set) var artworkVersion = 0
     private(set) var currentTrackId: UUID?
 
     /// Track id whose artwork fetch already returned nil. Without this, a track whose

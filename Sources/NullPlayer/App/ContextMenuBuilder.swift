@@ -1021,7 +1021,7 @@ class ContextMenuBuilder {
         let shuffleMenu = NSMenu()
         shuffleMenu.autoenablesItems = false
         add("Shuffle", #selector(MenuActions.toggleShuffle), on: engine.shuffleEnabled, to: shuffleMenu)
-        add("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), on: engine.isShufflingAlbums, to: shuffleMenu)
+        add("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), on: engine.shuffleMode == .albums, to: shuffleMenu)
         shuffleMenu.addItem(NSMenuItem.separator())
         // The Playback menu's copy answers the keys, so they work whatever skin or window is in front.
         add("Next Album", #selector(MenuActions.nextAlbum), albumKey: "b", to: shuffleMenu)
@@ -4248,7 +4248,9 @@ class MenuActions: NSObject {
     }
 
     @objc func toggleShuffleByAlbum() {
-        WindowManager.shared.audioEngine.isShufflingAlbums.toggle()
+        let engine = WindowManager.shared.audioEngine
+        // Switched off, it leaves a shuffle of songs.
+        engine.shuffleMode = engine.shuffleMode == .albums ? .songs : .albums
     }
 
     @objc func nextAlbum() {

@@ -37,7 +37,8 @@ enum PhoneRemoteAPI {
         case (.GET, "/api/search"):
             let query = request.query.first { $0.name == "q" }?.value.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let query, !query.isEmpty else { return HTTPResponse(statusCode: .badRequest) }
-            return json(await PhoneRemoteSearch.run(query))
+            // Matching compares the words with every name in a library, so their length has a limit.
+            return json(await PhoneRemoteSearch.run(String(query.prefix(200))))
         case (.POST, "/api/command"):
             guard let command: PhoneRemoteCommand = await body(of: request) else { return HTTPResponse(statusCode: .badRequest) }
             await command.perform()

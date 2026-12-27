@@ -425,7 +425,10 @@ class AudioEngine {
     }
     
     /// Playlist of tracks
-    var playlist: [Track] = []
+    var playlist: [Track] = [] { didSet { playlistVersion &+= 1 } }
+
+    /// Moves with every write to `playlist`, so a poll can tell that nothing changed without reading the rows.
+    private(set) var playlistVersion = 0
 
     /// The playlist the queue was loaded from or saved as (`TrackVerb.playAndReplaceQueue`,
     /// `promptLoadPlaylist`, `promptSaveQueue`); nil for a queue built on the fly. Kept through appends;

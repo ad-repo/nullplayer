@@ -20,13 +20,6 @@ extension AudioEngine {
         }
     }
 
-    /// Whether albums are being shuffled now. Turning it on turns Shuffle on too; turning it off leaves a
-    /// shuffle of songs.
-    var isShufflingAlbums: Bool {
-        get { shuffleMode == .albums }
-        set { if newValue { shuffleMode = .albums } else { shuffleByAlbum = false } }
-    }
-
     /// Shuffle's two settings as one choice.
     enum ShuffleMode: String, Codable { case off, songs, albums }
 

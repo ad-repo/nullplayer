@@ -239,6 +239,13 @@ const clock = seconds => {
 
 // ---- Talking to the player
 
+/// The player's own answer, in words for the person.
+class Refusal extends Error {}
+
+/// What to tell the person of a request that failed. The browser's own words, like "Load failed", say nothing.
+const reason = (problem, slow) => problem instanceof Refusal ? problem.message
+  : problem.name === 'AbortError' ? slow : $('offline').textContent;
+
 async function api(path, body, seconds = 8) {
   const controller = new AbortController();
   const limit = setTimeout(() => controller.abort(), seconds * 1000);
@@ -250,7 +257,7 @@ async function api(path, body, seconds = 8) {
     show($('notice'), reply.status === 401);
     // An open dialog lies above everything, the notice too.
     if (reply.status === 401) choices.close();
-    if (!reply.ok) throw new Error(reply.status === 409 ? await reply.text() : "Can't reach nullPlayer");
+    if (!reply.ok) throw new Refusal(reply.status === 409 ? await reply.text() : "nullPlayer couldn't do that.");
     return reply;
   } finally { clearTimeout(limit); }
 }
@@ -330,9 +337,12 @@ function dragger(send) {
 
 function apply(fresh) {
   const queueChanged = !state || state.queue !== fresh.queue;
+  const filledIn = !queueChanged && state.queueVersion !== fresh.queueVersion;
   state = fresh;
   stateAt = performance.now();
   if (queueChanged) { resetQueue(); findSong(); }
+  // The same songs with more known of them: the rows stay where they are until their page is read again.
+  if (filledIn) pages = new Map();
   drawRows();
   render();
   loadCover(fresh.cover);
@@ -401,7 +411,7 @@ $('sleep').onclick = () => {
   if (!state) return;
   const end = state.sleep?.end;
   choose('Pause the music', [
-    ['Off', () => command({ action: 'sleep' }), !state.sleep],
+    ['Off', () => command({ action: 'cancelSleep' }), !state.sleep],
     ...[15, 30, 45, 60, 90].map(value => [`In ${value} minutes`, () => command({ action: 'sleep', value })]),
     ['At the end of this song', () => command({ action: 'sleep', end: 'song' }), end === 'song'],
     ['At the end of the queue', () => command({ action: 'sleep', end: 'queue' }), end === 'queue'],
@@ -495,8 +505,8 @@ async function loadPage(number) {
   asked.set(number, null);
   try {
     const page = await (await api(`queue?offset=${number * PAGE}&limit=${PAGE}`)).json();
-    // The queue changed on the way: the next state starts it over.
-    if (asked !== pages || page.queue !== state.queue) { asked.delete(number); return; }
+    // The queue changed on the way: a newer state asks again.
+    if (asked !== pages || page.version !== state.queueVersion) { asked.delete(number); return; }
     pages.set(number, page.rows);
     drawRows();
   } catch { asked.delete(number); }
@@ -510,10 +520,16 @@ function drawRows() {
   for (let index = first; index < last; index++) {
     const number = Math.floor(index / PAGE);
     if (!pages.has(number)) loadPage(number);
-    const song = pages.get(number)?.[index % PAGE];
-    if (!song) continue;
-    if (!drawn.has(index)) drawn.set(index, sheet.appendChild(makeRow(index, song)));
-    drawn.get(index).setAttribute('aria-current', index === state.index);
+    const song = pages.get(number)?.[index % PAGE], shows = song && JSON.stringify(song);
+    let row = drawn.get(index);
+    // Only a row that says something else is made anew: a finger may be on it.
+    if (song && row?.shows !== shows) {
+      row?.remove();
+      row = sheet.appendChild(makeRow(index, song));
+      row.shows = shows;
+      drawn.set(index, row);
+    }
+    row?.setAttribute('aria-current', index === state.index);
   }
 }
 
@@ -543,30 +559,34 @@ const findSong = () => { rows.scrollTop = Math.max(0, (state.index ?? 0) * ROW -
 
 const words = $('words');
 let typing = 0, searched = '';
+let again = false;      // sending the same words again searches again: a source was left out, or a pick failed
 
 const search = dragger(async text => {
   if (!text || text === searched) return;
   const hint = $('hint');
   $('hits').replaceChildren();
   searched = '';
+  again = false;
   hint.classList.remove('note');
   hint.textContent = 'Searching…';
   show(hint, true);
   try {
     const result = await (await api('search?q=' + encodeURIComponent(text), null, 60)).json();
     searched = text;
+    again = result.skipped.length > 0;
     $('hits').replaceChildren(...result.rows.map((hit, row) => makeHit(result.id, row, hit)));
     $('found').scrollTop = 0;
     const missed = result.skipped.length ? 'Not searched: ' + result.skipped.join('; ') : '';
     hint.textContent = result.rows.length ? missed : `Nothing found for “${text}”. ${missed}`;
     hint.classList.toggle('note', result.rows.length > 0);
     show(hint, !!hint.textContent);
-  } catch (problem) { hint.textContent = problem.name === 'AbortError' ? 'The search took too long.' : problem.message; }
+  } catch (problem) { hint.textContent = reason(problem, 'The search took too long.'); }
 });
 words.oninput = () => { clearTimeout(typing); typing = setTimeout(() => search(words.value.trim()), 700); };
 document.forms[0].onsubmit = event => {
   event.preventDefault();
   clearTimeout(typing);
+  if (again) searched = '';
   search(words.value.trim());
   words.blur();
 };
@@ -577,7 +597,7 @@ function makeHit(id, row, hit) {
     toast(`${said} ${hit.title}…`, true);
     // An artist's or a playlist's songs are fetched first, which can take a while. Polls go on meanwhile.
     try { answered(await (await api('pick', { search: id, row, how }, 60)).json()); toast(`${said} ${hit.title}`); }
-    catch (problem) { toast(problem.name === 'AbortError' ? 'That took too long.' : problem.message); }
+    catch (problem) { again = true; toast(reason(problem, 'That took too long.')); }
   };
   const element = make('div', 'row'), play = make('button', 'lines');
   play.append(make('div', '', hit.title), make('div', '', [kind, hit.detail].filter(Boolean).join(' · ')));

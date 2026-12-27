@@ -8,6 +8,7 @@ enum CLISourceError: LocalizedError {
     case invalidRadioMode(String, String, [String])
     case missingRequiredArg(String, String)
     case unsupportedVideoSource(String)
+    case noMusicLibrarySelected(String)
 
     var errorDescription: String? {
         switch self {
@@ -24,6 +25,8 @@ enum CLISourceError: LocalizedError {
             return "\(flag) requires \(requires)"
         case .unsupportedVideoSource(let source):
             return "Video casting is supported for local files, Plex, Jellyfin, and Emby, not \(source)."
+        case .noMusicLibrarySelected(let source):
+            return "Choose a music library for \(source) on the Mac."
         }
     }
 }
@@ -137,7 +140,7 @@ struct CLISourceResolver {
         if let libraryName = opts.library {
             try await applyLibrary(source: source, name: libraryName)
         } else if opts.playlist == nil {
-            try ensureMusicLibrarySelected(source: source)
+            try ensureMusicLibrarySelected(source: source, keepingSelection: opts.keepsLibrary)
         }
 
         // Radio mode
@@ -255,7 +258,16 @@ struct CLISourceResolver {
     ///
     /// Subsonic/Navidrome is a music-only server (a nil music-folder selection means
     /// "all folders"), so it needs no adjustment.
-    static func ensureMusicLibrarySelected(source: String) throws {
+    ///
+    /// The selection is the app's own: its library windows show it, and it is saved. `keepingSelection` leaves
+    /// it alone and throws when music queries cannot use it.
+    static func ensureMusicLibrarySelected(source: String, keepingSelection: Bool = false) throws {
+        if keepingSelection {
+            guard selectionHasMusic(source: source) else {
+                throw CLISourceError.noMusicLibrarySelected(PlayHistorySource.displayName(for: source))
+            }
+            return
+        }
         switch source {
         case "plex":
             if PlexManager.shared.currentLibrary?.isMusicLibrary == true { return }
@@ -300,6 +312,21 @@ struct CLISourceResolver {
 
         default:
             break // subsonic (music-only), local, radio: nothing to adjust
+        }
+    }
+
+    /// Whether music queries can use the library selected now. On Jellyfin and Emby none selected is the
+    /// app's All Libraries, which they search whole.
+    private static func selectionHasMusic(source: String) -> Bool {
+        switch source {
+        case "plex": return PlexManager.shared.currentLibrary?.isMusicLibrary == true
+        case "jellyfin":
+            guard let library = JellyfinManager.shared.currentMusicLibrary else { return true }
+            return library.collectionType?.lowercased() == "music"
+        case "emby":
+            guard let library = EmbyManager.shared.currentMusicLibrary else { return true }
+            return library.collectionType?.lowercased() == "music"
+        default: return true
         }
     }
 
