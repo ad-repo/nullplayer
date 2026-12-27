@@ -219,6 +219,26 @@ final class CastRowTests: XCTestCase {
         await CueCast.shared.removeAll()
     }
 
+    /// A teardown ends the cuts a receiver took, but not the cut prepared for the load that caused it: a cue
+    /// song cast over a video session is cut before the teardown runs.
+    func testRemoveAllKeepsAPreparedCut() async throws {
+        let wav = try writeStepWav()
+        await CueCast.shared.removeAll()
+        let takenSong = Track(url: wav, title: "Taken", cueStartOffset: 0, cueEndOffset: 1, cueSourceURL: wav)
+        let takenMade = try await CueCast.shared.cut(takenSong)
+        let taken = try XCTUnwrap(takenMade)
+        await CueCast.shared.accept(taken)
+        let preparedSong = Track(url: wav, title: "Prepared", cueStartOffset: 1, cueEndOffset: 2, cueSourceURL: wav)
+        let preparedMade = try await CueCast.shared.cut(preparedSong)
+        let prepared = try XCTUnwrap(preparedMade)
+
+        await CueCast.shared.removeAll()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: taken.file.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: prepared.file.path))
+        await CueCast.shared.discard(prepared)
+    }
+
     /// The sheet's last song has no end mark; its length is the file's from its start.
     func testLastCueSongIsNotAsLongAsTheFile() {
         let song = Track(url: directory.appendingPathComponent("album.wav"), title: "Last", cueStartOffset: 24, cueSourceURL: directory)

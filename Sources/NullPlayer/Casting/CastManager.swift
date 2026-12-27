@@ -1246,7 +1246,8 @@ class CastManager {
                     return
                 }
                 try await self._castVideoTrackCore(track, to: sessionDevice)
-                castTrack = track
+                // Superseded while the cast was suspended: not returned, so it is not published as current.
+                if requestedGeneration == self.castTrackGeneration { castTrack = track }
             }
             try await task.value
             return castTrack

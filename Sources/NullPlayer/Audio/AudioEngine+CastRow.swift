@@ -49,8 +49,8 @@ extension AudioEngine {
         Task { @MainActor in
             do {
                 let cast = try await CastManager.shared.castNewTrack(track, nextRow: passingOverRows(passingOver))
-                // Audio is published as it starts (`publishCastRow`), a video here.
-                if let cast, self.currentTrack?.id != cast.id { self.currentTrack = cast }
+                // Audio is published as it starts (`publishCastRow`); only a video is published here, after it returns.
+                if let cast, cast.mediaType == .video, self.currentTrack?.id != cast.id { self.currentTrack = cast }
                 await onEnd(nil)
             } catch {
                 NSLog("AudioEngine: %@ cast failed: %@", caller, error.localizedDescription.redactingSensitiveURLQueryItems)

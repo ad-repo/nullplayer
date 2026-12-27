@@ -47,9 +47,10 @@ actor CueCast {
         try? FileManager.default.removeItem(at: cut.file)
     }
 
-    /// The cast ended: nothing reads the cuts any more.
+    /// The cast ended: the taken cuts go, as the device has stopped reading them. A cut still being prepared
+    /// is left alone; its request discards or accepts it, so a cue song cast over a video keeps its cut.
     func removeAll() {
-        try? FileManager.default.removeItem(at: Self.folder)
+        for file in accepted { try? FileManager.default.removeItem(at: file) }
         accepted = []
     }
 }

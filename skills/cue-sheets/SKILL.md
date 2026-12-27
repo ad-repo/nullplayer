@@ -55,8 +55,9 @@ in the temporary folder (`EQCastCache.encode`, without a curve), and `castTrack`
 The device's clock, seeking and end are then the song's own, on every device type. A cut is kept once a
 receiver has taken it, and only the last two taken are kept, since the device may still be reading the song
 before. A cut no receiver took (refused, superseded or failed) is discarded at once, so it never evicts one the
-device still plays. All go when the cast ends (a stop, a video cast replacing it, or the Sonos poll giving up);
-a handoff between two casts keeps them.
+device still plays. The taken ones go when the cast ends (a stop, a video cast replacing it, or the Sonos poll
+giving up); a handoff between two casts keeps them. A cut still being prepared is not touched by that
+teardown, so a cue song that replaces a video cast keeps its own cut; its request discards or accepts it.
 
 - The cut is made when the song is cast: about 0.25 s per minute of audio in a debug build, so a 25-minute
   song takes about 6 s.
