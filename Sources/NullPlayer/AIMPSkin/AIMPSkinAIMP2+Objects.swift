@@ -283,7 +283,7 @@ extension AIMPSkinAIMP2 {
             let side = { (key: String) in min(max(0, Int(ini["File", key] ?? "") ?? 0), Self.largestSide) }
             let least = CGSize(width: side("FormMinW"), height: side("FormMinH"))
             return Settings(sizingEdge: ini["File", "FormDisableResizing"] == "0" ? Self.sizingEdge : nil,
-                            playlist: AIMPSkinAIMP3.playlistSettings(ini), tabs: Self.tabRow(ini["TabCtrl"], activeFont: ini["TabCtrl", "ActiveTab"]),
+                            playlist: AIMPSkinAIMP3.playlistSettings(ini), tabs: Self.tabRow(ini["TabCtrl"], fonts: ini["TabCtrl"]),
                             minimumSize: least == .zero ? nil : least)
         }
         let switchOf = { (key: String) in ini["SKIN_WIDTHS", "switch_" + key] }
@@ -300,19 +300,24 @@ extension AIMPSkinAIMP2 {
         // Version 2 has no resizing key, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170: 275 to
         // 475 px from its bottom edge, its width locked, as `windowWidthFixed` holds it). AIMP's floor is
         // 275; NullPlayer does not enforce it yet (A134).
-        return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, tabs: Self.tabRow(ini["SKIN_WIDTHS"], activeFont: ini["SKIN_FONTS", "activetab"]))
+        return Settings(sizingEdge: Self.sizingEdge, playlist: playlist, tabs: Self.tabRow(ini["SKIN_WIDTHS"], fonts: ini["SKIN_FONTS"]))
     }
 
     /// The tab row as AIMP 5.40's conversions draw it: the lit tab `Offset` px in, its caption centred
-    /// between `ActiveTabMargineOffset` + `tabTextInset` px at each side, `ActiveTabTextOffset` down.
-    private static func tabRow(_ section: INIFile.Section?, activeFont: String?) -> AIMPSkinAIMP3.TabRow {
+    /// between `ActiveTabMargineOffset` + `tabTextInset` px at each side, `ActiveTabTextOffset` down. An
+    /// idle tab's by `CustomTab`'s.
+    private static func tabRow(_ section: INIFile.Section?, fonts: INIFile.Section?) -> AIMPSkinAIMP3.TabRow {
         let number = { (key: String) in section?[key].flatMap { Int($0) } ?? 0 }
         // A skin may write any number: held to the largest window side, so the inset cannot overflow.
-        let inset = min(max(number("ActiveTabMargineOffset"), -Self.largestSide), Self.largestSide) + Self.tabTextInset
-        let active = AIMPSkinFont(flat: activeFont) ?? .standard
-        return AIMPSkinAIMP3.TabRow(offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0),
-                                    textOffsets: AIMPSkinImage.Margins(left: inset, top: number("ActiveTabTextOffset"), right: inset, bottom: 0),
-                                    alignment: .center, activeFont: active, playingFont: active)
+        let offsets = { (tab: String) in
+            let inset = min(max(number(tab + "MargineOffset"), -Self.largestSide), Self.largestSide) + Self.tabTextInset
+            return AIMPSkinImage.Margins(left: inset, top: number(tab + "TextOffset"), right: inset, bottom: 0)
+        }
+        let active = AIMPSkinFont(flat: fonts?["ActiveTab"]) ?? .standard
+        return AIMPSkinAIMP3.TabRow(offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0), tabs: .init(
+            optionsPicture: AIMPSkinAIMP3.TabRow.picture, font: active, activeFont: active, playingFont: active,
+            isVertical: false, offsets: offsets("ActiveTab"), alignment: .center,
+            idleFont: AIMPSkinFont(flat: fonts?["CustomTab"]), idleOffsets: offsets("CustomTab")))
     }
 
     /// The panel's size as the skin was saved: version 3's `ParentBounds`, else its picture's

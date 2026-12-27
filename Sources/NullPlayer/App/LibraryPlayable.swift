@@ -63,6 +63,23 @@ enum LibraryPlayable {
         }
     }
 
+    /// The playlist a queue replaced by this row was loaded from; nil for any row but a playlist's.
+    @MainActor
+    var queuePlaylist: QueuePlaylist? {
+        func server(_ source: PlayHistorySource, _ serverId: String?, _ id: String, _ name: String) -> QueuePlaylist {
+            QueuePlaylist(name: name, id: EQProfileScope.source(source, serverId: serverId) + ":" + id)
+        }
+        switch self {
+        case .localPlaylist(let url):
+            return QueuePlaylist(name: url.deletingPathExtension().lastPathComponent, id: url.standardizedFileURL.absoluteString)
+        case .plexPlaylist(let playlist): return server(.plex, PlexManager.shared.currentServer?.id, playlist.id, playlist.title)
+        case .subsonicPlaylist(let playlist): return server(.subsonic, SubsonicManager.shared.currentServer?.id, playlist.id, playlist.name)
+        case .jellyfinPlaylist(let playlist): return server(.jellyfin, JellyfinManager.shared.currentServer?.id, playlist.id, playlist.name)
+        case .embyPlaylist(let playlist): return server(.emby, EmbyManager.shared.currentServer?.id, playlist.id, playlist.name)
+        default: return nil
+        }
+    }
+
     /// The row's tracks when they need no server fetch: a track row's, a local album's (a store
     /// read). nil for every other row.
     @MainActor

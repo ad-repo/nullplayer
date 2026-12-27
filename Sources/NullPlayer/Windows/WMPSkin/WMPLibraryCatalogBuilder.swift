@@ -19,7 +19,8 @@ final class WMPLibrarySource {
     /// — and finding each fetched track by scanning `playables` was quadratic, on the main actor:
     /// it beachballed the app.
     private var indexByURL: [URL: Int] = [:]
-    private var source: LibraryBrowserSource = .local
+    /// The source the catalog was last asked to be built for.
+    private(set) var source: LibraryBrowserSource = .local
     /// Replaced together with `catalog`: a demand during a rebuild is about the old one.
     private var provider: WMPLibraryProvider?
     /// Fetches under way, by demand. A second request for the same playlist — a fast second
@@ -52,7 +53,7 @@ final class WMPLibrarySource {
             fresh.sourceID = Self.sourceID(selected)
             fresh.isComplete = false
             if let selectedProvider {
-                let lists = await selectedProvider.playlists()
+                let lists = (try? await LibrarySourcePlaylist.list(of: selected)) ?? []
                 fresh.playlists = lists.map { .init(id: $0.id, name: $0.name, tracks: [], loaded: false) }
                 fresh.strings = await selectedProvider.strings()
                 guard source == selected else { return false }
@@ -207,13 +208,11 @@ final class WMPLibrarySource {
     }
 }
 
-/// One media server's answers to the questions a skin asks, from its manager's caches and fetches.
-/// The same five questions for every server; only the manager calls differ.
+/// One media server's answers to the questions a skin asks, from its manager's caches and fetches;
+/// its playlists are `LibrarySourcePlaylist.list(of:)`. The same questions for every server; only the
+/// manager calls differ.
 @MainActor
 struct WMPLibraryProvider {
-    /// The server's playlists — its manager's cache, or a fetch when nothing has cached them yet:
-    /// Plex fills its cache only when the browser's Playlists tab is opened.
-    let playlists: () async -> [(id: String, name: String)]
     let strings: () async -> [String: [String]]
     let loadPlaylist: (_ playlistID: String) async -> [Track]
     let loadQuery: (_ attribute: String, _ value: String) async -> [Track]
@@ -221,15 +220,6 @@ struct WMPLibraryProvider {
     /// A genre or an artist can span hundreds of albums; a skin asking for one gets the first
     /// this many rather than a request per album of the whole library.
     private static let maximumAlbumsPerQuery = 25
-
-    /// The library section a Plex smart playlist queries: its content URI is
-    /// `library://…/directory/%2Flibrary%2Fsections%2F<id>%2Fall…`.
-    private static func smartPlaylistSection(_ content: String?) -> String? {
-        guard let decoded = content?.removingPercentEncoding,
-              let range = decoded.range(of: "/library/sections/") else { return nil }
-        let id = decoded[range.upperBound...].prefix { $0 != "/" && $0 != "?" }
-        return id.isEmpty ? nil : String(id)
-    }
 
     private static func matches(_ name: String?, _ value: String) -> Bool {
         name?.caseInsensitiveCompare(value) == .orderedSame
@@ -248,21 +238,6 @@ struct WMPLibraryProvider {
         case .plex:
             let manager = PlexManager.shared
             return .init(
-                playlists: {
-                    var cached = manager.cachedPlaylists
-                    if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
-                    // A smart playlist is a query over one Plex library section, and one over a
-                    // section other than the current library cannot be opened: Plex answers 500
-                    // for its items and 404 for its query (measured 2026-09-24). Listing it gave
-                    // the skin a playlist that could never play.
-                    let section = manager.currentLibrary?.id
-                    return cached.filter { playlist in
-                        guard playlist.playlistType == "audio" else { return false }
-                        guard playlist.smart, let section,
-                              let owner = smartPlaylistSection(playlist.content) else { return true }
-                        return owner == section
-                    }.map { ($0.id, $0.title) }
-                },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.title)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.title)),
@@ -301,11 +276,6 @@ struct WMPLibraryProvider {
         case .subsonic:
             let manager = SubsonicManager.shared
             return .init(
-                playlists: {
-                    var cached = manager.cachedPlaylists
-                    if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
-                    return cached.map { ($0.id, $0.name) }
-                },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),
@@ -338,11 +308,6 @@ struct WMPLibraryProvider {
         case .jellyfin:
             let manager = JellyfinManager.shared
             return .init(
-                playlists: {
-                    var cached = manager.cachedPlaylists
-                    if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
-                    return cached.map { ($0.id, $0.name) }
-                },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),
@@ -375,11 +340,6 @@ struct WMPLibraryProvider {
         case .emby:
             let manager = EmbyManager.shared
             return .init(
-                playlists: {
-                    var cached = manager.cachedPlaylists
-                    if cached.isEmpty { cached = (try? await manager.fetchPlaylists()) ?? [] }
-                    return cached.map { ($0.id, $0.name) }
-                },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),

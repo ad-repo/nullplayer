@@ -768,7 +768,12 @@ class PlexManager {
             return []
         }
         let playlists = try await client.fetchPlaylists()
-        cachedPlaylists = playlists
+        // On main, where `connect(to:)` changes the server: a list that lands after that is not kept as the
+        // new one's. By ID: the same server connected again has a new client.
+        await MainActor.run {
+            guard serverClient?.server.id == client.server.id else { return }
+            cachedPlaylists = playlists
+        }
         return playlists
     }
     
