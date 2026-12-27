@@ -4,12 +4,13 @@ import XCTest
 /// `PlexPlayerManager` against a player that only records what it is sent.
 @MainActor
 final class PlexPlayerManagerTests: XCTestCase {
+    @MainActor
     private final class Player {
         var commands: [String] = []
         var refuses: Set<String> = []
         var timeline = Player.stopped
-        /// Runs before a status answer is returned, as something that happens while it is under way.
-        var duringStatus: (() async -> Void)?
+        /// Runs before a request's answer is returned, as something that happens while it is under way.
+        var during: [String: () async -> Void] = [:]
 
         static let stopped = "<MediaContainer><Timeline type=\"music\" state=\"stopped\"/></MediaContainer>"
 
@@ -23,11 +24,12 @@ final class PlexPlayerManagerTests: XCTestCase {
             let command = url.lastPathComponent
             if command == "poll" {
                 let answer = timeline
-                if let happening = duringStatus { duringStatus = nil; await happening() }
+                await during.removeValue(forKey: command)?()
                 if refuses.contains(command) { throw URLError(.timedOut) }
                 return (Data(answer.utf8), response(url))
             }
             commands.append(command)
+            await during.removeValue(forKey: command)?()
             if refuses.contains(command) { throw URLError(.timedOut) }
             return (Data(), response(url))
         }
@@ -40,24 +42,28 @@ final class PlexPlayerManagerTests: XCTestCase {
     private var player: Player!
     private var manager: PlexPlayerManager!
     private let device = CastDevice(id: "plexPlayer:1", name: "Caldera", type: .plexPlayer, address: "192.0.2.1", port: 32500)
-    private lazy var songs = ["1", "2", "3"].map {
-        Track(url: URL(string: "http://192.0.2.2:32400/\($0).flac")!, title: $0, duration: 200,
-              plexRatingKey: $0, plexServerId: "server1")
+    private lazy var songs = [("1", 200.0), ("2", 200), ("3", 100)].map { key, duration in
+        Track(url: URL(string: "http://192.0.2.2:32400/\(key).flac")!, title: key, duration: duration,
+              plexRatingKey: key, plexServerId: "server1")
     }
 
     override func setUp() async throws {
         let player = Player()
         self.player = player
         manager = PlexPlayerManager { try await player.answer($0) }
-        try await manager.connect(to: device)
+        manager.connect(to: device)
     }
 
     private func queue(from index: Int = 0) -> PlexCastQueue {
         PlexCastQueue(songs[index], upcoming: Array(songs[(index + 1)...]))!
     }
 
+    private func metadata(_ index: Int = 0) -> CastMetadata {
+        CastMetadata(title: songs[index].title, duration: songs[index].duration, plexQueue: queue(from: index))
+    }
+
     private func cast(_ index: Int = 0) async throws {
-        try await manager.cast(metadata: CastMetadata(title: songs[index].title, duration: 200, plexQueue: queue(from: index)))
+        try await manager.cast(metadata: metadata(index))
     }
 
     /// Casts song "1" and has the player report it at `seconds`.
@@ -71,7 +77,11 @@ final class PlexPlayerManagerTests: XCTestCase {
 
     // MARK: - After a sleep
 
-    private func sleep() { manager.activeSession?.playbackStartDate = Date(timeIntervalSinceNow: -3600) }
+    private func pass(_ seconds: TimeInterval) {
+        manager.activeSession?.playbackStartDate = Date(timeIntervalSinceNow: -seconds)
+    }
+
+    private func sleep() { pass(3600) }
 
     func testAPlayerThatStoppedDuringASleepIsNotTakenForTheSongsEnd() async throws {
         try await playFirstSong(at: 60)
@@ -100,28 +110,85 @@ final class PlexPlayerManagerTests: XCTestCase {
         player.timeline = Player.stopped
         let poll = await manager.poll()
         XCTAssertEqual(poll, .read(.finished))
-        XCTAssertTrue(manager.isStopped)
+        XCTAssertNil(manager.queue)
+    }
+
+    func testASongThatEndsBehindOneLostStatusReadHasEnded() async throws {
+        try await playFirstSong(at: 195)
+        player.refuses = ["poll"]
+        let lost = await manager.poll()
+        XCTAssertEqual(lost, .unreachable)
+        pass(6)
+        XCTAssertTrue(manager.clockIsFresh)
+        player.refuses = []
+        player.timeline = Player.stopped
+        let poll = await manager.poll()
+        XCTAssertEqual(poll, .read(.finished))
+    }
+
+    // MARK: - Another controller
+
+    func testAPlayerOnSomeoneElsesMusicIsLeftAloneUntilPlay() async throws {
+        try await playFirstSong(at: 60)
+        player.plays("99", at: 5)
+        let poll = await manager.poll()
+        XCTAssertEqual(poll, .read(.takenOver))
+        try await manager.pause()
+        try await manager.seek(to: 90)
+        try await manager.stop()
+        XCTAssertTrue(player.commands.isEmpty, "someone else's music was changed")
+
+        try await manager.resume(with: metadata())
+        try await manager.seek(to: 90)
+        try await manager.pause()
+        try await manager.stop()
+        XCTAssertEqual(player.commands, ["createPlayQueue", "seekTo", "pause", "stop"], "it is ours again")
     }
 
     // MARK: - Commands crossing a status read
 
     func testAStatusReadBeforeACommandIsNotAppliedAfterIt() async throws {
         try await playFirstSong(at: 60)
-        player.duringStatus = { [manager] in try? await manager?.pause() }
+        player.during["poll"] = { [manager] in try? await manager?.pause() }
         let crossed = await manager.poll()
         XCTAssertEqual(crossed, .outdated)
         XCTAssertEqual(manager.activeSession?.isPlaying, false)
 
-        player.duringStatus = { [manager] in try? await manager?.stop() }
+        player.during["poll"] = { [manager] in try? await manager?.stop() }
         let stopped = await manager.poll()
         XCTAssertEqual(stopped, .outdated)
-        XCTAssertTrue(manager.isStopped)
+        XCTAssertNil(manager.queue)
+    }
+
+    func testAStopAnsweredBeforeTheQueueCanBeRepeated() async throws {
+        player.during["createPlayQueue"] = { [manager] in try? await manager?.stop() }
+        try await cast()
+        player.plays("1", at: 1)
+        let poll = await manager.poll()
+        XCTAssertEqual(poll, .read(.following(position: 1, isPlaying: true)), "it started after all")
+        try await manager.stop()
+        XCTAssertEqual(player.commands, ["createPlayQueue", "stop", "stop"])
+        XCTAssertNil(manager.queue)
+    }
+
+    func testAStopAnsweredAfterTheQueueIsAStop() async throws {
+        var stopping: Task<Void, Error>?
+        player.during["createPlayQueue"] = { [manager, player] in
+            stopping = Task { try await manager!.stop() }
+            while !player!.commands.contains("stop") { await Task.yield() }
+        }
+        player.during["stop"] = { [manager] in
+            while manager!.activeSession?.isPlaying != true { await Task.yield() }
+        }
+        try await cast()
+        try await stopping?.value
+        XCTAssertNil(manager.queue)
     }
 
     func testAVolumeChangeDoesNotDisturbASongChange() async throws {
         try await playFirstSong(at: 199)
         player.plays("2", at: 1)
-        player.duringStatus = { [manager] in await manager?.setVolume(20) }
+        player.during["poll"] = { [manager] in await manager?.setVolume(20) }
         let poll = await manager.poll()
         XCTAssertEqual(poll, .read(.moved(to: 1, naturally: true)))
         await manager.setVolume(30)
@@ -140,13 +207,46 @@ final class PlexPlayerManagerTests: XCTestCase {
         } catch is URLError {}
         XCTAssertEqual(manager.queue?.current.ratingKey, "1")
         XCTAssertEqual(manager.activeSession?.isPlaying, false, "a running clock would predict the end and try again")
+        XCTAssertEqual(manager.activeSession?.duration, 200, "the player is still on the earlier song")
 
         player.refuses = []
         player.commands = []
-        try await manager.resume(with: queue(from: 2))
+        try await manager.resume(with: metadata(2))
         XCTAssertEqual(player.commands, ["createPlayQueue"], "Play must not go on with the earlier song")
         XCTAssertEqual(manager.queue?.current.ratingKey, "3")
         XCTAssertEqual(manager.activeSession?.position, 0)
+        XCTAssertEqual(manager.activeSession?.duration, 100)
+        XCTAssertEqual(manager.activeSession?.metadata?.title, "3")
+    }
+
+    func testTheEarlierSongsEndIsStillItsEndAfterAFailedSkip() async throws {
+        try await playFirstSong(at: 120)
+        player.refuses = ["createPlayQueue"]
+        try? await cast(2)
+        let on = await manager.poll()
+        XCTAssertEqual(on, .read(.following(position: 120, isPlaying: true)))
+        player.timeline = Player.stopped
+        let stopped = await manager.poll()
+        XCTAssertEqual(stopped, .read(.takenOver), "past the end of the song that was not sent, not of this one")
+    }
+
+    func testASongThePlayerNeverGetsToIsNotATakeover() async throws {
+        manager = PlexPlayerManager(startupGrace: 0) { [player] in try await player!.answer($0) }
+        manager.connect(to: device)
+        try await cast()
+        let poll = await manager.poll()
+        XCTAssertEqual(poll, .read(.neverStarted))
+        XCTAssertNil(manager.queue, "Play has to send it again")
+    }
+
+    func testAPlayerThatWasQuitIsNoticedWithoutASession() async throws {
+        manager.disconnect()
+        player.refuses = ["poll"]
+        do {
+            try await manager.checkAnswer(from: device)
+            XCTFail("the silence was swallowed")
+        } catch CastError.connectionFailed {}
+        XCTAssertNil(manager.activeSession)
     }
 
     func testAStopThatDidNotArriveIsNotAStop() async throws {
@@ -156,7 +256,7 @@ final class PlexPlayerManagerTests: XCTestCase {
             try await manager.stop()
             XCTFail("the refusal was swallowed")
         } catch is URLError {}
-        XCTAssertFalse(manager.isStopped)
+        XCTAssertNotNil(manager.queue)
         let poll = await manager.poll()
         XCTAssertEqual(poll, .read(.following(position: 60, isPlaying: true)))
     }
@@ -166,7 +266,7 @@ final class PlexPlayerManagerTests: XCTestCase {
         player.refuses = ["poll"]
         let poll = await manager.poll()
         XCTAssertEqual(poll, .unreachable)
-        XCTAssertFalse(manager.isStopped)
+        XCTAssertNotNil(manager.queue)
     }
 
     // MARK: - Pause, stop and leaving
@@ -174,11 +274,11 @@ final class PlexPlayerManagerTests: XCTestCase {
     func testPlayAfterAPauseGoesOnAndAfterAStopSendsTheQueue() async throws {
         try await playFirstSong(at: 60)
         try await manager.pause()
-        try await manager.resume(with: queue())
+        try await manager.resume(with: metadata())
         try await manager.stop()
         let idle = await manager.poll()
         XCTAssertEqual(idle, .outdated, "nothing is meant to be playing")
-        try await manager.resume(with: queue())
+        try await manager.resume(with: metadata())
         XCTAssertEqual(player.commands, ["pause", "play", "stop", "createPlayQueue"])
     }
 
@@ -245,6 +345,20 @@ final class PlexPlayerManagerTests: XCTestCase {
             wait(for: [told], timeout: 2)
             XCTAssertEqual(engine.currentIndex, 0)
             XCTAssertEqual(engine.currentTrack?.id, songs[0].id)
+        }
+    }
+
+    /// A playlist with nothing for the player can be opened during the cast.
+    func testPlayOnASongThatIsNotOnPlexSaysSoEachTime() throws {
+        try whileCasting([songs[0], local]) { engine in
+            engine.selectTrackForDisplay(at: 1)
+            // Opening it stopped the player; a running clock would end the song here.
+            CastManager.shared.plexPlayerManager.activeSession?.playbackStartDate = nil
+            for _ in 1...2 {
+                let told = expectation(forNotification: CastManager.errorNotification, object: nil)
+                engine.play()
+                wait(for: [told], timeout: 2)
+            }
         }
     }
 

@@ -380,6 +380,9 @@ session and the engine, `PlexPlayerDiscovery` finds the players.
   an edit, shuffle or repeat has changed what comes next.
 - **A stopped player reports no position**, so "finished" rests on NullPlayer's clock. After a sleep
   that clock is stale and a stop counts as someone else's, which pauses instead of starting a song.
+- **A player taken over by another controller is left alone**: pause, stop and seek send nothing until
+  Play or another track gives it a queue again. One that never starts the song it was sent pauses
+  after 10 s with a message.
 - **Plays** are reported to the server by the player. `PlexPlaybackReporter` stays silent, or each
   would count twice.
 - **Quitting** leaves the player playing. Its `playQueueID` is saved, and `rejoinPlexPlayer()` takes

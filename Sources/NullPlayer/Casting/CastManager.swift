@@ -962,7 +962,7 @@ class CastManager {
             }
 
         case .plexPlayer:
-            try await plexPlayerManager.connect(to: device)
+            await plexPlayerManager.connect(to: device)
             do {
                 try await plexPlayerManager.cast(metadata: metadata, from: startPosition)
             } catch {
@@ -1158,7 +1158,11 @@ class CastManager {
         // A Plex player fetches the song from the server itself, so it needs no URL from here
         if device.type == .plexPlayer {
             let metadata = try await plexPlayerMetadata(for: track)
-            return try await cast(to: device, url: track.url, metadata: metadata, startPosition: startPosition)
+            // The list can still have a player that was quit. `cast` stops what is playing now.
+            try await plexPlayerManager.checkAnswer(from: device)
+            try await cast(to: device, url: track.url, metadata: metadata, startPosition: startPosition)
+            await EQCast.stop()  // it renders files for the device cast to before
+            return
         }
 
         // Get castable URL and effective content type
@@ -2031,7 +2035,7 @@ class CastManager {
         }
 
         if plexPlayerManager.activeSession != nil {
-            if !plexPlayerManager.isStopped { try? await plexPlayerManager.stop() }
+            try? await plexPlayerManager.stop()
             await plexPlayerManager.disconnect()
         }
 
@@ -2237,9 +2241,7 @@ class CastManager {
         } else if upnpManager.activeSession != nil {
             try await upnpManager.resume()
         } else if plexPlayerManager.activeSession != nil {
-            guard let track = resolvedAudioEngine.currentTrack else { throw CastError.noTrackPlaying }
-            guard let queue = try await plexPlayerMetadata(for: track).plexQueue else { throw CastError.notOnPlex }
-            try await plexPlayerManager.resume(with: queue)
+            try await resumePlexPlayer()
         } else {
             throw CastError.sessionNotActive
         }

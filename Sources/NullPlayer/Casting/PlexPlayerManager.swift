@@ -127,6 +127,8 @@ struct PlexPlayerStatus: Equatable {
         case finished
         /// Stopped, or given something else to play, from another controller.
         case takenOver
+        /// The player took the queue and never got to its song: it can't reach the server, say.
+        case neverStarted
     }
 
     /// - Parameters:
@@ -183,7 +185,7 @@ final class PlexPlayerManager {
     /// "play" can't restart.
     private var run: Run?
     /// After this long a song that hasn't started won't, so whatever the player does instead counts.
-    private static let startupGrace: TimeInterval = 10
+    private let startupGrace: TimeInterval
     /// Changed when a command goes out and when it is answered, so a status read in between, or on
     /// either side, is not applied after it.
     private var commandCount = 0
@@ -202,21 +204,25 @@ final class PlexPlayerManager {
         currentKey: { [weak self] in self?.activeSession?.device.id }
     )
 
-    init(transport: @escaping Transport) {
+    init(startupGrace: TimeInterval = 10, transport: @escaping Transport) {
+        self.startupGrace = startupGrace
         self.transport = transport
     }
 
     // MARK: - Session
 
-    /// Checks that the player answers, before anything playing here is given up for it.
+    /// Throws when the player doesn't answer. For before a cast, which gives up what is playing now.
     @MainActor
-    func connect(to device: CastDevice) async throws {
-        guard device.type == .plexPlayer else { throw CastError.unsupportedDevice }
+    func checkAnswer(from device: CastDevice) async throws {
         do {
             _ = try await request("timeline/poll", ["wait": "0"], on: device)
         } catch {
             throw CastError.connectionFailed("\(device.name) did not answer")
         }
+    }
+
+    @MainActor
+    func connect(to device: CastDevice) {
         let session = CastSession(device: device)
         session.state = .connected
         activeSession = session
@@ -256,42 +262,38 @@ final class PlexPlayerManager {
     @MainActor
     func rejoin(_ cast: PlexPlayerCast, queue: PlexCastQueue, status: PlexPlayerStatus, metadata: CastMetadata) {
         let session = CastSession(device: cast.device)
-        session.state = .casting
-        session.metadata = metadata
-        session.duration = metadata.duration ?? 0
         activeSession = session
         run = Run(queue: queue, sentAt: Date(), hasStarted: true, playQueueID: cast.playQueueID)
-        setClock(of: session, to: status.position, running: status.state != .paused)
+        setSong(of: session, to: metadata, at: status.position, running: status.state != .paused)
     }
 
     // MARK: - Playback
 
     var queue: PlexCastQueue? { run?.queue }
-    var isStopped: Bool { run == nil }
 
     @MainActor
     func cast(metadata: CastMetadata, from position: TimeInterval = 0) async throws {
         guard let session = activeSession else { throw CastError.sessionNotActive }
         guard let queue = metadata.plexQueue else { throw CastError.notOnPlex }
-        session.metadata = metadata
-        session.duration = metadata.duration ?? 0
-        if !follow(queue.current, in: session) { try await play(queue, from: position, in: session) }
+        if !follow(queue.current, metadata, in: session) {
+            try await play(queue, metadata, from: position, in: session)
+        }
         CastManager.postNotificationOnMain(name: CastManager.sessionDidChangeNotification)
         CastManager.postNotificationOnMain(name: CastManager.playbackStateDidChangeNotification)
     }
 
     /// True when the player is on this song already, having got there by itself.
     @MainActor
-    private func follow(_ entry: PlexCastQueue.Entry, in session: CastSession) -> Bool {
+    private func follow(_ entry: PlexCastQueue.Entry, _ metadata: CastMetadata, in session: CastSession) -> Bool {
         guard let arrived = run?.arrived, arrived.trackID == entry.trackID else { return false }
         run?.arrived = nil
-        session.state = .casting
-        setClock(of: session, to: arrived.position + Date().timeIntervalSince(arrived.at), running: true)
+        setSong(of: session, to: metadata, at: arrived.position + Date().timeIntervalSince(arrived.at), running: true)
         return true
     }
 
     @MainActor
-    private func play(_ queue: PlexCastQueue, from position: TimeInterval, in session: CastSession) async throws {
+    private func play(_ queue: PlexCastQueue, _ metadata: CastMetadata, from position: TimeInterval,
+                      in session: CastSession) async throws {
         let previous = run
         let sentAt = Date()
         run = Run(queue: queue, sentAt: sentAt)
@@ -308,31 +310,38 @@ final class PlexPlayerManager {
             setClock(of: session, to: previous == nil ? position : self.position(of: session), running: false)
             throw error
         }
-        session.state = .casting
-        setClock(of: session, to: position, running: true)
+        // A stop answered meanwhile may have reached the player before the queue did. The next status
+        // read tells; until then the queue is ours, or another stop would not be sent.
+        if run == nil, activeSession === session { run = Run(queue: queue, sentAt: sentAt, hasStarted: true) }
+        setSong(of: session, to: metadata, at: position, running: true)
     }
+
+    // Without a run the player is stopped or on someone else's music, so pause, stop and seek leave it
+    // alone. A seek then only moves where Play starts, which the caller keeps.
 
     @MainActor
     func pause() async throws {
+        guard run != nil else { return }
         try await send("playback/pause")
         guard let session = activeSession else { return }
         setClock(of: session, to: position(of: session), running: false)
     }
 
-    /// - Parameter queue: what to send if the player was stopped, which emptied its own, or never got
-    ///   to the current song.
+    /// - Parameter metadata: what to send if the player was stopped, which emptied its queue, or never
+    ///   got to the current song.
     @MainActor
-    func resume(with queue: PlexCastQueue) async throws {
+    func resume(with metadata: CastMetadata) async throws {
         guard let session = activeSession else { throw CastError.sessionNotActive }
-        guard let run else { return try await play(queue, from: session.position, in: session) }
-        guard run.queue.current == queue.current else { return try await play(queue, from: 0, in: session) }
+        guard let queue = metadata.plexQueue else { throw CastError.notOnPlex }
+        guard let run else { return try await play(queue, metadata, from: session.position, in: session) }
+        guard run.queue.current == queue.current else { return try await play(queue, metadata, from: 0, in: session) }
         try await send("playback/play")
         setClock(of: session, to: session.position, running: true)
     }
 
     @MainActor
     func stop() async throws {
-        let stopped = run
+        guard let stopped = run else { return }
         run = nil
         do {
             try await send("playback/stop")
@@ -340,10 +349,13 @@ final class PlexPlayerManager {
             if run == nil, activeSession != nil { run = stopped }
             throw error
         }
+        // Its queue was still under way, and was answered before this.
+        if run?.sentAt == stopped.sentAt { run = nil }
     }
 
     @MainActor
     func seek(to time: TimeInterval) async throws {
+        guard run != nil else { return }
         try await send("playback/seekTo", ["offset": "\(Int(time * 1000))"])
     }
 
@@ -396,11 +408,12 @@ final class PlexPlayerManager {
         guard activeSession === session, commandCount == commandsBefore, var run else { return .outdated }
         guard let data, let status = PlexPlayerStatus(timeline: data) else { return .unreachable }
 
-        let reading = status.reading(
+        var reading = status.reading(
             for: run.queue,
-            hasStarted: run.hasStarted || Date().timeIntervalSince(run.sentAt) > Self.startupGrace,
-            lastPosition: session.playbackStartDate != nil && clockIsFresh ? position(of: session) : nil,
+            hasStarted: run.hasStarted || Date().timeIntervalSince(run.sentAt) > startupGrace,
+            lastPosition: run.hasStarted && session.playbackStartDate != nil && clockIsFresh ? position(of: session) : nil,
             duration: session.duration)
+        if reading == .takenOver, !run.hasStarted { reading = .neverStarted }
         switch reading {
         case .following(let position, let isPlaying):
             run.hasStarted = true
@@ -412,7 +425,7 @@ final class PlexPlayerManager {
             run.queue.index = index
             run.arrived = (run.queue.entries[index].trackID, status.position, Date())
             self.run = run
-        case .finished, .takenOver:
+        case .finished, .takenOver, .neverStarted:
             // Play has to send the song again.
             self.run = nil
             setClock(of: session, to: position(of: session), running: false)
@@ -422,10 +435,21 @@ final class PlexPlayerManager {
         return .read(reading)
     }
 
-    /// False after a sleep or an outage: the clock ran on, but what the player did is unknown.
+    /// False after a sleep or an outage: the clock ran on, but what the player did is unknown. One
+    /// status read that times out, 5 s with the wait before it, is neither.
     var clockIsFresh: Bool {
         guard let start = activeSession?.playbackStartDate else { return true }
-        return Date().timeIntervalSince(start) < 5
+        return Date().timeIntervalSince(start) < 10
+    }
+
+    /// Only once the player has the song: when one can't be sent, the length of the song the player
+    /// is still on has to stay, as it tells that song's end from a stop.
+    @MainActor
+    private func setSong(of session: CastSession, to metadata: CastMetadata, at position: TimeInterval, running: Bool) {
+        session.state = .casting
+        session.metadata = metadata
+        session.duration = metadata.duration ?? 0
+        setClock(of: session, to: position, running: running)
     }
 
     @MainActor

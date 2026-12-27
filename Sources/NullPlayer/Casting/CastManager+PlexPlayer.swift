@@ -64,8 +64,21 @@ extension CastManager {
             throw error
         }
         guard generation == castTrackGeneration else { return }
-        resolvedAudioEngine.startCastPlayback(from: 0)
+        // Not 0 when the player went to the track by itself.
+        resolvedAudioEngine.startCastPlayback(from: plexPlayerManager.activeSession?.position ?? 0)
         NotificationCenter.default.post(name: Self.playbackStateDidChangeNotification, object: nil)
+    }
+
+    /// `resume()` for a Plex player. It says itself why Play does nothing on a track that isn't on
+    /// Plex, as the engine drops what `resume()` throws.
+    @MainActor
+    func resumePlexPlayer() async throws {
+        guard let track = resolvedAudioEngine.currentTrack else { throw CastError.noTrackPlaying }
+        guard canCast(track) else {
+            postError(.notOnPlex)
+            throw CastError.notOnPlex
+        }
+        try await plexPlayerManager.resume(with: plexPlayerMetadata(for: track))
     }
 
     // MARK: - Following the player
@@ -108,9 +121,12 @@ extension CastManager {
             }
         case .finished:
             engine.castPlaybackDidEndNaturally()
-        case .takenOver:
+        case .takenOver, .neverStarted:
             engine.pauseCastPlayback()
             Self.postNotificationOnMain(name: Self.playbackStateDidChangeNotification)
+            if reading == .neverStarted, let player = plexPlayerManager.activeSession?.device.name {
+                postError(.playbackFailed("\(player) did not start the song"))
+            }
         }
     }
 
