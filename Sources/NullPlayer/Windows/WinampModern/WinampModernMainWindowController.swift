@@ -1735,8 +1735,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             // from the menu ended up overlapping by 153×174 with a tiling that cannot overlap.
             container.view.needsLayout = true
             container.view.layoutSubtreeIfNeeded()
-            place(container)
-            applyLevel(to: container)
+            placeAndLevel(container)
             if activate {
                 container.window.makeKeyAndOrderFront(nil)
             } else if container.noActivation {
@@ -1970,6 +1969,12 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             && !container.window.isMiniaturized && container.window.frame.intersects(frame) {
             placedAuxiliaryWindows.remove(container.containerID)
         }
+    }
+
+    /// Place an auxiliary window, then set its level, as it is about to be shown.
+    private func placeAndLevel(_ container: AuxiliaryContainer) {
+        place(container)
+        applyLevel(to: container)
     }
 
     /// Where a window goes when it opens on its own, after the initial arrangement has run.
@@ -2325,8 +2330,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             container.window.orderOut(nil)
         } else {
             container.view.needsDisplay = true
-            place(container)
-            applyLevel(to: container)
+            placeAndLevel(container)
             container.window.orderFront(nil)
         }
         container.view.setSceneVisible(container.window.isVisible)
@@ -2404,8 +2408,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             container.window.orderOut(nil)
         } else {
             container.view.needsDisplay = true
-            place(container)
-            applyLevel(to: container)
+            placeAndLevel(container)
             container.window.orderFront(nil)
         }
         container.view.setSceneVisible(container.window.isVisible)

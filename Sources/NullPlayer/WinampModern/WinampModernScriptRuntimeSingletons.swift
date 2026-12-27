@@ -6,12 +6,6 @@ import Foundation
 /// out of `WinampModernScriptRuntimeSystem.swift`; see
 /// `skills/winamp-modern-skin-guide/reference/compatibility/maki-surface.md`.
 extension WinampModernScriptRuntime {
-    /// The queue entry at `index`, or nil off either end.
-    private func playlistRow(_ index: Int) -> WinampModernPlaylistRow? {
-        guard let componentHost else { return playlistSnapshot.row(at: index) }
-        return componentHost.playlistRow(at: index)
-    }
-
     /// The Media Library's saved playlists, by name, in the order `MLPlaylists` indexes them.
     private var savedPlaylistNames: [String] { componentHost?.savedPlaylistNames() ?? [] }
 

@@ -174,8 +174,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
 
     private func makeTile(for index: Int) -> TileLayer {
         let item = items[index]
-        let tile = TileLayer(item: item, style: style, placeholder: MissingArtPlaceholder.image,
-                             placeholderGravity: MissingArtPlaceholder.gravity)
+        let tile = TileLayer(item: item, style: style)
         tile.setImage(item.loadedArt)
         layer?.addSublayer(tile)
         tiles[index] = tile
@@ -273,7 +272,8 @@ private final class TileLayer: CALayer {
     private var backLabel: CATextLayer?
     private(set) var hasImage = false
 
-    init(item: LibraryArtItem, style: LibraryArtStyle, placeholder: CGImage?, placeholderGravity: CALayerContentsGravity) {
+    /// A tile with no art yet shows the missing-art picture.
+    @MainActor init(item: LibraryArtItem, style: LibraryArtStyle) {
         super.init()
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         art.masksToBounds = true
@@ -281,8 +281,8 @@ private final class TileLayer: CALayer {
         if item.isBack {
             art.backgroundColor = style.placeholderFill.cgColor
         } else {
-            art.contentsGravity = placeholderGravity
-            art.contents = placeholder
+            art.contentsGravity = MissingArtPlaceholder.gravity
+            art.contents = MissingArtPlaceholder.image
         }
         addSublayer(art)
         for (text, layer, size, weight, color) in [

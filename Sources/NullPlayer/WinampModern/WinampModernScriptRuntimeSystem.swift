@@ -236,6 +236,13 @@ extension WinampModernScriptRuntime {
 
     var playlistTrackCount: Int { componentHost?.playlistTrackCount ?? playlistSnapshot.trackCount }
 
+    /// The queue entry at `index`, or nil off either end. The live host answers one row at a time,
+    /// where a snapshot would rebuild every row for each read.
+    func playlistRow(_ index: Int) -> WinampModernPlaylistRow? {
+        guard let componentHost else { return playlistSnapshot.row(at: index) }
+        return componentHost.playlistRow(at: index)
+    }
+
     /// Every `System` table, in the order `invokeSystem` asks them: its own methods, then the ClassicPro
     /// file shell (`…RuntimeFiles.swift`) and the desk (`…RuntimeDesktop.swift`).
     static let systemFamilies = [systemMethods, classicProFileMethods, systemClockMethods,

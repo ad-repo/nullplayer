@@ -15,8 +15,8 @@ enum MissingArtPlaceholder {
     /// The image to draw now. Read once, then kept until the choice changes.
     static var image: CGImage? {
         if let loaded { return loaded }
-        let custom = isCustom ? PictureOverrides.image(overrideID)?.libraryPreview() : nil
-        loaded = custom ?? MissingArtDisc.image
+        let custom = isCustom ? PictureOverrides.image(overrideID) : nil
+        loaded = custom?.cgImage(forProposedRect: nil, context: nil, hints: nil) ?? MissingArtDisc.image
         return loaded
     }
     private static var loaded: CGImage?
@@ -25,9 +25,15 @@ enum MissingArtPlaceholder {
     static var gravity: CALayerContentsGravity { isCustom ? .resizeAspectFill : .resizeAspect }
 
     /// Use the image in `data`, or the CD again with nil. False when `data` is not an image or the
-    /// file could not be written or deleted; the current picture stays.
+    /// file could not be written or deleted; the current picture stays. A preview is what is stored,
+    /// so `image`, read on the main thread as the views draw, never decodes a full-size photo.
     static func set(_ data: Data?) async -> Bool {
-        guard await PictureOverrides.set(data, for: overrideID) else { return false }
+        var preview: Data?
+        if let data {
+            preview = await Task.detached { NSImage(data: data)?.libraryPreview() }.value
+            guard preview != nil else { return false }
+        }
+        guard await PictureOverrides.set(preview, for: overrideID) else { return false }
         loaded = nil
         NotificationCenter.default.post(name: didChangeNotification, object: nil)
         return true
@@ -35,8 +41,8 @@ enum MissingArtPlaceholder {
 }
 
 private extension NSImage {
-    /// At most 400 px on its longer side, the size of the art previews it stands in for.
-    func libraryPreview() -> CGImage? {
+    /// A PNG at most 400 px on its longer side, the size of the art previews it stands in for.
+    func libraryPreview() -> Data? {
         guard let source = cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         let scale = min(1, 400 / CGFloat(max(source.width, source.height)))
         let width = max(1, Int(CGFloat(source.width) * scale)), height = max(1, Int(CGFloat(source.height) * scale))
@@ -45,6 +51,6 @@ private extension NSImage {
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .high
         context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return context.makeImage()
+        return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
     }
 }
