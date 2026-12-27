@@ -666,9 +666,7 @@ final class WinampModernMainView: NSView {
 
     /// The controller's `skinView`: the player's window, whose face NullPlayer's own windows take their
     /// metal from.
-    var isPlayerView = false {
-        didSet { needsLayout = true }
-    }
+    var isPlayerView = false
 
     /// The metal this window's face is drawn in, for NullPlayer's own windows. Read when the skin loads and
     /// when its palette moves, never on access: the style is asked for inside this renderer's own walk (its
@@ -1624,15 +1622,15 @@ final class WinampModernMainView: NSView {
         // visualizer states its client at `x="27"` against a hole that starts at 26.
         let bleed = mountedSurfaceBleed
         let canvas = CGRect(origin: .zero, size: renderer.canvasSize)
-        func placed(_ frame: CGRect) -> CGRect {
+        func placed(_ frame: CGRect, bleed grow: CGFloat = bleed) -> CGRect {
             // Never past the window's own edge: a surface that already reaches it has no border to
             // hide under, and growing it there would only push picture off the window.
-            viewRect(fromSkin: frame.insetBy(dx: -bleed, dy: -bleed).intersection(canvas))
+            viewRect(fromSkin: frame.insetBy(dx: -grow, dy: -grow).intersection(canvas))
         }
         for holder in holders where holder.kind == .library {
             guard let surface = librarySurfaces[holder.object.stableID] else { continue }
             // The player draws its own border in this window, and on CPro_Plasticine the bleed covered it (#1260).
-            Self.place(surface.view, at: isPlayerView ? viewRect(fromSkin: holder.frame) : placed(holder.frame))
+            Self.place(surface.view, at: placed(holder.frame, bleed: isPlayerView ? 0 : bleed))
         }
         for holder in holders where holder.kind == .visualization {
             guard let surface = visualizationSurfaces[holder.object.stableID] else { continue }
@@ -1645,7 +1643,7 @@ final class WinampModernMainView: NSView {
                 NSLog("%@", line)
             }
         }
-        layoutVideoSurface(holders: holders, placed: placed)
+        layoutVideoSurface(holders: holders, placed: { placed($0) })
         for holder in holders {
             guard case .hostWindow = holder.surfaceID,
                   let surface = hostedWindowSurfaces[holder.object.stableID],

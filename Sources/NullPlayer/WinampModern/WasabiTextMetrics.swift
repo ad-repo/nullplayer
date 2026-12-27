@@ -965,8 +965,9 @@ final class WasabiTextMetrics {
         return CGFloat(Self.pixelHeight(of: object))
     }
 
-    /// The base every host-drawn size is a multiple of, a number of ours: a `<text>` with no `fontsize`
-    /// takes `undeclaredPixelHeight`.
+    /// The base every host-drawn size is a multiple of: 11, not `undeclaredPixelHeight` (14, the cell of
+    /// a `<text>` that declares no `fontsize`). The two are set separately, so the text default does not
+    /// move the host-drawn lists.
     ///
     /// What a **host-drawn** list (the embedded playlist, the embedded library) actually draws at is
     /// `WinampModernTextScale`, not anything measured here: there is no `fontsize` on a

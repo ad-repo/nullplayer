@@ -70,18 +70,23 @@ final class WinampModernPhase83Tests: XCTestCase {
     func testStylingReachesAWrapperInsideAWrapper() throws {
         let loaded = try makeSkin(xml: Self.nestedTextWrappers)
         let inner = try XCTUnwrap(findObject(in: loaded, id: "inner"))
-        XCTAssertEqual(inner.attributes["fontsize"], "14")
+        XCTAssertEqual(inner.attributes["fontsize"], "20", "the inner wrapper's script reads it here")
         XCTAssertEqual(inner.attributes["color"], "1,2,3")
         XCTAssertEqual(inner.attributes["valign"], "top", "what the inner one states, it keeps")
+        let line = try XCTUnwrap(findObject(in: loaded, id: "line"))
+        XCTAssertEqual(line.attributes["fontsize"], "20")
+        XCTAssertEqual(line.attributes["color"], "1,2,3")
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: line), 20, "the text that draws takes the outer size")
+        XCTAssertEqual(line.attributes["valign"], "center", "what the leaf states, it keeps")
     }
 
-    /// The same skin's artist row states no `fontsize` and draws in Winamp as tall as its 14px title.
+    /// A `<text>` that states no `fontsize` draws, and reports to scripts, as a 14px cell.
     func testATextWithNoFontsizeIsFourteenPixels() throws {
         let loaded = try makeSkin(xml: Self.nestedTextWrappers)
-        let text = try XCTUnwrap(findObject(in: loaded, id: "line"))
-        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: text), 14)
-        _ = text.setAttribute("fontsize", value: "")
-        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: text), 14)
+        let plain = try XCTUnwrap(findObject(in: loaded, id: "plain"))
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: plain), 14)
+        let metrics = WasabiTextMetrics(loadedSkin: loaded)
+        XCTAssertEqual(metrics.lineHeight(of: plain), 14, "getAutoHeight() reads the same cell")
     }
 
     // MARK: - B70: a wrapper's commands are the embedded control's commands
@@ -173,7 +178,8 @@ final class WinampModernPhase83Tests: XCTestCase {
       </groupdef>
       <container id="main" default_visible="1">
         <layout id="normal" w="406" h="355">
-          <SC:OneDirectionText id="title" x="0" y="0" w="100" h="20" fontsize="14" color="1,2,3" valign="bottom"/>
+          <SC:OneDirectionText id="title" x="0" y="0" w="100" h="20" fontsize="20" color="1,2,3" valign="bottom"/>
+          <text id="plain" x="0" y="30" w="100" h="20"/>
         </layout>
       </container>
     </WinampAbstractionLayer>

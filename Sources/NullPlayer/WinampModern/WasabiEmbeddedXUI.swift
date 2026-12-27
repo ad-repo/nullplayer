@@ -79,8 +79,7 @@ enum WasabiEmbeddedXUI {
             switch self {
             case .range, .commands, .structure: return true
             case .textStyling:
-                // Or a wrapper itself, whose own script and embedding take the styling on to its text.
-                return embedded.tag.isStandard(.text) || WasabiEmbeddedXUI.embeddedTag(of: embedded) != nil
+                return embedded.tag.isStandard(.text)
             case .buttonLabel:
                 return embedded.tag.isStandard(anyOf: [.button, .toggleButton])
                     && embedded.attributes["text"] == nil && !(attributes["text"] ?? "").isEmpty
@@ -110,18 +109,24 @@ enum WasabiEmbeddedXUI {
     private static let buttonMarkerKey = "nullplayer.embedbutton"
 
     /// Mark `wrapper` as the XUI for `embedded` (found by `tag`) and forward what crosses from the
-    /// wrapper's `attributes`. Answers whether the wrapper's structure crossed, in which case the
-    /// caller builds the embedded widget's hosted body.
+    /// wrapper's `attributes`. When `embedded` is a wrapper too, `leaf` is the control at the end of the
+    /// chain, and a text there takes the styling twice: through `embedded`, whose own script passes it on
+    /// over what the text states (cPro Satin Carbon's title colour, #1266), and directly, for a wrapper
+    /// with no script. Answers whether the wrapper's structure crossed, in which case the caller builds
+    /// the embedded widget's hosted body.
     static func forward(_ attributes: [String: String], from wrapper: WasabiObject, tag: String,
-                        onto embedded: WasabiObject) -> Bool {
+                        onto embedded: WasabiObject, leaf: WasabiObject) -> Bool {
         _ = wrapper.setAttribute(markerKey, value: tag.lowercased())
         var structureCrossed = false
-        for group in KeyGroup.allCases where group.applies(to: embedded, wrapper: attributes) {
+        for group in KeyGroup.allCases where group.applies(to: group == .textStyling ? leaf : embedded,
+                                                           wrapper: attributes) {
             var forwarded = false
-            for key in group.keys where group.overrides || embedded.attributes[key] == nil {
-                if let value = attributes[key] {
-                    _ = embedded.setAttribute(key, value: value)
-                    forwarded = true
+            for target in group == .textStyling && leaf !== embedded ? [embedded, leaf] : [embedded] {
+                for key in group.keys where group.overrides || target.attributes[key] == nil {
+                    if let value = attributes[key] {
+                        _ = target.setAttribute(key, value: value)
+                        forwarded = true
+                    }
                 }
             }
             if group == .buttonArtwork { _ = wrapper.setAttribute(buttonMarkerKey, value: "1") }

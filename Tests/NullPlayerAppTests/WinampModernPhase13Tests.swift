@@ -1422,6 +1422,7 @@ final class WinampModernPhase13Tests: XCTestCase {
         XCTAssertEqual(surface.view.frame, NSRect(x: 8, y: 200 - 72, width: 104, height: 54))
         // Not in the player's own window, which draws its border itself (#1260).
         view.isPlayerView = true
+        view.needsLayout = true
         view.layoutSubtreeIfNeeded()
         XCTAssertEqual(surface.view.frame, NSRect(x: 10, y: 200 - 70, width: 100, height: 50))
 

@@ -98,7 +98,8 @@ enum WasabiFormWidgets {
             // forced, so a caller that states either keeps its own. Without them a standard text
             // widget is a single centred line, which is what a paragraph handed to `<Wasabi:Text>`
             // renders as — one clipped sentence floating in the middle of the box (B91).
-            // `fontsize` likewise: 75 skins ship the same copy of the definition, and it says 13.
+            // `fontsize` likewise: 75 skins ship the same copy of the definition, and it says 13, which is
+            // not the 14 of a bare `<text>` (`WasabiTextMetrics.undeclaredPixelHeight`).
             return Substitution(kind: .text, typeName: "text",
                                 defaults: ["wrap": "1", "valign": "top", "fontsize": "13"])
         case "wasabi:editbox", "wasabi:editbox2":
