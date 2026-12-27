@@ -75,7 +75,8 @@ final class WasabiDrawList {
     /// space (`WinampModernCanvas.matched`).
     func replay(into context: CGContext, matchImage: @escaping ImageMatcher = { $0 },
                 skippingRegionExcluded: Bool = false) {
-        for (index, step) in steps.enumerated() where !(skippingRegionExcluded && regionExcluded.contains(index)) {
+        for (index, step) in steps.enumerated() {
+            if skippingRegionExcluded, regionExcluded.contains(where: { $0.contains(index) }) { continue }
             step(context, matchImage)
         }
     }
@@ -84,13 +85,14 @@ final class WasabiDrawList {
     /// painted pixel is window, so a `<vis>` wider than the art beneath it grew the window and drew its
     /// bars over the desktop; the canvas replays without these to learn the region, then keeps only
     /// the pixels of them that land inside it.
-    private var regionExcluded = IndexSet()
+    /// Not IndexSet: Foundation's layout resolves at run time and crashed the first list (#1274).
+    private var regionExcluded: [Range<Int>] = []
     var hasRegionExcludedSteps: Bool { !regionExcluded.isEmpty }
 
     func recordingRegionExcluded(_ body: () -> Void) {
         let start = steps.count
         body()
-        if steps.count > start { regionExcluded.insert(integersIn: start..<steps.count) }
+        if steps.count > start { regionExcluded.append(start..<steps.count) }
     }
 
     /// For a draw that needs a real context: run on the replaying thread, with the replay context.

@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P44.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P45.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -24,6 +24,7 @@ that touches shared code, gated on `.plexamp`.
 |---|---|---|---|
 | P42 | **[App] A pending import can overwrite a newer pick's remembered skin.** The Plexamp importer now checks for cancellation before its selection write (`PlexampSkin/PlexampSkinImporter.swift`), so a pick made during a Plexamp import keeps its selection. Left: the other importers' `select` calls (Sonique, WMP, Audion, AIMP) have the same shape and need the same check, each in its own importer: other families, so it waits for the user's permission. Found by CodeRabbit on PR 1270 | Sonique, WMP, Audion, AIMP | a pick made during an import leaves the remembered skin equal to the last pick, in every family's import path |
 | P43 | **[App] A completed removal can clear a newer pick.** `removeInstalledSkin` (`App/SkinFileMainWindow+SkinsMenu.swift`) calls `resetToUnskinned()` when the removal finishes, which cancels any load and clears the saved choice whatever is selected by then. Remove skin A, and pick B while the removal runs: B's load is cancelled, the built-in skin shows, and the choice is cleared, though B stays installed. Fix is in the shared function, so it names every family it touches: reset only when the removed skin is the selected one. Found by CodeRabbit on PR 1270 | Audion, Sonique, AIMP, Plexamp | a pick made while a removal runs is still selected after the removal, in every family's removal |
+| P44 | **[Tests] `PlexampSkinHostTests.testAFailedCoverIsNotAskedForEveryFrame` fails after `AIMPSkinSurfaceRoutingTests` in one process.** It counts every request for its cover and gets 2, not 1. Measured 2026-12-27: `xcrun xctest -XCTest NullPlayerAppTests.AIMPSkinSurfaceRoutingTests,NullPlayerAppTests.PlexampSkinHostTests` on the built bundle fails; the Plexamp class alone, or after `AIMPSkinAudioEngineHostTests` or `AIMPSkinMiniPlayerTests`, passes. The host itself waits 60 s (`coverRetry`), so the second request is another requester's: probably the library window the AIMP suite opens and only orders out, which fetches the playing track's cover as well (not confirmed). It passed in one full run and failed in a run split by `--filter 'AIMP\|Plexamp'`. Found while testing #1274 | — | the two suites pass in one process, in that order |
 
 ## From the oracle (2026-12-25)
 
