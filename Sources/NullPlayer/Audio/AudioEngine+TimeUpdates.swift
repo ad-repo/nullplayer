@@ -66,24 +66,6 @@ extension AudioEngine {
     
     /// Start cast playback time tracking (called when cast playback begins)
     /// Note: Prefer initializeCastPlayback() for new casts to avoid flash on slow networks
-    /// Scan forward from currentIndex for the first Sonos-compatible track.
-    /// Updates currentIndex and returns the track, or nil if none found.
-    func advanceToFirstSonosCompatibleTrack() -> Track? {
-        var idx = currentIndex + 1
-        while idx < playlist.count {
-            let candidate = playlist[idx]
-            if CastManager.isSonosCompatible(candidate, allowUnknownSampleRate: true) {
-                currentIndex = idx
-                currentTrack = candidate
-                return candidate
-            }
-            NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                  candidate.title, candidate.url.pathExtension)
-            idx += 1
-        }
-        return nil
-    }
-
     func startCastPlayback(from position: TimeInterval = 0) {
         NSLog("AudioEngine: startCastPlayback from=%.1f track='%@'", position, currentTrack?.title ?? "nil")
         // CastManager has already updated activeSession with position and playbackStartDate
@@ -607,162 +589,29 @@ extension AudioEngine {
             }
         }
 
-        // Capture previous index before any changes (for rollback on cast failure)
-        let previousIndex = currentIndex
-        let previousTrack = currentTrack
-        let shuffleSnapshot = captureShufflePlaybackState()
-        
-        if repeatEnabled {
-            if shuffleEnabled {
-                // Repeat mode + shuffle: follow the shuffled cycle, skipping Sonos-incompatible formats
-                let isSonos = CastManager.shared.isCastingToSonos
-                var foundCompatibleTrack = false
-                while let nextIndex = nextShuffleIndexForPlaybackAdvance() {
-                    currentIndex = nextIndex
-                    if !isSonos || CastManager.isSonosCompatible(playlist[nextIndex], allowUnknownSampleRate: true) {
-                        foundCompatibleTrack = true
-                        break
-                    }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                          playlist[nextIndex].title,
-                          playlist[nextIndex].url.pathExtension)
-                }
-                if !foundCompatibleTrack {
-                    Task {
-                        await CastManager.shared.softStopForActiveDevice()
-                        await MainActor.run { self.isAdvancingCastTrack = false }
-                    }
-                    return
-                }
-            }
-            // Cast the same or new random track
-            let track = playlist[currentIndex]
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-            
-            // For local files, defer UI update until cast completes
-            if !isLocalFile {
-                currentTrack = track
-            }
-            
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("castTrackDidFinish: failed to cast: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    await MainActor.run {
-                        self.currentIndex = previousIndex
-                        self.currentTrack = previousTrack
-                        self.restoreShufflePlaybackState(shuffleSnapshot)
-                    }
-                }
-                await MainActor.run { self.isAdvancingCastTrack = false }
-            }
-        } else if !playlist.isEmpty {
-            if shuffleEnabled {
-                // Shuffle without repeat: advance through the current shuffled cycle once
-                let isSonos = CastManager.shared.isCastingToSonos
-                var foundCompatibleTrack = false
-                while let nextIndex = nextShuffleIndexForPlaybackAdvance() {
-                    currentIndex = nextIndex
-                    if !isSonos || CastManager.isSonosCompatible(playlist[nextIndex], allowUnknownSampleRate: true) {
-                        foundCompatibleTrack = true
-                        break
-                    }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                          playlist[nextIndex].title,
-                          playlist[nextIndex].url.pathExtension)
-                }
-                if !foundCompatibleTrack {
-                    Task {
-                        await CastManager.shared.softStopForActiveDevice()
-                        await MainActor.run { self.isAdvancingCastTrack = false }
-                    }
-                    return
-                }
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes
-                if !isLocalFile {
-                    currentTrack = track
-                }
-                
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("castTrackDidFinish: failed to cast shuffle: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        await MainActor.run {
-                            self.currentIndex = previousIndex
-                            self.currentTrack = previousTrack
-                            self.restoreShufflePlaybackState(shuffleSnapshot)
-                        }
-                    }
-                    await MainActor.run { self.isAdvancingCastTrack = false }
-                }
-            } else if currentIndex < playlist.count - 1 {
-                // More tracks to play — advance, skipping Sonos-incompatible formats
-                currentIndex += 1
-                let isSonos = CastManager.shared.isCastingToSonos
-                while currentIndex < playlist.count {
-                    if !isSonos || CastManager.isSonosCompatible(playlist[currentIndex], allowUnknownSampleRate: true) { break }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                          playlist[currentIndex].title,
-                          playlist[currentIndex].url.pathExtension)
-                    currentIndex += 1
-                }
-                guard currentIndex < playlist.count else {
-                    Task {
-                        await CastManager.shared.softStopForActiveDevice()
-                        await MainActor.run { self.isAdvancingCastTrack = false }
-                    }
-                    return
-                }
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes
-                if !isLocalFile {
-                    currentTrack = track
-                }
-                
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("castTrackDidFinish: failed to cast next: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        await MainActor.run {
-                            self.currentIndex = previousIndex
-                            self.currentTrack = previousTrack
-                            self.restoreShufflePlaybackState(shuffleSnapshot)
-                        }
-                    }
-                    await MainActor.run { self.isAdvancingCastTrack = false }
-                }
-            } else {
-                // End of playlist - apply the active device's stop policy.
-                Task {
-                    await CastManager.shared.softStopForActiveDevice()
-                    await MainActor.run { self.isAdvancingCastTrack = false }
-                }
-            }
-        } else {
+        let previous = queuePosition
+        guard !playlist.isEmpty else {
             isAdvancingCastTrack = false
+            return
+        }
+        guard let next = castIndexAfterFinish() else {
+            endCastQueue()
+            return
+        }
+        currentIndex = next
+        castCurrentRow("castTrackDidFinish") { error in
+            if error != nil { self.restoreQueuePosition(previous) }
+            // Nothing left the device can play ends the queue. Back on the finished track with its clock
+            // still at the end, the next tick would finish it again, and record another play.
+            if case CastError.nothingPlayable? = error { self.endCastQueue() } else { self.isAdvancingCastTrack = false }
+        }
+    }
+
+    /// The queue ran out during a cast: apply the active device's stop policy.
+    private func endCastQueue() {
+        Task {
+            await CastManager.shared.softStopForActiveDevice()
+            await MainActor.run { self.isAdvancingCastTrack = false }
         }
     }
     

@@ -48,6 +48,23 @@ The two paths share only the parser. Part A is unaffected by the Part B toggle.
 
   With the **Gapless Playback** setting on, a one-file album does not stop at the end of the file but plays again, in queue order and under Shuffle by Album alike (M108, open).
 
+## Casting a cue song (`Casting/CueCast.swift`)
+
+A device plays whole files, so `CueCast.cut` writes the song's stretch of the backing file to a 16-bit FLAC
+in the temporary folder (`EQCastCache.encode`, without a curve), and `castTrack`/`castNewTrack` serve that.
+The device's clock, seeking and end are then the song's own, on every device type. A cut is kept once a
+receiver has taken it, and only the last two taken are kept, since the device may still be reading the song
+before. A cut no receiver took (refused, superseded or failed) is discarded at once, so it never evicts one the
+device still plays. The taken ones go when the cast ends (a stop, a video cast replacing it, or the Sonos poll
+giving up); a handoff between two casts keeps them. A cut still being prepared is not touched by that
+teardown, so a cue song that replaces a video cast keeps its own cut; its request discards or accepts it.
+
+- The cut is made when the song is cast: about 0.25 s per minute of audio in a debug build, so a 25-minute
+  song takes about 6 s.
+- EQ Cast leaves cue songs out: they are cast without their EQ profile. More than two channels cannot be cut.
+- The sheet's last song has no end mark. `Track.filling` takes its length as the file's less its start.
+- Measured on Sonos (2026-12-26, #1249). Not run on Chromecast or DLNA.
+
 ## Part B — library split (`CueAlbumSplitter.swift`, off by default)
 
 Gated by UserDefaults bool **`cueSplitOnImportEnabled`** (default `false`, mirrors the `includeLegacyWMA` scan-flag pattern). When off, `LocalFileDiscovery` does not collect `.cue` files and `MediaLibrary` excludes nothing.

@@ -137,6 +137,7 @@ extension AudioEngine {
             }
         }
         
+        let previous = queuePosition
         currentIndex = index
         if shuffleEnabled {
             anchorShufflePlaybackOrder(at: index)
@@ -153,36 +154,10 @@ extension AudioEngine {
         }
         
         if wasCasting {
-            // When casting, don't set up local playback - just update track metadata and cast
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-            
-            // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-            // For streaming, update immediately since there's no async delay
-            if !isLocalFile {
-                currentTrack = track
-            }
+            // When casting, don't set up local playback - just cast to the active device
             _currentTime = 0
             lastReportedTime = 0
-            
-            NSLog("playTrack: casting is active, casting track at index %d (local=%d)", index, isLocalFile ? 1 : 0)
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    // For local files, update UI after successful cast
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("playTrack: failed to cast track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    // Fall back to local playback if casting fails
-                    await MainActor.run {
-                        self.loadTrack(at: index)
-                        self.play()
-                    }
-                }
-            }
+            castRequestedRow("playTrack", previous: previous, playsLocally: true)
         } else {
             _ = stopRadioIfLoadingNonRadioContent(
                 incomingTrackURL: track.url,
