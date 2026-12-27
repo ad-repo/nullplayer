@@ -606,7 +606,7 @@ other local effects are not.
   first. Turning it off casts originals again and keeps the rendered files.
 - A track with a profile is rendered into a FLAC in the cache folder, then cast. Local files and
   Plex, Jellyfin, Navidrome/Subsonic and Emby tracks are covered (server tracks are downloaded
-  first). Radio, `.cue` tracks, video and sources with more than two channels are cast as before.
+  first). Radio, `.cue` tracks, video and sources with more than two channels are cast without it.
 - The first track waits for its render; the bar at the top of the main window shows *EQ Cast:
   preparing … — first track takes a moment…* (or *downloading …*) with a percentage. The next
   three tracks, in shuffle order when shuffle is on, are rendered in the background while you

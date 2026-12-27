@@ -109,6 +109,12 @@ struct Track: Identifiable, Equatable {
     /// End offset within the backing file for cue sheet virtual tracks; nil for last cue track or normal tracks
     let cueEndOffset: TimeInterval?
 
+    /// A cue song's length: from its start mark to its end mark, or to the file's end when it has none.
+    /// Zero when the start mark lies beyond the file's end.
+    func cueLength(fileDuration: TimeInterval) -> TimeInterval {
+        max(0, (cueEndOffset ?? fileDuration) - (cueStartOffset ?? 0))
+    }
+
     /// Originating .cue file URL; nil for normal tracks (used to identify virtual cue tracks)
     let cueSourceURL: URL?
 
@@ -387,9 +393,13 @@ struct Track: Identifiable, Equatable {
     }
 
     /// A copy with each unknown `Format` field taken from `format`; a field already known wins.
+    /// The format is the whole file's, so a cue song's length comes from `cueLength(fileDuration:)`.
     func filling(_ format: Format) -> Track {
         var filled = self
-        if !knowsDuration { filled.duration = format.duration }
+        // A start mark past the file's end leaves the length unknown rather than negative.
+        if !knowsDuration, let fileDuration = format.duration, cueLength(fileDuration: fileDuration) > 0 {
+            filled.duration = cueLength(fileDuration: fileDuration)
+        }
         filled.bitrate = bitrate ?? format.bitrate
         filled.sampleRate = sampleRate ?? format.sampleRate
         filled.channels = channels ?? format.channels

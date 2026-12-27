@@ -203,6 +203,9 @@ cast closes the window: `video-playback` § *Casting*.
 - Video tracks → `_castVideoTrackCore(...)` (requires an active video-capable cast session)
 - Audio tracks → existing audio cast path
 
+Before the dispatch it passes over rows the device cannot play and returns the one it cast:
+`sonos-casting` § *A row the device cannot play is passed over*.
+
 Do not assume all playlist tracks are audio. Video items can appear in audio playlists.
 
 ### Audio Is Separate

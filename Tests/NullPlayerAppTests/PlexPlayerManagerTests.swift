@@ -543,37 +543,66 @@ final class PlexPlayerManagerTests: XCTestCase {
     private let local = Track(url: URL(fileURLWithPath: "/Music/a.flac"), title: "local", duration: 100)
     private let otherLocal = Track(url: URL(fileURLWithPath: "/Music/b.flac"), title: "local 2", duration: 100)
 
+    /// Lets the engine's cast task run until `condition` holds.
+    private func settle(_ condition: () -> Bool, _ message: String = "", line: UInt = #line) {
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while !condition(), Date() < deadline { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.002)) }
+        XCTAssertTrue(condition(), message, line: line)
+    }
+
     func testNextAndPreviousPassOverSongsThatAreNotOnPlex() throws {
-        let playlist = [songs[0], local, songs[1], local]
+        let playlist = [songs[0], local, songs[1], local, songs[2]]
         try whileCasting(playlist) { engine in
             engine.next()
+            settle { engine.currentTrack?.id == songs[1].id }
             XCTAssertEqual(engine.currentIndex, 2)
+            XCTAssertEqual(CastManager.shared.plexPlayerManager.queue?.entries.map(\.ratingKey), ["2", "3"],
+                           "the player gets the songs after it too")
         }
-        try whileCasting(playlist) { engine in
+        try whileCasting([songs[0], local, songs[1], local]) { engine in
             engine.previous()
+            settle { engine.currentTrack?.id == songs[1].id }
             XCTAssertEqual(engine.currentIndex, 2)
         }
         try whileCasting([songs[0], local]) { engine in
             engine.next()
-            XCTAssertEqual(engine.currentIndex, 0, "nothing else to play")
+            settle({ engine.currentIndex == 0 }, "nothing else to play")
+            XCTAssertEqual(engine.currentTrack?.id, songs[0].id)
+        }
+    }
+
+    /// Two songs on Plex, both played in this round of the shuffle, and forty that are not.
+    private func inAMostlyLocalShuffle(at index: Int, _ body: (AudioEngine) -> Void) throws {
+        let playlist = [songs[0], songs[1]] + (1...40).map {
+            Track(url: URL(fileURLWithPath: "/Music/\($0).flac"), title: "\($0)", duration: 100)
+        }
+        for _ in 1...10 {
+            try whileCasting(playlist, shuffled: true) { engine in
+                engine.selectTrackForDisplay(at: index)
+                engine.adoptShuffleOrder([1, 0] + Array(2..<playlist.count), at: index)
+                body(engine)
+            }
         }
     }
 
     /// Next can have the rest of one shuffled round and all of the next to pass over.
     func testNextInAShuffleFindsTheFewSongsThatAreOnPlex() throws {
-        let playlist = [songs[0], songs[1]] + (1...40).map {
-            Track(url: URL(fileURLWithPath: "/Music/\($0).flac"), title: "\($0)", duration: 100)
+        try inAMostlyLocalShuffle(at: 0) { engine in
+            engine.next()
+            settle { [0, 1].contains(engine.currentIndex) }
         }
-        try whileCasting(playlist, shuffled: true) { engine in
-            let refused = expectation(forNotification: CastManager.errorNotification, object: nil)
-            refused.isInverted = true
-            for _ in 1...20 {
-                engine.selectTrackForDisplay(at: 0)
-                engine.adoptShuffleOrder([1, 0] + Array(2..<playlist.count), at: 0)
-                engine.next()
-                XCTAssertTrue([0, 1].contains(engine.currentIndex), "stopped at \(engine.currentIndex)")
-            }
-            wait(for: [refused], timeout: 0.2)
+    }
+
+    /// So can the end of a song, which must not end the cast there.
+    func testARepeatedShuffleGoesOnToTheFewSongsThatAreOnPlex() throws {
+        // Not on a Plex song, whose end would be written to the user's own radio history.
+        try inAMostlyLocalShuffle(at: 2) { engine in
+            engine.repeatEnabled = true
+            player.commands = []
+            engine.castPlaybackDidEndNaturally()
+            settle { !player.commands.isEmpty }
+            XCTAssertEqual(player.commands, ["createPlayQueue"])
+            XCTAssertTrue([0, 1].contains(engine.currentIndex))
         }
     }
 
@@ -592,27 +621,25 @@ final class PlexPlayerManagerTests: XCTestCase {
     }
 
     /// As a `.wmz` library does: the playlist is replaced, then a track of it played.
-    func testOpeningAPlaylistOnASongThatIsNotOnPlexStopsThePlayer() throws {
+    func testOpeningAPlaylistOnASongThatIsNotOnPlexPlaysTheFirstThatIs() throws {
         try whileCasting([songs[0]]) { engine in
             engine.setPlaylistTracks([local, songs[1]])
-            let told = expectation(forNotification: CastManager.errorNotification, object: nil)
             engine.playTrack(at: 0)
-            wait(for: [told], timeout: 2)
-            XCTAssertEqual(player.commands, ["stop"])
-            XCTAssertEqual(engine.currentIndex, 0)
+            settle { engine.currentTrack?.id == songs[1].id }
+            XCTAssertEqual(engine.currentIndex, 1)
+            XCTAssertEqual(player.commands, ["createPlayQueue"])
         }
     }
 
-    func testOpeningAPlaylistOnAPlayerThatDoesNotStopSaysSo() throws {
+    func testOpeningAPlaylistWithNothingOnPlexKeepsTheSongPlaying() throws {
         try whileCasting([songs[0]]) { engine in
-            engine.setPlaylistTracks([local, songs[1]])
-            player.refuses = ["stop"]
-            let told = expectation(forNotification: CastManager.errorNotification, object: nil) {
-                ($0.userInfo?["error"] as? CastError)?.localizedDescription.contains("did not stop") == true
-            }
+            engine.setPlaylistTracks([local, otherLocal])
+            let told = expectation(forNotification: CastManager.errorNotification, object: nil)
             engine.playTrack(at: 0)
             wait(for: [told], timeout: 2)
-            XCTAssertNotNil(CastManager.shared.plexPlayerManager.queue, "Stop has to be sent again")
+            XCTAssertEqual(engine.currentIndex, -1)
+            XCTAssertEqual(engine.currentTrack?.id, songs[0].id)
+            XCTAssertTrue(player.commands.isEmpty)
         }
     }
 
@@ -634,7 +661,7 @@ final class PlexPlayerManagerTests: XCTestCase {
         }
     }
 
-    /// Without the check for a song it can play this never returns.
+    /// The shuffle has no end of its own here.
     func testARepeatedShuffleWithNothingOnPlexEnds() throws {
         try whileCasting([songs[0]], shuffled: true) { engine in
             engine.repeatEnabled = true
@@ -659,11 +686,10 @@ final class PlexPlayerManagerTests: XCTestCase {
         }
     }
 
-    /// A playlist with nothing for the player can be opened during the cast.
     func testPlayOnASongThatIsNotOnPlexSaysSoEachTime() throws {
         try whileCasting([songs[0], local]) { engine in
             engine.selectTrackForDisplay(at: 1)
-            // Opening it stopped the player; a running clock would end the song here.
+            // A running clock would end the song here.
             CastManager.shared.plexPlayerManager.activeSession?.playbackStartDate = nil
             for _ in 1...2 {
                 let told = expectation(forNotification: CastManager.errorNotification, object: nil)

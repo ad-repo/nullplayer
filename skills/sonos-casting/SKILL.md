@@ -492,12 +492,7 @@ Format classification uses the URL extension first, then normalized `Track.conte
 
 ### Scan Functions Use Permissive Mode
 
-Functions that advance the playlist index use `allowUnknownSampleRate: true` because they run _before_ the sample rate is known:
-
-| Function | Location | Mode |
-|----------|----------|------|
-| `advanceToFirstSonosCompatibleTrack()` | `AudioEngine+TimeUpdates.swift` | permissive |
-| Skip loops in `castTrackDidFinish()` — sequential, shuffle, shuffle+repeat | `AudioEngine+TimeUpdates.swift` | permissive |
+The pass-over check (`CastManager.refusal(of:by:)`) uses `allowUnknownSampleRate: true` for a local file and strict mode for a remote URL, as the local file's sample rate can be read on the spot and a server's cannot.
 
 ### Cast Functions Are the Final Authority
 
@@ -507,7 +502,7 @@ are probed directly with `AVAudioFile` and asynchronously-loaded `AVAsset` forma
 even when their extension or MIME type is unfamiliar. Plex rate resolution does not depend on
 format classification; classification remains relevant for unsupported codecs and strict unknown
 FLAC/WAV handling. If a track fails there,
-`advanceToFirstSonosCompatibleTrack()` is called again to find the next candidate.
+the first cast (`castCurrentTrack`) passes the row over the same way, below.
 
 The final compatibility call remains strict for server tracks. A local file whose sample rate is
 still genuinely undetectable is attempted instead of being skipped, because Sonos can make the
@@ -515,6 +510,33 @@ final decoder decision. Known local rates above 48 kHz remain incompatible even 
 leniency is enabled.
 
 For non-Plex backends, preserve both `Track.contentType` and sample rate from server metadata. If an extensionless FLAC/WAV track reaches strict mode without sample rate, it is rejected conservatively rather than sent to Sonos.
+
+### A row the device cannot play is passed over
+
+Every queue move on a running cast (Next, Previous, album skips, a picked row, the natural end) goes
+through `AudioEngine.castCurrentRow` (`AudioEngine+CastRow.swift`). `castNewTrack` asks
+`CastManager.playableRow` (`CastManager+PlayableRow.swift`) **before it touches the device**, and so does
+`castCurrentTrack`: a row is refused when it is a local file that is gone, a video on a device without
+video, a format Sonos refuses, or, on a Plex player, anything but music on a Plex server
+(`refusal(of:by:)`). For a refused row the engine's `nextRow` closure
+(`passingOverRows`) gives the next one:
+
+- Next, Previous and `skipTracks` go on in their own direction, round the ends, and stop at the row they
+  left. An album skip goes on forward. A picked row and the natural end go on to the end of the queue.
+  A Play Now goes on through its own inserted rows only (`.within`), never into the queue it was put in front of.
+- `castNewTrack` **returns the track it cast**, and sets `currentTrack` to it before the start is reported
+  (Plex, the delegate). Never publish the track that was asked for.
+- The first refusal of a run is shown as a failed load, as local playback does.
+- Nothing left: `CastError.nothingPlayable`. A user's request goes back to the queue as it stood, so the
+  track that is heard is the current one, and the alert shows; nothing plays locally. Where the queue was
+  replaced (Play Folder, `loadTracks`) there is no row to go back to, so no track is selected and the one
+  heard plays on. The natural end soft-stops the device. Only going back to the finished row would leave
+  the clock at the track's end, and each tick would finish it, and record a play, again.
+
+Without the check a missing file was "cast" anyway: the speaker got a 500, reported `STOPPED`, and the
+poll waited out `sonosStartupStopGraceInterval` (25 s) with the clock running. A song under about 31 s was
+then taken for finished; a longer one paused at 0:00 and the queue stayed there (measured on Dining Room
+2026-12-26, #1249). Test with long songs, not only short ones.
 
 ### Design Principle
 

@@ -40,7 +40,7 @@ final class TrackFormatTests: XCTestCase {
 
         XCTAssertEqual(filled.id, track.id)
         XCTAssertEqual(filled.bitrate, 900)
-        XCTAssertEqual(filled.duration, 300)
+        XCTAssertEqual(filled.duration, 22, "the song's length, not its file's")
         XCTAssertEqual(filled.sampleRate, 44_100)
         XCTAssertEqual(filled.channels, 2)
         XCTAssertEqual(filled.playHistoryContentTypeOverride, "audiobook")

@@ -245,6 +245,8 @@ enum CastError: Error, LocalizedError {
     case connectionFailed(String)
     case connectionTimeout
     case playbackFailed(String)
+    /// Neither the requested row nor any it could be passed over for plays on the device.
+    case nothingPlayable(String)
     case unsupportedDevice
     case invalidURL
     case noTrackPlaying
@@ -271,6 +273,8 @@ enum CastError: Error, LocalizedError {
             return "Connection timed out"
         case .playbackFailed(let reason):
             return "Playback failed: \(reason)"
+        case .nothingPlayable(let reason):
+            return reason
         case .unsupportedDevice:
             return "Device type not supported"
         case .invalidURL:

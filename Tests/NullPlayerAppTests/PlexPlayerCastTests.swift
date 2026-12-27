@@ -184,5 +184,8 @@ final class PlexPlayerCastTests: XCTestCase {
             try await CastManager.shared.castTrack(local, to: player)
             XCTFail("a local file was cast to a Plex player")
         } catch CastError.notOnPlex {}
+        guard case .notOnPlex? = await CastManager.refusal(of: local, by: player) else { return XCTFail("not passed over") }
+        let refusal = await CastManager.refusal(of: song("2"), by: player)
+        XCTAssertNil(refusal)
     }
 }

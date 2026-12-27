@@ -380,6 +380,9 @@ session and the engine, `PlexPlayerDiscovery` finds the players.
   what the answer means; on a move the engine advances, and casting the song the player is already on
   sends nothing. `castTrackEndIsPredicted` keeps the engine's own end-of-track timer out of it, unless
   an edit, shuffle or repeat has changed what comes next.
+- **A song that is not on Plex** is passed over as `sonos-casting` § *A row the device cannot play is
+  passed over* describes. `plexPlayerMetadata` takes the songs after it from the row, as `currentTrack`
+  is still the song before until the player has the new one.
 - **A stopped player reports no position**, so "finished" rests on NullPlayer's clock. After a sleep
   that clock is stale and a stop counts as someone else's, which pauses instead of starting a song.
 - **A player taken over by another controller is left alone**: pause, stop and seek send nothing until

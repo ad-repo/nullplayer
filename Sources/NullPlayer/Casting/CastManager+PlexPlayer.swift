@@ -22,14 +22,16 @@ extension CastManager {
         guard plexPlayerManager.clockIsFresh else { return false }
         guard let next = plexPlayerManager.queue?.next else { return true }
         let engine = resolvedAudioEngine
-        return engine.upcomingIndices.lazy.map { engine.playlist[$0] }.first(where: canCast)?.id != next.trackID
+        return engine.upcomingIndices.lazy.map { engine.playlist[$0] }.first { PlexCastQueue($0) != nil }?.id != next.trackID
     }
 
     /// `track` and what the engine would play after it, for a Plex player.
     @MainActor
     func plexPlayerMetadata(for track: Track) throws -> CastMetadata {
         let engine = resolvedAudioEngine
-        let upcoming = engine.currentTrack?.id == track.id ? engine.upcomingIndices.lazy.map { engine.playlist[$0] } : nil
+        // By the row, as `track` is not the current one until the player has it.
+        let isCurrentRow = engine.playlist.indices.contains(engine.currentIndex) && engine.playlist[engine.currentIndex].id == track.id
+        let upcoming = isCurrentRow ? engine.upcomingIndices.lazy.map { engine.playlist[$0] } : nil
         guard let queue = PlexCastQueue(track, upcoming: upcoming.map { Array($0.prefix(PlexCastQueue.limit)) } ?? []) else {
             throw CastError.notOnPlex
         }
@@ -41,31 +43,21 @@ extension CastManager {
                      artworkURL: castArtworkURL(for: track), duration: track.duration, plexQueue: queue)
     }
 
-    /// `castNewTrack` for a Plex player, inside its serialized operation.
+    /// `castNewTrack` for a Plex player, inside its serialized operation. False when a newer request took over.
     @MainActor
-    func castNewTrackToPlexPlayer(_ track: Track, generation: Int) async throws {
-        guard canCast(track) else {
-            // Something with nothing for the player was opened. Its first track is on screen, so the
-            // player must not go on with the last one.
-            do {
-                try await stopPlayback()
-                postError(.notOnPlex)
-            } catch {
-                // Not thrown: the caller would load the track here, with the cast still on.
-                postError(.playbackFailed("\(plexPlayerManager.activeSession?.device.name ?? "The player") did not stop"))
-            }
-            return
-        }
+    func castNewTrackToPlexPlayer(_ track: Track, generation: Int) async throws -> Bool {
         do {
             try await plexPlayerManager.cast(metadata: plexPlayerMetadata(for: track))
         } catch {
             resolvedAudioEngine.pauseCastPlayback()
             throw error
         }
-        guard generation == castTrackGeneration else { return }
+        guard generation == castTrackGeneration else { return false }
+        resolvedAudioEngine.publishCastRow(track)
         // Not 0 when the player went to the track by itself.
         resolvedAudioEngine.startCastPlayback(from: plexPlayerManager.activeSession?.position ?? 0)
         NotificationCenter.default.post(name: Self.playbackStateDidChangeNotification, object: nil)
+        return true
     }
 
     /// `resume()` for a Plex player. It says itself why Play does nothing on a track that isn't on
@@ -73,7 +65,7 @@ extension CastManager {
     @MainActor
     func resumePlexPlayer() async throws {
         guard let track = resolvedAudioEngine.currentTrack else { throw CastError.noTrackPlaying }
-        guard canCast(track) else {
+        guard PlexCastQueue(track) != nil else {
             postError(.notOnPlex)
             throw CastError.notOnPlex
         }
@@ -92,6 +84,7 @@ extension CastManager {
                 // Before the teardown, which would tell a player that is just out of reach to stop.
                 self.plexPlayerManager.disconnect()
                 await self._stopCastingCore()
+                await CueCast.shared.removeAll()
             }
         })
     }
