@@ -9,7 +9,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
     /// outside the engine; an engine helper (`trackDidFinish`, `loadTrack(at:)`, the gapless and
     /// Sweet Fades state) belongs behind one of these instead.
     static let api: Set<String> = [
-        "SortCriteria", "addBeatConsumer", "addFullStereoConsumer", "addMagnitudesConsumer",
+        "ShuffleMode", "SortCriteria", "addBeatConsumer", "addFullStereoConsumer", "addMagnitudesConsumer",
         "addSpectrumConsumer", "addStereoConsumer", "addWaveformConsumer",
         "appendFiles", "appendTracks", "applyEQLayout",
         "audioSpectrumDataUpdated", "balance", "beatsNeeded", "canonicalGains",
@@ -27,7 +27,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "replaceTrack", "resetCastTime", "restoreEQGains", "resumeCastPlayback", "reversePlaylist",
         "seek", "seekBy", "setClassicEQ", "setEQBand", "setEQEnabled", "setOutputDevice",
         "setPlaybackSpeed", "setPlaylistTracks", "setPreamp", "setTuningEnabled",
-        "setTuningOffsetCents", "setTuningPreset", "shuffleEnabled", "shufflePlaylist",
+        "setTuningOffsetCents", "setTuningPreset", "shuffleEnabled", "shuffleMode", "shufflePlaylist",
         "skipTracks", "sortPlaylist", "spectrumData", "spectrumNeeded", "startCastPlayback",
         "state", "stereoNeeded", "stop", "stopCastPlayback", "stopCount", "stopLocalForCasting",
         "sweetFadeDuration", "sweetFadeEnabled", "sweetFadeOutOnly", "tracksForCueOrSibling",

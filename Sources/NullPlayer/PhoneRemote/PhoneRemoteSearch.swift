@@ -56,8 +56,8 @@ struct PhoneRemoteSearch: Encodable {
     @MainActor
     static func run(_ query: String) async -> PhoneRemoteSearch {
         let (found, skipped) = await MCPTools.hits(query, source: nil, kind: nil)
-        // Near misses are for a model to weigh. `MCPTools` plays nothing below this score either.
-        return keep(Array(found.filter { $0.score >= 0.6 }.prefix(maxRows)), skipped: skipped)
+        // Near misses are for a model to weigh.
+        return keep(Array(found.filter { $0.score >= MCPTools.closeMatch }.prefix(maxRows)), skipped: skipped)
     }
 
     @MainActor

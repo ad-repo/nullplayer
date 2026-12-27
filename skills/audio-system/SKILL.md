@@ -142,7 +142,8 @@ Shuffle-specific behavior in `AudioEngine`:
 - **Shuffle by Album** (`shuffleByAlbum`, `AudioEngine+ShuffleByAlbum.swift`) moves runs of neighbouring rows with one
   album name as a unit, in queue order. An album anchored part-way in goes on from there; its earlier rows
   lie behind the position, so Previous reaches them. It only has an effect with Shuffle on, and is a
-  setting of its own: every skin's Shuffle button still switches `shuffleEnabled`. `isShufflingAlbums` is both.
+  setting of its own: every skin's Shuffle button still switches `shuffleEnabled`. `isShufflingAlbums` is both, and
+  `shuffleMode` is the two as one choice: off, songs or albums.
 - A move of rows (`moveTracks`) carries the order along; under Shuffle by Album it then puts each album of the
   changed queue together again where its first row came up. The round drawn ahead for Repeat moves along too, unless
   another album is then last in this round or the current one first in that. Every other queue edit draws a new order.

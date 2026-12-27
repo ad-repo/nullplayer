@@ -66,7 +66,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 - Control from outside the app:
   - Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
   - MCP server (**nullPlayer ▸ MCP Server**, off by default, local connections only): Claude or another MCP client can play, search, queue, set the EQ and effects, change skins and recommend music
-  - Phone remote (**nullPlayer ▸ Phone Remote**, off by default, local network only): scan a QR code to play, search, queue, shuffle and set the sleep timer from a phone's browser
+  - Phone remote (**nullPlayer ▸ Phone Remote**, off by default, paired phones only): scan a QR code to play, search, queue, shuffle and set the sleep timer from a phone's browser
 
 ### Backend Support
 

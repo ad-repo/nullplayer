@@ -143,6 +143,22 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         XCTAssertFalse(engine.shuffleByAlbum)
     }
 
+    func testChoosingTheShuffleItAlreadyHasKeepsTheOrder() {
+        let engine = makeEngine()
+        for mode in [AudioEngine.ShuffleMode.songs, .albums] {
+            engine.shuffleMode = mode
+            engine.debugSelectTrackForShuffleTesting(1)
+            engine.next()
+            let current = engine.currentIndex, upcoming = engine.upcomingIndices
+            engine.shuffleMode = mode
+            XCTAssertEqual(engine.shuffleMode, mode)
+            XCTAssertEqual(engine.upcomingIndices, upcoming)
+            XCTAssertEqual(engine.currentIndex, current)
+            engine.previous()
+            XCTAssertEqual(engine.currentIndex, 1, "the song played before, \(mode)")
+        }
+    }
+
     func testAlbumsOfOneNameFromTwoServersStayApart() {
         let url = URL(string: "about:blank")!
         let engine = makeEngine([

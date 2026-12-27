@@ -184,9 +184,9 @@ dialog button.apart { border-top: 1px solid var(--line); }
       <div id="times"><span id="now"></span><span id="length"></span></div>
     </div>
     <div id="transport">
-      <button id="previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M5 5h2.4v14H5zM19.5 5v14L8.6 12z"/></svg></button>
-      <button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 4.5v15L20 12z"/></svg></button>
-      <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16.6 5H19v14h-2.4zM4.5 5v14l10.9-7z"/></svg></button>
+      <button id="previous" disabled aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M5 5h2.4v14H5zM19.5 5v14L8.6 12z"/></svg></button>
+      <button id="toggle" disabled aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 4.5v15L20 12z"/></svg></button>
+      <button id="next" disabled aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16.6 5H19v14h-2.4zM4.5 5v14l10.9-7z"/></svg></button>
     </div>
     <div id="loudness">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9z"/></svg>
@@ -271,18 +271,17 @@ let lastCommand = 0;
 /// Sends what was pressed and shows the state it led to. `guess` is what to show meanwhile.
 async function command(body, guess) {
   if (state && guess) { Object.assign(state, guess); render(); }
-  try { await send('command', body); } catch { misses++; }
+  pending++;
+  let fresh;
+  try { fresh = await (await api('command', body)).json(); } catch { misses++; }
+  pending--;
+  answered(fresh);
 }
 
-async function send(path, body, seconds) {
-  pending++;
-  try {
-    const fresh = await (await api(path, body, seconds)).json();
-    if (pending === 1) apply(fresh);
-  } finally {
-    pending--;
-    lastCommand = performance.now();
-  }
+/// Shows the state a press led to. A newer press still on its way will bring its own.
+function answered(fresh) {
+  lastCommand = performance.now();
+  if (fresh && !pending) apply(fresh);
 }
 
 // ---- Choices and messages
@@ -406,7 +405,7 @@ $('sleep').onclick = () => {
     ['At the end of the queue', () => command({ action: 'sleep', end: 'queue' }), end === 'queue'],
   ]);
 };
-$('repeat').onclick = () => command({ action: 'repeat', on: !state.repeats }, { repeats: !state.repeats });
+$('repeat').onclick = () => state && command({ action: 'repeat', on: !state.repeats }, { repeats: !state.repeats });
 
 // The song is sought once, where the finger lifts: seeking a cast or a stream on every move would stutter.
 seekBar.oninput = () => { seeking = true; renderTime(); };
@@ -573,8 +572,8 @@ function makeHit(id, row, hit) {
   const kind = { artist: 'Artist', album: 'Album', song: 'Song', playlist: 'Playlist', station: 'Station' }[hit.kind];
   const pick = async (how, said) => {
     toast(`${said} ${hit.title}…`, true);
-    // An artist's or a playlist's songs are fetched first, which can take a while.
-    try { await send('pick', { search: id, row, how }, 60); toast(`${said} ${hit.title}`); }
+    // An artist's or a playlist's songs are fetched first, which can take a while. Polls go on meanwhile.
+    try { answered(await (await api('pick', { search: id, row, how }, 60)).json()); toast(`${said} ${hit.title}`); }
     catch (problem) { toast(problem.name === 'AbortError' ? 'That took too long.' : problem.message); }
   };
   const element = make('div', 'row'), play = make('button', 'lines');

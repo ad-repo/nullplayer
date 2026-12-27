@@ -3,9 +3,6 @@ import Foundation
 /// What the page shows of the player. A film on screen or cast is the active playback, as it is for the
 /// main window's transport.
 struct PhoneRemoteState: Encodable {
-    /// What Shuffle mixes, as the app's Shuffle menu has it.
-    enum Shuffle: String, Codable { case off, songs, albums }
-
     struct Sleep: Encodable {
         /// Nil for a timer that waits for the song's or the queue's end.
         var seconds: Double?
@@ -22,7 +19,7 @@ struct PhoneRemoteState: Encodable {
     /// 0 for a stream, which cannot be seeked.
     var duration: Double
     var volume: Double
-    var shuffle: Shuffle
+    var shuffle: AudioEngine.ShuffleMode
     var repeats: Bool
     /// Nil while no sleep timer runs.
     var sleep: Sleep?
@@ -50,7 +47,7 @@ struct PhoneRemoteState: Encodable {
             position: finite(isVideo ? windows.videoCurrentTime : engine.currentTime),
             duration: track == nil && !isVideo ? 0 : finite(isVideo ? windows.videoDuration : engine.duration),
             volume: Double(engine.volume),
-            shuffle: engine.isShufflingAlbums ? .albums : engine.shuffleEnabled ? .songs : .off,
+            shuffle: engine.shuffleMode,
             repeats: engine.repeatEnabled,
             sleep: SleepTimerManager.shared.state.map(sleep),
             isVideo: isVideo,
@@ -119,7 +116,8 @@ struct PhoneRemoteQueue: Encodable {
         PhoneRemoteQueue(of: WindowManager.shared.audioEngine.playlist, offset: offset, limit: limit)
     }
 
-    /// Hashed, not counted: nothing in the engine numbers its queue's changes.
+    /// A hash of the rows' ids, not a count of the playlist's changes: a row filled in after a restore keeps its
+    /// id, and must not send the page's list back to the current song.
     static func revision(of tracks: [Track]) -> String {
         var hasher = Hasher()
         for track in tracks { hasher.combine(track.id) }
@@ -128,72 +126,97 @@ struct PhoneRemoteQueue: Encodable {
 }
 
 /// One press on the page. Play and pause are separate, so a press sent twice does not undo itself.
-struct PhoneRemoteCommand: Decodable {
-    enum Action: String, Decodable { case play, pause, next, previous, nextAlbum, previousAlbum, jump, seek, volume, shuffle, `repeat`, sleep }
-
-    var action: Action
-    /// Seconds for `seek`, 0...1 for `volume`, the row for `jump`, minutes for `sleep`.
-    var value: Double?
-    /// For `repeat`.
-    var on: Bool?
-    var shuffle: PhoneRemoteState.Shuffle?
-    /// For `sleep`, instead of minutes. With neither, `sleep` ends the timer.
-    var end: PhoneRemoteState.Sleep.End?
-    /// The song at the row `jump` names, so a queue that changed since the page read it plays nothing else.
-    var id: String?
+enum PhoneRemoteCommand {
+    case play, pause, next, previous, nextAlbum, previousAlbum
+    /// The row and the id of its song, so a queue that changed since the page read it plays nothing else.
+    case jump(row: Int, id: String)
+    case seek(seconds: Double)
+    /// 0...1.
+    case volume(Double)
+    case shuffle(AudioEngine.ShuffleMode)
+    case `repeat`(Bool)
+    case sleep(minutes: Int)
+    case sleepAtEnd(of: PhoneRemoteState.Sleep.End)
+    case cancelSleep
 
     /// Starting, skipping and pausing land a moment later, so each waits for that: the reply shows where it led.
     @MainActor
     func perform() async {
-        let windows = WindowManager.shared, engine = windows.audioEngine
+        let windows = WindowManager.shared, engine = windows.audioEngine, timer = SleepTimerManager.shared
         let isVideo = windows.isVideoActivePlayback
         func isPlaying() -> Bool { isVideo ? windows.isVideoPlaying : engine.state == .playing }
         let wasPlaying = isPlaying(), row = engine.currentIndex
-        switch action {
-        case .play, .pause:
-            guard wasPlaying != (action == .play) else { return }
-            windows.perform(action == .play ? .play : .pause)
+        func setPlaying(_ playing: Bool) async {
+            guard wasPlaying != playing else { return }
+            windows.perform(playing ? .play : .pause)
             await MCPTools.settle { isPlaying() != wasPlaying }
-        case .next, .previous, .nextAlbum, .previousAlbum:
-            switch action {
-            case .next: windows.perform(.next)
-            case .previous: windows.perform(.previous)
-            case _ where isVideo: return
-            case .nextAlbum: engine.nextAlbum()
-            default: engine.previousAlbum()
-            }
+        }
+        func skip(_ step: () -> Void) async {
+            step()
             // A film is skipped along, not changed.
             if !isVideo { await MCPTools.settle { engine.currentIndex != row && isPlaying() == wasPlaying } }
-        case .jump:
-            guard let target = value.flatMap(Int.init(exactly:)), engine.playlist.indices.contains(target),
-                  engine.playlist[target].id.uuidString == id else { return }
+        }
+        switch self {
+        case .play: await setPlaying(true)
+        case .pause: await setPlaying(false)
+        case .next: await skip { windows.perform(.next) }
+        case .previous: await skip { windows.perform(.previous) }
+        // A film has no albums.
+        case .nextAlbum: if !isVideo { await skip(engine.nextAlbum) }
+        case .previousAlbum: if !isVideo { await skip(engine.previousAlbum) }
+        case .jump(let target, let id):
+            guard engine.playlist.indices.contains(target), engine.playlist[target].id.uuidString == id else { return }
             engine.playTrack(at: target)
             await MCPTools.settle { engine.currentIndex == target && engine.state == .playing }
-        case .seek:
-            guard let value, value.isFinite else { return }
+        case .seek(let seconds):
             let duration = isVideo ? windows.videoDuration : engine.duration
             guard duration.isFinite, duration > 0 else { return }
-            let time = min(max(0, value), duration)
+            let time = min(max(0, seconds), duration)
             isVideo ? windows.seekVideo(to: time) : engine.seek(to: time)
-        case .volume:
-            guard let value, value.isFinite else { return }
-            engine.volume = Float(min(max(0, value), 1))
-        case .shuffle:
-            guard let shuffle else { return }
-            // Songs or albums is set first: a shuffle switched on draws its order at once.
-            if shuffle != .off { engine.shuffleByAlbum = shuffle == .albums }
-            engine.shuffleEnabled = shuffle != .off
-        case .repeat:
-            if let on { engine.repeatEnabled = on }
+        case .volume(let level): engine.volume = Float(min(max(0, level), 1))
+        case .shuffle(let mode): engine.shuffleMode = mode
+        case .repeat(let on): engine.repeatEnabled = on
+        case .sleep(let minutes): timer.startTimed(minutes: minutes)
+        case .sleepAtEnd(of: .song): timer.startEndOfTrack()
+        case .sleepAtEnd(of: .queue): timer.startEndOfQueue()
+        case .cancelSleep: timer.cancel()
+        }
+    }
+}
+
+/// As the page sends it: `{"action":"seek","value":42}`. A command without what its action needs is refused.
+extension PhoneRemoteCommand: Decodable {
+    private enum Action: String, Decodable {
+        case play, pause, next, previous, nextAlbum, previousAlbum, jump, seek, volume, shuffle, `repeat`, sleep
+    }
+
+    /// `value` is seconds for `seek`, 0...1 for `volume`, the row for `jump` and minutes for `sleep`.
+    private enum Key: String, CodingKey { case action, value, on, shuffle, end, id }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: Key.self)
+        switch try fields.decode(Action.self, forKey: .action) {
+        case .play: self = .play
+        case .pause: self = .pause
+        case .next: self = .next
+        case .previous: self = .previous
+        case .nextAlbum: self = .nextAlbum
+        case .previousAlbum: self = .previousAlbum
+        case .jump: self = .jump(row: try fields.decode(Int.self, forKey: .value), id: try fields.decode(String.self, forKey: .id))
+        case .seek: self = .seek(seconds: try fields.decode(Double.self, forKey: .value))
+        case .volume: self = .volume(try fields.decode(Double.self, forKey: .value))
+        case .shuffle: self = .shuffle(try fields.decode(AudioEngine.ShuffleMode.self, forKey: .shuffle))
+        case .repeat: self = .repeat(try fields.decode(Bool.self, forKey: .on))
         case .sleep:
-            let timer = SleepTimerManager.shared
-            switch end {
-            case .song: timer.startEndOfTrack()
-            case .queue: timer.startEndOfQueue()
-            case nil:
-                guard let value else { return timer.cancel() }
-                guard (1...MCPTools.maxSleepMinutes).contains(value) else { return }
-                timer.startTimed(minutes: Int(value))
+            if let end = try fields.decodeIfPresent(PhoneRemoteState.Sleep.End.self, forKey: .end) {
+                self = .sleepAtEnd(of: end)
+            } else if let minutes = try fields.decodeIfPresent(Int.self, forKey: .value) {
+                guard (1...Int(MCPTools.maxSleepMinutes)).contains(minutes) else {
+                    throw DecodingError.dataCorruptedError(forKey: .value, in: fields, debugDescription: "minutes out of range")
+                }
+                self = .sleep(minutes: minutes)
+            } else {
+                self = .cancelSleep
             }
         }
     }

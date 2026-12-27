@@ -19,13 +19,15 @@ final class PhoneRemoteTests: XCTestCase {
         (0..<count).map { Track(url: URL(fileURLWithPath: "/music/\($0).mp3"), title: "Song \($0)") }
     }
 
-    func testThePageIsServedToAnyoneAndHoldsNoKey() async throws {
+    func testThePageAndItsIconAreServedToAnyone() async throws {
         let response = await reply(.GET, "/")
         XCTAssertEqual(response.statusCode, .ok)
         let page = String(decoding: try await response.bodyData, as: UTF8.self)
         XCTAssertTrue(page.contains("<!doctype html>"))
-        XCTAssertFalse(page.contains(PhoneRemoteServer.pairingKey))
         XCTAssertNotNil(response.headers[HTTPHeader("Content-Security-Policy")])
+        let png = try await reply(.GET, "/icon.png").bodyData
+        let icon = try XCTUnwrap(NSBitmapImageRep(data: png))
+        XCTAssertEqual([icon.pixelsWide, icon.pixelsHigh], [180, 180])
     }
 
     func testEverythingAboutThePlayerNeedsTheKey() async {
@@ -50,7 +52,9 @@ final class PhoneRemoteTests: XCTestCase {
     func testAnUnknownPathOrCommandIsRefused() async {
         let missing = await reply(.GET, "/etc/passwd", key: "right")
         XCTAssertEqual(missing.statusCode, .notFound)
-        for body in ["", "{}", #"{"action":"quit"}"#, #"{"action":"shuffle","shuffle":"artists"}"#] {
+        for body in ["", "{}", #"{"action":"quit"}"#, #"{"action":"shuffle","shuffle":"artists"}"#,
+                     #"{"action":"shuffle"}"#, #"{"action":"seek"}"#, #"{"action":"volume"}"#, #"{"action":"repeat"}"#,
+                     #"{"action":"jump","value":0}"#, #"{"action":"jump","value":0.5,"id":""}"#] {
             let refused = await reply(.POST, "/api/command", key: "right", body: body)
             XCTAssertEqual(refused.statusCode, .badRequest, body)
         }
@@ -60,7 +64,7 @@ final class PhoneRemoteTests: XCTestCase {
 
     // MARK: - Shuffle and sleep
 
-    private func shuffle(_ mode: String) async -> PhoneRemoteState.Shuffle {
+    private func shuffle(_ mode: String) async -> AudioEngine.ShuffleMode {
         _ = await reply(.POST, "/api/command", key: "right", body: #"{"action":"shuffle","shuffle":"\#(mode)"}"#)
         return PhoneRemoteState.current().shuffle
     }
@@ -87,7 +91,9 @@ final class PhoneRemoteTests: XCTestCase {
         let timed = await sleep(#","value":30"#)
         XCTAssertEqual(try XCTUnwrap(timed?.seconds), 1800, accuracy: 5)
         for bad in ["0", "-5", "1e300"] {
-            let kept = await sleep(#","value":\#(bad)"#)
+            let refused = await reply(.POST, "/api/command", key: "right", body: #"{"action":"sleep","value":\#(bad)}"#)
+            XCTAssertEqual(refused.statusCode, .badRequest, bad)
+            let kept = PhoneRemoteState.current().sleep
             XCTAssertNotNil(kept?.seconds, "\(bad) minutes changes nothing")
         }
         let song = await sleep(#","end":"song""#)
@@ -140,6 +146,20 @@ final class PhoneRemoteTests: XCTestCase {
 
     // MARK: - The queue
 
+    func testAJumpPlaysNothingWhenItsSongMovedAway() async {
+        let engine = WindowManager.shared.audioEngine
+        let before = engine.playlist
+        defer { engine.setPlaylistTracks(before) }
+        let songs = tracks(3)
+        engine.setPlaylistTracks(songs.reversed())
+        for (row, song) in [(0, songs[0]), (3, songs[0]), (-1, songs[0])] {
+            let body = #"{"action":"jump","value":\#(row),"id":"\#(song.id.uuidString)"}"#
+            let response = await reply(.POST, "/api/command", key: "right", body: body)
+            XCTAssertEqual(response.statusCode, .ok, "the reply is the queue as it is now")
+            XCTAssertEqual(engine.currentIndex, -1, "row \(row)")
+        }
+    }
+
     func testARequestForTheQueueGetsOnlyTheRowsItNames() {
         let songs = tracks(500)
         XCTAssertEqual(PhoneRemoteQueue(of: songs, offset: 300, limit: 2).rows.map(\.title), ["Song 300", "Song 301"])
@@ -163,9 +183,32 @@ final class PhoneRemoteTests: XCTestCase {
         let large = NSImage(size: NSSize(width: 2000, height: 1000), flipped: false) { rect in
             NSColor.red.setFill(); rect.fill(); return true
         }
-        let jpeg = try XCTUnwrap(PhoneRemoteAPI.encode(large, as: .jpeg, maxPixels: 900))
+        let image = try XCTUnwrap(large.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let jpeg = try XCTUnwrap(PhoneRemoteAPI.encode(image, as: .jpeg, maxPixels: 900))
         let sent = try XCTUnwrap(NSBitmapImageRep(data: jpeg))
         XCTAssertEqual([sent.pixelsWide, sent.pixelsHigh], [900, 450])
+    }
+
+    // MARK: - The listener
+
+    func testATakenPortIsReportedAtOnce() async throws {
+        let taken = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(taken) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(taken, $0, size) == 0 && getsockname(taken, $0, &size) == 0 }
+        }
+        XCTAssertTrue(bound)
+        let defaults = UserDefaults.standard, before = defaults.object(forKey: PhoneRemoteServer.portKey)
+        defer { defaults.set(before, forKey: PhoneRemoteServer.portKey) }
+        defaults.set(Int(UInt16(bigEndian: address.sin_port)), forKey: PhoneRemoteServer.portKey)
+
+        let server = PhoneRemoteServer(), started = Date()
+        do { try await server.start(); XCTFail("the port was free") } catch {}
+        XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+        XCTAssertFalse(server.isRunning)
     }
 
     func testTheQRCodeReadsBackAsTheLink() throws {

@@ -30,6 +30,19 @@ extension AudioEngine {
         }
     }
 
+    /// Shuffle's two settings as one choice.
+    enum ShuffleMode: String, Codable { case off, songs, albums }
+
+    /// Setting the mode it already has keeps the order drawn, and a change draws one order, not two.
+    var shuffleMode: ShuffleMode {
+        get { !shuffleEnabled ? .off : shuffleByAlbum ? .albums : .songs }
+        set {
+            // First, while Shuffle may still be off: switching it on draws the order at once.
+            if newValue != .off { shuffleByAlbum = newValue == .albums }
+            if shuffleEnabled != (newValue != .off) { shuffleEnabled.toggle() }
+        }
+    }
+
     /// The rows that shuffle moves together with the one at `index`: its album, or the row alone.
     func shuffleRun(around index: Int) -> Range<Int> {
         var start = index, end = index + 1

@@ -44,6 +44,9 @@ extension MCPTools {
 
     static let perKind = 25
 
+    /// The score from which a name is what was asked for. A hit below it plays only when picked from a list.
+    static let closeMatch = 0.6
+
     /// Ranked hits for a query over one source, or every connected one. A source that fails is
     /// skipped and named in `notes` rather than failing the search. The sources are independent, so
     /// they search at once; their rows are merged in source order before ranking.
@@ -95,7 +98,7 @@ extension MCPTools {
     @MainActor
     private static func artistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
         try await SourceQueries.artists(source: src)
-            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= 0.6 }
+            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= closeMatch }
             .sorted { $0.1 > $1.1 }.prefix(perKind)
             .map { Hit(label: "artist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, artist: $0.0)), score: $0.1) }
     }
@@ -142,7 +145,7 @@ extension MCPTools {
     @MainActor
     private static func playlistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
         try await SourceQueries.playlists(source: src)
-            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= 0.6 }
+            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= closeMatch }
             .map { Hit(label: "playlist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, playlist: $0.0)), score: $0.1) }
     }
 
@@ -339,7 +342,7 @@ extension MCPTools {
         }
         let query = try args.required("query", hint: "what to play, e.g. an artist or album name. Or pass ref from search.")
         let (found, notes) = await hits(query, source: try sourceArg(args), kind: kind)
-        guard let top = found.first, top.score >= 0.6 else {
+        guard let top = found.first, top.score >= closeMatch else {
             let near = found.filter { $0.score >= 0.4 }.prefix(5).map(\.label)
             throw MCPToolError("Nothing close to \"\(query)\"." + (near.isEmpty ? "" : " Closest: \(near.joined(separator: "; ")).")
                                + notes.map { " (skipped \($0))" }.joined())
@@ -435,7 +438,7 @@ extension MCPTools {
         switch target {
         case .tracks(let list): return list
         case .query(let query, let kind, let artist):
-            guard let top = await hits(query, source: nil, kind: kind, artist: artist).hits.first, top.score >= 0.6 else {
+            guard let top = await hits(query, source: nil, kind: kind, artist: artist).hits.first, top.score >= closeMatch else {
                 throw MCPToolError("\(label) is not in any connected source.")
             }
             return try await tracks(of: top.target, label: top.label)

@@ -19,7 +19,7 @@ enum PhoneRemoteAPI {
     static func respond(to request: HTTPRequest, key: String) async -> HTTPResponse {
         switch (request.method, request.path) {
         case (.GET, "/"): return page
-        case (.GET, "/icon.png"): return await icon()
+        case (.GET, "/icon.png"): return icon
         default: break
         }
         guard request.path.hasPrefix("/api/") else { return HTTPResponse(statusCode: .notFound) }
@@ -82,26 +82,32 @@ enum PhoneRemoteAPI {
         return HTTPResponse(statusCode: .ok, headers: headers, body: pageHTML)
     }
 
-    @MainActor
-    private static func icon() -> HTTPResponse {
-        guard let icon = BundleHelper.url(forResource: "AppIcon", withExtension: "png").flatMap({ NSImage(contentsOf: $0) }),
-              let png = encode(icon, as: .png, maxPixels: 180) else { return HTTPResponse(statusCode: .notFound) }
-        return HTTPResponse(statusCode: .ok, headers: headers("image/png"), body: png)
+    /// Made once: anyone can ask for it, paired or not.
+    private static let iconPNG: Data? = BundleHelper.url(forResource: "AppIcon", withExtension: "png")
+        .flatMap { CGImageSourceCreateWithURL($0 as CFURL, nil) }
+        .flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+        .flatMap { encode($0, as: .png, maxPixels: 180) }
+
+    private static var icon: HTTPResponse {
+        guard let iconPNG else { return HTTPResponse(statusCode: .notFound) }
+        return HTTPResponse(statusCode: .ok, headers: headers("image/png"), body: iconPNG)
     }
 
     // MARK: - The cover
 
-    /// The cover the app itself shows for the playing song, at a size a phone can use.
-    @MainActor
-    private static func cover() -> Data? {
-        NowPlayingManager.shared.currentArtwork.flatMap { encode($0, as: .jpeg, maxPixels: 900) }
+    /// The cover the app itself shows for the playing song, at a size a phone can use. Only the image is
+    /// read on the main thread; scaling and encoding it there would stall the visualizations.
+    private static func cover() async -> Data? {
+        let image = await MainActor.run {
+            NowPlayingManager.shared.currentArtwork?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        return image.flatMap { encode($0, as: .jpeg, maxPixels: 900) }
     }
 
-    static func encode(_ image: NSImage, as type: UTType, maxPixels: Int) -> Data? {
-        guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+    static func encode(_ image: CGImage, as type: UTType, maxPixels: Int) -> Data? {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, source, [
+        CGImageDestinationAddImage(destination, image, [
             kCGImageDestinationImageMaxPixelSize: maxPixels,
             kCGImageDestinationLossyCompressionQuality: 0.85,
         ] as CFDictionary)

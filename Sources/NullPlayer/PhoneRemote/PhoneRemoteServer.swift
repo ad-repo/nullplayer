@@ -57,27 +57,31 @@ final class PhoneRemoteServer {
         }
     }
 
-    /// Returns once the page can be opened; throws when the port cannot be had.
+    /// Returns once the page can be opened; throws when the port cannot be had. Does nothing once started.
     func start() async throws {
         guard server == nil else { return }
         let port = Self.port
         let server = HTTPServer(address: try sockaddr_in.inet(ip4: "0.0.0.0", port: port),
                                 // A cold search of every server can pass FlyingFox's 15 s, as it can for `MCPServer`.
-                                timeout: 60)
-        await server.appendRoute("*") { await PhoneRemoteAPI.respond(to: $0, key: Self.pairingKey) }
+                                timeout: 60,
+                                handler: ClosureHTTPHandler { await PhoneRemoteAPI.respond(to: $0, key: Self.pairingKey) })
+        // Set before the first `await`, so a second call meanwhile finds it.
         self.server = server
+        let listening = Task { try await server.waitUntilListening(timeout: 3) }
         serverTask = Task {
             do { try await server.run() } catch {
                 if !Task.isCancelled { NSLog("PhoneRemoteServer: stopped: %@", error.localizedDescription) }
             }
+            // A taken port ends the run at once; nothing is left to wait for.
+            listening.cancel()
             // A stopped server may already have a successor.
             if self.server === server { self.server = nil }
         }
         do {
-            try await server.waitUntilListening(timeout: 3)
+            try await listening.value
             NSLog("PhoneRemoteServer: listening on port %d", Int(port))
         } catch {
-            stop()
+            if self.server === server { stop() }
             throw error
         }
     }
