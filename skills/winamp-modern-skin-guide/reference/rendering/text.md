@@ -510,6 +510,11 @@ The height it takes now is `WasabiTextMetrics.lineHeight(of:)`, which is the sam
 > so the title ran down through the artist. A per-surface height guess anywhere else in the engine is
 > the same bug waiting to happen — auto-sizing belongs here, in the intrinsic-size rules.
 
+**A TrueType text with no `fontsize` is a 14 px cell** (`WasabiTextMetrics.undeclaredPixelHeight`, #1266
+and B290, 2026-12-27; it was 11). Two references: cPro Satin Carbon's preview draws its artist, which
+declares none, as tall as the `fontsize="14"` title under it, and MultiButtons' `screenshot.png` draws
+its title about 14 px high. `fontsize=""` counts as none. Host-drawn lists keep `defaultPixelHeight` (11).
+
 **A bitmap-font text with no `fontsize` is at least 13 px tall** (intake #8, 2026-11-09). Its line is
 the sheet's `charheight`, and a 5-px font in a 5-px box sits against the control above it. Lara's
 labels did; 13 was judged live, and Core-X5's shipped `Screenshot.png` confirms it independently

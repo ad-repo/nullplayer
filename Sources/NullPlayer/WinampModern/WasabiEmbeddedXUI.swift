@@ -79,7 +79,8 @@ enum WasabiEmbeddedXUI {
             switch self {
             case .range, .commands, .structure: return true
             case .textStyling:
-                return embedded.tag.isStandard(.text)
+                // Or a wrapper itself, whose own script and embedding take the styling on to its text.
+                return embedded.tag.isStandard(.text) || WasabiEmbeddedXUI.embeddedTag(of: embedded) != nil
             case .buttonLabel:
                 return embedded.tag.isStandard(anyOf: [.button, .toggleButton])
                     && embedded.attributes["text"] == nil && !(attributes["text"] ?? "").isEmpty

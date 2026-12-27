@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixes and improvements
+
+- **ClassicPro (cPro) skins:**
+  - cPro Satin Carbon's song title, artist and status take the size, font and colour the skin gives them
+    (#1266).
+  - The library no longer covers the edge of the frame around it, which showed most on Plasticine (#1260).
+- **Winamp Modern skins:** text that states no size of its own draws at Winamp's size. It was too small
+  (#1266).
+
 ## 1.1.1
 
 ### Fixes

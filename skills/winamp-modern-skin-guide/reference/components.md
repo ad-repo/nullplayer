@@ -1248,7 +1248,7 @@ So a client area is grown by two skin pixels on every side, in three places that
 | Where | What it covers |
 |---|---|
 | `WasabiSurfaceSynthesizer.clientBleed`, applied by `frameNodes` | the content group of a window we synthesize |
-| `WinampModernMainView.mountedSurfaceBleed` | a mounted video, visualization or library surface, in *any* container |
+| `WinampModernMainView.mountedSurfaceBleed` | a mounted video or visualization surface in *any* container, and a library in any but the player's own window |
 | `WasabiRenderer.bledHostComponentRect` | the fill behind those boxes, for the case where no view is mounted at all |
 
 The third exists because the second is not enough: a video box is a mounted `NSView` and moved with the
@@ -1257,7 +1257,12 @@ not — one window of the two was fixed and the other was not. **Do not gate thi
 pair being recorded.** That pair is learned from one script idiom (`chrome.resize(content.getLeft(),
 …)`, see `borrowedWindowOrigin`); Itemskin's video frame uses it and its visualizer frame does not, so
 gating on it fixed exactly one of the two. The cost of applying it unconditionally is two skin pixels
-of an inline border, which for a picture box or a list is nothing.
+of an inline border, which for a picture box is nothing.
+
+**The library in the player's own window is not grown** (#1260, 2026-12-27). The player draws its border
+inline, so there is no second window to tuck under, and on CPro_Plasticine, whose frame is 2 to 3 px
+wide, the list covered the frame's inner edge and rounded corners (`layoutHostedSubviews`,
+`isPlayerView`).
 
 #### A skin change re-asks the route for every window that is open (2026-09-04)
 

@@ -639,9 +639,13 @@ final class WasabiTextMetrics {
     /// The `fontsize=` a text object declares, clamped — a pixel cell height in the skin's own units,
     /// before the conversion to a point size the drawing needs.
     static func pixelHeight(of object: WasabiObject) -> Double {
-        let requested = Double(object.attributes["fontsize"] ?? "11") ?? 11
-        return requested.isFinite ? min(max(requested, 1), maximumPixelHeight) : 11
+        let requested = Double(object.attributes["fontsize"] ?? "") ?? undeclaredPixelHeight
+        return requested.isFinite ? min(max(requested, 1), maximumPixelHeight) : undeclaredPixelHeight
     }
+
+    /// The cell of a text that declares no `fontsize` (#1266, B290). cPro Satin Carbon's preview draws
+    /// its artist, which declares none, as tall as the `fontsize="14"` title under it.
+    static let undeclaredPixelHeight = 14.0
 
     static let pixelHeightToPointSize = 0.8
     /// Tattoo_Amp's title is one `fontsize="450"` glyph filling a 700x651 window (B470); the old 256
@@ -961,7 +965,8 @@ final class WasabiTextMetrics {
         return CGFloat(Self.pixelHeight(of: object))
     }
 
-    /// The Wasabi default cell height, and the base every host-drawn size is a multiple of.
+    /// The base every host-drawn size is a multiple of, a number of ours: a `<text>` with no `fontsize`
+    /// takes `undeclaredPixelHeight`.
     ///
     /// What a **host-drawn** list (the embedded playlist, the embedded library) actually draws at is
     /// `WinampModernTextScale`, not anything measured here: there is no `fontsize` on a

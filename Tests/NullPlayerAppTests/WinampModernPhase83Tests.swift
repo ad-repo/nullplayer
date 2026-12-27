@@ -65,6 +65,25 @@ final class WinampModernPhase83Tests: XCTestCase {
         XCTAssertNil(layout.attributes[key], "the stamp is a container's, not every object's")
     }
 
+    /// cPro Satin Carbon (#1266): `<SC:OneDirectionText>` wraps `<OneDirectionText>`, itself a wrapper
+    /// whose script styles the text inside. The size, font and colour stopped at the outer one.
+    func testStylingReachesAWrapperInsideAWrapper() throws {
+        let loaded = try makeSkin(xml: Self.nestedTextWrappers)
+        let inner = try XCTUnwrap(findObject(in: loaded, id: "inner"))
+        XCTAssertEqual(inner.attributes["fontsize"], "14")
+        XCTAssertEqual(inner.attributes["color"], "1,2,3")
+        XCTAssertEqual(inner.attributes["valign"], "top", "what the inner one states, it keeps")
+    }
+
+    /// The same skin's artist row states no `fontsize` and draws in Winamp as tall as its 14px title.
+    func testATextWithNoFontsizeIsFourteenPixels() throws {
+        let loaded = try makeSkin(xml: Self.nestedTextWrappers)
+        let text = try XCTUnwrap(findObject(in: loaded, id: "line"))
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: text), 14)
+        _ = text.setAttribute("fontsize", value: "")
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: text), 14)
+    }
+
     // MARK: - B70: a wrapper's commands are the embedded control's commands
 
     /// Enkera's transport in miniature: the command on the instance, a bare button inside.
@@ -139,6 +158,23 @@ final class WinampModernPhase83Tests: XCTestCase {
       </container>
       <container id="stub" visible="0">
         <layout id="normal" default_w="406" default_h="360"/>
+      </container>
+    </WinampAbstractionLayer>
+    """
+
+    private static let nestedTextWrappers = """
+    <WinampAbstractionLayer version="1.35">
+      <skininfo><name>Phase83</name></skininfo>
+      <groupdef id="odt" xuitag="OneDirectionText" embed_xui="line">
+        <text id="line" x="0" y="0" w="0" h="0" relatw="1" relath="1" valign="center"/>
+      </groupdef>
+      <groupdef id="sc.odt" xuitag="SC:OneDirectionText" embed_xui="inner">
+        <OneDirectionText id="inner" fitparent="1" valign="top"/>
+      </groupdef>
+      <container id="main" default_visible="1">
+        <layout id="normal" w="406" h="355">
+          <SC:OneDirectionText id="title" x="0" y="0" w="100" h="20" fontsize="14" color="1,2,3" valign="bottom"/>
+        </layout>
       </container>
     </WinampAbstractionLayer>
     """

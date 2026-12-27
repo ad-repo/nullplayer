@@ -1420,6 +1420,10 @@ final class WinampModernPhase13Tests: XCTestCase {
         // desktop shows through, which is what a `.wal` frame drawn in a second window produces
         // (`WinampModernMainView.mountedSurfaceBleed`).
         XCTAssertEqual(surface.view.frame, NSRect(x: 8, y: 200 - 72, width: 104, height: 54))
+        // Not in the player's own window, which draws its border itself (#1260).
+        view.isPlayerView = true
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(surface.view.frame, NSRect(x: 10, y: 200 - 70, width: 100, height: 50))
 
         // A layout switch removes the holder; the surface leaves the hierarchy and is told so — but
         // it must **not** be torn down, because the host hands this same instance back next time.

@@ -664,8 +664,11 @@ final class WinampModernMainView: NSView {
         needsDisplay = true
     }
 
-    /// The controller's `skinView`: the one view whose face NullPlayer's own windows take their metal from.
-    var isPlayerView = false
+    /// The controller's `skinView`: the player's window, whose face NullPlayer's own windows take their
+    /// metal from.
+    var isPlayerView = false {
+        didSet { needsLayout = true }
+    }
 
     /// The metal this window's face is drawn in, for NullPlayer's own windows. Read when the skin loads and
     /// when its palette moves, never on access: the style is asked for inside this renderer's own walk (its
@@ -1605,7 +1608,7 @@ final class WinampModernMainView: NSView {
     /// wide in every measured skin, and a transparent line down the edge of a window is far more
     /// visible than two pixels of border. The library is in for the same reason once its window wears
     /// a frame of this kind: two pixels of a list view's own padding is nothing, a hairline of desktop
-    /// down the window edge is not.
+    /// down the window edge is not. In the player's own window it is out: see `layoutHostedSubviews`.
     private var mountedSurfaceBleed: CGFloat { CGFloat(WasabiSurfaceSynthesizer.clientBleed) }
 
     /// Position live host surfaces at their skin-provided holder frames, converting from top-left
@@ -1628,7 +1631,8 @@ final class WinampModernMainView: NSView {
         }
         for holder in holders where holder.kind == .library {
             guard let surface = librarySurfaces[holder.object.stableID] else { continue }
-            Self.place(surface.view, at: placed(holder.frame))
+            // The player draws its own border in this window, and on CPro_Plasticine the bleed covered it (#1260).
+            Self.place(surface.view, at: isPlayerView ? viewRect(fromSkin: holder.frame) : placed(holder.frame))
         }
         for holder in holders where holder.kind == .visualization {
             guard let surface = visualizationSurfaces[holder.object.stableID] else { continue }
