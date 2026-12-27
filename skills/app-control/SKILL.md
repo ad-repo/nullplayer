@@ -107,7 +107,7 @@ skills/app-control/scripts/launch.sh modern:NeonWave        # Original submenu
 skills/app-control/scripts/launch.sh "metal:Brushed Steel"  # Original-Metal submenu
 skills/app-control/scripts/launch.sh "audion:Black Bar"     # Audion face → -uiMode audion
 skills/app-control/scripts/launch.sh cube                   # cube mode, its saved faces → -uiMode cube
-skills/app-control/scripts/launch.sh plexamp:wheel          # installed Plexamp skin → -uiMode plexamp (DEBUG)
+skills/app-control/scripts/launch.sh plexamp:wheel          # installed Plexamp skin → -uiMode plexamp
 skills/app-control/scripts/launch.sh /abs/x.plexampskin     # a Plexamp skin by path, imported via -plexampSkinPath (DEBUG)
 ```
 
