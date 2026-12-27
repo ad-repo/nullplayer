@@ -65,7 +65,8 @@ simple Plexamp skin shows. The player is one window you size freely; the skin la
 size, and wears its landscape layout once the window is wider than tall. Its keys, seek bar, volume and
 dials drive playback. The skin's own play queue, the playing track and up to 30 either side, sits in a
 column beside a wide player; with **Queue Beside Player** off, or in a tall window, it is below, reached
-by scrolling or the skin's queue key. The **Playlist Editor** shows the whole list. **Light Theme** asks
+by scrolling or the skin's queue key, unless the skin sets its place itself. The **Playlist Editor** shows
+the whole list, and is the only queue with the built-in skin, which has none. **Light Theme** asks
 for a skin's light colours; a skin made only dark, the built-in one included, stays as it is. **Skin
 Settings** holds the options a skin offers.
 NullPlayer's own windows take their colours from the skin.
