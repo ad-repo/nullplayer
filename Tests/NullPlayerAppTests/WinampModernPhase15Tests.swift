@@ -220,6 +220,16 @@ final class WinampModernPhase15Tests: XCTestCase {
         XCTAssertNil(renderer.objectOverridingDivider(at: seam))
     }
 
+    /// Only the splitter's own frame is excluded: a pane-less frame with a command of its own that
+    /// lies over the seam is a control, and it keeps the press.
+    func testAPaneLessFrameWithItsOwnCommandOverridesTheSplitterUnderIt() throws {
+        let renderer = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: "</layout>", with: #"  <Wasabi:Frame id="tabs" x="0" y="0" w="500" h="300" relatw="1" relath="1" action="SWITCH;x"/></layout>"#))
+        let seam = CGPoint(x: 300, y: 150)
+        XCTAssertNotNil(renderer.frameDivider(at: seam))
+        XCTAssertEqual(renderer.objectOverridingDivider(at: seam)?.xmlID, "tabs")
+    }
+
     /// ClassicPro's search results are an `ontop="1"` layout, and have to stay above a player that
     /// is Always On Top (#1265).
     func testAnOnTopLayoutOpensAboveAnAlwaysOnTopPlayer() throws {

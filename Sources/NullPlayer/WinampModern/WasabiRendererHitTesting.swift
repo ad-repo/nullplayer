@@ -200,7 +200,9 @@ extension WasabiSceneRenderer {
             // a real control that happens to be draggable, and keeps its claim.
             return object.attributes["move"] == "1" && !Self.hasOwnCommand(object)
         }
-        return hit.flatMap { WasabiFrame.isFrame($0.tag) ? nil : $0 }
+        // Only the divider under the press is the splitter itself. Any other frame (a pane-less group
+        // with its own command) is a control and keeps its claim.
+        return hit.flatMap { frameDivider(at: point) === $0 ? nil : $0 }
     }
 
     /// Whether an object carries a command of its own, independent of being draggable — the test that

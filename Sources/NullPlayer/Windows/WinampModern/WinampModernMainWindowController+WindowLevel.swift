@@ -11,6 +11,12 @@ extension WinampModernMainWindowController {
                                                   alwaysOnTop: WindowManager.shared.isAlwaysOnTop)
     }
 
+    /// Re-derive every auxiliary window's level from its layout now: after a layout switch, and after the
+    /// global Always On Top setting changes (which would otherwise flatten an `ontop="1"` window).
+    func applyAuxiliaryLevels() {
+        auxiliaryContainers.forEach(applyLevel)
+    }
+
     /// One above Always On Top's level for an `ontop="1"` layout, so raising the player never covers it.
     static func windowLevel(layout: WasabiObject, alwaysOnTop: Bool) -> NSWindow.Level {
         if layout.attributes["ontop"] == "1" { return .init(rawValue: NSWindow.Level.floating.rawValue + 1) }

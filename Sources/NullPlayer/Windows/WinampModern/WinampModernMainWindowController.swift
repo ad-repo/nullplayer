@@ -2140,10 +2140,13 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             self?.viewsByContainer.values.forEach { $0.revealPlaylistRow(row) }
         }
         scripts.hooks.layoutSwitchRequested = { [weak self] container, layoutID in
-            guard let view = self?.viewsByContainer[container] else { return false }
+            guard let self, let view = viewsByContainer[container] else { return false }
             let switched = view.activateLayout(id: layoutID)
-            // A different layout is a different set of component holders.
-            if switched { view.needsLayout = true }
+            // A different layout is a different set of component holders, and may carry a different `ontop`.
+            if switched {
+                view.needsLayout = true
+                applyAuxiliaryLevels()
+            }
             return switched
         }
         scripts.hooks.layoutSwitchAllowed = { [weak self] container, layoutID in

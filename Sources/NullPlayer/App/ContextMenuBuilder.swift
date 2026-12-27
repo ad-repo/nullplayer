@@ -4067,7 +4067,7 @@ class MenuActions: NSObject {
             }
             let alert = NSAlert()
             alert.messageText = "ClassicPro Engine Installed"
-            alert.informativeText = "The ClassicPro engine was installed successfully. cPro skins can now be used."
+            alert.informativeText = "The ClassicPro engine files were installed. Open a cPro skin to check that it loads."
             alert.runModal()
         } catch {
             let alert = NSAlert()

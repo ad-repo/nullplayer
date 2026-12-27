@@ -495,11 +495,16 @@ final class CoverFlowView: NSView, LibraryArtView {
 /// sublayer so it shares the cover's 3D rotation.
 private final class CoverLayer: CALayer {
     private let reflectionLayer = CALayer()
+    /// The image at the cover's own size, clipped to the reflection's half height: the reflected
+    /// picture keeps the cover's scale rather than being fitted into the half-height box.
+    private let reflectionArt = CALayer()
     private let reflectionMask = CAGradientLayer()
 
     override init() {
         super.init()
         reflectionLayer.transform = CATransform3DMakeScale(1, -1, 1)
+        reflectionLayer.masksToBounds = true
+        reflectionLayer.addSublayer(reflectionArt)
         reflectionMask.colors = [
             NSColor(white: 1, alpha: 1).cgColor,
             NSColor(white: 1, alpha: 0).cgColor,
@@ -528,7 +533,7 @@ private final class CoverLayer: CALayer {
 
     /// `image` on the cover and its reflection: the art, or the placeholder while there is none.
     func show(_ image: CGImage?, gravity: CALayerContentsGravity) {
-        for layer in [self, reflectionLayer] {
+        for layer in [self, reflectionArt] {
             layer.contentsGravity = gravity
             layer.contents = image
         }
@@ -555,6 +560,8 @@ private final class CoverLayer: CALayer {
         let reflectionHeight = bounds.height * 0.5
         // Reflection sits directly below the cover; the flip transform mirrors it downward.
         reflectionLayer.frame = CGRect(x: 0, y: -reflectionHeight, width: bounds.width, height: reflectionHeight)
+        // The image sits at the cover's own position, mirrored, so the visible half is the cover's bottom half.
+        reflectionArt.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
         reflectionMask.frame = reflectionLayer.bounds
         reflectionLayer.opacity = Float(strength)
         if let textLayer {

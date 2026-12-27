@@ -24,6 +24,21 @@ enum MissingArtPlaceholder {
     /// How the image sits in a cover's box: the user's own fills it as a cover does, the CD stays whole.
     static var gravity: CALayerContentsGravity { isCustom ? .resizeAspectFill : .resizeAspect }
 
+    /// The last change queued. Each change waits for it, so changes apply in the order the user chose them.
+    private static var queued: Task<Bool, Never>?
+
+    /// Queue a change, `work` (its file read and preview included) running after every earlier change.
+    /// Call it at the menu action, before anything awaits: the order is the order of the choices.
+    static func queue(_ work: @escaping @MainActor () async -> Bool) -> Task<Bool, Never> {
+        let previous = queued
+        let task = Task { @MainActor () -> Bool in
+            _ = await previous?.value
+            return await work()
+        }
+        queued = task
+        return task
+    }
+
     /// Use the image in `data`, or the CD again with nil. False when `data` is not an image or the
     /// file could not be written or deleted; the current picture stays. A preview is what is stored,
     /// so `image`, read on the main thread as the views draw, never decodes a full-size photo.
