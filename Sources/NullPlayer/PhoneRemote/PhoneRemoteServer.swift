@@ -20,8 +20,15 @@ final class PhoneRemoteServer {
 
     /// The menu's switch, kept across launches. On without `isRunning` when the port could not be had.
     var isAllowed = UserDefaults.standard.bool(forKey: PhoneRemoteServer.enabledKey) {
-        didSet { UserDefaults.standard.set(isAllowed, forKey: Self.enabledKey) }
+        didSet {
+            switchChanges += 1
+            UserDefaults.standard.set(isAllowed, forKey: Self.enabledKey)
+        }
     }
+
+    /// Counts the switch's changes. A start that ends after one was asked for by an earlier switching on, and
+    /// its result is not the switch's any more: `isAllowed` can be on again for the start after it.
+    private(set) var switchChanges = 0
 
     static var port: UInt16 {
         let stored = UserDefaults.standard.integer(forKey: portKey)

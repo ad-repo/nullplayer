@@ -228,6 +228,7 @@ const ROW = 60, PAGE = 100, POLL = 1000;
 let state = null;       // the last state the player sent
 let stateAt = 0;        // when, on this phone's clock
 let pending = 0;        // commands not answered yet: an older state must not undo what was just pressed
+let newest = null;      // the newest state of their replies so far, by `serial`: they can come in any order
 let misses = 0;
 let timer = 0;
 
@@ -246,7 +247,8 @@ class Refusal extends Error {}
 const reason = (problem, slow) => problem instanceof Refusal ? problem.message
   : problem.name === 'AbortError' ? slow : $('offline').textContent;
 
-async function api(path, body, seconds = 8) {
+/// `read` takes the reply's body, inside the limit: a body can stall after its headers came.
+async function api(path, body, seconds = 8, read = reply => reply.json()) {
   const controller = new AbortController();
   const limit = setTimeout(() => controller.abort(), seconds * 1000);
   try {
@@ -258,7 +260,7 @@ async function api(path, body, seconds = 8) {
     // An open dialog lies above everything, the notice too.
     if (reply.status === 401) choices.close();
     if (!reply.ok) throw new Refusal(reply.status === 409 ? await reply.text() : "nullPlayer couldn't do that.");
-    return reply;
+    return await read(reply);
   } finally { clearTimeout(limit); }
 }
 
@@ -267,7 +269,7 @@ async function poll() {
   if (document.hidden) return;
   const sent = performance.now();
   try {
-    const fresh = await (await api('state')).json();
+    const fresh = await api('state');
     misses = 0;
     if (!pending && sent > lastCommand) apply(fresh);
   } catch { misses++; }
@@ -282,15 +284,19 @@ async function command(body, guess) {
   if (state && guess) { Object.assign(state, guess); render(); }
   pending++;
   let fresh;
-  try { fresh = await (await api('command', body)).json(); } catch { misses++; }
+  try { fresh = await api('command', body); } catch { misses++; }
   pending--;
   answered(fresh);
 }
 
-/// Shows the state a press led to. A newer press still on its way will bring its own.
+/// Shows the state a press led to. A newer press still on its way will bring its own, and the last reply to
+/// come is not always the newest state.
 function answered(fresh) {
   lastCommand = performance.now();
-  if (fresh && !pending) apply(fresh);
+  if (fresh && !(newest?.serial > fresh.serial)) newest = fresh;
+  if (pending) return;
+  if (newest) apply(newest);
+  newest = null;
 }
 
 // ---- Choices and messages
@@ -441,7 +447,7 @@ async function loadCover(revision) {
   let url = null;
   if (revision) {
     // Fetched, not linked: an <img> cannot show the key.
-    try { url = URL.createObjectURL(await (await api('cover')).blob()); } catch { cover = undefined; return; }
+    try { url = URL.createObjectURL(await api('cover', null, 8, reply => reply.blob())); } catch { cover = undefined; return; }
   }
   if (cover !== revision) { if (url) URL.revokeObjectURL(url); return; }
   const old = image.src;
@@ -504,7 +510,7 @@ async function loadPage(number) {
   const asked = pages;
   asked.set(number, null);
   try {
-    const page = await (await api(`queue?offset=${number * PAGE}&limit=${PAGE}`)).json();
+    const page = await api(`queue?offset=${number * PAGE}&limit=${PAGE}`);
     // The queue changed on the way: a newer state asks again.
     if (asked !== pages || page.version !== state.queueVersion) { asked.delete(number); return; }
     pages.set(number, page.rows);
@@ -571,7 +577,7 @@ const search = dragger(async text => {
   hint.textContent = 'Searching…';
   show(hint, true);
   try {
-    const result = await (await api('search?q=' + encodeURIComponent(text), null, 60)).json();
+    const result = await api('search?q=' + encodeURIComponent(text), null, 60);
     searched = text;
     again = result.skipped.length > 0;
     $('hits').replaceChildren(...result.rows.map((hit, row) => makeHit(result.id, row, hit)));
@@ -601,7 +607,7 @@ function makeHit(id, row, hit) {
   const pick = async (how, said) => {
     toast(`${said} ${hit.title}…`, true);
     // An artist's or a playlist's songs are fetched first, which can take a while. Polls go on meanwhile.
-    try { answered(await (await api('pick', { search: id, row, how }, 60)).json()); toast(`${said} ${hit.title}`); }
+    try { answered(await api('pick', { search: id, row, how }, 60)); toast(`${said} ${hit.title}`); }
     catch (problem) { again = true; toast(reason(problem, 'That took too long.')); }
   };
   const element = make('div', 'row'), play = make('button', 'lines');

@@ -49,6 +49,8 @@ final class PhoneRemoteTests: XCTestCase {
         for field in ["playing", "position", "duration", "volume", "shuffle", "repeats", "queue", "queueVersion", "queueCount"] {
             XCTAssertNotNil(state?[field], field)
         }
+        // Replies can cross on their way: the page keeps the one read last.
+        XCTAssertGreaterThan(PhoneRemoteState.current().serial, try XCTUnwrap(state?["serial"] as? Int))
     }
 
     func testAnUnknownPathOrCommandIsRefused() async {
@@ -117,7 +119,8 @@ final class PhoneRemoteTests: XCTestCase {
             .resolve(CLIOptions(source: "jellyfin", playlist: "Evening")),
             .info,
         ]
-        let search = PhoneRemoteSearch.keep(targets.map { MCPTools.Hit(label: "", target: $0, score: 1) }, skipped: [])
+        let search = PhoneRemoteSearch.keep(targets.map { MCPTools.Hit(label: "", target: $0, score: 1) }, skipped: [],
+                                            in: PhoneRemoteSearch.selections())
         XCTAssertEqual(search.rows.map { [$0.kind.rawValue, $0.title, $0.detail] }, [
             ["artist", "Radiohead", "Plex"],
             ["album", "Kid A", "Radiohead · Plex"],
@@ -129,7 +132,8 @@ final class PhoneRemoteTests: XCTestCase {
     func testARowIsPickedFromTheSearchThatListedIt() {
         func search(_ title: String) -> String {
             let target = MCPRefTarget.resolve(CLIOptions(source: "plex", playlist: title))
-            return PhoneRemoteSearch.keep([MCPTools.Hit(label: title, target: target, score: 1)], skipped: []).id
+            return PhoneRemoteSearch.keep([MCPTools.Hit(label: title, target: target, score: 1)], skipped: [],
+                                          in: PhoneRemoteSearch.selections()).id
         }
         let first = search("First"), second = search("Second")
         XCTAssertEqual(PhoneRemoteSearch.hit(0, of: first)?.label, "First")
@@ -144,6 +148,42 @@ final class PhoneRemoteTests: XCTestCase {
         XCTAssertEqual(response.statusCode, .conflict)
         let reason = String(decoding: try await response.bodyData, as: UTF8.self)
         XCTAssertTrue(reason.contains("Search again"), reason)
+    }
+
+    /// An artist's or an album's row is its name, which the library selected since can have too.
+    func testARowKeptByNameIsRefusedOnceAnotherLibraryIsSelected() async throws {
+        let song = Track(url: URL(fileURLWithPath: "/music/a.mp3"), title: "Idioteque")
+        let hits = [MCPRefTarget.resolve(CLIOptions(source: "plex", artist: "Radiohead")),
+                    .resolve(CLIOptions(source: "plex", artist: "Radiohead", album: "Kid A")),
+                    .resolve(CLIOptions(source: "jellyfin", playlist: "Evening")),
+                    .tracks([song])].map { MCPTools.Hit(label: "", target: $0, score: 1) }
+        var searched = PhoneRemoteSearch.selections()
+        let same = PhoneRemoteSearch.keep(hits, skipped: [], in: searched).id
+        XCTAssertEqual((0..<4).map { PhoneRemoteSearch.hit($0, of: same) != nil }, [true, true, true, true])
+        searched["plex"] = "another server\nanother library"
+        let moved = PhoneRemoteSearch.keep(hits, skipped: [], in: searched).id
+        XCTAssertEqual((0..<4).map { PhoneRemoteSearch.hit($0, of: moved) != nil }, [false, false, true, true],
+                       "Jellyfin is where it was, and a song holds its own file")
+        let response = await reply(.POST, "/api/pick", key: "right", body: #"{"search":"\#(moved)","row":1,"how":"replace"}"#)
+        XCTAssertEqual(response.statusCode, .conflict)
+        let reason = String(decoding: try await response.bodyData, as: UTF8.self)
+        XCTAssertTrue(reason.contains("Search again"), reason)
+    }
+
+    /// Play and Replace Queue would leave an empty queue in place of the one playing.
+    func testReplacingTheQueueWithFilesThatAreGoneIsRefused() async throws {
+        let engine = WindowManager.shared.audioEngine
+        let before = engine.playlist
+        defer { engine.setPlaylistTracks(before) }
+        engine.setPlaylistTracks(tracks(3))
+        let gone = Track(url: URL(fileURLWithPath: "/nowhere/\(UUID().uuidString).mp3"), title: "Gone")
+        let search = PhoneRemoteSearch.keep([MCPTools.Hit(label: "Gone", target: .tracks([gone]), score: 1)], skipped: [],
+                                            in: PhoneRemoteSearch.selections())
+        let response = await reply(.POST, "/api/pick", key: "right", body: #"{"search":"\#(search.id)","row":0,"how":"replace"}"#)
+        XCTAssertEqual(response.statusCode, .conflict)
+        let reason = String(decoding: try await response.bodyData, as: UTF8.self)
+        XCTAssertTrue(reason.contains("Gone was not found"), reason)
+        XCTAssertEqual(engine.playlist.map(\.title), ["Song 0", "Song 1", "Song 2"])
     }
 
     /// A Mac showing films stays on them: no other library is selected, and the reason is the phone's to show.
@@ -209,6 +249,36 @@ final class PhoneRemoteTests: XCTestCase {
         _ = await reply(.POST, "/api/command", key: "right", body: #"{"action":"next"}"#)
         XCTAssertEqual(engine.currentIndex, 0)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1)
+    }
+
+    /// On a cast the queue moves to a file's row at once, and its song is the current one when the device took it.
+    func testASkipOnACastIsAnsweredOnceTheDeviceTookTheSong() async throws {
+        let engine = WindowManager.shared.audioEngine, casts = CastManager.shared
+        let before = engine.playlist, session = casts.debugActiveSessionForTesting
+        defer {
+            casts.isCastingTrackChange = false
+            casts.debugActiveSessionForTesting = session
+            engine.clearPlaylist()
+            engine.setPlaylistTracks(before)
+        }
+        engine.setPlaylistTracks(tracks(2))
+        engine.selectTrackForDisplay(at: 0)
+        casts.debugSetAudioCastSessionForTesting(
+            device: CastDevice(id: "skip", name: "Test", type: .sonos, address: "192.0.2.1", port: 1400))
+        // A skip is on its way to the speaker, which refuses another until it answered: the queue is on the
+        // next row, and the song heard is still the current one.
+        engine.currentIndex = 1
+        casts.isCastingTrackChange = true
+        let answer = Task {
+            try await Task.sleep(for: .milliseconds(300))
+            casts.isCastingTrackChange = false
+            engine.publishCastRow(engine.playlist[1])
+        }
+        defer { answer.cancel() }
+        let response = await reply(.POST, "/api/command", key: "right", body: #"{"action":"next"}"#)
+        let state = try JSONSerialization.jsonObject(with: await response.bodyData) as? [String: Any]
+        XCTAssertEqual(state?["index"] as? Int, 1)
+        XCTAssertEqual(state?["title"] as? String, "Song 1", "the row's own song, not the one before it")
     }
 
     func testARequestForTheQueueGetsOnlyTheRowsItNames() {
@@ -298,6 +368,36 @@ final class PhoneRemoteTests: XCTestCase {
         items = try XCTUnwrap(ContextMenuBuilder.phoneRemoteItem().submenu).items
         XCTAssertEqual(items[0].state, .off)
         XCTAssertFalse(items.contains { $0.title.hasPrefix("Not running") })
+    }
+
+    /// A start that fails after the switch went off and on again leaves the switch to the start after it.
+    func testAStartOutlivedByTheSwitchLeavesItAlone() async throws {
+        let taken = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(taken) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(taken, $0, size) == 0 && getsockname(taken, $0, &size) == 0 }
+        }
+        XCTAssertTrue(bound)
+        let server = PhoneRemoteServer.shared, defaults = UserDefaults.standard
+        let port = defaults.object(forKey: PhoneRemoteServer.portKey)
+        let enabled = defaults.object(forKey: PhoneRemoteServer.enabledKey), allowed = server.isAllowed
+        defer {
+            server.isAllowed = allowed
+            defaults.set(enabled, forKey: PhoneRemoteServer.enabledKey)
+            defaults.set(port, forKey: PhoneRemoteServer.portKey)
+        }
+        defaults.set(Int(UInt16(bigEndian: address.sin_port)), forKey: PhoneRemoteServer.portKey)
+        server.isAllowed = false
+        MenuActions.shared.togglePhoneRemote()
+        MenuActions.shared.togglePhoneRemote()
+        // On again, as the menu sets it before the next start.
+        server.isAllowed = true
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(server.isRunning)
+        XCTAssertTrue(server.isAllowed)
     }
 
     func testTheQRCodeReadsBackAsTheLink() throws {

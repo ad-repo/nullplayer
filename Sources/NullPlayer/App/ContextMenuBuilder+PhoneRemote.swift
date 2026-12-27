@@ -42,13 +42,15 @@ extension MenuActions {
                 return
             }
             server.isAllowed = true
+            let change = server.switchChanges
             Task { @MainActor in
                 do {
                     try await server.start()
                     // It can be switched off again while it starts. Then there is no code to show, and nothing failed.
-                    if server.isAllowed { PhoneRemotePairingWindow.show() }
+                    if server.switchChanges == change { PhoneRemotePairingWindow.show() }
                 } catch {
-                    guard server.isAllowed else { return }
+                    // Switched off and on again, the switch is the next start's to clear.
+                    guard server.switchChanges == change else { return }
                     server.isAllowed = false
                     let alert = NSAlert()
                     alert.messageText = "Phone Remote couldn't start"

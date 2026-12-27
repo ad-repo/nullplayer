@@ -51,28 +51,41 @@ struct PhoneRemoteSearch: Encodable {
 
     /// The rows of the last searches, so a phone names one by its place. Several, since phones share them and
     /// a row can be picked while the next search runs.
-    @MainActor private static var recent: [(id: String, hits: [MCPTools.Hit])] = []
+    @MainActor private static var recent: [(id: String, hits: [MCPTools.Hit], selections: [String: String])] = []
 
+    /// Each source's server and library as they are now.
     @MainActor
-    static func run(_ query: String) async -> PhoneRemoteSearch {
-        // The library someone has open on the Mac stays open: a phone must not switch it, nor save another.
-        let (found, skipped) = await MCPTools.hits(query, source: nil, kind: nil, keepsLibrary: true)
-        // Near misses are for a model to weigh.
-        return keep(Array(found.filter { $0.score >= MCPTools.closeMatch }.prefix(maxRows)), skipped: skipped)
+    static func selections() -> [String: String] {
+        Dictionary(uniqueKeysWithValues: MCPTools.sources.map { ($0, CLISourceResolver.selection(source: $0)) })
     }
 
     @MainActor
-    static func keep(_ hits: [MCPTools.Hit], skipped: [String]) -> PhoneRemoteSearch {
+    static func run(_ query: String) async -> PhoneRemoteSearch {
+        let searched = selections()
+        // The library someone has open on the Mac stays open: a phone must not switch it, nor save another.
+        let (found, skipped) = await MCPTools.hits(query, source: nil, kind: nil, keepsLibrary: true)
+        // Near misses are for a model to weigh.
+        return keep(Array(found.filter { $0.score >= MCPTools.closeMatch }.prefix(maxRows)), skipped: skipped, in: searched)
+    }
+
+    /// `searched`: the `selections()` the hits were found in.
+    @MainActor
+    static func keep(_ hits: [MCPTools.Hit], skipped: [String], in searched: [String: String]) -> PhoneRemoteSearch {
         let listed = hits.compactMap { hit in Row(hit.target).map { (hit, $0) } }
         let id = UUID().uuidString
-        recent = Array((recent + [(id, listed.map(\.0))]).suffix(8))
+        recent = Array((recent + [(id, listed.map(\.0), searched)]).suffix(8))
         return PhoneRemoteSearch(id: id, rows: listed.map(\.1), skipped: skipped)
     }
 
     @MainActor
     static func hit(_ row: Int, of id: String) -> MCPTools.Hit? {
-        guard let hits = recent.first(where: { $0.id == id })?.hits, hits.indices.contains(row) else { return nil }
-        return hits[row]
+        guard let search = recent.first(where: { $0.id == id }), search.hits.indices.contains(row) else { return nil }
+        let hit = search.hits[row]
+        // An artist, an album or a playlist is kept by name and looked up again when picked. Another server or
+        // library can have the name too, so the row is good only while the one searched is still selected.
+        if case .resolve(let options) = hit.target, let source = options.source,
+           search.selections[source] != CLISourceResolver.selection(source: source) { return nil }
+        return hit
     }
 
     /// What the page sends to play or queue a row.

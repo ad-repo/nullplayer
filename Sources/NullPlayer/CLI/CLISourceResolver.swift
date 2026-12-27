@@ -330,6 +330,19 @@ struct CLISourceResolver {
         }
     }
 
+    /// The server and library a source's lookups by name go to now, as one value that changes when either does.
+    static func selection(source: String) -> String {
+        let ids: [String?]
+        switch source {
+        case "plex": ids = [PlexManager.shared.currentServer?.id, PlexManager.shared.currentLibrary?.id]
+        case "subsonic": ids = [SubsonicManager.shared.currentServer?.id, SubsonicManager.shared.currentMusicFolder?.id]
+        case "jellyfin": ids = [JellyfinManager.shared.currentServer?.id, JellyfinManager.shared.currentMusicLibrary?.id]
+        case "emby": ids = [EmbyManager.shared.currentServer?.id, EmbyManager.shared.currentMusicLibrary?.id]
+        default: ids = []
+        }
+        return ids.map { $0 ?? "" }.joined(separator: "\n")
+    }
+
     // MARK: - Content Resolution
 
     private static func resolveFile(_ path: String) throws -> CLIResolveResult {

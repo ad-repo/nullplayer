@@ -476,6 +476,10 @@ extension MCPTools {
         let tracks = try await self.tracks(of: target, label: label)
         if let epoch, !TrackVerb.isCurrentPlay(epoch) { throw MCPToolError("\(label) was superseded by a later play.") }
         guard !tracks.isEmpty else { throw MCPToolError("\(label) has no tracks.") }
+        // `loadTracks` leaves out files that are gone, and with none left would put an empty queue in this one's place.
+        if verb == .playAndReplaceQueue, !tracks.contains(where: AudioEngine.isLoadable) {
+            throw MCPToolError("\(label) was not found: its files are missing. The queue is as it was.")
+        }
         let before = engine.currentTrack?.id
         verb.perform(tracks)
         if verb.startsPlayback { await settle { engine.state == .playing && engine.currentTrack?.id != before } }

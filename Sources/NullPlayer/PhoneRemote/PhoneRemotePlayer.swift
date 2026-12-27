@@ -35,9 +35,14 @@ struct PhoneRemoteState: Encodable {
     var queueCount: Int
     /// The current row; nil when there is none.
     var index: Int?
+    /// Counts the states read: of two replies, the one with the higher number is the newer.
+    var serial: Int
+
+    @MainActor private static var read = 0
 
     @MainActor
     static func current() -> PhoneRemoteState {
+        read += 1
         let windows = WindowManager.shared, engine = windows.audioEngine
         let isVideo = windows.isVideoActivePlayback
         let track = isVideo ? nil : engine.currentTrack
@@ -58,7 +63,8 @@ struct PhoneRemoteState: Encodable {
             queue: PhoneRemoteQueue.currentRevision(),
             queueVersion: engine.playlistVersion,
             queueCount: engine.playlist.count,
-            index: engine.playlist.indices.contains(engine.currentIndex) ? engine.currentIndex : nil)
+            index: engine.playlist.indices.contains(engine.currentIndex) ? engine.currentIndex : nil,
+            serial: read)
         // A station's song is the title, and the station takes the artist's line.
         if let track, track.isRadioOrigin, let song = RadioManager.shared.currentMetadataTitle, !song.isEmpty {
             state.title = song
@@ -165,14 +171,22 @@ enum PhoneRemoteCommand {
         func isPlaying() -> Bool { isVideo ? windows.isVideoPlaying : engine.state == .playing }
         let wasPlaying = isPlaying()
         func setPlaying(_ playing: Bool) async {
-            guard wasPlaying != playing else { return }
+            // A cast's state follows its device, so a press can come while the one before it is on its way
+            // there. It is sent after it, not dropped as a repeat.
+            guard wasPlaying != playing || (!isVideo && engine.isCastingActive) else { return }
             windows.perform(playing ? .play : .pause)
-            await MCPTools.settle { isPlaying() != wasPlaying }
+            await MCPTools.settle { isPlaying() == playing }
+        }
+        // On a cast the queue moves to a file's row at once, and its song is the current one only when the device
+        // took it. A cast that fails puts the queue back.
+        func hasRowsSong() -> Bool {
+            guard engine.isAudioCastRoutingActive, engine.playlist.indices.contains(engine.currentIndex) else { return true }
+            return engine.playlist[engine.currentIndex].id == engine.currentTrack?.id
         }
         func skip(_ step: () -> Void) async {
             step()
             // The queue moves at once, or not at all; the song starts later. A film is skipped along, not changed.
-            if !isVideo { await MCPTools.settle { isPlaying() == wasPlaying } }
+            if !isVideo { await MCPTools.settle { isPlaying() == wasPlaying && hasRowsSong() } }
         }
         switch self {
         case .play: await setPlaying(true)
@@ -185,7 +199,7 @@ enum PhoneRemoteCommand {
         case .jump(let target, let id):
             guard engine.playlist.indices.contains(target), engine.playlist[target].id.uuidString == id else { return }
             engine.playTrack(at: target)
-            await MCPTools.settle { engine.currentIndex == target && engine.state == .playing }
+            await MCPTools.settle { engine.currentIndex == target && engine.state == .playing && hasRowsSong() }
         case .seek(let seconds):
             let duration = isVideo ? windows.videoDuration : engine.duration
             guard duration.isFinite, duration > 0 else { return }

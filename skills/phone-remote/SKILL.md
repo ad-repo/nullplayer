@@ -28,7 +28,8 @@ Unpair All Phones cannot change a key given that way.
 
 The tick is the setting (`isAllowed`), not whether the server runs. When another app had the port at launch, the
 setting stays on and the menu says **Not running** under it; switching it off and on tries again. Switching it on
-by hand while the port is taken shows an alert and leaves it off.
+by hand while the port is taken shows an alert and leaves it off. A start's result is the switch's only while the
+switch has not changed since (`switchChanges`): off and on again, the start after it has its own.
 
 ## Pairing and what it protects
 
@@ -54,12 +55,17 @@ by hand while the port is taken shows an alert and leaves it off.
 | `GET /api/state` | what plays, position, volume, shuffle, repeat, sleep timer, output; asked once a second |
 | `GET /api/queue?offset=&limit=` | rows, at most 200, and the `version` of the queue they are from |
 | `GET /api/cover` | the current cover as a JPEG |
-| `GET /api/search?q=` | up to 60 matches from every connected source, by `MCPTools.hits`, and the sources that failed; `q` counts up to 200 characters |
+| `GET /api/search?q=` | up to 60 matches from every connected source, by `MCPTools.hits`, and the sources that failed; `q` counts up to 200 characters. A local playlist is not among them: `MCPTools.sourceHits` asks only servers for playlists |
 | `POST /api/command` | does one `PhoneRemoteCommand`, waits for it to take, and replies with the new state; 400 when a field its action needs is missing |
 | `POST /api/pick` | plays or queues a search's row by `MCPTools.perform`; the state, or 409 with the reason as text |
 
 - **A row is named twice.** `jump` carries the row and its track's id, and a pick carries the search's id, so a
   list that changed since the phone drew it never plays the wrong song.
+- **An artist, album or playlist row is kept by name**, and looked up again when picked. A search keeps each
+  source's server and library with its rows (`CLISourceResolver.selection`), and a pick after either changed is
+  refused with "Search again": another library can have the name too.
+- **Play and Replace Queue is refused when none of the files exist** (`MCPTools.perform`, so for the MCP server's
+  `play` too): `loadTracks` would leave an empty queue in place of the one playing.
 - **Search and picking belong to the MCP server's tools.** Fix matching there, not here.
 - **The phone never selects another library on the Mac.** Its searches, and the rows they return, pass
   `keepsLibrary`: a server showing films is not searched, and the page says to choose a music library on the Mac.
@@ -67,7 +73,11 @@ by hand while the port is taken shows an alert and leaves it off.
 - **The queue has two stamps in the state.** `queue` changes with its songs and their order, and the page goes back to
   the current song. `queueVersion` also changes when a row is filled in, such as a length read later, and the page
   only reads its rows again. It is the engine's `playlistVersion`, so a poll does not read a long queue to compare it.
-- A command waits up to 1.5 s for its result, a seek on a cast too, so the reply is not the state before it.
+- A command waits up to 1.5 s for its result, a seek on a cast too, so the reply is not the state before it. A skip
+  or a jump on a cast waits for the device to take the song: the queue moves to a file's row before that.
+- Play and pause do nothing when the player already does so, except on an audio cast: its state follows the device,
+  so a press can come while the one before it is on its way, and is sent after it.
+- `serial` counts the states read. Replies can cross on their way, and the page keeps the highest.
 - Shuffle is one value, `off`, `songs` or `albums`: the engine's `shuffleMode`.
 - **Pictures are scaled and encoded off the main thread**, and the icon, which needs no key, only once.
 
@@ -78,7 +88,9 @@ One file: HTML, CSS and plain JavaScript, with no library and no build step. Rul
 - The queue draws only the rows on screen; queues of 16,000 tracks are normal.
 - A slider sends its newest value once the last one was answered (`dragger`), never one request per movement.
 - A press shows its result at once (`guess`); the reply corrects it. A poll sent before a press is dropped, and
-  so is one during a command. A pick can take a minute, so polls go on during it.
+  so is one during a command. A pick can take a minute, so polls go on during it. Of several commands' replies the
+  page shows the one with the highest `serial`, once the last is in.
+- A request's time limit covers reading the reply's body (`api`'s `read`), not only its headers.
 - Typing searches from the third letter; the Search key sends any length.
 - Sending the same words again searches again only if a source was left out or a pick failed.
 - A request that failed is told by `reason`: the player's own words, or "Can't reach nullPlayer", never the browser's.
@@ -87,7 +99,8 @@ One file: HTML, CSS and plain JavaScript, with no library and no build step. Rul
 ## Testing
 
 - `PhoneRemoteTests`: the key, bad requests, queue paging, stale rows, rows filled in later,
-  shuffle, the sleep timer, a seek on a cast, search rows, the menu's switch, a taken port.
+  shuffle, the sleep timer, a seek and a skip on a cast, search rows, a row after its library changed, a
+  replacement with no file left, the menu's switch, a taken port, a start outlived by the switch.
 - **By hand, without a phone:** switch it on, choose **Copy Link** in the QR window and open it in any browser,
   then use the browser's device view for the phone layouts. The iOS Simulator's Safari can open it too.
 - A phone that cannot connect: same Wi-Fi (guest networks often block it), a VPN on either side, or macOS's
