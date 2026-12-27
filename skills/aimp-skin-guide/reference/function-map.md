@@ -343,7 +343,7 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | menu | `pmNowPlaying` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmNull` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmOpenVariants` | 1 (1) | NullPlayer's player menu | partial | unverified | answered elsewhere in 18 skins |
-| menu | `pmPlaylistList` | 1 (3) | one playlist | won't | unverified | answered elsewhere in 311 skins |
+| menu | `pmPlaylistList` | 1 (3) | the library source's playlists, the open one checked; the playlist menu where it has none | mapped | seen 5.40 | it lists its playlists under W10's key, the open one bold (#1240); answered elsewhere in 311 skins |
 | menu | `pmPowerMode` | 1 (2) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmSource` | 1 (1) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmStopOptions` | 1 (1) | sleep timer menu (`ContextMenuBuilder`) | mappable | unverified | opens the player menu today; answered elsewhere in 112 skins |

@@ -17,6 +17,10 @@ defect, not an unclassified change.
 A sixth, `sonique` (Sonique 1.x `.sgf`, `sonique-skin-guide`, backlog `tasks/SONIQUE_TASKS.md`), is
 public: the three modes drawn from the skin and driven, with real Sonique under Wine as its oracle.
 
+A seventh, `aimp` (`aimp-skin-guide`, `tasks/AIMP_TASKS.md`), runs real AIMP under Wine as its oracle;
+an eighth, `plexamp` (`.plexampskin`/`skin.json`, `plexamp-skin-guide`, `tasks/PLEXAMP_TASKS.md`), is
+DEBUG-only under construction, built from the format's published spec with Plexamp desktop as its oracle.
+
 **The reference implementation is `winamp-modern-skin-guide`**: the most successful engine here, and
 the model for the engine rules, the harness, the corpus census, the demand-driven backlog and the
 skill layout. `wmp-skin-guide` is the same shape at an earlier phase. Read whichever is closer to

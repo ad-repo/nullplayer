@@ -9,7 +9,8 @@
 # (Bento's 500x500 layout sits at the bottom of its 750x750 window); `.wmz` corona's
 # `transports_map.bmp` mapping colours under `bgTransports`; Audion `AUDION_RENDER_PROBE`; Sonique
 # `SoniqueSkinScene.hit` over the navigator canvas; AIMP `AIMP_RENDER_TARGETS` with
-# `AIMP_RENDER_ITEM=AioBody`. A window whose size is not the one measured fails rather than clicking
+# `AIMP_RENDER_ITEM=AioBody`; Plexamp (2026-12-25) the laid-out scene's key frames (`PlexampSkinStage.lastScene`,
+# its wheel's prev/toggle/next; pause and play are one toggle key). A window whose size is not the one measured fails rather than clicking
 # a guess: re-measure that skin from its probe and update the row.
 R=$(cd "$(dirname "$0")/../../.." && pwd)
 WH=$R/skills/app-control/scripts/winhelper; SNAP=$R/skills/app-control/scripts/playback-snapshot.sh
@@ -23,7 +24,8 @@ metal:Brushed Steel|344x145|25,126|95,126|60,126|165,126
 corona|596x468|341,319|285,319|285,319|366,319
 audion:Black Bar|1600x13|37,6|67,6|67,6|82,6
 sonique:BlueEyes|359x435|109,273|215,274|144,274|249,273
-aimp:soot|817x700|687,670|737,670|737,670|787,670'
+aimp:soot|817x700|687,670|737,670|737,670|787,670
+plexamp:ipod-nano-4th-generation|390x760|94,612|195,713|195,713|296,612'
 
 FAILED=0
 st() { "$SNAP" "$1" 2>/dev/null | sed -n 's/^engine state=\([a-z]*\).* index=\([0-9]*\)\/.*/\1 \2/p'; }

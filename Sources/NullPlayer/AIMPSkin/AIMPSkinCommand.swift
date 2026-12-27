@@ -17,6 +17,9 @@ enum AIMPSkinCommand: Hashable, Sendable, CustomStringConvertible {
     case set(AIMPSkinProvider, Double)
     /// A row of the skin's own playlist, double-clicked or entered in its quick search.
     case playRow(Int)
+    /// A playlist of the library's source, by ID, double-clicked in the skin's playlist tabs: it
+    /// replaces the queue and plays.
+    case openPlaylist(String)
     /// A script moved or sized a form's window (`FindObject('AIMPMainForm').Set('Width', …)`), in skin
     /// pixels: the window's to do, not the player's (`AIMPSkinMainWindowController.makeRuntime`).
     case place(form: String, AIMPSkinFormSide, Double)
@@ -28,6 +31,7 @@ enum AIMPSkinCommand: Hashable, Sendable, CustomStringConvertible {
         case .seek(let seconds): return "seek:\(seconds)"
         case .set(let provider, let value): return "set:\(provider):\(value)"
         case .playRow(let row): return "play:\(row)"
+        case .openPlaylist(let id): return "playlist:\(id)"
         case .place(let form, let side, let value): return "place:\(form).\(side.rawValue):\(value)"
         }
     }

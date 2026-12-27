@@ -116,12 +116,7 @@ class PlaylistWindowController: NSWindowController, PlaylistWindowProviding {
     /// player's own width. `.wal` wears that frame too, but only once its palette loads, after these
     /// limits are set, so it keeps the 275-pixel minimum; the step goes with the tiles
     /// (`isWidthStepped`).
-    private static var hasFreeMinimumWidth: Bool {
-        switch WindowManager.shared.runningControllerFamily {
-        case .audion, .wmp, .sonique, .aimp: return true
-        case .classic, .nullPlayerModern, .winampModern, .cube: return false
-        }
-    }
+    private static var hasFreeMinimumWidth: Bool { WindowManager.shared.runningControllerFamily.bringsOwnRuntime }
 
     /// The 25-pixel step holds only where PLEDIT tiles are drawn: kept under a `.wal` palette frame, it
     /// rounded the player's width up past the screen edge (B245).

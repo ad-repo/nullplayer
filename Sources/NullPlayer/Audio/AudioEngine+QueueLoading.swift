@@ -2,34 +2,35 @@ import AppKit
 import NullPlayerCore
 import Foundation
 
+/// A playlist as the queue knows it (`AudioEngine.queuePlaylist`), made by `LibraryPlayable.queuePlaylist`.
+struct QueuePlaylist: Equatable {
+    let name: String
+    /// Unlike its name, no other playlist's: the source and its server, then the playlist's own id there.
+    let id: String
+}
+
 extension AudioEngine {
     // MARK: - File Loading
 
-    /// Replaces the queue's tracks. A replacement is not the queue it was, so it drops the queue's name too;
-    /// a caller that loaded a playlist sets the name after this.
-    func replaceQueue(with tracks: [Track]) {
+    /// Replaces the queue's tracks, and with them the playlist it is: the one `tracks` are, nil for none.
+    func replaceQueue(with tracks: [Track], from source: QueuePlaylist? = nil) {
         playlist.removeAll()
         playlist.append(contentsOf: tracks)
-        playlistName = nil
+        queuePlaylist = source
     }
 
-    func loadFiles(_ urls: [URL]) {
+    func loadFiles(_ urls: [URL], from source: QueuePlaylist? = nil) {
         NSLog("loadFiles: %d URLs", urls.count)
         let tracks = importableTracks(urls)
-        loadTracks(tracks)
+        loadTracks(tracks, from: source)
         enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
 
     /// The playlist's Add ▸: `loadFiles` on an empty queue, otherwise appends behind it and leaves
     /// the current track playing.
     func appendFiles(_ urls: [URL]) {
-        // An empty queue loads, which replaces it and so drops its name; adding to it keeps the name.
-        guard !playlist.isEmpty else {
-            let name = playlistName
-            loadFiles(urls)
-            playlistName = name
-            return
-        }
+        // An empty queue loads, and stays the playlist it is.
+        guard !playlist.isEmpty else { return loadFiles(urls, from: queuePlaylist) }
         let tracks = importableTracks(urls)
         appendTracks(tracks)
         enrichPlaylistFormatsAsync(for: tracks.map(\.id))
@@ -102,24 +103,18 @@ extension AudioEngine {
         return RadioManager.shared.isActive && !shouldStopRadio
     }
     
-    /// Load tracks with metadata (for Plex and other sources with pre-populated info)
-    func loadTracks(_ tracks: [Track]) {
+    /// Whether `loadTracks` takes a track: a remote URL (a Plex or Subsonic stream) as it is, a local file while it exists.
+    static func isLoadable(_ track: Track) -> Bool {
+        track.url.scheme == "http" || track.url.scheme == "https" || FileManager.default.fileExists(atPath: track.url.path)
+    }
+
+    /// Load tracks with metadata (for Plex and other sources with pre-populated info). `source`: the
+    /// playlist they are.
+    func loadTracks(_ tracks: [Track], from source: QueuePlaylist? = nil) {
         NSLog("loadTracks: %d tracks, currentTrack=%@", tracks.count, currentTrack?.title ?? "nil")
         
-        // Filter out missing local files (remote URLs pass through)
-        var missingCount = 0
-        let validTracks = tracks.filter { track in
-            // Remote URLs (Plex/Subsonic streams) don't need file existence check
-            if track.url.scheme == "http" || track.url.scheme == "https" {
-                return true
-            }
-            // Local file - check existence
-            if FileManager.default.fileExists(atPath: track.url.path) {
-                return true
-            }
-            missingCount += 1
-            return false
-        }
+        let validTracks = tracks.filter(Self.isLoadable)
+        let missingCount = tracks.count - validTracks.count
         
         // Show single alert if any files were missing
         if missingCount > 0 {
@@ -153,7 +148,7 @@ extension AudioEngine {
         }
         isStreamingPlayback = false
         
-        replaceQueue(with: validTracks)
+        replaceQueue(with: validTracks, from: source)
 
         enrichPlaylistFormatsAsync(for: validTracks.map(\.id))
 
@@ -166,38 +161,10 @@ extension AudioEngine {
             }
             
             if wasCasting {
-                // When casting, don't set up local playback - just set the track metadata
-                // and cast to the active device
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-                // For streaming, update immediately since there's no async delay
-                if !isLocalFile {
-                    currentTrack = track
-                }
+                // When casting, don't set up local playback - just cast to the active device
                 _currentTime = 0
                 lastReportedTime = 0
-                
-                NSLog("loadTracks: casting is active, casting new track '%@' (local=%d)", track.title, isLocalFile ? 1 : 0)
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        // For local files, update UI after successful cast
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("loadTracks: failed to cast new track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        // Fall back to local playback if casting fails
-                        await MainActor.run {
-                            self.loadTrack(at: self.currentIndex)
-                            self.play()
-                        }
-                    }
-                }
+                castRequestedRow("loadTracks", previous: nil, playsLocally: true)
             } else {
                 // Normal local playback
                 NSLog("loadTracks: loading track at index %d", currentIndex)
@@ -320,6 +287,7 @@ extension AudioEngine {
         playlist.append(contentsOf: tracks)
         invalidateShufflePlaybackStateAfterPlaylistMutation()
         playlistDidChange()
+        enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
     
     /// Set the playlist from pre-built Track objects without starting playback.
@@ -458,6 +426,7 @@ extension AudioEngine {
         
         // Start playback if playlist was empty
         if wasEmpty && startPlaybackIfEmpty {
+            let previous = queuePosition
             if shuffleEnabled {
                 let insertedIndices = Array(insertIndex..<(insertIndex + tracks.count))
                 currentIndex = startShufflePlaybackCycle(preferredIndices: insertedIndices) ?? 0
@@ -470,37 +439,10 @@ extension AudioEngine {
             let wasCasting = isCastingActive
             
             if wasCasting {
-                // When casting, don't set up local playback - just update track metadata and cast
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-                // For streaming, update immediately since there's no async delay
-                if !isLocalFile {
-                    currentTrack = track
-                }
+                // When casting, don't set up local playback - just cast to the active device
                 _currentTime = 0
                 lastReportedTime = 0
-                
-                NSLog("insertTracksAfterCurrent: casting is active, casting track at index %d (local=%d)", currentIndex, isLocalFile ? 1 : 0)
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        // For local files, update UI after successful cast
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("insertTracksAfterCurrent: failed to cast track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        // Fall back to local playback if casting fails
-                        await MainActor.run {
-                            self.loadTrack(at: self.currentIndex)
-                            self.play()
-                        }
-                    }
-                }
+                castRequestedRow("insertTracksAfterCurrent", previous: previous, playsLocally: true)
             } else {
                 loadTrack(at: currentIndex)
                 // A failed load leaves `currentTrack` nil; see `playNow`.
@@ -509,6 +451,7 @@ extension AudioEngine {
         }
         
         playlistDidChange()
+        enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
     
     /// Insert tracks after current position and immediately play the first inserted track.
@@ -528,6 +471,7 @@ extension AudioEngine {
         )
         
         let previousIndex = currentIndex
+        let previous = queuePosition
         let insertIndex = currentIndex >= 0 ? currentIndex + 1 : 0
         let insertedRange = insertIndex..<(insertIndex + tracks.count)
         
@@ -547,37 +491,11 @@ extension AudioEngine {
         let wasCasting = isCastingActive
         
         if wasCasting {
-            // When casting, don't set up local playback - just update track metadata and cast
-            let track = playlist[currentIndex]
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-            
-            // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-            // For streaming, update immediately since there's no async delay
-            if !isLocalFile {
-                currentTrack = track
-            }
+            // When casting, don't set up local playback - just cast to the active device
             _currentTime = 0
             lastReportedTime = 0
-            
-            NSLog("playNow: casting is active, casting track at index %d (local=%d)", currentIndex, isLocalFile ? 1 : 0)
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    // For local files, update UI after successful cast
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("playNow: failed to cast track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    // Fall back to local playback if casting fails
-                    await MainActor.run {
-                        self.loadTrack(at: self.currentIndex)
-                        self.play()
-                    }
-                }
-            }
+            castRequestedRow("playNow", passingOver: .within(insertedRange),
+                             previous: previous, playsLocally: true)
         } else {
             startPlayNowLocally(PlayNowRequest(insertedRange: insertedRange,
                                                insertedTrackIDs: tracks.map(\.id),
@@ -586,6 +504,7 @@ extension AudioEngine {
         }
         
         playlistDidChange()
+        enrichPlaylistFormatsAsync(for: tracks.map(\.id))
     }
 
     func startPlayNowLocally(_ request: PlayNowRequest) {

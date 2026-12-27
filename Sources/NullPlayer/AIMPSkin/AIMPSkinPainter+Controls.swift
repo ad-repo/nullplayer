@@ -286,80 +286,22 @@ extension AIMPSkinPainter {
             : CGRect(x: rect.minX + along, y: rect.minY + ((rect.height - s.height) / 2).rounded(), width: s.width, height: s.height)
     }
 
-    /// AIMP 4's playlist tabs (`TabControl` over `prvPlaylistManager`): NullPlayer's one playlist (or
-    /// its library), its tab lit, in `FontPlayingActive` while it plays (FUi's red "Default").
-    func drawTabControl(_ tabs: AIMPSkinControl.Tabs, library: Bool, playing: Bool, image: AIMPSkinImage?, in control: CGRect) {
-        let caption = library ? (tabs.listsSources ? "Local files" : "Music Library") : host.player.playlistName
-        let font = self.font(playing && !library ? tabs.playingFont : tabs.font)
-        inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: true) { rect, clip in
-            drawTab(tabs, caption: caption, font: font, vertical: control.height > control.width, in: rect, clip: clip ?? control)
-        }
-    }
-
-    private func drawTab(_ tabs: AIMPSkinControl.Tabs, caption: String, font: AIMPSkinFont, vertical: Bool, in rect: CGRect, clip: CGRect) {
-        let tabImage = self.image(tabs.picture) ?? self.image(tabs.optionsPicture)
-        let size = tabImage?.frameSize ?? CGSize(width: rect.width, height: 20)
-        // A row of tabs: as wide as its caption needs, at least its picture.
-        let width = vertical ? rect.width : min(rect.width, max(size.width, canvas.width(caption, font: font) + 24))
-        // The tab at its picture's height, the control cutting off what runs past it: AIMP Modern
-        // v3.63's 35-px library tab in a 25-px control set 9 px above its row, its caption centred on
-        // the whole tab, in the part that shows.
-        let box = CGRect(x: rect.minX, y: rect.minY, width: width, height: vertical ? min(rect.height, size.height) : size.height)
-        drawTabBox(tabs, picture: tabImage, caption: caption, font: font, lit: true, box: box, clip: clip)
-    }
-
-    /// One tab in `box`: its picture (the second frame when `lit`), and its caption `TextOffsetsActive`
-    /// in from the tab's edges, centred unless `TextAlignment` says not: AIMP 5.40 starts FUi's
-    /// left-justified "Default" at its 30-px offset.
-    private func drawTabBox(_ tabs: AIMPSkinControl.Tabs, picture: AIMPSkinImage?, caption: String, font: AIMPSkinFont, lit: Bool,
-                            box: CGRect, clip: CGRect) {
-        paint(picture, in: box, frame: picture?.litFrame(lit) ?? 0)
-        let inner = tabs.offsets?.inset(box) ?? box.insetBy(dx: 6, dy: 0)
-        canvas.draw(caption, font: font, at: CGPoint(x: inner.minX, y: inner.midY), centeredIn: tabs.alignment == .center ? inner : nil,
-                    clippedTo: box.intersection(clip), rightAligned: tabs.alignment == .right, alignedIn: inner)
-    }
-
-    /// A tab control's tabs over a tabbed group's pages: each its picture's first frame, the shown
-    /// page's its second (Bliss_AIO's lit tab), its caption `TextOffsetsActive` in, as `drawTab`.
-    func drawPageTabs(_ tabs: AIMPSkinControl.Tabs, _ pageTabs: [AIMPSkinPageTab], image: AIMPSkinImage?, in control: CGRect) {
-        inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: true) { _, clip in
-            let picture = self.image(tabs.picture) ?? self.image(tabs.optionsPicture)
-            for tab in pageTabs {
-                drawTabBox(tabs, picture: picture, caption: tab.caption, font: self.font(tab.font), lit: tab.lit,
-                           box: tab.rect, clip: clip ?? control)
+    /// A tab control's background, then its tabs, as the layout placed them (`AIMPSkinTab`).
+    func drawTabs(_ tabs: [AIMPSkinTab], picture: AIMPSkinImage?, clip: CGRect?, image: AIMPSkinImage?, in control: CGRect) {
+        paint(image, in: control)
+        guard clip?.isEmpty != true else { return }
+        context.saveGState()
+        if let clip { context.clip(to: clip) }
+        for tab in tabs {
+            paint(picture, in: tab.rect, frame: picture?.litFrame(tab.lit) ?? 0)
+            let font = self.font(tab.font), box = tab.captionBox
+            if tab.isLoading {
+                canvas.drawSpinner(in: box, of: tab.rect, alignment: tab.alignment, argb: font.color)
+            } else {
+                canvas.draw(tab.caption, font: font, at: CGPoint(x: box.minX, y: box.midY), centeredIn: tab.alignment == .center ? box : nil,
+                            clippedTo: tab.captionClip, overflow: .ellipsize, rightAligned: tab.alignment == .right, alignedIn: box)
             }
         }
-    }
-
-    /// The playlist tabs: NullPlayer has the one playlist, its tab lit (the active frame, the
-    /// second), at the start of the row or the top of the column.
-    func drawPlaylistTabs(_ tabs: AIMPSkinControl.Tabs, playing: Bool, image: AIMPSkinImage?, in control: CGRect) {
-        inTabRow(tabs, image: image, control: control, clipsWithoutOffsets: false) { rect, clip in
-            let tab = self.image(tabs.optionsPicture)
-            let size = tab?.frameSize ?? CGSize(width: min(rect.width, 100), height: min(rect.height, 20))
-            let box = CGRect(origin: rect.origin, size: CGSize(width: tabs.isVertical ? rect.width : size.width, height: size.height))
-            paint(tab, in: box, frame: tab?.litFrame(true) ?? 0)
-            let inner = tabs.offsets?.inset(box) ?? box
-            canvas.draw(host.player.playlistName, font: self.font(playing ? tabs.playingFont : tabs.activeFont), at: CGPoint(x: inner.minX + 4, y: inner.midY),
-                        centeredIn: tabs.alignment == .center ? inner : nil, clippedTo: clip.map(inner.intersection) ?? inner)
-        }
-    }
-
-    /// A tab control's background, then `draw(row, clip)` in its row of tabs (`Tabs.row(in:)`),
-    /// clipped to the row within the control: a negative top offset paints nothing above the
-    /// control, a right or bottom one nothing past the row. Nothing more when the row has no room.
-    /// With no `TabsOffset`, a control that never clipped its tab (`PlaylistTabs`, whose picture
-    /// may be wider than it) still does not: `clip` is nil.
-    private func inTabRow(_ tabs: AIMPSkinControl.Tabs, image: AIMPSkinImage?, control: CGRect, clipsWithoutOffsets: Bool,
-                          _ draw: (CGRect, CGRect?) -> Void) {
-        paint(image, in: control)
-        guard let row = tabs.row(in: control) else { return }
-        guard tabs.rowOffsets != nil || clipsWithoutOffsets else { return draw(row, nil) }
-        let clip = row.intersection(control)
-        guard !clip.isEmpty else { return }
-        context.saveGState()
-        context.clip(to: clip)
-        draw(row, clip)
         context.restoreGState()
     }
 

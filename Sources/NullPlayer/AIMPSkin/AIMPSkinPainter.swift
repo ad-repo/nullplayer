@@ -213,9 +213,7 @@ final class AIMPSkinPainter {
             drawScrollBar(image, thumb: thumb, length: length, share: share, track: track, arrows: arrows, in: rect)
         case .search(let text, let font, let fill, let hint, let indent):
             drawSearch(text, font: font, fill: fill, hint: hint, indent: indent, image: image, in: rect)
-        case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
-        case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
-        case .pageTabs(let tabs, let pageTabs): drawPageTabs(tabs, pageTabs, image: image, in: rect)
+        case .tabs(let tabs, let picture, let clip): drawTabs(tabs, picture: picture, clip: clip, image: image, in: rect)
         case .playlistBox(let font, let centred): drawPlaylistBox(image, font: font, centred: centred, in: rect)
         case .equalizer(let preamp, let curve): drawEqualizer(preamp: preamp, curve: curve, image: image, in: rect)
         case .coverArt(let cover): drawCoverArt(cover, mask: control.maskFrame, image: image, in: rect)

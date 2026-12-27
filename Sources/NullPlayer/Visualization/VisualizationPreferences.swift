@@ -159,22 +159,21 @@ enum VisualizationPreferences {
         // "Purple Neon" here. They keep Classic's mode and fit-to-width keys, but the Spectrum
         // window's profile goes back to *this skin's* match: forget the skin it was matched for and
         // re-run the matcher, which overwrites the profile key before the reset posts its reload.
-        switch WindowManager.shared.runningControllerFamily {
-        case .classic:
-            WindowManager.shared.writeClassicVisualizationDefaultKeys(for: scope, defaults: defaults)
-            if scope == .mainWindow || scope == .all {
-                defaults.set(MainWindowVisMode.spectrum.rawValue, forKey: MainWindowVisMode.classicDefaultsKey)
-            }
-            return
-        case .winampModern, .wmp, .audion, .sonique, .aimp, .cube:
+        let family = WindowManager.shared.runningControllerFamily
+        if family.hostsForeignSkin {
             WindowManager.shared.writeClassicVisualizationDefaultKeys(for: scope, defaults: defaults)
             if scope == .spectrumWindow || scope == .all {
                 VisClassicProfileMatcher.forgetAppliedSkin(for: [.spectrumWindow], defaults: defaults)
                 WindowManager.shared.applyHostedVisClassicSkinDefault(notify: false, defaults: defaults)
             }
             return
-        case .nullPlayerModern:
-            break
+        }
+        if family == .classic {
+            WindowManager.shared.writeClassicVisualizationDefaultKeys(for: scope, defaults: defaults)
+            if scope == .mainWindow || scope == .all {
+                defaults.set(MainWindowVisMode.spectrum.rawValue, forKey: MainWindowVisMode.classicDefaultsKey)
+            }
+            return
         }
 
         let skin = ModernSkinEngine.shared.currentSkin

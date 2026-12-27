@@ -1,0 +1,50 @@
+{
+ "format": 0,
+ "name": "ProbeC",
+ "author": {
+  "name": "NullPlayer probe"
+ },
+ "landscape": "root",
+ "root": {
+  "type": "box",
+  "fill": "#000000",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "box",
+    "safe": "both",
+    "style": {
+     "flex": 1
+    },
+    "children": [
+     {
+      "type": "box",
+      "fill": "#ff0000",
+      "style": {
+       "flex": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "below": {
+  "type": "box",
+  "fill": "#00ff00",
+  "style": {
+   "flex": 1,
+   "minHeight": 400
+  },
+  "children": [
+   {
+    "type": "box",
+    "fill": "#ff00ff",
+    "style": {
+     "height": 100
+    }
+   }
+  ]
+ }
+}

@@ -276,9 +276,7 @@ extension LibraryBrowserModel {
 
     private func buildPlexPlaylistItems() {
         var rows: [LibraryBrowserItem] = []
-        // Audio playlists only, de-duplicated by title (Plex sometimes returns duplicates with different IDs)
-        var seenTitles = Set<String>()
-        let playlists = plex.playlists.filter { $0.isAudioPlaylist && seenTitles.insert($0.title.lowercased()).inserted }
+        let playlists = PlexIdentity.uniquePlaylists(plex.playlists.filter(\.isAudioPlaylist), title: \.title)
         for playlist in menuSorted(playlists, name: \.title, created: { $0.addedAt }) {
             rows.append(LibraryBrowserItem(id: playlist.id, title: playlist.title, info: LibraryBrowserItem.countLabel(playlist.leafCount, "track"), indentLevel: 0, hasChildren: playlist.leafCount > 0, type: .plexPlaylist(playlist)))
             guard isExpanded(.plexPlaylist, playlist.id), let tracks = plex.playlistTracks[playlist.id] else { continue }

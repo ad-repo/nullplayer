@@ -8,6 +8,8 @@
 #           or a bundled family skin:        modern:NeonWave   metal:"Brushed Steel"
 #           or an installed Audion face:     audion:AppleClassic   audion:"Black Bar"
 #           or an installed Sonique skin:    sonique:BlueEyes      (DEBUG; -soniqueSkinMode mid|small after --)
+#           or an installed Plexamp skin:    plexamp:wheel   plexamp:ipod-nano-4th-generation   (DEBUG)
+#           or a Plexamp skin by path:       /abs/x.plexampskin   /abs/folder/skin.json   (DEBUG; imported)
 #           or an installed AIMP skin:       aimp:"28_Kenwood_KX-800"   /abs/AIMPSkins/x.acs4
 #           or cube mode with its saved faces: cube
 #
@@ -67,6 +69,9 @@ case "$SKIN" in
             NAME=$(basename "${FILE%.*}") ;;
   sonique:*) FAMILY=sonique; NAME="${SKIN#sonique:}"; FILE="$SUPPORT/SoniqueSkins/$NAME.sgf"
             [ -f "$FILE" ] || { echo "LAUNCH FAIL: no installed Sonique skin '$NAME' (no $FILE)"; exit 1; } ;;
+  plexamp:*) FAMILY=plexamp; NAME="${SKIN#plexamp:}"; FILE="$SUPPORT/PlexampSkins/$NAME.plexampskin"
+            [ -f "$FILE" ] || FILE="$SUPPORT/PlexampSkins/$NAME.json"
+            [ -f "$FILE" ] || { echo "LAUNCH FAIL: no installed Plexamp skin '$NAME' (no $SUPPORT/PlexampSkins/$NAME.plexampskin|json)"; exit 1; } ;;
   /*)       FILE="$SKIN" ;;
   *)  # "corona" matches any family; "corona.wmz" pins one. Never guess between families.
       case "$SKIN" in *.wsz|*.whsz|*.wal|*.wmz|*.acs|*.acs[2345]|*.WSZ|*.WAL|*.WMZ|*.ACS|*.ACS[2345]) PAT="$SKIN" ;; *) PAT="$SKIN.*" ;; esac
@@ -89,6 +94,8 @@ if [ -z "$FAMILY" ]; then
     wsz|whsz) FAMILY=classic ;;
     wal)      FAMILY=winampModern ;;
     wmz)      FAMILY=wmp ;;
+    # A Plexamp skin by path (`.plexampskin`, or a `skin.json`): imported by -plexampSkinPath below.
+    plexampskin|json) FAMILY=plexamp ;;
     acs|acs2|acs3|acs4|acs5)
       [ "$(dirname "$FILE")" = "$SUPPORT/AIMPSkins" ] \
         || { echo "LAUNCH FAIL: AIMP skins launch installed only — import $FILE from the skin menu first"; exit 1; }
@@ -136,6 +143,13 @@ case "$FAMILY" in
     # Written, not passed as a launch argument: an argument pins the selection for the whole
     # session, so picking another skin from the menu silently reloads this one.
     defaults write $D soniqueSkinName -string "$NAME" ;;
+  plexamp)
+    if [ "$(dirname "$FILE")" = "$SUPPORT/PlexampSkins" ]; then
+      # Written, as Sonique's: an argument would pin the selection for the whole session.
+      defaults write $D plexampSkinName -string "$NAME"
+    else
+      ARGS+=(-plexampSkinPath "$FILE")    # not installed yet: import it (DEBUG)
+    fi ;;
 esac
 
 if [ "$PLAY" = 1 ] && [ -z "${NULLPLAYER_PLAY:-}" ]; then   # a caller's own file (e.g. a .cue) wins
@@ -167,6 +181,7 @@ confirmed() {
     aimp)         needle="AIMPSkin: loaded '$(basename -- "$FILE")'"
                   grep -qF -e "$needle" -e "$(iconv -f UTF-8 -t UTF-8-MAC <<< "$needle")" "$LOG" ;;
     sonique)      grep -qF "SoniqueSkin: loaded '$NAME.sgf'" "$LOG" ;;
+    plexamp)      grep -qF "PlexampSkin: loaded '$(basename -- "$FILE")'" "$LOG" ;;
     # All six faces: a cube with a face missing (a skin not installed) is not a passing launch.
     cube)         grep -qF "Cube: loaded 6 faces" "$LOG" ;;
   esac

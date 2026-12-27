@@ -6,16 +6,13 @@
 
 #### Skins
 
-- **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family. **This
-  Mac** lists every installed skin, searchable by name, each with a preview; clicking one applies it,
-  switching family first if another is on screen. **nullplayer.fyi** lists the site's certified skins
-  with their thumbnails, and one installed here is marked **Installed** and applies on click. A
-  preview is a snapshot of the player taken when the Search window comes to the front while the skin
-  is on screen, else the site's thumbnail (#1198).
-- **Search Skins' Webamp Classic tab.** It searches the Webamp Skin Museum's Classic skins (about
-  106,000) and shows each one's screenshot. Clicking a skin applies it from any family; one not
-  installed is downloaded into the Skins folder first, after checking it is the file the museum lists.
-  The nullplayer.fyi tab now lists every family but Classic (#1207).
+- **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family, searchable by
+  name and narrowed to one family from a menu, each skin with a preview. Clicking a skin on **This Mac**
+  applies it, switching family first if another is on screen. **nullplayer.fyi** lists the site's certified
+  skins of every family but Classic, and **Webamp Classic** searches the Webamp Skin Museum's Classic skins
+  (about 106,000): clicking one not installed downloads it, checks it is the file the museum lists, and
+  applies it. A preview is a snapshot of the player, else the site's thumbnail, else, for most families, the
+  skin drawn without applying it (#1198, #1207, #1256).
 - **Favorite skins.** **Skins ▸ Favorites** holds the skins you star, of every family. **⌘D** adds or
   removes the skin on screen, and **⇧⌘]** and **⇧⌘[** step through the favorites, switching family where
   needed. In Search Skins, the star on an installed skin does the same, and **Favorites** lists only those (#1228).
@@ -23,6 +20,13 @@
   Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer
   windows wear brushed metal like its face:
   steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
+- **Plexamp 5 skins, in debug builds.** **Skins ▸ Plexamp 5** wears Plexamp 5's skins, a
+  `.plexampskin` bundle or a bare `skin.json`, including every skin that ships with Plexamp, laid out
+  as Plexamp's desktop player draws them: 960×640 with the skin's own queue beside the player, dark
+  unless **Light Theme** is on. Its queue shows the playing track and up to 30 either side (the **Playlist Editor** shows them all), and takes the playlist menu, swipes and drags; ratings, casting,
+  Skin Settings, UI Size and VoiceOver work with it, a skin's down arrow opens and closes the library, its album and artist keys open the library there, and it draws its frames on a thread of its own. A skin made only
+  for a tall window gets one, and the log says what a skin with missing files or broken shaders draws without. Off in
+  release builds until it is finished (#1253).
 
 #### Playback
 
@@ -56,6 +60,17 @@
   now builds for x86_64 (Intel), tested under Rosetta only.
 - **Smaller app and download.** The app bundle carries only the code its own architecture runs. The
   video, MilkDrop, Ogg and Vorbis libraries no longer bring their unused Intel half to Apple Silicon.
+
+#### Casting
+
+- **Each song of a `.cue` sheet casts its own part of the file.** Every song played the file from its
+  start, so they all sounded like the first one; and the sheet's last song was listed as long as the whole
+  file (#1249).
+- **A cast passes over a song it can't play** and says so: a file that is gone, a format Sonos refuses, or
+  a video on a speaker. The song shown is the one you hear. Before, a missing file on Sonos ran the clock in
+  silence for up to 30 seconds and could stop the queue there (#1249).
+- **Fixed: a failed cast after Skip 10 tracks showed the wrong track.** The queue goes back to the song you
+  hear.
 
 #### Skins
 
@@ -134,6 +149,10 @@
   stay inside the title bar at large UI Sizes, and the default skin's M and W lose a stray stroke (#1226).
 
 #### AIMP skins
+
+- **Your playlists in the skin's playlist tabs.** A skin with playlist tabs lists the playlists of the source the
+  library is on. Double-click one to play it: it replaces the queue. The skin's "Playlists list" key lists them all
+  in a menu (#1240).
 
 **Fixed: spectrum and visualization**
 

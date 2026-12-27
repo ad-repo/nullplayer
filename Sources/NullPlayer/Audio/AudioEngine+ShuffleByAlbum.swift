@@ -74,7 +74,7 @@ extension AudioEngine {
 
     /// To the current album's first song or, from there, the first song of the album played before it.
     func previousAlbum() {
-        stepQueue("previousAlbum", forward: false) {
+        stepQueue("previousAlbum", forward: false, passingOverForward: true) {
             let first = playedAlbum(around: currentIndex).first
             guard first == currentIndex else { return first }
             return previousQueueIndex(from: first).map { playedAlbum(around: $0).first }

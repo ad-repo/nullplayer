@@ -346,6 +346,8 @@ class AudioEngine {
     
     /// Guard against concurrent loadTrack() calls which can cause both local and streaming players to be active
     var isLoadingTrack: Bool = false
+    /// Whether a track, local or streamed, is still loading: what a player shows as buffering.
+    var isLoading: Bool { isLoadingTrack || isLoadingNewStreamingTrack }
 
     /// Background queue for normalization analysis and failure filesystem checks.
     let deferredIOQueue = DispatchQueue(label: "NullPlayer.AudioEngine.deferredIO", qos: .userInitiated)
@@ -425,10 +427,10 @@ class AudioEngine {
     /// Playlist of tracks
     var playlist: [Track] = []
 
-    /// The queue's name, once it was loaded from or saved as a playlist (`promptLoadPlaylist`,
-    /// `promptSaveQueue`); nil for a queue built on the fly. Kept through appends; any replacement
-    /// of the tracks that is not a playlist clears it (`replaceQueue(with:)`).
-    var playlistName: String?
+    /// The playlist the queue was loaded from or saved as (`TrackVerb.playAndReplaceQueue`,
+    /// `promptLoadPlaylist`, `promptSaveQueue`); nil for a queue built on the fly. Kept through appends;
+    /// any replacement of the tracks that is not a playlist clears it (`replaceQueue(with:)`).
+    var queuePlaylist: QueuePlaylist?
     
     /// Current track index in playlist
     var currentIndex: Int = -1

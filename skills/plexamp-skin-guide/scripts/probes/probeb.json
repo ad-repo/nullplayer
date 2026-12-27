@@ -1,0 +1,68 @@
+{
+ "format": 0,
+ "name": "ProbeB",
+ "author": {
+  "name": "NullPlayer probe"
+ },
+ "root": {
+  "type": "box",
+  "fill": "#000000",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "box",
+    "fill": "#ff0000",
+    "style": {
+     "position": "absolute",
+     "width": 100,
+     "height": 100,
+     "left": 0,
+     "top": 0
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#0000ff",
+    "style": {
+     "position": "absolute",
+     "width": 100,
+     "height": 100,
+     "right": 0,
+     "bottom": 0
+    }
+   }
+  ]
+ },
+ "below": {
+  "type": "box",
+  "fill": "#00ff00",
+  "style": {
+   "flex": 1,
+   "minHeight": 400
+  },
+  "children": [
+   {
+    "type": "box",
+    "fill": "#ff00ff",
+    "style": {
+     "position": "absolute",
+     "width": 100,
+     "height": 100,
+     "left": 0,
+     "top": 0
+    }
+   }
+  ]
+ },
+ "scale": {
+  "reference": 390,
+  "max": 6,
+  "below": 360,
+  "belowLong": 660,
+  "min": 0.4
+ },
+ "queueWidth": 316,
+ "landscape": "root"
+}

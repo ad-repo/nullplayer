@@ -16,7 +16,7 @@ A faithful recreation of Winamp 2.x for macOS with Plex/Jellyfin/Subsonic integr
 
 ### Skins menu
 
-Every family's submenu (Classic, Original, Modern, Media Player, Audion Faces, Sonique) lists its
+Every family's submenu (Classic, Original, Modern, Media Player, Audion Faces, Sonique, AIMP, Plexamp) lists its
 installed skins, in A–Z submenus once a list passes 40. **Group Skins Alphabetically** in any family
 turns that off for all of them (on by default, remembered).
 
@@ -54,6 +54,19 @@ visual mode screen hosts the effects (Spikes, Bars, Ambience, Cava, vis_classic)
 up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the equalizer, and the
 Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
+
+### Plexamp skins (debug builds only)
+
+**Skins > Plexamp 5** wears skins made for Plexamp 5: a `.plexampskin` bundle or a bare `skin.json`.
+**Load Skin...** installs one and switches to it; **Get More Skins...** opens the skins site
+(caldera.homes/music/skins), whose skins download as `.plexampskin`; **Open Skins Folder...** shows the
+installed copies; **Remove “name”...** deletes the installed copy. With none installed, NullPlayer's own
+simple Plexamp skin shows. The player is one window you size freely; the skin lays itself out for that
+size, and wears its landscape layout once the window is wider than tall. Its keys, seek bar, volume and
+dials drive playback; scrolling over the player moves up into the skin's own play queue, and the
+skin's queue key (or Windows > Playlist) does the same. **Queue Beside Player** puts the queue in a
+column beside a wide player instead. NullPlayer's own windows take their colours from the skin.
+See `skills/plexamp-skin-guide`.
 
 ### cPro-Cube
 
@@ -424,6 +437,20 @@ record:
 
 Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
 
+### Playlist tabs (AIMP skins)
+
+Many AIMP skins show playlists as tabs: the playlists of the source the library is on (local, Plex,
+Subsonic, Jellyfin or Emby), by name, the one playing lit. When the queue came from none of them, it has
+a tab of its own before them, "Now Playing".
+
+- Double-click a playlist's tab to play it. It replaces the queue, as **Play and Replace Queue** does. The tab
+  shows a spinner until the playlist's tracks are in, which for a long one on a server takes a few seconds.
+  A playlist whose files are all missing leaves the queue as it is.
+- A server's playlists show once NullPlayer has connected to it.
+- Where more tabs than fit, scroll over them with the wheel or a trackpad swipe, or use the skin's own arrow keys
+  for them, if it has any.
+- A skin's "Playlists list" key (W10's three lines at the end of its tabs) lists them all in a menu.
+
 ### Mini Player (AIMP skins)
 
 Most AIMP skins ship a Mini Player. The skin's Minimize key swaps the player for it, where the
@@ -568,7 +595,7 @@ other local effects are not.
   first. Turning it off casts originals again and keeps the rendered files.
 - A track with a profile is rendered into a FLAC in the cache folder, then cast. Local files and
   Plex, Jellyfin, Navidrome/Subsonic and Emby tracks are covered (server tracks are downloaded
-  first). Radio, `.cue` tracks, video and sources with more than two channels are cast as before.
+  first). Radio, `.cue` tracks, video and sources with more than two channels are cast without it.
 - The first track waits for its render; the bar at the top of the main window shows *EQ Cast:
   preparing … — first track takes a moment…* (or *downloading …*) with a percentage. The next
   three tracks, in shuffle order when shuffle is on, are rendered in the background while you
@@ -817,16 +844,19 @@ visual mode.
   name: a deleted skin leaves the list and is starred again when a skin of that name, in any letter case, is installed. A look
   without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube; **Cmd+D** beeps there.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
-  searches every family's installed skins by name. Clicking a card applies that skin exactly as its
+  searches every family's installed skins by name; the family menu beside the field narrows every tab but
+  Webamp Classic to one family (Original includes Metal). Clicking a card applies that skin exactly as its
   family's menu row does, switching family first. The card of the skin on screen is outlined. The
   star on an installed skin's card adds it to Favorites or removes it, and the **Favorites** tab shows only
   those. A card's preview is a snapshot of the main window, saved to
-  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>.png` (family-qualified,
+  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>-<name digest>.png` (family-qualified,
   so an Original and a Metal skin of one name stay apart) whenever the window comes to the
-  front, else the nullplayer.fyi thumbnail, else an icon. A thumbnail is downloaded only once
+  front, else the nullplayer.fyi thumbnail, else the skin drawn here without applying it
+  (`SkinHeadlessRenderer`, when its card is first shown, kept in `SkinPreviews/drawn/`), else an icon: a
+  `.wal`, Original or Metal skin is not drawn, and a `.wmz` is drawn as authored, before its scripts. A thumbnail is downloaded only once
   that tab has loaded the catalog, then kept in `SkinPreviews/server/<site host>/<slug>.webp` (per host,
   so a `NULLPLAYER_SITE_URL` test build never fills the real cache) and shown from
-  there on later launches with no request; a snapshot still wins over it.
+  there on later launches with no request, before the catalog loads; a snapshot still wins over it.
   The **nullplayer.fyi** tab lists the site's certified skins (`/app/skins.json`) with their
   thumbnails; one installed here reads **Installed** and applies on click, the rest only show.
   A slug is the site's: family prefix plus the name lowercased, other characters as `-`

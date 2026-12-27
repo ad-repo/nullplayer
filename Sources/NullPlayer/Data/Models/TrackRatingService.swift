@@ -58,21 +58,28 @@ final class TrackRatingService {
 
     /// The track's rating on its own source, 0–10, or `nil` when it is unrated or the source cannot
     /// be reached. A radio stream has no rating and answers `nil` without a request.
-    func rating(for track: Track) async -> Int? {
+    func rating(for track: Track) async -> Int? { (try? await readRating(for: track)) ?? nil }
+
+    /// The source didn't answer for the track, so its rating isn't known.
+    struct Unread: Error {}
+
+    /// As `rating(for:)`, but a source that can't be reached throws, for a caller that works out the next
+    /// rating from this one: `nil` is only ever "unrated".
+    func readRating(for track: Track) async throws -> Int? {
         switch Self.source(of: track) {
         case .plex(let ratingKey):
             // Plex already keeps the 0–10 scale, so this is the one source that needs no conversion.
-            let details = try? await PlexManager.shared.serverClient?.fetchTrackDetails(trackID: ratingKey)
-            return details?.userRating.map { Int($0) }
+            guard let details = try await PlexManager.shared.serverClient?.fetchTrackDetails(trackID: ratingKey) else { throw Unread() }
+            return details.userRating.map { Int($0) }
         case .subsonic(let id):
-            let song = try? await SubsonicManager.shared.serverClient?.fetchSong(id: id)
-            return song?.userRating.map { $0 * 2 }
+            guard let song = try await SubsonicManager.shared.serverClient?.fetchSong(id: id) else { throw Unread() }
+            return song.userRating.map { $0 * 2 }
         case .jellyfin(let id):
-            let song = try? await JellyfinManager.shared.serverClient?.fetchSong(id: id)
-            return song?.userRating.map { $0 / 10 }
+            guard let song = try await JellyfinManager.shared.serverClient?.fetchSong(id: id) else { throw Unread() }
+            return song.userRating.map { $0 / 10 }
         case .emby(let id):
-            let song = try? await EmbyManager.shared.serverClient?.fetchSong(id: id)
-            return song?.userRating.map { $0 / 10 }
+            guard let song = try await EmbyManager.shared.serverClient?.fetchSong(id: id) else { throw Unread() }
+            return song.userRating.map { $0 / 10 }
         case .library(let libraryTrack):
             return libraryTrack.rating
         case nil:

@@ -257,6 +257,16 @@ let package = Package(
             // ImageIO and CoreGraphics: the converter's texture atlas
             linkerSettings: [.linkedFramework("ImageIO"), .linkedFramework("CoreGraphics")]
         ),
+        // Yoga, the flexbox layout the Plexamp skin format names for its `style` (MIT, vendored
+        // unchanged; Sources/CYoga/README.md).
+        .target(
+            name: "CYoga",
+            path: "Sources/CYoga",
+            exclude: ["LICENSE", "README.md"],
+            sources: ["yoga"],
+            publicHeadersPath: ".",
+            cxxSettings: [.headerSearchPath("."), .unsafeFlags(["-w"])]
+        ),
         // Lightweight core library containing model types
         // Unit tests depend only on this target for fast compilation
         .target(
@@ -313,6 +323,7 @@ let package = Package(
                 "CCoronaCore",
                 "CSmearCore",
                 "CDancerCore",
+                "CYoga",
                 "ZIPFoundation",
                 .product(name: "SQLite", package: "SQLite.swift"),
                 "AudioStreaming",

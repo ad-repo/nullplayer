@@ -182,7 +182,7 @@ enum AIMPSkinTemplate {
             case "in": return player.playlistIndex >= 0 ? String(format: "%02d", player.playlistIndex + 1) : ""
             // `%Index` is the same position unpadded: Analogue's "1 / 24" under its cover (AIMP 5.40).
             case "index": return player.playlistIndex >= 0 ? String(player.playlistIndex + 1) : ""
-            // The queue's name (`AIMPSkinPlayerSnapshot.playlistName`): AIMP 3.0's `[TabCtrl]` caption.
+            // The queue's name (`AIMPSkinPlayerSnapshot.playlistName`), which its tab does not show (`playlistTabs`).
             case "playlistname": return player.playlistName
             // `%FileFormat` is the type AIMP names the file by, which NullPlayer takes from its
             // extension as `%E` does, and `%FileName` the name without it: the Windows Media Player
