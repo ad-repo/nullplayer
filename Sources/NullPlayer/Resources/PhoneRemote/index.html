@@ -138,7 +138,7 @@ dialog button.on::after { content: "✓"; }
 dialog button.apart { border-top: 1px solid var(--line); }
 
 /* Notices */
-#notice { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 32px; background: var(--ground); }
+#notice { position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 32px; background: var(--ground); }
 #notice p { color: var(--soft); max-width: 34ch; }
 #offline, #toast {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%); z-index: 2;
@@ -248,6 +248,8 @@ async function api(path, body, seconds = 8) {
       headers: { Authorization: 'Bearer ' + location.hash.slice(1) },
     });
     show($('notice'), reply.status === 401);
+    // An open dialog lies above everything, the notice too.
+    if (reply.status === 401) choices.close();
     if (!reply.ok) throw new Error(reply.status === 409 ? await reply.text() : "Can't reach nullPlayer");
     return reply;
   } finally { clearTimeout(limit); }
@@ -546,6 +548,7 @@ const search = dragger(async text => {
   if (!text || text === searched) return;
   const hint = $('hint');
   $('hits').replaceChildren();
+  searched = '';
   hint.classList.remove('note');
   hint.textContent = 'Searching…';
   show(hint, true);

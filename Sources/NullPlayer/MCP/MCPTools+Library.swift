@@ -95,12 +95,17 @@ extension MCPTools {
         return (found, nil)
     }
 
+    /// The names close to the query, each with its score. Not on the main thread: comparing a large library's
+    /// artists takes tens of milliseconds, and the phone remote searches while someone types.
+    private static func closeNames(_ names: [String], to query: String) async -> [(name: String, score: Double)] {
+        names.map { ($0, MCPMatch.score(query, $0)) }.filter { $0.1 >= closeMatch }
+    }
+
     @MainActor
     private static func artistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
-        try await SourceQueries.artists(source: src)
-            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= closeMatch }
-            .sorted { $0.1 > $1.1 }.prefix(perKind)
-            .map { Hit(label: "artist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, artist: $0.0)), score: $0.1) }
+        await closeNames(try await SourceQueries.artists(source: src), to: scope.query)
+            .sorted { $0.score > $1.score }.prefix(perKind)
+            .map { Hit(label: "artist · \($0.name) (\(src))", target: .resolve(CLIOptions(source: src, artist: $0.name)), score: $0.score) }
     }
 
     @MainActor
@@ -144,9 +149,8 @@ extension MCPTools {
 
     @MainActor
     private static func playlistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
-        try await SourceQueries.playlists(source: src)
-            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= closeMatch }
-            .map { Hit(label: "playlist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, playlist: $0.0)), score: $0.1) }
+        await closeNames(try await SourceQueries.playlists(source: src), to: scope.query)
+            .map { Hit(label: "playlist · \($0.name) (\(src))", target: .resolve(CLIOptions(source: src, playlist: $0.name)), score: $0.score) }
     }
 
     // MARK: - Tools

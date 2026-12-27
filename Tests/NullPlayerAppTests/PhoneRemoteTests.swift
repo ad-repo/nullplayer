@@ -160,6 +160,18 @@ final class PhoneRemoteTests: XCTestCase {
         }
     }
 
+    func testNextInAQueueOfOneSongIsAnsweredAtOnce() async {
+        let engine = WindowManager.shared.audioEngine
+        let before = engine.playlist
+        defer { engine.setPlaylistTracks(before) }
+        engine.setPlaylistTracks([Track(url: URL(string: "about:blank")!, title: "Only")])
+        engine.next()
+        let started = Date()
+        _ = await reply(.POST, "/api/command", key: "right", body: #"{"action":"next"}"#)
+        XCTAssertEqual(engine.currentIndex, 0)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 1)
+    }
+
     func testARequestForTheQueueGetsOnlyTheRowsItNames() {
         let songs = tracks(500)
         XCTAssertEqual(PhoneRemoteQueue(of: songs, offset: 300, limit: 2).rows.map(\.title), ["Song 300", "Song 301"])
@@ -206,7 +218,9 @@ final class PhoneRemoteTests: XCTestCase {
         defaults.set(Int(UInt16(bigEndian: address.sin_port)), forKey: PhoneRemoteServer.portKey)
 
         let server = PhoneRemoteServer(), started = Date()
-        do { try await server.start(); XCTFail("the port was free") } catch {}
+        do { try await server.start(); XCTFail("the port was free") } catch {
+            XCTAssertFalse(error is CancellationError, "the reason, not the wait it ended: \(error)")
+        }
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
         XCTAssertFalse(server.isRunning)
     }

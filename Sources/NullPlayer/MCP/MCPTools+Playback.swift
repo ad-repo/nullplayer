@@ -25,7 +25,11 @@ extension MCPTools {
             parts.append(e.playlist.isEmpty ? "■ nothing playing, queue empty" : "■ stopped, \(e.playlist.count) queued")
         }
         parts.append("vol \(Int((e.volume * 100).rounded()))")
-        parts.append("shuffle \(e.isShufflingAlbums ? "by album" : e.shuffleEnabled ? "on" : "off")")
+        switch e.shuffleMode {
+        case .off: parts.append("shuffle off")
+        case .songs: parts.append("shuffle on")
+        case .albums: parts.append("shuffle by album")
+        }
         parts.append("repeat \(e.repeatEnabled ? "on" : "off")")
         if abs(e.playbackSpeed - 1) > 0.001 { parts.append(String(format: "speed %.2g×", e.playbackSpeed)) }
         if let session = CastManager.shared.activeSession { parts.append("→ \(session.device.name)") }

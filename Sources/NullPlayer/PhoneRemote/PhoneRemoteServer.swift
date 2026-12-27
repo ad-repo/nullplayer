@@ -68,8 +68,10 @@ final class PhoneRemoteServer {
         // Set before the first `await`, so a second call meanwhile finds it.
         self.server = server
         let listening = Task { try await server.waitUntilListening(timeout: 3) }
+        var failure: Error?
         serverTask = Task {
             do { try await server.run() } catch {
+                failure = error
                 if !Task.isCancelled { NSLog("PhoneRemoteServer: stopped: %@", error.localizedDescription) }
             }
             // A taken port ends the run at once; nothing is left to wait for.
@@ -82,7 +84,8 @@ final class PhoneRemoteServer {
             NSLog("PhoneRemoteServer: listening on port %d", Int(port))
         } catch {
             if self.server === server { stop() }
-            throw error
+            // A run that failed also ended the wait, whose own error says only that.
+            throw failure ?? error
         }
     }
 

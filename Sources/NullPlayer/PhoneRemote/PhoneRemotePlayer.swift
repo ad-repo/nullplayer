@@ -145,7 +145,7 @@ enum PhoneRemoteCommand {
         let windows = WindowManager.shared, engine = windows.audioEngine, timer = SleepTimerManager.shared
         let isVideo = windows.isVideoActivePlayback
         func isPlaying() -> Bool { isVideo ? windows.isVideoPlaying : engine.state == .playing }
-        let wasPlaying = isPlaying(), row = engine.currentIndex
+        let wasPlaying = isPlaying()
         func setPlaying(_ playing: Bool) async {
             guard wasPlaying != playing else { return }
             windows.perform(playing ? .play : .pause)
@@ -153,8 +153,8 @@ enum PhoneRemoteCommand {
         }
         func skip(_ step: () -> Void) async {
             step()
-            // A film is skipped along, not changed.
-            if !isVideo { await MCPTools.settle { engine.currentIndex != row && isPlaying() == wasPlaying } }
+            // The queue moves at once, or not at all; the song starts later. A film is skipped along, not changed.
+            if !isVideo { await MCPTools.settle { isPlaying() == wasPlaying } }
         }
         switch self {
         case .play: await setPlaying(true)

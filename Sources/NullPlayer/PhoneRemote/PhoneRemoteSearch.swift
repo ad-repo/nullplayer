@@ -20,7 +20,7 @@ struct PhoneRemoteSearch: Encodable {
                 self.init(kind: .song, title: track.title,
                           detail: join(track.artist, track.album, track.playHistorySource.displayName))
             case .resolve(let options):
-                let source = options.source?.capitalized
+                let source = options.source.map(PlayHistorySource.displayName(for:))
                 if let playlist = options.playlist {
                     self.init(kind: .playlist, title: playlist, detail: join(source))
                 } else if let album = options.album {
