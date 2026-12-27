@@ -394,6 +394,7 @@ session and the engine, `PlexPlayerDiscovery` finds the players.
 - **Quitting** leaves the player playing. Its `playQueueID` is saved, and `rejoinPlexPlayer()` takes
   the cast up again only while the player is still on that queue. A player that does not answer is asked
   again at the next launch.
+- **Live check**: `skills/cast-testing/scripts/cast-test.sh --plex <player>`.
 
 ## Requirements
 

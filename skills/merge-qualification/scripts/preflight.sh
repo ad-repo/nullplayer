@@ -31,7 +31,7 @@ else
 fi
 
 devices=$("$BIN" --cli --list-devices --json 2>/dev/null)
-for t in chromecast dlnaTV sonos; do
+for t in chromecast dlnaTV sonos plexPlayer; do
   names=$(printf '%s' "$devices" | python3 -I -c "import json,sys
 try: print(', '.join(d['name'] for d in json.load(sys.stdin) if d.get('type')=='$t'))
 except Exception: pass")
