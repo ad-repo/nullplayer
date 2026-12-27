@@ -24,6 +24,7 @@ Code: `Sources/NullPlayer/PhoneRemote/`, the menu in `App/ContextMenuBuilder+Pho
 in debug builds too: unlike the MCP server it listens beyond this Mac. Defaults: `phoneRemoteEnabled`,
 `phoneRemotePort` (**8767**), `phoneRemotePairingKey`. They are ordinary defaults, so launch arguments set
 them for one run: `-phoneRemoteEnabled YES -phoneRemotePort 8768 -phoneRemotePairingKey probe`.
+Unpair All Phones cannot change a key given that way.
 
 The tick is the setting (`isAllowed`), not whether the server runs. When another app had the port at launch, the
 setting stays on and the menu says **Not running** under it; switching it off and on tries again. Switching it on
@@ -42,7 +43,8 @@ by hand while the port is taken shows an alert and leaves it off.
   So nothing the API returns may be a secret: errors pass through `redactingSensitiveURLQueryItems`, covers
   are sent as pictures and never as the server's URL, and no reply holds a track's URL.
 - The page shows names from files and servers, so it sets them as text, never as HTML. Its
-  `Content-Security-Policy` allows no outside request.
+  `Content-Security-Policy` allows no outside request, and no script but the page's own, by its hash. So the page
+  has one `<script>`, and no `onclick=` in its HTML.
 
 ## Routes
 
@@ -77,6 +79,7 @@ One file: HTML, CSS and plain JavaScript, with no library and no build step. Rul
 - A slider sends its newest value once the last one was answered (`dragger`), never one request per movement.
 - A press shows its result at once (`guess`); the reply corrects it. A poll sent before a press is dropped, and
   so is one during a command. A pick can take a minute, so polls go on during it.
+- Typing searches from the third letter; the Search key sends any length.
 - Sending the same words again searches again only if a source was left out or a pick failed.
 - A request that failed is told by `reason`: the player's own words, or "Can't reach nullPlayer", never the browser's.
 - Panels follow the phone's own Back. The layouts are portrait, landscape, and two columns from 900 px.

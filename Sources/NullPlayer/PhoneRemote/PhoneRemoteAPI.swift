@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import FlyingFox
 import ImageIO
 import UniformTypeIdentifiers
@@ -74,11 +75,18 @@ enum PhoneRemoteAPI {
     static let pageHTML: Data? = BundleHelper.url(forResource: "index", withExtension: "html", subdirectory: "PhoneRemote")
         .flatMap { try? Data(contentsOf: $0) }
 
+    /// The page's one script, by its hash: a browser runs no other.
+    private static let scriptHash: String? = pageHTML.flatMap { html in
+        guard let start = html.range(of: Data("<script>".utf8)),
+              let end = html.range(of: Data("</script>".utf8), in: start.upperBound..<html.endIndex) else { return nil }
+        return Data(SHA256.hash(data: html[start.upperBound..<end.lowerBound])).base64EncodedString()
+    }
+
     private static var page: HTTPResponse {
-        guard let pageHTML else { return HTTPResponse(statusCode: .internalServerError) }
+        guard let pageHTML, let scriptHash else { return HTTPResponse(statusCode: .internalServerError) }
         var headers = headers("text/html; charset=utf-8")
         // Song titles come from anywhere, so nothing but the page's own code may run or be reached from it.
-        headers[HTTPHeader("Content-Security-Policy")] = "default-src 'none'; script-src 'unsafe-inline'; "
+        headers[HTTPHeader("Content-Security-Policy")] = "default-src 'none'; script-src 'sha256-\(scriptHash)'; "
             + "style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'"
         return HTTPResponse(statusCode: .ok, headers: headers, body: pageHTML)
     }

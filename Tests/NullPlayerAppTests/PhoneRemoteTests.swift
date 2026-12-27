@@ -24,7 +24,9 @@ final class PhoneRemoteTests: XCTestCase {
         XCTAssertEqual(response.statusCode, .ok)
         let page = String(decoding: try await response.bodyData, as: UTF8.self)
         XCTAssertTrue(page.contains("<!doctype html>"))
-        XCTAssertNotNil(response.headers[HTTPHeader("Content-Security-Policy")])
+        let policy = try XCTUnwrap(response.headers[HTTPHeader("Content-Security-Policy")])
+        XCTAssertTrue(policy.contains("script-src 'sha256-"), policy)
+        XCTAssertEqual(page.components(separatedBy: "<script").count, 2, "only the first script is allowed to run")
         let png = try await reply(.GET, "/icon.png").bodyData
         let icon = try XCTUnwrap(NSBitmapImageRep(data: png))
         XCTAssertEqual([icon.pixelsWide, icon.pixelsHigh], [180, 180])

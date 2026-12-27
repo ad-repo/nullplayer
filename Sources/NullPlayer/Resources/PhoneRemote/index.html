@@ -582,7 +582,12 @@ const search = dragger(async text => {
     show(hint, !!hint.textContent);
   } catch (problem) { hint.textContent = reason(problem, 'The search took too long.'); }
 });
-words.oninput = () => { clearTimeout(typing); typing = setTimeout(() => search(words.value.trim()), 700); };
+// A search asks every server and cannot be called back, so a letter or two waits for the Search key.
+words.oninput = () => {
+  clearTimeout(typing);
+  const text = words.value.trim();
+  if (text.length > 2) typing = setTimeout(() => search(text), 700);
+};
 document.forms[0].onsubmit = event => {
   event.preventDefault();
   clearTimeout(typing);

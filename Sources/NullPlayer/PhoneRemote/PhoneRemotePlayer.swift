@@ -55,7 +55,7 @@ struct PhoneRemoteState: Encodable {
             isVideo: isVideo,
             device: CastManager.shared.activeSession?.device.name,
             cover: isVideo ? nil : coverRevision(),
-            queue: PhoneRemoteQueue.revision(of: engine),
+            queue: PhoneRemoteQueue.currentRevision(),
             queueVersion: engine.playlistVersion,
             queueCount: engine.playlist.count,
             index: engine.playlist.indices.contains(engine.currentIndex) ? engine.currentIndex : nil)
@@ -133,7 +133,8 @@ struct PhoneRemoteQueue: Encodable {
 
     /// The player's own queue, hashed once per change: every phone asks each second, and a queue can be long.
     @MainActor
-    static func revision(of engine: AudioEngine) -> String {
+    static func currentRevision() -> String {
+        let engine = WindowManager.shared.audioEngine
         if let hashed, hashed.version == engine.playlistVersion { return hashed.revision }
         let revision = revision(of: engine.playlist)
         hashed = (engine.playlistVersion, revision)
