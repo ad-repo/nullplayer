@@ -75,6 +75,40 @@ final class PlexPlayerManagerTests: XCTestCase {
         player.commands = []
     }
 
+    // MARK: - Starting in mid-song
+
+    func testAPlayerThatIgnoresTheStartIsSentThereOnce() async throws {
+        try await manager.cast(metadata: metadata(), from: 90)
+        player.plays("1", at: 1)
+        let early = await manager.poll()
+        XCTAssertEqual(early, .outdated, "0:01 would show for a moment")
+        XCTAssertEqual(player.commands, ["createPlayQueue", "seekTo"])
+        XCTAssertEqual(manager.activeSession?.position, 90)
+        player.plays("1", at: 91)
+        let there = await manager.poll()
+        XCTAssertEqual(there, .read(.following(position: 91, isPlaying: true)))
+        player.plays("1", at: 5)
+        _ = await manager.poll()
+        XCTAssertEqual(player.commands, ["createPlayQueue", "seekTo"], "someone sought back")
+    }
+
+    func testASeekBeforeTheSongStartsIsWhereItIsSent() async throws {
+        try await manager.cast(metadata: metadata(), from: 90)
+        try await manager.seek(to: 30)
+        player.plays("1", at: 1)
+        _ = await manager.poll()
+        XCTAssertEqual(player.commands, ["createPlayQueue", "seekTo", "seekTo"])
+        XCTAssertEqual(manager.activeSession?.position, 30)
+    }
+
+    func testAPlayerThatStartsWhereAskedIsNotSentThere() async throws {
+        try await manager.cast(metadata: metadata(), from: 90)
+        player.plays("1", at: 90)
+        let poll = await manager.poll()
+        XCTAssertEqual(poll, .read(.following(position: 90, isPlaying: true)))
+        XCTAssertEqual(player.commands, ["createPlayQueue"])
+    }
+
     // MARK: - After a sleep
 
     private func pass(_ seconds: TimeInterval) {

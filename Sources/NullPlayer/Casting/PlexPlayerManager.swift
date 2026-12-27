@@ -173,6 +173,8 @@ final class PlexPlayerManager {
     private struct Run {
         var queue: PlexCastQueue
         let sentAt: Date
+        /// Where in its first song the player was asked to start, or to go to before it had.
+        var start: TimeInterval = 0
         /// The player has reported the queue's song since it was sent.
         var hasStarted = false
         /// The player's id for the queue, known once it has started on it.
@@ -296,7 +298,7 @@ final class PlexPlayerManager {
                       in session: CastSession) async throws {
         let previous = run
         let sentAt = Date()
-        run = Run(queue: queue, sentAt: sentAt)
+        run = Run(queue: queue, sentAt: sentAt, start: position)
         do {
             try await send("playback/createPlayQueue", [
                 "type": "audio", "uri": queue.uri, "machineIdentifier": queue.serverID, "source": queue.serverID,
@@ -356,6 +358,7 @@ final class PlexPlayerManager {
     @MainActor
     func seek(to time: TimeInterval) async throws {
         guard run != nil else { return }
+        run?.start = time
         try await send("playback/seekTo", ["offset": "\(Int(time * 1000))"])
     }
 
@@ -416,10 +419,18 @@ final class PlexPlayerManager {
         if reading == .takenOver, !run.hasStarted { reading = .neverStarted }
         switch reading {
         case .following(let position, let isPlaying):
+            let start = run.hasStarted ? 0 : run.start
             run.hasStarted = true
             run.playQueueID = status.playQueueID
             self.run = run
             setClock(of: session, to: position, running: isPlaying)
+            // Plexamp starts every queue at 0:00, and drops a seek sent before the song plays.
+            if start - position > 5 {
+                if (try? await seek(to: start)) != nil, self.run?.sentAt == run.sentAt {
+                    session.updateTrackingAfterSeek(to: start)
+                }
+                return .outdated
+            }
         case .moved(let index, _):
             run.hasStarted = true
             run.queue.index = index

@@ -373,6 +373,8 @@ session and the engine, `PlexPlayerDiscovery` finds the players.
 - **Playback** is `GET /player/playback/createPlayQueue` with the rating keys of the current song and
   up to 199 after it in one `server://` URI. The player fetches them with its own account: neither a
   stream URL nor the user's token leaves NullPlayer. Every request carries a rising `commandID`.
+  Plexamp 5.0.2 ignores the `offset` to start at (Caldera honors it), so the first status that shows
+  the song well before it is answered with one `seekTo`; sent any earlier, that is dropped too.
 - **The player leads, the engine follows.** Unlike other cast devices it goes to the next song by
   itself. `poll()` reads `/player/timeline/poll` once a second and `PlexPlayerStatus.reading` decides
   what the answer means; on a move the engine advances, and casting the song the player is already on
