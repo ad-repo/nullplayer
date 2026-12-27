@@ -505,17 +505,6 @@ extension AudioEngine {
     
     /// Skip multiple tracks forward or backward
     func skipTracks(count: Int) {
-        // Cancel any in-progress crossfade
-        cancelCrossfade()
-        
-        guard !playlist.isEmpty else { return }
-        
-        // When casting local files, block rapid clicks - only accept if not already casting
-        if isCastingActive && CastManager.shared.isLocalFileCastInProgress() {
-            NSLog("AudioEngine: skipTracks() blocked - local file cast in progress")
-            return
-        }
-        
         if shuffleEnabled {
             // In shuffle mode, skip one at a time (next/previous handle casting)
             for _ in 0..<abs(count) {
@@ -523,24 +512,13 @@ extension AudioEngine {
             }
             return
         }
-        
-        let previous = queuePosition
-        
-        // Calculate new index with wraparound
-        var newIndex = currentIndex + count
-        while newIndex < 0 { newIndex += playlist.count }
-        newIndex = newIndex % playlist.count
-        
-        currentIndex = newIndex
-        
-        // When casting, cast the new track instead of playing locally.
-        // Use isAudioCastRoutingActive so the .loaded phase is included.
-        if isAudioCastRoutingActive {
-            castRequestedRow("skipTracks", passingOver: .step(forward: count > 0, from: previous.index), previous: previous)
-            return
+
+        stepQueue("skipTracks", forward: count > 0) {
+            // Calculate new index with wraparound
+            var newIndex = currentIndex + count
+            while newIndex < 0 { newIndex += playlist.count }
+            return newIndex % playlist.count
         }
-        
-        loadTrack(at: currentIndex, intent: localPlaybackIntent)
     }
     
     

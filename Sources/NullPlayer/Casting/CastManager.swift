@@ -1101,7 +1101,8 @@ class CastManager {
         }
     }
     
-    /// Cast the currently playing track to a device
+    /// Cast the currently playing track to a device. A row the device cannot play is passed over as a queue
+    /// move passes it, so the first one it can play is cast and becomes the current track.
     func castCurrentTrack(to device: CastDevice) async throws {
         let engine = resolvedAudioEngine
         guard let track = engine.currentTrack else {
@@ -1111,31 +1112,14 @@ class CastManager {
         // Capture current position before casting
         var currentPosition = await MainActor.run { engine.currentTime }
 
-        // For Sonos, advance past incompatible tracks using a fetch-and-verify loop
-        var trackToUse = track
-        if device.type == .sonos {
-            var resolvedSampleRate = await Self.resolveSonosSampleRate(for: trackToUse)
-            while !Self.isSonosCompatible(
-                trackToUse,
-                sampleRateOverride: resolvedSampleRate,
-                allowUnknownSampleRate: trackToUse.url.isFileURL
-            ) {
-                let next = await MainActor.run { engine.advanceToFirstSonosCompatibleTrack() }
-                guard let next else {
-                    throw CastError.playbackFailed("No tracks in the playlist are supported by Sonos")
-                }
-                trackToUse = next
-                currentPosition = 0
-                resolvedSampleRate = await Self.resolveSonosSampleRate(for: trackToUse)
-            }
-        }
+        let playable = try await engine.playableCurrentRow(track, on: device)
+        if playable.id != track.id { currentPosition = 0 }
 
-        try await castTrack(trackToUse, to: device, startPosition: currentPosition)
+        try await castTrack(playable, to: device, startPosition: currentPosition)
     }
     
     /// Cast a specific track to a device
     func castTrack(_ track: Track, to device: CastDevice, startPosition: TimeInterval = 0) async throws {
-        if track.url.isFileURL, let refusal = await Self.refusal(of: track, by: device) { throw refusal }
         NSLog("CastManager: castTrack called for '%@' - track.url: %@", track.title, track.url.redacted)
         NSLog("CastManager: track.subsonicId=%@, track.jellyfinId=%@, track.embyId=%@, track.plexRatingKey=%@",
               track.subsonicId ?? "nil", track.jellyfinId ?? "nil", track.embyId ?? "nil", track.plexRatingKey ?? "nil")
@@ -1239,17 +1223,14 @@ class CastManager {
         // Video tracks in an audio playlist dispatch to the video cast path.
         // Keep the teardown performed by _castVideoTrackCore serialized with audio track changes.
         if track.mediaType == .video {
-            guard let device = activeSession?.device, device.supportsVideo else {
-                NSLog("CastManager: castNewTrack skipping video track '%@' — no video-capable session", track.title)
-                return nil
-            }
+            // playableRow has refused a video row on a device without video, so sessionDevice supports it.
             let task = await enqueueInflight { [self] in
                 guard requestedGeneration == self.castTrackGeneration else {
                     NSLog("CastManager: castNewTrack video '%@' abandoned before cast - superseded by generation %d",
                           track.title, self.castTrackGeneration)
                     return
                 }
-                try await self._castVideoTrackCore(track, to: device)
+                try await self._castVideoTrackCore(track, to: sessionDevice)
                 castTrack = track
             }
             try await task.value
@@ -1355,13 +1336,16 @@ class CastManager {
                 }
             }
             
-            do {
-                cueCut = try await CueCast.shared.cut(track)
-            } catch {
-                clearLoadingState()
-                throw error
+            // A superseded request is abandoned below, so it does not encode its cue stretch first.
+            if await MainActor.run(body: { myGeneration == self.castTrackGeneration }) {
+                do {
+                    cueCut = try await CueCast.shared.cut(track)
+                } catch {
+                    clearLoadingState()
+                    throw error
+                }
+                if cueCut != nil { effectiveContentType = "audio/flac" }
             }
-            if cueCut != nil { effectiveContentType = "audio/flac" }
 
             guard let serverURL = LocalMediaServer.shared.registerFile(eqFile ?? cueCut?.file ?? track.url) else {
                 clearLoadingState()

@@ -66,24 +66,6 @@ extension AudioEngine {
     
     /// Start cast playback time tracking (called when cast playback begins)
     /// Note: Prefer initializeCastPlayback() for new casts to avoid flash on slow networks
-    /// Scan forward from currentIndex for the first Sonos-compatible track.
-    /// Updates currentIndex and returns the track, or nil if none found.
-    func advanceToFirstSonosCompatibleTrack() -> Track? {
-        var idx = currentIndex + 1
-        while idx < playlist.count {
-            let candidate = playlist[idx]
-            if CastManager.isSonosCompatible(candidate, allowUnknownSampleRate: true) {
-                currentIndex = idx
-                currentTrack = candidate
-                return candidate
-            }
-            NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                  candidate.title, candidate.url.pathExtension)
-            idx += 1
-        }
-        return nil
-    }
-
     func startCastPlayback(from position: TimeInterval = 0) {
         NSLog("AudioEngine: startCastPlayback from=%.1f track='%@'", position, currentTrack?.title ?? "nil")
         // CastManager has already updated activeSession with position and playbackStartDate

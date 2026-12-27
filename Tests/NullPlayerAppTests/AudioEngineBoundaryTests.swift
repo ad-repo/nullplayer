@@ -11,7 +11,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
     static let api: Set<String> = [
         "SortCriteria", "addBeatConsumer", "addFullStereoConsumer", "addMagnitudesConsumer",
         "addSpectrumConsumer", "addStereoConsumer", "addWaveformConsumer",
-        "advanceToFirstSonosCompatibleTrack", "appendFiles", "appendTracks", "applyEQLayout",
+        "appendFiles", "appendTracks", "applyEQLayout",
         "audioSpectrumDataUpdated", "balance", "beatsNeeded", "canonicalGains",
         "castPlaybackDidEndNaturally", "clearPlaylist", "containingFolderIsPresent",
         "currentIndex", "currentOutputDeviceID", "currentTime", "currentTrack", "duration",
@@ -21,7 +21,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "isCastingActive", "isEQEnabled", "isHeadless", "isLoading", "isShufflingAlbums", "isStreamingPlayback", "lastReportedTime",
         "loadFiles", "loadFolder", "loadTracks", "magnitudesNeeded", "matchingEQPreset", "moveTrack", "moveTracks",
         "next", "nextAlbum", "pause", "pauseCastPlayback", "pauseFadeEnabled", "play", "playNow", "playTrack",
-        "playbackSpeed", "playlist", "playlistName", "previous", "previousAlbum", "readPlaybackSnapshot", "removeBeatConsumer",
+        "playableCurrentRow", "playbackSpeed", "playlist", "playlistName", "previous", "previousAlbum", "readPlaybackSnapshot", "removeBeatConsumer",
         "removeFullStereoConsumer", "removeMagnitudesConsumer", "removeSpectrumConsumer",
         "removeStereoConsumer", "removeTrack", "removeWaveformConsumer", "repeatEnabled",
         "replaceTrack", "resetCastTime", "restoreEQGains", "resumeCastPlayback", "reversePlaylist",

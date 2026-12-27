@@ -430,6 +430,7 @@ extension AudioEngine {
         
         // Start playback if playlist was empty
         if wasEmpty && startPlaybackIfEmpty {
+            let previous = queuePosition
             if shuffleEnabled {
                 let insertedIndices = Array(insertIndex..<(insertIndex + tracks.count))
                 currentIndex = startShufflePlaybackCycle(preferredIndices: insertedIndices) ?? 0
@@ -445,7 +446,7 @@ extension AudioEngine {
                 // When casting, don't set up local playback - just cast to the active device
                 _currentTime = 0
                 lastReportedTime = 0
-                castRequestedRow("insertTracksAfterCurrent", previous: nil, playsLocally: true)
+                castRequestedRow("insertTracksAfterCurrent", previous: previous, playsLocally: true)
             } else {
                 loadTrack(at: currentIndex)
                 // A failed load leaves `currentTrack` nil; see `playNow`.
@@ -473,6 +474,7 @@ extension AudioEngine {
         )
         
         let previousIndex = currentIndex
+        let previous = queuePosition
         let insertIndex = currentIndex >= 0 ? currentIndex + 1 : 0
         let insertedRange = insertIndex..<(insertIndex + tracks.count)
         
@@ -495,7 +497,7 @@ extension AudioEngine {
             // When casting, don't set up local playback - just cast to the active device
             _currentTime = 0
             lastReportedTime = 0
-            castRequestedRow("playNow", previous: nil, playsLocally: true)
+            castRequestedRow("playNow", previous: previous, playsLocally: true)
         } else {
             startPlayNowLocally(PlayNowRequest(insertedRange: insertedRange,
                                                insertedTrackIDs: tracks.map(\.id),

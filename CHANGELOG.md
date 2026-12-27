@@ -69,6 +69,8 @@
 - **A cast passes over a song it can't play** and says so: a file that is gone, a format Sonos refuses, or
   a video on a speaker. The song shown is the one you hear. Before, a missing file on Sonos ran the clock in
   silence for up to 30 seconds and could stop the queue there (#1249).
+- **Fixed: a failed cast after Skip 10 tracks showed the wrong track.** The queue goes back to the song you
+  hear.
 
 #### Skins
 

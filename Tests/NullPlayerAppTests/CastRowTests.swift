@@ -67,6 +67,46 @@ final class CastRowTests: XCTestCase {
         XCTAssertEqual(engine.rowAfterRefused(.advance)?.title, "b.mp3")
     }
 
+    /// A refused run moves the queue on once per row, and gives up after the last one.
+    @MainActor
+    func testPassingOverRowsGivesUpAfterTheQueue() throws {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(try ["a.mp3", "b.mp3"].map { try track($0) })
+        engine.moveQueue(to: 0, forward: true)
+        let next = engine.passingOverRows(.advance)
+        let refusal = CastError.playbackFailed("test")
+        XCTAssertEqual(next(engine.playlist[0], refusal)?.title, "b.mp3")
+        XCTAssertNil(next(engine.playlist[1], refusal))
+    }
+
+    /// A cast that comes to nothing leaves the queue on the row it was on, whether no row could be played
+    /// (a first cast) or the cast failed (here, for want of a session).
+    @MainActor
+    func testFailedCastPutsTheQueueBack() async throws {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(try ["a.ape", "b.ape", "c.mp3", "d.ape"].map { try track($0) })
+        engine.currentIndex = 0
+        let first = try await engine.playableCurrentRow(engine.playlist[0], on: sonos)
+        XCTAssertEqual(first.title, "c.mp3")
+        XCTAssertEqual(engine.currentIndex, 2)
+
+        engine.setPlaylistTracks(try ["a.ape", "b.ape"].map { try track($0) })
+        engine.restoreQueuePosition(.init(index: 0, track: engine.playlist[0], shuffle: engine.captureShufflePlaybackState()))
+        do {
+            _ = try await engine.playableCurrentRow(engine.playlist[0], on: sonos)
+            XCTFail("nothing was playable")
+        } catch CastError.nothingPlayable {}
+        XCTAssertEqual(engine.currentIndex, 0)
+        XCTAssertEqual(engine.currentTrack?.title, "a.ape")
+
+        let previous = engine.queuePosition
+        engine.moveQueue(to: 1, forward: true)
+        engine.castRequestedRow("test", previous: previous)
+        for _ in 0..<100 where engine.currentIndex != 0 { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(engine.currentIndex, 0)
+        XCTAssertEqual(engine.currentTrack?.title, "a.ape")
+    }
+
     /// Three seconds, each its own level: every song's cut holds its own second and nothing else.
     func testCueSongIsCutToItsOwnStretch() async throws {
         let wav = directory.appendingPathComponent("album.wav")
