@@ -449,7 +449,7 @@ this skin at all — usually because the skin predates the feature, not because 
 | **evolver**<br>`evolver.wal` | boostr29 | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **EW**<br>`EW.wal` | Roberto Cuellar Gamez | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **falcon**<br>`cd-FALCON.wal` | DEMONA EVILIVANO | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
-| **Fanta**<br>`Official_Fantana_Skin.wal` | Adil and Will for Petrol Designs | B<br><sub>provisional</sub> | Fully skinned | open: B382 (declared boxes overlap; B290 fontsize) |
+| **Fanta**<br>`Official_Fantana_Skin.wal` | Adil and Will for Petrol Designs | B<br><sub>provisional</sub> | Fully skinned | open: B382 (declared boxes overlap) |
 | **Fast And The Furious**<br>`Tokyo_Drift.wal` | — | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Fast And The Furious 4**<br>`Fast__Furious_Winamp5_Skin.wal` | — | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **FedererAmp**<br>`FedererAmp.wal` | Raghav Venkat | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
@@ -687,7 +687,7 @@ this skin at all — usually because the skin predates the feature, not because 
 | **Motorhead**<br>`motorhead_by_remib.wal` | remib | B<br><sub>provisional</sub> | Fully skinned | 8 bitmap id(s) it references do not resolve: `player.normal.display.cover` and seven `player.shade.*` ids; the shade bar's minimize, shade and close draw as NullPlayer glyphs because the skin never declares their art |
 | **MSkin RyokoAsakura_ID000 WinampSkin**<br>`Ryoko_Asakura__Winamp_Skin_1_1.wal` | Mraven | B<br><sub>provisional</sub> | Player skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `player.mainbg.ghost` |
 | **MSkin YukiMorikawa_ID001 WinampSkin**<br>`Winamp_Skin_Yuki_Morikawa.wal` | raven_of_death | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
-| **MultiButtons**<br>`MultiButtons_v0.02.wal` | Cip | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `wasabi.frame.resizer`; open: B290 (a fontsize-less song title draws smaller than the reference) |
+| **MultiButtons**<br>`MultiButtons_v0.02.wal` | Cip | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `wasabi.frame.resizer` |
 | **Multipass**<br>`multipass_1_4_by_rpeterclark_d5lwjv.wal` | — | B<br><sub>provisional</sub> | Fully skinned | 2 object(s) a script hooks the mouse on that markup hit-testing rejects — they may not respond to a click |
 | **Multiplastic**<br>`Multiplastic.wal` | Bahmet | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Music Show**<br>`MusicshowB_version.wal` | Skin Consortium | B<br><sub>provisional</sub> | Fully skinned | 4 bitmap id(s) it references do not resolve, leaving a visible gap: `component.basetexture`, `onegd`, `resizel`, `resizer` |
