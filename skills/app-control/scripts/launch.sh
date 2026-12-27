@@ -7,8 +7,8 @@
 #   <skin>  a path or bare installed name:   corona   aquamp   "2222-cPro__Bento"   /abs/x.wmz
 #           or a bundled family skin:        modern:NeonWave   metal:"Brushed Steel"
 #           or an installed Audion face:     audion:AppleClassic   audion:"Black Bar"
-#           or an installed Sonique skin:    sonique:BlueEyes      (DEBUG; -soniqueSkinMode mid|small after --)
-#           or an installed Plexamp skin:    plexamp:wheel   plexamp:ipod-nano-4th-generation   (DEBUG)
+#           or an installed Sonique skin:    sonique:BlueEyes      (-soniqueSkinMode mid|small after --)
+#           or an installed Plexamp skin:    plexamp:wheel   plexamp:ipod-nano-4th-generation
 #           or a Plexamp skin by path:       /abs/x.plexampskin   /abs/folder/skin.json   (DEBUG; imported)
 #           or an installed AIMP skin:       aimp:"28_Kenwood_KX-800"   /abs/AIMPSkins/x.acs4
 #           or cube mode with its saved faces: cube

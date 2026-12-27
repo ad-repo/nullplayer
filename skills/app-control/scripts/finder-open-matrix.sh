@@ -6,7 +6,7 @@
 #   skills/app-control/scripts/finder-open-matrix.sh [--family f[,f…]] [--scenario n[,n…]]
 #                                                    [--out <dir>] [--no-build] [--keep]
 #
-# Families: classic modern metal wal wmz audion sonique aimp plexamp (default: all; plexamp DEBUG only).
+# Families: classic modern metal wal wmz audion sonique aimp plexamp (default: all).
 # Scenarios:
 #   0  registry: which registered com.nullplayer.app copy LaunchServices launches (nothing is launched)
 #   1  cold open, Remember State on, a different session saved
