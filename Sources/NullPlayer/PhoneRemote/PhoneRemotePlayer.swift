@@ -3,6 +3,17 @@ import Foundation
 /// What the page shows of the player. A film on screen or cast is the active playback, as it is for the
 /// main window's transport.
 struct PhoneRemoteState: Encodable {
+    /// What Shuffle mixes, as the app's Shuffle menu has it.
+    enum Shuffle: String, Codable { case off, songs, albums }
+
+    struct Sleep: Encodable {
+        /// Nil for a timer that waits for the song's or the queue's end.
+        var seconds: Double?
+        var end: End?
+
+        enum End: String, Codable { case song, queue }
+    }
+
     var playing: Bool
     var title: String?
     var artist: String?
@@ -11,8 +22,10 @@ struct PhoneRemoteState: Encodable {
     /// 0 for a stream, which cannot be seeked.
     var duration: Double
     var volume: Double
-    var shuffle: Bool
+    var shuffle: Shuffle
     var repeats: Bool
+    /// Nil while no sleep timer runs.
+    var sleep: Sleep?
     var isVideo: Bool
     /// The cast device's name; nil while this Mac plays.
     var device: String?
@@ -37,8 +50,9 @@ struct PhoneRemoteState: Encodable {
             position: finite(isVideo ? windows.videoCurrentTime : engine.currentTime),
             duration: track == nil && !isVideo ? 0 : finite(isVideo ? windows.videoDuration : engine.duration),
             volume: Double(engine.volume),
-            shuffle: engine.shuffleEnabled,
+            shuffle: engine.isShufflingAlbums ? .albums : engine.shuffleEnabled ? .songs : .off,
             repeats: engine.repeatEnabled,
+            sleep: SleepTimerManager.shared.state.map(sleep),
             isVideo: isVideo,
             device: CastManager.shared.activeSession?.device.name,
             cover: isVideo ? nil : coverRevision(),
@@ -52,6 +66,14 @@ struct PhoneRemoteState: Encodable {
             state.album = nil
         }
         return state
+    }
+
+    private static func sleep(_ timer: SleepTimerManager.State) -> Sleep {
+        switch timer.mode {
+        case .timed: return Sleep(seconds: SleepTimerManager.shared.remainingSeconds)
+        case .endOfTrack: return Sleep(end: .song)
+        case .endOfQueue: return Sleep(end: .queue)
+        }
     }
 
     /// JSON has no infinity, and a stream's length can be one.
@@ -107,13 +129,16 @@ struct PhoneRemoteQueue: Encodable {
 
 /// One press on the page. Play and pause are separate, so a press sent twice does not undo itself.
 struct PhoneRemoteCommand: Decodable {
-    enum Action: String, Decodable { case play, pause, next, previous, seek, volume, shuffle, `repeat`, jump }
+    enum Action: String, Decodable { case play, pause, next, previous, nextAlbum, previousAlbum, jump, seek, volume, shuffle, `repeat`, sleep }
 
     var action: Action
-    /// Seconds for `seek`, 0...1 for `volume`, the row for `jump`.
+    /// Seconds for `seek`, 0...1 for `volume`, the row for `jump`, minutes for `sleep`.
     var value: Double?
-    /// For `shuffle` and `repeat`.
+    /// For `repeat`.
     var on: Bool?
+    var shuffle: PhoneRemoteState.Shuffle?
+    /// For `sleep`, instead of minutes. With neither, `sleep` ends the timer.
+    var end: PhoneRemoteState.Sleep.End?
     /// The song at the row `jump` names, so a queue that changed since the page read it plays nothing else.
     var id: String?
 
@@ -129,8 +154,14 @@ struct PhoneRemoteCommand: Decodable {
             guard wasPlaying != (action == .play) else { return }
             windows.perform(action == .play ? .play : .pause)
             await MCPTools.settle { isPlaying() != wasPlaying }
-        case .next, .previous:
-            windows.perform(action == .next ? .next : .previous)
+        case .next, .previous, .nextAlbum, .previousAlbum:
+            switch action {
+            case .next: windows.perform(.next)
+            case .previous: windows.perform(.previous)
+            case _ where isVideo: return
+            case .nextAlbum: engine.nextAlbum()
+            default: engine.previousAlbum()
+            }
             // A film is skipped along, not changed.
             if !isVideo { await MCPTools.settle { engine.currentIndex != row && isPlaying() == wasPlaying } }
         case .jump:
@@ -148,9 +179,22 @@ struct PhoneRemoteCommand: Decodable {
             guard let value, value.isFinite else { return }
             engine.volume = Float(min(max(0, value), 1))
         case .shuffle:
-            if let on { engine.shuffleEnabled = on }
+            guard let shuffle else { return }
+            // Songs or albums is set first: a shuffle switched on draws its order at once.
+            if shuffle != .off { engine.shuffleByAlbum = shuffle == .albums }
+            engine.shuffleEnabled = shuffle != .off
         case .repeat:
             if let on { engine.repeatEnabled = on }
+        case .sleep:
+            let timer = SleepTimerManager.shared
+            switch end {
+            case .song: timer.startEndOfTrack()
+            case .queue: timer.startEndOfQueue()
+            case nil:
+                guard let value else { return timer.cancel() }
+                guard (1...MCPTools.maxSleepMinutes).contains(value) else { return }
+                timer.startTimed(minutes: Int(value))
+            }
         }
     }
 }

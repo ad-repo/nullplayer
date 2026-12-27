@@ -30,7 +30,7 @@ final class PhoneRemoteTests: XCTestCase {
 
     func testEverythingAboutThePlayerNeedsTheKey() async {
         for (method, path) in [(HTTPMethod.GET, "/api/state"), (.GET, "/api/queue"), (.GET, "/api/cover"),
-                               (.POST, "/api/command"), (.GET, "/api/nothing")] {
+                               (.GET, "/api/search"), (.POST, "/api/command"), (.POST, "/api/pick"), (.GET, "/api/nothing")] {
             for key in [nil, "", "wrong"] {
                 let response = await reply(method, path, key: key, body: #"{"action":"volume","value":1}"#)
                 XCTAssertEqual(response.statusCode, .unauthorized, "\(path) with key \(key ?? "none")")
@@ -50,11 +50,95 @@ final class PhoneRemoteTests: XCTestCase {
     func testAnUnknownPathOrCommandIsRefused() async {
         let missing = await reply(.GET, "/etc/passwd", key: "right")
         XCTAssertEqual(missing.statusCode, .notFound)
-        for body in ["", "{}", #"{"action":"quit"}"#] {
+        for body in ["", "{}", #"{"action":"quit"}"#, #"{"action":"shuffle","shuffle":"artists"}"#] {
             let refused = await reply(.POST, "/api/command", key: "right", body: body)
             XCTAssertEqual(refused.statusCode, .badRequest, body)
         }
+        let blank = await reply(.GET, "/api/search", query: [.init(name: "q", value: " ")], key: "right")
+        XCTAssertEqual(blank.statusCode, .badRequest)
     }
+
+    // MARK: - Shuffle and sleep
+
+    private func shuffle(_ mode: String) async -> PhoneRemoteState.Shuffle {
+        _ = await reply(.POST, "/api/command", key: "right", body: #"{"action":"shuffle","shuffle":"\#(mode)"}"#)
+        return PhoneRemoteState.current().shuffle
+    }
+
+    func testShuffleTakesSongsAlbumsAndOffFromAnyOfThem() async {
+        let engine = WindowManager.shared.audioEngine
+        let before = (engine.shuffleEnabled, engine.shuffleByAlbum)
+        defer { (engine.shuffleEnabled, engine.shuffleByAlbum) = before }
+        engine.shuffleEnabled = false
+        for mode in ["albums", "songs", "albums", "off", "songs", "off", "albums"] {
+            let now = await shuffle(mode)
+            XCTAssertEqual(now.rawValue, mode)
+            XCTAssertEqual(engine.shuffleEnabled, mode != "off")
+            XCTAssertEqual(engine.isShufflingAlbums, mode == "albums")
+        }
+    }
+
+    func testTheSleepTimerIsSetAndEnded() async throws {
+        defer { SleepTimerManager.shared.cancel() }
+        func sleep(_ rest: String) async -> PhoneRemoteState.Sleep? {
+            _ = await reply(.POST, "/api/command", key: "right", body: #"{"action":"sleep"\#(rest)}"#)
+            return PhoneRemoteState.current().sleep
+        }
+        let timed = await sleep(#","value":30"#)
+        XCTAssertEqual(try XCTUnwrap(timed?.seconds), 1800, accuracy: 5)
+        for bad in ["0", "-5", "1e300"] {
+            let kept = await sleep(#","value":\#(bad)"#)
+            XCTAssertNotNil(kept?.seconds, "\(bad) minutes changes nothing")
+        }
+        let song = await sleep(#","end":"song""#)
+        XCTAssertEqual(song?.end, .song)
+        let queue = await sleep(#","end":"queue""#)
+        XCTAssertEqual(queue?.end, .queue)
+        let none = await sleep("")
+        XCTAssertNil(none)
+    }
+
+    // MARK: - Search
+
+    func testASearchsRowsSayWhatTheyAreAndWhereTheyAre() {
+        let track = Track(url: URL(fileURLWithPath: "/music/a.mp3"), title: "Idioteque", artist: "Radiohead", album: "Kid A")
+        let targets: [MCPRefTarget] = [
+            .resolve(CLIOptions(source: "plex", artist: "Radiohead")),
+            .resolve(CLIOptions(source: "plex", artist: "Radiohead", album: "Kid A")),
+            .tracks([track]),
+            .resolve(CLIOptions(source: "jellyfin", playlist: "Evening")),
+            .info,
+        ]
+        let search = PhoneRemoteSearch.keep(targets.map { MCPTools.Hit(label: "", target: $0, score: 1) }, skipped: [])
+        XCTAssertEqual(search.rows.map { [$0.kind.rawValue, $0.title, $0.detail] }, [
+            ["artist", "Radiohead", "Plex"],
+            ["album", "Kid A", "Radiohead · Plex"],
+            ["song", "Idioteque", "Radiohead · Kid A · Local"],
+            ["playlist", "Evening", "Jellyfin"],
+        ])
+    }
+
+    func testARowIsPickedFromTheSearchThatListedIt() {
+        func search(_ title: String) -> String {
+            let target = MCPRefTarget.resolve(CLIOptions(source: "plex", playlist: title))
+            return PhoneRemoteSearch.keep([MCPTools.Hit(label: title, target: target, score: 1)], skipped: []).id
+        }
+        let first = search("First"), second = search("Second")
+        XCTAssertEqual(PhoneRemoteSearch.hit(0, of: first)?.label, "First")
+        XCTAssertEqual(PhoneRemoteSearch.hit(0, of: second)?.label, "Second")
+        for row in [-1, 1, .max] { XCTAssertNil(PhoneRemoteSearch.hit(row, of: first)) }
+        for number in 0..<8 { _ = search("\(number)") }
+        XCTAssertNil(PhoneRemoteSearch.hit(0, of: first), "an old search is let go")
+    }
+
+    func testARowThatCannotBePlayedSaysWhy() async throws {
+        let response = await reply(.POST, "/api/pick", key: "right", body: #"{"search":"gone","row":0,"how":"play"}"#)
+        XCTAssertEqual(response.statusCode, .conflict)
+        let reason = String(decoding: try await response.bodyData, as: UTF8.self)
+        XCTAssertTrue(reason.contains("Search again"), reason)
+    }
+
+    // MARK: - The queue
 
     func testARequestForTheQueueGetsOnlyTheRowsItNames() {
         let songs = tracks(500)

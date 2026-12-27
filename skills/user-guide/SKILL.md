@@ -526,6 +526,23 @@ shared Plex library starts unticked; tick it to include it. The index stays on t
 `~/Library/Application Support/NullPlayer/analysis_index.db`. Details:
 `../mcp-server/reference/model-analysis-index.md`.
 
+## Phone Remote
+
+**nullPlayer ▸ Phone Remote ▸ Allow Phone Remote** in the app menu (off by default) lets a phone or tablet on
+the same network control the player from its browser. There is no app to install. Switching it on shows a QR
+code: scan it with the phone's camera and the page opens. **Show QR Code…** shows it again, with **Copy Link**
+for any other browser. On the phone, **Add to Home Screen** keeps it as an icon.
+
+- **Now playing**: cover, song, position and output, with play, pause, next, previous, seek and volume.
+- **Shuffle**: Off, Songs or Albums, and Next Album and Previous Album. **Repeat** switches as it does in the app.
+- **Sleep**: pause after 15 to 90 minutes, or at the end of the song or the queue.
+- **Search**: artists, albums, songs, playlists and stations from every connected source. Tap one to play it;
+  **⋯** has Play and Replace Queue, Play Next and Add to Queue.
+- **Queue**: every track, in order. Tap one to play it.
+
+Only a browser that opened the code's link can control the player. **Unpair All Phones** shuts every one of them out
+and makes a new code. The connection isn't encrypted, so use it on a network you trust. Details: `../phone-remote/SKILL.md`.
+
 ## Audio Features
 
 ### Equalizer

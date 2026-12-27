@@ -61,7 +61,9 @@ final class PhoneRemoteServer {
     func start() async throws {
         guard server == nil else { return }
         let port = Self.port
-        let server = HTTPServer(address: try sockaddr_in.inet(ip4: "0.0.0.0", port: port))
+        let server = HTTPServer(address: try sockaddr_in.inet(ip4: "0.0.0.0", port: port),
+                                // A cold search of every server can pass FlyingFox's 15 s, as it can for `MCPServer`.
+                                timeout: 60)
         await server.appendRoute("*") { await PhoneRemoteAPI.respond(to: $0, key: Self.pairingKey) }
         self.server = server
         serverTask = Task {

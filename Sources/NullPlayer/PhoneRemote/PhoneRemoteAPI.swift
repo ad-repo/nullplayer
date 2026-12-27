@@ -11,7 +11,10 @@ import UniformTypeIdentifiers
 ///     GET  /api/state     what plays, the volume and the modes (`PhoneRemoteState`)
 ///     GET  /api/queue     rows of the queue, ?offset=&limit= (`PhoneRemoteQueue`)
 ///     GET  /api/cover     the playing song's cover, a JPEG
+///     GET  /api/search    every connected source's matches for ?q= (`PhoneRemoteSearch`)
 ///     POST /api/command   one `PhoneRemoteCommand`; replies with the state it led to
+///     POST /api/pick      plays or queues a row of a search (`PhoneRemoteSearch.Pick`); replies with the
+///                         state, or 409 and the reason as text
 enum PhoneRemoteAPI {
     static func respond(to request: HTTPRequest, key: String) async -> HTTPResponse {
         switch (request.method, request.path) {
@@ -31,16 +34,28 @@ enum PhoneRemoteAPI {
         case (.GET, "/api/cover"):
             guard let jpeg = await cover() else { return HTTPResponse(statusCode: .notFound) }
             return HTTPResponse(statusCode: .ok, headers: headers("image/jpeg"), body: jpeg)
+        case (.GET, "/api/search"):
+            let query = request.query.first { $0.name == "q" }?.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let query, !query.isEmpty else { return HTTPResponse(statusCode: .badRequest) }
+            return json(await PhoneRemoteSearch.run(query))
         case (.POST, "/api/command"):
-            guard let body = try? await request.bodyData,
-                  let command = try? JSONDecoder().decode(PhoneRemoteCommand.self, from: body) else {
-                return HTTPResponse(statusCode: .badRequest)
-            }
+            guard let command: PhoneRemoteCommand = await body(of: request) else { return HTTPResponse(statusCode: .badRequest) }
             await command.perform()
+            return json(await PhoneRemoteState.current())
+        case (.POST, "/api/pick"):
+            guard let pick: PhoneRemoteSearch.Pick = await body(of: request) else { return HTTPResponse(statusCode: .badRequest) }
+            if let problem = await pick.perform() {
+                return HTTPResponse(statusCode: .conflict, headers: headers("text/plain; charset=utf-8"), body: Data(problem.utf8))
+            }
             return json(await PhoneRemoteState.current())
         default:
             return HTTPResponse(statusCode: .notFound)
         }
+    }
+
+    private static func body<Body: Decodable>(of request: HTTPRequest) async -> Body? {
+        guard let data = try? await request.bodyData else { return nil }
+        return try? JSONDecoder().decode(Body.self, from: data)
     }
 
     private static func headers(_ contentType: String) -> HTTPHeaders {

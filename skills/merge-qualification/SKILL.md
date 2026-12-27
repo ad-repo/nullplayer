@@ -101,6 +101,7 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
 | `Plex/`, `Jellyfin/`, `Emby/`, `Subsonic/`, `StreamingAudioPlayer` | § 4's stream test, and the CONTRIBUTING backend checklist |
 | `CLI/` | `cli-end-test.sh` |
 | `MCP*` | `MCPServerTests`, `mcp-smoke.sh` |
+| `PhoneRemote/`, `Resources/PhoneRemote/` | `PhoneRemoteTests`, then the page in a browser (`phone-remote` skill) |
 | `Frameworks/`, `Package.resolved`, packaging scripts | § 5's release bundle |
 
 ## 2. Build and suite (minutes, no GUI)
