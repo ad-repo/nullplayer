@@ -487,7 +487,7 @@ Skins made for Plexamp 5, a `.plexampskin` bundle or a bare `skin.json`, are dra
 2. **Load Skin...** installs a skin and switches to it.
 3. Pick an installed skin from **Skins > Plexamp 5**; **Remove “name”...** deletes NullPlayer's copy.
 
-The same menu holds **Queue Beside Player**, **Light Theme**, and the **Skin Settings** a skin offers.
+The same menu holds **Queue Beside Player**, **Light Theme**, and the **Skin Settings** a skin offers. **Queue Beside Player** applies only when the selected skin provides its own queue; the built-in skin does not, so the toggle has no visible effect on it.
 
 ### Winamp Classic Mode
 

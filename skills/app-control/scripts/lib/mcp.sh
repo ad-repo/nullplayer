@@ -55,7 +55,7 @@ print(json.dumps(a))' "$offset" "$filter")") || return 1
 # "Family › Skin", or "Family › X › Skin" under a one-character alphabetical group. Any other shape,
 # and any title in MCP_NON_SKIN (or MCP_CUBE_NON_SKIN under cPro-Cube), is a setting or a command (cPro-Cube › Face 1: ..., Modern ›
 # Waveform Seeker, Modern › Color Themes › X). The one list the enumerator and the picks share.
-MCP_NON_SKIN='^(Switch to |Load |Get More |Open |Import |Reimport |Download |Engine: |Skin Colors|Skin Settings|Spectrum Analyzer$|Waveform Seeker$|Restore Default Tabs$|Color Themes$|Views$|Mode$|Remove |No skins |Group Skins Alphabetically$|Reset Skin to Default$)'
+MCP_NON_SKIN='^(Switch to |Load |Get More |Open |Import |Reimport |Download |Engine: |Skin Colors|Skin Settings|Spectrum Analyzer$|Waveform Seeker$|Restore Default Tabs$|Color Themes$|Views$|Mode$|Remove |No skins |Group Skins Alphabetically$|Reset Skin to Default$|Queue Beside Player$|Light Theme$)'
 # cPro-Cube's own settings: a skin named "Zen Mode" in any other family is still a skin.
 MCP_CUBE_NON_SKIN='^(Idle Rotation|Zen Mode|Center on Screen)$'
 mcp_skin_items() {

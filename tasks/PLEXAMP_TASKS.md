@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P42.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P43.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -22,6 +22,7 @@ that touches shared code, gated on `.plexamp`.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
+| P42 | **[App] A pending import can overwrite a newer pick's remembered skin.** `PlexampSkinImporter.importSkin` (`PlexampSkin/PlexampSkinImporter.swift`) calls `selection.select` after its detached install, and `PlexampSkinMainWindowController.skinLoad.cancel()` cancels only the presentation task (`App/Skinning/SkinLoadTask.swift`). So a pick made while an import runs can be followed by that import's preference write, while the screen shows the newer skin. Re-entering Plexamp or a restart then loads the imported skin. The same shape exists in the other importers' `select` calls (Sonique, WMP, Audion, AIMP). Fix needs the importer and selection controller to agree which operation owns the write, in shared code: names every family it touches and waits for the user's permission first. Found by CodeRabbit on PR 1270 | Plexamp, Sonique, WMP, Audion, AIMP | a pick made during an import leaves the remembered skin equal to the last pick, in every family's import path |
 
 ## From the oracle (2026-12-25)
 
