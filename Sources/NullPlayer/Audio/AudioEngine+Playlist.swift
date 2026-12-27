@@ -119,6 +119,12 @@ extension AudioEngine {
             return
         }
         
+        if isAudioCastRoutingActive, CastManager.shared.isCastingToPlexPlayer,
+           !CastManager.shared.canCast(playlist[index]) {
+            CastManager.shared.postError(.notOnPlex)
+            return
+        }
+
         NSLog("playTrack: playing track at index %d — isCastingActive=%d isVideoCastingActive=%d currentCast=%@",
               index, isCastingActive ? 1 : 0, isVideoCastingActive ? 1 : 0,
               String(describing: CastManager.shared.currentCast))

@@ -14,7 +14,7 @@ class CastManager {
 
     static weak var cliAudioEngine: AudioEngine?
 
-    private var resolvedAudioEngine: AudioEngine {
+    var resolvedAudioEngine: AudioEngine {
         if AudioEngine.isHeadless, let cliEngine = CastManager.cliAudioEngine {
             return cliEngine
         }
@@ -50,6 +50,7 @@ class CastManager {
     
     private let chromecastManager = ChromecastManager.shared
     private let upnpManager = UPnPManager.shared
+    let plexPlayerManager = PlexPlayerManager.shared
     
     // MARK: - Properties
     
@@ -97,6 +98,7 @@ class CastManager {
         var all: [CastDevice] = []
         all.append(contentsOf: chromecastManager.devices)
         all.append(contentsOf: upnpManager.devices)
+        all.append(contentsOf: plexPlayerManager.discovery.devices)
         return all
     }
     
@@ -283,17 +285,15 @@ class CastManager {
         if let session = upnpManager.activeSession, session.state != .idle {
             return session
         }
+        if let session = plexPlayerManager.activeSession, session.state != .idle {
+            return session
+        }
         return nil
     }
     
     /// Whether casting is currently active
     var isCasting: Bool {
         activeSession?.state == .casting
-    }
-
-    /// True when the current cast target is a Sonos device.
-    var isCastingToSonos: Bool {
-        activeSession?.device.type == .sonos
     }
 
     /// Current cast target (audio, video, or none)
@@ -462,7 +462,7 @@ class CastManager {
     /// Generation counter for track casting - incremented on each castNewTrack call
     /// Used to detect and discard stale operations when user rapidly changes tracks
     /// Access must be synchronized - use MainActor for safety
-    @MainActor private var castTrackGeneration: Int = 0
+    @MainActor private(set) var castTrackGeneration: Int = 0
     
     /// Whether a track cast operation is in progress (for UI loading state)
     /// This is used by AudioEngine to block rapid clicks during local file casting
@@ -489,7 +489,7 @@ class CastManager {
     @MainActor private var inflight: Task<Void, Error>? = nil
 
     @MainActor
-    private func enqueueInflight(_ operation: @escaping @MainActor () async throws -> Void) -> Task<Void, Error> {
+    func enqueueInflight(_ operation: @escaping @MainActor () async throws -> Void) -> Task<Void, Error> {
         let previous = inflight
         let task = Task { @MainActor () throws -> Void in
             try? await previous?.value
@@ -709,6 +709,7 @@ class CastManager {
 
         chromecastManager.startDiscovery()
         upnpManager.startDiscovery()
+        plexPlayerManager.discovery.start()
 
         // Start periodic refresh if not already running
         if discoveryRefreshTimer == nil {
@@ -742,6 +743,7 @@ class CastManager {
 
         chromecastManager.stopDiscovery()
         upnpManager.stopDiscovery()
+        plexPlayerManager.discovery.stop()
 
         discoveryRefreshTimer?.invalidate()
         discoveryRefreshTimer = nil
@@ -792,6 +794,7 @@ class CastManager {
         // DON'T clear existing devices - keep them visible throughout refresh
         chromecastManager.stopDiscovery()
         upnpManager.stopDiscovery()
+        plexPlayerManager.discovery.stop()
         isDiscovering = false
         
         // Reset only the internal discovery state (pending descriptions, etc.)
@@ -806,6 +809,7 @@ class CastManager {
             self.isDiscovering = true
             self.chromecastManager.startDiscovery()
             self.upnpManager.startDiscovery()
+            self.plexPlayerManager.discovery.start()
         }
         
         // Post-refresh discovery boosts
@@ -956,11 +960,21 @@ class CastManager {
                     throw error
                 }
             }
+
+        case .plexPlayer:
+            try await plexPlayerManager.connect(to: device)
+            do {
+                try await plexPlayerManager.cast(metadata: metadata, from: startPosition)
+            } catch {
+                await plexPlayerManager.disconnect()
+                throw error
+            }
         }
         
         // If we have a start position, seek to it after playback starts
         // Skip seeking for radio streams (no duration) since they don't support seeking
-        if startPosition > 1.0 && metadata.duration != nil {
+        // A Plex player was given its start position with the song
+        if startPosition > 1.0 && metadata.duration != nil && device.type != .plexPlayer {
             // Small delay to let playback start before seeking
             try? await Task.sleep(nanoseconds: 500_000_000)  // 0.5 seconds
             try? await seek(to: startPosition)
@@ -1051,6 +1065,8 @@ class CastManager {
                 if device.type == .sonos {
                     self.startSonosPolling()
                     self.startTopologyRefresh()
+                } else if device.type == .plexPlayer {
+                    self.startFollowingPlexPlayer()
                 }
 
                 // Close the video player only when this audio cast superseded a video cast.
@@ -1138,6 +1154,12 @@ class CastManager {
         NSLog("CastManager: castTrack called for '%@' - track.url: %@", track.title, track.url.redacted)
         NSLog("CastManager: track.subsonicId=%@, track.jellyfinId=%@, track.embyId=%@, track.plexRatingKey=%@",
               track.subsonicId ?? "nil", track.jellyfinId ?? "nil", track.embyId ?? "nil", track.plexRatingKey ?? "nil")
+
+        // A Plex player fetches the song from the server itself, so it needs no URL from here
+        if device.type == .plexPlayer {
+            let metadata = try await plexPlayerMetadata(for: track)
+            return try await cast(to: device, url: track.url, metadata: metadata, startPosition: startPosition)
+        }
 
         // Get castable URL and effective content type
         let castURL: URL
@@ -1253,6 +1275,10 @@ class CastManager {
             let supersededVideoCast = session.metadata?.mediaType == .video
 
             var trackToCast = track
+
+            if session.device.type == .plexPlayer {
+                return try await self.castNewTrackToPlexPlayer(track, generation: requestedGeneration)
+            }
 
             // For Sonos: if format is unsupported, advance within this same serialized
             // operation. Recursing into castNewTrack() from here would enqueue a task
@@ -1465,6 +1491,9 @@ class CastManager {
                     }
                 }
                 try await upnpManager.cast(url: finalCastURL, metadata: metadata)
+
+            case .plexPlayer:
+                break  // `castNewTrackToPlexPlayer`
             }
         } catch {
             NSLog("CastManager: castNewTrack '%@' failed: %@", trackToCast.title, error.localizedDescription.redactingSensitiveURLQueryItems)
@@ -1940,7 +1969,7 @@ class CastManager {
     }
 
     /// Stop casting and disconnect. Call directly only from an already-serialized inflight operation.
-    private func _stopCastingCore() async {
+    func _stopCastingCore() async {
         // The managers' session is the visualization cast's; it stops itself (`VisualizationCast`).
         guard !VisualizationCast.ownsCastManagers else { return }
         NSLog("CastManager: stopCasting — currentCast=%@ chromecastSession=%@ upnpSession=%@",
@@ -1999,6 +2028,11 @@ class CastManager {
         if upnpManager.activeSession != nil {
             try? await upnpManager.stop()
             await upnpManager.disconnect()
+        }
+
+        if plexPlayerManager.activeSession != nil {
+            if !plexPlayerManager.isStopped { try? await plexPlayerManager.stop() }
+            await plexPlayerManager.disconnect()
         }
 
         // Clear Sonos room selection
@@ -2091,6 +2125,8 @@ class CastManager {
         if upnpManager.activeSession != nil {
             upnpManager.disconnectSync()
         }
+
+        MainActor.assumeIsolated { leavePlexPlayerPlaying() }
         
         // Clear Sonos room selection
         selectedSonosRooms.removeAll()
@@ -2102,10 +2138,10 @@ class CastManager {
     }
     
     /// Soft-stop policy for end-of-playlist and the Stop button.
-    /// Sonos stops playback but keeps the session active so the next track can reuse the same target.
+    /// Sonos and Plex players stop playback but keep the session active so the next track can reuse the same target.
     /// Chromecast and non-Sonos UPnP/DLNA preserve the existing full-disconnect behavior.
     func softStopForActiveDevice() async {
-        if activeSession?.device.type == .sonos {
+        if [.sonos, .plexPlayer].contains(activeSession?.device.type) {
             do {
                 try await stopPlayback()
             } catch {
@@ -2135,6 +2171,8 @@ class CastManager {
                 self.sonosLocalStopState.requestStop()
             }
             try await upnpManager.stop()
+        } else if plexPlayerManager.activeSession != nil {
+            try await plexPlayerManager.stop()
         } else {
             throw CastError.sessionNotActive
         }
@@ -2165,6 +2203,8 @@ class CastManager {
             chromecastManager.pause()
         } else if upnpManager.activeSession != nil {
             try await upnpManager.pause()
+        } else if plexPlayerManager.activeSession != nil {
+            try await plexPlayerManager.pause()
         } else {
             throw CastError.sessionNotActive
         }
@@ -2196,6 +2236,10 @@ class CastManager {
             chromecastManager.resume()
         } else if upnpManager.activeSession != nil {
             try await upnpManager.resume()
+        } else if plexPlayerManager.activeSession != nil {
+            guard let track = resolvedAudioEngine.currentTrack else { throw CastError.noTrackPlaying }
+            guard let queue = try await plexPlayerMetadata(for: track).plexQueue else { throw CastError.notOnPlex }
+            try await plexPlayerManager.resume(with: queue)
         } else {
             throw CastError.sessionNotActive
         }
@@ -2228,6 +2272,8 @@ class CastManager {
             chromecastManager.seek(to: time)
         } else if upnpManager.activeSession != nil {
             try await upnpManager.seek(to: time)
+        } else if plexPlayerManager.activeSession != nil {
+            try await plexPlayerManager.seek(to: time)
         } else {
             throw CastError.sessionNotActive
         }
@@ -2258,6 +2304,8 @@ class CastManager {
             // Route UPnP/Sonos through the coalescer so a fast slider drag lands monotonically (GH #414).
             let volumePercent = max(0, min(100, Int((volume * 100).rounded())))
             await sonosVolumeCoalescer.submit(volumePercent)
+        } else if plexPlayerManager.activeSession != nil {
+            await plexPlayerManager.setVolume(max(0, min(100, Int((volume * 100).rounded()))))
         } else {
             throw CastError.sessionNotActive
         }
@@ -2731,6 +2779,15 @@ class CastManager {
         return Int(sampleRate.rounded())
     }
 
+    /// Whether the device being cast to can play `track`, as far as is known without asking it.
+    func canCast(_ track: Track) -> Bool {
+        switch activeSession?.device.type {
+        case .sonos: return Self.isSonosCompatible(track, allowUnknownSampleRate: true)
+        case .plexPlayer: return PlexCastQueue(track) != nil
+        case .chromecast, .dlnaTV, nil: return true
+        }
+    }
+
     /// Returns false if the track format or known sample rate is unsupported by Sonos.
     /// Falls back to `track.contentType` when the URL has no file extension
     /// (e.g. server-streamed tracks from Subsonic/Jellyfin/Emby/Plex).
@@ -2809,7 +2866,7 @@ class CastManager {
     // MARK: - Helpers
     
     /// The server's artwork for a track, as the cast device reaches it; nil for a local file or a stream.
-    private func castArtworkURL(for track: Track, size: Int = 300) -> URL? {
+    func castArtworkURL(for track: Track, size: Int = 300) -> URL? {
         track.serverArtworkURL(size: size).map(rewriteLocalhostForCasting)
     }
     

@@ -381,6 +381,17 @@ Import discovery is now unified across classic + modern entry points (main windo
 - UPnP device discovery
 - Video casting to TVs
 
+### Plex Players
+- Plays Plex music on another Plex player on the network, such as Plexamp or Caldera: **Output ▸
+  Plex Players**, which lists the ones that are running
+- The player gets the upcoming songs too and goes from one to the next by itself, gapless if it can;
+  play, pause, next, seek and volume in NullPlayer control it, and a song skipped on the player shows
+  in NullPlayer
+- Quitting NullPlayer leaves the music playing; opening it again picks the player up where it is.
+  **Stop Casting** stops it
+- Only music from a Plex server plays there: other tracks in the playlist are passed over, and
+  NullPlayer's EQ and effects do not apply
+
 ### AirPlay
 - Native macOS AirPlay support
 - Auto-detected output devices
@@ -464,13 +475,13 @@ all windows to the Dock, as before.
 
 `nullplayer --cli` is a scriptable media control command: it connects sources (local files and
 library, Plex, Subsonic/Navidrome, Jellyfin, Emby, internet radio) to targets (this Mac's outputs,
-Sonos, Chromecast, UPnP/DLNA; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
+Sonos, Chromecast, UPnP/DLNA, other Plex players; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
 remote-control protocol; for an AI client driving the running app, see *AI Control* below.
 
 - **Query commands** (`--list-sources`, `--list-devices`, `--list-playlists`, `--search`, …) print
   and exit; add `--json` when the output feeds another step.
 - **Playback commands** resolve media, start it locally (`--output <device>`) or on a network target
-  (`--cast <device> --cast-type sonos|chromecast|dlna`, `--sonos-rooms` to group), and stay attached
+  (`--cast <device> --cast-type sonos|chromecast|dlna|plex`, `--sonos-rooms` to group), and stay attached
   for keyboard control.
 
 ```bash

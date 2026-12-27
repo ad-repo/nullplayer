@@ -66,7 +66,8 @@ actor EQCastCache {
 
     /// Cheapest checks first: a track without a profile never pays for the Sonos sample-rate lookup.
     func cached(_ track: Track, device: CastDeviceType) async -> Lookup {
-        guard let target = target(for: track) else { return .skip }
+        // A Plex player fetches the song from the server, never a file from here
+        guard device != .plexPlayer, let target = target(for: track) else { return .skip }
         if device == .sonos {
             let sampleRate = await CastManager.resolveSonosSampleRate(for: track)
             guard CastManager.isSonosCompatible(track, sampleRateOverride: sampleRate,

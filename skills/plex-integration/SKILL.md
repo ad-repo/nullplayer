@@ -361,6 +361,30 @@ Important cases:
 
 For lossless Plex tracks with nil `sampleRate`, `castCurrentTrack` and `castNewTrack` fetch the sample rate from Plex by rating key before making the final strict Sonos compatibility decision. That fetch must be triggered from URL extension or `Track.contentType`, because Plex stream URLs may not have `.flac` or `.wav` extensions.
 
+## Playing on Another Plex Player
+
+`PlexPlayerManager` plays music on another Plex player (Plexamp, Caldera) over Plex Companion, the
+HTTP remote control those players serve on the LAN. `CastManager+PlexPlayer.swift` ties it to the cast
+session and the engine, `PlexPlayerDiscovery` finds the players.
+
+- **Discovery** is GDM: `M-SEARCH * HTTP/1.0` over UDP to port 32412, multicast and broadcast. A
+  usable player answers with `playqueues-creation` among its `Protocol-Capabilities`. One that quits
+  says nothing, so each search drops the players that did not answer it.
+- **Playback** is `GET /player/playback/createPlayQueue` with the rating keys of the current song and
+  up to 199 after it in one `server://` URI. The player fetches them with its own account: neither a
+  stream URL nor the user's token leaves NullPlayer. Every request carries a rising `commandID`.
+- **The player leads, the engine follows.** Unlike other cast devices it goes to the next song by
+  itself. `poll()` reads `/player/timeline/poll` once a second and `PlexPlayerStatus.reading` decides
+  what the answer means; on a move the engine advances, and casting the song the player is already on
+  sends nothing. `castTrackEndIsPredicted` keeps the engine's own end-of-track timer out of it, unless
+  an edit, shuffle or repeat has changed what comes next.
+- **A stopped player reports no position**, so "finished" rests on NullPlayer's clock. After a sleep
+  that clock is stale and a stop counts as someone else's, which pauses instead of starting a song.
+- **Plays** are reported to the server by the player. `PlexPlaybackReporter` stays silent, or each
+  would count twice.
+- **Quitting** leaves the player playing. Its `playQueueID` is saved, and `rejoinPlexPlayer()` takes
+  the cast up again only while the player is still on that queue.
+
 ## Requirements
 
 - **Plex Pass** subscription (for sonic analysis)

@@ -1257,6 +1257,15 @@ class AudioEngine {
         rebuildShufflePlaybackOrder(anchoredAt: index)
     }
 
+    /// Goes on from `index` in `order` instead of drawing a new order. No-op without shuffle.
+    func adoptShuffleOrder(_ order: [Int], at index: Int) {
+        guard shuffleEnabled, isValidShuffleOrder(order, count: playlist.count),
+              let position = order.firstIndex(of: index) else { return }
+        shufflePlaybackOrder = order
+        shufflePlaybackPosition = position
+        pendingRepeatShuffleOrder = nil
+    }
+
     func commitShufflePlaybackAdvance(to index: Int) {
         guard shuffleEnabled else { return }
         guard index >= 0 && index < playlist.count else {

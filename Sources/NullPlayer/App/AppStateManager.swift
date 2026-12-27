@@ -1212,6 +1212,7 @@ class AppStateManager {
         if !placeholders.isEmpty {
             Task {
                 await StreamingTrackResolver.resolveQueue(placeholders) { engine.fillPlaceholders($0) }
+                await CastManager.shared.rejoinPlexPlayer()
             }
         }
         

@@ -56,6 +56,7 @@ No Winamp, Windows Media Player, Sonique or AIMP skins or Audion faces are distr
 - Intelligent radio mix generation for all sources
 - Track Radio for the local library — right-click a track and choose **Start Track Radio** to queue tracks like it, scored from its tags (artist, genre, year, tempo, key, grouping) with no audio analysis
 - Cast to Sonos (multi-room), Chromecast, DLNA, and AirPlay — local files, server streams, and radio
+- Play on another Plex player — hand your Plex queue to Plexamp or Caldera on the network, which plays it from the server by itself and carries on when NullPlayer quits
 - Cast Visualization — send the running visualization and the music live to a Chromecast or DLNA TV at 720p, 1080p or 4K, 30 or 60 fps (macOS 14.2+)
 - Sonos content filtering for unsupported lossless formats and improved playlist support
 - Sonos Rooms window for picking cast rooms and setting each room's volume individually
@@ -511,7 +512,7 @@ This is not just a hidden debug flag. `nullplayer` is a supported command surfac
 
 - querying and searching local, Plex, Subsonic/Navidrome, Jellyfin, Emby, and radio sources
 - starting playback from those sources with a stable command-line interface
-- routing playback to local outputs or casting to Sonos, Chromecast, and UPnP/DLNA devices
+- routing playback to local outputs or casting to Sonos, Chromecast, and UPnP/DLNA devices, and to other Plex players
 - casting local, Plex, Jellyfin, and Emby video to Chromecast or DLNA TV targets
 - emitting machine-friendly query output with `--json`
 
@@ -549,7 +550,7 @@ nullplayer --cli --source plex --library Movies --movie "Alien: Romulus" --cast 
 nullplayer --cli --file "/path/to/video.mkv" --cast "Samsung QN90BA 75" --cast-type dlna
 ```
 
-> **Audio and video scope.** Music playback supports local output, Sonos, Chromecast, and DLNA targets. Video is cast-only in CLI mode: use `--file` for local video files or `--movie` / `--show` / `--episode` for Plex, Jellyfin, and Emby video libraries. Video requires `--cast` and supports Chromecast or DLNA TV targets; Sonos is audio-only.
+> **Audio and video scope.** Music playback supports local output, Sonos, Chromecast, and DLNA targets, and Plex music also plays on other Plex players (`--cast-type plex`). Video is cast-only in CLI mode: use `--file` for local video files or `--movie` / `--show` / `--episode` for Plex, Jellyfin, and Emby video libraries. Video requires `--cast` and supports Chromecast or DLNA TV targets; Sonos is audio-only.
 
 ### Query commands (print results and exit)
 

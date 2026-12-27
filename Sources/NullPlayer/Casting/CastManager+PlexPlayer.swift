@@ -1,0 +1,158 @@
+import Foundation
+
+/// Casting to another Plex player (Plexamp, Caldera). Unlike other cast devices it is given the
+/// upcoming tracks too and goes from one to the next by itself, so the engine follows it.
+extension CastManager {
+    private static let plexPlayerCastKey = "ongoingPlexPlayerCast"
+
+    /// The players found, with the one being cast to even when it missed the last search.
+    var plexPlayerDevices: [CastDevice] {
+        let found = plexPlayerManager.discovery.devices
+        guard let active = plexPlayerManager.activeSession?.device, !found.contains(active) else { return found }
+        return [active] + found
+    }
+
+    /// Looks again for players opened since the last search. The menu calls it, as discovery itself
+    /// only repeats while nothing plays.
+    func searchPlexPlayers() {
+        if isDiscovering { plexPlayerManager.discovery.start() }
+    }
+
+    var isCastingToPlexPlayer: Bool { activeSession?.device.type == .plexPlayer }
+
+    /// Whether the engine has to notice the end of the track being cast by its own clock. A Plex
+    /// player goes on to the next one by itself, unless an edit, shuffle or repeat has changed what
+    /// comes next.
+    var castTrackEndIsPredicted: Bool {
+        guard isCastingToPlexPlayer else { return true }
+        guard plexPlayerManager.clockIsFresh else { return false }
+        guard let next = plexPlayerManager.queue?.next else { return true }
+        let engine = resolvedAudioEngine
+        return engine.upcomingIndices.lazy.map { engine.playlist[$0] }.first(where: canCast)?.id != next.trackID
+    }
+
+    /// `track` and what the engine would play after it, for a Plex player.
+    @MainActor
+    func plexPlayerMetadata(for track: Track) throws -> CastMetadata {
+        let engine = resolvedAudioEngine
+        let upcoming = engine.currentTrack?.id == track.id ? engine.upcomingIndices.lazy.map { engine.playlist[$0] } : nil
+        guard let queue = PlexCastQueue(track, upcoming: upcoming.map { Array($0.prefix(PlexCastQueue.limit)) } ?? []) else {
+            throw CastError.notOnPlex
+        }
+        return plexPlayerMetadata(for: track, queue: queue)
+    }
+
+    private func plexPlayerMetadata(for track: Track, queue: PlexCastQueue) -> CastMetadata {
+        CastMetadata(title: track.title, artist: track.artist, album: track.album,
+                     artworkURL: castArtworkURL(for: track), duration: track.duration, plexQueue: queue)
+    }
+
+    /// `castNewTrack` for a Plex player, inside its serialized operation.
+    @MainActor
+    func castNewTrackToPlexPlayer(_ track: Track, generation: Int) async throws {
+        guard canCast(track) else {
+            // Something with nothing for the player was opened. Its first track is on screen, so the
+            // player must not go on with the last one.
+            try? await stopPlayback()
+            postError(.notOnPlex)
+            return
+        }
+        do {
+            try await plexPlayerManager.cast(metadata: plexPlayerMetadata(for: track))
+        } catch {
+            resolvedAudioEngine.pauseCastPlayback()
+            throw error
+        }
+        guard generation == castTrackGeneration else { return }
+        resolvedAudioEngine.startCastPlayback(from: 0)
+        NotificationCenter.default.post(name: Self.playbackStateDidChangeNotification, object: nil)
+    }
+
+    // MARK: - Following the player
+
+    @MainActor
+    func startFollowingPlexPlayer() {
+        guard let session = plexPlayerManager.activeSession else { return }
+        plexPlayerManager.startPolling(onReading: { [weak self] in self?.follow($0) }, onLost: { [weak self] in
+            NSLog("CastManager: Plex player unreachable, ending the cast")
+            _ = self?.enqueueInflight { [weak self] in
+                guard let self, self.plexPlayerManager.activeSession === session else { return }
+                // Before the teardown, which would tell a player that is just out of reach to stop.
+                self.plexPlayerManager.disconnect()
+                await self._stopCastingCore()
+            }
+        })
+    }
+
+    @MainActor
+    private func follow(_ reading: PlexPlayerStatus.Reading) {
+        let engine = resolvedAudioEngine
+        guard engine.isAudioCastRoutingActive else { return }
+        switch reading {
+        case .waiting:
+            break
+        case .following(let position, let isPlaying):
+            if isPlaying {
+                engine.updateCastPosition(currentTime: position, isPlaying: true, isBuffering: false)
+            } else if engine.state == .playing {
+                engine.pauseCastPlayback()
+            }
+        case .moved(let index, let naturally):
+            // Either way the engine casts the track it lands on, and the manager sees that the player
+            // is there already.
+            let trackID = plexPlayerManager.queue?.entries[index].trackID
+            if !naturally, let row = engine.playlist.firstIndex(where: { $0.id == trackID }) {
+                engine.castDeviceDidSkip(to: row)
+            } else {
+                engine.castPlaybackDidEndNaturally()
+            }
+        case .finished:
+            engine.castPlaybackDidEndNaturally()
+        case .takenOver:
+            engine.pauseCastPlayback()
+            Self.postNotificationOnMain(name: Self.playbackStateDidChangeNotification)
+        }
+    }
+
+    // MARK: - Quit and relaunch
+
+    /// A Plex player has the rest of the queue and needs nothing from here, so at quit it is left
+    /// playing, and remembered.
+    @MainActor
+    func leavePlexPlayerPlaying() {
+        let ongoing = plexPlayerManager.ongoingCast.flatMap { try? JSONEncoder().encode($0) }
+        UserDefaults.standard.set(ongoing, forKey: Self.plexPlayerCastKey)
+        if plexPlayerManager.activeSession != nil { plexPlayerManager.disconnect() }
+    }
+
+    /// After a relaunch, takes up the cast a Plex player went on with, if it is still on that queue.
+    /// The playlist has to be back first, its streaming tracks resolved. Anything the user starts
+    /// meanwhile wins.
+    @MainActor
+    func rejoinPlexPlayer() async {
+        guard let data = UserDefaults.standard.data(forKey: Self.plexPlayerCastKey) else { return }
+        UserDefaults.standard.removeObject(forKey: Self.plexPlayerCastKey)
+        guard let cast = try? JSONDecoder().decode(PlexPlayerCast.self, from: data) else { return }
+        let generation = castTrackGeneration
+        let task = enqueueInflight { [self] in
+            let status = await plexPlayerManager.status(of: cast)
+            let engine = resolvedAudioEngine
+            guard let status, let queue = PlexCastQueue(cast, on: status.ratingKey, in: engine.playlist),
+                  let row = engine.playlist.firstIndex(where: { $0.id == queue.current.trackID }),
+                  generation == castTrackGeneration, activeSession == nil,
+                  engine.currentTrack == nil, engine.state == .stopped else {
+                NSLog("CastManager: %@ is no longer on the queue from before the relaunch", cast.deviceName)
+                return
+            }
+            NSLog("CastManager: rejoining %@ at %.1f", cast.deviceName, status.position)
+            plexPlayerManager.rejoin(cast, queue: queue, status: status,
+                                     metadata: plexPlayerMetadata(for: engine.playlist[row], queue: queue))
+            engine.rejoinCast(at: row, queue: queue.entries.map(\.trackID), position: status.position,
+                              isPlaying: status.state != .paused)
+            startFollowingPlexPlayer()
+            NotificationCenter.default.post(name: Self.sessionDidChangeNotification, object: nil)
+            NotificationCenter.default.post(name: Self.playbackStateDidChangeNotification, object: nil)
+        }
+        try? await task.value
+    }
+}

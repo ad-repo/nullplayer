@@ -96,7 +96,11 @@ extension AudioEngine {
         startTimeUpdates()
 
         // Report cast playback start to Plex (for dashboard "Now Playing" and the play count)
-        if let track = currentTrack {
+        // A Plex player reports its own plays, and a second report would count each one twice. This
+        // only ends the report of what was playing here before the cast.
+        if CastManager.shared.activeSession?.device.type == .plexPlayer {
+            PlexPlaybackReporter.shared.trackDidStop(at: position, finished: false)
+        } else if let track = currentTrack {
             PlexPlaybackReporter.shared.trackDidStart(track, at: position)
         }
 
@@ -143,6 +147,25 @@ extension AudioEngine {
         castTrackDidFinish()
     }
     
+    /// The cast device went to another track of its own queue. Playing a track draws a new shuffle
+    /// order, but the device keeps to its queue.
+    func castDeviceDidSkip(to index: Int) {
+        let order = playOrder
+        playTrack(at: index)
+        adoptShuffleOrder(order, at: index)
+    }
+
+    /// Takes up a cast that went on while the app was quit. With shuffle on, the tracks of the
+    /// device's `queue` come first, in its order.
+    func rejoinCast(at index: Int, queue: [UUID], position: TimeInterval, isPlaying: Bool) {
+        selectTrackForDisplay(at: index)
+        let rows = Dictionary(playlist.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let queued = queue.compactMap { rows[$0] }
+        adoptShuffleOrder(queued + Set(playlist.indices).subtracting(queued).shuffled(), at: index)
+        startCastPlayback(from: position)
+        if !isPlaying { pauseCastPlayback() }
+    }
+
     /// Reset cast time to 0 but keep cast session active
     /// Used when user presses stop - allows playing another track without re-selecting device
     func resetCastTime() {
@@ -347,7 +370,8 @@ extension AudioEngine {
             if self.isCastingActive,
                isCastPlaying,  // Casting is playing (not paused)
                trackDuration > 0,
-               current >= trackDuration - 0.5 {  // Within 0.5s of end
+               current >= trackDuration - 0.5,  // Within 0.5s of end
+               CastManager.shared.castTrackEndIsPredicted {
                 NSLog("AudioEngine: Cast track finished, advancing to next")
                 self.castTrackDidFinish()
             }
@@ -614,16 +638,15 @@ extension AudioEngine {
         
         if repeatEnabled {
             if shuffleEnabled {
-                // Repeat mode + shuffle: follow the shuffled cycle, skipping Sonos-incompatible formats
-                let isSonos = CastManager.shared.isCastingToSonos
+                // Repeat mode + shuffle: follow the shuffled cycle, skipping what the device can't play
                 var foundCompatibleTrack = false
                 while let nextIndex = nextShuffleIndexForPlaybackAdvance() {
                     currentIndex = nextIndex
-                    if !isSonos || CastManager.isSonosCompatible(playlist[nextIndex], allowUnknownSampleRate: true) {
+                    if CastManager.shared.canCast(playlist[nextIndex]) {
                         foundCompatibleTrack = true
                         break
                     }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
+                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by the cast device",
                           playlist[nextIndex].title,
                           playlist[nextIndex].url.pathExtension)
                 }
@@ -665,15 +688,14 @@ extension AudioEngine {
         } else if !playlist.isEmpty {
             if shuffleEnabled {
                 // Shuffle without repeat: advance through the current shuffled cycle once
-                let isSonos = CastManager.shared.isCastingToSonos
                 var foundCompatibleTrack = false
                 while let nextIndex = nextShuffleIndexForPlaybackAdvance() {
                     currentIndex = nextIndex
-                    if !isSonos || CastManager.isSonosCompatible(playlist[nextIndex], allowUnknownSampleRate: true) {
+                    if CastManager.shared.canCast(playlist[nextIndex]) {
                         foundCompatibleTrack = true
                         break
                     }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
+                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by the cast device",
                           playlist[nextIndex].title,
                           playlist[nextIndex].url.pathExtension)
                 }
@@ -711,12 +733,11 @@ extension AudioEngine {
                     await MainActor.run { self.isAdvancingCastTrack = false }
                 }
             } else if currentIndex < playlist.count - 1 {
-                // More tracks to play — advance, skipping Sonos-incompatible formats
+                // More tracks to play — advance, skipping what the device can't play
                 currentIndex += 1
-                let isSonos = CastManager.shared.isCastingToSonos
                 while currentIndex < playlist.count {
-                    if !isSonos || CastManager.isSonosCompatible(playlist[currentIndex], allowUnknownSampleRate: true) { break }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
+                    if CastManager.shared.canCast(playlist[currentIndex]) { break }
+                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by the cast device",
                           playlist[currentIndex].title,
                           playlist[currentIndex].url.pathExtension)
                     currentIndex += 1
