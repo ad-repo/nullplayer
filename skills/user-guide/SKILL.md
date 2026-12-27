@@ -55,7 +55,7 @@ up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the
 Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
 
-### Plexamp skins (debug builds only)
+### Plexamp skins
 
 **Skins > Plexamp 5** wears skins made for Plexamp 5: a `.plexampskin` bundle or a bare `skin.json`.
 **Load Skin...** installs one and switches to it; **Get More Skins...** opens the skins site
@@ -63,9 +63,13 @@ show the current preamp, balance and speed but cannot be turned. See `skills/son
 installed copies; **Remove “name”...** deletes the installed copy. With none installed, NullPlayer's own
 simple Plexamp skin shows. The player is one window you size freely; the skin lays itself out for that
 size, and wears its landscape layout once the window is wider than tall. Its keys, seek bar, volume and
-dials drive playback; scrolling over the player moves up into the skin's own play queue, and the
-skin's queue key (or Windows > Playlist) does the same. **Queue Beside Player** puts the queue in a
-column beside a wide player instead. NullPlayer's own windows take their colours from the skin.
+dials drive playback. The skin's own play queue, the playing track and up to 30 either side, sits in a
+column beside a wide player; with **Queue Beside Player** off, or in a tall window, it is below, reached
+by scrolling or the skin's queue key, unless the skin sets its place itself. The **Playlist Editor** shows
+the whole list, and is the only queue with the built-in skin, which has none. **Light Theme** asks
+for a skin's light colours; a skin made only dark, the built-in one included, stays as it is. **Skin
+Settings** holds the options a skin offers.
+NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.
 
 ### cPro-Cube
@@ -381,6 +385,18 @@ Import discovery is now unified across classic + modern entry points (main windo
 - UPnP device discovery
 - Video casting to TVs
 
+### Plex Players
+- Plays Plex music on another Plex player on the network, such as Plexamp or Caldera: **Output ▸
+  Plex Players**, which lists the ones that are running
+- The player gets the upcoming songs too and goes from one to the next by itself, gapless if it can;
+  play, pause, next, seek and volume in NullPlayer control it, and a song skipped on the player shows
+  in NullPlayer
+- Quitting NullPlayer leaves the music playing; opening it again picks the player up where it is.
+  With **Save State on Quit** off it can't, as the playlist is gone: the music plays on until the
+  queue ends, or until it is stopped on the player. **Stop Casting** stops it
+- Only music from a Plex server plays there: other tracks in the playlist are passed over, and
+  NullPlayer's EQ and effects do not apply
+
 ### AirPlay
 - Native macOS AirPlay support
 - Auto-detected output devices
@@ -464,13 +480,13 @@ all windows to the Dock, as before.
 
 `nullplayer --cli` is a scriptable media control command: it connects sources (local files and
 library, Plex, Subsonic/Navidrome, Jellyfin, Emby, internet radio) to targets (this Mac's outputs,
-Sonos, Chromecast, UPnP/DLNA; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
+Sonos, Chromecast, UPnP/DLNA, other Plex players; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
 remote-control protocol; for an AI client driving the running app, see *AI Control* below.
 
 - **Query commands** (`--list-sources`, `--list-devices`, `--list-playlists`, `--search`, …) print
   and exit; add `--json` when the output feeds another step.
 - **Playback commands** resolve media, start it locally (`--output <device>`) or on a network target
-  (`--cast <device> --cast-type sonos|chromecast|dlna`, `--sonos-rooms` to group), and stay attached
+  (`--cast <device> --cast-type sonos|chromecast|dlna|plex`, `--sonos-rooms` to group), and stay attached
   for keyboard control.
 
 ```bash

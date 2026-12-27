@@ -21,10 +21,6 @@ enum AppFeature {
     case plexampSkinMode
     case cubeMode
     case compactWindowVisualsMenu
-
-    /// Features under construction: in DEBUG builds only, until they are finished. Plexamp 5 skins
-    /// until their Phase 2 closes (`docs/plexamp/phase-0-decision-record.md`).
-    static let unreleased: Set<AppFeature> = [.plexampSkinMode]
 }
 
 /// Edition-agnostic capability seam.
@@ -36,9 +32,6 @@ enum AppFeature {
 /// to know which edition that is.
 enum AppCapabilities {
     static func supports(_ feature: AppFeature) -> Bool {
-        #if !DEBUG
-        if AppFeature.unreleased.contains(feature) { return false }
-        #endif
         #if EDITION_CUSTOM
         return EditionPolicy.supports(feature)
         #else

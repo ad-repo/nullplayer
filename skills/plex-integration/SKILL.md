@@ -361,6 +361,51 @@ Important cases:
 
 For lossless Plex tracks with nil `sampleRate`, `castCurrentTrack` and `castNewTrack` fetch the sample rate from Plex by rating key before making the final strict Sonos compatibility decision. That fetch must be triggered from URL extension or `Track.contentType`, because Plex stream URLs may not have `.flac` or `.wav` extensions.
 
+## Playing on Another Plex Player
+
+`PlexPlayerManager` plays music on another Plex player (Plexamp, Caldera) over Plex Companion, the
+HTTP remote control those players serve on the LAN. `CastManager+PlexPlayer.swift` ties it to the cast
+session and the engine, `PlexPlayerDiscovery` finds the players.
+
+- **Discovery** is GDM: `M-SEARCH * HTTP/1.0` over UDP to port 32412, multicast and broadcast. A
+  usable player answers with `playqueues-creation` among its `Protocol-Capabilities`. One that quits
+  says nothing, so each search drops the players that did not answer it.
+- **Playback** is `GET /player/playback/createPlayQueue` with the rating keys of the current song and
+  up to 199 after it in one `server://` URI. The player fetches them with its own account: neither a
+  stream URL nor the user's token leaves NullPlayer. Every request carries a rising `commandID`.
+  Plexamp 5.0.2 ignores the `offset` to start at (Caldera honors it), so the first status that shows
+  the song well before it is answered with one `seekTo`; sent any earlier, that is dropped too.
+- **The player leads, the engine follows.** Unlike other cast devices it goes to the next song by
+  itself. `poll()` reads `/player/timeline/poll` once a second and `PlexPlayerStatus.reading` decides
+  what the answer means; on a move the engine advances, and casting the song the player is already on
+  sends nothing. `castTrackEndIsPredicted` keeps the engine's own end-of-track timer out of it, unless
+  an edit, shuffle or repeat has changed what comes next.
+- **A song that is not on Plex** is passed over as `sonos-casting` § *A row the device cannot play is
+  passed over* describes. `plexPlayerMetadata` takes the songs after it from the row, as `currentTrack`
+  is still the song before until the player has the new one.
+- **A song that could not be sent** shows a message (`CastError.songNotTaken`). Unlike on the other cast
+  devices, it is not played on the Mac instead: the player is still on the queue it had, and both would be
+  heard. The queue here goes back to the song the player is on. A player with nothing from here (after a
+  stop, say) leaves the picked song selected, and Play sends it again.
+- **A skip on the player to a song removed here** goes on to the next song of the player's queue that the
+  playlist still has. When there is none, the player is stopped.
+- **A stopped player reports no position**, so "finished" rests on NullPlayer's clock. After a sleep
+  that clock is stale and a stop counts as someone else's, which pauses instead of starting a song.
+- **A player taken over by another controller is left alone**: pause, stop and seek send nothing until
+  Play or another track gives it a queue again. A song from outside the queue shows it, or another
+  `playQueueID`. In a queue's first 10 s the player can still report the queue before: its id is passed
+  over, and when it isn't known (a first cast, or Play after a stop) another id is no takeover yet.
+- **A song the player never gets to** is given up after 10 s: NullPlayer shows the cast as paused, with
+  a message, and sends the player nothing. One the player reports as buffering counts as started, however
+  long that takes.
+- **Plays** are reported to the server by the player. `PlexPlaybackReporter` stays silent, or each
+  would count twice.
+- **Quitting** leaves the player playing. Its `playQueueID` is saved, and `rejoinPlexPlayer()` takes
+  the cast up again only while the player is still on that queue. That runs once the playlist is
+  restored, so not with *Save State on Quit* off (`AppStateManager.isEnabled`). A player that does not answer is asked
+  again at the next launch.
+- **Live check**: `skills/cast-testing/scripts/cast-test.sh --plex <player>`.
+
 ## Requirements
 
 - **Plex Pass** subscription (for sonic analysis)

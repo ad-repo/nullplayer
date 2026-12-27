@@ -155,7 +155,7 @@ makes, so this measures search without the GUI:
 | `--region <name>` | string | Radio region (with `--folder region`) |
 | `--volume <0-100>` | int | Initial volume (divided by 100 for `AudioEngine.volume`) |
 | `--cast <device[,rooms…]>` | string | Cast to named device (case-insensitive match). Comma-separated: the **first** entry is the cast target / Sonos group coordinator; remaining entries are Sonos rooms grouped onto it (merged with `--sonos-rooms`, deduped, coordinator dropped). Grouping is Sonos-only — a non-Sonos target with extra rooms warns and ignores them. |
-| `--cast-type <type>` | string | `sonos`, `chromecast`, `dlna` (UPnP/DLNA target filter). Video rejects `sonos`. |
+| `--cast-type <type>` | string | `sonos`, `chromecast`, `dlna` (UPnP/DLNA target filter), `plex` (Plexamp, Caldera; Plex music only). Video rejects `sonos`. |
 | `--sonos-rooms <rooms>` | string | Extra comma-separated Sonos room names to group, merged with any rooms in `--cast` |
 | `--eq <preset>` | string | EQ preset name (case-insensitive; from `EQPreset.allPresets`) |
 | `--output <device>` | string | Audio output device name (case-insensitive) |

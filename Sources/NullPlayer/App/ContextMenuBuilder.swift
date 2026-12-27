@@ -2809,6 +2809,8 @@ class ContextMenuBuilder {
             outputMenu.addItem(sonosItem)
         }
 
+        addPlexPlayers(to: outputMenu)
+
         // Other cast devices
         let activeSession = castManager.activeSession
         let activeCastDevice = activeSession?.device
@@ -3063,6 +3065,8 @@ class ContextMenuBuilder {
             outputMenu.addItem(sonosItem)
         }
 
+        addPlexPlayers(to: outputMenu)
+
         // ========== Other Cast Devices ==========
         let chromecastDevices = castManager.chromecastDevices
         let tvDevices = castManager.dlnaTVDevices
@@ -3137,6 +3141,41 @@ class ContextMenuBuilder {
         return outputItem
     }
     
+    /// The other Plex players on the network, in a submenu of their own as Sonos and AirPlay have.
+    private static func addPlexPlayers(to menu: NSMenu) {
+        let castManager = CastManager.shared
+        // Looks again for players opened since the last search: discovery itself only repeats while
+        // nothing plays, and stops when it has been idle.
+        castManager.plexPlayerManager.discovery.start()
+        let players = castManager.plexPlayerDevices
+        guard !players.isEmpty else { return }
+        let activeDevice = castManager.activeSession?.device
+
+        let playersMenu = NSMenu()
+        for player in players {
+            let product = player.modelName.map { " [\($0)]" } ?? ""
+            let item = NSMenuItem(title: player.name + product, action: #selector(MenuActions.castToDevice(_:)), keyEquivalent: "")
+            item.target = MenuActions.shared
+            item.representedObject = player
+            item.state = activeDevice?.id == player.id ? .on : .off
+            playersMenu.addItem(item)
+        }
+        playersMenu.addItem(.separator())
+        if activeDevice?.type == .plexPlayer {
+            let stopItem = NSMenuItem(title: "🔴 Stop Casting", action: #selector(MenuActions.stopCasting), keyEquivalent: "")
+            stopItem.target = MenuActions.shared
+            playersMenu.addItem(stopItem)
+        }
+        let refreshItem = NSMenuItem(title: "Refresh", action: #selector(MenuActions.refreshCastDevices), keyEquivalent: "")
+        refreshItem.target = MenuActions.shared
+        playersMenu.addItem(refreshItem)
+
+        let playersItem = NSMenuItem(title: "Plex Players", action: nil, keyEquivalent: "")
+        playersItem.submenu = playersMenu
+        menu.addItem(.separator())
+        menu.addItem(playersItem)
+    }
+
     // MARK: - Sonos Groups Submenu
 }
 

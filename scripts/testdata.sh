@@ -5,11 +5,12 @@
 #   testdata.sh path <name>       absolute path to one target, or exit 1
 #   testdata.sh list              the manifest
 #   testdata.sh servers           what the configured media servers hold
+#   testdata.sh plex-album        artist<TAB>album: the first one in the Plex music library with 3 songs
 #
 # Everything is synthesized into tmp/testdata/ (gitignored), so nothing large is
 # committed and every agent gets byte-identical inputs.
 #
-# Rule zero: the app under test is the local debug build. `servers` shells out to
+# Rule zero: the app under test is the local debug build. `servers` and `plex-album` shell out to
 # .build/<arch>-apple-macosx/debug/NullPlayer by path and never to the `nullplayer`
 # shim, which execs the installed /Applications build.
 #
@@ -294,7 +295,8 @@ cmd_list() {
   echo "  skills/app-control/reference/test-data.md"
 }
 
-cmd_servers() {
+# Sets `bin`, or exits: what a server holds is asked of the debug build only.
+require_debug_bin() {
   arch=$(uname -m)
   case "$arch" in
     x86_64) bin="$ROOT/.build/x86_64-apple-macosx/debug/NullPlayer" ;;
@@ -307,6 +309,10 @@ cmd_servers() {
     echo "version with its own preferences, and a result from it says nothing about your tree." >&2
     exit 1
   fi
+}
+
+cmd_servers() {
+  require_debug_bin
   for source in plex jellyfin emby subsonic; do
     echo "=== $source ==="
     "$bin" --cli --list-libraries --source "$source" --json 2>/dev/null || echo "  (unavailable)"
@@ -315,10 +321,34 @@ cmd_servers() {
   "$bin" --cli --list-devices --json 2>/dev/null || echo "  (unavailable)"
 }
 
+# A Plex player plays only what is on a Plex server, so its test music can't be generated here. The
+# same library gives the same album every time.
+cmd_plex_album() {
+  require_debug_bin
+  python3 -I - "$bin" <<'PICK'
+import json, subprocess, sys
+def ask(*args):
+    out = subprocess.run([sys.argv[1], "--cli", "--source", "plex", "--json", *args],
+                         stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+    try: return json.loads(out)
+    except ValueError: return []
+for artist in ask("--list-artists")[:20]:
+    albums = ask("--list-albums", "--artist", artist)
+    titles = [a.lower() for a in albums]
+    for album in albums[:5]:
+        # Of two albums with one title, --list-tracks lists both and a cast plays only the first.
+        if titles.count(album.lower()) > 1: continue
+        if len(set(ask("--list-tracks", "--artist", artist, "--album", album))) >= 3:
+            print(artist, album, sep="\t"); sys.exit()
+sys.exit("testdata.sh: no album with 3 songs found on Plex (is a server connected?)")
+PICK
+}
+
 case "${1:-}" in
   ensure)  gen_ensure ;;
   path)    shift; cmd_path "$@" ;;
   list)    cmd_list ;;
   servers) cmd_servers ;;
-  *) echo "usage: testdata.sh ensure|path <name>|list|servers" >&2; exit 2 ;;
+  plex-album) cmd_plex_album ;;
+  *) echo "usage: testdata.sh ensure|path <name>|list|servers|plex-album" >&2; exit 2 ;;
 esac

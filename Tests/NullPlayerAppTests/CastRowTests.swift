@@ -117,10 +117,44 @@ final class CastRowTests: XCTestCase {
         let engine = AudioEngine()
         engine.setPlaylistTracks(try ["a.mp3", "b.mp3"].map { try track($0) })
         engine.moveQueue(to: 0, forward: true)
-        let next = engine.passingOverRows(.advance)
+        let next = engine.passingOverRows(.advance, on: sonos)
         let refusal = CastError.playbackFailed("test")
         XCTAssertEqual(next(engine.playlist[0], refusal)?.title, "b.mp3")
         XCTAssertNil(next(engine.playlist[1], refusal))
+    }
+
+    /// The limit is the queue as it is at each refusal: rows can go while the files are looked for.
+    @MainActor
+    func testPassingOverRowsGivesUpAfterAQueueThatGotShorter() throws {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(try ["a.mp3", "b.mp3", "c.mp3", "d.mp3"].map { try track($0) })
+        engine.moveQueue(to: 0, forward: true)
+        let next = engine.passingOverRows(.step(forward: true, from: 3), on: sonos)
+        let refusal = CastError.playbackFailed("test")
+        XCTAssertEqual(next(engine.playlist[0], refusal)?.title, "b.mp3")
+        engine.removeTrack(at: 3)
+        engine.removeTrack(at: 2)
+        XCTAssertNil(next(engine.playlist[1], refusal))
+    }
+
+    /// The first cast to a Plex player, with no session yet, also looks through all of the next round.
+    @MainActor
+    func testAFirstCastFindsTheOnlySongOnPlexInTheNextRound() async throws {
+        let player = CastDevice(id: "p", name: "Player", type: .plexPlayer, address: "127.0.0.1", port: 32500)
+        let song = Track(url: URL(string: "http://192.0.2.2:32400/1.flac")!, title: "song", plexRatingKey: "1", plexServerId: "server1")
+        let playlist = [song] + (1...40).map { Track(url: directory.appendingPathComponent("\($0).flac"), title: "\($0)") }
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(playlist)
+        let shuffled = engine.shuffleEnabled, repeats = engine.repeatEnabled
+        defer { engine.shuffleEnabled = shuffled; engine.repeatEnabled = repeats }
+        engine.shuffleEnabled = true
+        engine.repeatEnabled = true
+        for _ in 1...10 {
+            engine.currentIndex = 1
+            engine.adoptShuffleOrder(Array(playlist.indices), at: 1)
+            let playable = try await engine.playableCurrentRow(playlist[1], on: player)
+            XCTAssertEqual(playable.title, "song")
+        }
     }
 
     /// A cast that comes to nothing leaves the queue on the row it was on, whether no row could be played

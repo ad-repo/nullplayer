@@ -107,7 +107,7 @@ skills/app-control/scripts/launch.sh modern:NeonWave        # Original submenu
 skills/app-control/scripts/launch.sh "metal:Brushed Steel"  # Original-Metal submenu
 skills/app-control/scripts/launch.sh "audion:Black Bar"     # Audion face → -uiMode audion
 skills/app-control/scripts/launch.sh cube                   # cube mode, its saved faces → -uiMode cube
-skills/app-control/scripts/launch.sh plexamp:wheel          # installed Plexamp skin → -uiMode plexamp (DEBUG)
+skills/app-control/scripts/launch.sh plexamp:wheel          # installed Plexamp skin → -uiMode plexamp
 skills/app-control/scripts/launch.sh /abs/x.plexampskin     # a Plexamp skin by path, imported via -plexampSkinPath (DEBUG)
 ```
 
@@ -172,7 +172,7 @@ Launch rules that still apply to anything `launch.sh` does not cover:
 - **The front door un-throttles for you** (`taskpolicy -B`). A hand-rolled `nohup` does not: the
   app inherits background QoS, timers defer and animation stalls. Confirm with `ps -o nice= -p <pid>`.
 - **Don't launch the app under `sandbox-exec`.** It aborts at startup creating the WOW audio unit
-  (MISC M177), which says nothing about the build. To check that nothing loads from Homebrew, launch
+  (MISC M179), which says nothing about the build. To check that nothing loads from Homebrew, launch
   normally and run `vmmap <pid> | grep -E '/opt/homebrew|/usr/local'`: it should print nothing.
 - **The domain is `NullPlayer`.** Never `com.nullplayer.app`.
 - **A launch argument can stick.** `launch.sh <skin> -- -<key> <value>` overrides a default for the

@@ -146,6 +146,7 @@ struct CLIQueryHandler {
             case "sonos": devices = devices.filter { $0.type == .sonos }
             case "chromecast": devices = devices.filter { $0.type == .chromecast }
             case "dlna": devices = devices.filter { $0.type == .dlnaTV }
+            case "plex": devices = devices.filter { $0.type == .plexPlayer }
             default: break
             }
         }

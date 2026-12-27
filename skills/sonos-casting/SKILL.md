@@ -517,7 +517,8 @@ Every queue move on a running cast (Next, Previous, album skips, a picked row, t
 through `AudioEngine.castCurrentRow` (`AudioEngine+CastRow.swift`). `castNewTrack` asks
 `CastManager.playableRow` (`CastManager+PlayableRow.swift`) **before it touches the device**, and so does
 `castCurrentTrack`: a row is refused when it is a local file that is gone, a video on a device without
-video, or a format Sonos refuses (`refusal(of:by:)`). For a refused row the engine's `nextRow` closure
+video, a format Sonos refuses, or, on a Plex player, anything but music on a Plex server
+(`refusal(of:by:)`). For a refused row the engine's `nextRow` closure
 (`passingOverRows`) gives the next one:
 
 - Next, Previous and `skipTracks` go on in their own direction, round the ends, and stop at the row they

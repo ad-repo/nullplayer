@@ -48,7 +48,8 @@ extension AudioEngine {
 
         Task { @MainActor in
             do {
-                let cast = try await CastManager.shared.castNewTrack(track, nextRow: passingOverRows(passingOver))
+                let cast = try await CastManager.shared.castNewTrack(
+                    track, nextRow: passingOverRows(passingOver, on: CastManager.shared.activeSession?.device))
                 // Audio is published as it starts (`publishCastRow`); only a video is published here, after it returns.
                 if let cast, cast.mediaType == .video, self.currentTrack?.id != cast.id { self.currentTrack = cast }
                 await onEnd(nil)
@@ -62,8 +63,9 @@ extension AudioEngine {
     /// `castCurrentRow` for a row the user asked for. `previous` is the queue as it stood before the move.
     /// When the device can play none of the rows, the queue goes back to `previous` (or, with no `previous`
     /// because the queue was replaced, to no track selected) and the track that is heard plays on, with the
-    /// error shown; nothing plays here, because a refusal is not a failed cast. Any other failure goes back
-    /// to `previous`, or with `playsLocally` plays the row at `currentIndex` here.
+    /// error shown; nothing plays here, because a refusal is not a failed cast. Nor does it when the device
+    /// did not take the song but keeps what it had (`songNotTaken`). Any other failure goes back to
+    /// `previous`, or with `playsLocally` plays the row at `currentIndex` here.
     func castRequestedRow(_ caller: String, passingOver: CastPassOver = .advance,
                           previous: QueuePosition?, playsLocally: Bool = false) {
         let heard = currentTrack
@@ -79,6 +81,9 @@ extension AudioEngine {
                     if self.isCastingActive { self.startTimeUpdates() }
                 }
                 CastManager.shared.postError(refusal)
+            } else if let failure = error as? CastError, case .songNotTaken(_, let playing) = failure {
+                self.songWasNotTaken(playing: playing, previous: previous)
+                CastManager.shared.postError(failure)
             } else if playsLocally {
                 self.loadTrack(at: self.currentIndex)
                 self.play()
@@ -88,6 +93,22 @@ extension AudioEngine {
         }
     }
 
+    /// Puts the queue on the song the device plays on with. `previous` can be on another one, picked just
+    /// before and not taken either. With nothing `playing` the row asked for stays, for Play to try again.
+    private func songWasNotTaken(playing: Track?, previous: QueuePosition?) {
+        if let playing {
+            let row = playlist.firstIndex { $0.id == playing.id }
+            currentIndex = row ?? -1
+            currentTrack = row.map { playlist[$0] } ?? playing
+            if let previous { restoreShufflePlaybackState(previous.shuffle) }
+            if let row { alignShufflePlaybackPositionForSelectedTrack(row) }
+        } else if playlist.indices.contains(currentIndex) {
+            currentTrack = playlist[currentIndex]
+        }
+        // A load of the queue stopped the clock.
+        if isCastingActive { startTimeUpdates() }
+    }
+
     /// What `castCurrentTrack` casts: `track`, the current row, or the first one after it that `device` can
     /// play. That row becomes the current track; when there is none the queue stays where it was.
     func playableCurrentRow(_ track: Track, on device: CastDevice) async throws -> Track {
@@ -95,7 +116,7 @@ extension AudioEngine {
         do {
             // Nothing supersedes a first cast, so nil cannot come back.
             let playable = try await CastManager.shared.playableRow(
-                from: track, on: device, isCurrent: { true }, nextRow: passingOverRows(.advance)) ?? track
+                from: track, on: device, isCurrent: { true }, nextRow: passingOverRows(.advance, on: device)) ?? track
             if playable.id != track.id { await MainActor.run { currentTrack = playable } }
             return playable
         } catch {
@@ -107,12 +128,15 @@ extension AudioEngine {
     /// The `nextRow` for `CastManager.playableRow`: moves the queue past each refused row in `passingOver`,
     /// and gives the row it lands on. Nil once every row in the queue has been refused. Only the first is
     /// shown as a failed load: an unmounted volume refuses every row on it.
-    func passingOverRows(_ passingOver: CastPassOver) -> @MainActor (Track, CastError) -> Track? {
+    func passingOverRows(_ passingOver: CastPassOver, on device: CastDevice?) -> @MainActor (Track, CastError) -> Track? {
         var refused = 0
+        // A Plex player refuses most of a mixed playlist, and a repeating shuffle can have the rest of one
+        // round and all of the next to look through.
+        let rounds = device?.type == .plexPlayer ? 2 : 1
         return { row, reason in
             if refused == 0 { self.notifyTrackLoadFailure(track: row, error: reason, message: reason.localizedDescription) }
             refused += 1
-            return refused < self.playlist.count ? self.rowAfterRefused(passingOver) : nil
+            return refused < rounds * self.playlist.count ? self.rowAfterRefused(passingOver) : nil
         }
     }
 
