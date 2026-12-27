@@ -12,7 +12,7 @@ extension LibraryBrowserActions {
         let menu = NSMenu()
         if let playable = playable(for: item) {
             let playables = selectedPlayables(clicked: item)
-            TrackVerb.addMenuItems(to: menu, resolve: resolver(for: playables))
+            TrackVerb.addMenuItems(to: menu, of: queuePlaylist(of: playables), resolve: resolver(for: playables))
             if let level = playable.eqProfileLevel {
                 // The selected rows keyed at the clicked row's level.
                 let peers = playables.filter { $0.eqProfileLevel == level }

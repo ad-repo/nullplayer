@@ -178,14 +178,20 @@ final class LibraryBrowserActions: NSObject {
     /// Run a play verb on the row's tracks; a row with nothing to play does nothing.
     func run(_ verb: TrackVerb, on item: LibraryBrowserItem) {
         guard let playable = playable(for: item) else { return }
-        verb.run(resolver(for: playable))
+        verb.run(resolver(for: playable), of: playable.queuePlaylist)
     }
 
     /// Enter (several rows selected) / Shift+Enter / Option+Enter: the menu's verb on the selected
     /// rows that play.
     func runOnSelection(_ verb: TrackVerb) {
         guard let first = model.selectedItems.first(where: { playable(for: $0) != nil }) else { return }
-        verb.run(resolver(for: selectedPlayables(clicked: first)))
+        let playables = selectedPlayables(clicked: first)
+        verb.run(resolver(for: playables), of: queuePlaylist(of: playables))
+    }
+
+    /// The playlist a queue of these rows is: a lone playlist's row.
+    func queuePlaylist(of playables: [LibraryPlayable]) -> QueuePlaylist? {
+        playables.count == 1 ? playables[0].queuePlaylist : nil
     }
 
     /// The selected rows that play when `clicked` is among them, else `clicked`'s alone — the

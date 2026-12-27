@@ -21,6 +21,12 @@ public enum PlexIdentity {
         unique(tracks, by: \.identityKey)
     }
 
+    /// `playlists` in order, keeping the first of each title: Plex sometimes returns one twice under
+    /// different ids.
+    public static func uniquePlaylists<T>(_ playlists: [T], title: (T) -> String) -> [T] {
+        unique(playlists) { title($0).lowercased() }
+    }
+
     private static func unique<T>(_ items: [T], by key: (T) -> String) -> [T] {
         var seen = Set<String>()
         return items.filter { seen.insert(key($0)).inserted }

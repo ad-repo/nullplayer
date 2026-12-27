@@ -253,6 +253,14 @@ enum AIMPControlClass: Sendable {
         }
     }
 
+    /// Whether it draws the playlists as tabs.
+    var drawsPlaylistTabs: Bool {
+        switch self {
+        case .playlistTabs, .tabControl(_, manager: "prvPlaylistManager"): true
+        default: false
+        }
+    }
+
     /// A key, or a control drawn as one.
     var key: Key? {
         switch self {
