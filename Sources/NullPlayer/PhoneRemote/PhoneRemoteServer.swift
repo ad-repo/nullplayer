@@ -69,9 +69,10 @@ final class PhoneRemoteServer {
         }
     }
 
-    /// Returns once the page can be opened; throws when the port cannot be had. Does nothing once started.
+    /// Returns once the page can be opened; throws when the port cannot be had. Does nothing once started, or
+    /// while the switch is off: a start is asked for in a `Task`, and the switch can go off before it runs.
     func start() async throws {
-        guard server == nil else { return }
+        guard isAllowed, server == nil else { return }
         let port = Self.port
         let server = HTTPServer(address: try sockaddr_in.inet(ip4: "0.0.0.0", port: port),
                                 // A cold search of every server can pass FlyingFox's 15 s, as it can for `MCPServer`.

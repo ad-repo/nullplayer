@@ -342,10 +342,15 @@ final class PhoneRemoteTests: XCTestCase {
         }
         XCTAssertTrue(bound)
         let defaults = UserDefaults.standard, before = defaults.object(forKey: PhoneRemoteServer.portKey)
-        defer { defaults.set(before, forKey: PhoneRemoteServer.portKey) }
+        let enabled = defaults.object(forKey: PhoneRemoteServer.enabledKey)
+        defer {
+            defaults.set(before, forKey: PhoneRemoteServer.portKey)
+            defaults.set(enabled, forKey: PhoneRemoteServer.enabledKey)
+        }
         defaults.set(Int(UInt16(bigEndian: address.sin_port)), forKey: PhoneRemoteServer.portKey)
 
         let server = PhoneRemoteServer(), started = Date()
+        server.isAllowed = true
         do { try await server.start(); XCTFail("the port was free") } catch {
             XCTAssertFalse(error is CancellationError, "the reason, not the wait it ended: \(error)")
         }
@@ -398,6 +403,36 @@ final class PhoneRemoteTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertFalse(server.isRunning)
         XCTAssertTrue(server.isAllowed)
+    }
+
+    /// Switched on and off again before the start asked for ran: nothing may listen while the switch is off.
+    func testAStartAskedForBeforeASwitchOffDoesNotListen() async throws {
+        // A port nothing has: bound to find it, and closed again.
+        let free = socket(AF_INET, SOCK_STREAM, 0)
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(free, $0, size) == 0 && getsockname(free, $0, &size) == 0 }
+        }
+        close(free)
+        XCTAssertTrue(bound)
+        let server = PhoneRemoteServer.shared, defaults = UserDefaults.standard
+        let port = defaults.object(forKey: PhoneRemoteServer.portKey)
+        let enabled = defaults.object(forKey: PhoneRemoteServer.enabledKey), allowed = server.isAllowed
+        defer {
+            server.stop()
+            server.isAllowed = allowed
+            defaults.set(enabled, forKey: PhoneRemoteServer.enabledKey)
+            defaults.set(port, forKey: PhoneRemoteServer.portKey)
+        }
+        defaults.set(Int(UInt16(bigEndian: address.sin_port)), forKey: PhoneRemoteServer.portKey)
+        server.isAllowed = false
+        MenuActions.shared.togglePhoneRemote()
+        MenuActions.shared.togglePhoneRemote()
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(server.isAllowed)
+        XCTAssertFalse(server.isRunning)
     }
 
     func testTheQRCodeReadsBackAsTheLink() throws {

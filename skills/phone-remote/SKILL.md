@@ -29,7 +29,9 @@ Unpair All Phones cannot change a key given that way.
 The tick is the setting (`isAllowed`), not whether the server runs. When another app had the port at launch, the
 setting stays on and the menu says **Not running** under it; switching it off and on tries again. Switching it on
 by hand while the port is taken shows an alert and leaves it off. A start's result is the switch's only while the
-switch has not changed since (`switchChanges`): off and on again, the start after it has its own.
+switch has not changed since (`switchChanges`): off and on again, the start after it has its own. A start runs in a
+`Task`, after the press that asked for it; `start()` does nothing while the switch is off, so one still waiting when
+the switch goes off never listens.
 
 ## Pairing and what it protects
 
@@ -63,10 +65,14 @@ switch has not changed since (`switchChanges`): off and on again, the start afte
   list that changed since the phone drew it never plays the wrong song.
 - **An artist, album or playlist row is kept by name**, and looked up again when picked. A search keeps each
   source's server and library with its rows (`CLISourceResolver.selection`), and a pick after either changed is
-  refused with "Search again": another library can have the name too.
+  refused with "Search again": another library can have the name too. They are read once the servers restored at
+  launch are connected (`SourceQueries.startupConnections`), as the search itself waits for them.
 - **Play and Replace Queue is refused when none of the files exist** (`MCPTools.perform`, so for the MCP server's
   `play` too): `loadTracks` would leave an empty queue in place of the one playing.
 - **Search and picking belong to the MCP server's tools.** Fix matching there, not here.
+- **A pick that plays is a play like one pressed on the Mac.** It takes the play epoch when it is sent
+  (`MCPTools.perform`, as `TrackVerb.run`), so a play still fetching its songs, on the Mac or by the MCP server, is
+  dropped then, and stays dropped when the pick is refused. `radio-streaming` has the epoch's rules.
 - **The phone never selects another library on the Mac.** Its searches, and the rows they return, pass
   `keepsLibrary`: a server showing films is not searched, and the page says to choose a music library on the Mac.
   The MCP server's own tools still select one.
@@ -92,7 +98,8 @@ One file: HTML, CSS and plain JavaScript, with no library and no build step. Rul
   page shows the one with the highest `serial`, once the last is in.
 - A request's time limit covers reading the reply's body (`api`'s `read`), not only its headers.
 - Typing searches from the third letter; the Search key sends any length.
-- Sending the same words again searches again only if a source was left out or a pick failed.
+- The Search key searches again with the same words: a library selected on the Mac since has other rows. Typing
+  the same words again does not.
 - A request that failed is told by `reason`: the player's own words, or "Can't reach nullPlayer", never the browser's.
 - Panels follow the phone's own Back. The layouts are portrait, landscape, and two columns from 900 px.
 
@@ -100,7 +107,8 @@ One file: HTML, CSS and plain JavaScript, with no library and no build step. Rul
 
 - `PhoneRemoteTests`: the key, bad requests, queue paging, stale rows, rows filled in later,
   shuffle, the sleep timer, a seek and a skip on a cast, search rows, a row after its library changed, a
-  replacement with no file left, the menu's switch, a taken port, a start outlived by the switch.
+  replacement with no file left, the menu's switch, a taken port, a start outlived by the switch, a switch-off
+  before the start ran.
 - **By hand, without a phone:** switch it on, choose **Copy Link** in the QR window and open it in any browser,
   then use the browser's device view for the phone layouts. The iOS Simulator's Safari can open it too.
 - A phone that cannot connect: same Wi-Fi (guest networks often block it), a VPN on either side, or macOS's

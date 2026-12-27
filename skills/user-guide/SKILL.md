@@ -540,7 +540,8 @@ another app had the port when nullPlayer started: switch Allow Phone Remote off 
 - **Search**: artists, albums, songs and stations from every connected source, and a server's playlists; a local
   playlist isn't found here. Tap one to play it; **⋯** has Play and Replace Queue, Play Next and Add to Queue. A
   server is searched in the library selected on the Mac, so select a music one there; the page names each source it
-  could not search. After another library or server is selected on the Mac, search again.
+  could not search. After another library or server is selected on the Mac, tap the keyboard's Search key to search
+  again.
 - **Queue**: every track, in order. Tap one to play it.
 
 Only a browser that opened the code's link can control the player. **Unpair All Phones** shuts every one of them out

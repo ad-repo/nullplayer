@@ -61,6 +61,9 @@ struct PhoneRemoteSearch: Encodable {
 
     @MainActor
     static func run(_ query: String) async -> PhoneRemoteSearch {
+        // The search waits for a server still connecting at launch, and finds its rows in the library restored
+        // then. So that one is the selection to keep, not the empty one from before.
+        await SourceQueries.startupConnections()
         let searched = selections()
         // The library someone has open on the Mac stays open: a phone must not switch it, nor save another.
         let (found, skipped) = await MCPTools.hits(query, source: nil, kind: nil, keepsLibrary: true)

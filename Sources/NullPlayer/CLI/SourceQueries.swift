@@ -25,13 +25,19 @@ enum SourceQueries {
         let year: Int?
     }
 
-    static func sourceStatuses() async -> [SourceStatus] {
-        // Wait for the background connect/refresh tasks so status reflects the configured
-        // servers instead of racing startup and reporting them all "Not configured".
+    /// Ends once the servers restored at launch are connected, or could not be. Until then a server has
+    /// no library selected.
+    static func startupConnections() async {
         await PlexManager.shared.serverRefreshTask?.value
         await SubsonicManager.shared.serverConnectTask?.value
         await JellyfinManager.shared.serverConnectTask?.value
         await EmbyManager.shared.serverConnectTask?.value
+    }
+
+    static func sourceStatuses() async -> [SourceStatus] {
+        // Wait for the background connect/refresh tasks so status reflects the configured
+        // servers instead of racing startup and reporting them all "Not configured".
+        await startupConnections()
 
         var subsonic = false, jellyfin = false, emby = false
         if case .connected = SubsonicManager.shared.connectionState { subsonic = true }

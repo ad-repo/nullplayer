@@ -565,21 +565,18 @@ const findSong = () => { rows.scrollTop = Math.max(0, (state.index ?? 0) * ROW -
 
 const words = $('words');
 let typing = 0, searched = '';
-let again = false;      // sending the same words again searches again: a source was left out, or a pick failed
 
 const search = dragger(async text => {
   if (!text || text === searched) return;
   const hint = $('hint');
   $('hits').replaceChildren();
   searched = '';
-  again = false;
   hint.classList.remove('note');
   hint.textContent = 'Searching…';
   show(hint, true);
   try {
     const result = await api('search?q=' + encodeURIComponent(text), null, 60);
     searched = text;
-    again = result.skipped.length > 0;
     $('hits').replaceChildren(...result.rows.map((hit, row) => makeHit(result.id, row, hit)));
     $('found').scrollTop = 0;
     const missed = result.skipped.length ? 'Not searched: ' + result.skipped.join('; ') : '';
@@ -597,7 +594,8 @@ words.oninput = () => {
 document.forms[0].onsubmit = event => {
   event.preventDefault();
   clearTimeout(typing);
-  if (again) searched = '';
+  // The Search key searches again with the same words: a library selected on the Mac since has other rows.
+  searched = '';
   search(words.value.trim());
   words.blur();
 };
@@ -608,7 +606,7 @@ function makeHit(id, row, hit) {
     toast(`${said} ${hit.title}…`, true);
     // An artist's or a playlist's songs are fetched first, which can take a while. Polls go on meanwhile.
     try { answered(await api('pick', { search: id, row, how }, 60)); toast(`${said} ${hit.title}`); }
-    catch (problem) { again = true; toast(reason(problem, 'That took too long.')); }
+    catch (problem) { toast(reason(problem, 'That took too long.')); }
   };
   const element = make('div', 'row'), play = make('button', 'lines');
   play.append(make('div', '', hit.title), make('div', '', [kind, hit.detail].filter(Boolean).join(' · ')));
