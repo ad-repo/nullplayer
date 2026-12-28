@@ -94,8 +94,14 @@ enum LocalFolderTree {
     }
 
     /// Case- and diacritic-insensitive, numbers by value, and no leading-article stripping: Finder
-    /// files "The Wall" under T. `LocalArtwork.image(forFolder:)` looks through a folder in this order too.
+    /// files "The Wall" under T. `LocalArtwork.image(forFolder:)` looks through a folder in this order too, so
+    /// names that differ in case or diacritics only ("Bjork", "Björk") go by their spelling: left equal, the
+    /// tab and the lookup would each keep them as its own list came, and show different folders first.
     static func inFinderOrder(_ lhs: String, _ rhs: String) -> Bool {
-        LibraryTextSorter.areInOrder(lhs, rhs, ascending: true, ignoreLeadingArticles: false)
+        switch LibraryTextSorter.compare(lhs, rhs, ignoreLeadingArticles: false) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return lhs < rhs
+        }
     }
 }

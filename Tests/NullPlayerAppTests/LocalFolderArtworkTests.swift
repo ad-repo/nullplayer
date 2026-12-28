@@ -157,6 +157,22 @@ final class LocalFolderArtworkTests: XCTestCase {
         XCTAssertEqual(artist, 24)
     }
 
+    /// Names the tab's order holds equal, which a set hands over in an order of its own each launch.
+    func testFoldersWhoseNamesDifferInDiacriticsOnlyAreTriedInOneOrder() async throws {
+        XCTAssertTrue(LocalFolderTree.inFinderOrder("Bjork", "Björk"))
+        XCTAssertFalse(LocalFolderTree.inFinderOrder("Björk", "Bjork"))
+        XCTAssertTrue(LocalFolderTree.inFinderOrder("Bjork", "Bjorn"), "and still after every name that differs more")
+        XCTAssertTrue(LocalFolderTree.inFinderOrder("Björk", "Bjorn"))
+        for number in 1...8 {
+            try addTracks(["\(number)/Björk/1.mp3", "\(number)/Bjork/1.mp3"])
+            try addPicture("\(number)/Björk/cover.png", width: 26)
+            try addPicture("\(number)/Bjork/cover.png", width: 27)
+            XCTAssertEqual(LocalFolderTree.rows(roots: [folder("\(number)")], expanded: []).first?.title, "Bjork")
+            let cover = await shown("\(number)")
+            XCTAssertEqual(cover, 27)
+        }
+    }
+
     /// The Folders tab lists a new watch folder before its scan has added a file.
     func testAFolderSeenBeforeItsScanGetsItsCoverAfterwards() async throws {
         try addPicture("Artist/Album/cover.png", width: 18)
@@ -197,19 +213,27 @@ final class LocalFolderArtworkTests: XCTestCase {
 
     /// A load that was running while the library changed may have read it as it was before.
     @MainActor
-    func testAFolderRowLoadingWhileTheLibraryChangesIsAskedForAgain() async throws {
+    func testAFolderRowLoadingWhileTheLibraryChangesIsAskedForAgain() async {
         var asked = 0
-        var finishFirst: CheckedContinuation<Void, Never>?
+        var isFirstHeld = true
         let source = source("local-folder:\(root.path)/loading", retries: true) {
             asked += 1
-            if asked == 1 { await withCheckedContinuation { finishFirst = $0 } }
+            // Held by a flag it polls, not a continuation: leaving this test waits for `first`, so a load that
+            // started after the test had given up on it would wait for a resume that never comes.
+            let isFirst = asked == 1
+            while isFirst, isFirstHeld { try? await Task.sleep(nanoseconds: 1_000_000) }
             return nil
         }
         async let first = LibraryRowThumbnails.shared.previewImage(for: source)
-        for _ in 0..<2000 where finishFirst == nil { try await Task.sleep(nanoseconds: 1_000_000) }
+        for _ in 0..<2000 where asked == 0 { try? await Task.sleep(nanoseconds: 1_000_000) }
+        guard asked == 1 else {
+            isFirstHeld = false
+            _ = await first
+            return XCTFail("the first load did not start")
+        }
         NotificationCenter.default.post(name: MediaLibrary.libraryDidChangeNotification, object: nil)
         let redraw = expectation(forNotification: LibraryRowThumbnails.didLoadNotification, object: nil)
-        try XCTUnwrap(finishFirst).resume()
+        isFirstHeld = false
         _ = await first
         await fulfillment(of: [redraw], timeout: 5)
         _ = await LibraryRowThumbnails.shared.previewImage(for: source)

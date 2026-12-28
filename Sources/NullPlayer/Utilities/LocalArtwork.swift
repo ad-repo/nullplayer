@@ -76,7 +76,8 @@ enum LocalArtwork {
         return nil
     }
 
-    /// The most folders `image(forFolder:)` looks in, so a big tree without covers can't hold up the rest.
+    /// The most folders `image(forFolder:)` looks in, and so the most albums it then asks, so a big tree without
+    /// covers can't hold up the rest. An album's own lookup (`image(forAlbum:)`) has no limit, here as anywhere.
     private static let maxFolderTries = 40
 
     /// A folder's cover, for the Folders tab: its own, else that of the first folder below it that has one, in

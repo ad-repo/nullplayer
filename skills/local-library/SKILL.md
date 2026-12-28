@@ -311,7 +311,10 @@ they read.
   scanned file, so an album whose tracks are all in disc folders still lends its cover to its artist. Only when none
   has a picture are the albums of their first files asked (`image(forAlbum:)`), which may have one in a folder
   elsewhere. **The folder's image comes before the album's**: a compilation filed by artist is one album key over many
-  folders, and `image(forAlbum:)` returns any one of their covers. At most 40 folders are tried. The files come from
+  folders, and `image(forAlbum:)` returns any one of their covers. At most 40 folders are tried, and so at most 40
+  albums asked; an album's own lookup has no limit, here as anywhere. Folders whose names differ in case or diacritics
+  only ("Bjork", "Björk") are tried in the order of their spelling, as the tab lists them: `inFinderOrder` breaks the
+  tie for both, since the lookup's names come out of a set, in a new order each launch. The files come from
   `MediaLibraryStore.trackURLs(underFolderPaths:)`, a range over the `url` index, never a walk of the disk; it takes
   the folder's `watchFolderForms`, which the caller resolves once.
 - **A stored `url` spells ";" two ways.** A URL from a directory listing (a scan's `FileManager.enumerator`) has it as
@@ -500,8 +503,9 @@ the model only copies it into a `LibraryBrowserItem` (`init(_ row: LocalFolderTr
 never in a view: the two copies it replaced drifted (#542, one titled tracks "Artist - Title"). It
 runs off the main actor and reads the watch folders itself (`availableRoots()`, which blocks behind a
 running scan). Names sort in Finder's order through `LibraryTextSorter` with article stripping off
-(#543), and a symlinked folder is skipped by asking the item itself (`isSymbolicLinkKey`) — comparing
-resolved paths dropped every folder under a symlinked root such as `/tmp`.
+(#543), those that differ in case or diacritics only by their spelling (`inFinderOrder`), and a
+symlinked folder is skipped by asking the item itself (`isSymbolicLinkKey`) — comparing resolved
+paths dropped every folder under a symlinked root such as `/tmp`.
 
 A file the library has not scanned yet (the watcher's few seconds, or a share changed from another
 computer) is still listed, as a placeholder `LibraryTrack(url:)` with no tags and an id the library
