@@ -40,6 +40,8 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
   window (the account and station dialogs, which have neither).
 - **The windows come back by themselves** when the set of open windows or the skin changes (the skin includes the Cube's
   face skins), the displays change, Compact Mode starts (its sweep would otherwise adopt the panel), the Dock icon is clicked, or a file is opened from Finder (`WindowManager.handleAppReopen`, which both paths call).
+- **Never observe `UserDefaults.didChangeNotification` with `queue: .main`.** The state save writes defaults off main while sleep
+  or a quit holds main waiting for it: the two deadlock (#1292).
 - Compact Mode's orphan sweep skips any `StandInPanel`: the dismissing panel fades out on its own.
 
 ## Physics traps

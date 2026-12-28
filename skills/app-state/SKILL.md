@@ -21,7 +21,7 @@ debug build at 1,000 or 20,000 tracks). Turning tracks into `SavedTrack`s, encod
 writing run on the serial `saveQueue` — encoding 20,000 tracks is ~33 ms in debug, which used to run
 on the main thread every tick. `SavedTrack.from` therefore takes the radio stations instead of reading
 `RadioManager`. Quit, sleep and power-off use `saveStateAndWait`, because the process may not run
-again. The write happens, and is logged, only when the encoded state changed (`.sortedKeys`, or
+again. Its write goes through defaults, so no `UserDefaults.didChangeNotification` observer may use `queue: .main` (`marble-mode`, #1292). The write happens, and is logged, only when the encoded state changed (`.sortedKeys`, or
 dictionary order defeats the check), so idle ticks write nothing. `clearSavedState` runs on
 `saveQueue` after any queued save, and forgets the last-written copy so the next save writes.
 

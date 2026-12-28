@@ -90,7 +90,10 @@ final class WindowStandIn {
                 self.restore()
             },
             // Listing the skins takes a look at the disk, so only when a setting has changed, as each skin switch does.
-            center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.settingsChanged = true },
+            // Not `queue: .main`: that makes the writer wait for main, which may be waiting for it (`AppStateManager.saveStateAndWait`).
+            center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { [weak self] _ in
+                DispatchQueue.main.async { self?.settingsChanged = true }
+            },
         ]
         // The default mode only: an open menu or a drag holds the clock.
         watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
