@@ -124,9 +124,15 @@ Moved verbatim from `SKILL.md` on 2026-09-24. The object model these contracts d
   `openstatechange` at all. `pharaoh` writes its title only from `OnOpenStateChange`, so after a Clear
   and re-add it read "Stopped" through any number of played tracks. `stateEdgeEvents` now also raises
   it when a media is open and **`metadata.sourceURL` changed, or `playlistIndex` and the metadata
-  changed together** — the tracks of one cue sheet share a file. Neither half alone qualifies: a sort
-  or move changes the index with nothing opened, and a stream's ICY title changes the metadata with
-  nothing opened. **Next while stopped opens a media too**, so the three Plus! skins whose
+  changed together** — the tracks of one cue sheet share a file. The index alone does not qualify: a
+  sort or move changes it with nothing opened. A radio station naming its next song while it plays
+  does (`WMPHostSnapshot.radioSong`, #1262): 33 of 175 archives (`Classic`, `pharaoh`) learn the
+  title nowhere else. The song *going away* does not: a stop clears it while the player still reads
+  as playing, and the edge there had `Plus! HueShifter` start the station again. A song named during
+  a pause (SomaFM's fallback polls on) is owed until the station plays again (`lastTold`). A stop or a
+  pause can also land between the refresh that queues the edge and its dispatch, so a song's edge waits
+  under its own name (`radioSongEdge`) and `hostEvents` makes it an `openstatechange` only while the
+  station still plays a song; one dropped there is owed too. **Next while stopped opens a media too**, so the three Plus! skins whose
   `osMediaOpen` arm calls `player.controls.play()` start playback there — WMP's own behaviour for
   them. Measured live on a 3-track cue with an A/B switch: off, the clock reset on every next and the
   title stayed on the first track. `WMP_VIDEO_TRACE`'s `VIDEOEDGE` line does not print for this

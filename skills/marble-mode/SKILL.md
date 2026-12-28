@@ -46,6 +46,8 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
 
 - **A unit is 100 points.** Bullet is made for bodies about a unit across.
 - **SceneKit multiplies the two surfaces' restitution.** 0.42 on both is a dead 0.18.
+- **No `continuousCollisionDetectionThreshold` on a marble.** Past that speed Bullet eats the bounce: a small marble from
+  900 points came back up 10, not 274. The thick walls stop a hard throw without it.
 - **Do not set a held marble's velocity.** That is unlimited force: past an edge or into a pile it shakes for as
   long as it is held. The hand is a force with a limit and damping (`handAcceleration`), and its target
   stops a point short of the walls.

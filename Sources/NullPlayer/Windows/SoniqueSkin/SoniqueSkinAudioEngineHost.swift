@@ -24,7 +24,7 @@ enum SoniqueSkinAudioEngineHost {
         state.trackNumber = engine.currentIndex >= 0 ? engine.currentIndex + 1 : 0
         state.trackID = engine.currentTrack?.id
         state.listProgress = count > 0 && engine.currentIndex >= 0 ? (Double(engine.currentIndex) + state.songProgress) / Double(count) : 0
-        state.title = engine.currentTrack.map { track in
+        state.title = engine.playingTrack.map { track in
             [track.artist, track.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")
         } ?? ""
         state.fileName = engine.currentTrack?.url.lastPathComponent ?? ""

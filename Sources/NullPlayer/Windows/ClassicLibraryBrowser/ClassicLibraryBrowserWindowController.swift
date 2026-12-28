@@ -244,7 +244,7 @@ class ClassicLibraryBrowserWindowController: NSWindowController, LibraryBrowserW
     /// Seed the bar with the engine's current state so it isn't blank until the next tick.
     private func seedCompactBar(_ bar: ClassicCompactPlayerBarView) {
         let engine = WindowManager.shared.audioEngine
-        bar.updateTrackInfo(engine.currentTrack)
+        bar.updateTrackInfo(engine.playingTrack)
         bar.updateTime(current: engine.currentTime, duration: engine.duration)
         bar.updatePlaybackState()
     }
