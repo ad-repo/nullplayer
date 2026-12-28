@@ -86,6 +86,25 @@ ran off both edges at 182, and AVS's strokes were twice as thick. ProjectM and T
 resolution-independent and Goom is not offered to the `.wmz` / Sonique effects surface (a `.wal`
 visualization box hosts the user's engine, Goom included); none of them uses it.
 
+## No GPU: software drawing
+
+A macOS guest in VMware has no accelerated GL renderer (#1282). `VisualizationGLView.makePixelFormat`
+(`+Software.swift`) then takes Apple's software renderer, which has the same GL 4.1 core profile. Macs
+with a GPU never reach it; `-viz.forceSoftwareRenderer YES` forces it on one.
+
+- **Per-pixel shading is the cost** (profiled: projectM's warp and final composite), so
+  `SoftwareFramePacer` caps frames at 640x360 worth of pixels, steps down to 320x180 (400x225 for the
+  CPU engines, see above) when most frames are slow, and rests as long as each frame took.
+- **A size change needs `NSOpenGLContext.update()`, on main.** Setting `kCGLCPSurfaceBackingSize`
+  alone, or with `CGLUpdateContext`, leaves the old surface and the picture fills only a corner.
+  `softwareSurfaceIsReady` does both under `engineLock` and skips frames until then.
+- **The first frames after a size change or preset load take 200 to 800 ms** (shaders recompile).
+- **Fractal and Fluid are not offered** (`VisualizationType.needsGPU`): 12 s and 0.4 s a frame at
+  640x360 on an M5. The view shows a note instead.
+- projectM on an M5, heavy presets: 60 to 175 ms a frame at the top size, 22 to 66 at the smallest.
+- Checks: `SOFTWARE_GL_BENCH=1 swift test --filter SoftwareGLBenchmarkTests` (projectM reads low
+  there: its composite needs a window) and `SOFTWARE_GL_STRESS=40 swift test --filter SoftwareGLStressTests`.
+
 ## Standard keys: one seam
 
 Every window that shows a visualization answers the same keys, defined once in

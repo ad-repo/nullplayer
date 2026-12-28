@@ -25,6 +25,9 @@
   to the embedded and windowed Spectrum Analyzer in every skin family that shows it, on Apple silicon and Intel. No
   visible fault is known on Apple silicon, where the Metal debug layer reported the copy repeatedly; the Intel build
   aborted under the debug layer (found with the Intel DMG work, #463).
+- **Visualizations in a virtual machine.** With no graphics acceleration, as in VMware, the Visualizations
+  window was black. ProjectM, Geiss, Tripex, AVS, Goom, Corona and Smear now draw there at a reduced
+  size; NullPlayer-Fractal and NullPlayer-Fluid say they need a graphics processor (#1282).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
