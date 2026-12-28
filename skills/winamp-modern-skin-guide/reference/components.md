@@ -1265,8 +1265,9 @@ wide, the list covered the frame's inner edge and rounded corners (`layoutHosted
 `isPlayerView`).
 
 **The library and the playlist stay inside the frame drawn round them** (`WasabiRendererInlineFrame.swift`,
-`componentFrame(of:kind:)`). The engine insets the library by 2 px and the playlist by 1 px from a `<grid>` whose art can be wider: 3 px on
-CPro_Plasticine, so its dark inner line was covered. In the player's window the box is cut back to the inside of
+`componentFrame(of:kind:)`). The engine insets the library by 2 px and the playlist by
+1 px from a `<grid>` whose art can be wider: 3 px on CPro_Plasticine, so its dark inner line was covered.
+`frame(of:)` answers the same box for a holder, so a drag measures what was pressed. In the player's window the box is cut back to the inside of
 the nearest visible grid under it, by as many pixels as each side's art has before the fill colour. The
 playlist widget's own filled `<rect>` is cut the same way (`plateFrame(of:)`), since it paints the whole
 box, search bar included. No reference shows these panes in Winamp; the skin's own frame art is the evidence.
