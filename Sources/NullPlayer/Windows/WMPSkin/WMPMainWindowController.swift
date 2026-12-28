@@ -2363,13 +2363,19 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // answers `osMediaOpen` for as long as the queue is non-empty, so a track change raised
         // nothing and `pharaoh`, which writes its title only from `OnOpenStateChange`, kept the
         // first track's name all session. Keyed on `sourceURL`, not on either half alone: a sort or
-        // move changes `playlistIndex` with nothing opened, and a stream's ICY title changes the
-        // rest of the metadata with nothing opened. The tracks of one cue sheet share a file, so
-        // for them it is the index and the metadata moving together.
+        // move changes `playlistIndex` with nothing opened. The tracks of one cue sheet share a
+        // file, so for them it is the index and the metadata moving together.
+        //
+        // **A station naming its next song is one too, while it plays (#1262).** 33 of 175 archives,
+        // `Classic` and `pharaoh` among them, read the title nowhere else and kept the first song.
+        // The song going away is not: a stop clears it while the player still reads as playing, and
+        // there the edge had `Plus! HueShifter` start the station again.
         let mediaChanged: Bool = {
             guard let previous, openState(current) == WMPScriptConstants.osMediaOpen,
                   !current.metadata.sourceURL.isEmpty else { return false }
             if previous.metadata.sourceURL != current.metadata.sourceURL { return true }
+            if previous.state == .playing, current.state == .playing,
+               let song = current.radioSong, song != previous.radioSong { return true }
             return previous.playlistIndex != current.playlistIndex && previous.metadata != current.metadata
         }()
         if openState(previous) != openState(current) || mediaChanged { events.append("openstatechange") }

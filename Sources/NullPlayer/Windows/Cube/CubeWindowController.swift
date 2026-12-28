@@ -424,6 +424,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
     // MARK: - MainWindowProviding
 
     func updateTrackInfo(_ track: Track?) { faces.values.forEach { $0.updateTrackInfo(track) } }
+    func radioSongDidChange() { faces.values.forEach { $0.radioSongDidChange() } }
     func updateVideoTrackInfo(title: String, artworkTrack: Track?) {
         faces.values.forEach { $0.updateVideoTrackInfo(title: title, artworkTrack: artworkTrack) }
     }

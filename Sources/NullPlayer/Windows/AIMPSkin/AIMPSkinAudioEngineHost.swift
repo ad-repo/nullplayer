@@ -156,7 +156,7 @@ final class AIMPSkinAudioEngineHost {
         let stopped = player.playState == .stopped
         player.playingEntry = engine.currentTrack.map(identity)
         // Stopped, AIMP shows no playing file, a track loaded or not.
-        let track = stopped ? nil : engine.currentTrack
+        let track = stopped ? nil : engine.currentTrack?.asPlaying
         player.coverArt = stopped ? nil : coverArt
         player.waveform = stopped ? [] : waveform
         // The library's details of the playing file, which a stopped player has none of either.
@@ -407,7 +407,7 @@ final class AIMPSkinAudioEngineHost {
         case .playableFileCopyInfoToClipboard:
             if let track = engine.currentTrack {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(track.displayTitle, forType: .string)
+                NSPasteboard.general.setString(track.asPlaying.displayTitle, forType: .string)
             }
         case .playableFileCopyFileToClipboard:
             if let url = engine.currentTrack?.url, url.isFileURL {

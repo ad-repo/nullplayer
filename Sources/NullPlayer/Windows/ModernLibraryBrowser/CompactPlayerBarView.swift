@@ -326,7 +326,7 @@ final class CompactPlayerBarView: NSView {
 
     func updateTrackInfo(_ track: Track?) {
         currentTrack = track
-        marqueeLayer.text = (track?.displayTitle ?? "").uppercased()
+        marqueeLayer.text = (track?.asPlaying.displayTitle ?? "").uppercased()
         needsDisplay = true
     }
 

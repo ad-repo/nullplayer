@@ -80,7 +80,10 @@ extension AIMPSkinAudioEngineHost {
         let fields = PlaylistRowFields.current
         var texts: [PlaylistKey: (title: String, seconds: Int)] = [:]
         var unsized: [URL] = []
-        let rows = engine.playlist.map { track -> AIMPSkinPlayerSnapshot.Playlist.Row in
+        // AIMP 5.40 writes a station's song into the row that is playing.
+        let playing = engine.currentTrack?.id
+        let rows = engine.playlist.map { entry -> AIMPSkinPlayerSnapshot.Playlist.Row in
+            let track = entry.id == playing ? entry.asPlaying : entry
             let key = PlaylistKey(track, fields: fields)
             let text = texts[key] ?? playlistTextCache[key] ?? (fields.text(for: track),
                                                                 track.duration.map(Self.seconds) ?? 0)

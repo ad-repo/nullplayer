@@ -301,7 +301,7 @@ final class ClassicCompactPlayerBarView: NSView {
     private func drawTitle(renderer: SkinRenderer, context: CGContext) {
         let region = titleRect
         guard region.width > 0 else { return }
-        let title = (currentTrack?.displayTitle ?? "").uppercased()
+        let title = (currentTrack?.asPlaying.displayTitle ?? "").uppercased()
         guard !title.isEmpty else { return }
 
         context.saveGState()
@@ -493,7 +493,7 @@ final class ClassicCompactPlayerBarView: NSView {
         marqueeTimer?.invalidate()
         let timer = Timer(timeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
             guard let self, self.window?.isVisible == true else { return }
-            let title = (self.currentTrack?.displayTitle ?? "").uppercased()
+            let title = (self.currentTrack?.asPlaying.displayTitle ?? "").uppercased()
             guard !title.isEmpty else { return }
             let textWidth = CGFloat(title.count) * SkinElements.TextFont.charWidth
             guard self.titleRect.width > 0, textWidth > self.titleRect.width else { return }

@@ -100,9 +100,23 @@ final class WMPHostEventEdgeTests: XCTestCase {
         XCTAssertTrue(WMPMainWindowController.stateEdgeEvents(previous: first,
                                                               current: media("C:\\music\\a.mp3", "A", index: 4))
                         .isEmpty, "a sort or move changes the index with nothing opened")
-        XCTAssertTrue(WMPMainWindowController.stateEdgeEvents(previous: media("http://radio/x", "Song 1", index: 0),
-                                                              current: media("http://radio/x", "Song 2", index: 0))
-                        .isEmpty, "a stream's ICY title changes the metadata with nothing opened")
+
+        // A station's next song is new media to a skin while it plays. The song going away is not: a stop
+        // clears it while the player still reads as playing, and a skin that plays from this event started
+        // the station again (`Plus! HueShifter`, W170's class).
+        func radio(_ song: String?, _ state: WMPHostSnapshot.State = .playing) -> WMPHostSnapshot {
+            var snapshot = media("http://radio/x", song ?? "Station", index: 0, state)
+            snapshot.radioSong = song
+            return snapshot
+        }
+        func edges(_ previous: WMPHostSnapshot, _ current: WMPHostSnapshot) -> [String] {
+            WMPMainWindowController.stateEdgeEvents(previous: previous, current: current)
+        }
+        XCTAssertEqual(edges(radio(nil), radio("Song 1")), ["openstatechange"], "the first song")
+        XCTAssertEqual(edges(radio("Song 1"), radio("Song 2")), ["openstatechange"], "the next one")
+        XCTAssertEqual(edges(radio("Song 1"), radio(nil)), [], "stopping: the song first")
+        XCTAssertEqual(edges(radio(nil), radio(nil, .stopped)), ["playstatechange"], "then the player")
+        XCTAssertEqual(edges(radio("Song 1", .paused), radio("Song 2", .paused)), [])
 
         // Pause and stop still raise no open edge (W170), with a media carrying a URL.
         XCTAssertEqual(WMPMainWindowController.stateEdgeEvents(previous: first,
