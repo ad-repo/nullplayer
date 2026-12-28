@@ -1326,7 +1326,8 @@ the circle shows the art large, in its own shape, beside the row. Shared code li
 - Load order: at most 4 at once; rows on screen first, newest request first (a scroll's landing
   rows beat the ones it passed); `preload` queues two screens either side of the visible rows,
   nearest first (`preloadOrder`), behind them. The queue keeps the 300 newest. A key whose load
-  fails is not retried this session. `didLoadNotification` is coalesced to one post per run-loop
+  fails is not retried this session, unless its source has `retriesOnLibraryChange` (folder rows; `local-library`
+  § *Local Artwork*). `didLoadNotification` is coalesced to one post per run-loop
   pass, and both browsers redraw on it.
 - The preview resolves memory → disk → the row's own load moved to the front.
 

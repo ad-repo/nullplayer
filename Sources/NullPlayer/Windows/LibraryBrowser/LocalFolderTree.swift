@@ -94,8 +94,8 @@ enum LocalFolderTree {
     }
 
     /// Case- and diacritic-insensitive, numbers by value, and no leading-article stripping: Finder
-    /// files "The Wall" under T.
-    private static func inFinderOrder(_ lhs: String, _ rhs: String) -> Bool {
+    /// files "The Wall" under T. `LocalArtwork.image(forFolder:)` looks through a folder in this order too.
+    static func inFinderOrder(_ lhs: String, _ rhs: String) -> Bool {
         LibraryTextSorter.areInOrder(lhs, rhs, ascending: true, ignoreLeadingArticles: false)
     }
 }

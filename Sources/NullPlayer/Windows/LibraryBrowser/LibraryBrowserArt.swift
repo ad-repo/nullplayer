@@ -60,7 +60,11 @@ final class LibraryBrowserArt: NSObject {
         default:
             guard item.type.isArtItem else { return nil }
             let (cacheKey, load) = itemArtwork(for: item)
-            return .item(key: cacheKey ?? "item:\(item.id)", server: model.currentSource.serverId, owner: self, load: load)
+            var source = LibraryRowThumbnails.Source.item(key: cacheKey ?? "item:\(item.id)",
+                                                          server: model.currentSource.serverId, owner: self, load: load)
+            // The Folders tab lists a new watch folder before its scan has added a file.
+            if case .localFolder = item.type { source.retriesOnLibraryChange = true }
+            return source
         }
     }
 

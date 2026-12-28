@@ -15,21 +15,33 @@ final class LocalFolderArtworkTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        store.close()
+        // The store is the one every test shares: back to the test run's own library, not left closed.
+        store.open()
         try FileManager.default.removeItem(at: root)
     }
 
     private func folder(_ path: String) -> URL { root.appendingPathComponent(path) }
 
-    /// Adds scanned tracks, each with an album of its own unless `album` names one.
-    private func addTracks(_ paths: [String], album: String? = nil) throws {
+    /// Adds scanned tracks, each with an album of its own unless `album` names one. `spelling` turns a file's
+    /// URL into the one to store.
+    private func addTracks(_ paths: [String], album: String? = nil, spelling: (URL) throws -> URL = { $0 }) throws {
         let tracks = try paths.map { path in
             let file = root.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: file)
-            return LibraryTrack(url: file, title: path, album: album ?? path)
+            return LibraryTrack(url: try spelling(file), title: path, album: album ?? path)
         }
         store.upsertTracks(tracks.map { (track: $0, sig: nil) })
+    }
+
+    /// The URL a directory listing gives for a file, which is what a scan stores.
+    private func listed(_ file: URL) throws -> URL {
+        let folder = try FileManager.default.contentsOfDirectory(at: file.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+        return try XCTUnwrap(folder.first { $0.lastPathComponent == file.lastPathComponent })
+    }
+
+    private func tracks(under path: String) -> [URL] {
+        store.trackURLs(underFolderPaths: MediaLibrary.watchFolderForms(folder(path)))
     }
 
     private func addPicture(_ path: String, width: Int) throws {
@@ -97,7 +109,7 @@ final class LocalFolderArtworkTests: XCTestCase {
         try addPicture("Yes & No/Album/cover.png", width: 17)
         let yes = await shown("Yes")
         XCTAssertNil(yes)
-        XCTAssertEqual(store.trackURLs(under: folder("Yes")).count, 1)
+        XCTAssertEqual(tracks(under: "Yes").count, 1)
         let missing = await shown("Nothing here")
         XCTAssertNil(missing)
     }
@@ -107,8 +119,42 @@ final class LocalFolderArtworkTests: XCTestCase {
         let paths = ["Beyoncé & Jay-Z #1?/100% [Live]/1.mp3", "Beyoncé & Jay-Z #1?/2.mp3"]
         try addTracks(paths)
         store.upsertTracks([(track: LibraryTrack(url: try XCTUnwrap(URL(string: "https://example.com/1.mp3")), title: "web"), sig: nil)])
-        XCTAssertEqual(Set(store.trackURLs(under: folder("Beyoncé & Jay-Z #1?")).map(\.lastPathComponent)), ["1.mp3", "2.mp3"])
-        XCTAssertEqual(store.trackURLs(under: root).count, 2)
+        XCTAssertEqual(Set(tracks(under: "Beyoncé & Jay-Z #1?").map(\.lastPathComponent)), ["1.mp3", "2.mp3"])
+        XCTAssertEqual(tracks(under: "").count, 2)
+    }
+
+    /// A directory listing escapes ";" and a URL built from a path does not, so the library holds both.
+    func testTracksUnderAFolderWithASemicolonAreFoundInEitherSpelling() async throws {
+        try addTracks(["Brahms; Schumann/Trios/1.mp3"], spelling: listed)
+        try addTracks(["Brahms; Schumann/Lieder/2.mp3"]) { URL(fileURLWithPath: $0.path) }
+        try addPicture("Brahms; Schumann/Trios/cover.png", width: 21)
+        let stored = tracks(under: "Brahms; Schumann").map(\.absoluteString)
+        XCTAssertEqual(stored.count, 2)
+        XCTAssertEqual(stored.filter { $0.contains("%3B") }.count, 1, "one of each spelling")
+        let composers = await shown("Brahms; Schumann")
+        XCTAssertEqual(composers, 21)
+    }
+
+    /// An album in disc folders: its cover lies in a folder that holds no track itself.
+    func testAnArtistFolderShowsTheCoverOfAnAlbumInDiscFolders() async throws {
+        try addTracks(["Artist/Album/CD1/1.mp3", "Artist/Album/CD2/1.mp3"], album: "Album")
+        try addPicture("Artist/Album/cover.png", width: 22)
+        let artist = await shown("Artist")
+        XCTAssertEqual(artist, 22)
+        let album = await shown("Artist/Album")
+        XCTAssertEqual(album, 22)
+    }
+
+    /// The first folder is the tab's first: "Album" comes before "Album (Deluxe)" there, though not when
+    /// whole paths are compared, where "Album (Deluxe)" comes before "Album/CD1".
+    func testAnArtistFolderShowsTheCoverOfTheFirstAlbumTheTabLists() async throws {
+        try addTracks(["Artist/Album (Deluxe)/1.mp3", "Artist/Album/CD1/1.mp3", "Artist/Album - Live/1.mp3"])
+        try addPicture("Artist/Album (Deluxe)/cover.png", width: 23)
+        try addPicture("Artist/Album/CD1/cover.png", width: 24)
+        try addPicture("Artist/Album - Live/cover.png", width: 25)
+        XCTAssertEqual(LocalFolderTree.rows(roots: [folder("Artist")], expanded: []).first?.title, "Album")
+        let artist = await shown("Artist")
+        XCTAssertEqual(artist, 24)
     }
 
     /// The Folders tab lists a new watch folder before its scan has added a file.
@@ -123,18 +169,53 @@ final class LocalFolderArtworkTests: XCTestCase {
     }
 
     @MainActor
-    func testTheThumbnailsAskAgainForALocalRowOnceTheLibraryChanges() async {
+    private func source(_ key: String, retries: Bool, load: @escaping () async -> NSImage?) -> LibraryRowThumbnails.Source {
+        var source = LibraryRowThumbnails.Source(key: key, load: load)
+        source.retriesOnLibraryChange = retries
+        return source
+    }
+
+    @MainActor
+    func testTheThumbnailsAskAgainForAFolderRowOnceTheLibraryChanges() async {
         var asked = 0
-        func ask(_ key: String) async {
-            let source = LibraryRowThumbnails.Source(key: key, load: { asked += 1; return nil })
-            _ = await LibraryRowThumbnails.shared.previewImage(for: source)
+        func ask(_ key: String, retries: Bool = false) async {
+            _ = await LibraryRowThumbnails.shared.previewImage(for: source(key, retries: retries) { asked += 1; return nil })
         }
-        let local = "local-folder:\(root.path)", server = "plex-server/plex:\(root.path)"
-        for key in [local, local, server] { await ask(key) }
-        XCTAssertEqual(asked, 2, "a row without art is asked for once")
+        let folder = "local-folder:\(root.path)", album = "local-album:\(root.path)", server = "plex-server/plex:\(root.path)"
+        for _ in 1...2 {
+            await ask(folder, retries: true)
+            await ask(album)
+            await ask(server)
+        }
+        XCTAssertEqual(asked, 3, "a row without art is asked for once")
         NotificationCenter.default.post(name: MediaLibrary.libraryDidChangeNotification, object: nil)
-        for key in [local, server] { await ask(key) }
-        XCTAssertEqual(asked, 3, "only the local one again")
+        await ask(folder, retries: true)
+        await ask(album)
+        await ask(server)
+        XCTAssertEqual(asked, 4, "only the folder again")
+    }
+
+    /// A load that was running while the library changed may have read it as it was before.
+    @MainActor
+    func testAFolderRowLoadingWhileTheLibraryChangesIsAskedForAgain() async throws {
+        var asked = 0
+        var finishFirst: CheckedContinuation<Void, Never>?
+        let source = source("local-folder:\(root.path)/loading", retries: true) {
+            asked += 1
+            if asked == 1 { await withCheckedContinuation { finishFirst = $0 } }
+            return nil
+        }
+        async let first = LibraryRowThumbnails.shared.previewImage(for: source)
+        for _ in 0..<2000 where finishFirst == nil { try await Task.sleep(nanoseconds: 1_000_000) }
+        NotificationCenter.default.post(name: MediaLibrary.libraryDidChangeNotification, object: nil)
+        let redraw = expectation(forNotification: LibraryRowThumbnails.didLoadNotification, object: nil)
+        try XCTUnwrap(finishFirst).resume()
+        _ = await first
+        await fulfillment(of: [redraw], timeout: 5)
+        _ = await LibraryRowThumbnails.shared.previewImage(for: source)
+        XCTAssertEqual(asked, 2, "the change overtook the first load")
+        _ = await LibraryRowThumbnails.shared.previewImage(for: source)
+        XCTAssertEqual(asked, 2, "and the second stands")
     }
 
     @MainActor
@@ -143,6 +224,6 @@ final class LocalFolderArtworkTests: XCTestCase {
         let art = LibraryBrowserArt(model: model, isBackgroundEnabled: { false })
         let row = LibraryBrowserItem(LocalFolderTree.Row.folder(folder("Artist"), indent: 0))
         XCTAssertEqual(art.itemArtwork(for: row).cacheKey, "local-folder:\(folder("Artist").path)")
-        XCTAssertNotNil(art.rowThumbnailSource(for: row))
+        XCTAssertEqual(art.rowThumbnailSource(for: row)?.retriesOnLibraryChange, true)
     }
 }

@@ -1170,14 +1170,12 @@ final class MediaLibraryStore {
         }
     }
 
-    /// The library's audio files anywhere under `folder`, in URL order. A range over the unique index
-    /// on `url`, so it costs what it returns: "0" is the character after "/".
-    func trackURLs(under folder: URL) -> [URL] {
-        guard let db = db else { return [] }
-        // A row may be stored as an absoluteString or as a path (see `track(forURL:)`).
-        let prefixes = MediaLibrary.watchFolderForms(folder).flatMap {
-            [URL(fileURLWithPath: $0, isDirectory: true).absoluteString, $0 + "/"]
-        }
+    /// The library's audio files anywhere under a folder, in URL order. `folderPaths` are the spellings of the
+    /// folder's path (`MediaLibrary.watchFolderForms`), which the caller resolves: that touches the disk. A range
+    /// over the unique index on `url`, so it costs what it returns: "0" is the character after "/".
+    func trackURLs(underFolderPaths folderPaths: [String]) -> [URL] {
+        guard let db = db, !folderPaths.isEmpty else { return [] }
+        let prefixes = folderPaths.flatMap(Self.storedPrefixes(ofDirectory:))
         let sql = "SELECT url FROM library_tracks WHERE "
             + prefixes.map { _ in "(url >= ? AND url < ?)" }.joined(separator: " OR ") + " ORDER BY url"
         do {
@@ -1185,9 +1183,18 @@ final class MediaLibraryStore {
                 ($0[0] as? String).flatMap(Self.urlFromStoredString)
             }
         } catch {
-            NSLog("MediaLibraryStore: trackURLs(under:) failed: %@", error.localizedDescription)
+            NSLog("MediaLibraryStore: trackURLs(underFolderPaths:) failed: %@", error.localizedDescription)
             return []
         }
+    }
+
+    /// What the stored `url` of a file under the directory at `path` can start with. A row is stored as an
+    /// absoluteString or as a path (see `track(forURL:)`), and the absoluteString has ";" as "%3B" when the URL
+    /// came from listing a directory, as a scan's do, and bare when it was built from a path.
+    private static func storedPrefixes(ofDirectory path: String) -> [String] {
+        let url = URL(fileURLWithPath: path, isDirectory: true).absoluteString
+        let escaped = url.replacingOccurrences(of: ";", with: "%3B")
+        return (escaped == url ? [url] : [url, escaped]) + [path.hasSuffix("/") ? path : path + "/"]
     }
 
     /// The `tracksForAlbum` key of the album `url` belongs to; nil for a file not in the library.
