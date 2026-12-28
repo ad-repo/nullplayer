@@ -890,6 +890,9 @@ class WindowManager {
     
     /// Flag to prevent feedback loop when snapping windows
     var isSnappingWindow = false
+
+    /// The rolled-up Classic windows (`WindowManager+ClassicShade`), each with its full height at 100% UI Size.
+    var classicFullHeights: [ClassicShadeWindow: CGFloat] = [:]
     private var programmaticFrameChangeToken = 0
 
     /// Guard against re-entrant classic stack tightening while applying repaired frames.
@@ -5279,7 +5282,8 @@ class WindowManager {
                                     height: Skin.mainWindowSize.height * targetScale)
         }
         
-        let mainAdjustedSize = mainTargetSize
+        let mainAdjustedSize = NSSize(width: mainTargetSize.width,
+                                      height: shadedHeight(.main, full: mainTargetSize.height, scale: scale))
         
         // Update minSize. A `.wal` skin declares its own `minimum_w`/`minimum_h` and may be freely
         // resizable, so pinning the minimum to the current size would take that away. A `.wmz`
@@ -5287,7 +5291,7 @@ class WindowManager {
         // `windowWillResize`, and is excluded for the same reason. An AIMP skin sizes from its own
         // edges, never below its layout's least size (`AIMPSkinMainView+Sizing`), likewise.
         if !uiMode.controllerFamily.sizesOwnMainWindow {
-            mainWindow.minSize = mainAdjustedSize
+            mainWindow.minSize = mainTargetSize
         }
 
         // Suppress windowDidMove → windowWillMove feedback during programmatic layout.
@@ -5318,9 +5322,10 @@ class WindowManager {
                 eqTargetSize = NSSize(width: Skin.eqWindowSize.width * scale,
                                       height: Skin.eqWindowSize.height * scale)
             }
-            let eqAdjustedSize = eqTargetSize
-            eqWindow.minSize = eqAdjustedSize
-            eqWindow.maxSize = eqAdjustedSize
+            let eqAdjustedSize = NSSize(width: eqTargetSize.width,
+                                        height: shadedHeight(.equalizer, full: eqTargetSize.height, scale: scale))
+            eqWindow.minSize = eqTargetSize
+            eqWindow.maxSize = eqTargetSize
             if eqWindow.isVisible {
                 let eqFrame = NSRect(
                     x: mainFrame.minX,
@@ -5369,7 +5374,9 @@ class WindowManager {
             playlistWindow.minSize = NSSize(width: minWidth, height: minHeight)
             playlistWindow.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
-            placeInColumn(playlistWindow, size: scaledSize(of: playlistWindow, minimum: NSSize(width: minWidth, height: minHeight)))
+            var size = scaledSize(of: playlistWindow, minimum: NSSize(width: minWidth, height: minHeight))
+            size.height = shadedHeight(.playlist, full: size.height, scale: scale)
+            placeInColumn(playlistWindow, size: size)
         }
         
         // Spectrum window - position below playlist (or previous window)
@@ -5406,7 +5413,7 @@ class WindowManager {
         // Side windows - match the vertical stack height and reposition, against the main
         // window's visible edges (its docking frame; the full frame for every family but AIMP)
         let stackTopY = mainDockingFrame.maxY
-        let stackHeight = nextY < mainDockingFrame.minY ? stackTopY - nextY : nil
+        let stackHeight = nextY < mainDockingFrame.minY && !hasRolledUpWindow ? stackTopY - nextY : nil
         // When the player alone changed size, a side window keeps its height, and stands clear of the
         // windows under the player, which may now be wider than it.
         let onlyPlayerChanged = family.shrinksSkinOnly && ratio == 1
@@ -5629,7 +5636,7 @@ class WindowManager {
         // ~15 other call sites (W214). `.wal` too (B147): a skin that draws no library of its own
         // gets this window, its place is the `.wal` tiler's, and the refit re-derived its dock edge
         // from a cluster a Cava tiled under the library had widened — a 9pt gap on Sony_Walkman.
-        guard !runningControllerFamily.hostsForeignSkin else { return }
+        guard !runningControllerFamily.hostsForeignSkin, !hasRolledUpWindow else { return }
         guard let window = plexBrowserWindowController?.window, window.isVisible else { return }
         guard sideFrameIsRightDockedToCurrentStack(window.frame) else { return }
         guard let frame = rightDockedSideFrame(for: window, width: window.frame.width),
@@ -5643,7 +5650,7 @@ class WindowManager {
 
     private func refitDockedProjectMToVerticalStack() {
         // Beside a skin's player Visualizations keeps the height UI Size gave it (W237), as the Library does.
-        guard !runningControllerFamily.hostsForeignSkin else { return }
+        guard !runningControllerFamily.hostsForeignSkin, !hasRolledUpWindow else { return }
         guard let window = projectMWindowController?.window, window.isVisible else { return }
         guard sideFrameIsLeftDockedToCurrentStack(window.frame) else { return }
         guard let frame = leftDockedSideFrame(for: window, width: window.frame.width),
@@ -5887,7 +5894,7 @@ class WindowManager {
         } else if isRunningModernUI {
             baseline = expectedMainHeightForCurrentHT(mainWindowController?.window)
         } else {
-            baseline = mainFrame.height
+            baseline = shadedMainFullHeight ?? mainFrame.height
         }
         return clampToScreen(sideWindowHeight: baseline * 4, mainFrame: mainFrame)
     }
@@ -5933,7 +5940,7 @@ class WindowManager {
             mainFrame: mainWindow.frame,
             frames: windows.mapValues(\.frame),
             scale: scale,
-            floorsMainHeight: !runningControllerFamily.hostsForeignSkin
+            floorsMainHeight: !runningControllerFamily.hostsForeignSkin && !isRolledUp(.main)
         )
 
         guard repaired.repaired else { return false }
@@ -6337,12 +6344,15 @@ class WindowManager {
         
         if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
             let w = plexWindow.frame.width
-            browserFrame = NSRect(x: mainFrame.maxX, y: stackBottomY, width: w, height: stackHeight)
+            // Rolled-up windows make a stack too short to span: the side window keeps its own height.
+            let h = hasRolledUpWindow ? plexWindow.frame.height : stackHeight
+            browserFrame = NSRect(x: mainFrame.maxX, y: stackTopY - h, width: w, height: h)
         }
         
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {
             let w = projectMWindow.frame.width
-            projectMFrame = NSRect(x: mainFrame.minX - w, y: stackBottomY, width: w, height: stackHeight)
+            let h = hasRolledUpWindow ? projectMWindow.frame.height : stackHeight
+            projectMFrame = NSRect(x: mainFrame.minX - w, y: stackTopY - h, width: w, height: h)
         }
         
         clearSavedWindowFramePositions()
@@ -8028,6 +8038,8 @@ class WindowManager {
 
         // Persist the mode before recreate — show*() reads it to choose controllers.
         uiMode = targetMode
+        // Windowshade mode is Classic's and is not carried across a switch: back in Classic, its windows open full.
+        if crossesFamily { classicFullHeights = [:] }
 
         prepareUIRuntime(for: targetMode)
         audioEngine.applyEQLayout(forModernUI: targetMode.usesModernEQLayout)

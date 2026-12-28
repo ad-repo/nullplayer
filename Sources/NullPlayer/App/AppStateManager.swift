@@ -321,6 +321,10 @@ class AppStateManager {
         /// nil when a level is in force. Only a family that `drawsPixelArt` has one.
         var uiFreeScale: Double?
 
+        /// The rolled-up Classic windows and the height each goes back to
+        /// (`WindowManager.classicFullHeights`); their frames are saved rolled up.
+        var rolledUpWindows: [String: Double]?
+
         // Legacy double size mode (both modes)
         var isDoubleSize: Bool = false
         
@@ -358,7 +362,7 @@ class AppStateManager {
             case customSkinPath
             case projectMPresetIndex
             // v2 fields
-            case uiScaleLevel, uiFreeScale, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
+            case uiScaleLevel, uiFreeScale, rolledUpWindows, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
             case browserBrowseMode, uiMode, savedInModernMode
             case winampModernSkinName
             case stateVersion
@@ -473,6 +477,7 @@ class AppStateManager {
                 ?? (legacyDoubleSize ? .p150 : .p100)
             uiScaleLevel = decodedScaleLevel
             uiFreeScale = try container.decodeIfPresent(Double.self, forKey: .uiFreeScale)
+            rolledUpWindows = try container.decodeIfPresent([String: Double].self, forKey: .rolledUpWindows)
             isDoubleSize = decodedScaleLevel.legacyDoubleSizeFlag
             modernSkinName = try container.decodeIfPresent(String.self, forKey: .modernSkinName)
             metalSkinName = try container.decodeIfPresent(String.self, forKey: .metalSkinName)
@@ -750,6 +755,7 @@ class AppStateManager {
         }
         state.isEqualizerStudioVisible = wm.isEqualizerStudioVisible
         state.isVizCubeVisible = VizCubeWindowController.isWantedOpen
+        state.rolledUpWindows = wm.rolledUpWindowsForSaving
         state.equalizerStudioWindowFrame = wm.equalizerStudioWindowFrame.map { NSStringFromRect($0) }
         state.soundEffectWindowFrames = SoundEffectWindowController.savedFrames
 
@@ -971,6 +977,7 @@ class AppStateManager {
 
         // Restore window frames (only if mode matches)
         if modeMatches {
+            wm.restoreRolledUpWindows(state.rolledUpWindows)
             restoreWindowFrames(state, correctedMainFrame: restoredFrames["main"])
         }
         
@@ -1513,7 +1520,7 @@ class AppStateManager {
             mainFrame: mainWindow.frame,
             frames: windows.mapValues(\.frame),
             scale: wm.classicScaleMultiplier,
-            floorsMainHeight: !wm.runningControllerFamily.hostsForeignSkin
+            floorsMainHeight: !wm.runningControllerFamily.hostsForeignSkin && !wm.isRolledUp(.main)
         )
 
         if repairedFrames.mainFrame != mainWindow.frame {

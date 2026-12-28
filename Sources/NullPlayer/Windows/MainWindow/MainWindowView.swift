@@ -1292,6 +1292,9 @@ class MainWindowView: NSView {
             let controlsRect = NSRect(x: 0, y: 0, width: 275, height: 14)
             if isFullRedraw || dirtySkin.intersects(controlsRect) {
                 renderer.drawWindowControls(in: context, bounds: drawBounds, pressedButton: pressedButton)
+                if pressedButton == .shade {
+                    renderer.drawRollUpPressed(.main, width: drawBounds.width, in: context)
+                }
             }
         }
     }
@@ -1584,6 +1587,10 @@ class MainWindowView: NSView {
         } else {
             isTitleBarArea = skinY < 14  // Title bar is 14px tall
         }
+        if isTitleBarArea, event.clickCount == 2 {
+            WindowManager.shared.setRolledUp(true, .main)
+            return
+        }
         isDraggingWindow = true
         windowDragStartPoint = event.locationInWindow
         if let window = window {
@@ -1610,6 +1617,8 @@ class MainWindowView: NSView {
             pressedButton = .close
         case .minimize:
             pressedButton = .minimize
+        case .shade:
+            pressedButton = .shade
         case .shuffle:
             pressedButton = .shuffle
         case .repeat:
@@ -1839,6 +1848,7 @@ class MainWindowView: NSView {
              (.eject, .eject),
              (.close, .close),
              (.minimize, .minimize),
+             (.shade, .shade),
              (.shuffle, .shuffle),
              (.repeat, .repeatTrack),
              (.toggleEQ, .eqToggle),
@@ -1851,7 +1861,7 @@ class MainWindowView: NSView {
         }
     }
     
-    private func performAction(for button: ButtonType) {
+    func performAction(for button: ButtonType) {
         let engine = WindowManager.shared.audioEngine
         let isVideoActive = WindowManager.shared.isVideoActivePlayback
         
@@ -1883,6 +1893,8 @@ class MainWindowView: NSView {
             NSApplication.shared.terminate(nil)
         case .minimize:
             WindowManager.shared.miniaturizeAllManagedWindows()
+        case .shade:
+            WindowManager.shared.setRolledUp(true, .main)
         case .logo:
             WindowManager.shared.togglePlexBrowser()
         case .menu:

@@ -1,11 +1,15 @@
 import AppKit
 
 /// Controller for the playlist window (classic skin)
-class PlaylistWindowController: NSWindowController, PlaylistWindowProviding {
+class PlaylistWindowController: NSWindowController, PlaylistWindowProviding, ClassicShadeController {
     
     // MARK: - Properties
 
     private var playlistView: PlaylistView!
+
+    let shadeKind = ClassicShadeWindow.playlist
+    var fullView: NSView { playlistView }
+    private(set) lazy var shadeView = ClassicShadeView(kind: .playlist, fullView: playlistView)
 
     /// Guard to prevent recursive resize callbacks while applying width snapping.
     private var isApplyingWidthSnap = false
@@ -77,18 +81,21 @@ class PlaylistWindowController: NSWindowController, PlaylistWindowProviding {
         playlistView.autoresizingMask = [.width, .height]
         window?.contentView = playlistView
         (window as? ResizableWindow)?.excludesResize = { [weak playlistView] point in
-            playlistView?.isOverWinampControl(windowPoint: point) ?? false
+            WindowManager.shared.isRolledUp(.playlist) || playlistView?.isOverWinampControl(windowPoint: point) ?? false
         }
+        syncShade()
     }
     
     // MARK: - Public Methods
     
     func skinDidChange() {
         playlistView.skinDidChange()
+        shadeView.needsDisplay = true
     }
     
     func reloadPlaylist() {
         playlistView.reloadData()
+        shadeView.needsDisplay = true
     }
 
     func page(by pages: Int) {
@@ -101,11 +108,12 @@ class PlaylistWindowController: NSWindowController, PlaylistWindowProviding {
         let playlistHeight = Skin.playlistMinSize.height * WindowManager.shared.classicScaleMultiplier
         let playlistWidth = snappedPlaylistWidth(WindowManager.shared.nativeWindowDefaultWidth)
         applySizeLimits(minimumHeight: playlistHeight)
+        let height = WindowManager.shared.shadedHeight(.playlist, full: playlistHeight)
         let newFrame = NSRect(
             x: mainFrame.minX,
-            y: mainFrame.minY - playlistHeight,
+            y: mainFrame.minY - height,
             width: playlistWidth,
-            height: playlistHeight
+            height: height
         )
         window.setFrame(newFrame, display: false)
     }
@@ -179,17 +187,17 @@ extension PlaylistWindowController: NSWindowDelegate {
             }
         }
 
-        playlistView.needsDisplay = true
+        window.contentView?.needsDisplay = true
     }
     
     func windowDidBecomeKey(_ notification: Notification) {
-        playlistView.needsDisplay = true
+        window?.contentView?.needsDisplay = true
         // Bring all app windows to front when this window gets focus
         WindowManager.shared.bringAllWindowsToFront(keepingWindowOnTop: window)
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        playlistView.needsDisplay = true
+        window?.contentView?.needsDisplay = true
     }
 
     func windowWillClose(_ notification: Notification) {
