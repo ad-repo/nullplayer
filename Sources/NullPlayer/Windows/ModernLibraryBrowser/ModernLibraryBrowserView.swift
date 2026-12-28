@@ -19,6 +19,7 @@ class ModernLibraryBrowserView: NSView {
     var compactMode: Bool = false {
         didSet {
             guard compactMode != oldValue else { return }
+            updateCoverState()
             refreshBackdrop()
             needsLayout = true
             needsDisplay = true
@@ -67,6 +68,7 @@ class ModernLibraryBrowserView: NSView {
         get { CompactContentMode(rawValue: UserDefaults.standard.integer(forKey: "compactContentMode")) ?? .library }
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: "compactContentMode")
+            updateCoverState()
             updateCompactPlaylistFrame()   // show/hide + size the embedded queue
             // Hand keyboard focus to whichever view is now visible.
             window?.makeFirstResponder(newValue == .queue ? (compactPlaylistView ?? self) : self)
@@ -77,6 +79,13 @@ class ModernLibraryBrowserView: NSView {
 
     /// The embedded queue stands in for the library content.
     private var isShowingCompactPlaylist: Bool { compactMode && compactContentMode == .queue }
+
+    /// Covers the art view while the embedded queue is shown. Called at each state transition
+    /// (compact mode and content mode), not from layout.
+    private func updateCoverState() {
+        // The queue is see-through over a backdrop, so Flow / Tiles must hide, not just sit behind it.
+        list.lens.isCovered = isShowingCompactPlaylist
+    }
 
     /// Height of the Library|Playlist toggle footer at the bottom of the compact window
     /// (0 outside compact mode).
@@ -395,8 +404,6 @@ class ModernLibraryBrowserView: NSView {
     /// It fills the content region below the toggle strip and covers the library chrome
     /// (server bar / tabs / alphabet index) when shown, so queue mode hides library chrome.
     private func updateCompactPlaylistFrame() {
-        // The queue is see-through over a backdrop, so Flow / Tiles must hide, not just sit behind it.
-        list.lens.isCovered = isShowingCompactPlaylist
         guard compactMode else {
             compactPlaylistView?.removeFromSuperview()
             compactPlaylistView = nil
