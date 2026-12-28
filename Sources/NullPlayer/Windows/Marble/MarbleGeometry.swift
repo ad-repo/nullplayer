@@ -1,19 +1,6 @@
 import Foundation
 import simd
 
-enum MarbleSize: String, CaseIterable {
-    case small, medium, large
-
-    var title: String { rawValue.capitalized }
-    var scale: CGFloat {
-        switch self {
-        case .small: 0.7
-        case .medium: 1
-        case .large: 1.7
-        }
-    }
-}
-
 /// Marble mode's arithmetic, in points in the overlay's space (origin bottom-left).
 enum MarbleGeometry {
     /// At `MarbleSize.medium`.
@@ -87,25 +74,5 @@ enum MarbleGeometry {
     /// moves only sideways is rolling along the bottom edge, which the physics turns by itself.
     static func glassRoll(velocity: SIMD2<Double>, radius: Double) -> SIMD2<Double> {
         [-velocity.y / radius, abs(velocity.y) > 0.5 ? velocity.x / radius : 0]
-    }
-}
-
-/// What keeps the windows from turning into marbles.
-struct MarbleBlockers: OptionSet {
-    let rawValue: Int
-    /// Rules out a drop from the menu too.
-    static let noWindows = MarbleBlockers(rawValue: 1 << 0)
-    static let compact = MarbleBlockers(rawValue: 1 << 1)
-    static let fullScreen = MarbleBlockers(rawValue: 1 << 2)
-    static let modal = MarbleBlockers(rawValue: 1 << 3)
-    static let hidden = MarbleBlockers(rawValue: 1 << 4)
-    /// Rules out only the idle drop: someone is watching.
-    static let videoPlaying = MarbleBlockers(rawValue: 1 << 5)
-
-    var allowsManualDrop: Bool { subtracting(.videoPlaying).isEmpty }
-
-    /// Whether the windows drop on their own: `minutes` is the setting, 0 for off.
-    func allowsIdleDrop(idle: TimeInterval, minutes: Int) -> Bool {
-        minutes > 0 && idle >= TimeInterval(minutes * 60) && isEmpty
     }
 }

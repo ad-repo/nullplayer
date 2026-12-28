@@ -132,7 +132,9 @@ final class MarbleWorldTests: XCTestCase {
                 XCTAssertGreaterThan(frame.minY, 79, "\(index) is inside the Dock: \(frame)")
             } else {
                 XCTAssertLessThan(frame.minY, 82, "\(index) hangs: \(frame)")
-                XCTAssertFalse(frame.insetBy(dx: 4, dy: 4).intersects(CGRect(x: 300, y: 0, width: 800, height: 82)), "\(index) is in its side")
+                // The circle, not its square: one may lean on the Dock's corner.
+                let gap = hypot(frame.midX - min(max(frame.midX, 300), 1100), max(frame.midY - 82, 0))
+                XCTAssertGreaterThan(gap, frame.width / 2 - 4, "\(index) is in its side: \(frame)")
             }
         }
         XCTAssertGreaterThan(lifted, 0)

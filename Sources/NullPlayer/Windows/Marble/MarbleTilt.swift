@@ -55,12 +55,16 @@ final class MarbleTilt {
         lid = Double(UInt16(bytes[1]) | UInt16(bytes[2]) << 8)
     }
 
-    deinit { report.deallocate() }
+    deinit {
+        stop()
+        report.deallocate()
+    }
 
     /// Calls `onChange` on the main thread with gravity as the screen has it (`MarbleGeometry.screenGravity`), each
     /// time it has moved enough to matter.
     func start(onChange: @escaping (SIMD3<Double>) -> Void) {
         self.onChange = onChange
+        // The report: three little-endian 32-bit axes at bytes 6, 10 and 14, in 1/65536 g.
         IOHIDDeviceRegisterInputReportCallback(device, report, 256, { context, _, _, _, _, bytes, length in
             guard let context, length >= 18 else { return }
             func axis(_ offset: Int) -> Double {
@@ -77,13 +81,14 @@ final class MarbleTilt {
         while case let driver = IOIteratorNext(drivers), driver != 0 {
             func value(_ key: String) -> Any? { IORegistryEntryCreateCFProperty(driver, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() }
             guard value("dispatchAccel") != nil else { IOObjectRelease(driver); continue }
-            restored.append((driver, Self.driverKeys.mapValues { _ in 0 }.merging(
-                Self.driverKeys.keys.compactMap { key in (value(key) as? Int).map { (key, $0) } }) { $1 }))
+            restored.append((driver, Dictionary(uniqueKeysWithValues: Self.driverKeys.keys.map { ($0, value($0) as? Int ?? 0) })))
             for (key, on) in Self.driverKeys { IORegistryEntrySetCFProperty(driver, key as CFString, on as CFNumber) }
         }
     }
 
+    /// Undoes `start`; a second call, or one from `deinit` after it, does nothing.
     func stop() {
+        guard onChange != nil else { return }
         onChange = nil
         IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         IOHIDDeviceRegisterInputReportCallback(device, report, 256, { _, _, _, _, _, _, _ in }, nil)
@@ -97,6 +102,7 @@ final class MarbleTilt {
     }
 
     private func read(_ reading: SIMD3<Double>) {
+        // Six times a second, for a lid being moved: it is a synchronous call, of 0.7 ms.
         if readings % 10 == 0 { readLid() }
         readings += 1
         #if DEBUG
@@ -105,8 +111,9 @@ final class MarbleTilt {
         var now = smoothed.map { $0 + (reading - $0) / 8 } ?? reading
         smoothed = now
         guard readings > 20 else { return }
-        level = level ?? min(max(now.x, -0.05), 0.05)
-        now.x -= level ?? 0
+        let offset = level ?? min(max(now.x, -0.05), 0.05)
+        level = offset
+        now.x -= offset
         let gravity = MarbleGeometry.screenGravity(now, lid: lid)
         // Over half a degree; a Mac lying still reads up to 0.4 off.
         guard simd_length(gravity - sent) > 0.01 else { return }

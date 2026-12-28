@@ -1,5 +1,39 @@
 import AppKit
 
+/// The marble size setting: a scale on each marble's radius.
+enum MarbleSize: String, CaseIterable {
+    case small, medium, large
+
+    var title: String { rawValue.capitalized }
+    var scale: CGFloat {
+        switch self {
+        case .small: 0.7
+        case .medium: 1
+        case .large: 1.7
+        }
+    }
+}
+
+/// What keeps the windows from turning into marbles.
+struct MarbleBlockers: OptionSet {
+    let rawValue: Int
+    /// Rules out a drop from the menu too.
+    static let noWindows = MarbleBlockers(rawValue: 1 << 0)
+    static let compact = MarbleBlockers(rawValue: 1 << 1)
+    static let fullScreen = MarbleBlockers(rawValue: 1 << 2)
+    static let modal = MarbleBlockers(rawValue: 1 << 3)
+    static let hidden = MarbleBlockers(rawValue: 1 << 4)
+    /// Rules out only the idle drop: someone is watching.
+    static let videoPlaying = MarbleBlockers(rawValue: 1 << 5)
+
+    var allowsManualDrop: Bool { subtracting(.videoPlaying).isEmpty }
+
+    /// Whether the windows drop on their own: `minutes` is the setting, 0 for off.
+    func allowsIdleDrop(idle: TimeInterval, minutes: Int) -> Bool {
+        minutes > 0 && idle >= TimeInterval(minutes * 60) && isEmpty
+    }
+}
+
 /// Marble mode: after a while untouched, or from the menu, every NullPlayer window turns into a marble
 /// that drops to the bottom of the player's screen. A double-click on any marble brings them all back.
 ///
@@ -15,7 +49,7 @@ final class MarbleMode {
     private static let idleKey = "marbleIdleMinutes"
     private static let styleKey = "marbleStyle"
     private static let sizeKey = "marbleSize"
-    private static let ignoresTiltKey = "marbleIgnoresTilt"
+    private static let tiltKey = "marbleFollowsTilt"
 
     private final class HiddenWindow {
         let window: NSWindow
@@ -36,6 +70,8 @@ final class MarbleMode {
     private var hidden: [HiddenWindow] = []
     /// The windows that were open at the drop: another set means one opened or closed since.
     private var dropped: Set<ObjectIdentifier> = []
+    private var droppedSkin: [String] = []
+    private var settingsChanged = false
     private var watch: Timer?
     private var inputMonitor: Any?
     private var lastInput = ProcessInfo.processInfo.systemUptime
@@ -67,17 +103,19 @@ final class MarbleMode {
         }
     }
 
-    /// Tilting a MacBook tilts the marbles' gravity.
+    /// Tilting a MacBook tilts the marbles' gravity. On by default.
     var followsTilt: Bool {
-        get { !UserDefaults.standard.bool(forKey: Self.ignoresTiltKey) }
+        get { UserDefaults.standard.object(forKey: Self.tiltKey) as? Bool ?? true }
         set {
-            UserDefaults.standard.set(!newValue, forKey: Self.ignoresTiltKey)
+            UserDefaults.standard.set(newValue, forKey: Self.tiltKey)
             updateTilt()
         }
     }
 
+    /// The sensor is on exactly while there are marbles and tilt is followed.
     private func updateTilt() {
-        if isActive, followsTilt, tilt == nil {
+        let wanted = isActive && followsTilt
+        if wanted, tilt == nil {
             tilt = MarbleTilt()
             tilt?.start { [weak self] gravity in
                 #if DEBUG
@@ -85,7 +123,7 @@ final class MarbleMode {
                 #endif
                 self?.overlay?.setGravity(gravity)
             }
-        } else if !isActive || !followsTilt, let sensor = tilt {
+        } else if !wanted, let sensor = tilt {
             sensor.stop()
             tilt = nil
             overlay?.setGravity([0, -1, 0])
@@ -98,6 +136,8 @@ final class MarbleMode {
         // A menu's events reach no monitor.
         center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in self?.noteInput() }
         center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.restore() }
+        // Listing the skins takes a look at the disk, so only when a setting has changed, as each skin switch does.
+        center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.settingsChanged = true }
         updateWatch()
     }
 
@@ -125,9 +165,18 @@ final class MarbleMode {
         watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
     }
 
+    /// The skin on show, by the row ticked in the Skins menu: the one place that knows it for every family.
+    private var skin: [String] {
+        let mode = WindowManager.shared.uiMode
+        return [mode.rawValue] + ContextMenuBuilder.skinRows(for: mode).filter { $0.state == .on }.map(\.title)
+    }
+
     private func tick() {
         if isActive {
-            if Set(openWindows.map(ObjectIdentifier.init)) != dropped { restore() }
+            // The marbles would go on showing the old skin.
+            let skinChanged = settingsChanged && skin != droppedSkin
+            settingsChanged = false
+            if skinChanged || Set(openWindows.map(ObjectIdentifier.init)) != dropped { restore() }
         } else if blockers.allowsIdleDrop(idle: ProcessInfo.processInfo.systemUptime - lastInput, minutes: idleMinutes) {
             drop()
         }
@@ -167,6 +216,7 @@ final class MarbleMode {
         }
         guard !pictures.isEmpty else { return }
         dropped = Set(open.map(ObjectIdentifier.init))
+        droppedSkin = skin
         let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size) { [weak self] in self?.restore() }
         self.overlay = overlay
         overlay.drop(shrinking: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) { [weak self, weak overlay] in

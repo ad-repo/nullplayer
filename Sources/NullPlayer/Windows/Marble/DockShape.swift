@@ -26,16 +26,18 @@ final class DockShape {
     private var wasOut = false
     private var asked = 0
 
-    /// The Dock in screen coordinates; flat against its edge while it hides. Meant to be polled: the rectangle
+    /// The Dock in screen coordinates; flat against its edge while it hides. Call it once a frame: the rectangle
     /// takes a millisecond to get, so it is asked for as the Dock comes out and twice a second.
-    var frame: CGRect? {
+    func poll() -> CGRect? {
         let isOut = isOut
         if asked % 30 == 0 || isOut != wasOut { rect = Self.readRect?() }
         asked += 1
         wasOut = isOut
         guard var rect, rect.width > 0 || rect.height > 0, let main = NSScreen.screens.first?.frame else { return nil }
         rect.origin.y = main.maxY - rect.maxY
-        return MarbleGeometry.dockFrame(rect, thickness: isOut ? Self.thickness : 0, in: main)
+        // The screen the Dock is on decides which edge a vertical Dock grows from, not the primary one.
+        let screen = NSScreen.screens.first { $0.frame.insetBy(dx: -1, dy: -1).intersects(rect) }?.frame ?? main
+        return MarbleGeometry.dockFrame(rect, thickness: isOut ? Self.thickness : 0, in: screen)
     }
 
     /// From the screen's edge to the Dock's far side: 86.5 points for icons of 62, measured.

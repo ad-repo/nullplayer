@@ -10,13 +10,14 @@ window, showing that window's picture. Off by default (When Idle ▸ Off). It kn
 
 | File (`Windows/Marble/`) | What it owns |
 |---|---|
-| `MarbleMode.swift` | Settings (`marbleIdleMinutes`, `marbleStyle`, `marbleSize`, `marbleIgnoresTilt`), the idle watch, what blocks a drop, hiding and restoring the windows |
+| `MarbleMode.swift` | Settings (`marbleIdleMinutes`, `marbleStyle`, `marbleSize`, `marbleFollowsTilt`), `MarbleSize`, `MarbleBlockers` (what blocks a drop), the idle watch, hiding and restoring the windows |
 | `MarbleMode+Menu.swift` | The one submenu both menus show |
-| `MarbleOverlay.swift` | `MarbleOverlay` (the panel), `MarbleView` (presses, accessibility), `MarbleWorld` (scene, physics) |
-| `MarbleGeometry.swift` | Sizes, start places, the hand's pull, `MarbleBlockers` |
+| `MarbleOverlay.swift` | `MarbleOverlay` (the panel), `MarbleView` (presses, accessibility) |
+| `MarbleWorld.swift` | The scene and its physics |
+| `MarbleGeometry.swift` | Radii, start places, the hand's pull, screen gravity, the Dock's block |
 | `MarbleMaterial.swift` | The four styles, the studio they reflect, the shadow |
 | `MarbleTilt.swift` | The accelerometer and lid sensor in Apple silicon MacBooks |
-| `DockShape.swift` | Where the Dock is |
+| `DockShape.swift` | Where the Dock is: `poll()`, called once a frame |
 
 `Utilities/NSView+Picture.swift` takes the pictures: `cacheDisplay`, plus a readback of each visualization.
 Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken once a drop, not live.
@@ -28,8 +29,9 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
 - **Never write `ignoresMouseEvents` on a skin window.** Written once, even `false`, the window stops
   passing clicks at alpha 0. `WMPVideoSurface` already writes the video window's, so `hide` switches that one.
   The overlay's own is switched by a 60 Hz look at the pointer.
+- Windows on other screens become marbles too, on the player's screen, and are hidden with the rest.
 - A script's new alpha while marbled is kept and given to the window on return.
-- **The windows come back by themselves** when the set of open windows changes, the displays change,
+- **The windows come back by themselves** when the set of open windows or the skin changes, the displays change,
   Compact Mode starts (its sweep would otherwise adopt the panel), or the Dock icon is clicked.
 
 ## Physics traps
@@ -57,6 +59,9 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
   come down about 0.2 s after the Dock does. Accessibility is exact but needs the user's permission. A test
   that feeds `setDock` proves only the physics: check the reader against the real Dock.
 - **Rendering stops once every marble is at rest** (`onRest`); anything that moves one sets `isRunning` again.
+- **Main-thread edits to the physics wait for the render thread.** Gravity, a resize, a grab's restitution and a
+  release go through `MarbleWorld.edit`, which the next physics step runs. The caller sets `isRunning`, or a paused
+  scene would hold them; `isTouched` keeps a pause already on its way from landing on top of one.
 
 ## The motion sensor
 
@@ -64,6 +69,8 @@ There is no public API. `MarbleTilt` reads HID page 0xFF00 usage 3 (transport SP
 the `AppleSPUHIDDriver` with `dispatchAccel` is told to report, which needs no admin right (measured on a
 Mac17,2, macOS 27.3). It is on only while there are marbles, and the driver's values are put back after. macOS
 marks the service `motionRestrictedService`, so a later release may refuse; the marbles then keep plain gravity.
+Only `stop()` puts the driver back, so a crash while marbles are up leaves it reporting at 16 ms until the next
+restart. The lid is asked for about six times a second, on the main thread, at 0.7 ms a call.
 
 Readings are gravity in the base's axes (right, away from the user, out of the keyboard; -1 up on a desk).
 `MarbleGeometry.screenGravity` turns them into gravity along the screen with the lid's angle (page 0x20 usage 0x8A,
