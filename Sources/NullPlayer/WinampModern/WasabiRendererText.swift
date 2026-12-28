@@ -360,7 +360,8 @@ extension WasabiSceneRenderer {
         // is (XPlod's timer).
         if placedBy == .top, !wraps, cell <= frame.height,
            let baseline = resources.metrics.topBaseline(of: font, identifier: object.attributes["font"]) {
-            return baseline - resources.baselineOffset(of: font)
+            // Never so low that a line which fits its box loses its last rows (Cyclop_VX1's bitrate).
+            return min(baseline - resources.baselineOffset(of: font), frame.height - cell)
         }
         let offset = placedBy.offset(cell: cell, in: frame.height)
         return (placedBy == .center && !wraps ? offset : max(0, offset)) + baselineDrop
