@@ -22,6 +22,9 @@ final class LibraryRowThumbnails {
     struct Source {
         let key: String
         let load: () async -> NSImage?
+        /// Whether a row that had no art is asked again once the local library changes. For a row that is
+        /// listed before the library knows its files: a folder of the Folders tab, ahead of its scan.
+        var retriesOnLibraryChange = false
         /// The view `load` calls into, if any. Once it is gone, a nil from `load` means the loader
         /// went away, not that the row has no art.
         private weak var owner: AnyObject?
@@ -141,11 +144,29 @@ final class LibraryRowThumbnails {
     private var inFlight: [String: Task<Renditions?, Never>] = [:]
     /// Keys whose load failed or found no art — not retried this session.
     private var failed: Set<String> = []
+    /// The same for `retriesOnLibraryChange` sources, emptied when the local library changes.
+    private var failedUntilLibraryChange: Set<String> = []
+    /// Counts the local library's changes, so a load one of them overtook is not kept as failed: it may have
+    /// read the library as it was before.
+    private var libraryGeneration = 0
     private var didLoadPostScheduled = false
 
     private init() {
         let diskCache = diskCache
         Task.detached(priority: .background) { diskCache.prune() }
+        NotificationCenter.default.addObserver(forName: MediaLibrary.libraryDidChangeNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.libraryDidChange() }
+        }
+    }
+
+    private func libraryDidChange() {
+        libraryGeneration += 1
+        failedUntilLibraryChange.removeAll()
+    }
+
+    private func hasFailed(_ key: String) -> Bool {
+        failed.contains(key) || failedUntilLibraryChange.contains(key)
     }
 
     /// The row thumbnail, or nil while it is wanted or loading, or when the row has no art.
@@ -175,7 +196,7 @@ final class LibraryRowThumbnails {
     private func needsLoad(_ source: Source) -> Bool {
         let key = source.key
         return !thumbnails.contains(key) && inFlight[key] == nil
-            && !failed.contains(key) && !source.isOrphaned
+            && !hasFailed(key) && !source.isOrphaned
     }
 
     /// Two screens of rows either side of `visible`, nearest first, alternating below and above.
@@ -190,7 +211,7 @@ final class LibraryRowThumbnails {
     func previewImage(for source: Source) async -> CGImage? {
         let key = source.key
         if let cached = previews.object(forKey: key as NSString) { return cached.image }
-        guard !failed.contains(key) else { return nil }
+        guard !hasFailed(key) else { return nil }
         let diskCache = diskCache
         if let preview = await Task.detached(priority: .userInitiated, operation: { diskCache.readPreview(key) }).value {
             cachePreview(preview, key: key)
@@ -217,6 +238,7 @@ final class LibraryRowThumbnails {
     private func startLoad(_ source: Source) -> Task<Renditions?, Never> {
         let key = source.key
         if let running = inFlight[key] { return running }
+        let generation = libraryGeneration
         let task = Task {
             let renditions = await self.load(source)
             self.inFlight[key] = nil
@@ -226,7 +248,14 @@ final class LibraryRowThumbnails {
                 self.postDidLoad()
             } else if !source.isOrphaned {
                 // An orphan's nil says its browser went away; the next browser asks again.
-                self.failed.insert(key)
+                if !source.retriesOnLibraryChange {
+                    self.failed.insert(key)
+                } else if generation == self.libraryGeneration {
+                    self.failedUntilLibraryChange.insert(key)
+                } else {
+                    // The redraw asks for it again; the change's own came while this load was running.
+                    self.postDidLoad()
+                }
             }
             self.startPendingLoads()
             return renditions

@@ -305,6 +305,22 @@ they read.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
   beside any of them, skipping tracks with no album tag: those share one key per album artist, so
   one file's art would show on every untagged file and the "Unknown Album" tile (#1033).
+- `image(forFolder: url)` — a folder in the Folders tab (#1259): its own cover (its first scanned file's embedded art,
+  else a cover image in it, often the artist's photo), else that of the first folder below it that has one, in the tab's
+  order (`LocalFolderTree.inFinderOrder`, a folder before the folders in it). The folders are those on the way to a
+  scanned file, so an album whose tracks are all in disc folders still lends its cover to its artist. Only when none
+  has a picture are the albums of their first files asked (`image(forAlbum:)`), which may have one in a folder
+  elsewhere. **The folder's image comes before the album's**: a compilation filed by artist is one album key over many
+  folders, and `image(forAlbum:)` returns any one of their covers. At most 40 folders are tried, and so at most 40
+  albums asked; an album's own lookup has no limit, here as anywhere. Folders whose names differ in case or diacritics
+  only ("Bjork", "Björk") are tried in the order of their spelling, as the tab lists them: `inFinderOrder` breaks the
+  tie for both, since the lookup's names come out of a set, in a new order each launch. The files come from
+  `MediaLibraryStore.trackURLs(underFolderPaths:)`, a range over the `url` index, never a walk of the disk; it takes
+  the folder's `watchFolderForms`, which the caller resolves once.
+- **A stored `url` spells ";" two ways.** A URL from a directory listing (a scan's `FileManager.enumerator`) has it as
+  `%3B`; one built with `URL(fileURLWithPath:)` leaves it bare. It is the only printable ASCII character they differ
+  on. A prefix match on `url` must try both (`MediaLibraryStore.storedPrefixes(ofDirectory:)`), or "Brahms; Schumann"
+  has no tracks.
 - `imageOrWeb(for: track)` — `image(for:)`, else a video's film poster, else `LibraryArtwork.web`
   (iTunes Search). Only the library background and Now Playing (so the Art window, Control Center
   and `.wal` `<AlbumArt>`) use it; every other view stays offline. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
@@ -351,9 +367,13 @@ they read.
   `"albumArtist|album"` key; a file the library has not scanned skips straight to its folder.
 - Results, misses included, are cached per file and per album and dropped on every
   `MediaLibrary.libraryDidChangeNotification`, so art added through Edit Tags or found by a scan
-  shows without a relaunch. A `cover.jpg` dropped in from Finder shows after the next scan.
+  shows without a relaunch. A `cover.jpg` dropped in from Finder shows after the next scan. A lookup that was
+  running when the notification came is not cached: it may have read the library as it was before.
 - The browser keeps its own copy in `LibraryArtwork.cache` (`LibraryArtwork.cached`) under
-  `local:` / `local-album:` / `local-artist:` keys, which Flow / Tiles read synchronously.
+  `local:` / `local-album:` / `local-artist:` / `local-folder:` keys, which Flow / Tiles read synchronously.
+- `LibraryRowThumbnails` asks once per session for a row that had no art, but again after every library change for a
+  source with `retriesOnLibraryChange`, which `LibraryBrowserArt.rowThumbnailSource` sets for folder rows only: the
+  Folders tab lists a new watch folder before its scan has added a file. A load the change overtook is asked again too.
 
 ## Video import
 
@@ -483,8 +503,9 @@ the model only copies it into a `LibraryBrowserItem` (`init(_ row: LocalFolderTr
 never in a view: the two copies it replaced drifted (#542, one titled tracks "Artist - Title"). It
 runs off the main actor and reads the watch folders itself (`availableRoots()`, which blocks behind a
 running scan). Names sort in Finder's order through `LibraryTextSorter` with article stripping off
-(#543), and a symlinked folder is skipped by asking the item itself (`isSymbolicLinkKey`) — comparing
-resolved paths dropped every folder under a symlinked root such as `/tmp`.
+(#543), those that differ in case or diacritics only by their spelling (`inFinderOrder`), and a
+symlinked folder is skipped by asking the item itself (`isSymbolicLinkKey`) — comparing resolved
+paths dropped every folder under a symlinked root such as `/tmp`.
 
 A file the library has not scanned yet (the watcher's few seconds, or a share changed from another
 computer) is still listed, as a placeholder `LibraryTrack(url:)` with no tags and an id the library
