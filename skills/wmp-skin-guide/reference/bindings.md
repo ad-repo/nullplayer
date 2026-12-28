@@ -129,7 +129,10 @@ Moved verbatim from `SKILL.md` on 2026-09-24. The object model these contracts d
   does (`WMPHostSnapshot.radioSong`, #1262): 33 of 175 archives (`Classic`, `pharaoh`) learn the
   title nowhere else. The song *going away* does not: a stop clears it while the player still reads
   as playing, and the edge there had `Plus! HueShifter` start the station again. A song named during
-  a pause (SomaFM's fallback polls on) is owed until the station plays again (`lastTold`). **Next while stopped opens a media too**, so the three Plus! skins whose
+  a pause (SomaFM's fallback polls on) is owed until the station plays again (`lastTold`). A stop or a
+  pause can also land between the refresh that queues the edge and its dispatch, so a song's edge waits
+  under its own name (`radioSongEdge`) and `hostEvents` makes it an `openstatechange` only while the
+  station still plays a song; one dropped there is owed too. **Next while stopped opens a media too**, so the three Plus! skins whose
   `osMediaOpen` arm calls `player.controls.play()` start playback there — WMP's own behaviour for
   them. Measured live on a 3-track cue with an A/B switch: off, the clock reset on every next and the
   title stayed on the first track. `WMP_VIDEO_TRACE`'s `VIDEOEDGE` line does not print for this
