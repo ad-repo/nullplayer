@@ -139,13 +139,22 @@ final class LibraryRowThumbnails {
     /// What the latest list pass wants that is not loaded or loading yet, highest priority first.
     private var pending: [Source] = []
     private var inFlight: [String: Task<Renditions?, Never>] = [:]
-    /// Keys whose load failed or found no art — not retried this session.
+    /// Keys whose load failed or found no art — not retried this session, except local ones when the
+    /// library changes: the Folders tab lists a new watch folder before the scan has added its files.
     private var failed: Set<String> = []
     private var didLoadPostScheduled = false
 
     private init() {
         let diskCache = diskCache
         Task.detached(priority: .background) { diskCache.prune() }
+        NotificationCenter.default.addObserver(forName: MediaLibrary.libraryDidChangeNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.retryLocal() }
+        }
+    }
+
+    private func retryLocal() {
+        failed = failed.filter { !$0.hasPrefix("local") }
     }
 
     /// The row thumbnail, or nil while it is wanted or loading, or when the row has no art.

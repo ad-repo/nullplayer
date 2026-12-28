@@ -305,6 +305,12 @@ they read.
 - `image(forAlbum: albumId)` — the first of `tracksForAlbum` with embedded art, else a folder image
   beside any of them, skipping tracks with no album tag: those share one key per album artist, so
   one file's art would show on every untagged file and the "Unknown Album" tile (#1033).
+- `image(forFolder: url)` — a folder in the Folders tab (#1259): its own cover (its first scanned file's embedded art,
+  else a cover image in it, often the artist's photo), else that of the first folder below it that has one, in the tab's
+  order. Only then `image(for:)` of the files, the first of every folder before the second of any. **The folder's image
+  comes before the album's**: a compilation filed by artist is one album key over many folders, and
+  `image(forAlbum:)` returns any one of their covers. At most 40 folders and 40 files are tried. The files come from
+  `MediaLibraryStore.trackURLs(under:)`, a range over the `url` index, never a walk of the disk.
 - `imageOrWeb(for: track)` — `image(for:)`, else a video's film poster, else `LibraryArtwork.web`
   (iTunes Search). Only the library background and Now Playing (so the Art window, Control Center
   and `.wal` `<AlbumArt>`) use it; every other view stays offline. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
@@ -353,7 +359,9 @@ they read.
   `MediaLibrary.libraryDidChangeNotification`, so art added through Edit Tags or found by a scan
   shows without a relaunch. A `cover.jpg` dropped in from Finder shows after the next scan.
 - The browser keeps its own copy in `LibraryArtwork.cache` (`LibraryArtwork.cached`) under
-  `local:` / `local-album:` / `local-artist:` keys, which Flow / Tiles read synchronously.
+  `local:` / `local-album:` / `local-artist:` / `local-folder:` keys, which Flow / Tiles read synchronously.
+- `LibraryRowThumbnails` asks once per session for a row that had no art, but again for local rows after every library
+  change: the Folders tab lists a new watch folder before its scan has added a file.
 
 ## Video import
 

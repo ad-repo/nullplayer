@@ -1300,7 +1300,7 @@ the circle shows the art large, in its own shape, beside the row. Shared code li
 
 **Per browser** — the touch points, mirrored in both views:
 - `LibraryBrowserArt.rowThumbnailSource(for:)` (shared) maps a display item to a `LibraryRowThumbnails.Source` (a cache key
-  plus an async loader), or nil for rows that never carry art (folders, headers, playlists).
+  plus an async loader), or nil for rows that never carry art (headers, playlists).
   It reuses `itemArtwork(for:)` — the Flow / Tiles loaders above — for artists, albums, tracks
   and video items, and adds YouTube channels and videos, radio station icons and local playlist
   tracks. Local albums and artists have no cache key there, so they key on `item:<id>`.

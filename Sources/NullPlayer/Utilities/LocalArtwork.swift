@@ -68,6 +68,40 @@ enum LocalArtwork {
         return nil
     }
 
+    /// The most folders, and then the most files, `image(forFolder:)` tries, so a big folder without
+    /// covers can't hold up the rest.
+    private static let maxFolderTries = 40
+
+    /// A folder's cover, for the Folders tab: its own, else that of the first folder below it that has one.
+    /// A folder's own cover is its first scanned file's embedded art, else a cover image in it. That image
+    /// comes before anything `image(for:)` finds through the album: one album name can span many folders
+    /// (a compilation filed by artist), each with a cover of its own. Files whose folders have none are
+    /// asked last, the first of every folder before the second of any.
+    static func image(forFolder folder: URL) async -> NSImage? {
+        await cached("folder:\(folder.path)") {
+            let files = Dictionary(grouping: MediaLibraryStore.shared.trackURLs(under: folder)) {
+                $0.deletingLastPathComponent()
+            }
+            let own = Set(MediaLibrary.watchFolderForms(folder))
+            let below = files.keys.filter { !own.contains($0.path) }
+                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            let folders = (files.keys.first { own.contains($0.path) }.map { [$0] } ?? [folder]) + below
+
+            for folder in folders.prefix(maxFolderTries) {
+                if let first = files[folder]?.first, let image = await embeddedImage(in: first) { return image }
+                if let image = folderImage(in: folder) { return image }
+            }
+            let rounds = files.values.map(\.count).max() ?? 0
+            let rest = (0..<rounds).lazy.flatMap { round in
+                folders.lazy.compactMap { files[$0].flatMap { round < $0.count ? $0[round] : nil } }
+            }
+            for file in rest.prefix(maxFolderTries) {
+                if let image = await image(for: file) { return image }
+            }
+            return nil
+        }
+    }
+
     /// The first picture embedded in a file.
     static func embeddedImage(in url: URL) async -> NSImage? {
         await embeddedImages(in: url).first

@@ -1170,6 +1170,26 @@ final class MediaLibraryStore {
         }
     }
 
+    /// The library's audio files anywhere under `folder`, in URL order. A range over the unique index
+    /// on `url`, so it costs what it returns: "0" is the character after "/".
+    func trackURLs(under folder: URL) -> [URL] {
+        guard let db = db else { return [] }
+        // A row may be stored as an absoluteString or as a path (see `track(forURL:)`).
+        let prefixes = MediaLibrary.watchFolderForms(folder).flatMap {
+            [URL(fileURLWithPath: $0, isDirectory: true).absoluteString, $0 + "/"]
+        }
+        let sql = "SELECT url FROM library_tracks WHERE "
+            + prefixes.map { _ in "(url >= ? AND url < ?)" }.joined(separator: " OR ") + " ORDER BY url"
+        do {
+            return try db.prepare(sql, prefixes.flatMap { [$0, $0.dropLast() + "0"] }).compactMap {
+                ($0[0] as? String).flatMap(Self.urlFromStoredString)
+            }
+        } catch {
+            NSLog("MediaLibraryStore: trackURLs(under:) failed: %@", error.localizedDescription)
+            return []
+        }
+    }
+
     /// The `tracksForAlbum` key of the album `url` belongs to; nil for a file not in the library.
     func albumId(containing url: URL) -> String? {
         track(forURL: url).map(Self.albumId(of:))
