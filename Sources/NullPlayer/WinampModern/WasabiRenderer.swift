@@ -1554,8 +1554,13 @@ final class WasabiSceneRenderer {
     /// `ghost="1"`, which `object(at:)` honours before it ever gets here.
     static let regionAlphaFloor = 0
 
+    /// A component holder's box is the one it is hit and drawn in (`componentFrame`), not its declared one.
     func frame(of object: WasabiObject) -> CGRect? {
-        sceneNodes().first(where: { $0.object === object })?.frame
+        if WinampModernComponentRegistry.isHolderElement(object.tag),
+           let holder = componentHolders().first(where: { $0.object === object }) {
+            return holder.frame
+        }
+        return sceneNodes().first(where: { $0.object === object })?.frame
     }
 
     /// Everything one object puts on screen: its own box **and its subtree's**.
@@ -3461,8 +3466,8 @@ final class WasabiSceneRenderer {
         // a deferred one gets the exact plate over the scene in the overlay pass as well.
         // Inside a border the skin draws in this window, there is nothing to bleed beneath.
         if kind == .library {
-            let inside = componentFrame(of: node, kind: kind)
-            drawLibraryComponent(frame: inside == frame ? bledHostComponentRect(frame) : inside, context: context)
+            drawLibraryComponent(frame: insetFrame(of: node, kind: kind) ?? bledHostComponentRect(frame),
+                                 context: context)
         }
         if defersToOverlayPass(kind) {
             deferredHostComponents.append((kind, node))

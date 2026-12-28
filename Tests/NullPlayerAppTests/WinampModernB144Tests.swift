@@ -227,6 +227,24 @@ final class WinampModernB144Tests: XCTestCase {
         XCTAssertEqual(try frame(left: "m"), CGRect(x: 1, y: 3, width: 98, height: 58), "no border on that side")
     }
 
+    /// The library already inside its frame's inner edge is not bled back over the border: its inset
+    /// is its own box (so the plate is drawn at it), and a holder with no frame has no inset at all.
+    func testALibraryInsideItsFrameIsNotBledOverIt() throws {
+        let side = Self.png(width: 6, height: 4) { x, _ in x < 3 ? (40, 40, 40) : (140, 190, 80) }
+        let fill = Self.png(width: 4, height: 4) { _, _ in (140, 190, 80) }
+        func inset(left: String) throws -> CGRect? {
+            let scene = try makeScene(canvas: CGSize(width: 100, height: 80), markup: """
+                  <grid x="0" y="0" w="100" h="80" left="\(left)" middle="m"/>
+                  <windowholder id="lib" x="3" y="3" w="96" h="58" hold="guid:{6B0EDF80-C9A5-11D3-9F26-00C04F39FFC6}"/>
+            """, elements: "<bitmap id=\"l\" file=\"l.png\"/><bitmap id=\"m\" file=\"m.png\"/>",
+                                      files: ["l.png": side, "m.png": fill])
+            let node = try XCTUnwrap(scene.renderer.currentScene().first { $0.object.tag.is(.windowHolder) })
+            return scene.renderer.insetFrame(of: node, kind: .library)
+        }
+        XCTAssertEqual(try inset(left: "l"), CGRect(x: 3, y: 3, width: 96, height: 58))
+        XCTAssertNil(try inset(left: "m"), "no border on that side: the plate bleeds as before")
+    }
+
     private static func png(width: Int, height: Int, _ color: (Int, Int) -> (Int, Int, Int)) -> Data {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false,

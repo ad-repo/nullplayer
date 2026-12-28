@@ -85,15 +85,7 @@ extension WasabiTextMetrics {
         let isArial = Self.gdiDrawsAsArial(font)
         guard let win = isArial ? (1854.0 / 2048.0, 434.0 / 2048.0) : Self.winMetricsPerEm(of: font) else { return nil }
         let em = font.pointSize / (isArial ? 1 : Self.gdiScale(cellPerEm: win.0 + win.1))
-        return (win.0 * em).rounded() + (identifier.map(isFallbackFace(for:)) == true ? 2 : 1)
-    }
-
-    /// Whether `identifier` draws in the substitute because nothing answers to it in Winamp either: not a
-    /// Windows face this system merely lacks (Calibri), which Winamp would draw as itself.
-    private func isFallbackFace(for identifier: String) -> Bool {
-        guard substitutedIdentifiers.contains(identifier) else { return false }
-        let name = Self.windowsFontFileStem(of: identifier).lowercased()
-        return !Self.windowsFontFileFamilies.contains { $0.key == name || $0.value.lowercased() == name }
+        return (win.0 * em).rounded() + (identifier.map(fallbackFaceIdentifiers.contains) == true ? 2 : 1)
     }
 
     /// Arial's GDI cell per em, `(1854 + 434) / 2048` — the face `pixelHeightToPointSize` was measured on.

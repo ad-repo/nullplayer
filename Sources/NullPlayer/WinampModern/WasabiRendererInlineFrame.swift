@@ -9,8 +9,14 @@ extension WasabiSceneRenderer {
     /// ClassicPro's engine puts them 2 px and 1 px inside its panes whatever the skin's art, and
     /// CPro_Plasticine's border is 3 px wide, so they covered its dark inner line.
     func componentFrame(of node: WasabiSceneNode, kind: WinampModernComponentKind) -> CGRect {
+        insetFrame(of: node, kind: kind) ?? node.frame
+    }
+
+    /// The box `componentFrame` cuts the holder back to, or nil when no frame grid applies and the
+    /// holder keeps its declared box.
+    func insetFrame(of node: WasabiSceneNode, kind: WinampModernComponentKind) -> CGRect? {
         guard kind == .library || kind == .playlist,
-              container.xmlID?.caseInsensitiveCompare("main") == .orderedSame else { return node.frame }
+              container.xmlID?.caseInsensitiveCompare("main") == .orderedSame else { return nil }
         // The nearest grid that is a frame: drawn before the holder and all the way round it.
         var pane: WasabiSceneNode?
         for candidate in currentScene() {
@@ -20,13 +26,15 @@ extension WasabiSceneRenderer {
                 pane = candidate
             }
         }
-        guard let pane else { return node.frame }
+        guard let pane else { return nil }
         let border = gridBorder(of: pane.object)
+        // A frame with no border has nothing to keep clear of, so the holder bleeds as it always did.
+        guard border.left + border.right + border.top + border.bottom > 0 else { return nil }
         let inside = CGRect(x: pane.frame.minX + border.left, y: pane.frame.minY + border.top,
                             width: pane.frame.width - border.left - border.right,
                             height: pane.frame.height - border.top - border.bottom)
         let kept = node.frame.intersection(inside)
-        return kept.width > 1 && kept.height > 1 ? kept : node.frame
+        return kept.width > 1 && kept.height > 1 ? kept : nil
     }
 
     /// A filled `<rect>`'s box, kept inside the border like the library or playlist it is the backing of:
