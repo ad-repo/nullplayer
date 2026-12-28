@@ -169,6 +169,10 @@ enum VisualizationType: String, CaseIterable, Codable {
     private static let hostSpectrumTypes: Set<VisualizationType> = [.geiss, .corona, .smear, .fractal, .fluid]
     var consumesHostSpectrum: Bool { Self.hostSpectrumTypes.contains(self) }
 
+    /// Too slow for the software renderer: at 640x360 on an M5, Fluid took 0.4 s a frame and Fractal
+    /// 12 s, holding the engine lock throughout (`SoftwareGLBenchmarkTests`).
+    var needsGPU: Bool { self == .fractal || self == .fluid }
+
     /// Human-readable display name
     var displayName: String {
         switch self {

@@ -33,7 +33,7 @@ normal cast first stops a vis cast (`_castCore`), `CastMetadata.isLive` / `loadM
 
 ## Pipeline
 
-1. **Picture.** While `castEncoder` is set, `applyCastSurfaceSize` pins the GL surface's backing to
+1. **Picture.** While `castEncoder` is set, `pinSurfaceSize` pins the GL surface's backing to
    the cast size (`kCGLCPSurfaceBackingSize`), every engine draws its normal frame at that size into
    framebuffer 0, and `readBackForCast` reads it into a pooled `CVPixelBuffer` (flipped with vImage)
    at most once per cast frame. An offscreen FBO cannot do this: projectM 4.1 only composites into

@@ -61,7 +61,7 @@ class VisualizationGLView: NSOpenGLView {
 
     /// Lock for thread-safe engine access during rendering
     /// Protects engine reference and ensures render completes before engine destruction
-    private let engineLock = NSLock()
+    let engineLock = NSLock()
 
     /// Whether projectM is available and initialized (backward compatibility)
     var isProjectMAvailable: Bool {
@@ -147,6 +147,11 @@ class VisualizationGLView: NSOpenGLView {
         }
     }
 
+    /// No GPU: drawn by Apple's software renderer (`VisualizationGLView+Software`).
+    private(set) var isSoftwareRendered = false
+    /// Sizes and spaces the frames when software-rendered, else nil. Render thread, once created.
+    private var softwarePacer: SoftwareFramePacer?
+
     // MARK: - Per-engine scoped preference keys
 
     private static func pcmGainKey(for t: VisualizationType) -> String { "viz.\(t.rawValue).pcmGain" }
@@ -202,25 +207,17 @@ class VisualizationGLView: NSOpenGLView {
     // MARK: - Initialization
     
     override init?(frame frameRect: NSRect, pixelFormat format: NSOpenGLPixelFormat?) {
-        // Create pixel format for OpenGL 4.1 Core Profile
-        // projectM requires OpenGL 3.3+ Core Profile
-        let attrs: [NSOpenGLPixelFormatAttribute] = [
-            UInt32(NSOpenGLPFAAccelerated),
-            UInt32(NSOpenGLPFADoubleBuffer),
-            UInt32(NSOpenGLPFAColorSize), 24,
-            UInt32(NSOpenGLPFAAlphaSize), 8,
-            UInt32(NSOpenGLPFADepthSize), 24,
-            UInt32(NSOpenGLPFAStencilSize), 8,  // Required by projectM
-            UInt32(NSOpenGLPFAOpenGLProfile), UInt32(NSOpenGLProfileVersion3_2Core),
-            0
-        ]
-        
-        guard let pixelFormat = NSOpenGLPixelFormat(attributes: attrs) else {
+        guard let (pixelFormat, isSoftware) = Self.makePixelFormat() else {
             NSLog("VisualizationGLView: Failed to create OpenGL pixel format")
             super.init(frame: frameRect, pixelFormat: nil)
             return nil
         }
-        
+        isSoftwareRendered = isSoftware
+        if isSoftware {
+            softwarePacer = SoftwareFramePacer()
+            NSLog("VisualizationGLView: No accelerated OpenGL renderer; drawing in software")
+        }
+
         super.init(frame: frameRect, pixelFormat: pixelFormat)
         presetCycler.view = self
 
@@ -237,6 +234,7 @@ class VisualizationGLView: NSOpenGLView {
 
         // Load per-engine scoped settings (low power, PCM gain, beat sensitivity)
         loadScopedSettings(for: currentEngineType)
+        updateGPURequiredNote()
 
         // Set up OpenGL context
         openGLContext?.makeCurrentContext()
@@ -458,9 +456,12 @@ class VisualizationGLView: NSOpenGLView {
         NSLog("VisualizationGLView: Setting up %@ with viewport %dx%d on render thread", currentEngineType.displayName, width, height)
 
         resetSharedGLState()
+        if isSoftwareRendered {
+            softwarePacer = SoftwareFramePacer(drawsWithGL: currentEngineType == .projectM || currentEngineType == .tripex)
+        }
 
         // Create engine using factory
-        engine = createEngine(type: currentEngineType, width: width, height: height)
+        engine = isSoftwareRendered && currentEngineType.needsGPU ? nil : createEngine(type: currentEngineType, width: width, height: height)
         // Another host can take the core between the check above and the create; stay pending.
         guard engine != nil || !geissCoreHeldElsewhere else { return }
         engineNeedsSetup = false
@@ -520,6 +521,7 @@ class VisualizationGLView: NSOpenGLView {
         cleanupEngineWithCurrentContext()
 
         presetCycler.restart()
+        updateGPURequiredNote()
 
         NSLog("VisualizationGLView: Engine switch queued, will initialize on next render")
     }
@@ -815,9 +817,10 @@ class VisualizationGLView: NSOpenGLView {
         // consumes audio by elapsed wall time; skipping addPCMMono on the
         // non-drawn ticks underfeeds its ring buffer and makes audio-driven
         // effects fade toward black in 30fps mode.
-        if isLowPowerMode {
+        if isLowPowerMode || softwarePacer != nil {
             frameCounter += 1
-            if frameCounter % 2 != 0 {
+            let paced = softwarePacer.map { !$0.shouldDraw(at: CACurrentMediaTime()) } ?? false
+            if paced || (isLowPowerMode && frameCounter % 2 != 0) {
                 let pcm = dataLock.withLock { localPCM }
                 if engineLock.try() {
                     if let eng = engine, eng.isAvailable {
@@ -849,11 +852,20 @@ class VisualizationGLView: NSOpenGLView {
         // Get data snapshots (thread-safe)
         let (pcm, spectrum) = dataLock.withLock { (localPCM, localSpectrum) }
 
-        // Get viewport dimensions; a cast draws at its own size (`VisualizationGLView+Cast`)
+        // Get viewport dimensions; a cast draws at its own size (`VisualizationGLView+Cast`), and
+        // software drawing at a small one the window server scales up (`SoftwareFramePacer`)
         let encoder = castEncoder
         let backingBounds = convertToBacking(bounds)
-        let (viewportWidth, viewportHeight) = applyCastSurfaceSize(encoder, to: cglCtx)
-            ?? (Int(backingBounds.width), Int(backingBounds.height))
+        let backingSize = (width: Int(backingBounds.width), height: Int(backingBounds.height))
+        let pinnedSize = encoder.map { ($0.quality.width, $0.quality.height) }
+            ?? softwarePacer?.surfaceSize(width: backingSize.width, height: backingSize.height)
+        if isSoftwareRendered, let pinnedSize {
+            guard softwareSurfaceIsReady(pinnedSize, on: cglCtx) else { CGLUnlockContext(cglCtx); return }
+        } else {
+            pinSurfaceSize(pinnedSize, on: cglCtx)
+        }
+        let (viewportWidth, viewportHeight) = pinnedSize ?? backingSize
+        let drawStart = CACurrentMediaTime()
 
         // Render with the current engine (safe because we hold engineLock)
         var drew = true
@@ -866,6 +878,15 @@ class VisualizationGLView: NSOpenGLView {
             glViewport(0, 0, GLsizei(viewportWidth), GLsizei(viewportHeight))
             glClearColor(0.0, 0.0, 0.0, 1.0)
             glClear(GLbitfield(GL_COLOR_BUFFER_BIT))
+        }
+
+        if softwarePacer != nil {
+            glFinish()  // the software renderer draws late; count it, and not the swap's vsync wait
+            let level = softwarePacer?.level
+            softwarePacer?.drew(from: drawStart, to: CACurrentMediaTime())
+            if softwarePacer?.level != level {
+                NSLog("VisualizationGLView: %@ is slow in software; drawing smaller", currentEngineType.displayName)
+            }
         }
 
         // Swap buffers, unless the engine drew nothing: the back buffer then holds an older frame

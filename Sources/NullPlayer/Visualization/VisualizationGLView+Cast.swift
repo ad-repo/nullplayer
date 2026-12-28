@@ -7,26 +7,25 @@ import OpenGL.GL3
 /// that size; it is read back for the encoder at most once per cast frame. An offscreen framebuffer
 /// cannot do this: projectM 4.1 always composites into framebuffer 0
 /// (`projectm_opengl_render_frame_fbo` arrives in 4.2). The window itself goes black under a note
-/// (`CastOverlayLabel`): the picture there would run seconds ahead of the TV's.
+/// (`GLViewNoteLabel`): the picture there would run seconds ahead of the TV's.
 extension VisualizationGLView {
 
-    /// Render thread, context locked. Pins the surface to the cast size (or releases it once the cast
-    /// is gone) and returns the size to draw at, or nil when not casting.
-    func applyCastSurfaceSize(_ encoder: VisualizationCastEncoder?, to cgl: CGLContextObj) -> (Int, Int)? {
+    /// Render thread, context locked. Pins the surface's backing to a size the window server scales to
+    /// the view (a cast's, or software drawing's), or releases it for nil.
+    func pinSurfaceSize(_ pinned: (width: Int, height: Int)?, on cgl: CGLContextObj) {
         var enabled: GLint = 0
         CGLIsEnabled(cgl, kCGLCESurfaceBackingSize, &enabled)
-        guard let encoder else {
+        guard let pinned else {
             if enabled != 0 { CGLDisable(cgl, kCGLCESurfaceBackingSize) }
-            return nil
+            return
         }
         var size: [GLint] = [0, 0]
         CGLGetParameter(cgl, kCGLCPSurfaceBackingSize, &size)
-        if enabled == 0 || size != [GLint(encoder.quality.width), GLint(encoder.quality.height)] {
-            size = [GLint(encoder.quality.width), GLint(encoder.quality.height)]
+        if enabled == 0 || size != [GLint(pinned.width), GLint(pinned.height)] {
+            size = [GLint(pinned.width), GLint(pinned.height)]
             CGLSetParameter(cgl, kCGLCPSurfaceBackingSize, &size)
             CGLEnable(cgl, kCGLCESurfaceBackingSize)
         }
-        return (encoder.quality.width, encoder.quality.height)
     }
 
     /// Render thread, after the engine drew into the back buffer at the cast size.
@@ -61,17 +60,11 @@ extension VisualizationGLView {
 
     /// Shows the note while a cast encoder is set and removes it after; runs on the main thread.
     func updateCastOverlay() {
-        let existing = subviews.first { $0 is CastOverlayLabel }
+        let existing = subviews.first { type(of: $0) == GLViewNoteLabel.self }
         guard castEncoder != nil else { existing?.removeFromSuperview(); return }
         guard existing == nil else { return }
-        let label = CastOverlayLabel()
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
+        let label = GLViewNoteLabel()
+        addNote(label)
         label.stringValue = castOverlayText
         // The engine and preset change from the menu; the label follows until it is removed.
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self, weak label] timer in
@@ -80,6 +73,16 @@ extension VisualizationGLView {
                 label.stringValue = self.castOverlayText
             }
         }
+    }
+
+    func addNote(_ label: GLViewNoteLabel) {
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
     }
 
     private var castOverlayText: String {
@@ -188,9 +191,9 @@ extension VisualizationGLView {
     }
 }
 
-/// The note over a casting visualization window. Clicks pass through, so the window's right-click
-/// menu (engines, presets, the cast) works as before.
-private final class CastOverlayLabel: NSTextField {
+/// A note over the visualization: casting, or an engine that needs a GPU. Clicks pass through, so
+/// the window's right-click menu (engines, presets, the cast) works as before.
+class GLViewNoteLabel: NSTextField {
     init() {
         super.init(frame: .zero)
         isEditable = false
