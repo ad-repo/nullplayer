@@ -6,15 +6,23 @@ import XCTest
 @MainActor
 final class ServerPlaylistChangeTests: XCTestCase {
     private var savedSource: LibraryBrowserSource?
+    private var savedServers: [String: String?] = [:]
 
     override func setUp() async throws {
         savedSource = LibraryBrowserSource.load()
+        for key in ["SubsonicCurrentServerID", "JellyfinCurrentServerID", "EmbyCurrentServerID"] {
+            savedServers[key] = UserDefaults.standard.string(forKey: key)
+        }
         LibraryBrowserSource.local.save()
         ServerStub.titles = ["Rock"]
         ServerStub.exchangeDefaultConfiguration()
     }
 
     override func tearDown() async throws {
+        SubsonicManager.shared.servers.filter { $0.name == "stub" }.forEach { SubsonicManager.shared.removeServer(id: $0.id) }
+        JellyfinManager.shared.servers.filter { $0.name == "stub" }.forEach { JellyfinManager.shared.removeServer(id: $0.id) }
+        EmbyManager.shared.servers.filter { $0.name == "stub" }.forEach { EmbyManager.shared.removeServer(id: $0.id) }
+        for (key, id) in savedServers { UserDefaults.standard.set(id, forKey: key) }
         ServerStub.exchangeDefaultConfiguration()
         (savedSource ?? .local).save()
     }
@@ -22,7 +30,6 @@ final class ServerPlaylistChangeTests: XCTestCase {
     func testASubsonicPlaylistSavedIsListed() async throws {
         let manager = SubsonicManager.shared
         let id = try await manager.addServer(name: "stub", url: "http://stub.test", username: "u", password: "p").id
-        defer { manager.removeServer(id: id) }
         try await check(.subsonic(serverId: id), isPreloaded: { manager.isContentPreloaded }) {
             try await manager.createPlaylist(name: "Saved", songIds: ["1"])
         }
@@ -31,7 +38,6 @@ final class ServerPlaylistChangeTests: XCTestCase {
     func testAJellyfinPlaylistSavedIsListed() async throws {
         let manager = JellyfinManager.shared
         let id = try await manager.addServer(name: "stub", url: "http://stub.test", username: "u", password: "p").id
-        defer { manager.removeServer(id: id) }
         try await check(.jellyfin(serverId: id), isPreloaded: { manager.isContentPreloaded }) {
             try await manager.createPlaylist(name: "Saved", itemIds: ["1"])
         }
@@ -40,7 +46,6 @@ final class ServerPlaylistChangeTests: XCTestCase {
     func testAnEmbyPlaylistSavedIsListed() async throws {
         let manager = EmbyManager.shared
         let id = try await manager.addServer(name: "stub", url: "http://stub.test", username: "u", password: "p").id
-        defer { manager.removeServer(id: id) }
         try await check(.emby(serverId: id), isPreloaded: { manager.isContentPreloaded }) {
             try await manager.createPlaylist(name: "Saved", itemIds: ["1"])
         }

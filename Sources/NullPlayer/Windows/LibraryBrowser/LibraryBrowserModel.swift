@@ -557,9 +557,7 @@ final class LibraryBrowserModel: NSObject {
         clearAllCachedData()
         rowsReplaced()
         loadState = .loading; displayItems = []
-        PlexManager.shared.clearCachedContent()
-        // On another tab nothing here asks for the playlists again, but the playlist menus and skins list them too.
-        NotificationCenter.default.post(name: PlexManager.playlistsDidChangeNotification, object: PlexManager.shared)
+        PlexManager.shared.refreshCachedContent()
         loadDataForCurrentMode(generation: generation)
     }
 

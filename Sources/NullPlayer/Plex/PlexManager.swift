@@ -90,8 +90,8 @@ class PlexManager {
     /// Notification posted when library content is preloaded
     static let libraryContentDidPreloadNotification = Notification.Name("PlexLibraryContentDidPreload")
 
-    /// Posted on main when another list of playlists was taken into `cachedPlaylists`: saved, deleted or fetched
-    /// again. A preload has its own (`libraryContentDidPreloadNotification`), and a cleared cache is no news.
+    /// Posted on main when who listed `cachedPlaylists` is to list them again: one was saved, a fetch brought another
+    /// list, or `refreshCachedContent` dropped them. A preload has its own (`libraryContentDidPreloadNotification`).
     static let playlistsDidChangeNotification = Notification.Name("PlexPlaylistsDidChange")
     
     /// Cached artists for music library
@@ -110,7 +110,8 @@ class PlexManager {
     private(set) var cachedPlaylists: [PlexPlaylist] = []
 
     /// The list last told of. One like it is no news: readers ask again for an empty one, which would not end.
-    private var toldPlaylists: [PlexPlaylist] = []
+    /// None since a fetch failed: whoever asked in vain is told of the next, whatever it brings.
+    private var toldPlaylists: [PlexPlaylist]?
 
     /// Counts playlist saves, so a list asked for before one does not replace the list fetched after it.
     private var playlistRevision = 0
@@ -431,6 +432,14 @@ class PlexManager {
         cachedPlaylists = []
         cachedGenres = []
         isContentPreloaded = false
+    }
+
+    /// The library's Refresh: drops the cached content, and has whoever lists the playlists ask for them again. A list
+    /// still on its way is older than the refresh.
+    func refreshCachedContent() {
+        clearCachedContent()
+        playlistRevision += 1
+        NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
     }
     
     /// Connect to a specific server, joining a connection to it in flight. One to another server is given up,
@@ -777,8 +786,12 @@ class PlexManager {
         guard let client = serverClient else {
             return []
         }
-        let revision = playlistRevision
-        let playlists = try await client.fetchPlaylists()
+        let revision = await MainActor.run { playlistRevision }
+        let playlists: [PlexPlaylist]
+        do { playlists = try await client.fetchPlaylists() } catch {
+            await MainActor.run { toldPlaylists = nil }
+            throw error
+        }
         // On main, where `connect(to:)` changes the server: a list that lands after that is not kept as the
         // new one's. By ID: the same server connected again has a new client.
         await MainActor.run {
@@ -800,7 +813,7 @@ class PlexManager {
         await MainActor.run { playlistRevision += 1 }
         guard (try? await fetchPlaylists()) == nil else { return }
         await MainActor.run {
-            guard serverClient === client else { return }
+            guard serverClient?.server.id == client.server.id else { return }
             cachedPlaylists = []
             NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
         }

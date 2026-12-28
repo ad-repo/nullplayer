@@ -43,11 +43,13 @@ Factory player carries (below).
 - **Playlists are referenced by id, never by position**: a server re-lists its playlists whenever it
   reloads, and a reference by position named whichever playlist moved into the slot.
 - **Only the selected source's own events rebuild it**: `MediaLibrary.libraryDidChangeNotification`
-  for Local Files, the server's `libraryContentDidPreloadNotification` for a server, and a change of
+  for Local Files, the server's `libraryContentDidPreloadNotification` and `playlistsDidChangeNotification` (a
+  playlist saved; on Plex also another list fetched, and the library's Refresh) for a server, and a change of
   `BrowserSource` in defaults. A source switch is a different library (`catalog.sourceID`): every pane
   goes back to the live queue and every search result is dropped.
   A rebuild whose source is no longer the selected one when it is done is dropped, so a slow read of Local
-  Files cannot land over the server picked meanwhile. Until a rebuild is done, the old catalog stays, and what
+  Files cannot land over the server picked meanwhile; so is one a later rebuild of the same source was faster than.
+  A server that fails to list its playlists, or whose library a Refresh dropped, leaves the names the catalog has. Until a rebuild is done, the old catalog stays, and what
   a skin asks for goes to that catalog's provider. Two servers of one kind share a manager, so there the
   connected one answers.
 

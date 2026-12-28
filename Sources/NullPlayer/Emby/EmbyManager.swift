@@ -14,8 +14,8 @@ final class EmbyManager {
     static let connectionStateDidChangeNotification = Notification.Name("EmbyConnectionStateDidChange")
     static let libraryContentDidPreloadNotification = Notification.Name("EmbyLibraryContentDidPreload")
 
-    /// Posted on main when another list of playlists was taken into `cachedPlaylists`: saved, deleted or fetched
-    /// again. A preload has its own (`libraryContentDidPreloadNotification`), and a cleared cache is no news.
+    /// Posted on main when a playlist was saved: who listed `cachedPlaylists` lists them again. A preload has its own
+    /// (`libraryContentDidPreloadNotification`).
     static let playlistsDidChangeNotification = Notification.Name("EmbyPlaylistsDidChange")
     static let musicLibraryDidChangeNotification = Notification.Name("EmbyMusicLibraryDidChange")
     static let videoLibraryDidChangeNotification = Notification.Name("EmbyVideoLibraryDidChange")

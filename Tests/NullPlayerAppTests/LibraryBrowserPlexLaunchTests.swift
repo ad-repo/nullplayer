@@ -647,7 +647,56 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         model.refreshCurrentSource()
         try await wait("none left") { playlists.names.isEmpty && !playlists.isListing }
         try await settle()
-        XCTAssertLessThanOrEqual(PlexStub.playlistsAsked.count, 2)
+        let asked = PlexStub.playlistsAsked.count
+        try await settle()
+        XCTAssertEqual(PlexStub.playlistsAsked.count, asked, "asked without end")
+    }
+
+    /// A `.wmz` skin's lists outlive a Refresh, which drops the artists until the library is loaded again, and a
+    /// server that cannot list its playlists. It is told once it can, though the list is the one from before.
+    func testAWMPCatalogKeepsItsNamesThroughARefreshAndAFailure() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        PlexStub.artists = ["Ada Field"]
+        let model = launch(on: home), library = WMPLibrarySource()
+        try await wait("loaded") { model.loadState == .idle && self.isHomeConnected && self.plex.isContentPreloaded }
+        _ = await library.rebuild()
+        @MainActor func names() -> [[String]] { [library.catalog.playlists.map(\.name), library.catalog.strings["artist"] ?? []] }
+        XCTAssertEqual(names(), [["Rock"], ["Ada Field"]])
+
+        PlexStub.isListingOff = true
+        plex.refreshCachedContent()
+        XCTAssertTrue(plex.cachedArtists.isEmpty)
+        let isChanged = await library.rebuild()
+        XCTAssertFalse(isChanged)
+        XCTAssertEqual(names(), [["Rock"], ["Ada Field"]])
+
+        PlexStub.isListingOff = false
+        let told = expectation(forNotification: PlexManager.playlistsDidChangeNotification, object: plex)
+        _ = try await plex.fetchPlaylists()
+        await fulfillment(of: [told], timeout: 1)
+
+        PlexStub.artists = []
+        await plex.preloadLibraryContent()
+        _ = await library.rebuild()
+        XCTAssertEqual(names(), [["Rock"], []], "loaded again, and without any")
+    }
+
+    /// Two rebuilds of one source at once, as a fetched list begins another: the skin's views are loaded again for
+    /// one only, and the older never lands last.
+    func testOverlappingRebuildsOfAWMPCatalogChangeItOnce() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        readLogin()
+        await plex.serverRefreshTask?.value
+        home.save()
+        let library = WMPLibrarySource()
+        _ = await library.rebuild()
+        PlexStub.playlistTitles = ["Rock", "Saved"]
+        plex.clearCachedContent()
+        async let first = library.rebuild()
+        async let second = library.rebuild()
+        let changed = await [first, second]
+        XCTAssertEqual(changed.filter { $0 }.count, 1)
+        XCTAssertEqual(library.catalog.playlists.map(\.name), ["Rock", "Saved"])
     }
 
     /// Only who asks hears of a connection: a .wmz skin builds its catalog when it always did.
@@ -679,11 +728,13 @@ private final class PlexStub: URLProtocol {
     static var playlistsDelay = 0.05, playlistsAsked: [String] = []
     /// Its playlists, "<server> mix" when nil. A saved one is added. Listing them can fail alone.
     static var playlistTitles: [String]?, isListingOff = false
+    /// The artists of its music library.
+    static var artists: [String] = []
 
     static func reset() {
         plexTVIsUp = true; servers = ["home"]; offServers = []; silentServers = []; librariesStatus = 200
         listings = 0; connections = 0; itemsDelay = 0.05; itemsAsked = []
-        playlistsDelay = 0.05; playlistsAsked = []; playlistTitles = nil; isListingOff = false
+        playlistsDelay = 0.05; playlistsAsked = []; playlistTitles = nil; isListingOff = false; artists = []
     }
 
     /// Every Plex client makes its session from `.default`; a second call puts it back.
@@ -720,6 +771,10 @@ private final class PlexStub: URLProtocol {
             } else if path.hasSuffix("/library/sections") {
                 status = Self.librariesStatus
                 body = #"{"MediaContainer":{"size":1,"Directory":[{"key":"1","type":"artist","title":"Music","uuid":"u"}]}}"#
+            } else if path.hasSuffix("/library/sections/1/all"), url.query?.contains("type=8") == true {
+                body = #"{"MediaContainer":{"size":\#(Self.artists.count),"totalSize":\#(Self.artists.count),"Metadata":["# + Self.artists.enumerated().map {
+                    #"{"ratingKey":"a\#($0)","key":"/library/metadata/a\#($0)","type":"artist","title":"\#($1)"}"#
+                }.joined(separator: ",") + "]}}"
             } else if path.hasSuffix("/playlists") {
                 var titles = Self.playlistTitles ?? ["\(server) mix"]
                 if request.httpMethod == "POST" {

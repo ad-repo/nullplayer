@@ -14,8 +14,8 @@ final class JellyfinManager {
     static let connectionStateDidChangeNotification = Notification.Name("JellyfinConnectionStateDidChange")
     static let libraryContentDidPreloadNotification = Notification.Name("JellyfinLibraryContentDidPreload")
 
-    /// Posted on main when another list of playlists was taken into `cachedPlaylists`: saved, deleted or fetched
-    /// again. A preload has its own (`libraryContentDidPreloadNotification`), and a cleared cache is no news.
+    /// Posted on main when a playlist was saved: who listed `cachedPlaylists` lists them again. A preload has its own
+    /// (`libraryContentDidPreloadNotification`).
     static let playlistsDidChangeNotification = Notification.Name("JellyfinPlaylistsDidChange")
     static let musicLibraryDidChangeNotification = Notification.Name("JellyfinMusicLibraryDidChange")
     static let videoLibraryDidChangeNotification = Notification.Name("JellyfinVideoLibraryDidChange")

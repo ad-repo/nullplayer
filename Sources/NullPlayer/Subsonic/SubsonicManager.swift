@@ -14,8 +14,8 @@ final class SubsonicManager {
     static let connectionStateDidChangeNotification = Notification.Name("SubsonicConnectionStateDidChange")
     static let libraryContentDidPreloadNotification = Notification.Name("SubsonicLibraryContentDidPreload")
 
-    /// Posted on main when another list of playlists was taken into `cachedPlaylists`: saved, deleted or fetched
-    /// again. A preload has its own (`libraryContentDidPreloadNotification`), and a cleared cache is no news.
+    /// Posted on main when a playlist was saved: who listed `cachedPlaylists` lists them again. A preload has its own
+    /// (`libraryContentDidPreloadNotification`).
     static let playlistsDidChangeNotification = Notification.Name("SubsonicPlaylistsDidChange")
     static let musicFolderDidChangeNotification = Notification.Name("SubsonicMusicFolderDidChange")
     
@@ -572,10 +572,7 @@ final class SubsonicManager {
         try await client.deletePlaylist(id: id)
         
         // Update cache
-        await MainActor.run {
-            cachedPlaylists.removeAll { $0.id == id }
-            NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
-        }
+        cachedPlaylists.removeAll { $0.id == id }
     }
     
     /// Add songs to a playlist
