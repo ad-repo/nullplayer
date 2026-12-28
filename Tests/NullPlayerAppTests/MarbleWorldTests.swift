@@ -69,6 +69,23 @@ final class MarbleWorldTests: XCTestCase {
         XCTAssertLessThan(heights.last!, 2)
     }
 
+    /// The faster it lands the higher it comes back: a small marble from the top of a tall screen once stopped dead.
+    func testAMarbleBouncesFromHighUp() {
+        for height in [950, 1150, 1350, 1550] {
+            let window = MarbleWindow(title: "High", frame: CGRect(x: 550, y: height - 100, width: 300, height: 200), picture: picture(0))
+            let world = MarbleWorld(size: CGSize(width: 1400, height: 1800), windows: [window], style: .glass, marbleSize: .small)
+            let renderer = SCNRenderer(device: nil, options: nil)
+            renderer.scene = world.scene
+            renderer.delegate = world
+            world.drop(shrinking: false)
+            var heights: [CGFloat] = []
+            step(renderer, seconds: 3) { heights.append(world.frame(of: 0).minY - 2) }
+            // The lowest frame before it first turns back up.
+            let landing = heights.indices.dropFirst().dropLast().first { heights[$0] < 100 && heights[$0 + 1] >= heights[$0] }!
+            XCTAssertGreaterThan(heights[landing...].max()!, heights[..<landing].max()! * 0.2, "from \(height)")
+        }
+    }
+
     func testMarblesOnScreenTakeANewSize() {
         let (world, renderer) = world(6)
         step(renderer, seconds: 3)

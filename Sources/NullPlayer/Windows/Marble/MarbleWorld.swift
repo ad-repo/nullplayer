@@ -156,7 +156,6 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         body.angularDamping = 0.3
         // They roll in one plane, so none is ever hidden behind another.
         body.velocityFactor = SCNVector3(1, 1, 0)
-        body.continuousCollisionDetectionThreshold = r / 2
         return body
     }
 
