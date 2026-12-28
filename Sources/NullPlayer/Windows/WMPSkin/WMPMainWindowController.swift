@@ -1039,6 +1039,8 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                        overlay: CGImage? = nil, silhouette: CGImage? = nil,
                        runtime: WMPScriptRuntime, overrides: WMPSceneOverrides,
                        into presentation: WMPViewPresentation) {
+        // Another view of the same skin has not told the open ones of a song still owed (`lastTold`).
+        let toldSong = loadedSkin === skin ? lastScriptSnapshot?.radioSong : host.snapshot.radioSong
         loadedSkin = skin
         // A new store starts with transparent album art. The track's art may already have loaded
         // into the previous store (or into none, mid-load), so forget it and let the seed below
@@ -1054,6 +1056,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // A newly loaded view must receive video readiness even when decoding preceded its load.
         lastScriptSnapshot?.videoEvent = WMPVideoSnapshot()
         lastScriptSnapshot?.video = WMPVideoSnapshot()
+        lastScriptSnapshot?.radioSong = toldSong
         presentation.sceneOverrides = overrides
         lastLoadDiagnostic = nil
         // A `.wmz` window is genuinely shaped — Corona is transparent across the 250 px its
@@ -2369,7 +2372,8 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // **A station naming its next song is one too, while it plays (#1262).** 33 of 175 archives,
         // `Classic` and `pharaoh` among them, read the title nowhere else and kept the first song.
         // The song going away is not: a stop clears it while the player still reads as playing, and
-        // there the edge had `Plus! HueShifter` start the station again.
+        // there the edge had `Plus! HueShifter` start the station again. One named during a pause
+        // waits for the station to play again (`lastTold`).
         let mediaChanged: Bool = {
             guard let previous, openState(current) == WMPScriptConstants.osMediaOpen,
                   !current.metadata.sourceURL.isEmpty else { return false }
@@ -2380,6 +2384,16 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         }()
         if openState(previous) != openState(current) || mediaChanged { events.append("openstatechange") }
         return events
+    }
+
+    /// What the next refresh compares with: `current`, but holding the last song the skin was told of
+    /// while `events` tell it of no other. A SomaFM station's song can change during a pause, where
+    /// `stateEdgeEvents` raises nothing, and is owed until the station plays again.
+    static func lastTold(previous: WMPHostSnapshot?, current: WMPHostSnapshot, events: [String]) -> WMPHostSnapshot {
+        guard let previous, current.radioSong != nil, !events.contains("openstatechange") else { return current }
+        var told = current
+        told.radioSong = previous.radioSong
+        return told
     }
 
     /// **The comparison happens once; the dispatch fans out to every open window.**
@@ -2403,10 +2417,10 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         unskinnedView?.refresh(snapshot)
         guard let skin = loadedSkin, scriptRuntime != nil else { return }
         let previous = lastScriptSnapshot
-        lastScriptSnapshot = snapshot
         var events: [String] = []
         events += WMPVideoPresentation.events(previous: previous?.videoEvent, current: snapshot.videoEvent)
         events += Self.stateEdgeEvents(previous: previous, current: snapshot)
+        lastScriptSnapshot = Self.lastTold(previous: previous, current: snapshot, events: events)
         Self.traceVideoOpenEdge(previous: previous, current: snapshot, events: events)
         // **`status_onchange` is WMP's "the status string changed", and a clock tick is not that
         // (W119).** The bindings do have to settle ten times a second — the elapsed readout of 108

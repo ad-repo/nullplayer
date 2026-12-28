@@ -79,6 +79,12 @@ final class RadioSongTitleTests: XCTestCase {
 
     /// Stopped, an AIMP skin has no playing track, but the row holds what the station plays, as AIMP's does.
     func testAnAIMPSkinsPlayingRowAndPlayerTakeTheSong() {
+        let defaults = UserDefaults.standard
+        for key in [PlaylistRowFields.hideArtistKey, PlaylistRowFields.showAlbumKey] {
+            let kept = defaults.object(forKey: key)
+            addTeardownBlock { defaults.set(kept, forKey: key) }
+            defaults.set(false, forKey: key)
+        }
         let host = AIMPSkinAudioEngineHost(engine: engine) {}
         defer { host.stop() }
         func titles() -> [String] {
@@ -93,6 +99,10 @@ final class RadioSongTitleTests: XCTestCase {
         XCTAssertEqual(titles(), ["Ada Field - Paper Moons", "Other"])
         XCTAssertEqual(host.snapshot().playlist.rows[0].group, station.genre ?? "", "still in the station's group")
         XCTAssertEqual(engine.playlist[0].title, station.name, "the queue keeps the station")
+        engine.appendTracks([engine.playlist[0]])
+        XCTAssertEqual(titles(), ["Ada Field - Paper Moons", "Other", station.name], "queued again, under the same ID")
+        engine.currentIndex = 2
+        XCTAssertEqual(titles(), [station.name, "Other", "Ada Field - Paper Moons"], "and played from there")
         XCTAssertEqual(host.snapshot().title, "", "stopped")
         engine.state = .paused
         let player = host.snapshot()

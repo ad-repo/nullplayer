@@ -118,6 +118,23 @@ final class WMPHostEventEdgeTests: XCTestCase {
         XCTAssertEqual(edges(radio(nil), radio(nil, .stopped)), ["playstatechange"], "then the player")
         XCTAssertEqual(edges(radio("Song 1", .paused), radio("Song 2", .paused)), [])
 
+        // A song named during a pause is owed until the station plays again, and told once.
+        func told(_ refreshes: [WMPHostSnapshot]) -> [[String]] {
+            var last = radio("Song 1")
+            return refreshes.map { current in
+                let events = edges(last, current)
+                last = WMPMainWindowController.lastTold(previous: last, current: current, events: events)
+                return events
+            }
+        }
+        let open = ["openstatechange"], play = ["playstatechange"]
+        XCTAssertEqual(told([radio("Song 1", .paused), radio("Song 2", .paused), radio("Song 2"), radio("Song 2"), radio("Song 2")]),
+                       [play, [], play, open, []], "resumed on another song")
+        XCTAssertEqual(told([radio("Song 2", .paused), radio("Song 1", .paused), radio("Song 1"), radio("Song 1")]),
+                       [play, [], play, []], "resumed on the same one")
+        XCTAssertEqual(told([radio("Song 2", .paused), radio(nil, .paused), radio(nil, .stopped), radio(nil), radio(nil), radio("Song 1")]),
+                       [play, [], play, play, [], open], "stopped from the pause, then played again")
+
         // Pause and stop still raise no open edge (W170), with a media carrying a URL.
         XCTAssertEqual(WMPMainWindowController.stateEdgeEvents(previous: first,
                                                                current: media("C:\\music\\a.mp3", "A", index: 0, .paused)),
