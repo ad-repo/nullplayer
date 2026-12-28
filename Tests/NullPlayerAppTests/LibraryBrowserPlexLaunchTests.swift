@@ -713,6 +713,8 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
     /// A playlist whose tracks were on their way when the catalog was rebuilt is asked for again, not taken as empty.
     func testAPlaylistGivenUpForARebuildIsNotEmpty() async throws {
         PlexStub.playlistTitles = ["Rock"]
+        // With genres to keep, the second rebuild asks the server for nothing: it is done before the tracks are given up.
+        PlexStub.genres = ["Folk"]
         readLogin()
         await plex.serverRefreshTask?.value
         home.save()
@@ -775,13 +777,13 @@ private final class PlexStub: URLProtocol {
     static var playlistsDelay = 0.05, playlistsAsked: [String] = []
     /// Its playlists, "<server> mix" when nil. A saved one is added. Listing them can fail alone.
     static var playlistTitles: [String]?, isListingOff = false
-    /// The artists of its music library.
-    static var artists: [String] = []
+    /// The artists of its music library, and its genres.
+    static var artists: [String] = [], genres: [String] = []
 
     static func reset() {
         plexTVIsUp = true; servers = ["home"]; offServers = []; silentServers = []; librariesStatus = 200
         listings = 0; connections = 0; itemsDelay = 0.05; itemsAsked = []
-        playlistsDelay = 0.05; playlistsAsked = []; playlistTitles = nil; isListingOff = false; artists = []
+        playlistsDelay = 0.05; playlistsAsked = []; playlistTitles = nil; isListingOff = false; artists = []; genres = []
     }
 
     /// Every Plex client makes its session from `.default`; a second call puts it back.
@@ -822,6 +824,8 @@ private final class PlexStub: URLProtocol {
                 body = #"{"MediaContainer":{"size":\#(Self.artists.count),"totalSize":\#(Self.artists.count),"Metadata":["# + Self.artists.enumerated().map {
                     #"{"ratingKey":"a\#($0)","key":"/library/metadata/a\#($0)","type":"artist","title":"\#($1)"}"#
                 }.joined(separator: ",") + "]}}"
+            } else if path.hasSuffix("/library/sections/1/genre") {
+                body = #"{"MediaContainer":{"Directory":["# + Self.genres.map { #"{"key":"\#($0)","title":"\#($0)"}"# }.joined(separator: ",") + "]}}"
             } else if path.hasSuffix("/playlists") {
                 var titles = Self.playlistTitles ?? ["\(server) mix"]
                 if request.httpMethod == "POST" {
