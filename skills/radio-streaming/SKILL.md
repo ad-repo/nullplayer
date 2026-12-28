@@ -259,6 +259,8 @@ A next song is no track change: `AppDelegate.radioSongDidChange` tells the main 
 
 ### Casting Radio to Sonos
 
+- The Mac stops reading the stream, so `castDidConnect` drops its last title: a SomaFM station then shows the
+  titles of the SomaFM lookup, any other its own name
 - Sonos receives the stream URL directly (no proxy)
 - Time resets to 0:00 (live stream)
 - For MP3 streams use `x-rincon-mp3radio://` URI scheme (Sonos internal buffering)

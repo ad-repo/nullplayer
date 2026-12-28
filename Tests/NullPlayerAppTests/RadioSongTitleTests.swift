@@ -60,6 +60,19 @@ final class RadioSongTitleTests: XCTestCase {
         XCTAssertEqual(engine.playingTrack?.title, station.name, "the station's name comes back")
     }
 
+    /// A cast device plays the stream itself, so the last title the Mac read there would never change.
+    func testACastDropsTheTitleTheMacRead() throws {
+        radio.stop()
+        // Not a SomaFM one, whose titles are then looked up over the network.
+        let station = try XCTUnwrap(radio.stations.first { $0.url.host?.contains("somafm.com") == false })
+        radio.reactivateIfNeeded(for: station.url)
+        play(station.toTrack(), in: engine)
+        name("The Lanterns - Blue Harbor")
+        XCTAssertEqual(engine.playingTrack?.title, "Blue Harbor")
+        radio.castDidConnect()
+        XCTAssertEqual(engine.playingTrack?.title, station.name)
+    }
+
     func testEverySkinFamilyReadsTheSong() {
         name("The Lanterns - Blue Harbor")
 
