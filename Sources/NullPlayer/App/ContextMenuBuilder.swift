@@ -67,6 +67,7 @@ class ContextMenuBuilder {
             menu.addItem(compactWindow)
         }
         menu.addItem(MarbleMode.menuItem())
+        menu.addItem(TamagotchiMode.menuItem())
         menu.addItem(NSMenuItem.separator())
 
         // Display toggles
@@ -233,6 +234,7 @@ class ContextMenuBuilder {
             menu.addItem(compactWindow)
         }
         menu.addItem(MarbleMode.menuItem())
+        menu.addItem(TamagotchiMode.menuItem())
         menu.addItem(NSMenuItem.separator())
 
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
