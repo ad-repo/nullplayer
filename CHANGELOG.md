@@ -33,6 +33,8 @@
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
+- **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
+  has one, in Flow, Tiles and the list (#1259).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
 
