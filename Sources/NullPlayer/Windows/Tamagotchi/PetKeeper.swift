@@ -1,5 +1,4 @@
 import Foundation
-import SQLite
 
 /// Keeps the pet: its file and its meals, whether or not it is on screen. Main thread only.
 ///
@@ -136,7 +135,8 @@ final class PetKeeper {
     }
 
     func newEgg() {
-        let last = Self.lastPlayID()
+        // Unknown, it is past every play until `eatPlays` learns better.
+        let last = Self.lastPlayID() ?? .max
         let name = Self.names.filter { $0 != saved?.life.name }.randomElement() ?? Self.names[0]
         saved = Saved(life: PetLife(name: name, born: Self.now), lastPlay: last, bornAfterPlay: last, graveyard: saved?.graveyard ?? [])
         save()
@@ -157,13 +157,7 @@ final class PetKeeper {
     private func update() {
         guard var next = saved, next.life.stage() != .dead else { return }
         let before = next
-        // A play history started over counts from 1 again: waiting for the old number would starve the pet.
-        next.lastPlay = min(next.lastPlay, Self.lastPlayID())
-        next.bornAfterPlay = min(next.bornAfterPlay, next.lastPlay)
-        for play in Self.plays(after: next.lastPlay) {
-            if play.isAudio, play.at >= hearsSince { next.life.finishMeal() } else { next.life.eat(seconds: play.seconds, at: Self.petTime(play.at)) }
-            next.lastPlay = play.id
-        }
+        if let newest = Self.lastPlayID() { eatPlays(newest: newest, &next) }
         next.life.advance(to: Self.now)
         if next.life.stage() == .dead {
             next.graveyard.append(Tombstone(name: next.life.name, age: next.life.age, secondsHeard: next.life.secondsHeard,
@@ -173,6 +167,20 @@ final class PetKeeper {
         saved = next
         // Time alone needs no writing down: the next launch lives through it again. What it hears does.
         if listening != nil || next.lastPlay != before.lastPlay || next.life.stage() != before.life.stage() { save() } else { announce() }
+    }
+
+    private func eatPlays(newest: Int64, _ next: inout Saved) {
+        // A play history started over counts from 1 again: waiting for the old number would starve the pet.
+        next.lastPlay = min(next.lastPlay, newest)
+        next.bornAfterPlay = min(next.bornAfterPlay, next.lastPlay)
+        for play in Self.plays(after: next.lastPlay) {
+            if play.isAudio, play.playedAt >= hearsSince {
+                next.life.finishMeal()
+            } else {
+                next.life.eat(seconds: play.durationListened, at: Self.petTime(play.playedAt))
+            }
+            next.lastPlay = play.id
+        }
     }
 
     private func announce() { NotificationCenter.default.post(name: Self.didChange, object: nil) }
@@ -203,34 +211,31 @@ final class PetKeeper {
 
     // MARK: - The play history
 
-    private struct Play { let id: Int64, at: Date, seconds: TimeInterval, isAudio: Bool }
-
-    private static func query(_ sql: String, _ bindings: [Binding?] = []) -> [Statement.Element] {
-        guard let db = MediaLibraryStore.shared.analyticsConnection else { return [] }
+    /// The store's answer, or `fallback` with a line in the log when it cannot be read.
+    private static func history<T>(_ fallback: T, _ read: (PlayHistoryStore) throws -> T) -> T {
         do {
-            return try db.prepare(sql, bindings).map { $0 }
+            return try read(PlayHistoryStore())
         } catch {
             NSLog("Tamagotchi: the play history could not be read: %@", error.localizedDescription)
-            return []
+            return fallback
         }
     }
 
-    private static func lastPlayID() -> Int64 {
-        query("SELECT max(id) FROM play_events").first?[0] as? Int64 ?? 0
+    /// Nil when it cannot be read, which is not an empty history: taken for one, the pet would later eat all of it.
+    private static func lastPlayID() -> Int64? {
+        history(nil) { try $0.lastEventID() }
     }
 
-    private static func plays(after id: Int64) -> [Play] {
-        query("SELECT id, played_at, duration_listened, content_type FROM play_events WHERE id > ? AND skipped = 0 ORDER BY id", [id]).compactMap { row in
-            guard let id = row[0] as? Int64, let at = row[1] as? Double else { return nil }
-            return Play(id: id, at: Date(timeIntervalSince1970: at), seconds: row[2] as? Double ?? 0,
-                        isAudio: ["music", "radio"].contains(row[3] as? String ?? "music"))
-        }
+    private static func plays(after id: Int64) -> [PlayEventMeal] {
+        history([]) { try $0.events(after: id) }
     }
 
+    // ponytail: a GROUP BY over the pet's whole life, read once at death. Ceiling: a very long history makes that one read slow; cap the id range then.
     private static func topArtist(after first: Int64, through last: Int64) -> String? {
-        query("""
-            SELECT event_artist FROM play_events WHERE id > ? AND id <= ? AND trim(coalesce(event_artist, '')) != ''
-            GROUP BY event_artist ORDER BY count(*) DESC, max(id) DESC LIMIT 1
-            """, [first, last]).first?[0] as? String
+        history(nil) { try $0.topArtist(after: first, through: last) }
     }
+}
+
+private extension PlayEventMeal {
+    var isAudio: Bool { ["music", "radio"].contains(contentType) }
 }

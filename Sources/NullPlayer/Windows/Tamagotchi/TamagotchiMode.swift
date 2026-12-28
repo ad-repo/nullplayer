@@ -24,6 +24,7 @@ final class TamagotchiMode {
         set {
             UserDefaults.standard.set(newValue, forKey: Self.petKey)
             shownLook = nil
+            failedLook = nil
             updateLook()
         }
     }
@@ -60,6 +61,7 @@ final class TamagotchiMode {
                                  tint: .petShell(from: main.contentView?.displayedPicture())) { standIn.restore() }
         self.overlay = overlay
         shownLook = nil
+        failedLook = nil
         overlay.screenView.isLCD = isLCD
         updateLook()
         changes = NotificationCenter.default.addObserver(forName: PetKeeper.didChange, object: nil, queue: .main) { [weak self] _ in self?.updateLook() }
@@ -88,6 +90,8 @@ final class TamagotchiMode {
     // MARK: - The pet's look
 
     private var shownLook: URL?
+    /// A pet folder that failed to load: not tried again until the pet is chosen anew.
+    private var failedLook: URL?
 
     /// Gives the screen the pictures for the pet's stage, if they are not up already.
     private func updateLook() {
@@ -103,9 +107,11 @@ final class TamagotchiMode {
 
     private func show(_ folder: URL, growing: Bool, on screen: PetScreen) -> Bool {
         if folder == shownLook { return true }
+        if folder == failedLook { return false }
         do {
             screen.pack = try PetPack(folder: folder)
         } catch {
+            failedLook = folder
             NSLog("Tamagotchi: %@ could not be shown: %@", folder.lastPathComponent, error.localizedDescription)
             return false
         }

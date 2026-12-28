@@ -23,8 +23,8 @@ struct StandInBlockers: OptionSet {
     }
 }
 
-/// Every NullPlayer window hidden while something else stands in for them (Marble Mode, Pet Mode), and brought
-/// back after. One at a time (`current`).
+/// Every NullPlayer window hidden while something else stands in for them (Marble Mode, Tamagotchi Mode), and brought
+/// back after. One at a time (`current`). Main thread only.
 ///
 /// The windows are not closed or ordered out, only made clear (`alphaValue` 0): they stay `isVisible`,
 /// so docking, child windows and the saved session see nothing change, and macOS passes clicks
@@ -73,6 +73,7 @@ final class WindowStandIn {
 
     /// Starts standing in; the windows stay until `hide()`. `onRestore` takes the stand-in away, whoever asked for the windows.
     static func begin(onRestore: @escaping () -> Void) -> WindowStandIn? {
+        dispatchPrecondition(condition: .onQueue(.main))
         guard canBegin else { return nil }
         let standIn = WindowStandIn(onRestore: onRestore)
         current = standIn
@@ -133,6 +134,7 @@ final class WindowStandIn {
 
     @discardableResult
     private func end() -> Bool {
+        dispatchPrecondition(condition: .onQueue(.main))
         guard Self.current === self else { return false }
         Self.current = nil
         watch?.invalidate()

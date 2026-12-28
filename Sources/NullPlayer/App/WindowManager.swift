@@ -2838,7 +2838,7 @@ class WindowManager {
     }
 
     /// A Dock click or a Finder open: shows the player. Compact Mode is menu-bar only by choice, so
-    /// it shows nothing there. Windows hidden by Marble or Pet Mode come back first, or the player stays clear.
+    /// it shows nothing there. Windows hidden by Marble or Tamagotchi Mode come back first, or the player stays clear.
     func handleAppReopen() {
         WindowStandIn.current?.restore()
         guard !compactModeEnabled else { return }

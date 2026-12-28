@@ -12,7 +12,7 @@ menu item beside it, so it can be changed in one go.
 | File (`Windows/Tamagotchi/`) | What it owns |
 |---|---|
 | `PetLife.swift` | `PetRules`, every number; `PetLife`, the pure life: hunger, mood, sickness, death, stages |
-| `PetKeeper.swift` | The pet's file, its clock, its meals out of `play_events`, the graveyard |
+| `PetKeeper.swift` | The pet's file, its clock, its meals, the graveyard. Its reads of `play_events` are `PlayHistoryStore`'s (`lastEventID`, `events(after:)`, `topArtist`), not its own SQL |
 | `PetPack.swift` | Pets as folders: reading, checking and adding them |
 | `PetScreen.swift` | The LCD: what the pet is seen doing (`PetActivity`), meters, stats |
 | `PetOverlay.swift` | The panel, the shell, the buttons |
@@ -45,6 +45,7 @@ A folder in the Codex pet format: `pet.json` (`displayName`, `spritesheetPath`) 
 (11 in version 2; the last two are not used) of 192x208 cells, or scaled whole. The rows are `PetAnimation`, in order. Blank
 cells at a row's end are dropped. Added pets are copied to `Application Support/NullPlayer/Pets`, only the two files; a zip
 may hold several. They come from strangers: the sheet's size is checked before it is decoded, and its path may not leave the folder.
+A pet that will not load is tried once per selection (`failedLook`), and its own pet stands in meanwhile; a failed import leaves no folder behind.
 
 NullPlayer's own (`Resources/Pets`) are drawn by `scripts/make_pets.py`; edit that, never the PNGs. Every colour must
 survive the LCD's three shades (`PetScreen.lcd`): a pale mark on a pale body disappears.

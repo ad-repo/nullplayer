@@ -19,7 +19,9 @@ enum PetEggSize: String, CaseIterable {
 /// is never written, which would end that.
 final class PetOverlay: NSPanel, StandInPanel {
     let screenView: PetScreen
+    /// Tokens only work on the centre that issued them, so each set is removed from its own.
     private var observers: [NSObjectProtocol] = []
+    private var workspaceObservers: [NSObjectProtocol] = []
 
     init(frame: CGRect, tint: NSColor, onDoubleClick: @escaping () -> Void) {
         let egg = PetEggView(tint: tint, onDoubleClick: onDoubleClick)
@@ -41,6 +43,8 @@ final class PetOverlay: NSPanel, StandInPanel {
             center.addObserver(forName: PetKeeper.didChange, object: nil, queue: .main) { [weak self] _ in self?.screenView.petChanged() },
             center.addObserver(forName: .audioPlaybackStateChanged, object: nil, queue: .main) { [weak self] _ in self?.screenView.petChanged() },
             center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: self, queue: .main) { [weak self] _ in self?.updateRunning() },
+        ]
+        workspaceObservers = [
             NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.updateRunning() },
         ]
         screenView.petChanged()
@@ -54,10 +58,10 @@ final class PetOverlay: NSPanel, StandInPanel {
     }
 
     func dismiss() {
-        for observer in observers {
-            NotificationCenter.default.removeObserver(observer)
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-        }
+        observers.forEach(NotificationCenter.default.removeObserver)
+        workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        observers = []
+        workspaceObservers = []
         screenView.isRunning = false
         orderOut(nil)
     }
@@ -89,6 +93,8 @@ fileprivate final class PetEggView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// Scale, not relayout: the bounds stay at `size` and the frame's size scales everything drawn and every button's hit area
+    /// with it, so a small egg is the same egg smaller.
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         setBoundsSize(Self.size)

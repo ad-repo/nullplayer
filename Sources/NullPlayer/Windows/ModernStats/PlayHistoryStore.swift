@@ -133,6 +133,14 @@ struct ContributionHeatmapDateWindow: Equatable, Sendable {
     }
 }
 
+/// A play as the Tamagotchi's meals read it from `play_events`.
+struct PlayEventMeal: Sendable {
+    let id: Int64
+    let playedAt: Date
+    let durationListened: Double
+    let contentType: String
+}
+
 // MARK: - Store
 
 final class PlayHistoryStore: Sendable {
@@ -616,6 +624,34 @@ final class PlayHistoryStore: Sendable {
             PlayTimeSummaryRow(id: "year", title: "Year", durationListened: durations[3]),
             PlayTimeSummaryRow(id: "all-time", title: "All Time", durationListened: durations[4])
         ]
+    }
+
+    // MARK: - Pet reads (`PetKeeper`)
+
+    /// The newest event's id, 0 for an empty history; nil when there is no database to ask.
+    func lastEventID() throws -> Int64? {
+        guard let db = MediaLibraryStore.shared.analyticsConnection else { return nil }
+        return try db.prepare("SELECT max(id) FROM play_events").map { $0 }.first?[0] as? Int64 ?? 0
+    }
+
+    /// The events after `id` that were not skipped, oldest first.
+    func events(after id: Int64) throws -> [PlayEventMeal] {
+        guard let db = MediaLibraryStore.shared.analyticsConnection else { return [] }
+        return try db.prepare("SELECT id, played_at, duration_listened, content_type FROM play_events WHERE id > ? AND skipped = 0 ORDER BY id",
+                              [id]).compactMap { row in
+            guard let id = row[0] as? Int64, let at = row[1] as? Double else { return nil }
+            return PlayEventMeal(id: id, playedAt: Date(timeIntervalSince1970: at), durationListened: row[2] as? Double ?? 0,
+                                 contentType: row[3] as? String ?? "music")
+        }
+    }
+
+    /// The artist of most events in `first < id <= last`, the latest on a tie; nil if none is named.
+    func topArtist(after first: Int64, through last: Int64) throws -> String? {
+        guard let db = MediaLibraryStore.shared.analyticsConnection else { return nil }
+        return try db.prepare("""
+            SELECT event_artist FROM play_events WHERE id > ? AND id <= ? AND trim(coalesce(event_artist, '')) != ''
+            GROUP BY event_artist ORDER BY count(*) DESC, max(id) DESC LIMIT 1
+            """, [first, last]).map { $0 }.first?[0] as? String
     }
 
     // MARK: - WHERE clause builder

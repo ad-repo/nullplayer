@@ -140,18 +140,27 @@ extension PetPack {
     private static func add(folders: [URL], to directory: URL, fallbackName: String? = nil) throws -> [String] {
         guard !folders.isEmpty else { throw Failure(message: "it holds no pet.json") }
         // All are read before any is copied, so a bad one leaves nothing behind.
-        return try folders.map { ($0, try PetPack(folder: $0)) }.map { folder, pack in
-            let manager = FileManager.default
-            let base = folderName(folders.count == 1 ? fallbackName ?? folder.lastPathComponent : folder.lastPathComponent)
-            var name = base, n = 2
-            while manager.fileExists(atPath: directory.appendingPathComponent(name).path) { name = "\(base)-\(n)"; n += 1 }
-            let target = directory.appendingPathComponent(name, isDirectory: true)
-            try manager.createDirectory(at: target, withIntermediateDirectories: true)
-            // Only the two files that make a pet, under the names the format gives them.
-            let sheet = "spritesheet." + pack.sheet.pathExtension.lowercased()
-            try manager.copyItem(at: pack.sheet, to: target.appendingPathComponent(sheet))
-            try JSONEncoder().encode(["displayName": pack.name, "spritesheetPath": sheet]).write(to: target.appendingPathComponent("pet.json"))
-            return name
+        let packs = try folders.map { ($0, try PetPack(folder: $0)) }
+        let manager = FileManager.default
+        var made: [URL] = []
+        do {
+            return try packs.map { folder, pack in
+                let base = folderName(folders.count == 1 ? fallbackName ?? folder.lastPathComponent : folder.lastPathComponent)
+                var name = base, n = 2
+                while manager.fileExists(atPath: directory.appendingPathComponent(name).path) { name = "\(base)-\(n)"; n += 1 }
+                let target = directory.appendingPathComponent(name, isDirectory: true)
+                try manager.createDirectory(at: target, withIntermediateDirectories: true)
+                made.append(target)
+                // Only the two files that make a pet, under the names the format gives them.
+                let sheet = "spritesheet." + pack.sheet.pathExtension.lowercased()
+                try manager.copyItem(at: pack.sheet, to: target.appendingPathComponent(sheet))
+                try JSONEncoder().encode(["displayName": pack.name, "spritesheetPath": sheet]).write(to: target.appendingPathComponent("pet.json"))
+                return name
+            }
+        } catch {
+            // A copy that fails part way leaves no half-imported pet behind.
+            made.forEach { try? manager.removeItem(at: $0) }
+            throw error
         }
     }
 
