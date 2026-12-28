@@ -92,6 +92,16 @@ resize handles and shade buttons do nothing on the cube.
 Every face keeps playing while it turns, and the faces share one Media Library and one visualizer;
 each face keeps its own open tab and its own library view (Artists, Albums, Data…).
 
+### Marble Mode
+
+**Windows ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** turns each open
+window into a marble showing that window; drag to toss, double-click any marble (or click the Dock icon, or
+**Bring Windows Back**) to restore them all. **When Idle** ▸ Now, Off, or after 1, 5, 10 or 30 minutes without input to
+NullPlayer; it waits while video plays, a window is full screen or a dialog is open. **Marble Style** ▸ Glass,
+Cat's-Eye, Steel, Galaxy. **Marble Size** ▸ Small, Medium, Large. **Tilt With This Mac** (Apple silicon
+MacBooks): gravity follows the Mac. The Dock blocks marbles, and lifts those above it when it slides in.
+See `marble-mode`.
+
 ### Viz Cube
 
 **Windows ▸ Viz Cube** (or **Visuals ▸ Visualizations ▸ Viz Cube**), in every skin mode, puts six

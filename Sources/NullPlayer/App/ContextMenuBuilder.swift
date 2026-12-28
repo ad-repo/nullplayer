@@ -65,8 +65,9 @@ class ContextMenuBuilder {
             compactWindow.target = MenuActions.shared
             compactWindow.state = wm.compactWindowEnabled ? .on : .off
             menu.addItem(compactWindow)
-            menu.addItem(NSMenuItem.separator())
         }
+        menu.addItem(MarbleMode.menuItem())
+        menu.addItem(NSMenuItem.separator())
 
         // Display toggles
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
@@ -230,8 +231,9 @@ class ContextMenuBuilder {
             compactWindow.target = MenuActions.shared
             compactWindow.state = wm.compactWindowEnabled ? .on : .off
             menu.addItem(compactWindow)
-            menu.addItem(NSMenuItem.separator())
         }
+        menu.addItem(MarbleMode.menuItem())
+        menu.addItem(NSMenuItem.separator())
 
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
         alwaysOnTop.target = MenuActions.shared

@@ -11,6 +11,11 @@
   browser controls the player, with no app to install: play, seek, volume, shuffle, repeat, the sleep timer, the
   queue, and search over every connected source. Off by default, and only for paired phones. The connection
   isn't encrypted, so use it on a network you trust (#1273).
+- **Marble Mode.** **Windows ▸ Marble Mode** turns every open window into a glass marble showing that window, which
+  drops to the bottom of the screen. Toss them around; double-click one and the windows come back where they
+  were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
+  Style** picks Glass, Cat's-Eye, Steel or Galaxy, and **Marble Size** Small, Medium or Large. On Apple silicon
+  MacBooks they roll as you tilt the Mac. The Dock stops them, and lifts them when it slides in (#1281).
 
 ### Fixes and improvements
 

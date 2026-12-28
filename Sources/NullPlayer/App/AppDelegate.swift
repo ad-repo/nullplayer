@@ -157,6 +157,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.windowManager.enterCompactWindow(treatMainAsVisible: true)
                 if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
             }
+            MarbleMode.shared.start()
         }
         
         // Mark app as ready for file opens
@@ -385,6 +386,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MarbleMode.shared.restore()
         windowManager.handleAppReopen()
         return true
     }

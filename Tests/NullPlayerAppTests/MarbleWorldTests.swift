@@ -1,0 +1,253 @@
+import SceneKit
+import XCTest
+@testable import NullPlayer
+
+/// The marbles' physics, stepped offscreen, and a picture of every style on request:
+/// `MARBLE_RENDER_DIR=<folder> swift test --filter MarbleWorldTests`.
+final class MarbleWorldTests: XCTestCase {
+    private let size = CGSize(width: 1400, height: 800)
+
+    private func picture(_ hue: CGFloat) -> CGImage {
+        let context = CGContext(data: nil, width: 550, height: 232, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        for column in 0..<11 {
+            for row in 0..<4 {
+                context.setFillColor(NSColor(hue: hue + CGFloat(column) * 0.02, saturation: 0.8, brightness: (column + row) % 2 == 0 ? 0.95 : 0.35, alpha: 1).cgColor)
+                context.fill(CGRect(x: column * 50, y: row * 58, width: 50, height: 58))
+            }
+        }
+        return context.makeImage()!
+    }
+
+    private func world(_ count: Int, style: MarbleStyle = .glass) -> (MarbleWorld, SCNRenderer) {
+        let windows = (0..<count).map {
+            MarbleWindow(title: "Window \($0)", frame: CGRect(x: 60 + $0 * 170, y: 250, width: 300 + $0 * 60, height: 200 + $0 * 40),
+                         picture: picture(CGFloat($0) * 0.13))
+        }
+        let world = MarbleWorld(size: size, windows: windows, style: style)
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = world.scene
+        renderer.pointOfView = world.camera
+        renderer.delegate = world
+        world.drop(shrinking: false)
+        return (world, renderer)
+    }
+
+    private var clock: TimeInterval = 100
+
+    private func step(_ renderer: SCNRenderer, seconds: Double, each: () -> Void = {}) {
+        // No run loop turns here to commit what a test has just changed in the scene.
+        SCNTransaction.flush()
+        for _ in 0..<Int(seconds * 60) {
+            clock += 1.0 / 60
+            renderer.update(atTime: clock)
+            each()
+        }
+    }
+
+    func testMarblesFallAndComeToRest() {
+        let (world, renderer) = world(6)
+        var restedAt: TimeInterval?
+        let start = clock
+        world.onRest = { restedAt = restedAt ?? self.clock - start }
+        step(renderer, seconds: 12)
+        XCTAssertNotNil(restedAt, "rendering never pauses")
+        for index in 0..<6 {
+            XCTAssertLessThan(world.frame(of: index).minY, 30, "marble \(index) is not at the bottom: \(world.frame(of: index))")
+        }
+    }
+
+    /// Glass on a hard floor: it comes back up to about a third of its drop, then less each time.
+    func testAFallingMarbleBounces() {
+        let (world, renderer) = world(1)
+        var heights: [CGFloat] = []
+        step(renderer, seconds: 4) { heights.append(world.frame(of: 0).minY - 2) }
+        let landing = heights.firstIndex { $0 < 25 }!
+        let drop = heights[..<landing].max()!, rebound = heights[(landing + 3)...].max()!
+        XCTAssertGreaterThan(rebound, drop * 0.15)
+        XCTAssertLessThan(rebound, drop * 0.5)
+        XCTAssertLessThan(heights.last!, 2)
+    }
+
+    func testMarblesOnScreenTakeANewSize() {
+        let (world, renderer) = world(6)
+        step(renderer, seconds: 3)
+        for size in [MarbleSize.large, .small] {
+            world.setMarbleSize(size)
+            step(renderer, seconds: 8)
+            for index in 0..<6 {
+                let frame = world.frame(of: index)
+                let radius = MarbleGeometry.radius(forWindow: CGSize(width: 300 + index * 60, height: 200 + index * 40), size)
+                XCTAssertEqual(frame.width, radius * 2, accuracy: 0.01)
+                XCTAssertTrue(CGRect(origin: .zero, size: self.size).insetBy(dx: -3, dy: -3).contains(frame), "\(size) \(frame)")
+                for other in 0..<index {
+                    let next = world.frame(of: other)
+                    XCTAssertGreaterThan(hypot(frame.midX - next.midX, frame.midY - next.midY), (frame.width + next.width) / 2 - 3, "overlap")
+                }
+            }
+        }
+    }
+
+    /// Resting marbles roll to the side a tilted Mac puts lowest, and to the top of one held upside down.
+    func testMarblesFollowGravity() {
+        let (world, renderer) = world(3)
+        step(renderer, seconds: 12)
+        world.setGravity([0.5, -0.85, 0])
+        step(renderer, seconds: 5)
+        XCTAssertGreaterThan((0..<3).map { world.frame(of: $0).minX }.min()!, size.width / 2)
+        world.setGravity([0, 1, 0])
+        step(renderer, seconds: 5)
+        XCTAssertGreaterThan((0..<3).map { world.frame(of: $0).minY }.min()!, size.height / 2)
+    }
+
+    /// On a screen lying back a marble going up turns over the top: its near side goes up with it.
+    func testAMarbleRollsUpTheGlass() {
+        let (world, renderer) = world(1)
+        step(renderer, seconds: 8)
+        world.setGravity([0, 0.2, -0.98])
+        var heights: [CGFloat] = []
+        step(renderer, seconds: 0.4) { heights.append(world.frame(of: 0).midY / 100) }
+        let body = world.scene.rootNode.childNodes.compactMap(\.physicsBody).first { $0.type == .dynamic }!
+        let radius = world.frame(of: 0).width / 200
+        // From where it went: outside the physics callback `velocity` is the last one set, not the one it has.
+        let speed = (heights[heights.count - 1] - heights[heights.count - 2]) * 60
+        XCTAssertGreaterThan(speed, 1)
+        XCTAssertEqual(body.angularVelocity.x * body.angularVelocity.w, -speed / radius, accuracy: speed / radius * 0.35)
+    }
+
+    /// A Dock that slides in lifts the marbles over it and carries them; the others it leaves on the floor.
+    /// Out again, all are back down.
+    func testTheDockLiftsMarbles() {
+        let (world, renderer) = world(6)
+        let hidden = CGRect(x: 300, y: -MarbleGeometry.dockDepth, width: 800, height: MarbleGeometry.dockDepth)
+        world.setDock(hidden)
+        step(renderer, seconds: 12)
+        world.setDock(hidden.offsetBy(dx: 0, dy: 82))
+        step(renderer, seconds: 12)
+        var lifted = 0
+        for index in 0..<6 {
+            let frame = world.frame(of: index)
+            if frame.midX > 300, frame.midX < 1100 {
+                lifted += 1
+                XCTAssertGreaterThan(frame.minY, 79, "\(index) is inside the Dock: \(frame)")
+            } else {
+                XCTAssertLessThan(frame.minY, 82, "\(index) hangs: \(frame)")
+                XCTAssertFalse(frame.insetBy(dx: 4, dy: 4).intersects(CGRect(x: 300, y: 0, width: 800, height: 82)), "\(index) is in its side")
+            }
+        }
+        XCTAssertGreaterThan(lifted, 0)
+        world.setDock(hidden)
+        step(renderer, seconds: 12)
+        for index in 0..<6 { XCTAssertLessThan(world.frame(of: index).minY, 5) }
+    }
+
+    /// The slide ends, whatever fractions the Dock's place has, so that drawing pauses again.
+    func testMarblesRestOnceTheDockIsOut() {
+        for height in [81.84, 63.36, 47.3] {
+            let (world, renderer) = world(3)
+            let hidden = CGRect(x: 499.3, y: -MarbleGeometry.dockDepth, width: 802, height: MarbleGeometry.dockDepth)
+            world.setDock(hidden)
+            step(renderer, seconds: 6)
+            world.setDock(hidden.offsetBy(dx: 3.1, dy: height))
+            step(renderer, seconds: 1)
+            var rests = 0
+            world.onRest = { rests += 1 }
+            step(renderer, seconds: 14)
+            XCTAssertGreaterThan(rests, 0, "never at rest on a Dock of \(height)")
+        }
+    }
+
+    /// Under a degree sets a marble rolling, as it does glass; the sensor's own wander, 0.4, does not.
+    func testASlightTiltRollsAMarble() {
+        func rolled(_ tilt: Double) -> CGFloat {
+            let (world, renderer) = world(1)
+            step(renderer, seconds: 8)
+            let from = world.frame(of: 0).midX
+            world.setGravity([from < 700 ? tilt : -tilt, -0.85, -0.5])
+            step(renderer, seconds: 3)
+            return abs(world.frame(of: 0).midX - from)
+        }
+        XCTAssertGreaterThan(rolled(0.012), 40)
+        XCTAssertLessThan(rolled(0.004), 5)
+    }
+
+    /// Rolled along the floor, a marble stops at the side of a Dock that is out.
+    func testTheDockBlocksARollingMarble() {
+        let (world, renderer) = world(1)
+        world.setDock(CGRect(x: 600, y: 82 - MarbleGeometry.dockDepth, width: 500, height: MarbleGeometry.dockDepth))
+        step(renderer, seconds: 5)
+        world.setGravity([0.2, -0.98, 0])
+        step(renderer, seconds: 5)
+        XCTAssertEqual(world.frame(of: 0).maxX, 600, accuracy: 4)
+    }
+
+    func testAHardThrowStaysInside() throws {
+        let (world, renderer) = world(6)
+        step(renderer, seconds: 2)
+        let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -3, dy: -3)
+        for target in [CGPoint(x: 9000, y: 400), CGPoint(x: -9000, y: 9000), CGPoint(x: 700, y: -9000)] {
+            for index in 0..<6 {
+                let frame = world.frame(of: index)
+                world.grab(index, at: CGPoint(x: frame.midX, y: frame.midY))
+                world.drag(to: target)
+                step(renderer, seconds: 0.25)
+                world.release()
+                step(renderer, seconds: 0.4)
+                for other in 0..<6 {
+                    let place = world.frame(of: other)
+                    XCTAssertTrue(bounds.contains(CGPoint(x: place.midX, y: place.midY)), "\(place)")
+                }
+            }
+        }
+    }
+
+    /// Pulled past an edge or into a corner, a held marble rests against it instead of shaking, at the
+    /// uneven frame times a display has. Even ones hide it: the first version passed with those and
+    /// shook 14 points on screen.
+    func testAMarbleHeldAgainstAnEdgeIsStill() {
+        let targets = [CGPoint(x: 1700, y: 400), CGPoint(x: -300, y: 400), CGPoint(x: 700, y: 1100), CGPoint(x: 1700, y: -300)]
+        for (target, count) in targets.map({ ($0, 1) }) + targets.map({ ($0, 6) }) + Array(repeating: (targets[3], 6), count: 5) {
+            let (world, renderer) = world(count)
+            step(renderer, seconds: 3)
+            let start = world.frame(of: 0)
+            world.grab(0, at: CGPoint(x: start.midX, y: start.midY))
+            world.drag(to: target)
+            step(renderer, seconds: 3)
+            var places: [CGPoint] = []
+            for frame in 0..<120 {
+                clock += [1.0 / 120, 1.0 / 45, 1.0 / 90, 1.0 / 30][frame % 4]
+                renderer.update(atTime: clock)
+                places.append(CGPoint(x: world.frame(of: 0).midX, y: world.frame(of: 0).midY))
+            }
+            // Travel that got it nowhere: one still working its way down through a pile moves, but does not shake.
+            let travel = zip(places.dropFirst(), places).map { hypot($0.x - $1.x, $0.y - $1.y) }.reduce(0, +)
+            let shake = travel - hypot(places.last!.x - places[0].x, places.last!.y - places[0].y)
+            XCTAssertLessThan(shake, count == 1 ? 0.5 : 5, "towards \(target) among \(count)")
+        }
+    }
+
+    func testAReleasedMarbleKeepsItsSpeed() {
+        let (world, renderer) = world(1)
+        step(renderer, seconds: 3)
+        let start = world.frame(of: 0)
+        world.grab(0, at: CGPoint(x: start.midX, y: start.midY))
+        world.drag(to: CGPoint(x: start.midX + 150, y: start.midY + 150))
+        step(renderer, seconds: 0.05)
+        world.release()
+        let thrown = world.frame(of: 0)
+        step(renderer, seconds: 0.2)
+        XCTAssertGreaterThan(world.frame(of: 0).midX, thrown.midX + 40)
+    }
+
+    func testRendersEveryStyle() throws {
+        guard let folder = ProcessInfo.processInfo.environment["MARBLE_RENDER_DIR"] else { throw XCTSkip("MARBLE_RENDER_DIR is not set") }
+        for style in MarbleStyle.allCases {
+            let (world, renderer) = world(5, style: style)
+            step(renderer, seconds: 1.2)
+            world.scene.background.contents = NSColor(white: 0.8, alpha: 1)
+            let image = renderer.snapshot(atTime: clock, with: size, antialiasingMode: .multisampling4X)
+            let png = NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+            try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(style.rawValue).png"))
+        }
+    }
+}

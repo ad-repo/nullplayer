@@ -113,6 +113,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 Every window docks and snaps with the player and takes on the host skin's look. Open them from the **Windows** menu.
 
 - Visualizations — ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
+  - Marble Mode (**Windows ▸ Marble Mode**): the windows turn into 3D marbles you can toss, from the menu or after a while idle; double-click one to bring them back
   - Viz Cube: six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
   - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization in the Visualizations window and on the Viz Cube
 - Lyrics — the playing track's lyrics from its server, a `.lrc` beside the file or the file's tags; timed lyrics follow the music line by line, word by word where the file has word timings, with optional LRCLIB search

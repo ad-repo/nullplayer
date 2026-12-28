@@ -2865,6 +2865,8 @@ class WindowManager {
     /// - Parameter activate: When `false` (background launch) the app is not brought forward.
     func enterCompactMode(revealWindow: Bool = true, treatMainAsVisible: Bool = false, activate: Bool = true) {
         guard !uiMode.controllerFamily.bringsOwnRuntime else { return }
+        // Before the sweep below, which would take the marbles' panel for a window to hide and reopen.
+        MarbleMode.shared.restore()
         let compactWindowMainWasVisible = compactWindowEnabled && mainWasVisibleBeforeCompactWindow
         if compactWindowEnabled {
             exitCompactWindow(restoreMainWindow: false)
