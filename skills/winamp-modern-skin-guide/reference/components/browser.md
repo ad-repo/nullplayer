@@ -14,9 +14,11 @@ the WebKit context menu focus a host-owned search/address field that remains vis
 non-address text searches DuckDuckGo.
 The user may explicitly open the current HTTP(S) page in the default browser from that menu.
 
-Initial navigation accepts Wasabi's two markup forms: a non-empty `url=` wins, then `home=` is the
-fallback used by ClassicPro's `<Winamp:Browser>`. With neither, the surface opens NullPlayer's local
-search/start page. This selection happens before lazy loading, so a hidden or zero-sized browser still
+Initial navigation takes a non-empty `url=`; without one the surface opens NullPlayer's local
+search/start page. **`home=` is never opened** (#1261): across the 1,989 installed `.wal` files only
+ClassicPro's `<Winamp:Browser>` uses it (its two engines and three skins carrying their own copy), and
+its two sites, skinconsortium.com and cproskinning.com, are gone: the first was reported landing on
+an advertising page. This selection happens before lazy loading, so a hidden or zero-sized browser still
 makes no request until it becomes visible. Both provisional and post-commit navigation failures show
 the compact *Page unavailable* screen; handling only the former leaves WebKit's default white page
 when an old server accepts a connection and then returns no response.

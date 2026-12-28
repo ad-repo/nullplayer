@@ -664,7 +664,8 @@ final class WinampModernMainView: NSView {
         needsDisplay = true
     }
 
-    /// The controller's `skinView`: the one view whose face NullPlayer's own windows take their metal from.
+    /// The controller's `skinView`: the player's window, whose face NullPlayer's own windows take their
+    /// metal from.
     var isPlayerView = false
 
     /// The metal this window's face is drawn in, for NullPlayer's own windows. Read when the skin loads and
@@ -1605,7 +1606,7 @@ final class WinampModernMainView: NSView {
     /// wide in every measured skin, and a transparent line down the edge of a window is far more
     /// visible than two pixels of border. The library is in for the same reason once its window wears
     /// a frame of this kind: two pixels of a list view's own padding is nothing, a hairline of desktop
-    /// down the window edge is not.
+    /// down the window edge is not. In the player's own window it is out: see `layoutHostedSubviews`.
     private var mountedSurfaceBleed: CGFloat { CGFloat(WasabiSurfaceSynthesizer.clientBleed) }
 
     /// Position live host surfaces at their skin-provided holder frames, converting from top-left
@@ -1621,14 +1622,15 @@ final class WinampModernMainView: NSView {
         // visualizer states its client at `x="27"` against a hole that starts at 26.
         let bleed = mountedSurfaceBleed
         let canvas = CGRect(origin: .zero, size: renderer.canvasSize)
-        func placed(_ frame: CGRect) -> CGRect {
+        func placed(_ frame: CGRect, bleed grow: CGFloat = bleed) -> CGRect {
             // Never past the window's own edge: a surface that already reaches it has no border to
             // hide under, and growing it there would only push picture off the window.
-            viewRect(fromSkin: frame.insetBy(dx: -bleed, dy: -bleed).intersection(canvas))
+            viewRect(fromSkin: frame.insetBy(dx: -grow, dy: -grow).intersection(canvas))
         }
         for holder in holders where holder.kind == .library {
             guard let surface = librarySurfaces[holder.object.stableID] else { continue }
-            Self.place(surface.view, at: placed(holder.frame))
+            // The player draws its own border in this window, and on CPro_Plasticine the bleed covered it (#1260).
+            Self.place(surface.view, at: placed(holder.frame, bleed: isPlayerView ? 0 : bleed))
         }
         for holder in holders where holder.kind == .visualization {
             guard let surface = visualizationSurfaces[holder.object.stableID] else { continue }
@@ -1641,7 +1643,7 @@ final class WinampModernMainView: NSView {
                 NSLog("%@", line)
             }
         }
-        layoutVideoSurface(holders: holders, placed: placed)
+        layoutVideoSurface(holders: holders, placed: { placed($0) })
         for holder in holders {
             guard case .hostWindow = holder.surfaceID,
                   let surface = hostedWindowSurfaces[holder.object.stableID],
@@ -1943,6 +1945,9 @@ final class WinampModernMainView: NSView {
         if renderer.objectOverridingDivider(at: point) == nil,
            let divider = renderer.frameDivider(at: point) {
             draggedDivider = divider
+            // ClassicPro stores where a drag leaves its dividers only between these two events, and
+            // puts the mini view's back to the stored place on any resize outside them (#1264).
+            dispatch(object: divider, event: WasabiPressButton.left.eventPrefix + "buttondown", point: point)
             return
         }
         // A `resize="…"` handle — the skin's own window border, and on a borderless window the only
@@ -2269,6 +2274,7 @@ final class WinampModernMainView: NSView {
             return
         }
         if let draggedDivider {
+            dispatch(object: draggedDivider, event: WasabiPressButton.left.eventPrefix + "buttonup", point: point)
             // Where the user let go is the position that outlives the session (B44). A script's own
             // `setPosition` is stored only once the load has settled (`loadHasSettled`, B358), so the
             // author's opening layout never becomes a preference the user did not express.

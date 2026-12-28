@@ -49,23 +49,32 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
     // mutator here reads the selection before calling the engine and writes it after.
 
     func playlistSnapshot() -> WinampModernPlaylistSnapshot {
-        let rows = engine.playlist.enumerated().map { index, track in
-            var row = WinampModernPlaylistRow(
-                title: track.title,
-                duration: track.duration ?? 0,
-                isCurrent: index == engine.currentIndex,
-                artist: track.artist ?? "",
-                album: track.album ?? "",
-                filePath: track.url.isFileURL ? track.url.path : track.url.absoluteString
-            )
-            row.hasEQProfile = EQProfileResolver.shared.appliesProfile(to: track)
-            row.isVideo = track.mediaType == .video
-            return row
-        }
+        let rows = engine.playlist.enumerated().map { playlistRow($1, at: $0) }
         return WinampModernPlaylistSnapshot(rows: rows,
                                             currentIndex: engine.currentIndex,
                                             selectedIndex: selectedRow < rows.count ? selectedRow : -1,
                                             selectedRows: selectedRows.filter { $0 < rows.count })
+    }
+
+    func playlistRow(at index: Int) -> WinampModernPlaylistRow? {
+        let playlist = engine.playlist
+        return playlist.indices.contains(index) ? playlistRow(playlist[index], at: index) : nil
+    }
+
+    var playlistTrackCount: Int { engine.playlist.count }
+
+    private func playlistRow(_ track: Track, at index: Int) -> WinampModernPlaylistRow {
+        var row = WinampModernPlaylistRow(
+            title: track.title,
+            duration: track.duration ?? 0,
+            isCurrent: index == engine.currentIndex,
+            artist: track.artist ?? "",
+            album: track.album ?? "",
+            filePath: track.url.isFileURL ? track.url.path : track.url.absoluteString
+        )
+        row.hasEQProfile = EQProfileResolver.shared.appliesProfile(to: track)
+        row.isVideo = track.mediaType == .video
+        return row
     }
 
     func playlistSelect(row: Int) {

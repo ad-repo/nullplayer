@@ -156,12 +156,20 @@ with `<layer id="player.resizer.disable" move="1" alpha="0">` plus four alpha-0
 `player.mainframe.grabber.mousetrap*` layers laid directly on the seam. The splitter never claimed a
 single press, so every drag moved the window while `resetCursorRects` promised a resize.
 
-`renderer.objectOverridingDivider(at:)` is the rule instead. Two things do **not** outrank a splitter:
+`renderer.objectOverridingDivider(at:)` is the rule instead. Three things do **not** outrank a splitter:
 
 - **an object the user cannot see** (`alpha="0"`) — a mousetrap, not a control;
 - **a surface whose only interactivity is `move="1"`** — window dragging, which is exactly the gesture
   a splitter exists to reinterpret over its own strip. An object that also carries an action, or is a
-  button or a slider, keeps its claim.
+  button or a slider, keeps its claim;
+- **the splitter itself**: only the divider `frameDivider(at:)` returns at the press. ClassicPro's script
+  hooks its own frames (`mainFrame.onLeftButtonDown`), which makes the frame a hit over its own strip, and
+  no cPro divider moved for it (#1264). Any other frame, such as a pane-less group with its own command,
+  is a control and keeps the press.
+
+A press and release on a divider are also dispatched to the frame as `onLeftButtonDown`/`onLeftButtonUp`.
+ClassicPro stores where a drag leaves its dividers only between the two, and `area_right_pl.onResize`
+puts the mini view's divider back to the stored place on any resize outside them.
 
 It applies only inside a divider's grab rect. Big Bento's own `mousetrap3`/`mousetrap4` are
 `alpha="255"` and sit *above and below* the strip, so they are untouched — check a blocking layer's

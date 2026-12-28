@@ -75,11 +75,10 @@ synthesized and nothing left to the classic fallback.
   its long name back there. Engine two disabled short names in its own script and is left alone.
   Dragging a tab while the short names are forced uses the script's stored long widths until the
   drop re-aligns.
-- **The Browser tab seeds its real web view from `home=`.** ClassicPro's v1 `CentroSUI.xml` declares
-  `<Winamp:Browser id="cpro.browser" home="http://www.skinconsortium.com/">`, not `url=`. Both markup
-  spellings are accepted. The historical site currently accepts a connection but returns an empty
-  reply, so the tab shows *Page unavailable* rather than WebKit's otherwise-blank white failure page;
-  ⌘L remains available for a new address.
+- **The Browser tab opens NullPlayer's search page.** ClassicPro's v1 `CentroSUI.xml` declares
+  `<Winamp:Browser id="cpro.browser" home="http://www.skinconsortium.com/">`, not `url=`, and `home=`
+  is ignored because that site is gone (#1261, see
+  [reference/components/browser.md](../reference/components/browser.md)).
 - **The Video tab plays video** (B23) — the skin embeds the video component in its tab sheet
   (`centro.windowholder.video`) and collapses its standalone `Video` container to a 1×1 stub, so
   until the embedded-video route existed the tab was an empty box and every film opened NullPlayer's

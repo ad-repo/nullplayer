@@ -156,6 +156,9 @@ Nothing installs itself, and the item is absent from the Mac App Store build.
 
 `Libraries > YouTube > Rip URL…` opens the Stream Ripper window (paste a URL → audio or MP4 video); see Output Devices & Casting below.
 
+`Libraries > Missing Album Art` picks what the library's Flow, Tiles and album screens draw for an item
+with no art, in every skin: **Default CD**, or **Choose Image...** for a picture of your own.
+
 ### Window Docking
 
 Windows automatically snap together when dragged near each other:
@@ -954,7 +957,7 @@ visual mode.
 - **Skins > Modern > Download ClassicPro Engine...** opens the download page; **Import ClassicPro
   Engine...** (**Reimport...** once one is installed) accepts the installer `.exe`, a `.zip`, or an
   already-extracted engine folder. The extraction happens inside NullPlayer — the installer is never
-  executed.
+  executed. **ClassicPro Engine Installed** confirms it.
 - A greyed status line under the menu item says what is installed: **Engine: verified 2.01** for the
   build NullPlayer is tested against, **⚠ Engine: untested build** for any other, and **⚠ Engine:
   unexpected contents** if the tested installer produced an engine we do not recognize (worth

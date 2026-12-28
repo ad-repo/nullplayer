@@ -210,6 +210,38 @@ final class WinampModernPhase15Tests: XCTestCase {
         XCTAssertEqual(WasabiFrame.position(of: divider.object), 150, "`maxwidth=-50` on a 200px axis")
     }
 
+    /// ClassicPro's script hooks the presses of its own splitter, which made the splitter a control
+    /// lying over its own grab strip: no drag ever reached the divider (#1264).
+    func testASplitterItsScriptHooksDoesNotOverrideItsOwnDivider() throws {
+        let renderer = try makeRenderer(layout: Self.classicProSplitter)
+        renderer.pressBindingProvider = { object, _ in object.xmlID == "split" }
+        let seam = CGPoint(x: 300, y: 150)
+        XCTAssertEqual(renderer.object(at: seam)?.xmlID, "split")
+        XCTAssertNil(renderer.objectOverridingDivider(at: seam))
+    }
+
+    /// Only the splitter's own frame is excluded: a pane-less frame with a command of its own that
+    /// lies over the seam is a control, and it keeps the press.
+    func testAPaneLessFrameWithItsOwnCommandOverridesTheSplitterUnderIt() throws {
+        let renderer = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: "</layout>", with: #"  <Wasabi:Frame id="tabs" x="0" y="0" w="500" h="300" relatw="1" relath="1" action="SWITCH;x"/></layout>"#))
+        let seam = CGPoint(x: 300, y: 150)
+        XCTAssertNotNil(renderer.frameDivider(at: seam))
+        XCTAssertEqual(renderer.objectOverridingDivider(at: seam)?.xmlID, "tabs")
+    }
+
+    /// ClassicPro's search results are an `ontop="1"` layout, and have to stay above a player that
+    /// is Always On Top (#1265).
+    func testAnOnTopLayoutOpensAboveAnAlwaysOnTopPlayer() throws {
+        let popup = try makeRenderer(layout: #"<layout id="normal" w="200" h="200" ontop="1"/>"#).layout
+        let plain = try makeRenderer(layout: #"<layout id="normal" w="200" h="200"/>"#).layout
+        let level = WinampModernMainWindowController.windowLevel(layout:alwaysOnTop:)
+        XCTAssertGreaterThan(level(popup, true).rawValue, level(plain, true).rawValue)
+        XCTAssertGreaterThan(level(popup, false).rawValue, NSWindow.Level.floating.rawValue)
+        XCTAssertEqual(level(plain, true), .floating)
+        XCTAssertEqual(level(plain, false), .normal)
+    }
+
     func testAClosedSplitOffersNothingToGrab() throws {
         // ClassicPro closes its side view with `setPosition(0)`; a divider flush with the edge must
         // not sit there as an invisible grab strip over the pane that replaced it.

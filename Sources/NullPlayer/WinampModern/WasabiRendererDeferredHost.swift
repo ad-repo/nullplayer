@@ -63,7 +63,8 @@ extension WasabiSceneRenderer {
             applyRegionClip(of: node.object, frame: node.frame, context: context)
             context.setAlpha(Self.hostComponentAlpha(of: node.object))
             switch kind {
-            case .playlist: drawPlaylistComponent(node.object, frame: node.frame, context: context)
+            case .playlist:
+                drawPlaylistComponent(node.object, frame: componentFrame(of: node, kind: kind), context: context)
             case .library: drawLibraryComponent(frame: node.frame, context: context)
             default: drawWaveformSeeker(frame: node.frame, context: context)
             }

@@ -4,7 +4,7 @@ import XCTest
 
 @MainActor
 final class WinampModernBrowserTests: XCTestCase {
-    func testInitialMarkupAddressPrefersURLThenClassicProHome() {
+    func testInitialMarkupAddressIsTheURLAndNeverClassicProsHome() {
         let source = "/Plugins/classicPro/engine/xui/CentroSUI/_v1/CentroSUI.xml"
 
         XCTAssertEqual(WinampModernBrowserRequest.initial(
@@ -16,7 +16,7 @@ final class WinampModernBrowserTests: XCTestCase {
         XCTAssertEqual(WinampModernBrowserRequest.initial(
             attributes: ["url": "  ", "home": "http://www.skinconsortium.com/"],
             sourceLogicalPath: source
-        ), WinampModernBrowserRequest(address: "http://www.skinconsortium.com/",
+        ), WinampModernBrowserRequest(address: "about:blank",
                                       sourceLogicalPath: source))
     }
 
