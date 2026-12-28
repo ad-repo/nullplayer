@@ -5,8 +5,9 @@ import CryptoKit
 /// Image Online), drawn in place of the art its source gives it. Nothing is written to a source.
 ///
 /// An id is `"local:<artist name>"` for a local artist, `"<plex|subsonic|jellyfin|emby>:<serverId>:<artistId>"`
-/// for a server's artist (so each server's has its own), `"youtube:<channelId>"` or `"radio:<stationURL>"`
-/// (the key radio ratings use). One file per id in Application Support, named by the id's SHA-256
+/// for a server's artist (so each server's has its own), `"youtube:<channelId>"`, `"radio:<stationURL>"`
+/// (the key radio ratings use) or `"missing-album-art"` (the library's missing-art picture).
+/// One file per id in Application Support, named by the id's SHA-256
 /// (names carry `/`, `:` and case-only twins).
 enum PictureOverrides {
     private static let folder = FileManager.default

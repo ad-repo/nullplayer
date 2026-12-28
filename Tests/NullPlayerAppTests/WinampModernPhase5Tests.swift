@@ -183,6 +183,11 @@ final class WinampModernPhase5Tests: XCTestCase {
         let snapshot = bridge.playlistSnapshot()
         XCTAssertEqual(snapshot.rows.count, 4)
         XCTAssertEqual(snapshot.rows[1].title, "Song 1")
+        // What a script reads track by track answers as the snapshot does.
+        XCTAssertEqual((0..<4).map { bridge.playlistRow(at: $0) }, snapshot.rows)
+        XCTAssertNil(bridge.playlistRow(at: 4))
+        XCTAssertNil(bridge.playlistRow(at: -1))
+        XCTAssertEqual(bridge.playlistTrackCount, 4)
 
         bridge.playlistSelect(row: 2)
         XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, 2)
