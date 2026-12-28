@@ -602,6 +602,9 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
     /// Lit from the double click until its tracks are in, it turned out empty, or another play started.
     func testAPlaylistIsOpeningUntilItsTracksAreIn() async throws {
         _ = NSApplication.shared
+        let saved = UserDefaults.standard.data(forKey: "BrowserSource")
+        defer { UserDefaults.standard.set(saved, forKey: "BrowserSource") }
+        LibraryBrowserSource.local.save()
         let files = ["A", "B"].map { FileManager.default.temporaryDirectory.appendingPathComponent("aimp-tabs-\(UUID().uuidString)-\($0).m3u") }
         try files.forEach { try Data().write(to: $0) }
         defer { files.forEach { try? FileManager.default.removeItem(at: $0) } }
@@ -663,6 +666,9 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
     /// under the same name (a smart playlist's query changed). So it is when the library browser plays it.
     func testOpeningReplacesTheQueueWhichIsThatPlaylist() async throws {
         _ = NSApplication.shared
+        let saved = UserDefaults.standard.data(forKey: "BrowserSource")
+        defer { UserDefaults.standard.set(saved, forKey: "BrowserSource") }
+        LibraryBrowserSource.local.save()
         let wav = try TestAudioFile.temporaryWAV(seconds: 0.05)
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("aimp-tabs-\(UUID().uuidString).m3u")
         try Data().write(to: file)

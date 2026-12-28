@@ -106,7 +106,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     var onListDoubleClicked: ((Int, String?, Int) -> Void)?
     /// A row of a library playlist a `<PLAYLIST>` is showing was played: `(the playlist, row)`.
     var onPlayLibraryTracks: ((WMPWidgetScriptState.PlaylistRows, Int) -> Void)?
-    /// The library source's playlists, for NullPlayer's menus over the skin (`PlaylistMenuBuilder.openPlaylistItem`).
+    /// The library source's playlists, for NullPlayer's menus over the skin (`SourcePlaylistMenu.item`).
     var openPlaylistItem: (() -> NSMenuItem?)?
     /// A slider the user has just let go of: its value, then `mouseup`/`dragend`, **in that order
     /// and in one transaction**. See W151. The fourth argument is the seek the gesture is asking

@@ -95,13 +95,6 @@ final class WMPLibrarySource {
         return fetched
     }
 
-    /// Has a server playlist that came empty fetched again: a failed fetch leaves one too. For a playlist the user
-    /// chooses, not a skin's reads, whose timers would ask a server that is down over and over.
-    func askAgainIfEmpty(_ id: String) {
-        guard provider != nil, let index = catalog.playlistIndex(id: id), catalog.playlists[index].tracks.isEmpty else { return }
-        catalog.playlists[index].loaded = false
-    }
-
     private func perform(_ demand: String) async -> Bool {
         guard let provider else { return false }
         let sourceID = catalog.sourceID

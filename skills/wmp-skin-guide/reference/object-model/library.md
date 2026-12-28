@@ -89,8 +89,8 @@ answers its name, which is how `WoW` finds it again (`nList` → `getByName`).
 transaction. Before this, a server playlist still loading was adopted anyway and every skin's
 `player.controls.play()` straight after it played the previous queue under the new name. A loading
 playlist is played when its fetch lands (`play:` demand); a failed one plays nothing. **Only the latest
-request plays**: each pending play takes a ticket, and a later request, or any other change to the
-queue while it loads, makes it stale.
+request plays**: a later one, from the skin, a menu or the library browser (`TrackVerb.isCurrentPlay`), or
+any other change to the queue while it loads, makes it stale.
 
 ### `<PLAYLIST>` panes and `<LISTBOX>` choosers
 

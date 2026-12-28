@@ -51,7 +51,7 @@ final class SourcePlaylistMenuTests: XCTestCase {
     }
 
     private func offered(_ menu: SourcePlaylistMenu) -> NSMenu {
-        PlaylistMenuBuilder.menu(target: PlexampQueueMenuTarget(), state: .init(selectedRows: [], hasTracks: false), openPlaylist: menu.item)
+        PlaylistMenuBuilder.menu(target: PlexampQueueMenuTarget(), state: .init(selectedRows: [], hasTracks: false), openPlaylist: { menu.item() })
     }
 
     private func playlists(_ menu: NSMenu) -> NSMenu? { menu.item(withTitle: "Open Playlist")?.submenu }
