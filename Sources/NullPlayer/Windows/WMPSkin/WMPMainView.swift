@@ -106,6 +106,8 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     var onListDoubleClicked: ((Int, String?, Int) -> Void)?
     /// A row of a library playlist a `<PLAYLIST>` is showing was played: `(the playlist, row)`.
     var onPlayLibraryTracks: ((WMPWidgetScriptState.PlaylistRows, Int) -> Void)?
+    /// The library source's playlists, for NullPlayer's menus over the skin (`PlaylistMenuBuilder.offerPlaylists`).
+    var playlistMenuItems: (() -> [NSMenuItem])?
     /// A slider the user has just let go of: its value, then `mouseup`/`dragend`, **in that order
     /// and in one transaction**. See W151. The fourth argument is the seek the gesture is asking
     /// for, held back from every intermediate mouse-move — see `pendingSeek` and W156.
@@ -505,7 +507,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
         isDraggingWindow = false
         onInteractionChanged = nil; onAction = nil; onScriptEvent = nil; onKeyEvent = nil
         onElementValueChanged = nil; onElementTextChanged = nil; onSpectrumDemandChanged = nil
-        onListSelected = nil; onListDoubleClicked = nil; onPlayLibraryTracks = nil
+        onListSelected = nil; onListDoubleClicked = nil; onPlayLibraryTracks = nil; playlistMenuItems = nil
         onElementTextReturn = nil; onOutlineMayHaveMoved = nil
     }
 
@@ -649,7 +651,9 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
         // are the two rows that matter here, and it is the same menu Classic's own main window
         // shows: `buildMenu` already suppresses the compact-mode rows for `.wmp`, whose skins own
         // their views. The skin still wins wherever it has something of its own to show.
-        return ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
+        let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
+        PlaylistMenuBuilder.offerPlaylists(playlistMenuItems?() ?? [], in: menu)
+        return menu
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -1138,6 +1142,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
                 actionable.onPlayLibrary = { [weak self] playlist, row in
                     self?.onPlayLibraryTracks?(playlist, row)
                 }
+                actionable.playlistMenuItems = { [weak self] in self?.playlistMenuItems?() ?? [] }
             }
             if let playlist = view as? WMPPlaylistSurfaceView, let surfaceStyle {
                 playlist.apply(style: surfaceStyle)

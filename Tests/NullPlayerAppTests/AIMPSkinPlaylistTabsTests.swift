@@ -284,6 +284,8 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         XCTAssertEqual(targets.count, 3, "the two tabs, over the bare row")
         XCTAssertNotNil(targets.first?.rightClick)
         XCTAssertEqual(Set(targets.map { "\(String(describing: $0.rightClick))" }).count, 1)
+        let none = try laidOut(try skin(), player(["Blues"])).targets.filter { $0.name == "Tabs" }
+        XCTAssertEqual(none.map(\.rightClick), Array(repeating: .menu(.playlistTabs), count: 3), "a skin that names none")
     }
 
     /// The keys that scroll the tabs work once some are out of view, wherever they are laid out.
@@ -444,6 +446,94 @@ final class AIMPSkinPlaylistTabsTests: XCTestCase {
         runtime.update(player: player([]))
         let queue = try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.playlistList, playlist: target, clickedRow: nil, perform: { _ in }))
         XCTAssertGreaterThan(queue.items.count, 4, "the playlist's own menu where the source has none")
+    }
+
+    /// A right-click on the tabs: the playlists in a submenu over the playlist's own menu, by letter once they are many.
+    func testTheTabsMenuListsThePlaylistsByLetterOnceTheyAreMany() throws {
+        let limit = PlaylistMenuBuilder.flatPlaylistLimit
+        let few = (1...limit).map { "B\($0)" }, many = few + ["Élan", "5Rating"]
+        let runtime = AIMPSkinRuntime(skin: try skin(), player: player(few, open: "B2", queue: "B2"))
+        runtime.scripts.timing = .inline
+        var performed: [AIMPSkinCommand] = []
+        runtime.onAction = { performed.append($0) }
+        runtime.start()
+        defer { runtime.stop() }
+        let target = AIMPSkinPlaylistMenuTarget()
+        target.runtime = runtime
+        func menu() throws -> NSMenu {
+            try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(.playlistTabs, playlist: target, clickedRow: nil, perform: { _ in }))
+        }
+        func playlists() throws -> NSMenu { try XCTUnwrap(menu().items.first?.submenu) }
+        XCTAssertEqual(try menu().items.first?.title, "Open Playlist")
+        XCTAssertEqual(try playlists().items.map(\.title), few, "at the limit, flat")
+
+        runtime.update(player: player(many, open: "B2", queue: "B2"))
+        XCTAssertEqual(try playlists().items.map(\.title), ["B", "E", "#"])
+        XCTAssertEqual(try playlists().items.map(\.state), [.on, .off, .off], "the open one's letter")
+        let accented = try XCTUnwrap(playlists().items[1].submenu)
+        accented.performActionForItem(at: 0)
+        XCTAssertEqual(performed, [.openPlaylist("id-Élan")])
+
+        runtime.update(player: player(many))
+        XCTAssertEqual(try playlists().items.map(\.title), ["Now Playing", "B", "E", "#"], "the queue's own is under no letter")
+        XCTAssertFalse(try playlists().items[0].isEnabled)
+    }
+
+    /// The song list's menu has the playlists too, below Play: those of the tabs, else looked up for the menu.
+    func testTheSongListsMenuListsThePlaylistsBelowPlay() async throws {
+        _ = NSApplication.shared
+        let savedSource = UserDefaults.standard.data(forKey: "BrowserSource"), shared = SourcePlaylistMenu.shared
+        LibraryBrowserSource.local.save()
+        var asked = 0, found = ["Soul"]
+        let engine = AudioEngine()
+        func lookUp() {
+            SourcePlaylistMenu.shared = SourcePlaylistMenu(playlists: AIMPSkinSourcePlaylists(engine: engine, list: { _ in
+                asked += 1
+                return found.map { name in
+                    let url = URL(fileURLWithPath: "/nullplayer-tests/\(name).m3u")
+                    return .init(id: url.absoluteString, name: name, playable: .localPlaylist(url))
+                }
+            }, onChange: {}), engine: engine)
+        }
+        lookUp()
+        defer {
+            SourcePlaylistMenu.shared = shared
+            UserDefaults.standard.set(savedSource, forKey: "BrowserSource")
+        }
+        let runtime = AIMPSkinRuntime(skin: try skin(), player: player(["Blues", "Rock"], open: "Rock", queue: "Rock"))
+        runtime.scripts.timing = .inline
+        var performed: [AIMPSkinCommand] = []
+        runtime.onAction = { performed.append($0) }
+        runtime.start()
+        defer { runtime.stop() }
+        let target = AIMPSkinPlaylistMenuTarget()
+        target.runtime = runtime
+        func menu(_ popup: AIMPSkinPopup) throws -> NSMenu {
+            try XCTUnwrap(AIMPSkinMainWindowController.popupMenu(popup, playlist: target, clickedRow: nil, perform: { _ in }))
+        }
+        let own = target.menu(clickedRow: nil).items.map(\.title)
+
+        let list = try menu(.playlist)
+        XCTAssertEqual(list.items.map(\.title), ["Play", "Open Playlist"] + own.dropFirst())
+        XCTAssertEqual(list.items[1].submenu?.items.map(\.title), ["Blues", "Rock"])
+        XCTAssertEqual(list.items[1].submenu?.items.map(\.state), [.off, .on])
+        list.items[1].submenu?.performActionForItem(at: 0)
+        XCTAssertEqual(performed, [.openPlaylist("id-Blues")])
+        XCTAssertEqual(asked, 0, "the tabs' own are at hand")
+
+        runtime.update(player: player([]))
+        let first = try menu(.playlist)
+        XCTAssertEqual(first.items[1].submenu?.items.map(\.title), ["Loading…"])
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(first.items[1].submenu?.items.map(\.title), ["Soul"], "filled while it is open")
+        XCTAssertEqual(try menu(.playlistTabs).items.map(\.title), ["Open Playlist", ""] + own, "first in the tabs' menu")
+        XCTAssertEqual(asked, 1)
+
+        found = []
+        lookUp()
+        _ = try menu(.playlist)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        for popup in [AIMPSkinPopup.playlist, .playlistTabs] { XCTAssertEqual(try menu(popup).items.map(\.title), own, "a source without any") }
     }
 
     // MARK: The source

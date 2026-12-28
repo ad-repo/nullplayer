@@ -19,6 +19,11 @@ final class AIMPSkinSourcePlaylists {
     private var superseded: NSObjectProtocol?
     /// The playlist being opened: a server's of 16,000 tracks takes seconds. None once another play started.
     private(set) var openingID: String?
+    /// The source is being asked, and the last answer was an error: a menu says so (`SourcePlaylistMenu`).
+    private(set) var isListing = false
+    private(set) var hasFailed = false
+    /// Called when the source has answered, with other names or not, or went away.
+    var onListed: (() -> Void)?
 
     /// `list`: a source's playlists; a test passes its own.
     init(engine: AudioEngine, list: @escaping (LibraryBrowserSource) async throws -> [LibrarySourcePlaylist] = LibrarySourcePlaylist.list(of:),
@@ -75,11 +80,16 @@ final class AIMPSkinSourcePlaylists {
         let source = LibraryBrowserSource.restored(), isConnected = source.isConnected, isAnother = source != self.source
         self.source = source
         if isAnother || !isConnected { show([], of: source) }
-        guard isConnected else { return }
+        isListing = isConnected
+        hasFailed = false
+        guard isConnected else { onListed?(); return }
         listing = Task { [weak self, list] in
+            let found = try? await list(source)
+            guard let self, !Task.isCancelled else { return }
+            isListing = false
             // Whoever is connected answers: not the source's playlists if that changed meanwhile.
-            guard let found = try? await list(source), !Task.isCancelled, source.isConnected else { return }
-            self?.show(found, of: source)
+            if let found, source.isConnected { show(found, of: source) } else { hasFailed = true }
+            onListed?()
         }
     }
 
@@ -106,6 +116,8 @@ final class AIMPSkinSourcePlaylists {
     private func clear() {
         listing?.cancel()
         listing = nil
+        isListing = false
+        hasFailed = false
         playlists = []
         names = []
         openingID = nil

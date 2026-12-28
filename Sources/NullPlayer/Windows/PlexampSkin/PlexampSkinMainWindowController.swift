@@ -193,6 +193,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     private func showMenu(at point: NSPoint) {
         let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
+        // Here too: an empty queue has no row to right-click.
+        SourcePlaylistMenu.shared.offer(in: menu, belowPlay: false)
         menu.popUp(positioning: nil, at: point, in: skinView)
     }
 

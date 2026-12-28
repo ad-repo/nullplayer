@@ -19,19 +19,19 @@ extension AIMPSkinMainWindowController {
         case .library:
             menu.addItem(ClosureMenuItem(title: "Add Files or Folders to Library…") { AIMPSkinAudioEngineHost.addFilesOrFoldersToLibrary() })
             menu.addItem(ClosureMenuItem(title: "Rescan Library") { MediaLibrary.shared.rescanWatchFolders() })
-        case .playlist:
-            return playlist.menu(clickedRow: clickedRow)
+        case .playlist, .playlistTabs:
+            // The playlists to open are what a click on the tabs is about, and on a song only come after its Play.
+            let menu = playlist.menu(clickedRow: clickedRow), belowPlay = popup == .playlist
+            if let runtime = playlist.runtime, !runtime.host.player.sourcePlaylists.isEmpty {
+                PlaylistMenuBuilder.offerPlaylists(playlistItems(runtime), in: menu, belowPlay: belowPlay)
+            } else {
+                // A skin without tabs has none looked up, and one with them may still be waiting.
+                SourcePlaylistMenu.shared.offer(in: menu, belowPlay: belowPlay)
+            }
+            return menu
         case .playlistList:
             guard let runtime = playlist.runtime, !runtime.host.player.sourcePlaylists.isEmpty else { return playlist.menu(clickedRow: clickedRow) }
-            for tab in runtime.host.player.playlistTabs {
-                let item = ClosureMenuItem(title: tab.name) { [weak runtime] in
-                    if let id = tab.id { runtime?.openPlaylist(id) }
-                }
-                // The queue's own is what is open.
-                item.isEnabled = tab.id != nil
-                item.state = tab.lit ? .on : .off
-                menu.addItem(item)
-            }
+            playlistItems(runtime).forEach(menu.addItem)
         case .remove:
             return PlaylistMenuBuilder.removeMenu(target: playlist, hasSelection: !playlist.selection.isEmpty)
         case .sort:
@@ -62,6 +62,21 @@ extension AIMPSkinMainWindowController {
             presetItems(engine).forEach(menu.addItem)
         }
         return menu
+    }
+
+    /// The playlists the skin's tabs show, by letter once they are many, the open one checked; choosing one opens it. The queue's own,
+    /// where it is none of them, stays first and opens nothing: it is what is open.
+    private static func playlistItems(_ runtime: AIMPSkinRuntime) -> [NSMenuItem] {
+        let items = runtime.host.player.playlistTabs.map { tab -> NSMenuItem in
+            let item = ClosureMenuItem(title: tab.name) { [weak runtime] in
+                if let id = tab.id { runtime?.openPlaylist(id) }
+            }
+            item.isEnabled = tab.id != nil
+            item.state = tab.lit ? .on : .off
+            return item
+        }
+        let queue = items.prefix { !$0.isEnabled }
+        return queue + ContextMenuBuilder.groupedAlphabetically(Array(items.dropFirst(queue.count)), over: PlaylistMenuBuilder.flatPlaylistLimit)
     }
 
     /// Add Files… and Add Directory…, as the add menus list them.

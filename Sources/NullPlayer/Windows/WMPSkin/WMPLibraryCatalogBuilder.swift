@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// **The library a `.wmz` script reads: whatever source the library browser has selected**
 /// (W136). A skin's library is contextual the same way the browser's is.
@@ -82,6 +82,15 @@ final class WMPLibrarySource {
             catalog.indexPlaylists()
         }
         return catalog.playlists.map(\.name) != previousNames || catalog.sourceID != previousSource
+    }
+
+    /// `playlists` by name as menu items, by letter once they are many; choosing one calls `open` with its id.
+    static func menuItems(_ playlists: [WMPLibraryCatalog.Playlist], open: @escaping (String) -> Void) -> [NSMenuItem] {
+        let sorted = playlists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return ContextMenuBuilder.groupedAlphabetically(sorted.map { playlist in
+            let id = playlist.id
+            return ClosureMenuItem(title: playlist.name) { open(id) }
+        }, over: PlaylistMenuBuilder.flatPlaylistLimit)
     }
 
     /// Fetch what a skin asked for and the catalog does not hold. Returns false when there was

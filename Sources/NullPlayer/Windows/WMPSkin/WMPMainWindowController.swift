@@ -471,6 +471,13 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         engine.playTrack(at: max(0, min(tracks.count - 1, row)))
     }
 
+    /// Opens a playlist chosen in a menu as a skin's `player.currentPlaylist = …` does: the queue is replaced
+    /// once its tracks are in, and the skin knows it as the current playlist.
+    private func openLibraryPlaylist(_ id: String) {
+        let demand = "play:" + WMPObjectModel.libraryPath("playlist", id)
+        Task { await fetchLibraryDemands([demand], viewID: "", event: nil) }
+    }
+
     /// Hand the script runtime the library the browser's selected source holds (W136). `initial`
     /// is the skin's first load, which has no windows to refresh yet: its `onLoad` is still to run.
     private func refreshLibrary(_ runtime: WMPScriptRuntime, initial: Bool = false) async {
@@ -1181,6 +1188,10 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                                          keyCode: WMPVirtualKeyCode.keyDown(keyCode: 36,
                                                     charactersIgnoringModifiers: "\r"))
             }
+        }
+        view.playlistMenuItems = { [weak self] in
+            guard let self else { return [] }
+            return WMPLibrarySource.menuItems(self.librarySource.catalog.playlists) { [weak self] id in self?.openLibraryPlaylist(id) }
         }
         view.onPlayLibraryTracks = { [weak self] playlist, row in
             guard let self else { return }

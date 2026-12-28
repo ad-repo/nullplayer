@@ -300,14 +300,14 @@ scripts/aimp_demand.sh /tmp/aimp-features/features.tsv --check skills/aimp-skin-
 | provider | `prvTCSourceLF2p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | provider | `prvTCSourseLF1p.Result` | 1 (1) | dataflow (`AIMPSkinSource`) | mapped | unverified |  |
 | menu | `pmMainMenu` | 429 (852) | NullPlayer's player menu (`contextMenu()`) | partial | seen 5.40 | AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit; answered elsewhere in 2 skins |
-| menu | `pmPlaylistTabs` | 420 (593) | the playlist menu | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`): NullPlayer has one playlist |
+| menu | `pmPlaylistTabs` | 420 (593) | the playlist menu, the library source's playlists first in it ("Open Playlist") | mapped | unverified | the maintainer's assignment (`docs/aimp/control-assignments.md`) |
 | menu | `pmSorting` | 418 (545) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmAdd` | 412 (494) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmDelete` | 408 (476) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmManagePlaylist` | 362 (492) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `(unnamed)` | 357 (549) | NullPlayer's player menu | partial | unverified | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu |
 | menu | `pmDisplay` | 355 (2774) | the visualization display's menu: its modes and effects, then Visualizations as a submenu | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`), 2026-12-11, corrected: the `PopupMenu` of a skin's `VisualDisplay` and level meters, AIMP 5.40's visualization menu on 4X; not offered on a spectrum or level meter, 2026-12-23 |
-| menu | `pmPlaylistMain` | 345 (355) | `AIMPSkinPopup` | mapped | unverified |  |
+| menu | `pmPlaylistMain` | 345 (355) | the playlist menu, the library source's playlists below its Play ("Open Playlist") | mapped | unverified |  |
 | menu | `pmQuickOptions` | 313 (597) | NullPlayer's player menu (`contextMenu()`) | partial | unverified | where the key is live it opens NullPlayer's player menu; a dimmed key opens nothing (`AIMPSkinPopup.unavailable`); answered elsewhere in 1 skins |
 | menu | `pmEqualizer` | 269 (525) | `AIMPSkinPopup` | mapped | unverified |  |
 | menu | `pmUtilities` | 138 (208) | Edit Tags… (the library's Edit Tags; for a local file the library lacks, the file's own tag dialog, `RipTagsPanel`), Show in Finder | mapped | seen 5.40 | the maintainer's assignment (`docs/aimp/control-assignments.md`); AIMP's: Tag Editor, Audio Converter |

@@ -205,6 +205,21 @@ enum PlaylistMenuBuilder {
         return item
     }
 
+    /// Above this many, playlists are listed in a submenu per initial letter.
+    static let flatPlaylistLimit = 25
+
+    /// Puts `items`, the library source's playlists to open, first in a skin's `menu`, and returns their submenu;
+    /// nothing where there are none. In a song list's menu they go `belowPlay`, its first item: that acts on the
+    /// song clicked, and a playlist replaces the queue.
+    @discardableResult
+    static func offerPlaylists(_ items: [NSMenuItem], in menu: NSMenu, belowPlay: Bool = false) -> NSMenu? {
+        guard !items.isEmpty else { return nil }
+        let playlists = submenu("Open Playlist", autoenablesItems: false, items)
+        menu.insertItem(playlists, at: belowPlay ? 1 : 0)
+        if !belowPlay { menu.insertItem(.separator(), at: 1) }
+        return playlists.submenu
+    }
+
     private static func submenu(_ title: String, autoenablesItems: Bool, _ items: [NSMenuItem]) -> NSMenuItem {
         let submenu = NSMenu(title: title)
         submenu.autoenablesItems = autoenablesItems
