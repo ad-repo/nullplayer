@@ -27,6 +27,10 @@ class ModernSkinRenderer {
     /// Uses live `ModernSkinElements.scaleFactor` unless a fixed override was provided.
     var scaleFactor: CGFloat { fixedScaleFactor ?? ModernSkinElements.scaleFactor }
     
+    /// Draws the soft "pill" shapes of the Original and Metal Compact Window: a rounder window, and capsule
+    /// panels and sliders.
+    var pill = false
+
     /// Glow multiplier for element-level blur effects
     let glowMultiplier: CGFloat
 
@@ -126,7 +130,7 @@ class ModernSkinRenderer {
         backgroundOpacity: CGFloat? = nil,
         drawMetalAccentStrip: Bool = true
     ) {
-        let cornerRadius = skin.config.window.cornerRadius ?? 0
+        let cornerRadius = PillLook.windowCornerRadius(for: skin, pill: pill)
         let resolvedBackgroundOpacity = min(1.0, max(0.0, backgroundOpacity ?? skin.config.window.opacity))
         if cornerRadius > 0 {
             let clipPath = makeRoundedCornerPath(rect: bounds, radius: cornerRadius, sharpCorners: sharpCorners)
@@ -329,7 +333,7 @@ class ModernSkinRenderer {
     /// square content fill never covers the border's rounded corners.
     func windowContentClipPath(in bounds: NSRect, sharpCorners: CACornerMask = []) -> CGPath {
         let borderWidth = skin.config.window.borderWidth ?? 1.0
-        let cornerRadius = skin.config.window.cornerRadius ?? 0
+        let cornerRadius = PillLook.windowCornerRadius(for: skin, pill: pill)
         return makeRoundedCornerPath(rect: bounds.insetBy(dx: borderWidth, dy: borderWidth),
                                      radius: max(0, cornerRadius - borderWidth / 2), sharpCorners: sharpCorners)
     }
@@ -346,7 +350,7 @@ class ModernSkinRenderer {
         borderOpacity: CGFloat? = nil
     ) {
         let borderWidth = skin.config.window.borderWidth ?? 1.0
-        let cornerRadius = skin.config.window.cornerRadius ?? 0
+        let cornerRadius = PillLook.windowCornerRadius(for: skin, pill: pill)
         let resolvedBorderOpacity = min(1.0, max(0.0, borderOpacity ?? skin.config.window.opacity))
         let borderColor = skin.borderColor.withAlphaComponent(resolvedBorderOpacity)
         let seamless = min(1.0, max(0.0, skin.config.window.seamlessDocking ?? 0))
@@ -1025,6 +1029,12 @@ class ModernSkinRenderer {
         context.restoreGState()
     }
     
+    /// The shape of a slider's track or fill: a capsule in the pill look, else a plain bar.
+    private func sliderBarPath(_ rect: NSRect) -> CGPath {
+        let radius = pill ? PillLook.capsuleRadius(for: rect) : 0
+        return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
     /// Draw a slider (seek or volume)
     func drawSlider(trackId: String, fillId: String, thumbId: String,
                     trackRect: NSRect, fillFraction: CGFloat, thumbState: String,
@@ -1036,11 +1046,14 @@ class ModernSkinRenderer {
             drawImage(img, in: scaledTrack, context: context)
         } else {
             context.setFillColor((usesMetalAppearance ? metalSliderTrackColor : skin.surfaceColor).cgColor)
-            context.fill(scaledTrack)
+            context.addPath(sliderBarPath(scaledTrack))
+            context.fillPath()
             if usesMetalAppearance {
                 context.setStrokeColor(metalInsetBorderColor.withAlphaComponent(0.65).cgColor)
                 context.setLineWidth(max(0.5, 0.5 * scaleFactor))
-                context.stroke(scaledTrack.insetBy(dx: 0.25 * scaleFactor, dy: 0.25 * scaleFactor))
+                let edge = scaledTrack.insetBy(dx: 0.25 * scaleFactor, dy: 0.25 * scaleFactor)
+                context.addPath(sliderBarPath(edge))
+                context.strokePath()
             }
         }
         
@@ -1071,13 +1084,15 @@ class ModernSkinRenderer {
                                   color: skin.primaryColor.withAlphaComponent(0.6).cgColor)
             }
             context.setFillColor((usesMetalAppearance ? metalSliderFillColor : skin.primaryColor).cgColor)
-            context.fill(fillRect)
+            context.addPath(sliderBarPath(fillRect))
+            context.fillPath()
             context.restoreGState()
         }
         
         // Thumb -- small dot at the current position, uses gradient end color if provided
         let thumbColor = usesMetalAppearance ? metalSliderThumbColor : (gradient?.1 ?? skin.primaryColor)
-        let thumbDiameter: CGFloat = 5 * scaleFactor
+        // The pill look's thumb is taller than the bar, so it covers the fill's round end.
+        let thumbDiameter = pill ? scaledTrack.height * PillLook.thumbScale : 5 * scaleFactor
         let thumbX = scaledTrack.minX + (scaledTrack.width - thumbDiameter) * min(max(fillFraction, 0), 1)
         let thumbY = scaledTrack.midY - thumbDiameter / 2
         let thumbRect = NSRect(x: thumbX, y: thumbY, width: thumbDiameter, height: thumbDiameter)
@@ -1443,7 +1458,7 @@ class ModernSkinRenderer {
         context.saveGState()
         let resolvedBackgroundOpacity = min(1.0, max(0.0, backgroundOpacity))
         let resolvedBorderOpacity = min(1.0, max(0.0, borderOpacity))
-        let corner = 4 * scaleFactor
+        let corner = pill ? PillLook.capsuleRadius(for: scaledR) : 4 * scaleFactor
         let path = CGPath(roundedRect: scaledR, cornerWidth: corner, cornerHeight: corner, transform: nil)
         if usesMetalAppearance {
             context.addPath(path)

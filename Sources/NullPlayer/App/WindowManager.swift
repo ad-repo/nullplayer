@@ -631,10 +631,12 @@ class WindowManager {
         }
 
         // Refresh the materialized graph. Unopened hosted descriptors stay unopened.
+        // The whole subtree: the library's view sits inside a container.
         for record in managedWindowRecords {
-            record.window.contentView?.needsDisplay = true
-            record.window.contentView?.needsLayout = true
+            record.window.contentView?.markSubtreeForDisplayAndLayout()
         }
+        // The Compact Window has no record in the graph.
+        compactWindowController?.window?.contentView?.markSubtreeForDisplayAndLayout()
     }
     
     /// Returns true if any other window is currently docked to the given window.
