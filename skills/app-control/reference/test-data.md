@@ -9,10 +9,11 @@ scripts/testdata.sh ensure            # generate anything missing (idempotent)
 scripts/testdata.sh path music        # absolute path, or exit 1
 scripts/testdata.sh list              # the manifest with present/missing state
 scripts/testdata.sh servers           # what the configured media servers hold
+scripts/testdata.sh plex-album        # artist<TAB>album: the first in the Plex music library with 3 songs
 ```
 
-**Rule zero applies here too.** `testdata.sh servers` shells out to
-`.build/<arch>-apple-macosx/debug/NullPlayer` by path. It never calls the `nullplayer` shim,
+**Rule zero applies here too.** `testdata.sh servers` and `plex-album` shell out to
+`.build/<arch>-apple-macosx/debug/NullPlayer` by path. They never call the `nullplayer` shim,
 which `exec`s the installed `/Applications` build. With no debug binary it exits non-zero and
 tells you to run `./scripts/kill_build_run.sh --debug`; there is no fallback.
 
@@ -95,7 +96,8 @@ installed on this machine.
 | Radio stream | A stable public HTTP/Icecast MP3 stream, e.g. `https://stream.srg-ssr.ch/m/couleur3/mp3_128` | `"$BIN" --cli --play <url>`; see `radio-streaming` |
 | YouTube audio | A stable, long, non-age-gated video URL | see `youtube-source` |
 | Plex / Jellyfin / Emby / Subsonic | A library id and an album with several tracks | `scripts/testdata.sh servers`, or `"$BIN" --cli --list-libraries --source <name> --json` then `--list-albums` |
-| Cast device | A Chromecast or Sonos on the LAN | `"$BIN" --cli --list-devices --json` (5 s discovery wait) |
+| Plex album | An album with 3 songs or more, for a cast to a Plex player (`cast-testing`) | `scripts/testdata.sh plex-album` |
+| Cast device | A Chromecast, Sonos or Plex player (Caldera, Plexamp) on the LAN | `"$BIN" --cli --list-devices --json` (5 s discovery wait) |
 
 where
 

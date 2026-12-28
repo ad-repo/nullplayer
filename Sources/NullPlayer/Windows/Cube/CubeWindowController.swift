@@ -285,18 +285,12 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         else { return nil }
         context.scaleBy(x: scale, y: scale)
         for subview in shown {
-            guard let image = picture(of: subview) else { continue }
+            guard let image = subview.displayedPicture() else { continue }
             var frame = subview.frame
             if view.isFlipped { frame.origin.y = view.bounds.height - frame.maxY }
             context.draw(image, in: frame)
         }
         return context.makeImage()
-    }
-
-    private static func picture(of view: NSView) -> CGImage? {
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        return rep.cgImage
     }
 
     /// The shared library on every face whose skin shows it: the front's as it is now, taken once as
@@ -307,7 +301,7 @@ final class CubeWindowController: NSWindowController, MainWindowProviding, SkinS
         var frames: [CubeFace: CGRect] = [:]
         for (face, view) in faceViews { frames[face] = view.holderRect(of: .library) }
         guard let library = surfaces.library else { return cubeView.scene.setShared(.library, [:], at: frames) }
-        if frames[front] != nil { libraryPictures[front] = Self.picture(of: library.view) }
+        if frames[front] != nil { libraryPictures[front] = library.view.displayedPicture() }
         var pictures = libraryPictures
         let modes = CubeState.browseModes
         for face in CubeFace.allCases where pictures[face] == nil

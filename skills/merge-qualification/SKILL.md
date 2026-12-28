@@ -101,6 +101,7 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
 | `Plex/`, `Jellyfin/`, `Emby/`, `Subsonic/`, `StreamingAudioPlayer` | § 4's stream test, and the CONTRIBUTING backend checklist |
 | `CLI/` | `cli-end-test.sh` |
 | `MCP*` | `MCPServerTests`, `mcp-smoke.sh` |
+| `PhoneRemote/`, `Resources/PhoneRemote/` | `PhoneRemoteTests`, then the page in a browser (`phone-remote` skill) |
 | `Frameworks/`, `Package.resolved`, packaging scripts | § 5's release bundle |
 
 ## 2. Build and suite (minutes, no GUI)
@@ -290,7 +291,7 @@ what it proves. Record every one you leave out, with the reason.
 
 | Check | Command | Cost and conditions |
 |---|---|---|
-| CLI casting (Chromecast, DLNA, Sonos) | `skills/cast-testing/scripts/cast-test.sh` | ~3 min. It puts video on the TVs, so **ask first, and run it once** |
+| CLI casting (Chromecast, DLNA, Sonos, Plex player) | `skills/cast-testing/scripts/cast-test.sh`, with `--sonos <room>` and `--plex <player>` for those two | ~3 min, ~1.5 more with `--plex`. It puts video on the TVs and music on the speakers named, so **ask first, and run it once** |
 | Visualization cast | `skills/cast-testing/scripts/viscast-test.sh` | ~6 min. Relaunches the app and uses the TVs, so **ask first** |
 | Sonos grouping | `scripts/test_sonos_grouping.sh` | plays in a room, so **ask first** |
 | Plex API scripts | `scripts/test_plex_rate.swift`, `test_plex_rating.swift`, `test_plex_track_metadata.swift` | need a Plex server; `test_plex_rate` **writes a rating** |
@@ -308,7 +309,7 @@ is not attempted. Its record row reads `SKIPPED (no target: <what>)`, and it is 
 Each SKIPPED row is one of the record's *gaps* (§ 7). The verdict names them, so someone who has
 the target can run that row before the merge, or the user can accept the gap.
 
-- **Cast devices** (Chromecast, DLNA TV, Sonos): their scripts already need a named device. With
+- **Cast devices** (Chromecast, DLNA TV, Sonos, Plex player): their scripts already need a named device. With
   none on the LAN, the unit tests `swift test --filter CastingTests` still run, and the gap is the
   live protocol.
 - **Media servers**: `server-<name> MISSING` skips that backend's row in the CONTRIBUTING backend

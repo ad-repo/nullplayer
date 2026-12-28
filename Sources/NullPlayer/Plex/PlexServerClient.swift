@@ -1545,6 +1545,7 @@ enum PlexServerError: LocalizedError {
     case httpError(statusCode: Int)
     case unauthorized
     case serverOffline
+    case serverNotFound
     case networkError(Error)
     case allConnectionsFailed(serverName: String, tried: String)
     case noMusicLibrary
@@ -1565,6 +1566,8 @@ enum PlexServerError: LocalizedError {
             return "Not authorized to access this server"
         case .serverOffline:
             return "Server is offline or unreachable"
+        case .serverNotFound:
+            return "Server not found"
         case .networkError(let error):
             return "Network error: \(error.localizedDescription)"
         case .allConnectionsFailed(let serverName, let tried):

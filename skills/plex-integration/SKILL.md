@@ -45,6 +45,24 @@ At launch `PlexManager.serverListTask` finishes once `servers` is set, and `serv
 after the selected server has connected or failed to, 5 seconds or more for each address that does
 not answer. Await the first to reach a server by ID, the second to use `serverClient`.
 
+`PlexManager` keeps one listing and one connection in flight. `refreshServers()`, `connect(to:)` and
+`connect(toServerID:)` join the one that is running. A connection to another server replaces it at once, without waiting
+for addresses that do not answer: the older one sets nothing, and its callers wait for the newer. Each runs in a task of
+its own, so cancelling a caller (a tab click, a second F5) does not cancel it. `connect(to:)` sets the server, its client
+and its libraries together, after `/library/sections` has answered: until then the server is not connected, and a retry
+connects again. A failure stays `.error`; `.disconnected` means nothing was tried. Unlinking, or linking again, drops
+what is in flight.
+
+The library browser restored on Plex is created before the server list arrives, so
+`LibraryBrowserSource.restored()` keeps a linked account's saved server as the source, and the list says it is
+loading. When the connection fails, `plexStateDidChange` shows the error and must not reload: a reload connects
+again, which fails again, without end. Refresh (F5) is the retry; it lists the servers first when there are none.
+On another source F5 does not, so the source menu then offers **Refresh Plex Servers**.
+Local shown because a server or its login is missing is not saved over the saved source, and gives way when it is
+back (`LibraryBrowserModel.standsInForSavedSource`). `.wmz` skins read the same `restored()`. A saved server
+missing from a list that has others gives way to the first listed, which is saved.
+Tests: `LibraryBrowserPlexLaunchTests`, which answer for plex.tv.
+
 ### Many tracks by rating key
 
 `GET /library/metadata/<id>,<id>,…` answers 200 without the IDs the server does not have, and 404
@@ -343,6 +361,51 @@ Important cases:
 
 For lossless Plex tracks with nil `sampleRate`, `castCurrentTrack` and `castNewTrack` fetch the sample rate from Plex by rating key before making the final strict Sonos compatibility decision. That fetch must be triggered from URL extension or `Track.contentType`, because Plex stream URLs may not have `.flac` or `.wav` extensions.
 
+## Playing on Another Plex Player
+
+`PlexPlayerManager` plays music on another Plex player (Plexamp, Caldera) over Plex Companion, the
+HTTP remote control those players serve on the LAN. `CastManager+PlexPlayer.swift` ties it to the cast
+session and the engine, `PlexPlayerDiscovery` finds the players.
+
+- **Discovery** is GDM: `M-SEARCH * HTTP/1.0` over UDP to port 32412, multicast and broadcast. A
+  usable player answers with `playqueues-creation` among its `Protocol-Capabilities`. One that quits
+  says nothing, so each search drops the players that did not answer it.
+- **Playback** is `GET /player/playback/createPlayQueue` with the rating keys of the current song and
+  up to 199 after it in one `server://` URI. The player fetches them with its own account: neither a
+  stream URL nor the user's token leaves NullPlayer. Every request carries a rising `commandID`.
+  Plexamp 5.0.2 ignores the `offset` to start at (Caldera honors it), so the first status that shows
+  the song well before it is answered with one `seekTo`; sent any earlier, that is dropped too.
+- **The player leads, the engine follows.** Unlike other cast devices it goes to the next song by
+  itself. `poll()` reads `/player/timeline/poll` once a second and `PlexPlayerStatus.reading` decides
+  what the answer means; on a move the engine advances, and casting the song the player is already on
+  sends nothing. `castTrackEndIsPredicted` keeps the engine's own end-of-track timer out of it, unless
+  an edit, shuffle or repeat has changed what comes next.
+- **A song that is not on Plex** is passed over as `sonos-casting` § *A row the device cannot play is
+  passed over* describes. `plexPlayerMetadata` takes the songs after it from the row, as `currentTrack`
+  is still the song before until the player has the new one.
+- **A song that could not be sent** shows a message (`CastError.songNotTaken`). Unlike on the other cast
+  devices, it is not played on the Mac instead: the player is still on the queue it had, and both would be
+  heard. The queue here goes back to the song the player is on. A player with nothing from here (after a
+  stop, say) leaves the picked song selected, and Play sends it again.
+- **A skip on the player to a song removed here** goes on to the next song of the player's queue that the
+  playlist still has. When there is none, the player is stopped.
+- **A stopped player reports no position**, so "finished" rests on NullPlayer's clock. After a sleep
+  that clock is stale and a stop counts as someone else's, which pauses instead of starting a song.
+- **A player taken over by another controller is left alone**: pause, stop and seek send nothing until
+  Play or another track gives it a queue again. A song from outside the queue shows it, or another
+  `playQueueID`. In a queue's first 10 s the player can still report the queue before: its id is passed
+  over, and when it isn't known (a first cast, or Play after a stop) another id is no takeover yet.
+- **A song the player never gets to** is given up after 10 s: NullPlayer shows the cast as paused, with
+  a message, and sends the player nothing. One the player reports as buffering counts as started, however
+  long that takes.
+- **Plays** are reported to the server by the player. `PlexPlaybackReporter` stays silent, or each
+  would count twice.
+- **Quitting** leaves the player playing. Its `playQueueID` is saved, and `rejoinPlexPlayer()` takes
+  the cast up again only while the player is still on that queue. That runs once the playlist is
+  restored, so not with *Save State on Quit* off (`AppStateManager.isEnabled`). A player that does not answer is asked
+  again at the next launch.
+- **Live check**: `skills/cast-testing/scripts/cast-test.sh --plex <player>`.
+
 ## Requirements
 
 - **Plex Pass** subscription (for sonic analysis)
@@ -411,7 +474,7 @@ The page is a dark-themed sortable table (Track / Artist / Album / Track ID / Pl
 | `Plex/PlexManager.swift` | Singleton managing connections, caching, track conversion |
 | `Plex/PlexServerClient.swift` | HTTP client for Plex REST API |
 | `Plex/PlexModels.swift` | Domain models (Server, Artist, Album, Track, etc.) |
-| `Plex/PlexPlaybackReporter.swift` | Audio scrobbling and "now playing" reporting |
+| `Plex/PlexPlaybackReporter.swift` | "Now playing" timeline updates; the server counts a song's play from them (no scrobble) |
 | `Plex/PlexVideoPlaybackReporter.swift` | Video scrobbling with periodic timeline updates |
 | `Plex/PlexRadioHistory.swift` | SQLite-backed play history for Plex Radio — recording, filtering, web UI |
 

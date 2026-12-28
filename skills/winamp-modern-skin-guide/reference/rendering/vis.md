@@ -298,7 +298,7 @@ through `NotificationCenter` with no coalescer, so a stalled main thread delays 
 of dropping them — which is the whole of the local/stream asymmetry.
 
 The analyzer then answers `[0,0,…]` because the newest buffer is older than
-`WinampModernLevelMeter.silenceTimeout` (**150 ms**, `WinampModernLevelMeter.swift:80`), giving a
+`BlockLevelMeter.silenceTimeout` (**150 ms**, `Visualization/BlockLevelMeter.swift`), giving a
 band sequence of `0.820 0.000 1.000 1.000 1.000 0.000 0.774 0.000 0.000 0.000 0.962 …` — full scale
 to floor and back, several times a second. That is the reported "jumping up and down", and it is a
 **starvation** symptom, not a smoothing or an input-rate one.

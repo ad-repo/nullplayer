@@ -36,7 +36,7 @@ final class PeppyMeterLevelModel {
 
     /// The tap registration this model holds. Injectable so two meters can hold the tap at once —
     /// two consumers sharing one id would deregister each other's. (A `.wal` skin's VU meters read
-    /// the same audio but on Winamp's own scale, through `WinampModernLevelMeter`.)
+    /// the same audio but on Winamp's own scale, through `BlockLevelMeter`.)
     private let consumerId: String
     private var observer: NSObjectProtocol?
     private var timer: Timer?

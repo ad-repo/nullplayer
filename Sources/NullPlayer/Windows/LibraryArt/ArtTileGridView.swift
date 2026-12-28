@@ -272,13 +272,18 @@ private final class TileLayer: CALayer {
     private var backLabel: CATextLayer?
     private(set) var hasImage = false
 
-    init(item: LibraryArtItem, style: LibraryArtStyle) {
+    /// A tile with no art yet shows the missing-art picture.
+    @MainActor init(item: LibraryArtItem, style: LibraryArtStyle) {
         super.init()
         let scale = NSScreen.main?.backingScaleFactor ?? 2
-        art.contentsGravity = .resizeAspectFill
         art.masksToBounds = true
         art.cornerRadius = 3
-        art.backgroundColor = style.placeholderFill.cgColor
+        if item.isBack {
+            art.backgroundColor = style.placeholderFill.cgColor
+        } else {
+            art.contentsGravity = MissingArtPlaceholder.gravity
+            art.contents = MissingArtPlaceholder.image
+        }
         addSublayer(art)
         for (text, layer, size, weight, color) in [
             (item.isBack ? "" : item.title, title, CGFloat(12), NSFont.Weight.semibold, style.titleColor),
@@ -316,8 +321,8 @@ private final class TileLayer: CALayer {
 
     func setImage(_ image: CGImage?) {
         guard let image else { return }
+        art.contentsGravity = .resizeAspectFill
         art.contents = image
-        art.backgroundColor = nil
         hasImage = true
     }
 

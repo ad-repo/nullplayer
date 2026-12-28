@@ -17,7 +17,7 @@ class ContextMenuBuilder {
     /// decision, not a default*.
     static func supportsSkinnedAuxiliaryWindows(for mode: PlayerUIMode) -> Bool {
         switch mode.controllerFamily {
-        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .aimp, .cube: return true
+        case .classic, .nullPlayerModern, .winampModern, .wmp, .audion, .sonique, .aimp, .cube, .plexamp: return true
         }
     }
     
@@ -38,15 +38,7 @@ class ContextMenuBuilder {
         menu.addItem(NSMenuItem.separator())
 
         if includeRepeatShuffle {
-            let repeatItem = NSMenuItem(title: "Repeat", action: #selector(MenuActions.toggleRepeat), keyEquivalent: "")
-            repeatItem.target = MenuActions.shared
-            repeatItem.state = wm.audioEngine.repeatEnabled ? .on : .off
-            menu.addItem(repeatItem)
-
-            let shuffleItem = NSMenuItem(title: "Shuffle", action: #selector(MenuActions.toggleShuffle), keyEquivalent: "")
-            shuffleItem.target = MenuActions.shared
-            shuffleItem.state = wm.audioEngine.shuffleEnabled ? .on : .off
-            menu.addItem(shuffleItem)
+            addRepeatShuffleItems(to: menu)
             menu.addItem(NSMenuItem.separator())
         }
 
@@ -73,8 +65,9 @@ class ContextMenuBuilder {
             compactWindow.target = MenuActions.shared
             compactWindow.state = wm.compactWindowEnabled ? .on : .off
             menu.addItem(compactWindow)
-            menu.addItem(NSMenuItem.separator())
         }
+        menu.addItem(MarbleMode.menuItem())
+        menu.addItem(NSMenuItem.separator())
 
         // Display toggles
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
@@ -238,8 +231,9 @@ class ContextMenuBuilder {
             compactWindow.target = MenuActions.shared
             compactWindow.state = wm.compactWindowEnabled ? .on : .off
             menu.addItem(compactWindow)
-            menu.addItem(NSMenuItem.separator())
         }
+        menu.addItem(MarbleMode.menuItem())
+        menu.addItem(NSMenuItem.separator())
 
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
         alwaysOnTop.target = MenuActions.shared
@@ -908,6 +902,9 @@ class ContextMenuBuilder {
         if AppCapabilities.supports(.aimpSkinMode) {
             uiMenu.addItem(skinFamilyItem(.aimp, menu: buildAIMPSkinsMenu()))
         }
+        if AppCapabilities.supports(.plexampSkinMode) {
+            uiMenu.addItem(skinFamilyItem(.plexamp, menu: buildPlexampSkinsMenu()))
+        }
         if AppCapabilities.supports(.cubeMode) {
             uiMenu.addItem(skinFamilyItem(.cube, menu: CubeWindowController.cubeMenu()))
         }
@@ -1011,6 +1008,32 @@ class ContextMenuBuilder {
     
     // MARK: - Options Submenu
     
+    /// Repeat and the Shuffle submenu, for the player's context menu and the options menu.
+    private static func addRepeatShuffleItems(to menu: NSMenu) {
+        let engine = WindowManager.shared.audioEngine
+        func add(_ title: String, _ action: Selector, on: Bool = false, albumKey: String = "", to menu: NSMenu) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: albumKey)
+            if !albumKey.isEmpty { item.keyEquivalentModifierMask = [.command, .option] }
+            item.target = MenuActions.shared
+            item.state = on ? .on : .off
+            menu.addItem(item)
+        }
+        add("Repeat", #selector(MenuActions.toggleRepeat), on: engine.repeatEnabled, to: menu)
+
+        let shuffleMenu = NSMenu()
+        shuffleMenu.autoenablesItems = false
+        add("Shuffle", #selector(MenuActions.toggleShuffle), on: engine.shuffleEnabled, to: shuffleMenu)
+        add("Shuffle by Album", #selector(MenuActions.toggleShuffleByAlbum), on: engine.shuffleMode == .albums, to: shuffleMenu)
+        shuffleMenu.addItem(NSMenuItem.separator())
+        // The Playback menu's copy answers the keys, so they work whatever skin or window is in front.
+        add("Next Album", #selector(MenuActions.nextAlbum), albumKey: "b", to: shuffleMenu)
+        add("Previous Album", #selector(MenuActions.previousAlbum), albumKey: "z", to: shuffleMenu)
+        // Not ticked itself: a ticked submenu tells the MCP `option` tool that only its branch is live.
+        let shuffleItem = NSMenuItem(title: "Shuffle", action: nil, keyEquivalent: "")
+        shuffleItem.submenu = shuffleMenu
+        menu.addItem(shuffleItem)
+    }
+
     /// Internal, not private: the MCP `option` tool lists and fires this menu.
     static func buildOptionsMenu() -> NSMenu {
         let optionsMenu = NSMenu()
@@ -1023,16 +1046,7 @@ class ContextMenuBuilder {
         
         optionsMenu.addItem(NSMenuItem.separator())
         
-        // Repeat/Shuffle
-        let repeatItem = NSMenuItem(title: "Repeat", action: #selector(MenuActions.toggleRepeat), keyEquivalent: "")
-        repeatItem.target = MenuActions.shared
-        repeatItem.state = engine.repeatEnabled ? .on : .off
-        optionsMenu.addItem(repeatItem)
-        
-        let shuffleItem = NSMenuItem(title: "Shuffle", action: #selector(MenuActions.toggleShuffle), keyEquivalent: "")
-        shuffleItem.target = MenuActions.shared
-        shuffleItem.state = engine.shuffleEnabled ? .on : .off
-        optionsMenu.addItem(shuffleItem)
+        addRepeatShuffleItems(to: optionsMenu)
 
         let radioItem = NSMenuItem(title: "Radio", action: nil, keyEquivalent: "")
         let radioMenu = NSMenu()
@@ -1954,6 +1968,8 @@ class ContextMenuBuilder {
         librariesMenu.addItem(buildJellyfinMenuItem())
         librariesMenu.addItem(buildEmbyMenuItem())
         librariesMenu.addItem(buildYouTubeMenuItem())
+        librariesMenu.addItem(.separator())
+        librariesMenu.addItem(buildMissingArtMenuItem())
         return librariesMenu
     }
 
@@ -2797,6 +2813,8 @@ class ContextMenuBuilder {
             outputMenu.addItem(sonosItem)
         }
 
+        addPlexPlayers(to: outputMenu)
+
         // Other cast devices
         let activeSession = castManager.activeSession
         let activeCastDevice = activeSession?.device
@@ -3051,6 +3069,8 @@ class ContextMenuBuilder {
             outputMenu.addItem(sonosItem)
         }
 
+        addPlexPlayers(to: outputMenu)
+
         // ========== Other Cast Devices ==========
         let chromecastDevices = castManager.chromecastDevices
         let tvDevices = castManager.dlnaTVDevices
@@ -3125,6 +3145,41 @@ class ContextMenuBuilder {
         return outputItem
     }
     
+    /// The other Plex players on the network, in a submenu of their own as Sonos and AirPlay have.
+    private static func addPlexPlayers(to menu: NSMenu) {
+        let castManager = CastManager.shared
+        // Looks again for players opened since the last search: discovery itself only repeats while
+        // nothing plays, and stops when it has been idle.
+        castManager.plexPlayerManager.discovery.start()
+        let players = castManager.plexPlayerDevices
+        guard !players.isEmpty else { return }
+        let activeDevice = castManager.activeSession?.device
+
+        let playersMenu = NSMenu()
+        for player in players {
+            let product = player.modelName.map { " [\($0)]" } ?? ""
+            let item = NSMenuItem(title: player.name + product, action: #selector(MenuActions.castToDevice(_:)), keyEquivalent: "")
+            item.target = MenuActions.shared
+            item.representedObject = player
+            item.state = activeDevice?.id == player.id ? .on : .off
+            playersMenu.addItem(item)
+        }
+        playersMenu.addItem(.separator())
+        if activeDevice?.type == .plexPlayer {
+            let stopItem = NSMenuItem(title: "🔴 Stop Casting", action: #selector(MenuActions.stopCasting), keyEquivalent: "")
+            stopItem.target = MenuActions.shared
+            playersMenu.addItem(stopItem)
+        }
+        let refreshItem = NSMenuItem(title: "Refresh", action: #selector(MenuActions.refreshCastDevices), keyEquivalent: "")
+        refreshItem.target = MenuActions.shared
+        playersMenu.addItem(refreshItem)
+
+        let playersItem = NSMenuItem(title: "Plex Players", action: nil, keyEquivalent: "")
+        playersItem.submenu = playersMenu
+        menu.addItem(.separator())
+        menu.addItem(playersItem)
+    }
+
     // MARK: - Sonos Groups Submenu
 }
 
@@ -4012,6 +4067,10 @@ class MenuActions: NSObject {
                let selected = WinampModernSkinImporter.shared.selectedSkin() {
                 loadWinampModernSkinInPlace(at: selected.archiveURL)
             }
+            let alert = NSAlert()
+            alert.messageText = "ClassicPro Engine Installed"
+            alert.informativeText = "The ClassicPro engine files were installed. Open a cPro skin to check that it loads."
+            alert.runModal()
         } catch {
             let alert = NSAlert()
             alert.messageText = "Failed to Import ClassicPro Engine"
@@ -4194,6 +4253,20 @@ class MenuActions: NSObject {
     
     @objc func toggleShuffle() {
         WindowManager.shared.audioEngine.shuffleEnabled.toggle()
+    }
+
+    @objc func toggleShuffleByAlbum() {
+        let engine = WindowManager.shared.audioEngine
+        // Switched off, it leaves a shuffle of songs.
+        engine.shuffleMode = engine.shuffleMode == .albums ? .songs : .albums
+    }
+
+    @objc func nextAlbum() {
+        WindowManager.shared.audioEngine.nextAlbum()
+    }
+
+    @objc func previousAlbum() {
+        WindowManager.shared.audioEngine.previousAlbum()
     }
     
     @objc func toggleGaplessPlayback() {

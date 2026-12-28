@@ -1660,7 +1660,8 @@ final class WasabiSkinInitializer {
                               documentOrder: documentOrder, enclosingOrder: nodeOrder)
             let embeddedParent = embeddedXUITag.flatMap { embeddedControl(named: $0, beneath: object) } ?? object
             if embeddedParent !== object, let tag = embeddedParent.xmlID ?? embeddedXUITag,
-               WasabiEmbeddedXUI.forward(attributes, from: object, tag: tag, onto: embeddedParent) {
+               WasabiEmbeddedXUI.forward(attributes, from: object, tag: tag, onto: embeddedParent,
+                                         leaf: embeddedLeaf(of: embeddedParent)) {
                 try buildHostedWidgetBody(of: embeddedParent, location: node.location, graph: graph, types: types,
                                           pendingScripts: &pendingScripts,
                                           pendingMetaCommands: &pendingMetaCommands,
@@ -1875,6 +1876,17 @@ final class WasabiSkinInitializer {
         }
         let candidates = sliders(in: root)
         return candidates.count == 1 ? candidates[0] : nil
+    }
+
+    /// The object at the end of an `embed_xui` chain. A wrapper whose embedded control is itself a
+    /// wrapper has already been marked by its own forward, so its marker names the next one down.
+    private func embeddedLeaf(of control: WasabiObject) -> WasabiObject {
+        var leaf = control
+        while let tag = WasabiEmbeddedXUI.embeddedTag(of: leaf),
+              let next = embeddedControl(named: tag, beneath: leaf), next !== leaf {
+            leaf = next
+        }
+        return leaf
     }
 
     private func findObject(xmlID: String, beneath root: WasabiObject) -> WasabiObject? {

@@ -12,7 +12,7 @@ extension LibraryBrowserActions {
         let menu = NSMenu()
         if let playable = playable(for: item) {
             let playables = selectedPlayables(clicked: item)
-            TrackVerb.addMenuItems(to: menu, resolve: resolver(for: playables))
+            TrackVerb.addMenuItems(to: menu, of: queuePlaylist(of: playables), resolve: resolver(for: playables))
             if let level = playable.eqProfileLevel {
                 // The selected rows keyed at the clicked row's level.
                 let peers = playables.filter { $0.eqProfileLevel == level }
@@ -316,8 +316,11 @@ extension LibraryBrowserActions {
         menu.addItem(.separator())
 
         let plexServers = PlexManager.shared.servers
-        if plexServers.isEmpty && !PlexManager.shared.isLinked {
+        if !PlexManager.shared.isLinked {
             menu.addItem(menuItem("Link Plex Account...") { [unowned self] in host.presentLinkSheet() })
+        } else if plexServers.isEmpty {
+            // The launch could not list them, and Refresh (F5) lists them only on a Plex source.
+            menu.addItem(menuItem("Refresh Plex Servers") { MenuActions.shared.refreshPlexServers() })
         }
         for server in plexServers { addSource(server.name, .plex(serverId: server.id)) }
 

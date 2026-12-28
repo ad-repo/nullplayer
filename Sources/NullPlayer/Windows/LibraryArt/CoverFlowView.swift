@@ -312,16 +312,17 @@ final class CoverFlowView: NSView, LibraryArtView {
 
     private func makeCoverLayer(for index: Int) -> CoverLayer {
         let coverLayer = CoverLayer()
-        coverLayer.contentsGravity = .resizeAspectFill
         coverLayer.masksToBounds = false
-        // Cheap solid-color placeholder (a layer background) until artwork resolves — never an
-        // NSImage.lockFocus bitmap, which is expensive per cover and was a source of main-thread hangs.
-        coverLayer.setPlaceholderColor(style.placeholderFill.cgColor)
         if items[index].isBack {
             // The Back cover shows a text label (a single cheap CATextLayer) instead of artwork.
+            coverLayer.backgroundColor = style.placeholderFill.cgColor
             coverLayer.setLabel(items[index].title, color: style.titleColor)
         } else if let image = loadedImages[index] {
             coverLayer.setImage(image)
+        } else {
+            // One shared bitmap until artwork resolves — never an NSImage.lockFocus bitmap per cover,
+            // which is expensive and was a source of main-thread hangs.
+            coverLayer.show(MissingArtPlaceholder.image, gravity: MissingArtPlaceholder.gravity)
         }
         containerLayer.addSublayer(coverLayer)
         coverLayers[index] = coverLayer
@@ -494,18 +495,23 @@ final class CoverFlowView: NSView, LibraryArtView {
 /// sublayer so it shares the cover's 3D rotation.
 private final class CoverLayer: CALayer {
     private let reflectionLayer = CALayer()
+    /// The image at the cover's own size, clipped to the reflection's half height: the reflected
+    /// picture keeps the cover's scale rather than being fitted into the half-height box.
+    private let reflectionArt = CALayer()
     private let reflectionMask = CAGradientLayer()
 
     override init() {
         super.init()
-        reflectionLayer.contentsGravity = .resizeAspectFill
         reflectionLayer.transform = CATransform3DMakeScale(1, -1, 1)
+        reflectionLayer.masksToBounds = true
+        reflectionLayer.addSublayer(reflectionArt)
         reflectionMask.colors = [
             NSColor(white: 1, alpha: 1).cgColor,
             NSColor(white: 1, alpha: 0).cgColor,
         ]
-        reflectionMask.startPoint = CGPoint(x: 0.5, y: 1.0)
-        reflectionMask.endPoint = CGPoint(x: 0.5, y: 0.4)
+        // The flip turns the mask over too, so its y 0 is the edge that meets the cover.
+        reflectionMask.startPoint = CGPoint(x: 0.5, y: 0)
+        reflectionMask.endPoint = CGPoint(x: 0.5, y: 0.6)
         reflectionLayer.mask = reflectionMask
         addSublayer(reflectionLayer)
     }
@@ -518,21 +524,20 @@ private final class CoverLayer: CALayer {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private var placeholderColor: CGColor?
     private var textLayer: CATextLayer?
 
-    /// Solid fill shown until artwork resolves (cheap — no bitmap rendering).
-    func setPlaceholderColor(_ color: CGColor) {
-        placeholderColor = color
-        if contents == nil { backgroundColor = color }
+    func setImage(_ image: NSImage) {
+        // An image that will not decode leaves the placeholder up.
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        show(cgImage, gravity: .resizeAspectFill)
     }
 
-    func setImage(_ image: NSImage?) {
-        let cgImage = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        contents = cgImage
-        reflectionLayer.contents = cgImage
-        // Once real artwork is shown, drop the placeholder fill so it doesn't tint transparent art.
-        backgroundColor = cgImage == nil ? placeholderColor : nil
+    /// `image` on the cover and its reflection: the art, or the placeholder while there is none.
+    func show(_ image: CGImage?, gravity: CALayerContentsGravity) {
+        for layer in [self, reflectionArt] {
+            layer.contentsGravity = gravity
+            layer.contents = image
+        }
     }
 
     /// A centered text label (used for the synthetic Back cover). One cheap CATextLayer.
@@ -556,6 +561,8 @@ private final class CoverLayer: CALayer {
         let reflectionHeight = bounds.height * 0.5
         // Reflection sits directly below the cover; the flip transform mirrors it downward.
         reflectionLayer.frame = CGRect(x: 0, y: -reflectionHeight, width: bounds.width, height: reflectionHeight)
+        // The image sits at the cover's own position, mirrored, so the visible half is the cover's bottom half.
+        reflectionArt.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
         reflectionMask.frame = reflectionLayer.bounds
         reflectionLayer.opacity = Float(strength)
         if let textLayer {

@@ -159,7 +159,7 @@ The same `Bottom.bar.button` wrapper carries the **playlist window's** `PE_Add`/
   - *Weak* was the **level scale**. The host was measuring RMS; Winamp's VU byte is a peak. Music
     that peaks at full scale sits at 0.05–0.15 RMS, which against this skin's own artwork is the
     bottom sixth of the sweep (measured with `WINAMP_MODERN_RENDER_VU`: 0.1 → 34%, 0.3 → 60%,
-    1.0 → 100%). `WinampModernLevelMeter` now measures peak amplitude, which puts loud material at
+    1.0 → 100%). `BlockLevelMeter` now measures peak amplitude, which puts loud material at
     0.5–1.0 — the swing the needles are cut for. Live follow-up (2026-08-19): peak alone was
     *better but still not responsive*, because a peak over a whole 50–100 ms tap buffer is nearly a
     constant on this kind of material, and the needles never fell to rest when the music stopped —

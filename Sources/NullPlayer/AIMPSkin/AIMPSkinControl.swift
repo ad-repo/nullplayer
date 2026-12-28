@@ -49,7 +49,8 @@ final class AIMPSkinControl: AIMPSkinElement, Sendable {
     /// is none: Red Bias 2.0's visualization, which clipped to its logo).
     let maskFrame: Int?
     /// The frame that is its hit-test mask (`HitTestMask`, on its `Skin` or on the resource that
-    /// names it): K-2's record-size switch, `2`, after its two pictures.
+    /// names it): K-2's record-size switch, `2`, after its two pictures. Only filmstrip sliders read it; the frame a key's
+    /// picture names itself is `AIMPSkinImage.namedHitFrame`.
     let hitTestMask: Int?
     /// `BlendingModeOpacity` below 255, and `BlendingMode` as Core Graphics draws it.
     let opacity: Double?

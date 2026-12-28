@@ -100,8 +100,8 @@ struct AIMPSkinHostState: Sendable {
         case .stream: return player.isStream ? 1 : 0
         case .equalizerPreset: return 0
         // AIMP's level runs to about 145 (Cassette-3D scales it by 0.69 to its 0–100 gauge).
-        case .levelL: return feedback.levelL * 145
-        case .levelR: return feedback.levelR * 145
+        case .levelL: return feedback.levelL * AIMPSkinFrameFeedback.levelFullScale
+        case .levelR: return feedback.levelR * AIMPSkinFrameFeedback.levelFullScale
         case .nightMode: return player.nightMode ? 1 : 0
         case .shuffle: return player.shuffle ? 1 : 0
         case .repeatAll: return player.repeatAll ? 1 : 0
@@ -284,8 +284,46 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
     /// NullPlayer's playlist, for a skin's own playlist (Akai GX-F90's screen), and the playing row.
     var playlist = Playlist()
     var playlistIndex = -1
-    /// The queue's name (`AudioEngine.playlistName`), `defaultPlaylistName` for one that has none.
+    /// The queue's name (`AudioEngine.queuePlaylist`), `defaultPlaylistName` for one that has none.
     var playlistName = AIMPSkinPlayerSnapshot.defaultPlaylistName
+    /// The playlists of the source the library is on, for a skin's playlist tabs, after the queue's own
+    /// (`AIMPSkinSourcePlaylists`), by `QueuePlaylist.id`; and the one the queue was loaded from, which
+    /// may be none of them, nil for no playlist: only then has the queue no name of its own.
+    var sourcePlaylists: [SourcePlaylist] = []
+    var openPlaylist: String?
+    /// The one being opened, its tracks still on their way.
+    var openingPlaylist: String?
+
+    struct SourcePlaylist: Equatable, Sendable {
+        let id: String
+        let name: String
+    }
+
+    struct PlaylistTab: Equatable, Sendable {
+        /// Nil for the queue's own.
+        let id: String?
+        let name: String
+        let lit: Bool
+        let isLoading: Bool
+    }
+
+    /// The playlist tabs a skin shows: the source's playlists, the one the queue was loaded from lit,
+    /// or the one on its way. A queue from none of them has its own tab before them, "Now Playing" as a
+    /// `.wmz` skin's playlist list says: its name (`playlistName`) would read as one of the source's playlists.
+    var playlistTabs: [PlaylistTab] {
+        let lit = litPlaylist
+        let queue = PlaylistTab(id: nil, name: "Now Playing", lit: lit == nil, isLoading: false)
+        let queueHasTab = !sourcePlaylists.contains { $0.id == openPlaylist }
+        return (queueHasTab ? [queue] : []) + sourcePlaylists.map {
+            PlaylistTab(id: $0.id, name: $0.name, lit: $0.id == lit, isLoading: $0.id == openingPlaylist)
+        }
+    }
+
+    /// The playlist whose tab is lit, by ID; nil for the queue's own.
+    var litPlaylist: String? {
+        [openingPlaylist, openPlaylist].compactMap { $0 }.first { id in sourcePlaylists.contains { $0.id == id } }
+    }
+
     /// Whether NullPlayer's music library is scanning (`prvMusicLibraryManager`'s background tasks).
     var libraryScanning = false
 
@@ -381,10 +419,17 @@ struct AIMPSkinPlayerSnapshot: Equatable, Sendable {
 struct AIMPSkinFrameFeedback: Sendable {
     /// Seconds on a free-running clock, for animators and timers.
     var clock = 0.0
-    /// 0…1 output level per channel, for meters, and the spectrum, 0…1 per band, for
-    /// visualization handlers and spectrum displays.
+    /// 0…1 output level per channel (AIMP's `LevelL`/`LevelR` over 145: `level(rms:)`), for meters, and
+    /// the spectrum, 0…1 per band, for visualization handlers and spectrum displays.
     var levelL = 0.0
     var levelR = 0.0
+
+    /// AIMP's `LevelL`/`LevelR` runs to this value; the 0–1 feedback is that over it.
+    static let levelFullScale = 145.0
+
+    /// A channel's 0–1 level from a `BlockLevelMeter` `.rms` block: AIMP's level is about 200 × RMS.
+    /// The fit and its evidence are in `AIMPSkinWindowTests.testTheMetersLevelIsTwoHundredTimesEachBlocksRMS`.
+    static func level(rms: Double) -> Double { min(1, rms * 200 / levelFullScale) }
     /// The mono mix, and each channel alone for a spectrum whose `Source` names one (`spectra[source]`).
     var spectra = AIMPSkinAnalyzer.Spectra.empty
     /// The spectrum over the last seconds, for spectrograms; empty unless the skin has one.

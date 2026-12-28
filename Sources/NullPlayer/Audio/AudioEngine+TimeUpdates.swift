@@ -66,24 +66,6 @@ extension AudioEngine {
     
     /// Start cast playback time tracking (called when cast playback begins)
     /// Note: Prefer initializeCastPlayback() for new casts to avoid flash on slow networks
-    /// Scan forward from currentIndex for the first Sonos-compatible track.
-    /// Updates currentIndex and returns the track, or nil if none found.
-    func advanceToFirstSonosCompatibleTrack() -> Track? {
-        var idx = currentIndex + 1
-        while idx < playlist.count {
-            let candidate = playlist[idx]
-            if CastManager.isSonosCompatible(candidate, allowUnknownSampleRate: true) {
-                currentIndex = idx
-                currentTrack = candidate
-                return candidate
-            }
-            NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                  candidate.title, candidate.url.pathExtension)
-            idx += 1
-        }
-        return nil
-    }
-
     func startCastPlayback(from position: TimeInterval = 0) {
         NSLog("AudioEngine: startCastPlayback from=%.1f track='%@'", position, currentTrack?.title ?? "nil")
         // CastManager has already updated activeSession with position and playbackStartDate
@@ -95,8 +77,12 @@ extension AudioEngine {
         state = .playing
         startTimeUpdates()
 
-        // Report cast playback start to Plex (for dashboard "Now Playing" and scrobbling)
-        if let track = currentTrack {
+        // Report cast playback start to Plex (for dashboard "Now Playing" and the play count)
+        // A Plex player reports its own plays, and a second report would count each one twice. This
+        // only ends the report of what was playing here before the cast.
+        if CastManager.shared.activeSession?.device.type == .plexPlayer {
+            PlexPlaybackReporter.shared.trackDidStop(at: position, finished: false)
+        } else if let track = currentTrack {
             PlexPlaybackReporter.shared.trackDidStart(track, at: position)
         }
 
@@ -119,7 +105,7 @@ extension AudioEngine {
         state = .playing
         startTimeUpdates()
 
-        // Report cast playback start to Plex (for dashboard "Now Playing" and scrobbling)
+        // Report cast playback start to Plex (for dashboard "Now Playing" and the play count)
         if let track = currentTrack {
             PlexPlaybackReporter.shared.trackDidStart(track, at: position)
         }
@@ -143,6 +129,25 @@ extension AudioEngine {
         castTrackDidFinish()
     }
     
+    /// The cast device went to another track of its own queue. Playing a track draws a new shuffle
+    /// order, but the device keeps to its queue.
+    func castDeviceDidSkip(to index: Int) {
+        let order = playOrder
+        playTrack(at: index)
+        adoptShuffleOrder(order, at: index)
+    }
+
+    /// Takes up a cast that went on while the app was quit. With shuffle on, the tracks of the
+    /// device's `queue` come first, in its order.
+    func rejoinCast(at index: Int, queue: [UUID], position: TimeInterval, isPlaying: Bool) {
+        selectTrackForDisplay(at: index)
+        let rows = Dictionary(playlist.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let queued = queue.compactMap { rows[$0] }
+        adoptShuffleOrder(queued + Set(playlist.indices).subtracting(queued).shuffled(), at: index)
+        startCastPlayback(from: position)
+        if !isPlaying { pauseCastPlayback() }
+    }
+
     /// Reset cast time to 0 but keep cast session active
     /// Used when user presses stop - allows playing another track without re-selecting device
     func resetCastTime() {
@@ -282,7 +287,7 @@ extension AudioEngine {
             self.delegate?.audioEngineDidUpdateTime(current: current, duration: trackDuration)
             self.checkpointActiveRadioSessionIfNeeded()
             
-            // Update Plex playback position (for scrobble threshold detection)
+            // Update Plex playback position (for the timeline updates)
             PlexPlaybackReporter.shared.updatePosition(current)
             
             // Update Subsonic playback position (for scrobbling)
@@ -326,11 +331,13 @@ extension AudioEngine {
                 self.decaySpectrum()
             }
 
-            // Check for cue track boundary crossing (gapless within a single backing file)
-            self.advanceCueTrackIfBoundaryCrossed()
-
             // Fade Out Only fades this track's end; the normal end-of-track advance plays the next.
+            // Before the cue mark is checked, which can change the track that `current` belongs to.
             self.refreshEndFade(at: current)
+
+            // End a cue track at its mark: gapless into the sheet's next song, or as any track ends.
+            // The checks below are about the track that `current` belongs to.
+            if self.finishCueTrackIfMarkReached(at: current) { return }
 
             // Check if we should start crossfade (Sweet Fades)
             if self.crossfadesTracks && !self.isCrossfading && !self.isCastingActive && self.state == .playing {
@@ -345,7 +352,8 @@ extension AudioEngine {
             if self.isCastingActive,
                isCastPlaying,  // Casting is playing (not paused)
                trackDuration > 0,
-               current >= trackDuration - 0.5 {  // Within 0.5s of end
+               current >= trackDuration - 0.5,  // Within 0.5s of end
+               CastManager.shared.castTrackEndIsPredicted {
                 NSLog("AudioEngine: Cast track finished, advancing to next")
                 self.castTrackDidFinish()
             }
@@ -355,22 +363,15 @@ extension AudioEngine {
         timeUpdateTimer = timer
     }
 
-    /// Pure logic to determine if a cue boundary should be crossed.
-    /// Separated from audio state for testability.
+    /// Pure logic to determine if the current track has reached the mark where the next row's begins.
+    /// Separated from audio state for testability. Whether that row plays next is the caller's to check.
     /// Returns the next index if a boundary crossing should occur, or nil if not.
     static func shouldAdvanceCueTrackAtBoundary(
         currentIndex: Int,
         currentTime: TimeInterval,
         currentTrack: Track?,
-        playlist: [Track],
-        shuffleEnabled: Bool,
-        repeatEnabled: Bool
+        playlist: [Track]
     ) -> Int? {
-        // Guard: shuffle and repeat-single disable gapless within cues
-        guard !shuffleEnabled && !repeatEnabled else {
-            return nil
-        }
-
         // Guard: current track must have cue offsets. `currentTime` is track-relative
         // (reset to 0 on each cue advance), but cueEndOffset/cueStartOffset are absolute
         // positions in the backing file — so compare against the track-relative length.
@@ -386,9 +387,13 @@ extension AudioEngine {
 
         let nextTrack = playlist[currentIndex + 1]
 
-        // Only advance if next track is from the same backing file (same cueSourceURL)
+        // Only advance if the next row goes on where this one ends: the same sheet and backing file (a
+        // sheet opened through an audio file plays that file, not its FILE line's), and its next song,
+        // which it is not after a move or a removal of rows
         guard let currentCueSourceURL = currentTrack?.cueSourceURL,
-              nextTrack.cueSourceURL == currentCueSourceURL else {
+              nextTrack.cueSourceURL == currentCueSourceURL,
+              nextTrack.url == currentTrack?.url,
+              nextTrack.cueStartOffset == cueEnd else {
             return nil
         }
 
@@ -400,35 +405,50 @@ extension AudioEngine {
         return currentIndex + 1
     }
 
-    /// Advance to the next cue track if a boundary is crossed within a single backing file.
-    /// This provides gapless playback across virtual cue tracks by detecting when the current
-    /// playback time reaches the end of the current cue segment.
-    private func advanceCueTrackIfBoundaryCrossed() {
-        // Guard: only applies to local playback
-        guard !isStreamingPlayback && audioFile != nil else {
-            return
+    /// Ends a cue track at its mark; the audio is scheduled to the end of the file. Where the next row is
+    /// the sheet's next song and plays next, the audio just runs on into it (gapless). Anywhere else (rows
+    /// moved or removed, a shuffle that goes elsewhere, Repeat One, the last row) the song ends here as a
+    /// track ends at the end of its file, and the load that follows stops the audio.
+    /// Returns whether the track ended, so that the rest of the tick leaves the next one alone.
+    private func finishCueTrackIfMarkReached(at position: TimeInterval) -> Bool {
+        // Guard: only applies to local playback. A cast ends its own tracks, and a crossfade is already on its
+        // way to the next one.
+        guard !isStreamingPlayback, !isCastingActive, !isCrossfading, audioFile != nil,
+              currentTrack?.cueEndOffset != nil, position >= duration else {
+            return false
         }
 
-        // Determine if we should advance using the pure decision function
         guard let nextIndex = AudioEngine.shouldAdvanceCueTrackAtBoundary(
             currentIndex: currentIndex,
-            currentTime: currentTime,
+            currentTime: position,
             currentTrack: currentTrack,
-            playlist: playlist,
-            shuffleEnabled: shuffleEnabled,
-            repeatEnabled: repeatEnabled
-        ) else {
-            return
+            playlist: playlist
+        ), upcomingIndices.first == nextIndex else {
+            // A successor scheduled behind the rest of the file would be handed over to now, too early.
+            clearGaplessSuccessor()
+            // The next track's `play()` starts the clock again. A load that has to wait (the audio graph is not
+            // ready) leaves it stopped, or every tick would end another track.
+            stopTimeUpdates()
+            trackDidFinish()
+            return true
         }
+        // The song ended, though its file did not: End of Current Track in the sleep timer waits for this.
+        if let finishedTrack = currentTrack {
+            NotificationCenter.default.post(name: .audioTrackDidFinishNaturally, object: self, userInfo: ["track": finishedTrack])
+        }
+        commitShufflePlaybackAdvance(to: nextIndex)
 
-        // Advance to next cue track and reset time tracking
+        // Advance to next cue track and reset time tracking. The audio is already this far into it; from 0,
+        // each mark would be noticed later than the one before.
+        let elapsed = max(0, currentTime - duration)
         currentIndex = nextIndex
         currentTrack = playlist[nextIndex]
-        _currentTime = 0
-        lastReportedTime = 0
-        playbackStartDate = Date()  // Critical: restart the 0-relative clock
+        _currentTime = elapsed
+        lastReportedTime = elapsed
+        playbackStartDate = Date()  // Critical: restart the track-relative clock
 
         NSLog("AudioEngine: Advanced to cue track %d ('%@') at boundary", currentIndex, currentTrack?.title ?? "Unknown")
+        return true
     }
 
     func handleRadioSessionPlaybackStateChange(from oldState: PlaybackState, to newState: PlaybackState) {
@@ -593,162 +613,29 @@ extension AudioEngine {
             }
         }
 
-        // Capture previous index before any changes (for rollback on cast failure)
-        let previousIndex = currentIndex
-        let previousTrack = currentTrack
-        let shuffleSnapshot = captureShufflePlaybackState()
-        
-        if repeatEnabled {
-            if shuffleEnabled {
-                // Repeat mode + shuffle: follow the shuffled cycle, skipping Sonos-incompatible formats
-                let isSonos = CastManager.shared.isCastingToSonos
-                var foundCompatibleTrack = false
-                while let nextIndex = nextShuffleIndexForPlaybackAdvance() {
-                    currentIndex = nextIndex
-                    if !isSonos || CastManager.isSonosCompatible(playlist[nextIndex], allowUnknownSampleRate: true) {
-                        foundCompatibleTrack = true
-                        break
-                    }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                          playlist[nextIndex].title,
-                          playlist[nextIndex].url.pathExtension)
-                }
-                if !foundCompatibleTrack {
-                    Task {
-                        await CastManager.shared.softStopForActiveDevice()
-                        await MainActor.run { self.isAdvancingCastTrack = false }
-                    }
-                    return
-                }
-            }
-            // Cast the same or new random track
-            let track = playlist[currentIndex]
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-            
-            // For local files, defer UI update until cast completes
-            if !isLocalFile {
-                currentTrack = track
-            }
-            
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("castTrackDidFinish: failed to cast: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    await MainActor.run {
-                        self.currentIndex = previousIndex
-                        self.currentTrack = previousTrack
-                        self.restoreShufflePlaybackState(shuffleSnapshot)
-                    }
-                }
-                await MainActor.run { self.isAdvancingCastTrack = false }
-            }
-        } else if !playlist.isEmpty {
-            if shuffleEnabled {
-                // Shuffle without repeat: advance through the current shuffled cycle once
-                let isSonos = CastManager.shared.isCastingToSonos
-                var foundCompatibleTrack = false
-                while let nextIndex = nextShuffleIndexForPlaybackAdvance() {
-                    currentIndex = nextIndex
-                    if !isSonos || CastManager.isSonosCompatible(playlist[nextIndex], allowUnknownSampleRate: true) {
-                        foundCompatibleTrack = true
-                        break
-                    }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                          playlist[nextIndex].title,
-                          playlist[nextIndex].url.pathExtension)
-                }
-                if !foundCompatibleTrack {
-                    Task {
-                        await CastManager.shared.softStopForActiveDevice()
-                        await MainActor.run { self.isAdvancingCastTrack = false }
-                    }
-                    return
-                }
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes
-                if !isLocalFile {
-                    currentTrack = track
-                }
-                
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("castTrackDidFinish: failed to cast shuffle: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        await MainActor.run {
-                            self.currentIndex = previousIndex
-                            self.currentTrack = previousTrack
-                            self.restoreShufflePlaybackState(shuffleSnapshot)
-                        }
-                    }
-                    await MainActor.run { self.isAdvancingCastTrack = false }
-                }
-            } else if currentIndex < playlist.count - 1 {
-                // More tracks to play — advance, skipping Sonos-incompatible formats
-                currentIndex += 1
-                let isSonos = CastManager.shared.isCastingToSonos
-                while currentIndex < playlist.count {
-                    if !isSonos || CastManager.isSonosCompatible(playlist[currentIndex], allowUnknownSampleRate: true) { break }
-                    NSLog("AudioEngine: Skipping '%@' (%@) — not supported by Sonos",
-                          playlist[currentIndex].title,
-                          playlist[currentIndex].url.pathExtension)
-                    currentIndex += 1
-                }
-                guard currentIndex < playlist.count else {
-                    Task {
-                        await CastManager.shared.softStopForActiveDevice()
-                        await MainActor.run { self.isAdvancingCastTrack = false }
-                    }
-                    return
-                }
-                let track = playlist[currentIndex]
-                let isLocalFile = !track.isRadioStream && track.url.isFileURL
-                
-                // For local files, defer UI update until cast completes
-                if !isLocalFile {
-                    currentTrack = track
-                }
-                
-                Task {
-                    do {
-                        try await CastManager.shared.castNewTrack(track)
-                        if isLocalFile {
-                            await MainActor.run {
-                                self.currentTrack = track
-                            }
-                        }
-                    } catch {
-                        NSLog("castTrackDidFinish: failed to cast next: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                        await MainActor.run {
-                            self.currentIndex = previousIndex
-                            self.currentTrack = previousTrack
-                            self.restoreShufflePlaybackState(shuffleSnapshot)
-                        }
-                    }
-                    await MainActor.run { self.isAdvancingCastTrack = false }
-                }
-            } else {
-                // End of playlist - apply the active device's stop policy.
-                Task {
-                    await CastManager.shared.softStopForActiveDevice()
-                    await MainActor.run { self.isAdvancingCastTrack = false }
-                }
-            }
-        } else {
+        let previous = queuePosition
+        guard !playlist.isEmpty else {
             isAdvancingCastTrack = false
+            return
+        }
+        guard let next = castIndexAfterFinish() else {
+            endCastQueue()
+            return
+        }
+        currentIndex = next
+        castCurrentRow("castTrackDidFinish") { error in
+            if error != nil { self.restoreQueuePosition(previous) }
+            // Nothing left the device can play ends the queue. Back on the finished track with its clock
+            // still at the end, the next tick would finish it again, and record another play.
+            if case CastError.nothingPlayable? = error { self.endCastQueue() } else { self.isAdvancingCastTrack = false }
+        }
+    }
+
+    /// The queue ran out during a cast: apply the active device's stop policy.
+    private func endCastQueue() {
+        Task {
+            await CastManager.shared.softStopForActiveDevice()
+            await MainActor.run { self.isAdvancingCastTrack = false }
         }
     }
     

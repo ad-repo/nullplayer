@@ -193,7 +193,8 @@ class CLIDisplay {
                                         playback flags are given)
 
         OPTIONS:
-            --shuffle                   Enable shuffle
+            --shuffle                   Enable shuffle (of whole albums, if Shuffle by
+                                        Album was last on in the app)
             --repeat-all                Repeat entire playlist
             --repeat-one                Repeat current track
             --volume <0-100>            Set volume
@@ -204,7 +205,7 @@ class CLIDisplay {
             --tuning-offset-cents <n>   Direct tuning offset in cents
             --cast <device[,rooms…]>    Cast to device. For Sonos, a comma-separated
                                         list groups the extra rooms onto the first
-            --cast-type <type>          Filter: sonos, chromecast, dlna
+            --cast-type <type>          Filter: sonos, chromecast, dlna, plex
             --sonos-rooms <rooms>       Extra Sonos rooms to group (comma-separated;
                                         merged with any rooms listed in --cast)
             --folder <name>             Radio folder: all, favorites, top-rated,

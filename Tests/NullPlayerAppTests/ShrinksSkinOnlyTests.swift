@@ -18,11 +18,11 @@ final class ShrinksSkinOnlyTests: XCTestCase {
 
     func testTheFamiliesThatShrinkTheSkinOnly() {
         XCTAssertEqual(PlayerUIControllerFamily.allCases.filter(\.shrinksSkinOnly),
-                       [.winampModern, .wmp, .audion, .sonique, .aimp])
+                       [.winampModern, .wmp, .audion, .sonique, .aimp, .plexamp])
     }
 
     func testBelow100PercentOnlyTheSkinShrinks() {
-        for mode in [PlayerUIMode.winampModern, .wmp, .audion, .sonique, .aimp] {
+        for mode in [PlayerUIMode.winampModern, .wmp, .audion, .sonique, .aimp, .plexamp] {
             useMode(mode)
             manager.uiScaleLevel = .p50
             XCTAssertEqual(manager.playerScale, 0.5, mode.displayName)
@@ -32,7 +32,7 @@ final class ShrinksSkinOnlyTests: XCTestCase {
     }
 
     func testAbove100PercentEverythingScales() {
-        for mode in [PlayerUIMode.winampModern, .wmp, .audion, .sonique, .aimp] {
+        for mode in [PlayerUIMode.winampModern, .wmp, .audion, .sonique, .aimp, .plexamp] {
             useMode(mode)
             manager.uiScaleLevel = .p150
             XCTAssertEqual(manager.playerScale, 1.5, mode.displayName)

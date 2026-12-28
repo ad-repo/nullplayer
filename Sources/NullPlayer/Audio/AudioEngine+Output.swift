@@ -9,7 +9,8 @@ extension AudioEngine {
     
     /// Analyze audio file and apply normalization gain asynchronously.
     /// Uses a separate file handle so playback startup stays responsive.
-    func analyzeAndApplyNormalization(file: AVAudioFile, generation: Int? = nil) {
+    /// The result belongs to the file, so a seek or another cue song of the same file does not void it.
+    func analyzeAndApplyNormalization(file: AVAudioFile) {
         guard volumeNormalizationEnabled else {
             normalizationGain = 1.0
             applyNormalizationGain()
@@ -19,7 +20,6 @@ extension AudioEngine {
         let source = LocalAudioFile.analysisSource(of: file)
         let analysisURL = source.backingURL
         let sourceURL = source.sourceURL
-        let expectedGeneration = generation ?? playbackGeneration
         normalizationGain = 1.0
         applyNormalizationGain()
 
@@ -45,7 +45,6 @@ extension AudioEngine {
                     guard let self else { return }
                     guard self.normalizationAnalysisToken == token,
                           self.volumeNormalizationEnabled,
-                          self.playbackGeneration == expectedGeneration,
                           self.currentTrack?.url == sourceURL,
                           !self.isStreamingPlayback else { return }
                     self.normalizationGain = gain

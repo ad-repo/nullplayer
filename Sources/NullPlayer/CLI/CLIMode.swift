@@ -43,6 +43,9 @@ struct CLIOptions {
 
     // Library selection
     var library: String?
+    /// Never select another library (`CLISourceResolver.ensureMusicLibrarySelected`). Not a flag: the phone
+    /// remote's rows set it.
+    var keepsLibrary = false
 
     // Radio folder
     var folder: String?

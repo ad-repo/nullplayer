@@ -121,7 +121,7 @@ extension AIMPSkinAIMP3 {
             case .scrollBar: return .playlistScrollBar(thumb: spec.thumb, arrows: spec.arrows)
             case .panel: return key(.picture)
             case .rating: return .rating(keyed(.picture), indent: digits.indent)
-            case .gauge: return .gauge(reaction: nil)
+            case .gauge: return .gauge(spec.gauge)
             }
         }
 

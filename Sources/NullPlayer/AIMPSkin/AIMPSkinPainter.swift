@@ -198,6 +198,7 @@ final class AIMPSkinPainter {
             drawKey(control, key, image: image, frame: frame, caption: caption.text, captionFont: caption.font, glyphFirst: caption.glyphFirst, in: rect)
         case .picture: paint(image, in: rect)
         case .frame(let frame): paint(image, in: rect, frame: frame)
+        case .bar(let fraction, let edge): drawBar(image, fraction: fraction, edge: edge, in: rect)
         case .digits(let value, let digits): drawDigits(image, value: value, digits: digits, in: rect)
         case .time(let seconds, let digits, let colons): drawTime(image, seconds: seconds, digits: digits, colons: colons, in: rect)
         case .slider(let slider, let fraction, let thumb): drawSlider(slider, image: image, fraction: fraction, thumb: thumb, in: rect)
@@ -212,9 +213,7 @@ final class AIMPSkinPainter {
             drawScrollBar(image, thumb: thumb, length: length, share: share, track: track, arrows: arrows, in: rect)
         case .search(let text, let font, let fill, let hint, let indent):
             drawSearch(text, font: font, fill: fill, hint: hint, indent: indent, image: image, in: rect)
-        case .tabControl(let tabs, let library, let playing): drawTabControl(tabs, library: library, playing: playing, image: image, in: rect)
-        case .playlistTabs(let tabs, let playing): drawPlaylistTabs(tabs, playing: playing, image: image, in: rect)
-        case .pageTabs(let tabs, let pageTabs): drawPageTabs(tabs, pageTabs, image: image, in: rect)
+        case .tabs(let tabs, let picture, let clip): drawTabs(tabs, picture: picture, clip: clip, image: image, in: rect)
         case .playlistBox(let font, let centred): drawPlaylistBox(image, font: font, centred: centred, in: rect)
         case .equalizer(let preamp, let curve): drawEqualizer(preamp: preamp, curve: curve, image: image, in: rect)
         case .coverArt(let cover): drawCoverArt(cover, mask: control.maskFrame, image: image, in: rect)

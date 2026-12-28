@@ -1,0 +1,59 @@
+import AppKit
+import XCTest
+@testable import NullPlayer
+
+/// The player's window as a skin is presented in it.
+@MainActor
+final class PlexampSkinMainWindowTests: XCTestCase {
+    private func skin(_ name: String, _ more: [String: Any] = [:]) throws -> (skin: PlexampPresentedSkin, url: URL) {
+        let json: [String: Any] = ["format": 0, "name": name, "root": ["type": "box", "style": ["flex": 1]]].merging(more) { $1 }
+        let url = URL(fileURLWithPath: "/\(name).json")
+        return (PlexampPresentedSkin(skin: try PlexampSkin(package: PlexampSkinPackage(url: url, name: name, json: json, root: nil))), url)
+    }
+
+    /// A portrait-only skin makes a wide window tall, once, and the next skin with a landscape gets the wide one back.
+    func testAPortraitOnlySkinIsGivenATallWindow() throws {
+        let controller = PlexampSkinMainWindowController()
+        controller.prepareForUITeardown()
+        let window = try XCTUnwrap(controller.window)
+        let wide = try skin("wide", ["landscape": "root"]), tall = try skin("tall")
+        controller.present(wide, error: nil)
+        let before = window.frame.size
+        XCTAssertGreaterThan(before.width, before.height)
+
+        controller.present(tall, error: nil)
+        XCTAssertGreaterThanOrEqual(window.frame.height, window.frame.width * 1.6)
+        controller.present(wide, error: nil)
+        XCTAssertEqual(window.frame.size, before)
+
+        // Sized by the user since: neither the same skin presented again nor the next one takes it from them.
+        controller.present(tall, error: nil)
+        window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: 500, height: 400)), display: false)
+        controller.present(tall, error: nil)
+        XCTAssertEqual(window.frame.size, NSSize(width: 500, height: 400))
+        controller.present(wide, error: nil)
+        XCTAssertEqual(window.frame.size, NSSize(width: 500, height: 400))
+    }
+
+    func testATallWindowIsKeptAndANewOneStaysOnTheScreen() throws {
+        let screen = NSRect(x: 0, y: 0, width: 1200, height: 700)
+        XCTAssertNil(PlexampSkinMainWindowController.tallFrame(for: NSRect(x: 0, y: 0, width: 400, height: 660), on: screen))
+        let made = try XCTUnwrap(PlexampSkinMainWindowController.tallFrame(for: NSRect(x: 1000, y: 300, width: 960, height: 640), on: screen))
+        XCTAssertTrue(screen.contains(made), "\(made)")
+    }
+
+    /// A skin's missing files and broken shaders are told, and it is worn all the same.
+    func testASkinsProblemsAreListedAndItIsStillWorn() throws {
+        let broken = try skin("broken", ["landscape": "root", "shaders": ["bad": "half4 main(float2 p) { return nonsense; }"],
+                                         "root": ["type": "text", "text": "a", "font": "fonts/a.ttf", "images": ["atlas": "pictures/b.png"]]])
+        XCTAssertEqual(broken.skin.problems.prefix(2), ["'fonts/a.ttf' is missing", "'pictures/b.png' is missing"])
+        if MTLCreateSystemDefaultDevice() != nil {
+            XCTAssertTrue(broken.skin.problems.last?.hasPrefix("shader 'bad' doesn't compile") == true, "\(broken.skin.problems)")
+        }
+        let controller = PlexampSkinMainWindowController()
+        controller.prepareForUITeardown()
+        controller.present(broken, error: nil)
+        XCTAssertEqual(controller.loadedSkinURL, broken.url)
+        XCTAssertEqual(try skin("sound").skin.problems, [])
+    }
+}

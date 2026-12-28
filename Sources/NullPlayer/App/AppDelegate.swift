@@ -63,6 +63,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NowPlayingManager.shared.setup()
         // The MCP endpoint, when its switch is on (by default in a debug build) or the bridge launched us.
         MCPServer.shared.startIfWanted()
+        PhoneRemoteServer.shared.startIfWanted()
         
         // Set up audio engine delegate
         windowManager.audioEngine.delegate = self
@@ -137,6 +138,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             AppStateManager.shared.startAutosave()
             self?.loadDiagnosticWMPSkinIfRequested()
             self?.loadDiagnosticAudionFaceIfRequested()
+            #if DEBUG
+            self?.loadDiagnosticPlexampSkinIfRequested()
+            #endif
             // Everything the launch puts on screen is finally up: the player at its restored frame,
             // the skin's own windows at their final sizes, and any hosted window the session had
             // open. This is the first moment a `.wal` arrangement can be computed — see
@@ -153,6 +157,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.windowManager.enterCompactWindow(treatMainAsVisible: true)
                 if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
             }
+            MarbleMode.shared.start()
         }
         
         // Mark app as ready for file opens
@@ -209,6 +214,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     #if DEBUG
+    /// `-uiMode plexamp -plexampSkinPath /absolute/skin.plexampskin` (or a `skin.json`): install and
+    /// wear that skin, as the Skins menu's Load Skin does. DEBUG only: a harness hook.
+    private func loadDiagnosticPlexampSkinIfRequested() {
+        guard windowManager.uiMode == .plexamp,
+              let path = UserDefaults.standard.string(forKey: "plexampSkinPath"), path.hasPrefix("/"),
+              let controller = windowManager.mainWindowController as? PlexampSkinMainWindowController else { return }
+        controller.importSkin(from: URL(fileURLWithPath: path))
+    }
+
     /// DEBUG-only Phase 1 acceptance loop. Repeatedly live-switches through all four UI modes and
     /// verifies the running main-window controller matches the target mode's controller family
     /// after each swap. Logs `WINAMP-MODERN-ACCEPTANCE: PASS/FAIL` and terminates. Because
@@ -239,6 +253,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return controller is AIMPSkinMainWindowController
             case .cube:
                 return controller is CubeWindowController
+            case .plexamp:
+                return controller is PlexampSkinMainWindowController
             }
         }
 
@@ -325,6 +341,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationWillTerminate(_ notification: Notification) {
+        // Hands the motion sensor's driver back as it was; a no-op unless marbles are up.
+        MarbleMode.shared.restore()
         windowManager.audioEngine.flushActiveRadioSession()
         // A knob turned in the last half second is saved now rather than lost.
         windowManager.audioEngine.soundEffectsController.savePending()
@@ -455,6 +473,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(ContextMenuBuilder.mcpServerItem())
         appMenu.addItem(ContextMenuBuilder.analysisIndexItem())
+        appMenu.addItem(ContextMenuBuilder.phoneRemoteItem())
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Quit nullPlayer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return appMenu

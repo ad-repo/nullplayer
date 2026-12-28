@@ -4,22 +4,63 @@
 
 ### New features
 
-#### Intel Macs (experimental)
-
 - **Intel build.** `NullPlayer-Intel.dmg` is a separate download for Intel Macs, with its own versioned copy. It is **experimental and not tested on Intel hardware**: it was checked only under Rosetta on Apple Silicon. Report problems at https://github.com/ad-repo/nullplayer/issues (related request: #463). The Apple Silicon `NullPlayer.dmg` keeps its name and stays Apple Silicon only. The update check offers each Mac its own DMG.
+- **A CD for missing album art.** In the library's Flow, Tiles and album screens, an item with no art shows
+  a plain CD in place of a flat square that was hard to see on light skins. **Libraries ▸ Missing Album
+  Art ▸ Choose Image...** uses a picture of your own, and **Default CD** goes back (#1263).
+- **Phone Remote.** **nullPlayer ▸ Phone Remote ▸ Allow Phone Remote** shows a QR code; scan it and the phone's
+  browser controls the player, with no app to install: play, seek, volume, shuffle, repeat, the sleep timer, the
+  queue, and search over every connected source. Off by default, and only for paired phones. The connection
+  isn't encrypted, so use it on a network you trust (#1273).
+- **Marble Mode.** **Windows ▸ Marble Mode** turns every open window into a glass marble showing that window, which
+  drops to the bottom of the screen. Toss them around; double-click one and the windows come back where they
+  were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
+  Style** picks Glass, Cat's-Eye, Steel or Galaxy, and **Marble Size** Small, Medium or Large. On Apple silicon
+  MacBooks they roll as you tilt the Mac. The Dock stops them, and lifts them when it slides in (#1281).
+
+### Fixes and improvements
+
+- **Spectrum Analyzer vis_classic passes Metal validation.** Its frame is copied into the window's drawable, which the
+  analyzer's layer now allows while vis_classic is the mode; the other modes keep their write-only layer. This applies
+  to the embedded and windowed Spectrum Analyzer in every skin family that shows it, on Apple silicon and Intel. No
+  visible fault is known on Apple silicon, where the Metal debug layer reported the copy repeatedly; the Intel build
+  aborted under the debug layer (found with the Intel DMG work, #463).
+- **ClassicPro (cPro) skins:**
+  - The bars between the library and the playlist, and between the playlist and the view above it, can be
+    dragged. Dragging one did nothing (#1264).
+  - The playlist's search shows its results above the player. They opened behind it with **Always On Top**
+    on, and searching a long playlist stopped the app for seconds (#1265).
+  - The Browser tab opens NullPlayer's search page, not the engine's old home page, whose address now
+    leads to advertising (#1261).
+  - Importing the ClassicPro engine says when it is installed (#1267).
+  - cPro Satin Carbon's song title and artist take the size, font and colour the skin gives them (#1266).
+  - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
+- **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
+  small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
+  faded the other way round.
+
+## 1.1.1
+
+### Fixes
+
+- **NullPlayer no longer crashes at launch on Winamp Modern skins with a visualizer in the player.** 1.1.0
+  crashed while loading such a skin, cPro Winamp3000 for one, and since it reopens your last skin it
+  crashed again at every start (#1274).
+
+## 1.1.0
+
+### New features
 
 #### Skins
 
-- **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family. **This
-  Mac** lists every installed skin, searchable by name, each with a preview; clicking one applies it,
-  switching family first if another is on screen. **nullplayer.fyi** lists the site's certified skins
-  with their thumbnails, and one installed here is marked **Installed** and applies on click. A
-  preview is a snapshot of the player taken when the Search window comes to the front while the skin
-  is on screen, else the site's thumbnail (#1198).
-- **Search Skins' Webamp Classic tab.** It searches the Webamp Skin Museum's Classic skins (about
-  106,000) and shows each one's screenshot. Clicking a skin applies it from any family; one not
-  installed is downloaded into the Skins folder first, after checking it is the file the museum lists.
-  The nullplayer.fyi tab now lists every family but Classic (#1207).
+- **Search Skins.** **Skins ▸ Search Skins...** opens one window over every skin family, searchable by
+  name and narrowed to one family from a menu, each skin with a preview. Clicking a skin on **This Mac**
+  applies it, switching family first if another is on screen. **nullplayer.fyi** lists the site's certified
+  skins of every family but Classic, and **Webamp Classic** searches the Webamp Skin Museum's Classic skins
+  (about 106,000): clicking one not installed downloads it, checks it is the file the museum lists, and
+  applies it. A preview is a snapshot of the player, else the site's thumbnail, else, for most families, the
+  skin drawn without applying it (#1198, #1207, #1256).
 - **Favorite skins.** **Skins ▸ Favorites** holds the skins you star, of every family. **⌘D** adds or
   removes the skin on screen, and **⇧⌘]** and **⇧⌘[** step through the favorites, switching family where
   needed. In Search Skins, the star on an installed skin does the same, and **Favorites** lists only those (#1228).
@@ -27,6 +68,30 @@
   Audion, Sonique or AIMP skin, the library, equalizer, Equalizer Studio, lyrics and other NullPlayer
   windows wear brushed metal like its face:
   steel, aluminum, gunmetal, black, brass or bronze, the finishes the Original-Metal skins use.
+- **Plexamp 5 skins.** **Skins ▸ Plexamp 5** wears Plexamp 5's skins, a
+  `.plexampskin` bundle or a bare `skin.json`, including every skin that ships with Plexamp, laid out
+  as Plexamp's desktop player draws them (known per-skin differences are tracked in `tasks/PLEXAMP_TASKS.md`): 960×640 with the skin's own queue beside the player, dark
+  unless **Light Theme** is on. Its queue shows the playing track and up to 30 either side (the **Playlist Editor** shows them all), and takes the playlist menu, swipes and drags; ratings, casting,
+  Skin Settings, UI Size and VoiceOver work with it, a skin's down arrow opens and closes the library, its album and artist keys open the library there, and it draws its frames on a thread of its own. A skin made only
+  for a tall window gets one, and the log says what a skin with missing files or broken shaders draws without (#1253).
+
+#### Playback
+
+- **Cast to other Plex players.** **Output ▸ Plex Players** plays the queue on another Plex player on the
+  network, such as Plexamp or Caldera. The player gets the songs from the Plex server itself, and
+  NullPlayer stays its remote control: play, pause, next, previous, seek and volume. Songs that aren't on
+  a Plex server are passed over, and the player goes on playing when NullPlayer quits. From the CLI:
+  `--cast "<player>" --cast-type plex`. (#1269, thanks @tmichelbrink)
+- **Shuffle by Album.** **Shuffle ▸ Shuffle by Album**, in the right-click and Playback menus: whole albums
+  play in random order, each from its first song to its last. It works with every skin's Shuffle button.
+  **Shuffle** is now a submenu; **Shuffle ▸ Shuffle** switches it on and off (#1241).
+- **Next Album and Previous Album.** In the same **Shuffle** submenu, with **⌥⌘B** and **⌥⌘Z** in every
+  skin (#1241).
+- **A cue sheet's song ends where the sheet says.** With songs moved or removed, shuffled, or under Repeat,
+  a song played on through the rest of its file before the next one started. The time shown no longer falls
+  a little further behind the audio with each song of a sheet played in order (#1241).
+- **Volume normalization is kept after an early seek.** Seeking in the first moments of a song could leave
+  it at its original loudness (#1241).
 
 #### Classic skins and Audion faces
 
@@ -41,18 +106,23 @@
 
 ### Fixes and improvements
 
-- **Spectrum Analyzer vis_classic passes Metal validation.** Its frame is copied into the window's drawable, which the
-  analyzer's layer now allows while vis_classic is the mode; the other modes keep their write-only layer. This applies
-  to the embedded and windowed Spectrum Analyzer in every skin family that shows it, on Apple silicon and Intel. No
-  visible fault is known on Apple silicon, where the Metal debug layer reported the copy repeatedly; the Intel build
-  aborted under the debug layer (found with the Intel DMG work, #463).
-
 - **BPM detection builds from source.** aubio's tempo code (0.4.9) is compiled into NullPlayer, so a
   source build no longer needs `brew install aubio`, and the app links for Intel Macs (#1060, M82). The
   bundle no longer carries libsndfile, FLAC, Opus, LAME or mpg123, which only aubio used. The app
   now builds for x86_64 (Intel), tested under Rosetta only.
 - **Smaller app and download.** The app bundle carries only the code its own architecture runs. The
   video, MilkDrop, Ogg and Vorbis libraries no longer bring their unused Intel half to Apple Silicon.
+
+#### Casting
+
+- **Each song of a `.cue` sheet casts its own part of the file.** Every song played the file from its
+  start, so they all sounded like the first one; and the sheet's last song was listed as long as the whole
+  file (#1249).
+- **A cast passes over a song it can't play** and says so: a file that is gone, a format Sonos refuses, or
+  a video on a speaker. The song shown is the one you hear. Before, a missing file on Sonos ran the clock in
+  silence for up to 30 seconds and could stop the queue there (#1249).
+- **Fixed: a failed cast after Skip 10 tracks showed the wrong track.** The queue goes back to the song you
+  hear.
 
 #### Skins
 
@@ -68,8 +138,25 @@
 
 #### Playback
 
+- **Fixed: Plex counts a song once.** Every song played from Plex added two plays on the server: one the
+  server counts itself about halfway through, and one NullPlayer sent at 90%. Plays already counted
+  twice stay as they are (#1235).
 - **Fixed: streams no longer crash the app when Playback Speed isn't 1.0×.** At 1.25× or faster the app
   quit as soon as a server track or radio station started playing; nearer 1.0× it could quit later (#1177).
+
+#### Library
+
+- **Fixed: the library reopens on Plex.** Quit with the library open on Plex, it usually came back on Local Files
+  and stayed there on later launches. It now stays on Plex and says it is loading while Plex connects. A server that
+  can't be reached, or a Plex login that can't be read, no longer changes the saved source, and the library goes back
+  to Plex once the account is linked again (#1232).
+- **Fixed: a Plex server that is off shows an error in the library.** The library connected to it again and again,
+  many times a second, and only ever said it was loading. **F5** now tries again, also when the server answered but could
+  not list its libraries, and lists the account's servers when the launch could not (#1232).
+- **Added: Refresh Plex Servers in the library's source menu,** shown when a Plex account is linked but its servers
+  could not be listed, as after a launch without a network (#1232).
+- **Fixed: an Emby server that is off no longer keeps the library connecting.** With the library on Emby it connected
+  again after every failure, thousands of times a second when the server refused it. It now shows the error (#1232).
 
 #### UI Size
 
@@ -114,6 +201,10 @@
   stay inside the title bar at large UI Sizes, and the default skin's M and W lose a stray stroke (#1226).
 
 #### AIMP skins
+
+- **Your playlists in the skin's playlist tabs.** A skin with playlist tabs lists the playlists of the source the
+  library is on. Double-click one to play it: it replaces the queue. The skin's "Playlists list" key lists them all
+  in a menu (#1240).
 
 **Fixed: spectrum and visualization**
 
@@ -180,6 +271,11 @@
 - Tiled pictures tile instead of stretching (Trident 4) (#1146).
 - M5's top row has no empty space between the title and volume (#1168).
 - Analogue's About window shows no stray black text (#1161).
+- Level meters move with the music in AIMP 2 and 3 skins (Gentator v1.0), and bar meters light as far as the
+  level, from the side the skin sets, instead of all or nothing, in every AIMP skin (220V AIO, CYBERWAVE). AIMP
+  skins' meters no longer run hot: they read the level as AIMP does, and swing with each beat (#1238).
+- AIMP 3 skins' keys and switches are clicked where the skin says, as in AIMP: Gentator v1.0's, NVIDIA's and
+  GREEX v2.0's transport keys no longer mute the player (#1242).
 
 #### Sound Effects
 

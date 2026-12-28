@@ -234,6 +234,15 @@ extension WinampModernScriptRuntime {
         componentHost?.playlistSnapshot() ?? host.componentTextProvider?() ?? .empty
     }
 
+    var playlistTrackCount: Int { componentHost?.playlistTrackCount ?? playlistSnapshot.trackCount }
+
+    /// The queue entry at `index`, or nil off either end. The live host answers one row at a time,
+    /// where a snapshot would rebuild every row for each read.
+    func playlistRow(_ index: Int) -> WinampModernPlaylistRow? {
+        guard let componentHost else { return playlistSnapshot.row(at: index) }
+        return componentHost.playlistRow(at: index)
+    }
+
     /// Every `System` table, in the order `invokeSystem` asks them: its own methods, then the ClassicPro
     /// file shell (`…RuntimeFiles.swift`) and the desk (`…RuntimeDesktop.swift`).
     static let systemFamilies = [systemMethods, classicProFileMethods, systemClockMethods,
@@ -319,7 +328,7 @@ extension WinampModernScriptRuntime {
         // and because the call sat *before* its `a3` write, the missing method aborted the whole
         // `onTimer` and took the readout with it.
         table.add("getplaylistlength", 0) { runtime, call in
-            .integer(Int32(clamping: Int64(runtime.playlistSnapshot.trackCount)))
+            .integer(Int32(clamping: Int64(runtime.playlistTrackCount)))
         }
         // The 0-based position of the playing entry — six of the seventeen skins ask for it, the most
         // demanded unimplemented method in the corpus. Winamp's own notifier shows it as

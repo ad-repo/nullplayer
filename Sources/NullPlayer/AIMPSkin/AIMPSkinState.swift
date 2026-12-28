@@ -151,6 +151,16 @@ struct AIMPSkinState: Equatable, Sendable {
         func values<Value>(_ part: (Record) -> Value?) -> [String: Value] { byName.compactMapValues(part) }
     }
 
+    /// The playlist tab the row of them starts at, and the one lit when the user left it there, by ID, nil
+    /// for the queue's own: another lit since ends it (`AIMPSkinRuntime.update(player:)`).
+    struct PlaylistTabsPlace: Equatable, Sendable {
+        let first: String?
+        let lit: String?
+
+        /// Which of `tabs` the row starts at; nil when that tab is gone.
+        func top(in tabs: [AIMPSkinPlayerSnapshot.PlaylistTab]) -> Int? { tabs.firstIndex { $0.id == first } }
+    }
+
     /// Where the skin's own playlist stands: scrolled, chosen, searched. Its library lists are
     /// NullPlayer's library browser, which keeps its own.
     struct Lists: Equatable, Sendable {
@@ -161,6 +171,8 @@ struct AIMPSkinState: Equatable, Sendable {
         var playlistAnchor: Int?
         /// The row the keys move from: the last one clicked or reached by a key (`move`).
         var playlistFocus: Int?
+        /// Where the user left the playlist tabs, by a scroll or a double click on one; nil shows the lit one.
+        var playlistTabs: PlaylistTabsPlace?
         /// The skin playlist's quick search: only rows holding every word of it show.
         var playlistSearch = ""
         /// The list whose quick search the window is typing into (only "Playlist" takes one); its box

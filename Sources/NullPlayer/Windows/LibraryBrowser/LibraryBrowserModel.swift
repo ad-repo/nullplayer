@@ -46,12 +46,14 @@ final class LibraryBrowserModel: NSObject {
 
     var currentSource: LibraryBrowserSource = .local {
         didSet {
+            standsInForSavedSource = false
             currentSource.save()
             sourceDidChange()
         }
     }
-    /// A saved server source whose server list had not loaded yet; restored on `serversDidChange`.
-    var pendingSourceRestore: LibraryBrowserSource?
+    /// Local, in place of a saved server that is not configured now. It is not saved over it, and gives way
+    /// when the server is back (`savedServerMayBeBack`).
+    private(set) var standsInForSavedSource = false
 
     var browseMode: LibraryBrowseMode = .artists {
         didSet {
@@ -273,8 +275,9 @@ final class LibraryBrowserModel: NSObject {
         super.init()
         loadColumns()
         // Set directly, so `currentSource`'s observer does not start a load before the view listens.
-        (currentSource, pendingSourceRestore) = Self.restoredSource()
-        currentSource.save()
+        currentSource = .restored()
+        standsInForSavedSource = currentSource.isLocal && LibraryBrowserSource.load().map { !$0.isLocal } ?? false
+        if !standsInForSavedSource { currentSource.save() }
         // Internet Radio and YouTube list their content on the Radio tab.
         if currentSource.usesRadioTab { browseMode = .radio }
         observeNotifications()
@@ -283,36 +286,6 @@ final class LibraryBrowserModel: NSObject {
     deinit {
         localLibraryReloadWorkItem?.cancel()
         NotificationCenter.default.removeObserver(self)
-    }
-
-    /// The saved source when its server is still configured. A server source saved before the
-    /// server list has loaded is returned as pending, with Local shown meanwhile.
-    private static func restoredSource() -> (LibraryBrowserSource, pending: LibraryBrowserSource?) {
-        guard let saved = LibraryBrowserSource.load() else {
-            if PlexManager.shared.isLinked, let first = PlexManager.shared.servers.first {
-                return (.plex(serverId: first.id), nil)
-            }
-            return (.local, nil)
-        }
-        if saved.isPlex && !PlexManager.shared.isLinked { return (.local, nil) }
-        if let source = configuredSource(for: saved) { return (source, nil) }
-        return (.local, saved)
-    }
-
-    /// `source` if its server is configured, else the first configured server of its kind; nil
-    /// when there is none. Local, Internet Radio and YouTube are always configured.
-    static func configuredSource(for source: LibraryBrowserSource) -> LibraryBrowserSource? {
-        let servers: [String]
-        let first: (String) -> LibraryBrowserSource
-        switch source {
-        case .local, .radio, .youtube: return source
-        case .plex: servers = PlexManager.shared.servers.map(\.id); first = LibraryBrowserSource.plex
-        case .subsonic: servers = SubsonicManager.shared.servers.map(\.id); first = LibraryBrowserSource.subsonic
-        case .jellyfin: servers = JellyfinManager.shared.servers.map(\.id); first = LibraryBrowserSource.jellyfin
-        case .emby: servers = EmbyManager.shared.servers.map(\.id); first = LibraryBrowserSource.emby
-        }
-        if let serverId = source.serverId, servers.contains(serverId) { return source }
-        return servers.first.map(first)
     }
 
     /// The tab a restored session was on. Folders belongs to the Local source; elsewhere its slot
@@ -660,8 +633,11 @@ final class LibraryBrowserModel: NSObject {
             guard let self, self.isLoadContextActive(generation, source: expectedSource) else { return }
             do {
                 try await connect()
-                guard self.isLoadContextActive(generation, source: expectedSource), isConnected() else { return }
+                guard !Task.isCancelled, self.isLoadContextActive(generation, source: expectedSource),
+                      isConnected() else { return }
                 load()
+            } catch is CancellationError {
+            } catch where Task.isCancelled {
             } catch {
                 self.setLoadErrorIfActive(error.localizedDescription, generation: generation, source: expectedSource)
             }

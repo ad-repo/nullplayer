@@ -5,7 +5,10 @@ here in the change that adds it.
 
 ## Where things are
 
-Nothing below is committed: not skins, not Sonique, not Lycos's docs, not captures.
+Nothing below is committed: not skins, not Sonique, not Lycos's docs, not captures. The captures
+alone are shared: `scripts/fetch_oracle_data.sh` installs `SoniqueOracle/captures/` from the private
+`ad-repo/nullplayer-oracle-data` release the script pins, so the oracle sweep's compare step needs no
+oracle install. The prefix, Sonique and Lycos's docs are never shared.
 
 | What | Path |
 |---|---|
@@ -171,7 +174,9 @@ The render probe's every mode of every skin against the oracle's capture of the 
 committed ratchet. Run after any change to drawing or layout; it is how S7–S9 are measured.
 
 1. Capture the corpus through the oracle, once per change to the corpus or the oracle (about 80 min
-   unattended, resumable; run it in batches if a shell times out). Captures are never committed.
+   unattended, resumable; run it in batches if a shell times out). Captures are never committed;
+   a new capture run goes into a new data-repo release (its README) and
+   `scripts/fetch_oracle_data.sh`'s pin.
 2. Render the corpus in the oracle's state (§ *The render probe*, `SONIQUE_RENDER_STATE` unset).
 3. Compare. About 25 s on all cores.
 

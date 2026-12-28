@@ -17,6 +17,10 @@ defect, not an unclassified change.
 A sixth, `sonique` (Sonique 1.x `.sgf`, `sonique-skin-guide`, backlog `tasks/SONIQUE_TASKS.md`), is
 public: the three modes drawn from the skin and driven, with real Sonique under Wine as its oracle.
 
+A seventh, `aimp` (`aimp-skin-guide`, `tasks/AIMP_TASKS.md`), runs real AIMP under Wine as its oracle;
+an eighth, `plexamp` (`.plexampskin`/`skin.json`, `plexamp-skin-guide`, `tasks/PLEXAMP_TASKS.md`), is
+public, built from the format's published spec with Plexamp desktop as its oracle.
+
 **The reference implementation is `winamp-modern-skin-guide`**: the most successful engine here, and
 the model for the engine rules, the harness, the corpus census, the demand-driven backlog and the
 skill layout. `wmp-skin-guide` is the same shape at an earlier phase. Read whichever is closer to
@@ -294,10 +298,13 @@ Build, in this order:
 3. **A census** (one structural row per input, with a sha256 so duplicates are visible) and a
    **render sweep**. Sweep a whole directory inside one process invocation: `.wal` does 79 archives in
    ~5 minutes where a shell loop took 25, and one invocation cannot be invalidated halfway by an edit.
-4. **A committed baseline the gate ratchets against**, so a change is a diff rather than an
+4. **If the family has an oracle**, its captures go into a release of the private
+   `ad-repo/nullplayer-oracle-data` and `scripts/fetch_oracle_data.sh`'s pin, so a contributor
+   compares without building the oracle; the oracle install itself is never shared.
+5. **A committed baseline the gate ratchets against**, so a change is a diff rather than an
    opinion — and a diff is then classified, not assumed to be a regression (see *A sweep diff is
    unclassified, not a regression* below).
-5. A **demand-driven backlog** (`tasks/<FAMILY>_TASKS.md`, closed entries moved to
+6. A **demand-driven backlog** (`tasks/<FAMILY>_TASKS.md`, closed entries moved to
    `docs/<family>/…-archive.md`) ranked by what the corpus actually asks for. A test case is not a
    milestone: one fix that unblocks 200 inputs beats ten that unblock one.
 

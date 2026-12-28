@@ -324,14 +324,15 @@ extension AIMPSkinControl {
 }
 
 extension AIMPSkinControl {
-    /// A key that scrolls a playlist tab row (`PlaylistTabs.ScrollUp`, `ScrollDown`): NullPlayer has
-    /// one playlist, its tab always fits, and AIMP 5.40 turns such keys off while nothing is hidden:
-    /// MediaTower's ◂ ▸ either side of its "Default" tab show their disabled frame, nothing.
-    func scrollsFittingTabs(index: AIMPSkinIndex) -> Bool {
+    /// The playlist tabs a key scrolls (`PlaylistTabs.ScrollUp`, a `TabControl`'s `ScrollDown`), by
+    /// name, and which way. AIMP 5.40 turns a `PlaylistTabs`' keys off while nothing is hidden
+    /// (`turnsOff`): MediaTower's ◂ ▸ either side of its "Default" tab show their disabled frame, nothing.
+    func tabScroll(index: AIMPSkinIndex) -> (tabs: String, by: Int, turnsOff: Bool)? {
         guard let link = bindings["Action"], link.pin == "ScrollUp" || link.pin == "ScrollDown",
-              let source = link.source, case .control(let tabs)? = index.byName[source], case .playlistTabs = tabs.kind
-        else { return false }
-        return true
+              let source = link.source, case .control(let tabs)? = index.byName[source], tabs.kind.drawsPlaylistTabs
+        else { return nil }
+        let turnsOff = if case .playlistTabs = tabs.kind { true } else { false }
+        return (source, link.pin == "ScrollUp" ? -1 : 1, turnsOff)
     }
 }
 

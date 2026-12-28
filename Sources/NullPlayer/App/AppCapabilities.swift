@@ -18,6 +18,7 @@ enum AppFeature {
     case audionFaceMode
     case soniqueSkinMode
     case aimpSkinMode
+    case plexampSkinMode
     case cubeMode
     case compactWindowVisualsMenu
 }

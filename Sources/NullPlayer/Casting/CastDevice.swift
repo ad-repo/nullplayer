@@ -7,6 +7,8 @@ enum CastDeviceType: String, Codable, Equatable {
     case chromecast = "chromecast"
     case sonos = "sonos"
     case dlnaTV = "dlnaTV"
+    /// Another Plex player: Plexamp or Caldera
+    case plexPlayer = "plexPlayer"
     
     var displayName: String {
         switch self {
@@ -16,6 +18,8 @@ enum CastDeviceType: String, Codable, Equatable {
             return "Sonos"
         case .dlnaTV:
             return "TVs"
+        case .plexPlayer:
+            return "Plex Players"
         }
     }
 }
@@ -42,7 +46,7 @@ struct CastDevice: Identifiable, Equatable, Hashable {
     let manufacturer: String?
     let modelName: String?
     
-    /// Whether this device supports video casting (Sonos is audio-only)
+    /// Whether this device supports video casting (Sonos and Plex players are audio-only)
     let supportsVideo: Bool
     
     /// URL for UPnP AVTransport control (for Sonos/DLNA)
@@ -70,8 +74,8 @@ struct CastDevice: Identifiable, Equatable, Hashable {
         self.port = port
         self.manufacturer = manufacturer
         self.modelName = modelName
-        // Default supportsVideo based on device type (Sonos is audio-only)
-        self.supportsVideo = supportsVideo ?? (type != .sonos)
+        // Default supportsVideo based on device type (Sonos and Plex players are audio-only)
+        self.supportsVideo = supportsVideo ?? (type != .sonos && type != .plexPlayer)
         self.avTransportControlURL = avTransportControlURL
         self.descriptionURL = descriptionURL
     }
@@ -134,6 +138,8 @@ struct CastMetadata {
     /// An endless live stream (the visualization cast): a Chromecast LOAD says `LIVE`, and the DIDL
     /// carries no duration and the live DLNA flags.
     let isLive: Bool
+    /// The song and the ones after it on their Plex server, which is all a Plex player is sent
+    let plexQueue: PlexCastQueue?
     
     init(
         title: String,
@@ -147,7 +153,8 @@ struct CastMetadata {
         year: Int? = nil,
         summary: String? = nil,
         textTrackURL: URL? = nil,
-        isLive: Bool = false
+        isLive: Bool = false,
+        plexQueue: PlexCastQueue? = nil
     ) {
         self.title = title
         self.artist = artist
@@ -161,6 +168,7 @@ struct CastMetadata {
         self.summary = summary
         self.textTrackURL = textTrackURL
         self.isLive = isLive
+        self.plexQueue = plexQueue
     }
     
     /// Generate DIDL-Lite metadata for UPnP devices
@@ -237,6 +245,10 @@ enum CastError: Error, LocalizedError {
     case connectionFailed(String)
     case connectionTimeout
     case playbackFailed(String)
+    /// Neither the requested row nor any it could be passed over for plays on the device.
+    case nothingPlayable(String)
+    /// The device (its name) did not take the song and keeps what it had: `playing`, nil when that is nothing.
+    case songNotTaken(String, playing: Track?)
     case unsupportedDevice
     case invalidURL
     case noTrackPlaying
@@ -251,6 +263,7 @@ enum CastError: Error, LocalizedError {
     /// callers can classify recoverable 5xx failures (the detail is overwritten with the SOAP
     /// faultstring when present, so the code is not reliably in the message).
     case soapError(statusCode: Int, detail: String)
+    case notOnPlex
 
     var errorDescription: String? {
         switch self {
@@ -262,10 +275,16 @@ enum CastError: Error, LocalizedError {
             return "Connection timed out"
         case .playbackFailed(let reason):
             return "Playback failed: \(reason)"
+        case .nothingPlayable(let reason):
+            return reason
+        case .songNotTaken(let device, _):
+            return "\(device) did not take the song"
         case .unsupportedDevice:
             return "Device type not supported"
         case .invalidURL:
             return "Invalid media URL"
+        case .notOnPlex:
+            return "Plex players can only play music from a Plex server."
         case .noTrackPlaying:
             return "No track loaded. Load a track first, then cast."
         case .localServerError(let message):

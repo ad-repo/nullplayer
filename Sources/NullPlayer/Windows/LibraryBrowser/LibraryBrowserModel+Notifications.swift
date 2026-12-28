@@ -26,6 +26,10 @@ extension LibraryBrowserModel {
             (#selector(embyConnectionStateDidChange), EmbyManager.connectionStateDidChangeNotification),
             (#selector(subsonicMusicFolderDidChange), SubsonicManager.musicFolderDidChangeNotification),
             (#selector(playHistoryDidChange), MediaLibraryStore.playHistoryDidChangeNotification),
+            (#selector(savedServerMayBeBack), PlexManager.accountDidChangeNotification),
+            (#selector(savedServerMayBeBack), SubsonicManager.serversDidChangeNotification),
+            (#selector(savedServerMayBeBack), JellyfinManager.serversDidChangeNotification),
+            (#selector(savedServerMayBeBack), EmbyManager.serversDidChangeNotification),
             // External source selection (e.g. Subsonic/Jellyfin menu > Show in Library Browser)
             (#selector(handleSetBrowserSource(_:)), NSNotification.Name("SetBrowserSource")),
         ]
@@ -41,38 +45,47 @@ extension LibraryBrowserModel {
         }
     }
 
+    @objc private func savedServerMayBeBack() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.standsInForSavedSource else { return }
+            let restored = LibraryBrowserSource.restored()
+            if !restored.isLocal { self.currentSource = restored }
+        }
+    }
+
     // MARK: - Plex
 
     @objc private func plexStateDidChange() {
         DispatchQueue.main.async { [weak self] in
             guard let self, case .plex = self.currentSource else { return }
-            if case .connecting = PlexManager.shared.connectionState {
+            switch PlexManager.shared.connectionState {
+            case .connecting:
                 self.loadState = .loading
-                return
+            // Not reloaded: that would connect again, fail again and so on without end.
+            case .error(let error) where self.needsPlexConnection:
+                self.loadState = .failed(error.localizedDescription)
+            default:
+                self.reloadData()
             }
-            self.reloadData()
         }
     }
 
     @objc private func plexServerDidChange() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            // The source's server is not on the account's list: show the first that is.
+            if self.currentSource.isPlex, let listed = self.currentSource.configured(),
+               listed != self.currentSource {
+                self.currentSource = listed
+                return
+            }
             if case .connecting = PlexManager.shared.connectionState {
                 // The server list changed mid-connect; the link state may have, too.
                 self.onChange?(.listState)
                 return
             }
-            guard self.currentSource.isPlex || self.pendingSourceRestore != nil else { return }
-            // A server source saved before its server list loaded: the saved server, else the
-            // first of its kind.
-            if let pending = self.pendingSourceRestore {
-                self.pendingSourceRestore = nil
-                if pending != .local, let restored = Self.configuredSource(for: pending) {
-                    NSLog("LibraryBrowserModel: Restoring pending source")
-                    self.currentSource = restored
-                    return
-                }
-            }
+            // Without a connection, `plexStateDidChange` says what the list shows.
+            guard self.currentSource.isPlex, !self.needsPlexConnection else { return }
             NSLog("LibraryBrowserModel: Server changed, clearing cache and reloading")
             self.clearAllCachedData()
             self.reloadData()
@@ -182,7 +195,11 @@ extension LibraryBrowserModel {
     @objc private func embyConnectionStateDidChange() {
         DispatchQueue.main.async { [weak self] in
             guard let self, case .emby = self.currentSource else { return }
-            self.reloadData()
+            switch EmbyManager.shared.connectionState {
+            // `connectThenLoad` shows these. A reload would connect again, fail again and so on without end.
+            case .connecting, .error: break
+            case .connected, .disconnected: self.reloadData()
+            }
         }
     }
 

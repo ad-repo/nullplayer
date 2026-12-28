@@ -70,7 +70,8 @@ No `bits`/`bitz` chunk: a solid fill stored as a colour (not decoded yet).
 ## ASEIMG32 images (`.acs3`)
 
 `.myimg` entries: `ASEIMG32`, `u32` version (1), `u32` pixel bytes, 2 bytes, `u32` frame count (at
-18), 5 bytes, `u8` orientation at 27 (1 = frames stacked), 4 × `u32` nine-slice margins from 28
+18), `u8` 1 where it is hit on a frame's drawn pixels (22; `ASEIMG32` also holds 2, which
+takes no click in AIMP 5.40 on the two switches tried, and is read as 0: backlog row 203) and `u32` that frame (23), `u8` orientation at 27 (1 = frames stacked), 4 × `u32` nine-slice margins from 28
 (order unconfirmed), 18 bytes, `u32` width and height at 62, then premultiplied BGRA from byte 70,
 then a byte per frame (some skins 16 more). AIMP 3.0 calls the same layout `MySknImg`, and keeps a
 0×0 one for every object, drawn or not. The `u8` at 44 is how a picture fills and the four `u32` at
@@ -94,8 +95,13 @@ palette; bottom-up. What `ASEIMG32` keeps in its header is the object's `main.in
 as an `ASEIMG32` does: AIMP 5.40 keeps aero_style's oval (`texture1`, `StretchMode=0`, columns at
 its two transparent ends) its own width under the transport keys (ad-repo/nullplayer#1104; 20 of
 the installed bitmap skins give such columns, 4 of them drawn wider than the picture at their
-opening size). `SkinHitTestMask`/`SkinHitTestMaskFrame` name a mask
-frame (not read; the painter finds masks itself). One decoder (`AIMPSkinBitmap`) reads these and
+opening size). `SkinHitTestMask` 1 with `SkinHitTestMaskFrame`, as `ASEIMG32`'s bytes 22 to 26, says
+a button or a switch takes clicks only where that frame draws: any of its frames, often its resting look,
+a state's, or a leftover one that is only a mask. AIMP 5.40 takes none beside it (Crysis 2 Nanosuite's Next), nor anywhere where the
+frame is blank (PCB's Repeat and Shuffle labels, lamps only), and the control under it gets them
+(Gentator's transport keys under its mute ring). `SkinHitTestMask` 0, or a frame it does not have, leaves
+it to the layout: a switch its whole rect (ESET NOD32's mute), a button its own pixels first
+(ad-repo/nullplayer#1242). Only keys and switches read it here, not sliders (backlog row 203). One decoder (`AIMPSkinBitmap`) reads these and
 AIMP 2's: magenta `FF00FF` is clear in both (`AIMP 2 (.acs)` below).
 
 ## AIMP 3.0 forms
@@ -131,10 +137,17 @@ of layout is `AIMPSkinDialect`'s (`sizesBySkinState`, `listKeepsRoom`, `controls
   White: their dark and pale gradients, never the orange `Color`; AIMP's own `Spectrum` object is
   read the same way; with `SkinHitTestMask=1` its own picture is the bars, unless that picture
   draws nothing: aero_style's all-key-colour `Spectrum` lights `SpectrumPeaks`, as its catalogue
-  screenshot shows, A146); `ClassCoverArt`; `ClassRating` the playing track's rating, five
-  stars of its picture `IndentBetweenDigits` apart (AIMP's `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
-  `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its
-  unrated sample's five empty stars), else `[Clones]` (a copy of AIMP's object), else
+  screenshot shows, A146); `ClassCoverArt`; `ClassLevelGauge`, and the Mini Player's `TrayLC`/`TrayRC`
+  with the same keys, a level meter: a `Gauge` on `prvVisual.LevelL` (`Source=0`) or `LevelR` (`1`;
+  with no `Source`, a Mini Player meter's name says), its `Style` the gauge's `Kind` (0 a bar from the
+  left, 1 from the right, 2 from the bottom, 3 a filmstrip: `layout.md` § Controls), eased at its
+  `ReactionSpeedLevelUp`/`Down`, as AIMP's conversions make them (Gentator v1.0's needles, 220V AIO's
+  and A simple series' bars; 189 objects in 48 of the 359 AIMP 3.0 and AIMP 2 skins installed,
+  2026-12-24, and the Mini Player meters of 318 of them); `ClassRating`
+  the playing track's rating, five stars of its picture `IndentBetweenDigits` apart (AIMP's
+  `IndentBetweenFrames`), bound as AIMP's conversion binds it to `prvPlayingFileInfo` `Mark` and
+  `MarkAvailable`, shown while a local file plays, rated or not, as AIMP shows its unrated sample's
+  five empty stars), else `[Clones]` (a copy of AIMP's object), else
   AIMP's object by name: `PlayPauseBtn` (play's four frames, then pause's), `PrevBtn`, `Shuffle`
   (a switch: three frames off, three on, a mask), `VolumeBar` (`Orientation` 0 upright, 1 across,
   2 a knob through its frames), `MenuBtn`, `AddBtn` and the other popup keys, `AIMPOptions`,

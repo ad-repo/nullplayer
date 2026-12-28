@@ -76,7 +76,7 @@ final class WinampModernAnalyzerTap {
     /// How long the last buffer is honoured after the posts stop before the analyzer reads silence.
     /// The same window the VU meter and the scope hold theirs for, for the same reason: long enough
     /// to ride out the jitter between two taps, short enough that a paused track falls immediately.
-    static let silenceTimeout = WinampModernLevelMeter.silenceTimeout
+    static let silenceTimeout = BlockLevelMeter.silenceTimeout
 
     // MARK: - The one dB mapping
     //

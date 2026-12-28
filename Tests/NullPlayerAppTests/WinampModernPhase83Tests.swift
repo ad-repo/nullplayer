@@ -65,6 +65,49 @@ final class WinampModernPhase83Tests: XCTestCase {
         XCTAssertNil(layout.attributes[key], "the stamp is a container's, not every object's")
     }
 
+    /// cPro Satin Carbon (#1266): `<SC:OneDirectionText>` wraps `<OneDirectionText>`, itself a wrapper
+    /// whose script styles the text inside. The size, font and colour stopped at the outer one.
+    func testStylingReachesAWrapperInsideAWrapper() throws {
+        let loaded = try makeSkin(xml: Self.nestedTextWrappers)
+        let inner = try XCTUnwrap(findObject(in: loaded, id: "inner"))
+        XCTAssertEqual(inner.attributes["fontsize"], "20", "the inner wrapper's script reads it here")
+        XCTAssertEqual(inner.attributes["color"], "1,2,3")
+        XCTAssertEqual(inner.attributes["valign"], "top", "what the inner one states, it keeps")
+        let line = try XCTUnwrap(findObject(in: loaded, id: "line"))
+        XCTAssertEqual(line.attributes["fontsize"], "20")
+        XCTAssertEqual(line.attributes["color"], "1,2,3")
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: line), 20, "the text that draws takes the outer size")
+        XCTAssertEqual(line.attributes["valign"], "center", "what the leaf states, it keeps")
+    }
+
+    /// A `<text>` that states no `fontsize` draws, and reports to scripts, as a 14px cell.
+    func testATextWithNoFontsizeIsFourteenPixels() throws {
+        let loaded = try makeSkin(xml: Self.nestedTextWrappers)
+        let plain = try XCTUnwrap(findObject(in: loaded, id: "plain"))
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: plain), 14)
+        let metrics = WasabiTextMetrics(loadedSkin: loaded)
+        XCTAssertEqual(metrics.lineHeight(of: plain), 14, "getAutoHeight() reads the same cell")
+    }
+
+    /// A wrapper's size reaches the bare `<Wasabi:Text>` it embeds (B290 follow-up). The 13 is a default
+    /// read at draw time, so it must yield to a size the wrapper states and hold where none is stated.
+    func testWrapperSizeReachesAnUnsizedWasabiText() throws {
+        let loaded = try makeSkin(xml: Self.wasabiTextWrappers)
+        let sized = try XCTUnwrap(findObject(in: loaded, id: "sized"))
+        let bare = try XCTUnwrap(findObject(in: loaded, id: "bare"))
+        let standalone = try XCTUnwrap(findObject(in: loaded, id: "standalone"))
+        let sizedLine = try XCTUnwrap(sized.children.first { $0.xmlID == "line" })
+        let bareLine = try XCTUnwrap(bare.children.first { $0.xmlID == "line" })
+
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: sizedLine), 20, "the wrapper's size reaches the text")
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: bareLine), 13, "no size from anyone is Winamp's 13")
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: standalone), 13)
+        XCTAssertNil(standalone.attributes["fontsize"], "the default is not written onto the object")
+        let own = try XCTUnwrap(findObject(in: loaded, id: "own"))
+        let ownLine = try XCTUnwrap(own.children.first { $0.xmlID == "line" })
+        XCTAssertEqual(WasabiTextMetrics.pixelHeight(of: ownLine), 30, "a size the text states is not overridden")
+    }
+
     // MARK: - B70: a wrapper's commands are the embedded control's commands
 
     /// Enkera's transport in miniature: the command on the instance, a bare button inside.
@@ -139,6 +182,44 @@ final class WinampModernPhase83Tests: XCTestCase {
       </container>
       <container id="stub" visible="0">
         <layout id="normal" default_w="406" default_h="360"/>
+      </container>
+    </WinampAbstractionLayer>
+    """
+
+    private static let nestedTextWrappers = """
+    <WinampAbstractionLayer version="1.35">
+      <skininfo><name>Phase83</name></skininfo>
+      <groupdef id="odt" xuitag="OneDirectionText" embed_xui="line">
+        <text id="line" x="0" y="0" w="0" h="0" relatw="1" relath="1" valign="center"/>
+      </groupdef>
+      <groupdef id="sc.odt" xuitag="SC:OneDirectionText" embed_xui="inner">
+        <OneDirectionText id="inner" fitparent="1" valign="top"/>
+      </groupdef>
+      <container id="main" default_visible="1">
+        <layout id="normal" w="406" h="355">
+          <SC:OneDirectionText id="title" x="0" y="0" w="100" h="20" fontsize="20" color="1,2,3" valign="bottom"/>
+          <text id="plain" x="0" y="30" w="100" h="20"/>
+        </layout>
+      </container>
+    </WinampAbstractionLayer>
+    """
+
+    private static let wasabiTextWrappers = """
+    <WinampAbstractionLayer version="1.35">
+      <skininfo><name>Phase83</name></skininfo>
+      <groupdef id="custom.label" xuitag="Skin:Label" embed_xui="line">
+        <Wasabi:Text id="line" fitparent="1"/>
+      </groupdef>
+      <groupdef id="custom.big" xuitag="Skin:Big" embed_xui="line">
+        <Wasabi:Text id="line" fitparent="1" fontsize="30"/>
+      </groupdef>
+      <container id="main" default_visible="1">
+        <layout id="normal" w="406" h="355">
+          <Skin:Label id="sized" x="0" y="0" w="100" h="30" fontsize="20"/>
+          <Skin:Label id="bare" x="0" y="40" w="100" h="30"/>
+          <Wasabi:Text id="standalone" x="0" y="80" w="100" h="30"/>
+          <Skin:Big id="own" x="0" y="120" w="100" h="30" fontsize="20"/>
+        </layout>
       </container>
     </WinampAbstractionLayer>
     """

@@ -201,7 +201,7 @@ through `play(url:title:)`). `reportStart()` calls the server's `videoTrackDidSt
 episode-or-movie from `playHistoryContentType`. Only a Plex film streams with
 `streamingHeaders`, which `startVideo` adds. **About Playing**
 on a Plex film fetches the movie or episode by its rating key for the info sheet. The three
-reporters share their rules: scrobble at 90% (audio uses 50%), only after 60 s of play, with a
+reporters share their rules: scrobble at 90% (Jellyfin and Emby audio uses 50%), only after 60 s of play, with a
 timeline update every 10 s. Each server's API details are in its own integration skill.
 
 **A reporter's request reads its film from a snapshot, never from `self`.** Each video reporter

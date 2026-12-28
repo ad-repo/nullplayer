@@ -11,7 +11,7 @@ import NullPlayerCore
 /// reading it all along. What came out before was a zigzag whose only relationship to the audio was
 /// its envelope.
 ///
-/// Shaped after `WinampModernLevelMeter`, and for the same reasons — read that file's doc comment
+/// Shaped after `BlockLevelMeter`, and for the same reasons — read that file's doc comment
 /// first; the rules below are the ones specific to this tap.
 ///
 /// **The main thread is not in this path.** `AudioEngine.processAudioBuffer` calls
@@ -33,7 +33,7 @@ import NullPlayerCore
 /// on pause, stop, end of track, or a move to a cast device, so the last waveform would otherwise
 /// hang on screen. Past `WaveformPlayout.silenceTimeout` the read decays to a flat 128. Getting that flat line
 /// *painted* is a separate problem — the `<vis>` boxes have no clock of their own — and belongs to
-/// `WinampModernLevelMeter.onSilence`, which is running for every skin rather than only for the ones
+/// `BlockLevelMeter.onSilence`, which is running for every skin rather than only for the ones
 /// with a scope.
 final class WinampModernWaveformTap {
     private let consumerId: String

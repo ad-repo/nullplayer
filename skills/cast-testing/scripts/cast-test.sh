@@ -1,12 +1,13 @@
 #!/bin/bash
 # Live CLI casting checks against a real Chromecast and DLNA TV on the LAN: the #645–#647 fixes
-# and sidecar subtitles (M58).
+# and sidecar subtitles (M58). Opt-in: a Sonos room, and a Plex player such as Caldera or Plexamp (#1268).
 # One PASS/FAIL line per check; exits 0 only if every check passed. Usage:
 #
-#   skills/cast-testing/scripts/cast-test.sh [--chromecast <name>] [--dlna <name>] [--sonos <room>]
+#   skills/cast-testing/scripts/cast-test.sh [--chromecast <name>] [--dlna <name>] [--sonos <room>] [--plex <player>]
 #
 # Defaults to the first Chromecast and the first DLNA TV discovered. Sonos runs only when a room is
-# named: it plays a 60 s tone in that room. Uses the already-built debug
+# named: it plays a 60 s tone in that room. So does the Plex player: it plays music from the Plex
+# server, at the player's own volume. Uses the already-built debug
 # binary (build it first: `swift build --build-system native`); never builds, never kills the app.
 # Puts video on both TVs: a corrupt file the Chromecast rejects, a 10 s clip on each, and the clip
 # twice more on the Chromecast with SRT and VTT subtitles.
@@ -15,12 +16,13 @@ cd "$(dirname "$0")/../../.."
 
 BIN=.build/$(uname -m)-apple-macosx/debug/NullPlayer
 OUT=tmp/cast-test
-CC_NAME=""; DLNA_NAME=""; SONOS_ROOM=""
+CC_NAME=""; DLNA_NAME=""; SONOS_ROOM=""; PLEX_PLAYER=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --chromecast) CC_NAME="$2"; shift 2 ;;
     --dlna) DLNA_NAME="$2"; shift 2 ;;
     --sonos) SONOS_ROOM="$2"; shift 2 ;;
+    --plex) PLEX_PLAYER="$2"; shift 2 ;;
     *) echo "cast-test.sh: unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -56,7 +58,7 @@ perl -e 'alarm 30; exec @ARGV' "$BIN" --cli --list-devices --json </dev/null >"$
 DEVICES_PY=$(cat <<'EOF'
 import json, re, shlex, sys
 rows = json.load(open(sys.argv[1]))
-want_cc, want_dlna = sys.argv[2], sys.argv[3]
+want_cc, want_dlna, want_plex = sys.argv[2:5]
 keys = {"name", "type", "id", "supportsVideo", "address", "port"}
 assert all(keys <= r.keys() for r in rows), "row missing a field"
 cc = [r for r in rows if r["type"] == "chromecast" and (not want_cc or r["name"] == want_cc)]
@@ -69,13 +71,15 @@ if cc:
 print("CC_ID=" + shlex.quote(cc["id"] if cc else "-"))
 print("CC_NAME=" + shlex.quote(cc["name"] if cc else "-"))
 print("DLNA_NAME=" + shlex.quote(dl["name"] if dl else "-"))
+px = [r for r in rows if r["type"] == "plexPlayer" and r["name"] == want_plex]
+print("PLEX_AT=" + shlex.quote("%s:%s" % (px[0]["address"], px[0]["port"]) if px else "-"))
 EOF
 )
-if python3 -c "$DEVICES_PY" "$OUT/devices.json" "$CC_NAME" "$DLNA_NAME" >"$OUT/devices.env"; then
+if python3 -c "$DEVICES_PY" "$OUT/devices.json" "$CC_NAME" "$DLNA_NAME" "$PLEX_PLAYER" >"$OUT/devices.env"; then
   . "$OUT/devices.env"
   pass "list-devices: every row has name/type/id/supportsVideo/address/port"
 else
-  fail "list-devices: see $OUT/devices.json"; CC_ID=-; DLNA_NAME=-
+  fail "list-devices: see $OUT/devices.json"; CC_ID=-; DLNA_NAME=-; PLEX_AT=-
 fi
 [ "$CC_ID" != "-" ] && pass "list-devices: Chromecast '$CC_NAME' by its fn, id $CC_ID" \
   || fail "list-devices: no Chromecast discovered"
@@ -144,6 +148,85 @@ if [ -n "$SONOS_ROOM" ]; then
   grep -q 'answering DLNA feature request' "$OUT/sonos.txt" \
     && echo "INFO  Sonos asked for DLNA feature headers (and got them)" \
     || echo "INFO  Sonos did not ask for DLNA feature headers"
+fi
+
+if [ -n "$PLEX_PLAYER" ]; then
+  # --- #1268: another Plex player is handed the queue and leads; NullPlayer follows --------------
+  # Read from the player itself, not from NullPlayer: `<state> <song> <queue> <seconds> <length>`.
+  plex_now() {
+    curl -s -m 4 "http://$PLEX_AT/player/timeline/poll?wait=0&commandID=1" | python3 -I -c '
+import re, sys
+line = re.search(r"<Timeline [^>]*type=\"music\"[^>]*", sys.stdin.read())
+a = dict(re.findall(r" (\w+)=\"([^\"]*)\"", line.group(0))) if line else {}
+print(a.get("state", "none"), a.get("ratingKey", "-"), a.get("playQueueID", "-"),
+      int(a.get("time", 0)) // 1000, int(a.get("duration", 0)) // 1000)'
+  }
+  plex_stop() { curl -s -m 4 --retry 2 "http://$PLEX_AT/player/playback/stop?type=music&commandID=1000" >/dev/null; }
+  plex_mark() { echo "$1 $(plex_now)" >>"$OUT/plex.marks"; }
+  # The keys for the run below, on stdout: next, seek to the last seconds, let the song end, pause, quit.
+  plex_keys() {
+    local i state song now queue at length
+    for i in $(seq 40); do [ "$(plex_now | cut -d' ' -f1)" = playing ] && break; sleep 0.5; done
+    sleep 2; plex_mark started
+    printf '>'; sleep 4; plex_mark next
+    read -r state song queue at length < <(plex_now)
+    # One seek (10 s) at a time: NullPlayer counts the next from where the player answered the last.
+    for i in $(seq 60); do
+      read -r state now queue at length < <(plex_now)
+      [ "$now" = "$song" ] && [ $((length - at)) -gt 18 ] || break
+      printf '\033[C'; sleep 0.5
+    done
+    for i in $(seq 60); do [ "$(plex_now | cut -d' ' -f2)" != "$song" ] && break; sleep 0.5; done
+    sleep 3; plex_mark ended
+    printf ' '; sleep 2; plex_mark paused
+    printf q; sleep 4
+  }
+  if [ "$PLEX_AT" = "-" ]; then
+    fail "list-devices: no Plex player '$PLEX_PLAYER' discovered"
+  elif state=$(plex_now | cut -d' ' -f1); [ "$state" != stopped ]; then
+    fail "Plex player: '$PLEX_PLAYER' is not stopped but '$state' (none: no answer), maybe someone's; stop it and retry"
+  elif IFS=$'\t' read -r PLEX_ARTIST PLEX_ALBUM < <(scripts/testdata.sh plex-album); [ -z "${PLEX_ALBUM:-}" ]; then
+    fail "Plex player: no album to play (scripts/testdata.sh plex-album)"
+  else
+    pass "list-devices: Plex player '$PLEX_PLAYER' at $PLEX_AT"
+
+    # A run that hung or was cut short must not leave music on: the player has the queue and plays on.
+    trap plex_stop EXIT; trap 'exit 1' INT TERM HUP
+    : >"$OUT/plex.marks"
+    run "$OUT/plex" 120 plex_keys --source plex --artist "$PLEX_ARTIST" --album "$PLEX_ALBUM" \
+      --cast "$PLEX_PLAYER" --cast-type plex --verbose
+    plex_mark quit
+    seen="$OUT/plex.marks, $OUT/plex.txt"
+    # at <mark> <column>: 2 state, 3 song, 4 queue
+    at() { awk -v m="$1" -v c="$2" '$1 == m { print $c }' "$OUT/plex.marks"; }
+    [ "$(at started 2)" = playing ] && pass "Plex player plays '$PLEX_ALBUM' by '$PLEX_ARTIST'" \
+      || fail "Plex player never played: $seen"
+    [ "$(at next 2)" = playing ] && [ "$(at next 3)" != "$(at started 3)" ] \
+      && pass "Plex player: Next puts the next song on" || fail "Plex player: Next: $seen"
+    [ "$(at ended 2)" = playing ] && [ "$(at ended 3)" != "$(at next 3)" ] && [ "$(at ended 4)" = "$(at next 4)" ] \
+      && [ "$(at next 4)" != - ] && pass "Plex player goes on by itself at a song's end, in the queue it was sent" \
+      || fail "Plex player at a song's end: $seen"
+    # One title per song it was on: the cast's first, the one after Next, the one the player went to.
+    [ "$(grep -o 'startCastPlayback from=.* track=.*' "$OUT/plex.txt" | sed 's/.* track=//' | sort -u | wc -l)" -eq 3 ] \
+      && pass "NullPlayer follows the player to that song" || fail "NullPlayer did not follow the player: $seen"
+    [ "$(at paused 2)" = paused ] && pass "Plex player pauses" || fail "Plex player: pause: $seen"
+    [ "$RC" = 0 ] && [ "$(at quit 2)" = stopped ] && pass "quitting on q stops the Plex player and exits 0" \
+      || fail "Plex player: quit: rc=$RC, $seen"
+    [ "$(at quit 2)" = stopped ] && trap - EXIT INT TERM HUP
+
+    # Neither of these may reach the player: it can only play what is on a Plex server.
+    run "$OUT/plex-local" 40 'sleep 15; printf q; sleep 5' --file "$AUDIO" --cast "$PLEX_PLAYER" --cast-type plex
+    if grep -qF 'Plex players can only play music from a Plex server' "$OUT/plex-local.txt" \
+       && [ "$(plex_now | cut -d' ' -f1)" = stopped ]; then
+      pass "Plex player: a local file is refused, and the player is left alone"
+    else
+      fail "Plex player + local file: rc=$RC, $OUT/plex-local.txt"
+    fi
+    run "$OUT/plex-video" 40 'sleep 20' --file "$VIDEO" --cast "$PLEX_PLAYER" --cast-type plex
+    [ "$RC" = 1 ] && grep -qF "'$PLEX_PLAYER' not found" "$OUT/plex-video.txt" \
+      && pass "Plex player: is no target for a video (exits 1)" \
+      || fail "Plex player + video: rc=$RC, $OUT/plex-video.txt"
+  fi
 fi
 
 echo "$([ $FAILS = 0 ] && echo PASS || echo FAIL)  cast-test: $FAILS failed (logs in $OUT)"

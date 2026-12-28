@@ -155,6 +155,7 @@ final class WasabiTextMetrics {
         stringWidths.removeAll()
         lines.removeAll()
         baselineOffsets.removeAll()
+        fallbackFaceIdentifiers.removeAll()
         isTornDown = true
     }
 
@@ -243,6 +244,10 @@ final class WasabiTextMetrics {
     /// takes, so the two never disagree about what "the skin did not give us a face" looks like.
     static let substituteFamily = "Arial"
 
+    /// The names `resolvedFont` could not answer and that nothing answers to in Winamp either, as the
+    /// skin wrote them: not a Windows face this system merely lacks (Calibri).
+    private(set) var fallbackFaceIdentifiers: Set<String> = []
+
     /// Records the substitution once per name. `resolvedFont` runs only on a cache miss and
     /// `WinampModernLoadedSkin.record` de-duplicates and bounds besides, so this cannot grow per
     /// frame.
@@ -251,6 +256,11 @@ final class WasabiTextMetrics {
         // The host asks for the substitute family by name for its own surfaces (an undeclared list
         // font). A system without Arial is our problem, not the skin's — do not file it against one.
         guard identifier.caseInsensitiveCompare(Self.substituteFamily) != .orderedSame else { return }
+        let name = Self.windowsFontFileStem(of: identifier).lowercased()
+        if fallbackFaceIdentifiers.count < Self.maximumResolvedFonts,
+           !Self.windowsFontFileFamilies.contains(where: { $0.key == name || $0.value.lowercased() == name }) {
+            fallbackFaceIdentifiers.insert(identifier)
+        }
         loadedSkin.runtime.record(WalDiagnostic(
             .unresolvedFont,
             "font=\"\(identifier)\" \(reason); it draws in \(Self.substituteFamily) instead.",
@@ -639,9 +649,18 @@ final class WasabiTextMetrics {
     /// The `fontsize=` a text object declares, clamped — a pixel cell height in the skin's own units,
     /// before the conversion to a point size the drawing needs.
     static func pixelHeight(of object: WasabiObject) -> Double {
-        let requested = Double(object.attributes["fontsize"] ?? "11") ?? 11
-        return requested.isFinite ? min(max(requested, 1), maximumPixelHeight) : 11
+        let fallback = WasabiFormWidgets.kind(of: object) == .text ? wasabiTextPixelHeight : undeclaredPixelHeight
+        let requested = Double(object.attributes["fontsize"] ?? "") ?? fallback
+        return requested.isFinite ? min(max(requested, 1), maximumPixelHeight) : fallback
     }
+
+    /// The cell of a text that declares no `fontsize` (#1266, B290). XPlod's timer declares none, and
+    /// its digits are 8px tall on rows 64-71 in the skin's own preview, as they are here.
+    static let undeclaredPixelHeight = 14.0
+
+    /// The cell of a `<Wasabi:Text>` that declares no `fontsize` from anyone: Winamp's own definition
+    /// says 13. Applied here, not seeded as an attribute, so a size a wrapper states still reaches it.
+    static let wasabiTextPixelHeight = 13.0
 
     static let pixelHeightToPointSize = 0.8
     /// Tattoo_Amp's title is one `fontsize="450"` glyph filling a 700x651 window (B470); the old 256
@@ -961,7 +980,9 @@ final class WasabiTextMetrics {
         return CGFloat(Self.pixelHeight(of: object))
     }
 
-    /// The Wasabi default cell height, and the base every host-drawn size is a multiple of.
+    /// The base every host-drawn size is a multiple of: 11, not `undeclaredPixelHeight` (14, the cell of
+    /// a `<text>` that declares no `fontsize`). The two are set separately, so the text default does not
+    /// move the host-drawn lists.
     ///
     /// What a **host-drawn** list (the embedded playlist, the embedded library) actually draws at is
     /// `WinampModernTextScale`, not anything measured here: there is no `fontsize` on a

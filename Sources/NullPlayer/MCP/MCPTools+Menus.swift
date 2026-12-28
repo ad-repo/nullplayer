@@ -23,7 +23,7 @@ extension MCPTools {
 
     static let skin = MCPMenu.tool(
         menu: skinMenu,
-        description: "Skins and families: Classic, Modern, Original, Media Player, Audion, Sonique, cPro-Cube (a skin per face). filter finds. Example: skin {name:\"cpro cube\"}",
+        description: "Families: Classic, Modern, Original, Media Player, Audion, Sonique, AIMP, Plexamp, cPro-Cube (a skin per face). filter finds. Example: skin {name:\"cpro cube\"}",
         noun: "skin", toggle: nil)
 
     static let visualization = MCPMenu.tool(

@@ -149,7 +149,8 @@ enum AIMPSkinProbe {
                     player.position = player.durationSeconds > 0 ? Double(player.elapsedSeconds) / Double(player.durationSeconds) : 0
                 }
                 let pulse = 0.5 + 0.4 * sin(Double(frame) / 4)
-                runtime.levels = player.playState == .playing ? (pulse, 1 - pulse) : (0, 0)
+                let level = player.playState == .playing ? (pulse, 1 - pulse) : (0.0, 0.0)
+                runtime.levels = { level }
                 runtime.spectrumOverride = player.playState == .playing ? (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) } : []
                 view.scheduler.timing = .probe(clock: clock)
                 runtime.update(player: player)
@@ -190,7 +191,7 @@ enum AIMPSkinProbe {
         let began = cpu()
         for frame in 0..<frames {
             let pulse = 0.5 + 0.4 * sin(Double(frame) / 4)
-            runtime.levels = (pulse, 1 - pulse)
+            runtime.levels = { (pulse, 1 - pulse) }
             runtime.spectrumOverride = (0..<64).map { 0.2 + 0.6 * pulse * (1 - Double($0) / 80) }
             player.elapsedSeconds = frame / 30 + 10
             runtime.update(player: player)
@@ -277,6 +278,13 @@ enum AIMPSkinProbe {
                 return 0.15 + 0.7 * wave * (1 - x / 80)
             }
             host.feedback.spectra = AIMPSkinAnalyzer.Spectra(mix: bands, left: bands, right: bands)
+        }
+        // `AIMP_RENDER_PLAYLISTS=a,b`: the library source's playlists in the skin's tabs, the last the open
+        // one, or with `AIMP_RENDER_OPENING=1` on its way.
+        if let names = env["AIMP_RENDER_PLAYLISTS"], !names.isEmpty {
+            host.player.sourcePlaylists = names.split(separator: ",").map { .init(id: String($0), name: String($0)) }
+            host.player.openPlaylist = host.player.sourcePlaylists.last?.id
+            if env["AIMP_RENDER_OPENING"] == "1" { host.player.openingPlaylist = host.player.openPlaylist }
         }
         let skins = files(at: path)
         emit("HARNESS \(skins.count) skin(s) from \(path)")

@@ -31,7 +31,7 @@ else
 fi
 
 devices=$("$BIN" --cli --list-devices --json 2>/dev/null)
-for t in chromecast dlnaTV sonos; do
+for t in chromecast dlnaTV sonos plexPlayer; do
   names=$(printf '%s' "$devices" | python3 -I -c "import json,sys
 try: print(', '.join(d['name'] for d in json.load(sys.stdin) if d.get('type')=='$t'))
 except Exception: pass")
@@ -47,6 +47,10 @@ for o in SONIQUE AIMP; do
   v=${o}_WINE; w=${!v:-"$HOME/Applications/Wine Devel.app/Contents/Resources/wine/bin/wine"}
   [ -x "$w" ] && say HAVE "oracle-$(echo $o | tr A-Z a-z)" "$w" || say MISSING "oracle-$(echo $o | tr A-Z a-z)" "no Wine at $w"
 done
+
+# Plexamp desktop is the Plexamp family's oracle (plexamp-skin-guide/reference/harness.md).
+P=${PLEXAMP_APP:-"$HOME/Applications/Plexamp.app"}
+[ -d "$P" ] && say HAVE oracle-plexamp "$P" || say MISSING oracle-plexamp "no Plexamp at $P"
 
 command -v ffmpeg >/dev/null || [ -x /opt/homebrew/bin/ffmpeg ] \
   && say HAVE ffmpeg "scripts/testdata.sh can generate media" \

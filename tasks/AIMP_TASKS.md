@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **201**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **205**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -32,6 +32,16 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     test a sender's `Tag` against `null`. **Done when** a `Tag` nobody set reads as `null` there, a
     test runs `SbtnOnUp` through `ActiveHandlerMain` with no action asked, Soot's transport keys still
     work, and the settings window opens with the track unchanged.
+201. **The level meters' extremes are wider than AIMP's** (left by #1238, 2026-12-24). The meters read AIMP's level,
+    200 × the RMS of ~13 ms blocks (`AIMPSkinFrameFeedback.level(rms:)`, `BlockLevelMeter`). Measured on 220V AIO's
+    bars, 240 readings a track in each player: on `01-hackbeat.mp3` the median matches (NullPlayer 38%, AIMP 43%),
+    but NullPlayer is full 8% of the time where AIMP is full 2%, and its p90 is 91–95% against 78%. On
+    `04-local-forecast-elevator.mp3` the meters are dark 42% of the time against 24%, with a mean of 5% against 10%.
+    Offline, the same model on the full-rate track fits AIMP on both (p90 82% and 16% against 78% and 19%). The
+    likely cause: the tap thins each buffer to 512 samples, so a block's RMS rests on about 64 of them. Not tried:
+    `.audioStereoPCMFullDataUpdated` as the meter's source (shared with the `.wal` meter: needs the maintainer's
+    yes). **Done when** 220V AIO's bars on both tracks fall within 5 points of AIMP's median, p90 and dark/full
+    shares, by the same capture method (`scripts/aimp_oracle.sh` plus 120 window captures at 0.25 s).
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
     reads the target's own value. **Still open:** Pioneer RT-707's `AutomataReverse` (`currentvalue+value`) did not move
@@ -109,7 +119,8 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
    opened): `QFI` and `DropWheel` 434 skins each,
    `VisualizationFrame` 47, `InfoFrame` 25 (`function-map.md`, `form` rows). TC-MR2's skin-drawn
    `Menu` popup likewise. Playlist and library windows are done (A12; the library is NullPlayer's
-   browser since review round 4); left there: bookmarks, the playlist manager, several playlists.
+   browser since review round 4); left there: bookmarks, the playlist manager. The library source's
+   playlists are in the skin's playlist tabs (#1240).
    `TrayControl`, the Mini Player, and its children (`TrayControlFlow` 212) open (A124).
 147. **An AIMP 3.0 skin's equalizer docked in an `EqualizerFrame` site is not drawn** (split from
     row 48 (d), 2026-12-18; ad-repo/nullplayer#851): 35 catalogue skins dock their equalizer in such a
@@ -260,7 +271,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     the hint matches AIMP's antialiasing, colour and inset on Euphoria Lux v1.0 against that capture, and no
     other `drawKey` caption moves.
 
-171. **The queue's name does not follow a server playlist, an `.m3u` opened by Finder or dropped on a window, a relaunch or an MCP save** (2026-12-19, found while closing row 166). (a) A server playlist played from the library (Plex, Subsonic, Jellyfin, Emby) shows "Default": the "Play and Replace Queue" verb replaces the queue with `loadTracks` in `TrackVerb.perform`, which clears the name, and the playable is not carried to it (`LibraryBrowserActions.resolver(for:)`, `LibraryPlayable.tracks()`). (b) An `.m3u` opened by Finder (`AppDelegate.application(_:openFiles:)`, and its pending-files path) replaces the queue with `loadTracks` and is not named. (c) An `.m3u` dropped on a window is appended (`PlaylistDrop.gather`, four drop handlers) and keeps the queue's name, or none; the maintainer has not said whether a drop names an empty queue. (d) The name is not kept across a relaunch (state restore uses `setPlaylistFiles`/`setPlaylistTracks`), and `MCPTools` saves (`PlaylistSaver.save`) do not name the queue. Measured on FUi (2026-12-19): an `.m3u` opened from the playlist menu shows its name, a Finder-style single-file open shows "Default", a save names the queue; not measured on screen: (a) to (d). **Done when** each path that replaces or saves the queue names it as the maintainer's 2026-12-18 decision says (a server playlist shows its title), with (c) decided by the maintainer, and a test that each path sets the name. Reach: every skin family's shared queue; only AIMP labels read it.
+171. **The queue's name does not follow a server playlist, an `.m3u` opened by Finder or dropped on a window, a relaunch or an MCP save** (2026-12-19, found while closing row 166). (a) A server playlist played from the library (Plex, Subsonic, Jellyfin, Emby) shows "Default": the "Play and Replace Queue" verb replaces the queue with `loadTracks` in `TrackVerb.perform`, which clears the name, and the playable is not carried to it (`LibraryBrowserActions.resolver(for:)`, `LibraryPlayable.tracks()`). (b) An `.m3u` opened by Finder (`AppDelegate.application(_:openFiles:)`, and its pending-files path) replaces the queue with `loadTracks` and is not named. (c) An `.m3u` dropped on a window is appended (`PlaylistDrop.gather`, four drop handlers) and keeps the queue's name, or none; the maintainer has not said whether a drop names an empty queue. (d) The name is not kept across a relaunch (state restore uses `setPlaylistFiles`/`setPlaylistTracks`), and `MCPTools` saves (`PlaylistSaver.save`) do not name the queue. Measured on FUi (2026-12-19): an `.m3u` opened from the playlist menu shows its name, a Finder-style single-file open shows "Default", a save names the queue; not measured on screen: (a) to (d). **Done when** each path that replaces or saves the queue names it as the maintainer's 2026-12-18 decision says (a server playlist shows its title), with (c) decided by the maintainer, and a test that each path sets the name. Reach: every skin family's shared queue; only AIMP labels read it, and not the playlist tabs, where the queue's own says "Now Playing" since #1240.
 172. **A spectrum draws as many columns as its `Peaks` says; AIMP draws as many as its width allows**
     (2026-12-19, seen closing 150). 50daysS v2.11's `[Spectrum]` says `Peaks=20`, but AIMP 5.40 draws 28
     columns across its 83 px: a 2-px bar and a 1-px gap each (pitch 3). NullPlayer draws 20
@@ -291,8 +302,28 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
     locks, and both limits are measured in AIMP 5.40.
 
+204. **A playlist saved to a server gets no tab until the source reloads** (review of #1240, 2026-12-25; read from
+    code). `createPlaylist` in `SubsonicManager`, `JellyfinManager` and `EmbyManager`, `SubsonicManager.deletePlaylist`
+    and `PlexManager.fetchPlaylists` set `cachedPlaylists` and post nothing, so `LibrarySourceObserver` never hears
+    and the skin's playlist tabs keep the old list. A WMP skin's playlist chooser has the same gap and shares the
+    observer, so a fix there changes both families and needs the maintainer's say. **Done when** each manager says
+    its playlists changed, the tabs list a playlist just saved, and what WMP skins do about it is decided.
+
 ## P3 — not seen on a corpus skin, or unknown until AIMP 5.40 is captured
 
+203. **Hit masks a skin names that NullPlayer does not read** (left by ad-repo/nullplayer#1242, 2026-12-24).
+    A key or switch is hit on the frame its `.acs3` picture or AIMP 3.0 bitmap names
+    (`AIMPSkinImage.namedHitFrame`). Three cases are left: (a) an `ASEIMG32`'s byte
+    22 may be 2, not 0 or 1, and is read as naming none: 875 pictures, 140 of them buttons' or switches' by
+    entry name, in the 134 `.acs3` skins of the lab's crawl its reader opens (Element 3.0 has 78 of the 140,
+    Revoluted 19). It looks like "never hit": in AIMP 5.40 MMD3 Black Version v2.0's Shuffle and Repeat lamps
+    (`Switch`, `Switch1`) neither light under the pointer nor switch when clicked, where NullPlayer's do.
+    Buttons not tried, and Siren's `TextDisplay19` (a 0×0 picture, 2) did open its About page; (b) a slider's
+    or knob's picture that names a frame is not hit by it (`selector()` reads only the markup's
+    `HitTestMask`); (c) a key's markup `HitTestMask` (`AIMPSkinControl.hitTestMask`) is not read. (b) and (c)
+    are not checked in AIMP.
+    **Done when** a click is tried in AIMP 5.40 on one skin of each case, a button with 2 included, and
+    NullPlayer's keys and sliders take it where AIMP's do.
 190. **AndroEvolution's Mini Player restore key is titled "Main menu"** (ad-repo/nullplayer#1168,
     2026-12-22). Its `cmpButtonRestore` runs `TrayControl.MinimizedToTray` (the deck comes back) and has
     a `PopupMenu` of `pmMainMenu`, so its tooltip falls through to the menu's (`menuHints`, AIMP's
@@ -372,6 +403,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     are judged against AIMP 5.40 (a capture of the same window), each difference logged as a row.
 
 ## P4 — users never see it: code quality, tests, tooling
+
+202. **`AIMPSkinMainWindowController.swift` is 977 lines** (seen by #1238's review, 2026-12-24), so the next AIMP
+    change that adds a concern there crosses CLAUDE.md's ~1,000-line limit. The candidate to move out first is
+    `makeRuntime`, which wires the runtime's callbacks (`onStateChange`, `refreshPlayer`, `levels`,
+    `onClockChange`, `onAction`). **Done when** the file is well under 1,000 lines with no change in behaviour.
 
 180. **The playlist painter branches on whether a skin wrote its indents** (pre-PR review of the Soot
     fix, ad-repo/nullplayer#1040, 2026-12-20). `AIMPSkinPainter+Lists.drawGroupedRows` keys `headerTextX`,
@@ -456,9 +492,9 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     which `AIMPSkinAIMP3+Shape` has already placed by its `TabsOffset`; only a comment ties the two,
     so a later change passing that offset for an AIMP 3.0 tab would apply it twice. `row(in:)`'s doc
     says it is nil only when the offsets leave no room, but a row can be non-nil and lie wholly
-    outside the control (`0,30,0,-40` on a 20-px control), where `inTabRow` draws nothing. And a
+    outside the control (`0,30,0,-40` on a 20-px control), where `drawTabs` draws nothing. And a
     `PlaylistTabs` tab with no picture now takes its fallback height (`min(height, 20)`) from the
-    offset row, not the control (`drawPlaylistTabs`; a `TabControl`'s `drawTab` uses a fixed 20).
+    offset row, not the control (`AIMPSkinLayout.playlistTabs`; a `TabControl`'s `controlTabSize` uses a fixed 20).
     **Done when** the AIMP 3.0 case is its own value (not nil), the doc names the outside case, and
     the fallback height's source is chosen and tested.
 

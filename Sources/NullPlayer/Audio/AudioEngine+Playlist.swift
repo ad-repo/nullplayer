@@ -137,6 +137,7 @@ extension AudioEngine {
             }
         }
         
+        let previous = queuePosition
         currentIndex = index
         if shuffleEnabled {
             anchorShufflePlaybackOrder(at: index)
@@ -153,36 +154,10 @@ extension AudioEngine {
         }
         
         if wasCasting {
-            // When casting, don't set up local playback - just update track metadata and cast
-            let isLocalFile = !track.isRadioStream && track.url.isFileURL
-            
-            // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
-            // For streaming, update immediately since there's no async delay
-            if !isLocalFile {
-                currentTrack = track
-            }
+            // When casting, don't set up local playback - just cast to the active device
             _currentTime = 0
             lastReportedTime = 0
-            
-            NSLog("playTrack: casting is active, casting track at index %d (local=%d)", index, isLocalFile ? 1 : 0)
-            Task {
-                do {
-                    try await CastManager.shared.castNewTrack(track)
-                    // For local files, update UI after successful cast
-                    if isLocalFile {
-                        await MainActor.run {
-                            self.currentTrack = track
-                        }
-                    }
-                } catch {
-                    NSLog("playTrack: failed to cast track: %@", error.localizedDescription.redactingSensitiveURLQueryItems)
-                    // Fall back to local playback if casting fails
-                    await MainActor.run {
-                        self.loadTrack(at: index)
-                        self.play()
-                    }
-                }
-            }
+            castRequestedRow("playTrack", previous: previous, playsLocally: true)
         } else {
             _ = stopRadioIfLoadingNonRadioContent(
                 incomingTrackURL: track.url,
@@ -257,7 +232,7 @@ extension AudioEngine {
     /// playlist drag moves its selection (M69). The offset is clamped so no row leaves the queue.
     /// Returns the rows' new indices. The current index and the shuffle order are carried through
     /// the move rather than rebuilt, so a drag that crosses many rows leaves the upcoming shuffle
-    /// order as it was.
+    /// order as it was, but for the albums the move joins or parts under Shuffle by Album.
     @discardableResult
     func moveTracks(_ indices: Set<Int>, by offset: Int) -> Set<Int> {
         let moving = indices.filter { playlist.indices.contains($0) }
@@ -272,8 +247,15 @@ extension AudioEngine {
         playlist = order.map { playlist[$0] }
         currentIndex = remap(currentIndex)
         if isValidShuffleOrder(shufflePlaybackOrder, count: playlist.count) {
-            shufflePlaybackOrder = shufflePlaybackOrder.map(remap)
-            pendingRepeatShuffleOrder = pendingRepeatShuffleOrder.map { $0.map(remap) }
+            shufflePlaybackOrder = keepingAlbumsWhole(shufflePlaybackOrder.map(remap))
+            pendingRepeatShuffleOrder = pendingRepeatShuffleOrder.map { keepingAlbumsWhole($0.map(remap)) }
+            ensureShufflePlaybackOrderAligned(anchoredAt: currentIndex)
+            // The next round was drawn to follow this one's last album. It goes when the move leaves another
+            // album last, or puts the current one first in it; else it stays, its first song may be scheduled.
+            if let next = pendingRepeatShuffleOrder?.first,
+               !upcomingIndices.isEmpty || shuffleRun(around: next).contains(currentIndex) {
+                pendingRepeatShuffleOrder = nil
+            }
             clearCrossfadeDeclineLatch()
         } else {
             invalidateShufflePlaybackStateAfterPlaylistMutation()

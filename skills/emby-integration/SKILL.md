@@ -187,6 +187,10 @@ The status bar "Lib:" zone is browse-mode-aware:
 - Shows tab → shows `currentShowLibrary`, opens video picker
 - "All" shown and selectable when no specific library is chosen
 
+The browser reloads when Emby connects or disconnects, never on `.connecting` or `.error`: a reload connects again, so
+with a server that is off it never ended (`embyConnectionStateDidChange`, `LibraryBrowserEmbyTests`). Refresh (F5) is
+the retry.
+
 ## Artist Expansion Performance
 
 When expanding an Emby artist in the library browser, albums are resolved from the preloaded cache (`cachedEmbyAlbums`) by filtering on `artistId`, making expansion instant. Network fallback only occurs if the cache has no matching albums.

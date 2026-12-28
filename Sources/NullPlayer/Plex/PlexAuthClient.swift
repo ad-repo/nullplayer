@@ -17,7 +17,8 @@ class PlexAuthClient {
     
     // MARK: - Properties
     
-    private let session: URLSession
+    /// Settable for tests, which answer for plex.tv.
+    var session: URLSession
     private let clientIdentifier: String
     
     // MARK: - Initialization

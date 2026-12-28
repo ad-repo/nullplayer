@@ -86,7 +86,7 @@ NullPlayer.app/Contents/MacOS/NullPlayer --cli [OPTIONS]
 | `--json` | JSON output for all queries/status |
 | `--help` | Show help text and exit 0 |
 | `--version` | Show version string and exit 0 |
-| `--shuffle` | Enable shuffle mode |
+| `--shuffle` | Enable shuffle mode. When **Shuffle by Album** was last on in the app, it shuffles albums, each a run of neighbouring queue rows with one album name |
 | `--repeat-all` | Repeat entire playlist (CLIPlayer-managed; restarts on `.stopped`) |
 | `--repeat-one` | Repeat current track (`AudioEngine.repeatEnabled = true`) |
 | `--no-art` | Disable album art entirely (art is shown by default) |
@@ -155,7 +155,7 @@ makes, so this measures search without the GUI:
 | `--region <name>` | string | Radio region (with `--folder region`) |
 | `--volume <0-100>` | int | Initial volume (divided by 100 for `AudioEngine.volume`) |
 | `--cast <device[,rooms…]>` | string | Cast to named device (case-insensitive match). Comma-separated: the **first** entry is the cast target / Sonos group coordinator; remaining entries are Sonos rooms grouped onto it (merged with `--sonos-rooms`, deduped, coordinator dropped). Grouping is Sonos-only — a non-Sonos target with extra rooms warns and ignores them. |
-| `--cast-type <type>` | string | `sonos`, `chromecast`, `dlna` (UPnP/DLNA target filter). Video rejects `sonos`. |
+| `--cast-type <type>` | string | `sonos`, `chromecast`, `dlna` (UPnP/DLNA target filter), `plex` (Plexamp, Caldera; Plex music only). Video rejects `sonos`. |
 | `--sonos-rooms <rooms>` | string | Extra comma-separated Sonos room names to group, merged with any rooms in `--cast` |
 | `--eq <preset>` | string | EQ preset name (case-insensitive; from `EQPreset.allPresets`) |
 | `--output <device>` | string | Audio output device name (case-insensitive) |
@@ -194,6 +194,8 @@ The CLI's music paths are audio-only, but Plex, Jellyfin, and Emby all expose no
 - If the current library is already a music library, it is kept.
 - If there is exactly one music library, it is auto-selected (and persists, since selection is written to UserDefaults).
 - If there are several and the current one isn't music, it throws a clear "specify one with `--library <name>`" error listing the available music libraries.
+
+`keepingSelection: true` never selects: it throws when the current library isn't music. The phone remote uses it, through `CLIOptions.keepsLibrary`, so a phone can't switch the library the app shows. No library selected on Jellyfin or Emby is the app's All Libraries, and counts as music there. `selection(source:)` is a source's server and library as one value; the phone remote compares it to refuse a search's row once either changed.
 
 How "is this a music library?" is decided per source:
 

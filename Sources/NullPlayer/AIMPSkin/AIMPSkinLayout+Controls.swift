@@ -5,7 +5,7 @@ extension AIMPSkinLayout {
     /// The controls `item` shows in `rect`, in drawing order. The playlist is a window of its own in
     /// AIMP, over whatever the skin draws beside it (Sony ES-Style Silver 2's scope behind its list),
     /// and its scroll bar over it: the item's playlist draws after its other controls, its scroll
-    /// bars last (sized by the form's playlist once the form is laid out: `withScrollBars`).
+    /// bars last (sized by the form's playlist once the form is laid out: `withScrolling`).
     func controls(of item: AIMPSkinItem, in rect: CGRect) -> [Control] {
         let held = heldControls(item, own: item.controls)
         // A control wholly outside its item does not show: AIMP 4 and 5's controls are windows inside
@@ -47,11 +47,11 @@ extension AIMPSkinLayout {
     }
 
     /// `placed` and every control it holds taking clicks only within their item's `rect` (`stopped`).
-    /// A view's scroll bar, at any depth, has its target once its view is laid out: `withScrollBars`
-    /// stops it at the `hitClip` kept here.
+    /// A view's scroll bar, and a key that scrolls the playlist tabs, at any depth, has its target once
+    /// its view or tabs are laid out: `withScrolling` stops it at the `hitClip` kept here.
     private static func stop(_ placed: inout Control, at rect: CGRect) {
         placed.targets = stopped(placed.targets, at: rect)
-        if case .viewScrollBar = placed.control.kind { placed.hitClip = rect }
+        placed.hitClip = rect
         for i in placed.controls.indices { stop(&placed.controls[i], at: rect) }
     }
 
@@ -88,7 +88,7 @@ extension AIMPSkinLayout {
         let disabled = control.kind.key?.isKey == true && flow.boundValue(control, "Accessibility") == 0
         let (look, targets) = look(control, image: image, in: rect, turnedOff: disabled)
         var gauges: [AIMPSkinControl.ID: AIMPSkinGauges.Gauge] = [:]
-        if case .gauge(let reaction?) = control.kind {
+        if case .gauge(let gauge) = control.kind, let reaction = gauge.reaction {
             // At the speeds a script set, where it did (Kenwood KX-4520's MONITOR key: 20 or 70 up).
             let set = control.name.map { flow.state.script[$0].properties } ?? [:]
             func speed(_ key: String, _ declared: Double) -> Double { set[key].flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil } ?? declared }
@@ -129,9 +129,9 @@ extension AIMPSkinLayout {
     /// A key that asks for what NullPlayer does not do: an AIMP action it has no counterpart for
     /// (Bento's Convert and Help), or something in a form NullPlayer does not open (M5's lyrics
     /// window, its tray mini player's pages); a key bound to a pin of AIMP's own that nothing here
-    /// answers (the WMP skins' library `MLTable.GroupMode` view switch, their playlist tab arrows
-    /// `PlaylistTabs.ScrollUp`). Keys a
-    /// script drives (bound to the skin's own providers, or with handlers) are never so.
+    /// answers (the WMP skins' library `MLTable.GroupMode` view switch). Keys a script drives (bound to
+    /// the skin's own providers, or with handlers) are never so, nor those that scroll the skin's
+    /// playlist tabs, whether or not any are out of view.
     static func unavailable(_ control: AIMPSkinControl, index: AIMPSkinIndex) -> Bool {
         guard case .key(let key) = control.kind, key.isKey, control.input.onMouseUp == nil else { return false }
         switch control.input.press {
@@ -139,7 +139,7 @@ extension AIMPSkinLayout {
         case .menu(.unavailable?)?: return true
         case nil:
             guard let source = control.bindings["Action"]?.source else { return false }
-            return index.elsewhere.contains(source) || index.providers[source] == nil
+            return index.elsewhere.contains(source) || index.providers[source] == nil && control.tabScroll(index: index) == nil
         default: return false
         }
     }
@@ -244,7 +244,7 @@ extension AIMPSkinLayout {
         case .libraryTable(let style):
             let style = style.resolved(flow.visibleColor)
             return (.libraryArea(fill: style.fill), Self.offer(control, AIMPSkinList.libraryTable.rawValue, .libraryArea(style), rect: rect))
-        // Sized once its list or view is laid out (`withScrollBars`).
+        // Sized once its list or view is laid out (`withScrolling`).
         case .playlistScrollBar, .viewScrollBar:
             return (.scrollBar(thumb: nil, length: 0, share: nil, track: rect, arrows: nil), [])
         // A list's quick search box: a click types into it; while the window's field types over
@@ -285,19 +285,24 @@ extension AIMPSkinLayout {
             return (.search(shown, font: font, fill: fill, hint: hinted, indent: indent),
                     Self.offer(control, name.isEmpty ? list.rawValue + "Search" : name, .search(list: list, indent: indent), rect: rect))
         case .tabControl(let tabs, let manager):
-            return (.tabControl(tabs, library: manager == "prvMusicLibraryManager", playing: host.player.playState == .playing), [])
+            return manager == "prvMusicLibraryManager" ? libraryTab(tabs, in: rect) : playlistTabControl(tabs, control: control, in: rect)
         case .playlistTabs(let tabs):
-            return (.playlistTabs(tabs, playing: host.player.playState == .playing), [])
+            return playlistTabs(tabs, control: control, in: rect)
         case .pageTabs(let tabs, let group):
             return pageTabs(tabs, group: group, control: control, in: rect)
         case .playlistBox(let font, let centred):
             return (.playlistBox(font: font, centred: centred), [])
-        // A filmstrip of needle positions; `DisplayValue` runs 0–100. Where the skin gives it
-        // reaction speeds the window eases it (Denon Classic Style's peak bars fall slowly).
-        case .gauge:
+        // `DisplayValue` runs 0–100: a bar lit that far, or a filmstrip's frame for it (needle
+        // positions). Where the skin gives it reaction speeds the window eases it (Denon Classic
+        // Style's peak bars fall slowly).
+        case .gauge(let gauge):
             let value = host.feedback.gaugeLevels[control.id] ?? flow.boundValue(control, "DisplayValue") ?? 0
-            let index = (value / 100 * Double(frames - 1)).rounded()
-            return (.frame(AIMPSkinFormat.integer(min(max(index, 0), Double(frames - 1)))), [])
+            switch gauge.look {
+            case .bar(let edge): return (.bar(fraction: min(max(value / 100, 0), 1), edge), [])
+            case .sequence:
+                let index = (value / 100 * Double(frames - 1)).rounded()
+                return (.frame(AIMPSkinFormat.integer(min(max(index, 0), Double(frames - 1)))), [])
+            }
         case .animator:
             // A free-running animator's flat last frame is its mask, not a picture (RealPlayer 11's
             // cover-column glows: a picture and a solid block, which cycled as a white flash).
@@ -413,10 +418,19 @@ extension AIMPSkinLayout {
         return (min(length, max(picture?.frameSize.height ?? 8, length * visible / max(1, total))), share)
     }
 
-    /// `tree` with each playlist scroll bar sized by the rows of the playlist laid out last before
-    /// it, in drawing order (ten before any): the bar may sit in another item than its list (21 of
-    /// the gate set's playlist windows).
-    func withScrollBars(_ tree: Item) -> Item {
+    /// What a click on a key that scrolls playlist tabs does; nil for any other key, while all its tabs
+    /// are in view, and before they are laid out (`withScrolling` lays the key out again then).
+    private func tabStep(_ control: AIMPSkinControl) -> AIMPSkinTarget.Kind? {
+        guard !tabScrolls.isEmpty, let key = control.tabScroll(index: skin.index),
+              let scroll = tabScrolls[key.tabs], scroll.maxTop > 0 else { return nil }
+        return .playlistTabStep(tabs: key.by, scroll: scroll)
+    }
+
+    /// `tree` with what scrolls something laid out once that is: each playlist scroll bar sized by the
+    /// rows of the playlist laid out last before it, in drawing order (ten before any), as the bar may
+    /// sit in another item than its list (21 of the gate set's playlist windows); a view's scroll bar;
+    /// and the keys that scroll the playlist tabs, on where some are out of view.
+    func withScrolling(_ tree: Item) -> Item {
         var shown = 10, lastTop: Int?
         func resized(_ control: Control) -> Control {
             var control = control
@@ -427,6 +441,11 @@ extension AIMPSkinLayout {
             }
             if case .viewScrollBar(let view, let thumb) = control.control.kind, let scroll = scrolls[view] {
                 (control.look, control.targets) = viewScrollBar(control.control, view: view, scroll: scroll, thumb: thumb, in: control.rect)
+                if let clip = control.hitClip { control.targets = Self.stopped(control.targets, at: clip) }
+            }
+            if case .key(let key) = control.control.kind, !tabScrolls.isEmpty, control.control.tabScroll(index: skin.index) != nil {
+                (control.look, control.targets) = self.key(control.control, key, image: control.image, name: control.control.name ?? "",
+                                                           in: control.rect, turnedOff: control.disabled)
                 if let clip = control.hitClip { control.targets = Self.stopped(control.targets, at: clip) }
             }
             control.controls = control.controls.map(resized)
@@ -568,7 +587,7 @@ extension AIMPSkinLayout {
         // A key no click works still shows its `State` (below): Web Player's REPEAT, SHUFFLE and
         // EQUALIZER lamps, switches bound only to their actions' `State`, light in AIMP 5.40 as its
         // keys turn those on, and take no click.
-        let press = input.press
+        let step = tabStep(control), press = input.press ?? step
         // Its caption is in the font of the state it is in: AndroEvolution's sidebar glyphs light in
         // their blue `Disabled` font while their page shows, as AIMP 5.40 draws them.
         let keyState = turnedOff ? AIMPSkinControl.Text.KeyState.disabled : pointedState(control, key, clickable: press != nil)
@@ -578,7 +597,7 @@ extension AIMPSkinLayout {
         let count = image?.frameCount ?? 0
         let isButton = key.role == .button
         // Off, in its disabled frame (the fourth of four), and not clicked.
-        if key.isKey, control.scrollsFittingTabs(index: skin.index), count >= 4 { return (look(3, .disabled), []) }
+        if key.isKey, step == nil, count >= 4, control.tabScroll(index: skin.index)?.turnsOff == true { return (look(3, .disabled), []) }
         var frame = key.fixedFrame
         // Only keys have hot and pressed frames: a display a click or right-click works (SL-1200's
         // `Menu_Mask` over its label, whose menu the right button opens) keeps its picture under
@@ -605,42 +624,45 @@ extension AIMPSkinLayout {
             if turnedOff { return (turnedOffLook(), []) }
             return (look(key.fixedFrame != 0 ? key.fixedFrame : frame, keyState), [])
         }
-        var mask = runs.mask
         // A key with fewer pictures than its hot and pressed frames would ask for keeps its resting
         // one: the frame after its pictures is its hit mask, never drawn (K-2's ПОИСК knob, one
         // frame a state and a white half-disc mask for each of its two halves; Electronica-302's
         // mute key, a black fan: both look the same under the pointer in AIMP 5.40).
-        if isButton, let mask, mask > 0, frame >= mask, mask != count - 1 || image?.lastFrameBlank != true { frame = stateFrame }
-        if case .hold = press, !isButton, count > 0 {
-            // A reel or record a press seeks on (Tascam 32's, SL-1200's) is hit only on its tape or
-            // grooves, the picture's last frame (its hover highlight, lit like AIMP's); its square
-            // would cover the keys beside it.
-            mask = count - 1
-            if count > 1, interaction.hovered == control.id, image?.firstFrameBlank == false { frame = count - 1 }
-        }
+        if isButton, let undrawn = runs.undrawnFrame, frame >= undrawn { frame = stateFrame }
+        // A reel or record a press seeks on lights under the pointer in its last frame (`keyFrames`).
+        if case .hold = press, !isButton, count > 1, interaction.hovered == control.id, image?.firstFrameBlank == false { frame = count - 1 }
         if turnedOff { return (turnedOffLook(), []) }
         // One bound to an AIMP action by its `Action` pin, four frames drawn only in the fourth
         // (nothing at rest or pressed), is no key at all: a press where no key is under it
         // moves the window (AIMP 5.40: RealPlayer 11's A-B key, in the gaps of the transport row it
         // lies over). Astra-205's switch, drawn the same but run by its script, takes the click; so
         // do keys in runs of states, drawn in a lit run (MMD3's shuffle and repeat lamps).
-        if runs.disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, mask == nil, isButton { return (look(frame, keyState), []) }
-        // A last frame with nothing drawn in it is no mask: the whole key hits (M5's radio dots and
-        // switches, seven frames, the last blank).
-        let blankMask = mask == count - 1 && image?.lastFrameBlank == true
+        if runs.disabledLook, input.isActionKey, count == 4, image?.firstFrameBlank == true, runs.hit == .picture { return (look(frame, keyState), []) }
         // Hit as drawn: a mirrored key's pixels are mirrored too (`AIMPSkinControl.flipX`).
         func drawn(_ mask: AIMPAlphaMask?) -> AIMPAlphaMask? { mask?.flipped(x: control.flipX, y: control.flipY) }
-        let hitMask = blankMask ? nil : drawn(AIMPAlphaMask.shared(mask.flatMap { image?.frame($0) }))
+        var hitMask: AIMPAlphaMask?, pixels: AIMPAlphaMask?
+        switch runs.hit {
+        case .frame(let masked): hitMask = drawn(AIMPAlphaMask.shared(image?.frame(masked)))
+        case .picture: pixels = drawn(AIMPAlphaMask.shared(image?.frame(frame)))
+        case .wholeRect: break
+        }
         // A mask or the key's pixels map onto its picture as drawn: at its own size where the picture
         // is not squeezed into the key (`AIMPSkinPainter.ownSizeRect`).
-        let pixelsHit = mask == nil && isButton
+        let ownRect: CGRect?
+        if key.isKey, let image, image.namedHitFrame != nil {
+            // A centred one is hit at its own size too: Easiness' key that clears the playlist, a 14-px
+            // glyph in a key that widens with the window (#1242).
+            ownRect = AIMPSkinCanvas.drawnRect(image, in: AIMPSkinPainter.keyPictureRect(control, key, image: image, glyphFirst: glyphFirst, in: rect))
+        } else {
+            ownRect = hitMask != nil || runs.hit == .picture ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) : nil
+        }
         // Mirrored with the key, as the painter mirrors its picture about the key's rect.
-        let hitRect = (hitMask != nil || pixelsHit ? AIMPSkinPainter.ownSizeRect(control, key, image: image, in: rect) : nil).map { own in
+        let hitRect = ownRect.map { own in
             CGRect(x: control.flipX ? rect.minX + rect.maxX - own.maxX : own.minX,
                    y: control.flipY ? rect.minY + rect.maxY - own.maxY : own.minY, width: own.width, height: own.height)
         } ?? rect
         var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: hitRect, mask: hitMask)
-        if pixelsHit { target.pixels = drawn(AIMPAlphaMask.shared(image?.frame(frame))) }
+        target.pixels = pixels
         target.holdAction = input.holdAction
         target.longClick = input.longClick
         switch press {

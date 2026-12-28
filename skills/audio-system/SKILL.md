@@ -139,6 +139,18 @@ Shuffle-specific behavior in `AudioEngine`:
 - Shuffle playback uses a persistent cycle order instead of choosing a fresh random index for each advance.
 - A shuffled cycle visits each playlist index once before stopping or reshuffling for repeat.
 - Explicit track selection while shuffle is enabled re-anchors the cycle on that selected track.
+- **Shuffle by Album** (`shuffleByAlbum`, `AudioEngine+ShuffleByAlbum.swift`) moves runs of neighbouring rows with one
+  album name as a unit, in queue order. An album anchored part-way in goes on from there; its earlier rows
+  lie behind the position, so Previous reaches them. It only has an effect with Shuffle on, and is a
+  setting of its own: every skin's Shuffle button still switches `shuffleEnabled`. `shuffleMode` is the
+  two as one choice: off, songs or albums.
+- A move of rows (`moveTracks`) carries the order along; under Shuffle by Album it then puts each album of the
+  changed queue together again where its first row came up. The round drawn ahead for Repeat moves along too, unless
+  another album is then last in this round or the current one first in that. Every other queue edit draws a new order.
+- `next()`, `previous()`, `nextAlbum()` and `previousAlbum()` only look a row up; `stepQueue` moves the index and
+  shuffle position, plays, casts or loads the row, and puts both back when a cast fails (a new order if Shuffle by
+  Album was switched meanwhile). An album skip steps over the
+  album as play order has it, which after a Play Now can be a piece of the queue's album.
 - Queue replacement, `playNow`, and empty-queue insertion all start playback from the shuffled `currentIndex`, not from index `0`.
 
 ### Track change vs. format fill-in
@@ -206,6 +218,16 @@ the library skips it as a duplicate.
 `currentTime` reports so the clock follows the drag) and `resume()` sends it to the library once
 playing; `play(url:)` and `stop()` discard it. A seek while playing in the same region always worked.
 The regression check is `skills/app-control/scripts/stream-pause-seek-test.py` (`app-control`).
+
+#### A seek that changed tracks, once (not reproduced)
+
+Reported 2026-12-26: on a Plex stream, the first click on the Plexamp nano skin's seek bar, early in the
+bar, started the next track. Ten first seeks on fresh tracks there, early to late in the bar, did not
+repeat it, and that run's log was gone. Two paths could do it, neither seen: `streamingPlayerDidFinishPlaying`
+ignores an EOF during a track switch or a crossfade but not during a seek (`isSeekingStreaming`), and a
+seek racing the gapless successor queued in AudioStreaming. If it happens again, keep the run's
+`/tmp/np.log` (a relaunch overwrites it) and look for `Streaming track finished, advancing playlist`
+just after `Seeking streaming to`.
 
 ### Track Switch Race Condition Guard
 
@@ -860,7 +882,10 @@ AIMP's Record key (`acPlayerRadioCapture`) is a tape deck: it records whatever t
 
 ### Plex
 - Timeline updates every 10 seconds
-- Scrobble at 90% or end (min 30 seconds)
+- **Music is never scrobbled**: the server counts the play itself from the timeline updates, about
+  halfway through the song. `/:/scrobble` on top counted every song twice
+- Video is scrobbled at 90% or the end, after at least 60 seconds of play, from the video window only.
+  A cast started outside that window is not scrobbled (`playback-flows.md` § *Scrobbling*)
 - Supports both audio (`PlexPlaybackReporter`) and video (`PlexVideoPlaybackReporter`)
 
 ### Subsonic/Navidrome

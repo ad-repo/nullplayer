@@ -6,7 +6,7 @@ This document describes how NullPlayer's macOS top menu bar is wired to global p
 
 `AppDelegate.setupMainMenu()` registers, in order:
 
-- the app menu (`About nullPlayer`, `Check for Updates…`, `Quit nullPlayer`)
+- the app menu (`About nullPlayer`, `Check for Updates…`, `MCP Server`, `Phone Remote`, `Quit nullPlayer`)
 - `Edit`
 - `Windows`
 - `Skins`

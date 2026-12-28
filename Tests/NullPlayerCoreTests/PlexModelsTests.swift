@@ -31,15 +31,15 @@ final class PlexModelsTests: XCTestCase {
         XCTAssertEqual(playlist.librarySectionID, "15")
     }
 
-    func testLibrarySectionIDReturnsNilWhenContentHasNoSectionPath() {
-        let playlist = PlexPlaylist(
+    private func playlist(content: String?) -> PlexPlaylist {
+        PlexPlaylist(
             id: "42",
             key: "/playlists/42/items",
-            title: "Manual Mix",
+            title: "Mix",
             summary: nil,
             playlistType: "audio",
-            smart: false,
-            content: nil,
+            smart: content != nil,
+            content: content,
             thumb: nil,
             composite: nil,
             duration: nil,
@@ -47,7 +47,17 @@ final class PlexModelsTests: XCTestCase {
             addedAt: nil,
             updatedAt: nil
         )
+    }
 
-        XCTAssertNil(playlist.librarySectionID)
+    func testLibrarySectionIDReturnsNilWhenContentHasNoSectionPath() {
+        XCTAssertNil(playlist(content: nil).librarySectionID)
+        XCTAssertNil(playlist(content: "library://x/directory/%2Fplaylists%2F7").librarySectionID)
+        XCTAssertNil(playlist(content: "/library/sections/").librarySectionID)
+    }
+
+    /// A smart playlist's content as a server gives it: a URI, the section's path escaped in it.
+    func testLibrarySectionIDReadsAnEscapedPath() {
+        XCTAssertEqual(playlist(content: "library://x/directory/%2Flibrary%2Fsections%2F15%2Fall%3Ftype%3D10").librarySectionID, "15")
+        XCTAssertEqual(playlist(content: "library://x/directory/%2Flibrary%2Fsections%2F15%3Ftype%3D10").librarySectionID, "15")
     }
 }

@@ -317,6 +317,21 @@ final class CueSheetTests: XCTestCase {
         XCTAssertNil(tracks[2].duration)  // Duration nil for last track
     }
 
+    /// Times begin at zero again in each FILE. A song before one plays to the end of its file, as the last does.
+    func testExpandToTracksEndsNoSongAtOrBeforeItsStart() throws {
+        let cueURL = tempDirectory.appendingPathComponent("files.cue")
+        func ends(_ files: [[String]]) throws -> [TimeInterval?] {
+            try files.enumerated().map { file, starts in
+                "FILE \"\(file).wav\" WAVE\n" + starts.map { "TRACK 01 AUDIO\nINDEX 01 \($0)\n" }.joined()
+            }.joined().write(to: cueURL, atomically: true, encoding: .utf8)
+            let tracks = CueSheet.expandToTracks(cue: try CueSheet.parse(from: cueURL), cueFileURL: cueURL)
+            XCTAssertEqual(tracks.map { ($0.duration ?? 1) > 0 }, tracks.map { _ in true })
+            return tracks.map(\.cueEndOffset)
+        }
+        XCTAssertEqual(try ends([["00:00:00"], ["00:00:00"], ["00:00:00"]]), [nil, nil, nil], "a file per song")
+        XCTAssertEqual(try ends([["00:00:00", "03:00:00"], ["00:00:00", "02:00:00"]]), [180, nil, 120, nil])
+    }
+
     func testExpandToTracksArtistFallback() throws {
         // Entry performer overrides top-level
         let cueContent = """

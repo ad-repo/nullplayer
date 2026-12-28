@@ -16,7 +16,7 @@ A faithful recreation of Winamp 2.x for macOS with Plex/Jellyfin/Subsonic integr
 
 ### Skins menu
 
-Every family's submenu (Classic, Original, Modern, Media Player, Audion Faces, Sonique) lists its
+Every family's submenu (Classic, Original, Modern, Media Player, Audion Faces, Sonique, AIMP, Plexamp) lists its
 installed skins, in A–Z submenus once a list passes 40. **Group Skins Alphabetically** in any family
 turns that off for all of them (on by default, remembered).
 
@@ -55,6 +55,23 @@ up/down rocker, which elsewhere pages an open Playlist Editor; the drawer is the
 Equalizer menu item opens it instead of a separate window. The drawer's amp, balance and pitch knobs
 show the current preamp, balance and speed but cannot be turned. See `skills/sonique-skin-guide`.
 
+### Plexamp skins
+
+**Skins > Plexamp 5** wears skins made for Plexamp 5: a `.plexampskin` bundle or a bare `skin.json`.
+**Load Skin...** installs one and switches to it; **Get More Skins...** opens the skins site
+(caldera.homes/music/skins), whose skins download as `.plexampskin`; **Open Skins Folder...** shows the
+installed copies; **Remove “name”...** deletes the installed copy. With none installed, NullPlayer's own
+simple Plexamp skin shows. The player is one window you size freely; the skin lays itself out for that
+size, and wears its landscape layout once the window is wider than tall. Its keys, seek bar, volume and
+dials drive playback. The skin's own play queue, the playing track and up to 30 either side, sits in a
+column beside a wide player; with **Queue Beside Player** off, or in a tall window, it is below, reached
+by scrolling or the skin's queue key, unless the skin sets its place itself. The **Playlist Editor** shows
+the whole list, and is the only queue with the built-in skin, which has none. **Light Theme** asks
+for a skin's light colours; a skin made only dark, the built-in one included, stays as it is. **Skin
+Settings** holds the options a skin offers.
+NullPlayer's own windows take their colours from the skin.
+See `skills/plexamp-skin-guide`.
+
 ### cPro-Cube
 
 **Skins ▸ cPro-Cube ▸ Switch to cPro-Cube** puts six ClassicPro (cPro) `.wal` skins on the faces of one cube.
@@ -74,6 +91,16 @@ stops it on the nearest face.
 resize handles and shade buttons do nothing on the cube.
 Every face keeps playing while it turns, and the faces share one Media Library and one visualizer;
 each face keeps its own open tab and its own library view (Artists, Albums, Data…).
+
+### Marble Mode
+
+**Windows ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** turns each open
+window into a marble showing that window; drag to toss, double-click any marble (or click the Dock icon, or open
+an audio file from Finder, or **Bring Windows Back**) to restore them all. **When Idle** ▸ Now, Off, or after 1, 5, 10 or 30 minutes without input to
+NullPlayer; it waits while video plays, a window is full screen or a dialog is open. **Marble Style** ▸ Glass,
+Cat's-Eye, Steel, Galaxy. **Marble Size** ▸ Small, Medium, Large. **Tilt With This Mac** (Apple silicon
+MacBooks): gravity follows the Mac. The Dock blocks marbles, and lifts those above it when it slides in.
+See `marble-mode`.
 
 ### Viz Cube
 
@@ -140,6 +167,9 @@ Each Mac is offered its own DMG: Apple Silicon gets `NullPlayer.dmg`, and an Int
 `Output > Sonos` supports persistent-open room checkbox selection (same behavior as the context menu Sonos submenu).
 
 `Libraries > YouTube > Rip URL…` opens the Stream Ripper window (paste a URL → audio or MP4 video); see Output Devices & Casting below.
+
+`Libraries > Missing Album Art` picks what the library's Flow, Tiles and album screens draw for an item
+with no art, in every skin: **Default CD**, or **Choose Image...** for a picture of your own.
 
 ### Window Docking
 
@@ -233,7 +263,9 @@ stations keep their own menus. Code: `App/TrackVerb.swift` (verbs, menu) and `Ap
 - Browse music, movies, and TV shows
 - Album artwork and metadata
 - Radio features (Track/Artist/Album/Genre/Decade/Rating/Hits/Deep Cuts)
-- Automatic scrobbling (90% or end, min 30s)
+- Play counts: the server counts a song about halfway through; a film in the video window is marked
+  watched at 90% or the end, after at least 60 seconds of play; a film cast from outside that window
+  gets no such mark from NullPlayer
 - Video playback with casting
 
 ### Jellyfin Integration
@@ -300,7 +332,7 @@ and Stop or a new selection cancels superseded work. This needs temporary disk s
 your playlist and library, and seeking, EQ, visualizations, gapless and Sweet Fades remain available.
 
 ### .cue Sheets
-Open a `.cue` file (File → Open, drag-drop, or double-click), or open an audio file that has a sibling `.cue` next to it, and the single backing file is **virtually split** into its cue tracks — one row per track in the now-playing playlist, with correct titles/durations. Prev/Next move per cue track, seek stays within the current track, and playback crosses track boundaries **gaplessly** (shuffle and repeat-single still advance correctly, but a small gap is expected in those modes). Nothing is written to disk and nothing is added to the library.
+Open a `.cue` file (File → Open, drag-drop, or double-click), or open an audio file that has a sibling `.cue` next to it, and the single backing file is **virtually split** into its cue tracks — one row per track in the now-playing playlist, with correct titles/durations. Prev/Next move per cue track, seek stays within the current track, and playback crosses track boundaries **gaplessly** (also with **Shuffle by Album**). Where the sheet's next song is not the one that plays next (shuffling songs, repeat-single, tracks moved or removed), the song ends at its mark and the next track starts as after any track, with a short gap. With **Sweet Fades** on, a fade into the next track starts before the mark instead (not with **Fade Out Only** or under repeat-single). Nothing is written to disk and nothing is added to the library.
 
 Optionally, **Library → Split .cue Albums on Import** (off by default) makes the library scan physically split a backing file into per-track FLACs (via `ffmpeg`) when it finds a `.cue`; the split tracks are added to the library and the original is hidden. With it off, the `.cue` is ignored and the backing file imports as one track. If `ffmpeg` isn't installed, splitting is skipped with a one-time notice and the original imports normally. Takes effect on the next scan. See the **cue-sheets** skill for internals.
 
@@ -368,6 +400,18 @@ Import discovery is now unified across classic + modern entry points (main windo
 - UPnP device discovery
 - Video casting to TVs
 
+### Plex Players
+- Plays Plex music on another Plex player on the network, such as Plexamp or Caldera: **Output ▸
+  Plex Players**, which lists the ones that are running
+- The player gets the upcoming songs too and goes from one to the next by itself, gapless if it can;
+  play, pause, next, seek and volume in NullPlayer control it, and a song skipped on the player shows
+  in NullPlayer
+- Quitting NullPlayer leaves the music playing; opening it again picks the player up where it is.
+  With **Save State on Quit** off it can't, as the playlist is gone: the music plays on until the
+  queue ends, or until it is stopped on the player. **Stop Casting** stops it
+- Only music from a Plex server plays there: other tracks in the playlist are passed over, and
+  NullPlayer's EQ and effects do not apply
+
 ### AirPlay
 - Native macOS AirPlay support
 - Auto-detected output devices
@@ -424,6 +468,20 @@ record:
 
 Needs macOS 14.2, the System Audio Recording permission, and ffmpeg.
 
+### Playlist tabs (AIMP skins)
+
+Many AIMP skins show playlists as tabs: the playlists of the source the library is on (local, Plex,
+Subsonic, Jellyfin or Emby), by name, the one playing lit. When the queue came from none of them, it has
+a tab of its own before them, "Now Playing".
+
+- Double-click a playlist's tab to play it. It replaces the queue, as **Play and Replace Queue** does. The tab
+  shows a spinner until the playlist's tracks are in, which for a long one on a server takes a few seconds.
+  A playlist whose files are all missing leaves the queue as it is.
+- A server's playlists show once NullPlayer has connected to it.
+- Where more tabs than fit, scroll over them with the wheel or a trackpad swipe, or use the skin's own arrow keys
+  for them, if it has any.
+- A skin's "Playlists list" key (W10's three lines at the end of its tabs) lists them all in a menu.
+
 ### Mini Player (AIMP skins)
 
 Most AIMP skins ship a Mini Player. The skin's Minimize key swaps the player for it, where the
@@ -437,13 +495,13 @@ all windows to the Dock, as before.
 
 `nullplayer --cli` is a scriptable media control command: it connects sources (local files and
 library, Plex, Subsonic/Navidrome, Jellyfin, Emby, internet radio) to targets (this Mac's outputs,
-Sonos, Chromecast, UPnP/DLNA; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
+Sonos, Chromecast, UPnP/DLNA, other Plex players; video casts to Chromecast and DLNA TVs only). It is not a daemon or a
 remote-control protocol; for an AI client driving the running app, see *AI Control* below.
 
 - **Query commands** (`--list-sources`, `--list-devices`, `--list-playlists`, `--search`, …) print
   and exit; add `--json` when the output feeds another step.
 - **Playback commands** resolve media, start it locally (`--output <device>`) or on a network target
-  (`--cast <device> --cast-type sonos|chromecast|dlna`, `--sonos-rooms` to group), and stay attached
+  (`--cast <device> --cast-type sonos|chromecast|dlna|plex`, `--sonos-rooms` to group), and stay attached
   for keyboard control.
 
 ```bash
@@ -482,6 +540,27 @@ and has **Sync Now** and one checkbox per library. Your own libraries start tick
 shared Plex library starts unticked; tick it to include it. The index stays on this Mac, in
 `~/Library/Application Support/NullPlayer/analysis_index.db`. Details:
 `../mcp-server/reference/model-analysis-index.md`.
+
+## Phone Remote
+
+**nullPlayer ▸ Phone Remote ▸ Allow Phone Remote** in the app menu (off by default) lets a phone or tablet on
+the same network control the player from its browser. There is no app to install. Switching it on shows a QR
+code: scan it with the phone's camera and the page opens. **Show QR Code…** shows it again, with **Copy Link**
+for any other browser. On the phone, **Add to Home Screen** keeps it as an icon. **Not running** in the menu means
+another app had the port when nullPlayer started: switch Allow Phone Remote off and on to try again.
+
+- **Now playing**: cover, song, position and output, with play, pause, next, previous, seek and volume.
+- **Shuffle**: Off, Songs or Albums, and Next Album and Previous Album. **Repeat** switches as it does in the app.
+- **Sleep**: pause after 15 to 90 minutes, or at the end of the song or the queue.
+- **Search**: artists, albums, songs and stations from every connected source, and a server's playlists; a local
+  playlist isn't found here. Tap one to play it; **⋯** has Play and Replace Queue, Play Next and Add to Queue. A
+  server is searched in the library selected on the Mac, so select a music one there; the page names each source it
+  could not search. After another library or server is selected on the Mac, tap the keyboard's Search key to search
+  again.
+- **Queue**: every track, in order. Tap one to play it.
+
+Only a browser that opened the code's link can control the player. **Unpair All Phones** shuts every one of them out
+and makes a new code. The connection isn't encrypted, so use it on a network you trust. Details: `../phone-remote/SKILL.md`.
 
 ## Audio Features
 
@@ -568,7 +647,7 @@ other local effects are not.
   first. Turning it off casts originals again and keeps the rendered files.
 - A track with a profile is rendered into a FLAC in the cache folder, then cast. Local files and
   Plex, Jellyfin, Navidrome/Subsonic and Emby tracks are covered (server tracks are downloaded
-  first). Radio, `.cue` tracks, video and sources with more than two channels are cast as before.
+  first). Radio, `.cue` tracks, video and sources with more than two channels are cast without it.
 - The first track waits for its render; the bar at the top of the main window shows *EQ Cast:
   preparing … — first track takes a moment…* (or *downloading …*) with a percentage. The next
   three tracks, in shuffle order when shuffle is on, are rendered in the background while you
@@ -583,6 +662,16 @@ other local effects are not.
   being cast.
 
 ### Playback Options
+- **Shuffle ▸ Shuffle**, in the right-click and Playback menus: turns shuffle on and off
+- **Shuffle ▸ Shuffle by Album**, in the same menus: plays whole albums in random order,
+  each in its queue order. Turning it on turns Shuffle on, and the album now playing is finished first; turning it
+  off goes back to shuffling songs. A skin's Shuffle button switches it off and on like any shuffle.
+  An album is neighbouring rows with the same album name, from the same server. Files added with Play File, Play Folder,
+  the playlist's Add or a saved playlist carry no album name, so each counts by itself; dropped files and those from
+  the library or a server have one
+- **Shuffle ▸ Next Album** (⌥⌘B) and **Previous Album** (⌥⌘Z), in the same menus: skip the rest of the album, to the next in the
+  queue or a random one under Shuffle by Album; go back to the album's first song or, from there, to the
+  album before. While shuffling songs they are Next and Previous
 - **Gapless Playback**: Seamless track transitions (local files)
 - **Sweet Fades (Crossfade)** submenu, always shown; its options grey out while **Enabled** is off:
   - **Enabled**: crossfade between tracks
@@ -807,16 +896,19 @@ visual mode.
   name: a deleted skin leaves the list and is starred again when a skin of that name, in any letter case, is installed. A look
   without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube; **Cmd+D** beeps there.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
-  searches every family's installed skins by name. Clicking a card applies that skin exactly as its
+  searches every family's installed skins by name; the family menu beside the field narrows every tab but
+  Webamp Classic to one family (Original includes Metal). Clicking a card applies that skin exactly as its
   family's menu row does, switching family first. The card of the skin on screen is outlined. The
   star on an installed skin's card adds it to Favorites or removes it, and the **Favorites** tab shows only
   those. A card's preview is a snapshot of the main window, saved to
-  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>.png` (family-qualified,
+  `~/Library/Application Support/NullPlayer/SkinPreviews/local-<mode>-<slug>-<name digest>.png` (family-qualified,
   so an Original and a Metal skin of one name stay apart) whenever the window comes to the
-  front, else the nullplayer.fyi thumbnail, else an icon. A thumbnail is downloaded only once
+  front, else the nullplayer.fyi thumbnail, else the skin drawn here without applying it
+  (`SkinHeadlessRenderer`, when its card is first shown, kept in `SkinPreviews/drawn/`), else an icon: a
+  `.wal`, Original or Metal skin is not drawn, and a `.wmz` is drawn as authored, before its scripts. A thumbnail is downloaded only once
   that tab has loaded the catalog, then kept in `SkinPreviews/server/<site host>/<slug>.webp` (per host,
   so a `NULLPLAYER_SITE_URL` test build never fills the real cache) and shown from
-  there on later launches with no request; a snapshot still wins over it.
+  there on later launches with no request, before the catalog loads; a snapshot still wins over it.
   The **nullplayer.fyi** tab lists the site's certified skins (`/app/skins.json`) with their
   thumbnails; one installed here reads **Installed** and applies on click, the rest only show.
   A slug is the site's: family prefix plus the name lowercased, other characters as `-`
@@ -877,7 +969,7 @@ visual mode.
 - **Skins > Modern > Download ClassicPro Engine...** opens the download page; **Import ClassicPro
   Engine...** (**Reimport...** once one is installed) accepts the installer `.exe`, a `.zip`, or an
   already-extracted engine folder. The extraction happens inside NullPlayer — the installer is never
-  executed.
+  executed. **ClassicPro Engine Installed** confirms it.
 - A greyed status line under the menu item says what is installed: **Engine: verified 2.01** for the
   build NullPlayer is tested against, **⚠ Engine: untested build** for any other, and **⚠ Engine:
   unexpected contents** if the tested installer produced an engine we do not recognize (worth
@@ -916,6 +1008,7 @@ visual mode.
 - **Space**: Play/Pause
 - **X / C / V**: Play / Pause / Stop
 - **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
+- **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%
 - **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**

@@ -32,7 +32,10 @@ final class AIMPSkinNameTests: XCTestCase {
         guard case .slider(let vertical) = try read("SliderVertical"), vertical.isVertical, !vertical.isSeek else { return XCTFail() }
         guard case .slider(let seek) = try read("SeekBar"), seek.isSeek, !seek.isVertical else { return XCTFail() }
         guard case .selector = try read("SliderMasked") else { return XCTFail("the filmstrip is not a plain slider") }
-        guard case .gauge(let reaction) = try read("Gauge"), reaction == nil else { return XCTFail() }
+        guard case .gauge(let gauge) = try read("Gauge"), gauge.reaction == nil, gauge.look == .bar(.left) else { return XCTFail() }
+        guard case .gauge(let needle) = try read("Gauge", #"<property name="Kind" value="gkSequence"/>"#), needle.look == .sequence else {
+            return XCTFail("a gkSequence gauge is a filmstrip")
+        }
         guard case .playlist = try read("Panel", link: "Playlist") else { return XCTFail("bound to the playlist, the playlist") }
         guard case .search(.playlist, nil, _, _) = try read(nil, link: "PlaylistSearch") else { return XCTFail() }
     }

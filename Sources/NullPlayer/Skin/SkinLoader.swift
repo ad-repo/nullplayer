@@ -13,8 +13,9 @@ class SkinLoader {
     
     // MARK: - Loading
     
-    /// Load a skin from a .wsz file
-    func load(from url: URL) throws -> Skin {
+    /// Load a skin from a .wsz file. `withCursors: false` skips the NSCursors, which only the live window uses,
+    /// so the load can run off the main thread.
+    func load(from url: URL, withCursors: Bool = true) throws -> Skin {
         // Create temporary directory for extraction
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(Self.temporaryDirectoryPrefix)\(UUID().uuidString)")
@@ -30,7 +31,7 @@ class SkinLoader {
         try FileManager.default.unzipItem(at: url, to: tempDir)
         
         // Load all skin assets
-        return try loadSkin(from: tempDir)
+        return try loadSkin(from: tempDir, withCursors: withCursors)
     }
     
     /// Load the default skin -- returns an unskinned fallback with nil images.
@@ -65,7 +66,7 @@ class SkinLoader {
     
     // MARK: - Private Methods
     
-    private func loadSkin(from directory: URL) throws -> Skin {
+    private func loadSkin(from directory: URL, withCursors: Bool) throws -> Skin {
         // Some skins extract to a subdirectory - detect and use it if present
         let skinDirectory = findSkinDirectory(in: directory)
         let fileIndex = buildCaseInsensitiveFileIndex(in: skinDirectory)
@@ -86,7 +87,7 @@ class SkinLoader {
         let regions = loadRegions(from: skinDirectory)
         
         // Load cursors
-        let cursors = loadCursors(from: skinDirectory)
+        let cursors = withCursors ? loadCursors(from: skinDirectory) : [:]
         
         // Load NullPlayer custom PNG assets (bundled inside .wsz packages)
         let libraryWindow = loadPNG(named: "library-window", from: skinDirectory, fileIndex: fileIndex)

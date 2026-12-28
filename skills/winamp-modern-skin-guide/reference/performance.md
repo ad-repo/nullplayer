@@ -172,7 +172,7 @@ VM and the graph are single-threaded by construction), and the warp's pixel loop
 mesh that genuinely bends. Every corpus FX layer is a rotation, which B152 took off the pixel loop
 entirely (*A rotation needs no resample* below). Both are measured, bounded and comfortably inside
 the frame. What is *not* allowed there is arithmetic that could have happened elsewhere:
-`WinampModernLevelMeter` and `PeppyMeterLevelModel` both measure on the audio-posting thread and hop
+`BlockLevelMeter` and `PeppyMeterLevelModel` both measure on the audio-posting thread and hop
 two doubles, and the FX mesh is evaluated by the animation clock before it invalidates rather than by
 the paint that follows.
 

@@ -31,6 +31,7 @@ extension WasabiSceneRenderer {
     /// any of them switches theme.
     func themeDidChange() {
         resources.invalidateTheme()
+        gridBorders.removeAll()   // measured on themed art
         paletteCache = nil
         surfaceStyleCache = nil
         warpSourceCache.removeAll()

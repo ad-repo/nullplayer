@@ -111,7 +111,7 @@ final class VisualizationCast {
                                         mediaType: .video, resolution: "\(quality.width)x\(quality.height)", isLive: true)
             try await UPnPManager.shared.connect(to: device)
             try await UPnPManager.shared.cast(url: URL(string: base + "live.ts")!, metadata: metadata)
-        case .sonos:
+        case .sonos, .plexPlayer:
             throw CastError.unsupportedDevice
         }
     }
@@ -138,6 +138,8 @@ final class VisualizationCast {
             case .dlnaTV, .sonos:
                 try? await UPnPManager.shared.stop()
                 await UPnPManager.shared.disconnect()
+            case .plexPlayer:
+                break   // never started: audio only
             }
         }
         Self.serving.withLockUnchecked { $0 = nil }

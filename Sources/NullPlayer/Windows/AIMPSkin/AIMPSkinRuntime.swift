@@ -26,7 +26,8 @@ final class AIMPSkinRuntime {
         let spectra = spectrumOverride.map { AIMPSkinAnalyzer.Spectra(mix: $0, left: $0, right: $0) }
             ?? (features.analyzes ? analyzer.bands(at: clock) : .silent)
         if features.spectrogram { spectrogram.record(spectra.mix, at: clock) }
-        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: levels.left, levelR: levels.right, spectra: spectra,
+        let level = levels()
+        return host(feedback: AIMPSkinFrameFeedback(clock: clock, levelL: level.left, levelR: level.right, spectra: spectra,
                                              spectrogram: spectrogram,
                                              pointer: view.pointer, hoverRects: view.hoverRects,
                                              playlistRowsShown: view.playlistViewportShown?.rows,
@@ -116,8 +117,9 @@ final class AIMPSkinRuntime {
         }
     })
 
-    /// The latest output levels, drawn on the next animation frame.
-    var levels = (left: 0.0, right: 0.0)
+    /// The output levels a frame draws, 0–1 each (AIMP's `LevelL`/`LevelR` over 145,
+    /// `AIMPSkinFrameFeedback.level(rms:)`): the window's meter, silent once its clock stops; a probe's own.
+    var levels: () -> (left: Double, right: Double) = { (0, 0) }
     /// The skin's own analysis of the PCM, read at each frame (`host(drawnBy:clock:)`); running only
     /// while a window with a spectrum, spectrogram, waveform or visualization handler is seen and playing (`updateClock`).
     private lazy var analyzer = AIMPSkinAnalyzer()
@@ -265,6 +267,8 @@ final class AIMPSkinRuntime {
         if playlistMoved { matchPlaylist() }
         var state = self.state
         if playlistMoved, !Self.onlySizesMoved(new.playlist, old.playlist) { state.lists.select(nil) }
+        // Another playlist lit than where the user left the tabs: they show it.
+        if let place = state.lists.playlistTabs, place.lit != new.litPlaylist { state.lists.playlistTabs = nil }
         // A new track: another entry playing (`playingEntry`), not the same one at another index.
         // Removing, inserting or moving a row above it shifts its index, and AIMP 5.40 does not
         // jump to the playing row then (4X All-in-One: Delete on a row above it). Entries that
@@ -279,6 +283,22 @@ final class AIMPSkinRuntime {
         if !stateMoved { onStateChange?() }
         scheduleTick()
         updateClock()
+    }
+
+    /// Opens one of the source's playlists. `scroll`: where the tabs stood when one was double-clicked, which
+    /// they keep, it under the pointer; with none (the "Playlists list" menu) they come round to it.
+    func openPlaylist(_ id: String, from scroll: AIMPSkinTabScroll? = nil) {
+        let first = scroll.flatMap { player.playlistTabs.dropFirst($0.shown.lowerBound).first }
+        perform(.openPlaylist(id))
+        // After it is lit, which ends any earlier place.
+        state.lists.playlistTabs = first.map { .init(first: $0.id, lit: id) }
+    }
+
+    /// The playlist tabs `tabs` further on (back where negative).
+    func scrollPlaylistTabs(_ scroll: AIMPSkinTabScroll, by tabs: Int) {
+        let shown = player.playlistTabs, top = scroll.top(movedBy: tabs, from: state.lists.playlistTabs?.top(in: shown))
+        guard shown.indices.contains(top) else { return }
+        state.lists.playlistTabs = .init(first: shown[top].id, lit: player.litPlaylist)
     }
 
     /// Whether a new build of the playlist only filled in file sizes (read off the main thread after
@@ -463,6 +483,9 @@ final class AIMPSkinRuntime {
         return ([nil] + skin.companions.map(\.name)).contains { skin.index.form($0).map(holds) ?? false }
     }()
 
+    /// Whether a playlist on its way turns a spinner, in its tab.
+    private lazy var drawsPlaylistTabs = skin.index.drawsPlaylistTabs
+
     /// Whether a window shows the system clock (`AIMPSkinControl.showsClock`); stopped, such a skin
     /// wakes on each half second to redraw it (`nextClockDue`).
     lazy var showsClock: Bool = skin.index.controls.contains { $0.showsClock(in: skin.index) }
@@ -492,7 +515,9 @@ final class AIMPSkinRuntime {
         views.forEach { $0.updateEffectsActivity() }
         // Paused, a skin with a running line keeps running: AIMP 5.40 scrolls Web Player's title
         // on while paused (and empties it when stopped, `AIMPSkinDataflow.runningText`).
-        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine) && seen
+        // A playlist on its way turns a spinner in its tab, playing or not.
+        let wanted = (player.playState == .playing || player.playState == .paused && hasRunningLine
+            || player.openingPlaylist != nil && drawsPlaylistTabs) && seen
         let spectrumShown = seen && player.playState == .playing && features.spectrum
         if features.analyzes { analyzer.setNeeded(seen && player.playState == .playing) }
         let interval = spectrumShown ? 1.0 / 60 : 1.0 / 30
@@ -522,7 +547,6 @@ final class AIMPSkinRuntime {
             RunLoop.main.add(timer, forMode: .common)
             clock = timer
         } else {
-            levels = (0, 0)
             scheduleTick()
         }
         onClockChange?(wanted)

@@ -4,6 +4,7 @@
 
 ```bash
 ./scripts/bootstrap.sh      # Download frameworks (first time only)
+./scripts/fetch_oracle_data.sh # Oracle captures for AIMP/Sonique skin comparisons (optional, private repo access)
 ./scripts/kill_build_run.sh # Kill, build (release), and launch
 ```
 
