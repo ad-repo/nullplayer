@@ -1,0 +1,199 @@
+import AppKit
+import SceneKit
+
+/// One window as its marble needs it: its picture, name and screen frame.
+struct MarbleWindow {
+    let title: String
+    let frame: NSRect
+    let picture: CGImage
+}
+
+/// The transparent panel the marbles roll in: it covers one screen below its menu bar, floats over
+/// other apps, and takes the mouse only while the pointer is on a marble.
+final class MarbleOverlay: NSPanel {
+    private let world: MarbleWorld
+    private let marbleView: MarbleView
+    private let area: CGRect
+    private let dockShape = DockShape()
+    private var dock: CGRect?
+    /// Follows the pointer and the Dock. Polled: a window that ignores the mouse is told nothing about it, and
+    /// nothing announces the Dock.
+    private var pointerWatch: Timer?
+
+    init(screen: NSScreen, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize, onDoubleClick: @escaping () -> Void) {
+        // Down to the screen's very edge: the Dock, which draws over this panel, is a block in the scene.
+        var area = screen.frame
+        area.size.height = screen.visibleFrame.maxY - area.minY
+        self.area = area
+        world = MarbleWorld(size: area.size, windows: windows.map {
+            MarbleWindow(title: $0.title, frame: $0.frame.offsetBy(dx: -area.minX, dy: -area.minY), picture: $0.picture)
+        }, style: style, marbleSize: marbleSize)
+        marbleView = MarbleView(world: world, size: area.size, onDoubleClick: onDoubleClick)
+        super.init(contentRect: area, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        level = .floating
+        hidesOnDeactivate = false
+        ignoresMouseEvents = true
+        title = "NullPlayer — Marbles"
+        contentView = marbleView
+    }
+
+    /// Goes up and drops the marbles; `onFirstFrame` runs once they are drawn, so the windows they
+    /// stand for can go without a gap.
+    func drop(shrinking: Bool, onFirstFrame: @escaping () -> Void) {
+        world.onFirstFrame = { DispatchQueue.main.async(execute: onFirstFrame) }
+        world.onRest = { [weak self] seen in
+            DispatchQueue.main.async {
+                // A change made since, a grab included, is still to come to rest.
+                guard let self, self.marbleView.isRunning, self.world.changeCount == seen else { return }
+                self.marbleView.isRunning = false
+                #if DEBUG
+                NSLog("Marble: at rest, rendering paused")
+                #endif
+            }
+        }
+        followDock()
+        world.drop(shrinking: shrinking)
+        orderFrontRegardless()
+        marbleView.isRunning = true
+        let watch = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            self?.followPointer()
+            self?.followDock()
+        }
+        RunLoop.main.add(watch, forMode: .common)
+        pointerWatch = watch
+    }
+
+    func setStyle(_ style: MarbleStyle) { world.setStyle(style) }
+
+    func setMarbleSize(_ marbleSize: MarbleSize) {
+        world.setMarbleSize(marbleSize)
+        marbleView.isRunning = true
+    }
+
+    /// Gravity as the screen has it, in g: (0, -1, 0) for an upright one.
+    func setGravity(_ gravity: SIMD3<Double>) {
+        world.setGravity(gravity)
+        marbleView.isRunning = true
+    }
+
+    /// Fades out and goes.
+    func dismiss() {
+        pointerWatch?.invalidate()
+        pointerWatch = nil
+        // The release may never arrive once the panel stops taking the mouse.
+        marbleView.letGo()
+        ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.25
+            animator().alphaValue = 0
+        }, completionHandler: { [self] in
+            marbleView.isRunning = false
+            orderOut(nil)
+        })
+    }
+
+    private func followDock() {
+        let now = dockShape.poll().flatMap { MarbleGeometry.dockBlock($0, in: area) }
+        guard now != dock else { return }
+        dock = now
+        world.setDock(now)
+        #if DEBUG
+        NSLog("Marble: Dock %@", now.map { NSStringFromRect($0) } ?? "not here")
+        #endif
+        marbleView.isRunning = true
+    }
+
+    private func followPointer() {
+        let pointer = convertPoint(fromScreen: NSEvent.mouseLocation)
+        let ignores = !world.isHolding && world.marble(at: pointer) == nil
+        if ignoresMouseEvents != ignores { ignoresMouseEvents = ignores }
+    }
+}
+
+/// Draws the world and turns presses into grabs.
+private final class MarbleView: SCNView {
+    private let world: MarbleWorld
+    private let onDoubleClick: () -> Void
+    private lazy var marbleButtons = world.titles.indices.map { MarbleButton(index: $0, world: world, view: self, press: onDoubleClick) }
+
+    init(world: MarbleWorld, size: CGSize, onDoubleClick: @escaping () -> Void) {
+        self.world = world
+        self.onDoubleClick = onDoubleClick
+        super.init(frame: NSRect(origin: .zero, size: size), options: nil)
+        backgroundColor = .clear
+        antialiasingMode = .multisampling4X
+        preferredFramesPerSecond = 60
+        scene = world.scene
+        pointOfView = world.camera
+        delegate = world
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// `isPlaying` alone does not stop the drawing: anything the world writes into its scene brings another frame.
+    /// A paused scene is still, and the world leaves it alone.
+    var isRunning = false {
+        didSet {
+            scene?.isPaused = !isRunning
+            isPlaying = isRunning
+        }
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let marble = world.marble(at: point) else { return }
+        if event.clickCount == 2 { return onDoubleClick() }
+        world.grab(marble, at: point)
+        isRunning = true
+        NSCursor.closedHand.push()
+    }
+
+    override func mouseDragged(with event: NSEvent) { world.drag(to: convert(event.locationInWindow, from: nil)) }
+
+    override func mouseUp(with event: NSEvent) { letGo() }
+
+    /// Ends a drag, if there is one.
+    func letGo() {
+        guard world.isHolding else { return }
+        world.release()
+        NSCursor.pop()
+    }
+
+    override func accessibilityChildren() -> [Any]? { marbleButtons }
+}
+
+/// A marble to VoiceOver: a button named after its window, whose press brings the windows back.
+private final class MarbleButton: NSAccessibilityElement {
+    private let index: Int
+    private let world: MarbleWorld
+    private weak var view: NSView?
+    private let press: () -> Void
+
+    init(index: Int, world: MarbleWorld, view: NSView, press: @escaping () -> Void) {
+        self.index = index
+        self.world = world
+        self.view = view
+        self.press = press
+        super.init()
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("\(world.titles[index]) marble")
+        setAccessibilityHelp("Brings the windows back")
+        setAccessibilityParent(view)
+    }
+
+    override func accessibilityFrame() -> NSRect {
+        guard let view, let window = view.window else { return .zero }
+        return window.convertToScreen(view.convert(world.frame(of: index), to: nil))
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        press()
+        return true
+    }
+}

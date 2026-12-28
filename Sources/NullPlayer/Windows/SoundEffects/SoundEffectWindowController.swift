@@ -9,6 +9,9 @@ import AppKit
 final class SoundEffectWindowController: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
     private static var controllers: [SoundEffect: SoundEffectWindowController] = [:]
 
+    /// The windows open now.
+    static var openWindows: [NSWindow] { controllers.values.filter(\.isOpen).compactMap(\.window) }
+
     /// The windows open now and where, by `SoundEffect.rawValue`: what Save State on Quit keeps.
     static var savedFrames: [String: String] {
         var frames: [String: String] = [:]

@@ -1,0 +1,213 @@
+import AppKit
+import SceneKit
+
+enum MarbleStyle: String, CaseIterable {
+    case glass, catsEye, steel, galaxy
+
+    var title: String {
+        switch self {
+        case .glass: "Glass"
+        case .catsEye: "Cat's-Eye"
+        case .steel: "Steel"
+        case .galaxy: "Galaxy"
+        }
+    }
+
+    /// The style's inside: sets `inner`, a premultiplied colour. `n` is the point on the unit sphere
+    /// and `r` the refracted view ray, both in the marble's own space, so what they find turns with it.
+    fileprivate var inside: String {
+        switch self {
+        // The picture on a lens-shaped core, with the desktop showing through the glass around it.
+        case .glass: """
+            inner = marbleCore(art, n, r, 0.86);
+            inner += float4(0.55, 0.75, 0.85, 1.0) * 0.13 * (1.0 - inner.a);
+            """
+        // The picture on two crossed vanes twisted through the glass.
+        case .catsEye: """
+            for (int i = 0; i < 48 && inner.a < 0.97; i++) {
+                float3 q = n + r * (float(i) + 0.5) / 48.0 * marbleChord(n, r);
+                float turn = q.y * 1.5;
+                float c = cos(turn), s = sin(turn);
+                float2 v = float2(c * q.x + s * q.z, c * q.z - s * q.x);
+                float reach = 0.82 * sqrt(max(0.0, 1.0 - q.y * q.y));
+                float vane = smoothstep(0.075, 0.02, abs(v.y)) * step(abs(v.x), reach)
+                           + smoothstep(0.075, 0.02, abs(v.x)) * step(abs(v.y), reach);
+                float along = abs(v.y) < abs(v.x) ? v.x : v.y;
+                float a = min(vane, 1.0) * 0.55;
+                float3 colour = marbleArt(art, float2(along, q.y)) * 1.25;
+                inner += float4(colour * a, a) * (1.0 - inner.a);
+            }
+            inner += float4(0.6, 0.85, 0.7, 1.0) * 0.16 * (1.0 - inner.a);
+            """
+        // The picture engraved in the metal: the reflections are most of it.
+        case .steel: """
+            float3 etched = marbleArt(art, float2(n.z < 0.0 ? -n.x : n.x, n.y) * 0.95);
+            inner = float4(etched * 0.34, 1.0);
+            // Metal reflects the room more than glass does.
+            _output.color.rgb *= 1.7;
+            """
+        // The picture over a deep field of clouds and stars in its own colours.
+        case .galaxy: """
+            inner = marbleCore(art, n, r, 0.6);
+            float3 sky = float3(0.012, 0.01, 0.035);
+            for (int i = 0; i < 5; i++) {
+                float3 q = n + r * (0.12 + 0.2 * float(i));
+                float cloud = marbleNoise(q * 2.6 + 7.0) * 0.6 + marbleNoise(q * 6.0) * 0.4;
+                float3 tint = marbleArt(art, q.yx * 0.6) + float3(0.16, 0.06, 0.34);
+                sky += tint * smoothstep(0.40, 0.75, cloud) * 0.2;
+                float3 cell = floor(q * 16.0);
+                float3 at = fract(q * 16.0) - 0.5;
+                float star = step(0.965, marbleHash(cell));
+                sky += float3(0.9, 0.95, 1.0) * star * smoothstep(0.28, 0.0, length(at));
+            }
+            inner += float4(sky, 1.0) * (1.0 - inner.a);
+            """
+        }
+    }
+}
+
+/// A marble's surface: SceneKit's physically based reflections, over an inside the shader looks up
+/// through the refracted view ray.
+enum MarbleMaterial {
+    static func make(_ style: MarbleStyle, art: CGImage) -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        let isSteel = style == .steel
+        material.diffuse.contents = isSteel ? NSColor(white: 0.95, alpha: 1) : NSColor.black
+        material.metalness.contents = isSteel ? 1.0 : 0.0
+        material.roughness.contents = isSteel ? 0.16 : 0.04
+        material.shaderModifiers = [.fragment: shader(style)]
+        let picture = SCNMaterialProperty(contents: art)
+        picture.mipFilter = .linear
+        picture.maxAnisotropy = 8
+        material.setValue(picture, forKey: "art")
+        return material
+    }
+
+    private static func shader(_ style: MarbleStyle) -> String {
+        """
+        #pragma transparent
+        #pragma arguments
+        texture2d<float> art;
+        #pragma declaration
+        // `p` runs -1...1 across the marble. A set mip level: a derivative across an inside edge draws a seam.
+        static float3 marbleArt(texture2d<float> art, float2 p) {
+            constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+            return art.sample(s, float2(0.5 + p.x * 0.5, 0.5 - p.y * 0.5), level(0.7)).rgb;
+        }
+        // How far a ray `r` from `n` on the unit sphere runs inside it.
+        static float marbleChord(float3 n, float3 r) { return max(0.0, -2.0 * dot(n, r)); }
+        static float marbleHash(float3 p) {
+            p = fract(p * 0.3183099 + 0.1);
+            p *= 17.0;
+            return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        static float marbleNoise(float3 x) {
+            float3 i = floor(x), f = fract(x);
+            f = f * f * (3.0 - 2.0 * f);
+            float4 a = float4(marbleHash(i), marbleHash(i + float3(1, 0, 0)),
+                              marbleHash(i + float3(0, 1, 0)), marbleHash(i + float3(1, 1, 0)));
+            float4 b = float4(marbleHash(i + float3(0, 0, 1)), marbleHash(i + float3(1, 0, 1)),
+                              marbleHash(i + float3(0, 1, 1)), marbleHash(i + float3(1, 1, 1)));
+            float4 m = mix(a, b, f.z);
+            float2 k = mix(m.xz, m.yw, f.x);
+            return mix(k.x, k.y, f.y);
+        }
+        // The picture on a flattened ball of `size` in the middle, readable from behind too.
+        static float4 marbleCore(texture2d<float> art, float3 n, float3 r, float size) {
+            float3 radii = float3(size, size, size * 0.6);
+            float3 o = n / radii, d = r / radii;
+            float a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1.0;
+            float h = b * b - a * c;
+            if (h <= 0.0) return float4(0.0);
+            float3 q = n + r * ((-b - sqrt(h)) / a);
+            float3 face = normalize(q / (radii * radii));
+            float light = 0.62 + 0.5 * max(0.0, dot(face, -r));
+            float edge = smoothstep(0.0, 0.05, h / a);
+            float2 p = float2(q.z < 0.0 ? -q.x : q.x, q.y) / size;
+            return float4(marbleArt(art, p) * light, 1.0) * edge;
+        }
+        #pragma body
+        float3 n = normalize((scn_node.inverseModelViewTransform * float4(normalize(_surface.normal), 0.0)).xyz);
+        float3 view = normalize((scn_node.inverseModelViewTransform * float4(normalize(_surface.view), 0.0)).xyz);
+        float3 r = refract(-view, n, 1.0 / 1.45);
+        float4 inner = float4(0.0);
+        \(style.inside)
+        float facing = saturate(dot(n, view));
+        float rim = pow(1.0 - facing, 3.0);
+        float3 reflected = _output.color.rgb;
+        float shine = saturate(max(reflected.r, max(reflected.g, reflected.b)));
+        // The glass darkens towards its rim, as a thick edge does.
+        inner.rgb *= 1.0 - 0.55 * rim;
+        float cover = saturate(inner.a + rim * 0.55 * (1.0 - inner.a));
+        _output.color = float4(min(inner.rgb + reflected, 1.0), saturate(max(cover, shine)));
+        """
+    }
+
+    /// The picture as the shader wants it: the whole window, on a square filled by itself, dimmed.
+    static func squareArt(_ picture: CGImage) -> CGImage {
+        let side = 512
+        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return picture }
+        let whole = CGRect(x: 0, y: 0, width: side, height: side)
+        context.setFillColor(CGColor(gray: 0.12, alpha: 1))
+        context.fill(whole)
+        context.interpolationQuality = .high
+        func draw(scale: CGFloat) {
+            let size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
+            context.draw(picture, in: CGRect(x: whole.midX - size.width / 2, y: whole.midY - size.height / 2,
+                                             width: size.width, height: size.height))
+        }
+        let across = CGFloat(side) / CGFloat(max(picture.width, 1)), up = CGFloat(side) / CGFloat(max(picture.height, 1))
+        draw(scale: max(across, up))
+        context.setFillColor(CGColor(gray: 0, alpha: 0.45))
+        context.fill(whole)
+        // A little inside the square, whose corners the round marble cuts off.
+        draw(scale: min(across, up) * 0.94)
+        return context.makeImage() ?? picture
+    }
+
+    /// The room the marbles reflect, all the way round: a dim studio with a soft box above, two strip
+    /// lights and a warm floor.
+    static let studio: CGImage? = {
+        let width = 1024, height = 512
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        let colours = [CGColor(red: 0.16, green: 0.13, blue: 0.11, alpha: 1), CGColor(red: 0.10, green: 0.11, blue: 0.13, alpha: 1),
+                       CGColor(red: 0.34, green: 0.40, blue: 0.48, alpha: 1)]
+        if let gradient = CGGradient(colorsSpace: space, colors: colours as CFArray, locations: [0, 0.5, 1]) {
+            context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+        }
+        func light(_ rect: CGRect, _ level: CGFloat) {
+            context.setShadow(offset: .zero, blur: 24, color: CGColor(gray: 1, alpha: level * 0.6))
+            context.setFillColor(CGColor(gray: 1, alpha: level))
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: 14, cornerHeight: 14, transform: nil))
+            context.fillPath()
+        }
+        // The same lights in front (the middle) and behind (the ends), whichever way SceneKit starts.
+        for middle in [0, 512, 1024] as [CGFloat] {
+            light(CGRect(x: middle - 150, y: 385, width: 150, height: 70), 1)
+            light(CGRect(x: middle + 130, y: 200, width: 26, height: 170), 0.55)
+            light(CGRect(x: middle - 236, y: 170, width: 18, height: 120), 0.3)
+        }
+        return context.makeImage()
+    }()
+
+    /// The soft dark patch under a marble.
+    static let contactShadow: CGImage? = {
+        let side = 128
+        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                        colors: [CGColor(gray: 0, alpha: 0.75), CGColor(gray: 0, alpha: 0.28), CGColor(gray: 0, alpha: 0)] as CFArray,
+                                        locations: [0, 0.5, 1]) else { return nil }
+        let middle = CGPoint(x: side / 2, y: side / 2)
+        context.drawRadialGradient(gradient, startCenter: middle, startRadius: 0, endCenter: middle,
+                                   endRadius: CGFloat(side / 2), options: [])
+        return context.makeImage()
+    }()
+}
