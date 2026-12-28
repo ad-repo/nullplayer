@@ -5,6 +5,8 @@ private protocol CompactModeBrowserSurface: AnyObject {
     var minimumCompactContentWidth: CGFloat { get }
 
     func setCompactMode(_ enabled: Bool)
+    /// Whether the surface is the free-floating Compact Window; only Original and Metal skins look different in it.
+    func setFloatingCompactWindow(_ floating: Bool)
     func updateCompactBarTime(current: TimeInterval, duration: TimeInterval)
     func updateCompactBarTrack(_ track: Track?)
     func updateCompactBarPlaybackState()
@@ -18,6 +20,7 @@ private protocol CompactModeBrowserSurface: AnyObject {
 private extension CompactModeBrowserSurface {
     var compactBackdropPresenter: CavaPresenter? { nil }
     func refreshCompactBackdrop() {}
+    func setFloatingCompactWindow(_ floating: Bool) {}
 }
 
 extension ClassicLibraryBrowserWindowController: CompactModeBrowserSurface {}
@@ -27,7 +30,9 @@ final class CompactModeWindowController: NSWindowController {
 
     private let browserController: CompactModeBrowserSurface
     private var needsInitialSizing = true
-    private var isFloatingMode = false
+    private var isFloatingMode = false {
+        didSet { browserController.setFloatingCompactWindow(isFloatingMode) }
+    }
     private var hasAppliedFloatingFrame = false
 
     /// Observer for status-item window move notifications (initial reveal + display-reconfig).
@@ -287,6 +292,7 @@ final class CompactModeWindowController: NSWindowController {
 
         window.alphaValue = 1
         window.hasShadow = true
+        window.invalidateShadow()
         window.orderFront(nil)
         window.makeKey()
         browserController.refreshCompactBackdrop()

@@ -10,8 +10,8 @@ enum ModernLibraryTab {
     }
 
     static func draw(_ label: String, isActive: Bool, rect: NSRect, font: NSFont, skin: ModernSkin,
-                     context: CGContext) {
-        let color = drawBox(isActive: isActive, rect: rect, skin: skin, context: context)
+                     pill: Bool = false, context: CGContext) {
+        let color = drawBox(isActive: isActive, rect: rect, skin: skin, pill: pill, context: context)
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: skin.applyTextOpacity(to: color)]
         let textSize = label.size(withAttributes: attrs)
         // Drawn at full alpha, so a parent's content alpha does not dim it.
@@ -28,9 +28,10 @@ enum ModernLibraryTab {
         return skin.renderStyle == .metal ? skin.metalMaterial.lcdInk : skin.elementColor(for: "tab_text", fallback: skin.accentColor)
     }
 
-    /// The boxed outline of a toggle button; returns the color its label is drawn in.
+    /// The boxed outline of a toggle button, a capsule when `pill`; returns the color its label is drawn in.
     @discardableResult
-    static func drawBox(isActive: Bool, rect: NSRect, skin: ModernSkin, context: CGContext) -> NSColor {
+    static func drawBox(isActive: Bool, rect: NSRect, skin: ModernSkin, pill: Bool = false,
+                        context: CGContext) -> NSColor {
         let isMetal = skin.renderStyle == .metal
         let metal = skin.metalMaterial
         let scale = ModernSkinElements.scaleFactor
@@ -40,7 +41,7 @@ enum ModernLibraryTab {
         let outlineColor = isMetal ? skin.textColor : skin.elementColor(for: "tab_outline", fallback: skin.accentColor)
         let color = labelColor(isActive: isActive, skin: skin)
         let strokeRect = rect.insetBy(dx: scale, dy: scale)
-        let cornerRadius = 2 * scale
+        let cornerRadius = pill ? min(strokeRect.width, strokeRect.height) / 2 : 2 * scale
         let strokePath = CGPath(roundedRect: strokeRect,
                                 cornerWidth: cornerRadius,
                                 cornerHeight: cornerRadius,
