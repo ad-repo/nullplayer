@@ -14,7 +14,7 @@ menu item beside it, so it can be changed in one go.
 | `PetLife.swift` | `PetRules`, every number; `PetLife`, the pure life: hunger, mood, sickness, death, stages |
 | `PetKeeper.swift` | The pet's file, its clock, its meals, the graveyard. Its reads of `play_events` are `PlayHistoryStore`'s (`lastEventID`, `events(after:)`, `topArtist`), not its own SQL |
 | `PetPack.swift` | Pets as folders: reading, checking and adding them |
-| `PetScreen.swift` | The LCD: what the pet is seen doing (`PetActivity`), meters, stats |
+| `PetScreen.swift` | The LCD: what the pet is seen doing (`PetActivity`), meters, stats. Its VoiceOver label is the activity, or the stats page's lines |
 | `PetOverlay.swift` | The panel, the shell, the buttons |
 | `TamagotchiMode.swift`, `+Menu` | Entering and leaving, settings (`tamagotchiPet`, `tamagotchiLCDLook`, `tamagotchiSize`, `tamagotchiOrigin`), the menu |
 
@@ -28,6 +28,11 @@ The windows are hidden and brought back by `Windows/WindowStandIn.swift`, shared
   and an egg does not age, so nobody finds a dead pet they never asked for.
 - Hunger and mood fall only awake (07:00–23:00). Starving counts around the clock: sick at 4 days, dead at 7.
 - The sitter stops time; it is not caught up on after. A clock set back costs nothing.
+- Time waits for the play history: while it cannot be read (`lastEventID` is nil), the clock does not move, so no meal is
+  guessed at and no death is final on a guess. Listening meanwhile feeds the pet without moving the clock.
+- A death is recorded where it happens: in the catch-up or while listening (`bury`), so the stone is saved either way.
+- A file that cannot be read or decoded is moved aside (`life.unreadable-<time>.json`) and a new egg starts. If it cannot be
+  moved either, the new pet is not saved (`blocked`), so nothing is written over the old one.
 
 ## Eating
 
@@ -47,6 +52,9 @@ cells at a row's end are dropped. Added pets are copied to `Application Support/
 may hold several. They come from strangers: the sheet's size is checked before it is decoded, and its path may not leave the folder.
 A pet that will not load is tried once per selection (`failedLook`), and its own pet stands in meanwhile; a failed import leaves no folder behind.
 
+Two added pets with one name are told apart in the menu by their folder (`PetPack.menuTitles`), so each row is its own.
+A new folder is reserved with `createDirectory` that does not make parents (`reserveFolder`), so two imports never share one.
+
 NullPlayer's own (`Resources/Pets`) are drawn by `scripts/make_pets.py`; edit that, never the PNGs. Every colour must
 survive the LCD's three shades (`PetScreen.lcd`): a pale mark on a pale body disappears.
 
@@ -60,6 +68,8 @@ survive the LCD's three shades (`PetScreen.lcd`): a pale mark on a pale body dis
 - **One copy at a time.** With two running, System Events resolves the second's pid to the first, so a menu script
   clicks the wrong pet (2026-12-28: read as the mode not starting, and as the windows restoring themselves).
 - The Windows menu is filled on opening, so a script opens it before looking for the item.
+- Reduce Motion: the pet is still. `petChanged` sets the pose of the activity (`wanted`'s first), and a greeting or a meal
+  shows its one-shot pose until the next change, at most a minute.
 
 ## Debugging a live defect
 

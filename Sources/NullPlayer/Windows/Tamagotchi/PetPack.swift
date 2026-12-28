@@ -137,19 +137,40 @@ extension PetPack {
             .filter(\.hasDirectoryPath).sorted { $0.path < $1.path }.flatMap { folders(under: $0, depth: depth - 1) }
     }
 
+    /// The menu's names for added pets: two pets with one name get their folder after it, so each row's title is its own.
+    static func menuTitles(_ pets: [(folder: String, name: String)]) -> [String] {
+        let counts = Dictionary(pets.map { ($0.name, 1) }, uniquingKeysWith: +)
+        return pets.map { counts[$0.name, default: 0] > 1 ? "\($0.name) (\($0.folder))" : $0.name }
+    }
+
+    /// A new folder called `base`, or `base-2`, `base-3`…: made without its parents, so a name another import has just
+    /// made fails and is passed over, and no two imports share a folder.
+    static func reserveFolder(_ base: String, in directory: URL) throws -> String {
+        var name = base, n = 2
+        while true {
+            do {
+                try FileManager.default.createDirectory(at: directory.appendingPathComponent(name, isDirectory: true), withIntermediateDirectories: false)
+                return name
+            } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                name = "\(base)-\(n)"
+                n += 1
+            }
+        }
+    }
+
     private static func add(folders: [URL], to directory: URL, fallbackName: String? = nil) throws -> [String] {
         guard !folders.isEmpty else { throw Failure(message: "it holds no pet.json") }
         // All are read before any is copied, so a bad one leaves nothing behind.
         let packs = try folders.map { ($0, try PetPack(folder: $0)) }
         let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         var made: [URL] = []
         do {
             return try packs.map { folder, pack in
                 let base = folderName(folders.count == 1 ? fallbackName ?? folder.lastPathComponent : folder.lastPathComponent)
-                var name = base, n = 2
-                while manager.fileExists(atPath: directory.appendingPathComponent(name).path) { name = "\(base)-\(n)"; n += 1 }
+                // Reserved before anything is copied in: the folders this import made are its own to remove.
+                let name = try reserveFolder(base, in: directory)
                 let target = directory.appendingPathComponent(name, isDirectory: true)
-                try manager.createDirectory(at: target, withIntermediateDirectories: true)
                 made.append(target)
                 // Only the two files that make a pet, under the names the format gives them.
                 let sheet = "spritesheet." + pack.sheet.pathExtension.lowercased()

@@ -53,6 +53,16 @@ final class PetLifeTests: XCTestCase {
         XCTAssertEqual(once.age, 6 * day, accuracy: 0.01)
     }
 
+    func testAnEmptyDayInStepsStarvesAllNightAsAnAdvance() {
+        var stepped = fullPet()
+        for _ in 0..<(16 * 240) { stepped = lived(stepped, 15) }   // 07:00 to 23:00 in 15 s steps
+        for _ in 0..<(8 * 240) { stepped = lived(stepped, 15) }    // and the night
+        let once = lived(fullPet(), 24 * hour)
+        XCTAssertEqual(stepped.food, 0)
+        XCTAssertEqual(stepped.starved, once.starved, accuracy: 0.01)
+        XCTAssertEqual(once.starved, 8 * hour, accuracy: 0.01)
+    }
+
     func testNeglectMakesItSickThenKillsIt() {
         let empty = 16 * hour  // from full at 07:00
         XCTAssertFalse(lived(fullPet(), empty + 4 * day - 1).isSick())

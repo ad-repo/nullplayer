@@ -40,7 +40,7 @@ final class PetScreen: NSView {
     /// The pet's look; its frames as LCD dots are made as they are first shown.
     var pack: PetPack? { didSet { lcdFrames = [:]; needsDisplay = true } }
     var isLCD = true { didSet { needsDisplay = true } }
-    var showsStats = false { didSet { needsDisplay = true } }
+    var showsStats = false { didSet { needsDisplay = true; describe() } }
     /// A pet with one set of pictures for its whole life grows on the screen instead.
     var growsInSize = false
 
@@ -83,13 +83,21 @@ final class PetScreen: NSView {
         begin(animation)
     }
 
-    /// The pet has changed: a meal is jumped for.
+    /// The pet has changed: a meal is jumped for. Still, its pose is the activity's, set afresh so a one-shot pose does not linger.
     func petChanged() {
+        if !isRunning { once = nil; begin(wanted.first ?? .idle) }
         let now = PetKeeper.shared.life?.meals
         if let meals, let now, now > meals { play(.jumping) }
         meals = now
-        setAccessibilityLabel(PetKeeper.shared.life.flatMap { life in activity.map { "\(life.name) \($0.words)" } })
+        describe()
         needsDisplay = true
+    }
+
+    /// What VoiceOver reads: the stats page's lines, or the pet's activity.
+    private func describe() {
+        setAccessibilityLabel(PetKeeper.shared.life.flatMap { life in
+            showsStats ? statLines(life).joined(separator: ", ") : activity.map { "\(life.name) \($0.words)" }
+        })
     }
 
     private func begin(_ animation: PetAnimation) {
@@ -213,12 +221,16 @@ final class PetScreen: NSView {
     }
 
     private func drawStats(_ life: PetLife) {
+        for (row, line) in statLines(life).enumerated() { write(line, at: CGPoint(x: 8, y: 8 + CGFloat(row) * 17)) }
+    }
+
+    private func statLines(_ life: PetLife) -> [String] {
         let stone = PetKeeper.shared.tombstone
         var lines = [life.name, "Age   \(Self.days(life.age))", "Meals \(life.meals)", "Heard \(Self.hours(life.secondsHeard))"]
         if let artist = stone?.topArtist { lines += ["Loved", String(artist.prefix(20))] }
         else { lines += ["Food  \(Int((life.food * 100).rounded()))%", "Mood  \(Int((life.mood * 100).rounded()))%"] }
         if life.hasSitter { lines.append("With the sitter") }
-        for (row, line) in lines.enumerated() { write(line, at: CGPoint(x: 8, y: 8 + CGFloat(row) * 17)) }
+        return lines
     }
 
     static func days(_ age: TimeInterval) -> String {

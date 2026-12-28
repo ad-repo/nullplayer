@@ -55,8 +55,10 @@ extension TamagotchiMode {
         let menu = NSMenu()
         let added = PetPack.added()
         let chosen = added.contains { $0.folder == pet } ? pet : nil
-        for choice in [(folder: String?.none, name: "NullPlayer’s Own")] + added.map({ (folder: Optional($0.folder), name: $0.name) }) {
-            let item = ClosureMenuItem(title: choice.name) { self.pet = choice.folder }
+        let titles = PetPack.menuTitles(added)
+        let choices = [(folder: String?.none, title: "NullPlayer’s Own")] + zip(added, titles).map { (folder: Optional($0.0.folder), title: $0.1) }
+        for choice in choices {
+            let item = ClosureMenuItem(title: choice.title) { self.pet = choice.folder }
             item.state = choice.folder == chosen ? .on : .off
             menu.addItem(item)
         }

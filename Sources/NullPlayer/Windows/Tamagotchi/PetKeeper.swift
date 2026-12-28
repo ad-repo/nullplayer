@@ -33,6 +33,8 @@ final class PetKeeper {
     private var heard: (position: TimeInterval, at: Date)?
     /// Since when it hears the player: later tracks in the play history have been eaten already.
     private var hearsSince = Date.distantFuture
+    /// Set when a file is there that can be neither read nor moved aside: nothing is written over it.
+    private var blocked = false
 
     var life: PetLife? { saved?.life }
     /// The dead pet's stone, while the pet on show is dead.
@@ -117,21 +119,20 @@ final class PetKeeper {
 
     /// Eats the time since the last look, if the player got on with its track: a stalled stream feeds nobody.
     private func listen() {
-        guard let last = heard, var life = saved?.life, life.stage() != .dead else { return }
+        guard let last = heard, var next = saved, next.life.stage() != .dead else { return }
         let position = player.currentTime, now = Date()
         heard = (position, now)
         // A longer gap is the Mac asleep, not music.
         let span = min(2, now.timeIntervalSince(last.at))
         guard position != last.position, span > 0 else { return }
-        let wasEgg = life.stage() == .egg
-        life.listen(seconds: span, at: Self.petTime(now))
-        saved?.life = life
-        if wasEgg, life.stage() != .egg {
-            NSLog("Tamagotchi: %@ hatched", life.name)
-            save()
-        } else {
-            announce()
-        }
+        let wasEgg = next.life.stage() == .egg
+        // Without the history the meals behind the clock are unknown, so the clock waits (`update`).
+        next.life.listen(seconds: span, at: Self.lastPlayID() == nil ? next.life.clock : Self.petTime(now))
+        if next.life.stage() == .dead { bury(&next) }
+        let hatched = wasEgg && next.life.stage() != .egg
+        if hatched { NSLog("Tamagotchi: %@ hatched", next.life.name) }
+        saved = next
+        if hatched || next.life.stage() == .dead { save() } else { announce() }
     }
 
     func newEgg() {
@@ -157,13 +158,11 @@ final class PetKeeper {
     private func update() {
         guard var next = saved, next.life.stage() != .dead else { return }
         let before = next
-        if let newest = Self.lastPlayID() { eatPlays(newest: newest, &next) }
+        // Without the history, the meals behind the clock are unknown: starving on that guess would be final, so time waits.
+        guard let newest = Self.lastPlayID() else { return }
+        eatPlays(newest: newest, &next)
         next.life.advance(to: Self.now)
-        if next.life.stage() == .dead {
-            next.graveyard.append(Tombstone(name: next.life.name, age: next.life.age, secondsHeard: next.life.secondsHeard,
-                                            topArtist: Self.topArtist(after: next.bornAfterPlay, through: next.lastPlay), died: Self.now))
-            NSLog("Tamagotchi: %@ died", next.life.name)
-        }
+        if next.life.stage() == .dead { bury(&next) }
         saved = next
         // Time alone needs no writing down: the next launch lives through it again. What it hears does.
         if listening != nil || next.lastPlay != before.lastPlay || next.life.stage() != before.life.stage() { save() } else { announce() }
@@ -183,30 +182,44 @@ final class PetKeeper {
         }
     }
 
+    /// Writes the stone of a pet that has just died: the graveyard, and the log.
+    private func bury(_ next: inout Saved) {
+        next.graveyard.append(Tombstone(name: next.life.name, age: next.life.age, secondsHeard: next.life.secondsHeard,
+                                        topArtist: Self.topArtist(after: next.bornAfterPlay, through: next.lastPlay), died: Self.now))
+        NSLog("Tamagotchi: %@ died", next.life.name)
+    }
+
     private func announce() { NotificationCenter.default.post(name: Self.didChange, object: nil) }
 
     // MARK: - The file
 
     private func load() {
-        guard let data = try? Data(contentsOf: Self.file) else { return }
         do {
-            saved = try JSONDecoder().decode(Saved.self, from: data)
+            saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: Self.file))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return
         } catch {
+            NSLog("Tamagotchi: the pet's file could not be read: %@", error.localizedDescription)
             // Kept, not written over: it is somebody's pet.
             let aside = Self.file.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
-            try? FileManager.default.moveItem(at: Self.file, to: aside)
-            NSLog("Tamagotchi: the pet's file could not be read (%@); moved aside", error.localizedDescription)
+            do {
+                try FileManager.default.moveItem(at: Self.file, to: aside)
+            } catch {
+                blocked = true
+                NSLog("Tamagotchi: nor could it be moved aside, so the new pet is not saved: %@", error.localizedDescription)
+            }
         }
     }
 
     private func save() {
+        defer { announce() }
+        guard !blocked else { return }
         do {
             try FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(saved).write(to: Self.file, options: .atomic)
         } catch {
             NSLog("Tamagotchi: the pet could not be saved: %@", error.localizedDescription)
         }
-        announce()
     }
 
     // MARK: - The play history

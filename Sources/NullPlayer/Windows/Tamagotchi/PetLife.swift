@@ -80,6 +80,8 @@ struct PetLife: Codable, Equatable {
         let starving = min(span - untilEmpty, rules.diesAfter - starved)
         if !asleep {
             food = untilEmpty < span ? 0 : max(0, food - span / rules.fullToEmpty)
+            // Short steps leave float dust here, which would read as food all night: starvation would stop.
+            if food < 1e-9 { food = 0 }
             mood = max(0, mood - span / rules.moodToEmpty)
         }
         starved += starving

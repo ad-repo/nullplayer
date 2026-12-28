@@ -101,8 +101,24 @@ final class PetPackTests: XCTestCase {
         try archive.addEntry(with: "../../pet.json", type: .file, uncompressedSize: Int64(data.count)) { position, size in
             data.subdata(in: Int(position)..<Int(position) + size)
         }
-        XCTAssertThrowsError(try PetPack.add(file, to: pets))
+        // The entry's ".." reaches past the unpacking folder, to the temporary folder's parent.
+        let escaped = FileManager.default.temporaryDirectory.deletingLastPathComponent().appendingPathComponent("pet.json")
+        defer { try? FileManager.default.removeItem(at: escaped) }
+        XCTAssertThrowsError(try PetPack.add(file, to: pets)) {
+            XCTAssertEqual($0 as? PetPack.Failure, .init(message: "it holds a file outside itself"))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: escaped.path))
         XCTAssertThrowsError(try PetPack.add(root.appendingPathComponent("nothing.zip"), to: pets))
+    }
+
+    func testAFolderIsReservedOnce() throws {
+        try FileManager.default.createDirectory(at: pets, withIntermediateDirectories: true)
+        XCTAssertEqual(try PetPack.reserveFolder("boba", in: pets), "boba")
+        XCTAssertEqual(try PetPack.reserveFolder("boba", in: pets), "boba-2")
+    }
+
+    func testSharedNamesGetTheirFolderInTheMenu() {
+        XCTAssertEqual(PetPack.menuTitles([("boba", "Boba"), ("boba-2", "Boba"), ("pip", "Pip")]), ["Boba (boba)", "Boba (boba-2)", "Pip"])
     }
 
     func testOurOwnPetsAreWhole() throws {
