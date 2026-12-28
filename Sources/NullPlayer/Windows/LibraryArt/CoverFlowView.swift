@@ -509,8 +509,9 @@ private final class CoverLayer: CALayer {
             NSColor(white: 1, alpha: 1).cgColor,
             NSColor(white: 1, alpha: 0).cgColor,
         ]
-        reflectionMask.startPoint = CGPoint(x: 0.5, y: 1.0)
-        reflectionMask.endPoint = CGPoint(x: 0.5, y: 0.4)
+        // The flip turns the mask over too, so its y 0 is the edge that meets the cover.
+        reflectionMask.startPoint = CGPoint(x: 0.5, y: 0)
+        reflectionMask.endPoint = CGPoint(x: 0.5, y: 0.6)
         reflectionLayer.mask = reflectionMask
         addSublayer(reflectionLayer)
     }

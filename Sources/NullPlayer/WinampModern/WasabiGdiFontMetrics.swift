@@ -73,6 +73,21 @@ extension WasabiTextMetrics {
         return ((win.ascent + win.descent) * font.pointSize, ascent - font.ascender)
     }
 
+    /// How far below the top of its box a top-aligned line's baseline sits: the win ascent at the declared
+    /// `fontsize`'s em, before `gdiSized` fits the face, in whole pixels, and one more. `nil` for a face
+    /// with no usable win metrics.
+    ///
+    /// Measured on Winamp screenshots (#1266, B493): the title lands on the row in 15 of the 19 cPro skins
+    /// that ship a full-size one (5 before), as do Satin Carbon's clock, Jpod, Rammstein, MultiButtons and
+    /// wasabi_player_skin. Where the font is a `<truetypefont>` whose file is not in the archive, Winamp's
+    /// fallback face sits 1 px lower than the Arial we draw: Satin Carbon's lines, cPro_WinampVista's title.
+    func topBaseline(of font: NSFont, identifier: String?) -> CGFloat? {
+        let isArial = Self.gdiDrawsAsArial(font)
+        guard let win = isArial ? (1854.0 / 2048.0, 434.0 / 2048.0) : Self.winMetricsPerEm(of: font) else { return nil }
+        let em = font.pointSize / (isArial ? 1 : Self.gdiScale(cellPerEm: win.0 + win.1))
+        return (win.0 * em).rounded() + (identifier.map(fallbackFaceIdentifiers.contains) == true ? 2 : 1)
+    }
+
     /// Arial's GDI cell per em, `(1854 + 434) / 2048` — the face `pixelHeightToPointSize` was measured on.
     static let arialCellPerEm: CGFloat = 2288.0 / 2048.0
 

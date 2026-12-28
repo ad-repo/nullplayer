@@ -267,6 +267,13 @@ Two numbers decide where a string sits in its box, and both were wrong in the sa
   that group only top-aligned; centred, the clip took their tops. The two skins are the whole
   evidence, and the split is by font source (a face built from a skin file has no
   `kCTFontURLAttribute`). Gold+silver+bronze render sweep: nothing else moved.
+- **A top-aligned TrueType line that fits its box sits 1 to 3 px below its bare cell** (`topBaseline`, #1266,
+  B493, 2026-12-27): the baseline is the win ascent at the declared `fontsize`'s em, before the face is
+  fitted to GDI's cell, rounded, plus 1. It is 2 where a declared `<truetypefont>`'s file is missing and we
+  draw Arial for Winamp's fallback. Never so low that the line leaves its box: Cyclop_VX1's bitrate lost
+  its last rows, and the same limit puts MultiButtons' title on its row. Evidence: 19 cPro skins ship a full-size
+  `screenshot.png` (317x168) with a title in it; 15 land on the row (5 before), the rest are 1 to 2 px off
+  and nearer than they were. Bitmap fonts and centred lines already agreed and are not moved.
 
 Century Gothic reports 23.5 for a 24px cell and puts 19.3 of it above the baseline against digits only
 14 tall, so cPro2 Styler's elapsed clock sat a pixel low in its 22px box — and ClassicPro's
@@ -509,6 +516,13 @@ The height it takes now is `WasabiTextMetrics.lineHeight(of:)`, which is the sam
 > text objects so that something would draw; 1.4 × 46 is 65 where the skin spaced its rows 42 apart,
 > so the title ran down through the artist. A per-surface height guess anywhere else in the engine is
 > the same bug waiting to happen — auto-sizing belongs here, in the intrinsic-size rules.
+
+**A TrueType text with no `fontsize` is a 14 px cell** (`WasabiTextMetrics.undeclaredPixelHeight`, #1266
+and B290, 2026-12-27; it was 11). Four references: XPlod's timer digits are 8 px tall on rows 64-71 in
+its `xplod-preview.png` and in our render, cPro Satin Carbon's preview draws its artist as tall as the
+`fontsize="14"` title under it, and MultiButtons' `screenshot.png` draws its title about 14 px high. cPro_WinampVista's screenshot draws `Search` 35 px wide, as we do.
+`fontsize=""` counts as none. **`<Wasabi:Text>` is 13**, the size in the copy of Winamp's definition 75
+skins ship (`wasabiTextPixelHeight`), unless a wrapper states one. Host-drawn lists keep `defaultPixelHeight` (11).
 
 **A bitmap-font text with no `fontsize` is at least 13 px tall** (intake #8, 2026-11-09). Its line is
 the sheet's `charheight`, and a 5-px font in a 5-px box sits against the control above it. Lara's
