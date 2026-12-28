@@ -75,6 +75,9 @@ class ModernLibraryBrowserView: NSView {
         }
     }
 
+    /// The embedded queue stands in for the library content.
+    private var isShowingCompactPlaylist: Bool { compactMode && compactContentMode == .queue }
+
     /// Height of the Library|Playlist toggle footer at the bottom of the compact window
     /// (0 outside compact mode).
     private var compactFooterHeight: CGFloat {
@@ -326,8 +329,7 @@ class ModernLibraryBrowserView: NSView {
         }
         // The embedded queue covers the content region in Playlist mode, so the SwiftUI
         // history subview must stay hidden there regardless of browseMode.
-        let inQueueMode = compactMode && compactContentMode == .queue
-        let isVisible = model.browseMode.isHistoryMode && !inQueueMode
+        let isVisible = model.browseMode.isHistoryMode && !isShowingCompactPlaylist
         historyHostingView?.isHidden = !isVisible
         updateEmbeddedSubviewFrames()
     }
@@ -393,6 +395,8 @@ class ModernLibraryBrowserView: NSView {
     /// It fills the content region below the toggle strip and covers the library chrome
     /// (server bar / tabs / alphabet index) when shown, so queue mode hides library chrome.
     private func updateCompactPlaylistFrame() {
+        // The queue is see-through over a backdrop, so Flow / Tiles must hide, not just sit behind it.
+        list.lens.isCovered = isShowingCompactPlaylist
         guard compactMode else {
             compactPlaylistView?.removeFromSuperview()
             compactPlaylistView = nil
@@ -507,7 +511,6 @@ class ModernLibraryBrowserView: NSView {
         let backgroundOpacity = backdropActive
             ? mainOpacity.background * backdropScrimAlpha
             : mainOpacity.background
-        let isShowingCompactPlaylist = compactMode && compactContentMode == .queue
 
         // Fast path: scroll timer marks only server bar dirty — skip full window redraw.
         // Always fill the full background first (copy blend mode) so the layer is never
