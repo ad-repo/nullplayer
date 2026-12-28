@@ -11,6 +11,8 @@
   browser controls the player, with no app to install: play, seek, volume, shuffle, repeat, the sleep timer, the
   queue, and search over every connected source. Off by default, and only for paired phones. The connection
   isn't encrypted, so use it on a network you trust (#1273).
+- **Open Playlist in every skin.** Right-click a playlist window for **Open Playlist**: the playlists of the
+  source your library is on. Choosing one replaces the queue and plays it (#1255).
 
 ### Fixes and improvements
 
