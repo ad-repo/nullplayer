@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import os
 
 /// A local file's cover, resolved one way for every view that shows one: the file's embedded art,
 /// else the first embedded art among its album's tracks in the library, else a cover image in its
@@ -15,10 +16,17 @@ enum LocalArtwork {
 
     private static let cache: NSCache<NSString, Box> = {
         let cache = NSCache<NSString, Box>()
-        NotificationCenter.default.addObserver(forName: MediaLibrary.libraryDidChangeNotification,
-                                               object: nil, queue: nil) { _ in cache.removeAllObjects() }
+        NotificationCenter.default.addObserver(forName: MediaLibrary.libraryDidChangeNotification, object: nil, queue: nil) { _ in
+            generation.withLockUnchecked {
+                $0 += 1
+                cache.removeAllObjects()
+            }
+        }
         return cache
     }()
+    /// Counts the library's changes, so a lookup one of them overtook is not kept: it may have read the
+    /// library as it was before.
+    private static let generation = OSAllocatedUnfairLock(initialState: 0)
     private static let folderImageNames: Set<String> = ["cover", "folder", "front", "album"]
     private static let folderImageExtensions: Set<String> = ["jpg", "jpeg", "png"]
 
@@ -68,6 +76,54 @@ enum LocalArtwork {
         return nil
     }
 
+    /// The most folders `image(forFolder:)` looks in, and so the most albums it then asks, so a big tree without
+    /// covers can't hold up the rest. An album's own lookup (`image(forAlbum:)`) has no limit, here as anywhere.
+    private static let maxFolderTries = 40
+
+    /// A folder's cover, for the Folders tab: its own, else that of the first folder below it that has one, in
+    /// the tab's order: a folder before the folders in it, so an album's cover is found from its artist even
+    /// when the tracks are all in disc folders. A folder's own cover is its first scanned file's embedded art,
+    /// else a cover image in it. That image comes before the album's: one album name can span many folders (a
+    /// compilation filed by artist), each with a cover of its own. Only when none of the folders has a picture
+    /// are their albums asked, which may have one in a folder elsewhere.
+    static func image(forFolder folder: URL) async -> NSImage? {
+        await cached("folder:\(folder.path)") {
+            let forms = MediaLibrary.watchFolderForms(folder)
+            // Each folder's scanned files, by the folder's path below `folder`; empty for `folder` itself.
+            var files: [[String]: [URL]] = [:]
+            for file in MediaLibraryStore.shared.trackURLs(underFolderPaths: forms) {
+                let path = file.deletingLastPathComponent().path
+                guard let form = forms.first(where: { MediaLibrary.isPath(path, insideFolderPath: $0) }) else { continue }
+                files[path.dropFirst(form.count).split(separator: "/").map(String.init), default: []].append(file)
+            }
+            var names: [[String]: Set<String>] = [:]
+            for path in files.keys {
+                for depth in path.indices { names[Array(path[..<depth]), default: []].insert(path[depth]) }
+            }
+            var folders: [[String]] = []
+            func walk(_ path: [String]) {
+                guard folders.count < maxFolderTries else { return }
+                folders.append(path)
+                for name in (names[path] ?? []).sorted(by: LocalFolderTree.inFinderOrder) { walk(path + [name]) }
+            }
+            walk([])
+
+            for path in folders {
+                if let first = files[path]?.first, let image = await embeddedImage(in: first) { return image }
+                let directory = path.reduce(folder) { $0.appendingPathComponent($1, isDirectory: true) }
+                if let image = folderImage(in: directory) { return image }
+            }
+            var asked: Set<String> = []
+            for path in folders {
+                guard let first = files[path]?.first,
+                      let albumId = MediaLibraryStore.shared.albumId(containing: first),
+                      asked.insert(albumId).inserted else { continue }
+                if let image = await image(forAlbum: albumId) { return image }
+            }
+            return nil
+        }
+    }
+
     /// The first picture embedded in a file.
     static func embeddedImage(in url: URL) async -> NSImage? {
         await embeddedImages(in: url).first
@@ -107,8 +163,11 @@ enum LocalArtwork {
     private static func cached(_ key: String, _ resolve: () async -> NSImage?) async -> NSImage? {
         let key = key as NSString
         if let box = cache.object(forKey: key) { return box.image }
+        let started = generation.withLock { $0 }
         let image = await resolve()
-        cache.setObject(Box(image), forKey: key)
+        generation.withLockUnchecked {
+            if $0 == started { cache.setObject(Box(image), forKey: key) }
+        }
         return image
     }
 }
