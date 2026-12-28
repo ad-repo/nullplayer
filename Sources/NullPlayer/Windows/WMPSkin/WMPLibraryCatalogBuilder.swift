@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 
 /// **The library a `.wmz` script reads: whatever source the library browser has selected**
 /// (W136). A skin's library is contextual the same way the browser's is.
@@ -84,15 +84,6 @@ final class WMPLibrarySource {
         return catalog.playlists.map(\.name) != previousNames || catalog.sourceID != previousSource
     }
 
-    /// `playlists` by name as menu items, by letter once they are many; choosing one calls `open` with its id.
-    static func menuItems(_ playlists: [WMPLibraryCatalog.Playlist], open: @escaping (String) -> Void) -> [NSMenuItem] {
-        let sorted = playlists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        return ContextMenuBuilder.groupedAlphabetically(sorted.map { playlist in
-            let id = playlist.id
-            return ClosureMenuItem(title: playlist.name) { open(id) }
-        }, over: PlaylistMenuBuilder.flatPlaylistLimit)
-    }
-
     /// Fetch what a skin asked for and the catalog does not hold. Returns false when there was
     /// nothing new to fetch — already loaded, already in flight, or a different source by now.
     func fetch(_ demand: String) async -> Bool {
@@ -102,6 +93,13 @@ final class WMPLibrarySource {
         let fetched = await task.value
         inFlight[demand] = nil
         return fetched
+    }
+
+    /// Has a server playlist that came empty fetched again: a failed fetch leaves one too. For a playlist the user
+    /// chooses, not a skin's reads, whose timers would ask a server that is down over and over.
+    func askAgainIfEmpty(_ id: String) {
+        guard provider != nil, let index = catalog.playlistIndex(id: id), catalog.playlists[index].tracks.isEmpty else { return }
+        catalog.playlists[index].loaded = false
     }
 
     private func perform(_ demand: String) async -> Bool {

@@ -1629,14 +1629,12 @@ class PlaylistView: NSView {
     // MARK: - Context Menu
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        let menu = PlaylistMenuBuilder.menu(
+        PlaylistMenuBuilder.menu(
             target: self,
             clickedRow: hitTestTrackList(at: convertToSkinCoordinates(convert(event.locationInWindow, from: nil))),
             state: .init(selectedRows: selectedIndices,
                          hasTracks: !WindowManager.shared.audioEngine.playlist.isEmpty,
                          playlistStyle: canChooseStyle ? ClassicPlaylistStyle.current : nil))
-        SourcePlaylistMenu.shared.offer(in: menu, belowPlay: true)
-        return menu
     }
 
     @objc func selectForMenu(_ row: Int) {

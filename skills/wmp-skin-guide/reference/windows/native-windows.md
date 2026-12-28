@@ -118,8 +118,9 @@ reasoning.
   attribute (`Title;Artist;Album;Type;Length` on `Xbox Live Skin`) is still drawn as title and
   artist. Neither was the report.
 - **The library source's playlists are in both of NullPlayer's menus over a skin**, below Play in the pane's and
-  first in the window's own, as "Open Playlist" (`PlaylistMenuBuilder.offerPlaylists`), by letter past 25. Choosing one runs
-  the demand a skin's `player.currentPlaylist = …` leaves (`openLibraryPlaylist`), so the skin knows it as current.
+  first in the window's own, as "Open Playlist" (`PlaylistMenuBuilder.openPlaylistItem`), by letter past 25. Choosing one plays
+  it as a skin's `player.currentPlaylist = …` does (`playLibraryPlaylist`), so the skin knows it as current. One that came
+  empty is fetched again (`WMPLibrarySource.askAgainIfEmpty`): a failed fetch leaves one too.
 - **The pane's right-click is NullPlayer's own playlist menu, because no skin authors one (W272).**
   WMP skins left queue management to WMP's own menus, so the corpus draws no Remove/Sort/Clear
   controls against a `<PLAYLIST>`. `WMPPlaylistSurfaceView.menu(for:)` returns

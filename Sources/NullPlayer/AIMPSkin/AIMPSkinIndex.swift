@@ -205,12 +205,12 @@ struct AIMPSkinIndex: Sendable {
     }
     /// Whether a control draws the playlists as tabs.
     var drawsPlaylistTabs: Bool { controls.contains { $0.kind.drawsPlaylistTabs } }
-    /// Whether one does, or a click on one or an item of the skin's own menus lists them (`AIMPSkinPopup.listsPlaylists`).
-    /// A skin without any never has the library source's looked up, which for a server is a request.
+    /// Whether one does, or a click on one or an item of the skin's own menus lists them (`pmPlaylistList`).
+    /// A skin without any has the library source's looked up only by a menu that offers them (`SourcePlaylistMenu`):
+    /// for a server that is a request.
     var needsSourcePlaylists: Bool {
-        func lists(_ kind: AIMPSkinTarget.Kind?) -> Bool { kind == .menu(.playlistList) || kind == .menu(.playlistTabs) }
-        func lists(_ item: AIMPSkinCustomMenu.Item) -> Bool { lists(item.press) || item.items.contains(where: lists) }
-        return drawsPlaylistTabs || controls.contains { lists($0.input.press) || lists($0.input.rightClick) }
+        func lists(_ item: AIMPSkinCustomMenu.Item) -> Bool { item.press == .menu(.playlistList) || item.items.contains(where: lists) }
+        return drawsPlaylistTabs || controls.contains { [$0.input.press, $0.input.rightClick].contains(.menu(.playlistList)) }
             || customMenus.values.contains { $0.items.contains(where: lists) }
     }
     /// Controls a script restyled, read again once per set of properties (`control(_:restyledBy:)`):

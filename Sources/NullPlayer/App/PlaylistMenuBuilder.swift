@@ -61,8 +61,11 @@ enum PlaylistMenuBuilder {
     ///
     /// A right-click on `clickedRow` outside the selection selects that row first, so the menu acts
     /// on the row clicked; inside the selection it acts on the whole selection.
-    static func menu(target: PlaylistMenuTarget, clickedRow: Int? = nil, state: State,
-                     autoenablesItems: Bool = true) -> NSMenu {
+    ///
+    /// `openPlaylist`, the library source's playlists (`openPlaylistItem`), goes below Play: that acts on the
+    /// song clicked, and a playlist replaces the queue.
+    static func menu(target: PlaylistMenuTarget, clickedRow: Int? = nil, state: State, autoenablesItems: Bool = true,
+                     openPlaylist: @MainActor () -> NSMenuItem? = { SourcePlaylistMenu.shared.item() }) -> NSMenu {
         var state = state
         if let row = clickedRow, !state.selectedRows.contains(row) {
             target.selectForMenu(row)
@@ -81,6 +84,7 @@ enum PlaylistMenuBuilder {
         let fileCommands = target as? PlaylistFileCommands
 
         menu.addItem(item("Play", #selector(PlaylistMenuTarget.playSelected(_:)), enabled: hasSelection))
+        if let openPlaylist = openPlaylist() { menu.addItem(openPlaylist) }
         menu.addItem(NSMenuItem.separator())
         if let fileCommands { menu.addItem(submenu("Add", addItems(target: fileCommands))) }
         menu.addItem(item("Remove Selected", #selector(PlaylistMenuTarget.removeSelected(_:)),
@@ -208,16 +212,26 @@ enum PlaylistMenuBuilder {
     /// Above this many, playlists are listed in a submenu per initial letter.
     static let flatPlaylistLimit = 25
 
-    /// Puts `items`, the library source's playlists to open, first in a skin's `menu`, and returns their submenu;
-    /// nothing where there are none. In a song list's menu they go `belowPlay`, its first item: that acts on the
-    /// song clicked, and a playlist replaces the queue.
-    @discardableResult
-    static func offerPlaylists(_ items: [NSMenuItem], in menu: NSMenu, belowPlay: Bool = false) -> NSMenu? {
-        guard !items.isEmpty else { return nil }
-        let playlists = submenu("Open Playlist", autoenablesItems: false, items)
-        menu.insertItem(playlists, at: belowPlay ? 1 : 0)
-        if !belowPlay { menu.insertItem(.separator(), at: 1) }
-        return playlists.submenu
+    /// `playlists` by name, by letter once they are many, the open one checked.
+    static func openItems(_ playlists: [(name: String, isOpen: Bool, open: () -> Void)]) -> [NSMenuItem] {
+        let sorted = playlists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return ContextMenuBuilder.groupedAlphabetically(sorted.map { playlist in
+            let item = ClosureMenuItem(title: playlist.name, run: playlist.open)
+            item.state = playlist.isOpen ? .on : .off
+            return item
+        }, over: flatPlaylistLimit)
+    }
+
+    /// **Open Playlist ▸**; nil without `items`.
+    static func openPlaylistItem(_ items: [NSMenuItem]) -> NSMenuItem? {
+        items.isEmpty ? nil : submenu("Open Playlist", autoenablesItems: false, items)
+    }
+
+    /// Puts `openPlaylist` first in a menu that is about no song: a player's own, or a skin's playlist tabs'.
+    static func offerFirst(_ openPlaylist: NSMenuItem?, in menu: NSMenu) {
+        guard let openPlaylist else { return }
+        menu.insertItem(openPlaylist, at: 0)
+        menu.insertItem(.separator(), at: 1)
     }
 
     private static func submenu(_ title: String, autoenablesItems: Bool, _ items: [NSMenuItem]) -> NSMenuItem {

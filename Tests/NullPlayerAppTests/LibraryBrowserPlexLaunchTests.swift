@@ -316,6 +316,48 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         XCTAssertFalse(isFetched, "Plex is not asked while the catalog is still Local Files")
     }
 
+    /// A playlist chosen in the menu over a `.wmz` skin: fetched, the queue replaced, and the skin's current one.
+    /// The server down at the first choice, the next asks it again.
+    func testAPlaylistChosenOverAWMPSkinIsPlayedAndAskedForAgainAfterAFailure() async throws {
+        readLogin()
+        await plex.serverRefreshTask?.value
+        home.save()
+        let suite = "WMPOpenPlaylist.\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let importer = WMPSkinImporter(directoryURL: try WMPSkinTestSupport.temporaryDirectory(), defaults: defaults)
+        _ = try await importer.importSkin(from: WMPSkinTestSupport.makeArchive([WMPTestArchiveEntry("skin.wms", data: Data("""
+        <THEME><VIEW id="main" width="120" height="80"><SUBVIEW id="probe" left="0" top="0" width="120" height="80" backgroundColor="#224466"
+          onClick="JScript:theme.savePreference('current',player.currentPlaylist.name);"/></VIEW></THEME>
+        """.utf8))], filename: "OpenPlaylist.wmz"))
+        let engine = WindowManager.shared.audioEngine, volume = engine.volume
+        engine.volume = 0
+        engine.clearPlaylist()
+        defer { engine.stop(); engine.clearPlaylist(); engine.volume = volume }
+        let controller = WMPMainWindowController(importer: importer)
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        func list() -> NSMenu? { (controller.window?.contentView as? WMPMainView)?.openPlaylistItem?()?.submenu }
+        try await wait("listed") { list()?.items.map(\.title) == ["home mix"] }
+
+        PlexStub.offServers = ["home"]
+        list()?.performActionForItem(at: 0)
+        try await wait("asked") { !PlexStub.itemsAsked.isEmpty }
+        try await settle()
+        XCTAssertTrue(engine.playlist.isEmpty)
+
+        PlexStub.offServers = []
+        let asked = PlexStub.itemsAsked.count
+        list()?.performActionForItem(at: 0)
+        try await wait("played") { engine.playlist.map(\.title) == ["home track"] }
+        engine.stop()
+        XCTAssertGreaterThan(PlexStub.itemsAsked.count, asked)
+        (controller.window?.contentView as? WMPMainView)?.onScriptEvent?("click", "probe", nil)
+        func current() -> String? {
+            defaults.dictionaryRepresentation().lazy.filter { $0.key.hasPrefix("wmp.preferences.") }
+                .compactMap { ($0.value as? [String: String])?["current"] }.first
+        }
+        try await wait("known to the skin") { current() == "home mix" }
+    }
+
     // MARK: An AIMP skin's playlist tabs
 
     /// Two servers, each with a playlist 7. The library is saved on a server before that connects: its
@@ -328,9 +370,8 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         let away = LibraryBrowserSource.plex(serverId: "away")
         let engine = AudioEngine()
         engine.queuePlaylist = QueuePlaylist(name: "Mix", id: "mix")
-        let playlists = AIMPSkinSourcePlaylists(engine: engine) {}
-        playlists.isShown = true
-        defer { playlists.isShown = false }
+        let playlists = SourcePlaylists(engine: engine)
+        playlists.follow()
         func names() -> [String] { playlists.names.map(\.name) }
         try await wait("home's") { names() == ["home mix"] }
         let homes = try XCTUnwrap(playlists.names.first).id
@@ -389,18 +430,15 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         home.save()
         var answer: CheckedContinuation<Void, Never>?
         let mix = LibrarySourcePlaylist(id: "7", name: "Mix", playable: .localPlaylist(URL(fileURLWithPath: "/nullplayer-tests/Mix.m3u")))
-        let playlists = AIMPSkinSourcePlaylists(engine: AudioEngine(), list: { _ in
+        let playlists = SourcePlaylists(engine: AudioEngine(), list: { _ in
             await withCheckedContinuation { waiting in
                 answer?.resume()
                 answer = waiting
             }
             return [mix]
-        }, onChange: {})
-        playlists.isShown = true
-        defer {
-            playlists.isShown = false
-            answer?.resume()
-        }
+        })
+        playlists.follow()
+        defer { answer?.resume() }
         // The preload that follows the launch lists them again.
         try await wait("preload") { self.plex.isContentPreloaded && answer != nil }
         try await plex.connect(toServerID: "away")

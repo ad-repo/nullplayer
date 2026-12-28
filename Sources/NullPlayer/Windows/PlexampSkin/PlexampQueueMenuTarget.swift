@@ -10,11 +10,9 @@ final class PlexampQueueMenuTarget: NSObject, PlaylistMenuTarget {
 
     /// The menu for the queue's `row` (its playlist index, `queueIndex`).
     func menu(row: Int) -> NSMenu {
-        let menu = PlaylistMenuBuilder.menu(target: self, clickedRow: row,
-                                            state: .init(selectedRows: selected, hasTracks: !engine.playlist.isEmpty),
-                                            autoenablesItems: false)
-        SourcePlaylistMenu.shared.offer(in: menu, belowPlay: true)
-        return menu
+        PlaylistMenuBuilder.menu(target: self, clickedRow: row,
+                                 state: .init(selectedRows: selected, hasTracks: !engine.playlist.isEmpty),
+                                 autoenablesItems: false)
     }
 
     func selectForMenu(_ row: Int) { selected = [row] }

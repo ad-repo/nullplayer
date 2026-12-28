@@ -38,6 +38,9 @@ enum LibraryBrowserSource: Equatable, Codable {
     /// YouTube reuses the Internet Radio tab's UI to list its channels/videos.
     var usesRadioTab: Bool { isRadio || isYouTube }
 
+    /// Whether it can have playlists: stations and channels have none.
+    var hasPlaylists: Bool { !usesRadioTab }
+
     /// The server of a remote source
     var serverId: String? {
         switch self {

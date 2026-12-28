@@ -63,10 +63,10 @@ final class AIMPSkinPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     /// NullPlayer's playlist menu over the skin's playlist; `clickedRow` outside the selection is
     /// selected first. After its Show Artist and Show Album, the skin playlist's own Show Track Details.
-    func menu(clickedRow: Int?) -> NSMenu {
+    func menu(clickedRow: Int?, openPlaylist: @MainActor () -> NSMenuItem? = { SourcePlaylistMenu.shared.item() }) -> NSMenu {
         let menu = PlaylistMenuBuilder.menu(target: self, clickedRow: clickedRow,
                                             state: .init(selectedRows: selection, hasTracks: !engine.playlist.isEmpty),
-                                            autoenablesItems: false)
+                                            autoenablesItems: false, openPlaylist: openPlaylist)
         menu.addItem(.separator())
         let details = ClosureMenuItem(title: "Show Track Details") { [weak self] in self?.toggleDetails?() }
         details.state = (runtime?.player.playlistShowsDetails ?? true) ? .on : .off

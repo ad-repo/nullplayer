@@ -127,7 +127,6 @@ extension WinampModernMainView {
             clickedRow: renderer.playlistRow(at: point, in: holder.frame, holder: holder.object),
             state: .init(selectedRows: snapshot.selectedRows, hasTracks: !snapshot.rows.isEmpty),
             autoenablesItems: false)
-        SourcePlaylistMenu.shared.offer(in: menu, belowPlay: true)
         popUpMenu(menu, from: nil, atMouse: true)
     }
 }

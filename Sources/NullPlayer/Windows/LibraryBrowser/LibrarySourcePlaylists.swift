@@ -11,7 +11,7 @@ struct LibrarySourcePlaylist: Sendable {
     /// `source`'s playlists. A server's are its manager's cache, or a fetch when nothing has cached
     /// them yet: Plex fills its cache only when the browser's Playlists tab is opened. Throws when that fails.
     /// They are the server's its manager is connected to, which may not be `source`'s:
-    /// `AIMPSkinSourcePlaylists` asks `source.isConnected` before and after; a `.wmz`'s catalog does not.
+    /// `SourcePlaylists` asks `source.isConnected` before and after; a `.wmz`'s catalog does not.
     @MainActor
     static func list(of source: LibraryBrowserSource) async throws -> [LibrarySourcePlaylist] {
         func cached<T>(_ cached: [T], orFetched fetch: () async throws -> [T]) async throws -> [T] {

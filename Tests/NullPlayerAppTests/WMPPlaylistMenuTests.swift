@@ -87,16 +87,13 @@ final class WMPPlaylistMenuTests: XCTestCase {
     /// name, and by letter once they are many.
     @MainActor
     func testTheSourcesPlaylistsAreInBothMenus() throws {
-        func playlists(_ names: [String]) -> [WMPLibraryCatalog.Playlist] {
-            names.map { .init(id: "file:///Lists/50%25 \($0).m3u", name: $0, tracks: [], loaded: false) }
-        }
-        var listed = playlists(["Rock", "blues"]), opened: [String] = []
-        let items = { WMPLibrarySource.menuItems(listed) { opened.append($0) } }
+        var listed = ["Rock", "blues"], opened: [String] = []
+        let item = { PlaylistMenuBuilder.openPlaylistItem(PlaylistMenuBuilder.openItems(listed.map { name in (name, false, { opened.append(name) }) })) }
         let (pane, _) = surface()
         let main = WMPMainView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
         let own = try menu(at: 3, pane).items.map(\.title), windows = try menu(at: 3, main).items.map(\.title)
-        pane.playlistMenuItems = items
-        main.playlistMenuItems = items
+        pane.openPlaylistItem = item
+        main.openPlaylistItem = item
         for (view, expected) in [(pane, ["Play", "Open Playlist"] + own.dropFirst()), (main, ["Open Playlist", ""] + windows)] as [(NSView, [String])] {
             let menu = try menu(at: 3, view)
             XCTAssertEqual(menu.items.map(\.title), expected)
@@ -104,11 +101,9 @@ final class WMPPlaylistMenuTests: XCTestCase {
             XCTAssertEqual(list.items.map(\.title), ["blues", "Rock"])
             list.performActionForItem(at: 1)
         }
-        XCTAssertEqual(opened, [listed[0].id, listed[0].id])
-        XCTAssertEqual(WMPObjectModel.libraryPlaylistID(inReference: WMPObjectModel.libraryPath("playlist", listed[0].id)), listed[0].id,
-                       "the id the host opens it by")
+        XCTAssertEqual(opened, ["Rock", "Rock"])
 
-        listed += playlists((1...PlaylistMenuBuilder.flatPlaylistLimit).map { "B\($0)" })
+        listed += (1...PlaylistMenuBuilder.flatPlaylistLimit).map { "B\($0)" }
         XCTAssertEqual(try menu(at: 3, pane).items[1].submenu?.items.map(\.title), ["B", "R"])
         listed = []
         XCTAssertEqual(try menu(at: 3, pane).items.map(\.title), own, "a source without playlists")
@@ -259,7 +254,7 @@ final class WMPPlaylistMenuTests: XCTestCase {
     @MainActor
     func testTheBuilderKeepsAutoenablingByDefault() {
         let (view, _) = surface()
-        let menu = PlaylistMenuBuilder.menu(target: view, state: .init(selectedRows: [], hasTracks: true))
+        let menu = PlaylistMenuBuilder.menu(target: view, state: .init(selectedRows: [], hasTracks: true), openPlaylist: { nil })
         XCTAssertTrue(menu.autoenablesItems)
         XCTAssertTrue(menu.items.compactMap(\.submenu).allSatisfy(\.autoenablesItems))
     }

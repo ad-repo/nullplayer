@@ -261,7 +261,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
     private var scriptRuntime: WMPScriptRuntime?
     /// What the skin's `mediaCollection`/`playlistCollection` read, and the tracks behind it (W136).
     private let librarySource = WMPLibrarySource()
-    /// The latest library play request; see `fetchLibraryDemands`.
+    /// The latest library play request; see `playLibraryPlaylist`.
     private var libraryPlayTicket = 0
     private var librarySourceObserver: LibrarySourceObserver?
     /// The in-flight fetch for WMP's built-in album-art images. It is cancelled on a track change
@@ -474,8 +474,35 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
     /// Opens a playlist chosen in a menu as a skin's `player.currentPlaylist = …` does: the queue is replaced
     /// once its tracks are in, and the skin knows it as the current playlist.
     private func openLibraryPlaylist(_ id: String) {
-        let demand = "play:" + WMPObjectModel.libraryPath("playlist", id)
-        Task { await fetchLibraryDemands([demand], viewID: "", event: nil) }
+        guard let runtime = scriptRuntime else { return }
+        librarySource.askAgainIfEmpty(id)
+        Task {
+            if await playLibraryPlaylist(id, reference: WMPObjectModel.libraryPath("playlist", id), runtime) {
+                await refreshLibraryViews(runtime, reloadFillers: false)
+            }
+        }
+    }
+
+    /// Plays a library playlist, `reference` to the skin, once its tracks are in — once, and only if it has
+    /// any. A failed fetch plays nothing rather than the queue that was there before. True when it was fetched.
+    ///
+    /// **Only the latest request plays** (fast clicking): each pending play takes a ticket, and
+    /// a later request — or any change to the queue made some other way while this one was
+    /// loading — makes it stale, so a slow first fetch cannot land over a second choice.
+    private func playLibraryPlaylist(_ id: String, reference: String, _ runtime: WMPScriptRuntime) async -> Bool {
+        libraryPlayTicket += 1
+        let ticket = libraryPlayTicket
+        let queueAtRequest = WindowManager.shared.audioEngine.playlist.map(\.url)
+        let fetched = await librarySource.fetch("playlist:" + id)
+        if fetched { await runtime.setLibrary(librarySource.catalog) }
+        guard ticket == libraryPlayTicket,
+              WindowManager.shared.audioEngine.playlist.map(\.url) == queueAtRequest else { return fetched }
+        let catalog = librarySource.catalog
+        guard let index = catalog.playlistIndex(id: id), catalog.playlists[index].loaded,
+              !catalog.playlists[index].tracks.isEmpty else { return fetched }
+        await runtime.adoptCurrentLibraryPlaylist(reference)
+        playLibraryTracks(catalog.playlists[index].tracks, from: 0)
+        return fetched
     }
 
     /// Hand the script runtime the library the browser's selected source holds (W136). `initial`
@@ -513,29 +540,11 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             dispatchScriptTransaction(presentation, event)
         }
         // `player.currentPlaylist = <a playlist still loading>`: the assignment withheld its
-        // `play()`, and this is where it happens instead — once, and only if the playlist has
-        // tracks. A failed fetch plays nothing rather than the queue that was there before.
-        //
-        // **Only the latest request plays** (fast clicking): each pending play takes a ticket, and
-        // a later request — or any change to the queue made some other way while this one was
-        // loading — makes it stale, so a slow first fetch cannot land over a second choice.
+        // `play()`, and this is where it happens instead.
         for demand in demands where demand.hasPrefix("play:") {
             let reference = String(demand.dropFirst("play:".count))
             guard let id = WMPObjectModel.libraryPlaylistID(inReference: reference) else { continue }
-            libraryPlayTicket += 1
-            let ticket = libraryPlayTicket
-            let queueAtRequest = WindowManager.shared.audioEngine.playlist.map(\.url)
-            if await librarySource.fetch("playlist:" + id) {
-                await runtime.setLibrary(librarySource.catalog)
-                fetched = true
-            }
-            guard ticket == libraryPlayTicket,
-                  WindowManager.shared.audioEngine.playlist.map(\.url) == queueAtRequest else { continue }
-            let catalog = librarySource.catalog
-            guard let index = catalog.playlistIndex(id: id), catalog.playlists[index].loaded,
-                  !catalog.playlists[index].tracks.isEmpty else { continue }
-            await runtime.adoptCurrentLibraryPlaylist(reference)
-            playLibraryTracks(catalog.playlists[index].tracks, from: 0)
+            if await playLibraryPlaylist(id, reference: reference, runtime) { fetched = true }
         }
         if fetched { await refreshLibraryViews(runtime, reloadFillers: false) }
     }
@@ -1189,9 +1198,10 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                                                     charactersIgnoringModifiers: "\r"))
             }
         }
-        view.playlistMenuItems = { [weak self] in
-            guard let self else { return [] }
-            return WMPLibrarySource.menuItems(self.librarySource.catalog.playlists) { [weak self] id in self?.openLibraryPlaylist(id) }
+        view.openPlaylistItem = { [weak self] in
+            PlaylistMenuBuilder.openPlaylistItem(PlaylistMenuBuilder.openItems(self?.librarySource.catalog.playlists.map { playlist in
+                (playlist.name, false, { [weak self] in self?.openLibraryPlaylist(playlist.id) })
+            } ?? []))
         }
         view.onPlayLibraryTracks = { [weak self] playlist, row in
             guard let self else { return }

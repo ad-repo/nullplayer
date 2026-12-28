@@ -3,7 +3,7 @@ import XCTest
 @testable import NullPlayer
 @testable import NullPlayerCore
 
-/// **Open Playlist ▸** in the playlist menus of the skins that list no playlists themselves.
+/// **Open Playlist ▸** in the playlist menus.
 @MainActor
 final class SourcePlaylistMenuTests: XCTestCase {
     private struct Refused: Error {}
@@ -12,6 +12,7 @@ final class SourcePlaylistMenuTests: XCTestCase {
     private var answer: Result<[String], Error> = .success([])
     private var asked = 0
     private var held: [CheckedContinuation<Void, Never>] = []
+    private var source: SourcePlaylists!
     private var savedSource: Data?
 
     override func setUp() async throws {
@@ -24,32 +25,33 @@ final class SourcePlaylistMenuTests: XCTestCase {
     override func tearDown() async throws { UserDefaults.standard.set(savedSource, forKey: "BrowserSource") }
 
     private func makeMenu() -> SourcePlaylistMenu {
-        let playlists = AIMPSkinSourcePlaylists(engine: engine, list: { [self] _ in
+        source = SourcePlaylists(engine: engine, list: { [self] _ in
             asked += 1
             await withCheckedContinuation { held.append($0) }
             return try answer.get().map { name in
                 let url = URL(fileURLWithPath: "/nullplayer-tests/\(name).m3u")
                 return .init(id: url.absoluteString, name: name, playable: .localPlaylist(url))
             }
-        }, onChange: {})
-        return SourcePlaylistMenu(playlists: playlists, engine: engine)
+        })
+        return SourcePlaylistMenu(playlists: source)
     }
 
     /// Lets every question asked so far be answered, and the menus hear of it.
     private func letAnswer() async throws {
-        let deadline = Date(timeIntervalSinceNow: 2)
-        while held.isEmpty, Date() < deadline { try await Task.sleep(nanoseconds: 1_000_000) }
-        XCTAssertFalse(held.isEmpty, "the source was not asked")
+        try await wait("the source was not asked") { !self.held.isEmpty }
         held.forEach { $0.resume() }
         held = []
-        try await Task.sleep(nanoseconds: 20_000_000)
+        try await wait("no answer") { !self.source.isListing }
+    }
+
+    private func wait(_ failure: String, until condition: () -> Bool) async throws {
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 1_000_000) }
+        XCTAssertTrue(condition(), failure)
     }
 
     private func offered(_ menu: SourcePlaylistMenu) -> NSMenu {
-        let host = NSMenu()
-        host.addItem(withTitle: "Play", action: nil, keyEquivalent: "")
-        menu.offer(in: host, belowPlay: true)
-        return host
+        PlaylistMenuBuilder.menu(target: PlexampQueueMenuTarget(), state: .init(selectedRows: [], hasTracks: false), openPlaylist: menu.item)
     }
 
     private func playlists(_ menu: NSMenu) -> NSMenu? { menu.item(withTitle: "Open Playlist")?.submenu }
@@ -60,7 +62,7 @@ final class SourcePlaylistMenuTests: XCTestCase {
         let menu = makeMenu()
         XCTAssertEqual(asked, 0, "nothing is looked up before a menu opens")
         let open = offered(menu)
-        XCTAssertEqual(open.items.map(\.title), ["Play", "Open Playlist"])
+        XCTAssertEqual(open.items.prefix(3).map(\.title), ["Play", "Open Playlist", ""])
         XCTAssertEqual(titles(open), ["Loading…"])
         XCTAssertEqual(playlists(open)?.items[0].isEnabled, false)
         try await letAnswer()
@@ -74,7 +76,7 @@ final class SourcePlaylistMenuTests: XCTestCase {
         answer = .success(["Rock"])
         let menu = makeMenu(), host = NSMenu()
         host.addItem(withTitle: "Skins", action: nil, keyEquivalent: "")
-        menu.offer(in: host, belowPlay: false)
+        PlaylistMenuBuilder.offerFirst(menu.item(), in: host)
         XCTAssertEqual(host.items.map(\.title), ["Open Playlist", "", "Skins"])
         try await letAnswer()
         XCTAssertEqual(titles(host), ["Rock"])
@@ -84,7 +86,15 @@ final class SourcePlaylistMenuTests: XCTestCase {
         let menu = makeMenu(), open = offered(menu)
         try await letAnswer()
         XCTAssertEqual(titles(open), ["No Playlists"])
-        XCTAssertEqual(offered(menu).items.map(\.title), ["Play"])
+        XCTAssertEqual(offered(menu).items.prefix(2).map(\.title), ["Play", ""])
+    }
+
+    func testRadioAndYouTubeHaveNoneToLoad() {
+        for source in [LibraryBrowserSource.radio, .youtube] {
+            source.save()
+            XCTAssertNil(makeMenu().item(), "\(source)")
+        }
+        XCTAssertEqual(asked, 0)
     }
 
     func testAFailedListIsAskedAgainByTheNextMenu() async throws {
