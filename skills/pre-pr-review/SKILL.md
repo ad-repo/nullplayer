@@ -105,8 +105,10 @@ are taken from `CHANGELOG.md`, so a feature missing there is missing from its re
    headings that section uses. First run `git show origin/main:CHANGELOG.md | grep -m1 '^## '`. If main's
    top section is a released version, main has stamped its Unreleased, so merge `origin/main` in before
    writing, as its own commit separate from the review fixes, even if the branch already has an
-   `## Unreleased`. Then add `## Unreleased` above that release if there is none, and move any entry
-   already written under a stale heading into it. Use another section only if the user names it. Say
+   `## Unreleased`. An entry still uncommitted blocks that merge (Git refuses a merge over local
+   `CHANGELOG.md` changes), so commit it first, merge, then move it under `## Unreleased`. Then add
+   `## Unreleased` above that release if there is none, and move any entry already written under a
+   stale heading into it. Use another section only if the user names it. Say
    what the user sees and where to find it, as the entries around it do, with the issue number.
 4. **Record it in the PR description**: the entry's wording, or that the user said none is needed.
 
