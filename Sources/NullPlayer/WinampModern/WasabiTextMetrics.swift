@@ -639,13 +639,18 @@ final class WasabiTextMetrics {
     /// The `fontsize=` a text object declares, clamped — a pixel cell height in the skin's own units,
     /// before the conversion to a point size the drawing needs.
     static func pixelHeight(of object: WasabiObject) -> Double {
-        let requested = Double(object.attributes["fontsize"] ?? "") ?? undeclaredPixelHeight
-        return requested.isFinite ? min(max(requested, 1), maximumPixelHeight) : undeclaredPixelHeight
+        let fallback = WasabiFormWidgets.kind(of: object) == .text ? wasabiTextPixelHeight : undeclaredPixelHeight
+        let requested = Double(object.attributes["fontsize"] ?? "") ?? fallback
+        return requested.isFinite ? min(max(requested, 1), maximumPixelHeight) : fallback
     }
 
     /// The cell of a text that declares no `fontsize` (#1266, B290). XPlod's timer declares none, and
     /// its digits are 8px tall on rows 64-71 in the skin's own preview, as they are here.
     static let undeclaredPixelHeight = 14.0
+
+    /// The cell of a `<Wasabi:Text>` that declares no `fontsize` from anyone: Winamp's own definition
+    /// says 13. Applied here, not seeded as an attribute, so a size a wrapper states still reaches it.
+    static let wasabiTextPixelHeight = 13.0
 
     static let pixelHeightToPointSize = 0.8
     /// Tattoo_Amp's title is one `fontsize="450"` glyph filling a 700x651 window (B470); the old 256

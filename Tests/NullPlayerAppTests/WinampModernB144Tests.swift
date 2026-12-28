@@ -188,6 +188,55 @@ final class WinampModernB144Tests: XCTestCase {
                              "pinned to the top edge, the oversized line sits lower than centred")
     }
 
+    // MARK: - Unsized bitmap text
+
+    /// A bitmap line with no `fontsize` keeps the 13px box a short glyph row was judged at; its
+    /// `fontsize` is the only thing that waives the minimum. A wrapper's own `fontsize` is a size the
+    /// text states, so it waives it too, and an explicit one stays as small as the skin wrote it.
+    func testUnsizedBitmapTextKeepsItsThirteenPixelBoxAndDeclaredSizeIsKept() throws {
+        let scene = try makeScene(canvas: CGSize(width: 200, height: 60), markup: """
+              <Wasabi:Text id="unsized" x="0" y="0" w="100" font="tiny" text="abc" valign="center"/>
+              <Wasabi:Text id="declared" x="0" y="20" w="100" font="tiny" fontsize="5" text="abc"/>
+              <Skin:Label id="wrapped" x="0" y="40" w="100" font="tiny" fontsize="5"/>
+        """, elements: Self.tinyBitmapFont + Self.labelWrapper)
+        let unsized = try XCTUnwrap(object(id: "unsized", in: scene.renderer))
+        let declared = try XCTUnwrap(object(id: "declared", in: scene.renderer))
+        let wrapped = try XCTUnwrap(object(id: "wrapped", in: scene.renderer))
+        let wrappedLine = try XCTUnwrap(wrapped.children.first { $0.xmlID == "line" })
+
+        XCTAssertEqual(scene.renderer.intrinsicSize(of: unsized, bitmapID: nil, parentFrame: .zero,
+                                                    isRoot: false).height, 13,
+                       "a bitmap line the skin sized nothing for keeps the 13px minimum")
+        XCTAssertEqual(scene.renderer.intrinsicSize(of: declared, bitmapID: nil, parentFrame: .zero,
+                                                    isRoot: false).height, 5,
+                       "an explicitly sized bitmap line is its own cell")
+        XCTAssertEqual(scene.renderer.intrinsicSize(of: wrappedLine, bitmapID: nil, parentFrame: .zero,
+                                                    isRoot: false).height, 5,
+                       "a size a wrapper states reaches the bitmap text and waives the minimum too")
+    }
+
+    private static let tinyBitmapFont = #"<bitmapfont id="tiny" file="tiny.png" charwidth="3" charheight="5" vspacing="0"/>"#
+
+    private static let labelWrapper = """
+    <groupdef id="custom.label" xuitag="Skin:Label" embed_xui="line">
+      <Wasabi:Text id="line" fitparent="1"/>
+    </groupdef>
+    """
+
+    private func object(id: String, in renderer: WasabiSceneRenderer) -> WasabiObject? {
+        func walk(_ object: WasabiObject) -> WasabiObject? {
+            if object.xmlID == id { return object }
+            for child in object.children {
+                if let hit = walk(child) { return hit }
+            }
+            return nil
+        }
+        for root in renderer.loadedSkin.runtime.graph.roots {
+            if let hit = walk(root) { return hit }
+        }
+        return nil
+    }
+
     // MARK: - Fixture
 
     private struct Scene {
