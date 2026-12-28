@@ -355,13 +355,14 @@ extension WasabiSceneRenderer {
         let alignedVertically = WasabiTextMetrics.verticalAlignment(of: object)
         let shippedFace = CTFontCopyAttribute(font, kCTFontURLAttribute) == nil
         let placedBy = !wraps && cell > frame.height && shippedFace ? .center : alignedVertically
-        // A line that fits and sits on the top edge is 1 to 2 px lower in Winamp than its bare cell (B493).
+        // A line that fits and sits on the top edge is 1 to 3 px lower in Winamp than its bare cell (B493).
         // A line taller than its box keeps the placement above, and a centred one agrees with Winamp as it
         // is (XPlod's timer).
         if placedBy == .top, !wraps, cell <= frame.height,
            let baseline = resources.metrics.topBaseline(of: font, identifier: object.attributes["font"]) {
-            // Never so low that a line which fits its box loses its last rows (Cyclop_VX1's bitrate).
-            return min(baseline - resources.baselineOffset(of: font), frame.height - cell)
+            // Never so low that a line which fits its box loses its last rows (Cyclop_VX1's bitrate), nor
+            // higher than the bare cell (Anunaki's shade title).
+            return max(baselineDrop, min(baseline - resources.baselineOffset(of: font), frame.height - cell))
         }
         let offset = placedBy.offset(cell: cell, in: frame.height)
         return (placedBy == .center && !wraps ? offset : max(0, offset)) + baselineDrop
