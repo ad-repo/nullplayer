@@ -7,6 +7,10 @@
 - **A CD for missing album art.** In the library's Flow, Tiles and album screens, an item with no art shows
   a plain CD in place of a flat square that was hard to see on light skins. **Libraries ▸ Missing Album
   Art ▸ Choose Image...** uses a picture of your own, and **Default CD** goes back (#1263).
+- **Phone Remote.** **nullPlayer ▸ Phone Remote ▸ Allow Phone Remote** shows a QR code; scan it and the phone's
+  browser controls the player, with no app to install: play, seek, volume, shuffle, repeat, the sleep timer, the
+  queue, and search over every connected source. Off by default, and only for paired phones. The connection
+  isn't encrypted, so use it on a network you trust (#1273).
 
 ### Fixes and improvements
 
