@@ -21,7 +21,7 @@ enum AudionFaceAudioEngineHost {
         case .playing: state.playState = .playing
         case .paused: state.playState = .paused
         }
-        let track = engine.currentTrack
+        let track = engine.playingTrack
         state.elapsedSeconds = seconds(engine.currentTime)
         state.durationSeconds = seconds(engine.duration)
         state.trackIndex = engine.currentIndex >= 0 ? engine.currentIndex + 1 : nil

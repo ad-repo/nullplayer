@@ -8,9 +8,9 @@ extension MarbleMode {
         menu.autoenablesItems = false
 
         let drop = ClosureMenuItem(title: mode.isActive ? "Bring Windows Back" : "Drop Marbles Now") {
-            mode.isActive ? mode.restore() : mode.drop()
+            mode.isActive ? WindowStandIn.current?.restore() : mode.drop()
         }
-        drop.isEnabled = mode.isActive || mode.blockers.allowsManualDrop
+        drop.isEnabled = mode.isActive || WindowStandIn.canBegin
         menu.addItem(drop)
         menu.addItem(.separator())
 

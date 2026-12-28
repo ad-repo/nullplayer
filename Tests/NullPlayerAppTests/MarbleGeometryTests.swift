@@ -85,11 +85,11 @@ final class MarbleGeometryTests: XCTestCase {
     }
 
     func testIdleDropWaitsAndHeedsEveryBlocker() {
-        let clear: MarbleBlockers = []
+        let clear: StandInBlockers = []
         XCTAssertTrue(clear.allowsIdleDrop(idle: 60, minutes: 1))
         XCTAssertFalse(clear.allowsIdleDrop(idle: 59, minutes: 1))
         XCTAssertFalse(clear.allowsIdleDrop(idle: 99_999, minutes: 0), "Off")
-        for blocker in [MarbleBlockers.noWindows, .compact, .fullScreen, .modal, .hidden, .videoPlaying] {
+        for blocker in [StandInBlockers.noWindows, .compact, .fullScreen, .modal, .hidden, .videoPlaying] {
             XCTAssertFalse(blocker.allowsIdleDrop(idle: 600, minutes: 1))
             XCTAssertEqual(blocker.allowsManualDrop, blocker == .videoPlaying)
         }

@@ -1667,6 +1667,9 @@ class RadioManager {
         
         connectionState = .connected
         reconnectAttempts = 0
+        // The Mac no longer reads the stream, so its last title would stay for the whole cast, and keep the
+        // SomaFM lookup from starting.
+        currentStreamTitle = nil
         startSomaMetadataFallbackIfNeeded()
         NSLog("RadioManager: Cast connected")
     }

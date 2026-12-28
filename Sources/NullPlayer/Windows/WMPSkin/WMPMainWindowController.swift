@@ -1041,6 +1041,8 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                        overlay: CGImage? = nil, silhouette: CGImage? = nil,
                        runtime: WMPScriptRuntime, overrides: WMPSceneOverrides,
                        into presentation: WMPViewPresentation) {
+        // Another view of the same skin has not told the open ones of a song still owed (`lastTold`).
+        let toldSong = loadedSkin === skin ? lastScriptSnapshot?.radioSong : host.snapshot.radioSong
         loadedSkin = skin
         // A new store starts with transparent album art. The track's art may already have loaded
         // into the previous store (or into none, mid-load), so forget it and let the seed below
@@ -1056,6 +1058,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // A newly loaded view must receive video readiness even when decoding preceded its load.
         lastScriptSnapshot?.videoEvent = WMPVideoSnapshot()
         lastScriptSnapshot?.video = WMPVideoSnapshot()
+        lastScriptSnapshot?.radioSong = toldSong
         presentation.sceneOverrides = overrides
         lastLoadDiagnostic = nil
         // A `.wmz` window is genuinely shaped — Corona is transparent across the 250 px its
@@ -2365,17 +2368,54 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // answers `osMediaOpen` for as long as the queue is non-empty, so a track change raised
         // nothing and `pharaoh`, which writes its title only from `OnOpenStateChange`, kept the
         // first track's name all session. Keyed on `sourceURL`, not on either half alone: a sort or
-        // move changes `playlistIndex` with nothing opened, and a stream's ICY title changes the
-        // rest of the metadata with nothing opened. The tracks of one cue sheet share a file, so
-        // for them it is the index and the metadata moving together.
-        let mediaChanged: Bool = {
+        // move changes `playlistIndex` with nothing opened. The tracks of one cue sheet share a
+        // file, so for them it is the index and the metadata moving together.
+        //
+        // **A station naming its next song is one too, while it plays (#1262).** 33 of 175 archives,
+        // `Classic` and `pharaoh` among them, read the title nowhere else and kept the first song.
+        // The song going away is not: a stop clears it while the player still reads as playing, and
+        // there the edge had `Plus! HueShifter` start the station again. One named during a pause
+        // waits for the station to play again (`lastTold`). It is queued under a name of its own, because
+        // a stop can come before the dispatch (`hostEvents`).
+        let mediaEdge: String? = {
             guard let previous, openState(current) == WMPScriptConstants.osMediaOpen,
-                  !current.metadata.sourceURL.isEmpty else { return false }
-            if previous.metadata.sourceURL != current.metadata.sourceURL { return true }
-            return previous.playlistIndex != current.playlistIndex && previous.metadata != current.metadata
+                  !current.metadata.sourceURL.isEmpty else { return nil }
+            if previous.metadata.sourceURL != current.metadata.sourceURL { return "openstatechange" }
+            if previous.playlistIndex != current.playlistIndex, previous.metadata != current.metadata {
+                return "openstatechange"
+            }
+            if previous.state == .playing, current.state == .playing,
+               let song = current.radioSong, song != previous.radioSong { return radioSongEdge }
+            return nil
         }()
-        if openState(previous) != openState(current) || mediaChanged { events.append("openstatechange") }
+        if openState(previous) != openState(current) {
+            events.append("openstatechange")
+        } else if let mediaEdge {
+            events.append(mediaEdge)
+        }
         return events
+    }
+
+    /// A station's next song while it waits to be dispatched. A skin gets it as `openstatechange`.
+    static let radioSongEdge = "radiosong"
+
+    /// The events a skin gets for the `pending` ones, in the host contract's order. A song's edge is an
+    /// `openstatechange` only while the station still plays one: after a stop or a pause it would have
+    /// `Plus! HueShifter` start the station again. Any other open edge is always due.
+    static func hostEvents(pending: [String], live: WMPHostSnapshot) -> [String] {
+        let songIsDue = pending.contains(radioSongEdge) && live.state == .playing && live.radioSong != nil
+        return hostEventOrder.filter { pending.contains($0) || (songIsDue && $0 == "openstatechange") }
+    }
+
+    /// What the next refresh compares with: `current`, but holding the last song the skin was told of
+    /// while `events` tell it of no other. A SomaFM station's song can change during a pause, where
+    /// `stateEdgeEvents` raises nothing, and is owed until the station plays again.
+    static func lastTold(previous: WMPHostSnapshot?, current: WMPHostSnapshot, events: [String]) -> WMPHostSnapshot {
+        guard let previous, current.radioSong != nil,
+              !hostEvents(pending: events, live: current).contains("openstatechange") else { return current }
+        var told = current
+        told.radioSong = previous.radioSong
+        return told
     }
 
     /// **The comparison happens once; the dispatch fans out to every open window.**
@@ -2399,10 +2439,10 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         unskinnedView?.refresh(snapshot)
         guard let skin = loadedSkin, scriptRuntime != nil else { return }
         let previous = lastScriptSnapshot
-        lastScriptSnapshot = snapshot
         var events: [String] = []
         events += WMPVideoPresentation.events(previous: previous?.videoEvent, current: snapshot.videoEvent)
         events += Self.stateEdgeEvents(previous: previous, current: snapshot)
+        lastScriptSnapshot = Self.lastTold(previous: previous, current: snapshot, events: events)
         Self.traceVideoOpenEdge(previous: previous, current: snapshot, events: events)
         // **`status_onchange` is WMP's "the status string changed", and a clock tick is not that
         // (W119).** The bindings do have to settle ten times a second — the elapsed readout of 108
@@ -2495,7 +2535,8 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         if previous?.receptionQuality != snapshot.receptionQuality { events.append("reception_onchange") }
         guard !events.isEmpty else { return }
         for presentation in materializer.openPresentations
-        where hasSomethingToSettle(skin: skin, viewID: presentation.viewID, events: events) {
+        where hasSomethingToSettle(skin: skin, viewID: presentation.viewID,
+                                   events: Self.hostEvents(pending: events, live: snapshot)) {
             for name in events where !presentation.pendingHostEvents.contains(name) {
                 presentation.pendingHostEvents.append(name)
             }
@@ -2518,8 +2559,13 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                 guard !Task.isCancelled, let self, let presentation else { return }
                 // Open, play, status, mode, buffering, then reception order — the dispatch order
                 // the host contract fixes, whichever refresh each event was decided by.
-                let names = Self.hostEventOrder.filter { presentation.pendingHostEvents.contains($0) }
+                let pending = presentation.pendingHostEvents
+                let names = Self.hostEvents(pending: pending, live: self.host.snapshot)
                 presentation.pendingHostEvents.removeAll()
+                // The skin was not told of the song after all: it is owed when the station plays again.
+                if pending.contains(Self.radioSongEdge), !names.contains("openstatechange") {
+                    self.lastScriptSnapshot?.radioSong = nil
+                }
                 self.dispatchHostEvents(presentation, names)
             }
         }

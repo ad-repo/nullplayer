@@ -54,9 +54,10 @@ struct Track: Identifiable, Equatable {
     /// Set once when the track is made, or taken over from the placeholder it resolves (`identified`).
     private(set) var id: UUID
     let url: URL
-    let title: String
-    let artist: String?
-    let album: String?
+    /// The title, artist and album change only in a copy (`titled`).
+    private(set) var title: String
+    private(set) var artist: String?
+    private(set) var album: String?
     /// The `Format` fields: the only part of a track filled in after it is made (`filling`).
     private(set) var duration: TimeInterval?
     private(set) var bitrate: Int?
@@ -410,6 +411,15 @@ struct Track: Identifiable, Equatable {
     func identified(as id: UUID) -> Track {
         var track = self
         track.id = id
+        return track
+    }
+
+    /// A copy under another title, artist and album (`playing`).
+    func titled(_ title: String, artist: String?, album: String?) -> Track {
+        var track = self
+        track.title = title
+        track.artist = artist
+        track.album = album
         return track
     }
 

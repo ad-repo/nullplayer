@@ -10,7 +10,8 @@ window, showing that window's picture. Off by default (When Idle ▸ Off). It kn
 
 | File (`Windows/Marble/`) | What it owns |
 |---|---|
-| `MarbleMode.swift` | Settings (`marbleIdleMinutes`, `marbleStyle`, `marbleSize`, `marbleFollowsTilt`), `MarbleSize`, `MarbleBlockers` (what blocks a drop), the idle watch, hiding and restoring the windows |
+| `MarbleMode.swift` | Settings (`marbleIdleMinutes`, `marbleStyle`, `marbleSize`, `marbleFollowsTilt`), `MarbleSize`, the idle watch, dropping |
+| `../WindowStandIn.swift` | Hiding and restoring the windows, `StandInBlockers` (what blocks a drop); shared with `tamagotchi-mode` |
 | `MarbleMode+Menu.swift` | The one submenu both menus show |
 | `MarbleOverlay.swift` | `MarbleOverlay` (the panel), `MarbleView` (presses, accessibility) |
 | `MarbleWorld.swift` | The scene and its physics |
@@ -31,20 +32,22 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
   The overlay's own is switched by a 60 Hz look at the pointer.
 - Windows on other screens become marbles too, on the player's screen, and are hidden with the rest.
 - The windows are `WindowManager.visibleWindows()`, plus the DSP windows (`SoundEffectWindowController.openWindows`),
-  the debug console and the Viz Cube (`MarbleMode.openWindows`). A window kind the window manager does not list goes in `MarbleMode.openWindows`.
+  the debug console and the Viz Cube (`WindowStandIn.openWindows`). A window kind the window manager does not list goes in `WindowStandIn.openWindows`.
 - A script's new alpha while marbled is kept and given to the window on return, zero included: the observer ignores
-  the mode's own writes by `HiddenWindow.writing`, not by the value.
+  the mode's own writes by `WindowStandIn`'s `HiddenWindow.writing`, not by the value.
 - **Blockers:** `.fullScreen` covers a `.fullScreen` style, a `.screenSaver`-level window (ProjectM and PeppyMeter's
   custom fullscreen) and the Cube's zen. `.modal` covers a modal session, an attached sheet, and a visible `.modalPanel`
   window (the account and station dialogs, which have neither).
 - **The windows come back by themselves** when the set of open windows or the skin changes (the skin includes the Cube's
   face skins), the displays change, Compact Mode starts (its sweep would otherwise adopt the panel), the Dock icon is clicked, or a file is opened from Finder (`WindowManager.handleAppReopen`, which both paths call).
-- Compact Mode's orphan sweep skips `MarbleOverlay`: the dismissing panel fades out on its own.
+- Compact Mode's orphan sweep skips any `StandInPanel`: the dismissing panel fades out on its own.
 
 ## Physics traps
 
 - **A unit is 100 points.** Bullet is made for bodies about a unit across.
 - **SceneKit multiplies the two surfaces' restitution.** 0.42 on both is a dead 0.18.
+- **No `continuousCollisionDetectionThreshold` on a marble.** Past that speed Bullet eats the bounce: a small marble from
+  900 points came back up 10, not 274. The thick walls stop a hard throw without it.
 - **Do not set a held marble's velocity.** That is unlimited force: past an edge or into a pile it shakes for as
   long as it is held. The hand is a force with a limit and damping (`handAcceleration`), and its target
   stops a point short of the walls.
@@ -78,7 +81,7 @@ There is no public API. `MarbleTilt` reads HID page 0xFF00 usage 3 (transport SP
 the `AppleSPUHIDDriver` with `dispatchAccel` is told to report, which needs no admin right (measured on a
 Mac17,2, macOS 27.3). It is on only while there are marbles, and the driver's values are put back after. macOS
 marks the service `motionRestrictedService`, so a later release may refuse; the marbles then keep plain gravity.
-Only `stop()` puts the driver back: a normal quit does it through `applicationWillTerminate` (`restore()`), a crash
+Only `stop()` puts the driver back: a normal quit does it through `applicationWillTerminate` (`WindowStandIn.restore()`), a crash
 leaves it reporting at 16 ms until the next restart. The lid is asked for about six times a second, on the main thread, at 0.7 ms a call.
 
 Readings are gravity in the base's axes (right, away from the user, out of the keyboard; -1 up on a desk).
