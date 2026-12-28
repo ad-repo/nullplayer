@@ -227,6 +227,9 @@ struct WinampModernPlaylistSnapshot: Equatable {
         self.totalDuration = totalDuration ?? rows.reduce(0) { $0 + $1.duration }
     }
 
+    /// The row at `index`, or nil off either end.
+    func row(at index: Int) -> WinampModernPlaylistRow? { rows.indices.contains(index) ? rows[index] : nil }
+
     /// What a skin's `PE_Info` text shows: "selected/total", each `m:ss` or `h:mm:ss` — Winamp's
     /// playlist status line.
     ///
@@ -276,6 +279,10 @@ struct WinampModernEQSnapshot: Equatable {
 protocol WinampModernComponentHost: AnyObject {
     // Playlist
     func playlistSnapshot() -> WinampModernPlaylistSnapshot
+    /// One row, or nil off either end, and the queue's length: what a script reads track by track. A
+    /// snapshot for each made ClassicPro's playlist search stall the app for seconds (#1265).
+    func playlistRow(at index: Int) -> WinampModernPlaylistRow?
+    var playlistTrackCount: Int { get }
     func playlistSelect(row: Int)
     func playlistPlay(row: Int)
     func playlistRemove(row: Int)
@@ -373,6 +380,8 @@ extension WinampModernComponentHost {
     func playlistRemoveRows(_ rows: Set<Int>) {
         for row in WinampModernPlaylistSelection.removalOrder(rows) { playlistRemove(row: row) }
     }
+    func playlistRow(at index: Int) -> WinampModernPlaylistRow? { playlistSnapshot().row(at: index) }
+    var playlistTrackCount: Int { playlistSnapshot().trackCount }
     /// A host with no reordering of its own leaves the queue alone rather than approximating the
     /// move with a remove and an insert, which would lose the track.
     func playlistMove(row: Int, to destination: Int) {}
@@ -428,15 +437,14 @@ struct WinampModernBrowserRequest: Equatable {
     let address: String
     let sourceLogicalPath: String
 
-    /// Wasabi browsers use both spellings in the wild. `url` is the current location and wins when
-    /// supplied; ClassicPro's `<Winamp:Browser>` commonly supplies only `home`. An addressless
-    /// browser opens the host-owned start page rather than presenting an unexplained empty surface.
+    /// The skin's `url`, else the host-owned start page rather than an unexplained empty surface.
+    ///
+    /// `home` is not honoured. Only ClassicPro uses it: its two engines name skinconsortium.com and
+    /// cproskinning.com. The first now lands on a squatter's ads and the second is dead (#1261).
     static func initial(attributes: [String: String],
                         sourceLogicalPath: String) -> WinampModernBrowserRequest {
-        let address = [attributes["url"], attributes["home"]]
-            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first(where: { !$0.isEmpty }) ?? "about:blank"
-        return WinampModernBrowserRequest(address: address,
+        let url = attributes["url"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return WinampModernBrowserRequest(address: url.isEmpty ? "about:blank" : url,
                                           sourceLogicalPath: sourceLogicalPath)
     }
 }

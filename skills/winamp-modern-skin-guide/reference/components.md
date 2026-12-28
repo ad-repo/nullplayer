@@ -1541,6 +1541,10 @@ entry, because being dismissed *is* how it closes. Dismiss it on the next **clic
 `windowDidResignKey` — an `ontop noactivation` window's key state flickers as it is ordered in, and
 closing on resign shuts the popup in the same turn that opened it.
 
+`ontop="1"` on the layout shown puts a skin window one level above Always On Top's, set each time it is
+shown (`applyLevel(to:)`). ClassicPro's search results otherwise opened behind an Always On Top player,
+and fell behind any player at the next click on it (#1265). A notifier keeps its own floating level.
+
 #### The two host-drawn controls: `<edit>` and `<list>`
 
 Winamp fills both with native child windows, so the skin draws the box and nothing else — the content

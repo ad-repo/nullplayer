@@ -6,12 +6,6 @@ import Foundation
 /// out of `WinampModernScriptRuntimeSystem.swift`; see
 /// `skills/winamp-modern-skin-guide/reference/compatibility/maki-surface.md`.
 extension WinampModernScriptRuntime {
-    /// The queue entry at `index`, or nil off either end.
-    private func playlistRow(_ index: Int) -> WinampModernPlaylistRow? {
-        let rows = playlistSnapshot.rows
-        return rows.indices.contains(index) ? rows[index] : nil
-    }
-
     /// The Media Library's saved playlists, by name, in the order `MLPlaylists` indexes them.
     private var savedPlaylistNames: [String] { componentHost?.savedPlaylistNames() ?? [] }
 
@@ -92,7 +86,7 @@ extension WinampModernScriptRuntime {
             .integer(Int32(clamping: Int64(runtime.playlistSnapshot.currentIndex)))
         }
         table.add("getnumtracks", 0, on: MakiClassGUID.playlistEditor) { runtime, call in
-            .integer(Int32(clamping: Int64(runtime.playlistSnapshot.trackCount)))
+            .integer(Int32(clamping: Int64(runtime.playlistTrackCount)))
         }
         // The entry's display title — the same string the skin's own playlist draws, so a script that
         // builds a menu from it (ClassicPro's Quick Playlist, its search results) cannot disagree with
