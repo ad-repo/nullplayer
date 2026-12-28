@@ -2838,8 +2838,9 @@ class WindowManager {
     }
 
     /// A Dock click or a Finder open: shows the player. Compact Mode is menu-bar only by choice, so
-    /// it shows nothing there.
+    /// it shows nothing there. Marble Mode's windows come back first, or the player stays clear.
     func handleAppReopen() {
+        MarbleMode.shared.restore()
         guard !compactModeEnabled else { return }
         if compactWindowEnabled {
             mainWindowController?.window?.orderOut(nil)

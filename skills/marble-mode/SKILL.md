@@ -38,7 +38,7 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
   custom fullscreen) and the Cube's zen. `.modal` covers a modal session, an attached sheet, and a visible `.modalPanel`
   window (the account and station dialogs, which have neither).
 - **The windows come back by themselves** when the set of open windows or the skin changes (the skin includes the Cube's
-  face skins), the displays change, Compact Mode starts (its sweep would otherwise adopt the panel), or the Dock icon is clicked.
+  face skins), the displays change, Compact Mode starts (its sweep would otherwise adopt the panel), the Dock icon is clicked, or a file is opened from Finder (`WindowManager.handleAppReopen`, which both paths call).
 - Compact Mode's orphan sweep skips `MarbleOverlay`: the dismissing panel fades out on its own.
 
 ## Physics traps
@@ -66,7 +66,8 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
   come down about 0.2 s after the Dock does. Accessibility is exact but needs the user's permission. A test
   that feeds `setDock` proves only the physics: check the reader against the real Dock.
 - **Rendering stops once every marble is at rest** (`onRest`); anything that moves one sets `isRunning` again. The
-  rest carries the `MarbleWorld.changeCount` it had seen, and the pause is skipped if a change came after it.
+  rest carries the `MarbleWorld.changeCount` it had seen, and the pause is skipped if a change came after it. A frame that
+  drains an edit reports no rest: the edit came after that frame's step, so the next frame judges the marbles under it.
 - **Main-thread edits to the physics wait for the render thread.** Gravity, a resize, a grab's restitution and a
   release go through `MarbleWorld.edit`, which the next physics step runs. The caller sets `isRunning`, or a paused
   scene would hold them.

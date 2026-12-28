@@ -84,6 +84,8 @@ final class MarbleOverlay: NSPanel {
     func dismiss() {
         pointerWatch?.invalidate()
         pointerWatch = nil
+        // The release may never arrive once the panel stops taking the mouse.
+        marbleView.letGo()
         ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.25
@@ -154,7 +156,10 @@ private final class MarbleView: SCNView {
 
     override func mouseDragged(with event: NSEvent) { world.drag(to: convert(event.locationInWindow, from: nil)) }
 
-    override func mouseUp(with event: NSEvent) {
+    override func mouseUp(with event: NSEvent) { letGo() }
+
+    /// Ends a drag, if there is one.
+    func letGo() {
         guard world.isHolding else { return }
         world.release()
         NSCursor.pop()

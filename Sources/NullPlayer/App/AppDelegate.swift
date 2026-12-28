@@ -388,7 +388,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        MarbleMode.shared.restore()
         windowManager.handleAppReopen()
         return true
     }

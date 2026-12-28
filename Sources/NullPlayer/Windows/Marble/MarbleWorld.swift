@@ -373,6 +373,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         }
         lock.withLock { centres = places }
         guard !moving else { return stillSince = nil }
+        // An edit drained this frame came after the step above, so the marbles have not yet felt it: the next frame decides.
+        if !changes.isEmpty { return }
         // A marble at the top of a throw is still for a moment too.
         if let since = stillSince { if time - since > 0.5 { stillSince = nil; onRest?(seen) } } else { stillSince = time }
     }

@@ -222,11 +222,35 @@ final class MarbleWorldTests: XCTestCase {
                 renderer.update(atTime: clock)
                 places.append(CGPoint(x: world.frame(of: 0).midX, y: world.frame(of: 0).midY))
             }
-            // Only steps that turn back on the one before: a marble may still roll over another into its corner.
-            let steps = zip(places.dropFirst(), places).map { CGVector(dx: $0.x - $1.x, dy: $0.y - $1.y) }
-            let shake = zip(steps.dropFirst(), steps).filter { $0.dx * $1.dx + $0.dy * $1.dy < 0 }.map { hypot($0.0.dx, $0.0.dy) }.reduce(0, +)
-            XCTAssertLessThan(shake, count == 1 ? 0.5 : 5, "towards \(target) among \(count)")
+            XCTAssertLessThan(shakeDistance(of: places), count == 1 ? 0.5 : 5, "towards \(target) among \(count)")
         }
+    }
+
+    /// Only steps that turn back on the one before: a marble may still roll over another into its corner.
+    /// Stationary samples are left out first, or a still frame between two steps hides the turn.
+    private func shakeDistance(of places: [CGPoint]) -> CGFloat {
+        let steps = zip(places.dropFirst(), places).map { CGVector(dx: $0.x - $1.x, dy: $0.y - $1.y) }.filter { $0.dx != 0 || $0.dy != 0 }
+        return zip(steps.dropFirst(), steps).filter { $0.dx * $1.dx + $0.dy * $1.dy < 0 }.map { hypot($0.0.dx, $0.0.dy) }.reduce(0, +)
+    }
+
+    /// Repeated one-point jitter with a still sample between each step is shake, and must not pass the single-marble limit.
+    func testStillSamplesDoNotHideAReversal() {
+        let pattern = [CGPoint(x: 700, y: 400), CGPoint(x: 700, y: 400), CGPoint(x: 701, y: 400), CGPoint(x: 701, y: 400)]
+        let places = (0..<120).map { pattern[$0 % 4] }
+        XCTAssertGreaterThan(shakeDistance(of: places), 0.5)
+    }
+
+    /// A rest is not reported in a frame that applied an edit: the edit came after that frame's step, so the marbles
+    /// have not yet moved under it. Edits every frame hold the rest back; it is reported once they stop.
+    func testRestWaitsForEditsToStop() {
+        let (world, renderer) = world(1)
+        var rests = 0
+        world.onRest = { _ in rests += 1 }
+        // A Dock that is not here is an edit too, and changes nothing.
+        step(renderer, seconds: 6) { world.setDock(nil) }
+        XCTAssertEqual(rests, 0, "a rest was reported while edits kept arriving")
+        step(renderer, seconds: 3)
+        XCTAssertGreaterThan(rests, 0, "no rest once the edits stopped")
     }
 
     func testAReleasedMarbleKeepsItsSpeed() {
