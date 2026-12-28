@@ -35,6 +35,8 @@
   the playlist (#1285).
 - **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
   displays and sliders. Compact Mode looks as it did.
+- **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
+  their old layout until something else redrew them.
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
 
