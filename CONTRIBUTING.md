@@ -172,6 +172,7 @@ Include a checklist in the PR description and mark every backend or integration 
 - [ ] PR includes proof of the issue
 - [ ] PR includes proof of testing
 - [ ] Code quality review run per the [pre-pr-review skill](skills/pre-pr-review/SKILL.md)
+- [ ] `CHANGELOG.md` has an entry under *Unreleased*, or the PR says the user chose none (`pre-pr-review` § 3a)
 - [ ] PR includes a reviewer-facing comment with "How to test"
 
 ### Comment Resolution
