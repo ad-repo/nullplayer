@@ -1735,7 +1735,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             // from the menu ended up overlapping by 153×174 with a tiling that cannot overlap.
             container.view.needsLayout = true
             container.view.layoutSubtreeIfNeeded()
-            place(container)
+            placeAndLevel(container)
             if activate {
                 container.window.makeKeyAndOrderFront(nil)
             } else if container.noActivation {
@@ -1971,6 +1971,12 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         }
     }
 
+    /// Place an auxiliary window, then set its level, as it is about to be shown.
+    private func placeAndLevel(_ container: AuxiliaryContainer) {
+        place(container)
+        applyLevel(to: container)
+    }
+
     /// Where a window goes when it opens on its own, after the initial arrangement has run.
     ///
     /// The first free slot in the same tiling sequence `arrangeWindows` uses, so a window opened from
@@ -2134,10 +2140,13 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             self?.viewsByContainer.values.forEach { $0.revealPlaylistRow(row) }
         }
         scripts.hooks.layoutSwitchRequested = { [weak self] container, layoutID in
-            guard let view = self?.viewsByContainer[container] else { return false }
+            guard let self, let view = viewsByContainer[container] else { return false }
             let switched = view.activateLayout(id: layoutID)
-            // A different layout is a different set of component holders.
-            if switched { view.needsLayout = true }
+            // A different layout is a different set of component holders, and may carry a different `ontop`.
+            if switched {
+                view.needsLayout = true
+                applyAuxiliaryLevels()
+            }
             return switched
         }
         scripts.hooks.layoutSwitchAllowed = { [weak self] container, layoutID in
@@ -2324,7 +2333,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             container.window.orderOut(nil)
         } else {
             container.view.needsDisplay = true
-            place(container)
+            placeAndLevel(container)
             container.window.orderFront(nil)
         }
         container.view.setSceneVisible(container.window.isVisible)
@@ -2402,7 +2411,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             container.window.orderOut(nil)
         } else {
             container.view.needsDisplay = true
-            place(container)
+            placeAndLevel(container)
             container.window.orderFront(nil)
         }
         container.view.setSceneVisible(container.window.isVisible)

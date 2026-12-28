@@ -5449,6 +5449,8 @@ class WindowManager {
         if compactWindowEnabled {
             compactWindowController?.window?.level = level
         }
+        // A skin window's own `ontop` layout keeps its level above the global one.
+        winampModernHostedController?.applyAuxiliaryLevels()
     }
     
     /// Apply always on top level to a single window (used when showing windows)
