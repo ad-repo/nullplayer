@@ -19,6 +19,8 @@
 
 ### Fixes and improvements
 
+- **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
+  and in Control Center. Only Classic and Original showed it (#1262).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).

@@ -66,7 +66,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         PhoneRemoteServer.shared.startIfWanted()
         
         // Set up audio engine delegate
-        windowManager.audioEngine.delegate = self
+        followAudioEngine()
         // Main window always shows a mini spectrum overlay — register as permanent consumer
         windowManager.audioEngine.addSpectrumConsumer("mainWindowSpectrum")
 
@@ -313,7 +313,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NowPlayingManager.shared.setup()
         
         // Set up audio engine delegate
-        windowManager.audioEngine.delegate = self
+        followAudioEngine()
         windowManager.audioEngine.addSpectrumConsumer("mainWindowSpectrum")
 
         // Use default skin for consistent test results
@@ -577,7 +577,25 @@ extension AppDelegate: AudioEngineDelegate {
     func audioEngineDidChangeTrack(_ track: Track?) {
         windowManager.mainWindowController?.updateTrackInfo(track)
         windowManager.updateWaveformTrack(track)
-        windowManager.compactBarUpdateTrack(track)
+        windowManager.compactBarUpdateTrack()
+    }
+
+    /// A station's next song is no track change, so it comes by its own notification (`radioSongDidChange`).
+    private func followAudioEngine() {
+        windowManager.audioEngine.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(radioSongDidChange),
+                                               name: RadioManager.streamMetadataDidChangeNotification, object: nil)
+    }
+
+    /// A turn later: a track started over a station clears its song first, and a skin's scripts are to hear of the
+    /// new track alone, not of the station's name and then the track.
+    @objc private func radioSongDidChange() {
+        DispatchQueue.main.async { [self] in
+            windowManager.compactBarUpdateTrack()
+            // A film shows its own title.
+            guard !windowManager.isVideoActivePlayback else { return }
+            windowManager.mainWindowController?.radioSongDidChange(windowManager.audioEngine.currentTrack)
+        }
     }
 
     func audioEngineDidUpdateSpectrum(_ levels: [Float]) {

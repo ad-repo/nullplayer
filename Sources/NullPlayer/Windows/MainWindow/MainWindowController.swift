@@ -76,6 +76,9 @@ class MainWindowController: NSWindowController, MainWindowProviding {
         mainView.updateTrackInfo(track)
     }
     
+    /// The view follows `RadioManager.statusText` itself, which also says connecting and reconnecting.
+    func radioSongDidChange(_ track: Track?) {}
+
     func updateVideoTrackInfo(title: String, artworkTrack: Track?) {
         mainView.updateVideoTrackInfo(title: title)
     }

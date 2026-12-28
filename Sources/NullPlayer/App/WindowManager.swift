@@ -3382,9 +3382,9 @@ class WindowManager {
         compactWindowController?.updateTime(current: current, duration: duration)
     }
 
-    func compactBarUpdateTrack(_ track: Track?) {
+    func compactBarUpdateTrack() {
         guard compactModeEnabled || compactWindowEnabled else { return }
-        compactWindowController?.updateTrack(track)
+        compactWindowController?.updateTrack(audioEngine.playingTrack)
     }
 
     func compactBarUpdatePlaybackState() {
