@@ -245,6 +245,28 @@ final class WinampModernB144Tests: XCTestCase {
         XCTAssertNil(try inset(left: "m"), "no border on that side: the plate bleeds as before")
     }
 
+    /// The playlist's own backing is cut back with it; a filled header beside it keeps its box. A theme
+    /// switch measures the border again, since the art it was measured on is themed.
+    func testOnlyThePlaylistsOwnBackingIsCutBack() throws {
+        let side = Self.png(width: 6, height: 4) { x, _ in x < 3 ? (40, 40, 40) : (140, 190, 80) }
+        let fill = Self.png(width: 4, height: 4) { _, _ in (140, 190, 80) }
+        let scene = try makeScene(canvas: CGSize(width: 100, height: 80), markup: """
+              <grid x="0" y="0" w="100" h="80" left="l" middle="m"/>
+              <rect id="header" x="1" y="1" w="98" h="18" filled="1"/>
+              <rect id="backing" x="1" y="20" w="98" h="58" filled="1"/>
+              <windowholder id="pl" x="1" y="30" w="98" h="48" hold="guid:{45F3F7C1-A6F3-4EE6-A15E-125E92FC3F8D}"/>
+        """, elements: "<bitmap id=\"l\" file=\"l.png\"/><bitmap id=\"m\" file=\"m.png\"/>",
+                                  files: ["l.png": side, "m.png": fill])
+        func plate(_ id: String) throws -> CGRect {
+            scene.renderer.plateFrame(of: try XCTUnwrap(scene.renderer.currentScene().first { $0.object.xmlID == id }))
+        }
+        XCTAssertEqual(try plate("header"), CGRect(x: 1, y: 1, width: 98, height: 18))
+        XCTAssertEqual(try plate("backing"), CGRect(x: 3, y: 20, width: 96, height: 58))
+        XCTAssertFalse(scene.renderer.gridBorders.isEmpty)
+        scene.renderer.themeDidChange()
+        XCTAssertTrue(scene.renderer.gridBorders.isEmpty)
+    }
+
     private static func png(width: Int, height: Int, _ color: (Int, Int) -> (Int, Int, Int)) -> Data {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false,

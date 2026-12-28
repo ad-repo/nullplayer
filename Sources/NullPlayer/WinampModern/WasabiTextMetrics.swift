@@ -155,6 +155,7 @@ final class WasabiTextMetrics {
         stringWidths.removeAll()
         lines.removeAll()
         baselineOffsets.removeAll()
+        fallbackFaceIdentifiers.removeAll()
         isTornDown = true
     }
 
@@ -256,7 +257,8 @@ final class WasabiTextMetrics {
         // font). A system without Arial is our problem, not the skin's — do not file it against one.
         guard identifier.caseInsensitiveCompare(Self.substituteFamily) != .orderedSame else { return }
         let name = Self.windowsFontFileStem(of: identifier).lowercased()
-        if !Self.windowsFontFileFamilies.contains(where: { $0.key == name || $0.value.lowercased() == name }) {
+        if fallbackFaceIdentifiers.count < Self.maximumResolvedFonts,
+           !Self.windowsFontFileFamilies.contains(where: { $0.key == name || $0.value.lowercased() == name }) {
             fallbackFaceIdentifiers.insert(identifier)
         }
         loadedSkin.runtime.record(WalDiagnostic(

@@ -41,10 +41,15 @@ extension WasabiSceneRenderer {
     /// the engine's playlist widget paints one over its whole box, search bar included.
     func plateFrame(of node: WasabiSceneNode) -> CGRect {
         guard Self.isFilledRect(node.object),
-              let kind = node.object.parent?.children.lazy.compactMap({
-                  WinampModernComponentRegistry.isHolderElement($0.tag) ? Self.componentKind(of: $0) : nil
-              }).first(where: { $0 == .library || $0 == .playlist }) else { return node.frame }
-        return componentFrame(of: node, kind: kind)
+              let holder = node.object.parent?.children.first(where: {
+                  guard WinampModernComponentRegistry.isHolderElement($0.tag) else { return false }
+                  let kind = Self.componentKind(of: $0)
+                  return kind == .library || kind == .playlist
+              }),
+              // Only a rect behind the whole holder is its backing; a header beside it is not.
+              let held = currentScene().first(where: { $0.object === holder }), node.frame.contains(held.frame)
+        else { return node.frame }
+        return componentFrame(of: node, kind: Self.componentKind(of: holder) ?? .other)
     }
 
     /// How many pixels of each side of a `<grid>`'s art come before its fill, the colour in the centre
