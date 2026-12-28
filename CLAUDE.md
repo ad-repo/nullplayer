@@ -31,6 +31,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `plexamp-skin-guide`: Plexamp `.plexampskin`/`skin.json` skins — the published spec, the skin language, SkSL→Metal, and Plexamp desktop as the oracle
 - `cube-mode`: six ClassicPro `.wal` skins on one turnable cube — faces, mirrors, the content the cube owns
 - `marble-mode`: the windows as 3D marbles after a while idle — hiding, physics, styles, the motion sensor
+- `tamagotchi-mode`: the windows as an egg with a pet that lives on what is played — its rules, food, file and pet format
 - `plex-integration`, `jellyfin-integration`, `subsonic-integration`, `emby-integration`: media servers
 - `sonos-casting`, `chromecast-casting`: casting protocols and debugging; `cast-testing`: live CLI casting checks against the LAN's TVs; `visualization-cast`: casting the Visualizations window live
 - `lyrics`: the Lyrics window and its sources (servers, `.lrc`, tags, LRCLIB); `stream-ripper`: URL ripping; `youtube-source`: YouTube audio; `cue-sheets`: cue playback/splitting; `radio-streaming`: radio; `video-playback`: the shared video path and window

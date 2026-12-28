@@ -114,6 +114,7 @@ Every window docks and snaps with the player and takes on the host skin's look. 
 
 - Visualizations — ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
   - Marble Mode (**Windows ▸ Marble Mode**): the windows turn into 3D marbles you can toss, from the menu or after a while idle; double-click one to bring them back
+  - Tamagotchi Mode (**Windows ▸ Tamagotchi Mode**): the player turns into an egg with a virtual pet that eats what you play, grows up, and dies of neglect; add your own pets in the Codex pet format
   - Viz Cube: six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
   - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization in the Visualizations window and on the Viz Cube
 - Lyrics — the playing track's lyrics from its server, a `.lrc` beside the file or the file's tags; timed lyrics follow the music line by line, word by word where the file has word timings, with optional LRCLIB search

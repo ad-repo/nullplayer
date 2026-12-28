@@ -158,6 +158,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
             }
             MarbleMode.shared.start()
+            PetKeeper.shared.start()
         }
         
         // Mark app as ready for file opens
@@ -342,7 +343,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     func applicationWillTerminate(_ notification: Notification) {
         // Hands the motion sensor's driver back as it was; a no-op unless marbles are up.
-        MarbleMode.shared.restore()
+        WindowStandIn.current?.restore()
         windowManager.audioEngine.flushActiveRadioSession()
         // A knob turned in the last half second is saved now rather than lost.
         windowManager.audioEngine.soundEffectsController.savePending()
