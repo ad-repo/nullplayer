@@ -41,7 +41,7 @@ enum ModernLibraryTab {
         let outlineColor = isMetal ? skin.textColor : skin.elementColor(for: "tab_outline", fallback: skin.accentColor)
         let color = labelColor(isActive: isActive, skin: skin)
         let strokeRect = rect.insetBy(dx: scale, dy: scale)
-        let cornerRadius = pill ? min(strokeRect.width, strokeRect.height) / 2 : 2 * scale
+        let cornerRadius = pill ? PillLook.capsuleRadius(for: strokeRect) : 2 * scale
         let strokePath = CGPath(roundedRect: strokeRect,
                                 cornerWidth: cornerRadius,
                                 cornerHeight: cornerRadius,

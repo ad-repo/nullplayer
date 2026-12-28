@@ -25,7 +25,8 @@ class ModernLibraryBrowserView: NSView {
             needsDisplay = true
         }
     }
-    /// Whether this is the free-floating Compact Window, as opposed to menu-bar Compact Mode.
+    /// Whether this is the free-floating Compact Window, as opposed to menu-bar Compact Mode. Only it
+    /// wears the pill look (`PillLook`).
     var isFloatingCompactWindow = false {
         didSet {
             guard isFloatingCompactWindow != oldValue else { return }
@@ -33,26 +34,23 @@ class ModernLibraryBrowserView: NSView {
             needsDisplay = true
         }
     }
-    /// The soft pill look: the Compact Window of an Original or Metal skin. Compact Mode and the
-    /// full library keep the skin's own shapes.
-    private var isPill: Bool { compactMode && isFloatingCompactWindow }
 
     /// Re-shape everything that holds the look outside `draw(_:)`.
     private func applyPillLook() {
-        compactPlayerBar?.pill = isPill
+        compactPlayerBar?.pill = isFloatingCompactWindow
         updateCornerMask()
         backdrop.reload()
     }
 
     private func windowRenderer(skin: ModernSkin) -> ModernSkinRenderer {
         let renderer = ModernSkinRenderer(skin: skin)
-        renderer.pill = isPill
+        renderer.pill = isFloatingCompactWindow
         return renderer
     }
 
     private var compactPlayerBar: CompactPlayerBarView?
     private lazy var backdrop = BrowserBackdrop(mode: { [weak self] in self?.effectiveBackdropMode ?? .off },
-                                                look: { [weak self] in Self.backdropLook(pill: self?.isPill ?? false) })
+                                                look: { [weak self] in Self.backdropLook(pill: self?.isFloatingCompactWindow ?? false) })
 
     var backdropPresenter: CavaPresenter? {
         backdrop.presenter
@@ -322,7 +320,7 @@ class ModernLibraryBrowserView: NSView {
 
     private func updateCornerMask() {
         guard let layer = self.layer else { return }
-        let cornerRadius = ModernSkinRenderer.windowCornerRadius(for: currentSkin(), pill: isPill)
+        let cornerRadius = PillLook.windowCornerRadius(for: currentSkin(), pill: isFloatingCompactWindow)
         layer.cornerRadius = cornerRadius
         layer.masksToBounds = cornerRadius > 0
         backdrop.view?.setSharpCorners(sharpCorners)
@@ -397,7 +395,7 @@ class ModernLibraryBrowserView: NSView {
     private static func backdropLook(pill: Bool) -> BrowserBackdropLook {
         let skin = ModernSkinEngine.shared.currentSkin ?? ModernSkinLoader.shared.loadDefault()
         return BrowserBackdropLook(background: skin.backgroundColor, low: skin.primaryColor, high: skin.accentColor,
-                                   cornerRadius: ModernSkinRenderer.windowCornerRadius(for: skin, pill: pill))
+                                   cornerRadius: PillLook.windowCornerRadius(for: skin, pill: pill))
     }
 
     func stopBackdrop() {
@@ -417,7 +415,7 @@ class ModernLibraryBrowserView: NSView {
         } else {
             bar = CompactPlayerBarView(frame: .zero)
             addSubview(bar)
-            bar.pill = isPill
+            bar.pill = isFloatingCompactWindow
             compactPlayerBar = bar
             seedCompactPlayerBar(bar)
         }
@@ -605,7 +603,7 @@ class ModernLibraryBrowserView: NSView {
             renderer.drawTitleBar(in: titleBarRect, title: "NULLPLAYER LIBRARY", prefix: "library_", context: context)
 
             // Close button in title bar (base space)
-            let closeBtnRect = NSRect(x: baseWidth - (isPill ? 20 : 14), y: baseHeight - tbh / 2 - 5, width: 10, height: 10)
+            let closeBtnRect = NSRect(x: baseWidth - PillLook.closeButtonInset(pill: isFloatingCompactWindow), y: baseHeight - tbh / 2 - 5, width: 10, height: 10)
             let closeState = isClosePressed ? "pressed" : "normal"
             renderer.drawWindowControlButton("library_btn_close", state: closeState, in: closeBtnRect, context: context)
         }
@@ -785,7 +783,7 @@ class ModernLibraryBrowserView: NSView {
             ModernLibraryTab.draw(label, isActive: mode == model.browseMode,
                           rect: tabRect.insetBy(dx: tabInset,
                                                dy: 2 * ModernSkinElements.sizeMultiplier),
-                          font: font, skin: skin, pill: isPill, context: context)
+                          font: font, skin: skin, pill: isFloatingCompactWindow, context: context)
             coordinator.rects.tabs.append(tabRect)
         }
         
@@ -804,7 +802,7 @@ class ModernLibraryBrowserView: NSView {
         NSRect(x: Layout.borderWidth, y: Layout.statusBarHeight,
                width: bounds.width - Layout.borderWidth * 2,
                height: compactFooterHeight)
-            .insetBy(dx: isPill ? 8 * ModernSkinElements.sizeMultiplier : 0, dy: 0)
+            .insetBy(dx: isFloatingCompactWindow ? PillLook.footerInset * ModernSkinElements.sizeMultiplier : 0, dy: 0)
     }
 
     /// The two full-width halves of the footer band — (.library, .queue) — used for both
@@ -834,10 +832,10 @@ class ModernLibraryBrowserView: NSView {
         let segments = compactToggleSegmentRects()
         ModernLibraryTab.draw("Library", isActive: compactContentMode == .library,
                       rect: segments.library.insetBy(dx: insetX, dy: insetY),
-                      font: font, skin: skin, pill: isPill, context: context)
+                      font: font, skin: skin, pill: isFloatingCompactWindow, context: context)
         ModernLibraryTab.draw("Playlist", isActive: compactContentMode == .queue,
                       rect: segments.queue.insetBy(dx: insetX, dy: insetY),
-                      font: font, skin: skin, pill: isPill, context: context)
+                      font: font, skin: skin, pill: isFloatingCompactWindow, context: context)
     }
 
     /// The List / Flow / Tiles buttons: three squares the server bar's height, 2 pt apart.
@@ -914,7 +912,7 @@ class ModernLibraryBrowserView: NSView {
         let buttonSide = serverBarButtonSide(m: m)
         let refreshX = barRect.maxX - buttonSide - 8 * hm
         let refreshBox = NSRect(x: refreshX, y: barRect.minY + 3 * m, width: buttonSide, height: buttonSide)
-        let refreshColor = ModernLibraryTab.drawBox(isActive: false, rect: refreshBox, skin: skin, pill: isPill, context: context)
+        let refreshColor = ModernLibraryTab.drawBox(isActive: false, rect: refreshBox, skin: skin, pill: isFloatingCompactWindow, context: context)
         LibraryBarIcon.fill(LibraryBarIcon.refresh,
                             in: refreshBox.insetBy(dx: buttonSide * 0.28, dy: buttonSide * 0.28),
                             color: skin.applyTextOpacity(to: refreshColor), context: context)
@@ -929,7 +927,7 @@ class ModernLibraryBrowserView: NSView {
             var x = leadingX
             for mode in LibraryViewMode.allCases {
                 let rect = NSRect(x: x, y: barRect.minY + 3 * m, width: buttonSide, height: buttonSide)
-                let color = ModernLibraryTab.drawBox(isActive: list.lens.mode == mode, rect: rect, skin: skin, pill: isPill, context: context)
+                let color = ModernLibraryTab.drawBox(isActive: list.lens.mode == mode, rect: rect, skin: skin, pill: isFloatingCompactWindow, context: context)
                 mode.drawIcon(in: rect.insetBy(dx: buttonSide * 0.28, dy: buttonSide * 0.28),
                               color: skin.applyTextOpacity(to: color), context: context)
                 coordinator.rects.viewModes.append((mode, rect))
@@ -1260,7 +1258,7 @@ class ModernLibraryBrowserView: NSView {
     
     private func hitTestCloseButton(at point: NSPoint) -> Bool {
         let m = ModernSkinElements.sizeMultiplier
-        let width = (isPill ? 28 : 20) * m
+        let width = PillLook.closeButtonHitWidth(pill: isFloatingCompactWindow) * m
         let closeRect = NSRect(x: bounds.width - width, y: bounds.height - Layout.titleBarHeight, width: width, height: Layout.titleBarHeight)
         return closeRect.contains(point)
     }

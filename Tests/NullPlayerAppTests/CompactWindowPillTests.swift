@@ -5,12 +5,12 @@ final class CompactWindowPillTests: XCTestCase {
     func testOnlyThePillLookChangesTheSkinsCornerRadius() {
         let skin = ModernSkinLoader.shared.loadDefault()
         let own = skin.config.window.cornerRadius ?? 0
-        XCTAssertEqual(ModernSkinRenderer.windowCornerRadius(for: skin, pill: false), own)
-        XCTAssertGreaterThan(ModernSkinRenderer.windowCornerRadius(for: skin, pill: true), own)
+        XCTAssertEqual(PillLook.windowCornerRadius(for: skin, pill: false), own)
+        XCTAssertGreaterThan(PillLook.windowCornerRadius(for: skin, pill: true), own)
     }
 
     /// Menu-bar Compact Mode and the floating Compact Window share one controller class.
-    func testBrowserIsPillOnlyInAFloatingCompactWindow() {
+    func testBrowserPillCornerRadiusOnlyInAFloatingCompactWindow() {
         let view = ModernLibraryBrowserView(frame: NSRect(x: 0, y: 0, width: 480, height: 300))
         defer { view.prepareForUITeardown() }
         view.compactMode = true
