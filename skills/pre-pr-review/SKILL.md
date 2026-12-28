@@ -31,6 +31,11 @@ The question has no default: if the user does not answer, ask again rather than 
 The mode holds for the whole skill, the pre-PR review and every CodeRabbit round, unless the user
 changes it. Neither mode authorizes the merge (§ 6).
 
+**Full automation: ask about the changelog now.** As soon as the user sets full automation, whether in
+answer to this question or at the start of the task, ask whether the change gets a `CHANGELOG.md`
+entry (§ 3a), unless they already said. Nothing waits on the user later, so this is the only time to
+ask. This question has no default either. In HIL it is asked in § 3a.
+
 ## 1. Run the review in a fresh agent
 
 The author agent never runs the review itself: it reads its own change through the decisions it
@@ -84,6 +89,27 @@ re-run a long operation to get around a bad first run; fix the cause first).
   targeted test, or a CLI run through `cli`), and names it in the PR.
 
 Then commit, with the review fixes in their own commit.
+
+## 3a. The changelog entry
+
+No PR opens until its changelog entry is written or the user has said it needs none. The release notes
+are taken from `CHANGELOG.md`, so a feature missing there is missing from its release notes.
+
+1. **Look for the entry** in the branch's own diff, branch plus uncommitted changes:
+   `git diff origin/main -- CHANGELOG.md`.
+2. **Get the user's answer.** In HIL, prompt the user (AskUserQuestion in Claude Code) with the proposed
+   wording, or the entry already there: add it, change it, or no entry. Suggest no entry for a change
+   users can't notice (tests, a refactor, agent docs), but the user decides. In full automation use the
+   answer from § 0 and don't ask again.
+3. **Write it under `## Unreleased`**, in `### New features` or `### Fixes and improvements`, the two
+   headings that section uses. Only if the top section is a released version and the branch has no
+   `## Unreleased` yet, merge `origin/main` in first, as its own commit separate from the review fixes,
+   then add `## Unreleased` above it if `main` had none either. Use another section only if the user names it. Say what the user
+   sees and where to find it, as the entries around it do, with the issue number.
+4. **Record it in the PR description**: the entry's wording, or that the user said none is needed.
+
+If a later fix, a CodeRabbit round's included, changes what the entry describes, update the entry in
+the same push.
 
 ## 4. The PR description's Code quality review section
 
@@ -151,6 +177,7 @@ author agent merges the PR itself once all of these hold.
   last push (§ 5).
 - The PR description has its *Code quality review* and *CodeRabbit review* sections, and the How to
   test comment is posted.
+- The changelog entry is in the PR, or the PR says the user chose none (§ 3a).
 - `gh pr view <N> --json mergeable,mergeStateStatus` reports it mergeable. If `main` moved and the
   branch conflicts, merge `origin/main` in, re-run § 3's suite, and push.
 
