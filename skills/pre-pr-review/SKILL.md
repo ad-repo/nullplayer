@@ -1,6 +1,6 @@
 ---
 name: pre-pr-review
-description: The procedure every PR goes through before it opens and through its CodeRabbit rounds after; it first asks the user for human-in-the-loop or full automation. Use before opening any PR, after opening one, or when the user asks for a fresh-agent review or to triage or implement review findings.
+description: The procedure every PR goes through before it opens and through its CodeRabbit rounds after; it first asks the user for human-in-the-loop or full automation. Use as soon as the user sets full automation for a task, even before any code is written, to ask whether the change gets a changelog entry (§ 0); before opening any PR, after opening one, or when the user asks for a fresh-agent review or to triage or implement review findings.
 ---
 
 # Pre-PR Review
@@ -102,10 +102,12 @@ are taken from `CHANGELOG.md`, so a feature missing there is missing from its re
    users can't notice (tests, a refactor, agent docs), but the user decides. In full automation use the
    answer from § 0 and don't ask again.
 3. **Write it under `## Unreleased`**, in `### New features` or `### Fixes and improvements`, the two
-   headings that section uses. Only if the top section is a released version and the branch has no
-   `## Unreleased` yet, merge `origin/main` in first, as its own commit separate from the review fixes,
-   then add `## Unreleased` above it if `main` had none either. Use another section only if the user names it. Say what the user
-   sees and where to find it, as the entries around it do, with the issue number.
+   headings that section uses. First run `git show origin/main:CHANGELOG.md | grep -m1 '^## '`. If main's
+   top section is a released version, main has stamped its Unreleased, so merge `origin/main` in before
+   writing, as its own commit separate from the review fixes, even if the branch already has an
+   `## Unreleased`. Then add `## Unreleased` above that release if there is none, and move any entry
+   already written under a stale heading into it. Use another section only if the user names it. Say
+   what the user sees and where to find it, as the entries around it do, with the issue number.
 4. **Record it in the PR description**: the entry's wording, or that the user said none is needed.
 
 If a later fix, a CodeRabbit round's included, changes what the entry describes, update the entry in
