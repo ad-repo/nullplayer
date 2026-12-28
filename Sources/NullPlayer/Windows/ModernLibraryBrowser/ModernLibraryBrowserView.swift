@@ -1256,9 +1256,10 @@ class ModernLibraryBrowserView: NSView {
                coordinator.rects.serverBar.contains(point)
     }
     
-    private func hitTestCloseButton(at point: NSPoint) -> Bool {
-        let m = ModernSkinElements.sizeMultiplier
-        let width = PillLook.closeButtonHitWidth(pill: isFloatingCompactWindow) * m
+    /// Internal so the tests can aim at the drawn button.
+    func hitTestCloseButton(at point: NSPoint) -> Bool {
+        // The drawn button is in base space, scaled by `scaleFactor` (skin scale times UI Size).
+        let width = PillLook.closeButtonHitWidth(pill: isFloatingCompactWindow) * ModernSkinElements.scaleFactor
         let closeRect = NSRect(x: bounds.width - width, y: bounds.height - Layout.titleBarHeight, width: width, height: Layout.titleBarHeight)
         return closeRect.contains(point)
     }

@@ -20,4 +20,19 @@ final class CompactWindowPillTests: XCTestCase {
         view.isFloatingCompactWindow = false
         XCTAssertEqual(view.layer?.cornerRadius ?? 0, compactModeRadius)
     }
+
+    /// The close button's hit area must cover the drawn button at a non-default skin scale.
+    func testCloseButtonHitAreaFollowsTheSkinScale() {
+        let previousScale = ModernSkinElements.baseScaleFactor
+        defer { ModernSkinElements.applyBaseScaleFactor(previousScale) }
+        ModernSkinElements.applyBaseScaleFactor(2.0)
+
+        let view = ModernLibraryBrowserView(frame: NSRect(x: 0, y: 0, width: 480, height: 300))
+        defer { view.prepareForUITeardown() }
+        view.isFloatingCompactWindow = true
+        // The drawn button's centre, in base space, sits this far in from the right edge.
+        let drawnCenterFromRight = (PillLook.closeButtonInset(pill: true) - 5) * ModernSkinElements.scaleFactor
+        let point = NSPoint(x: view.bounds.width - drawnCenterFromRight, y: view.bounds.height - 2)
+        XCTAssertTrue(view.hitTestCloseButton(at: point))
+    }
 }
