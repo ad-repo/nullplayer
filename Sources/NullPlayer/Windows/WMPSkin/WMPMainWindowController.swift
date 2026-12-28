@@ -486,7 +486,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // Claimed before anything is fetched: see the plays below. Only the user's own act ends a play still
         // on its way elsewhere at once; a timer's or an `onLoad`'s does when it plays, as its fetch may fail.
         let plays = demands.filter { $0.hasPrefix("play:") }
-        let isUsers = WMPObjectModel.userInputEvents.contains(event?.name.lowercased() ?? "")
+        let isUsers = WMPObjectModel.isUsersAct(event?.name)
         let request = plays.isEmpty ? nil : (play: isUsers ? TrackVerb.supersedePendingPlays() : TrackVerb.currentPlayEpoch,
                                              queue: WindowManager.shared.audioEngine.playlist.map(\.url))
         var fetched = false

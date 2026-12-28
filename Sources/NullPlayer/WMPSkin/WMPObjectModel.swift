@@ -673,6 +673,13 @@ final class WMPObjectModel {
         "click", "dblclick", "keyup", "keydown", "keypress", "mousedown", "mouseup"
     ]
 
+    /// Whether only the user can have sent the event. A row picked in a list is one, but no search
+    /// (`allLibraryTracks`), so it is not among `userInputEvents`.
+    static func isUsersAct(_ eventName: String?) -> Bool {
+        guard let name = eventName?.lowercased() else { return false }
+        return name == "selecteditem_onchange" || userInputEvents.contains(name)
+    }
+
     /// The text in this view's `<EDITBOX>`, when there is exactly one with something in it.
     private func searchBoxText() -> String? {
         var seen = Set<Int>(), texts: [String] = []

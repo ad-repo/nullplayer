@@ -212,10 +212,9 @@ enum PlaylistMenuBuilder {
     /// Above this many, playlists are listed in a submenu per initial letter.
     static let flatPlaylistLimit = 25
 
-    /// `playlists` by name, by letter once they are many, the open one checked.
+    /// `playlists`, listed by name already (`SourcePlaylists.names`), by letter once they are many, the open one checked.
     static func openItems(_ playlists: [(name: String, isOpen: Bool, open: () -> Void)]) -> [NSMenuItem] {
-        let sorted = playlists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        return ContextMenuBuilder.groupedAlphabetically(sorted.map { playlist in
+        ContextMenuBuilder.groupedAlphabetically(playlists.map { playlist in
             let item = ClosureMenuItem(title: playlist.name, run: playlist.open)
             item.state = playlist.isOpen ? .on : .off
             return item

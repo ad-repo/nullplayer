@@ -56,7 +56,7 @@ struct LibrarySourcePlaylist: Sendable {
 }
 
 /// Says when the source the library browser is on changed, or what it holds did: another source
-/// picked, a local rescan landed, or the server finished loading its lists.
+/// picked, a local rescan landed, the server finished loading its lists, or its playlists changed.
 @MainActor
 final class LibrarySourceObserver {
     private var observers: [NSObjectProtocol] = []
@@ -76,6 +76,10 @@ final class LibrarySourceObserver {
             (SubsonicManager.libraryContentDidPreloadNotification, { if case .subsonic = $0 { true } else { false } }),
             (JellyfinManager.libraryContentDidPreloadNotification, { if case .jellyfin = $0 { true } else { false } }),
             (EmbyManager.libraryContentDidPreloadNotification, { if case .emby = $0 { true } else { false } }),
+            (PlexManager.playlistsDidChangeNotification, { if case .plex = $0 { true } else { false } }),
+            (SubsonicManager.playlistsDidChangeNotification, { if case .subsonic = $0 { true } else { false } }),
+            (JellyfinManager.playlistsDidChangeNotification, { if case .jellyfin = $0 { true } else { false } }),
+            (EmbyManager.playlistsDidChangeNotification, { if case .emby = $0 { true } else { false } }),
         ]
         if hearsConnections {
             sources += [

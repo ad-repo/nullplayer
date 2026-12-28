@@ -89,6 +89,10 @@ class PlexManager {
     
     /// Notification posted when library content is preloaded
     static let libraryContentDidPreloadNotification = Notification.Name("PlexLibraryContentDidPreload")
+
+    /// Posted on main when another list of playlists was taken into `cachedPlaylists`: saved, deleted or fetched
+    /// again. A preload has its own (`libraryContentDidPreloadNotification`), and a cleared cache is no news.
+    static let playlistsDidChangeNotification = Notification.Name("PlexPlaylistsDidChange")
     
     /// Cached artists for music library
     private(set) var cachedArtists: [PlexArtist] = []
@@ -104,6 +108,12 @@ class PlexManager {
     
     /// Cached playlists (not library-specific)
     private(set) var cachedPlaylists: [PlexPlaylist] = []
+
+    /// The list last told of. One like it is no news: readers ask again for an empty one, which would not end.
+    private var toldPlaylists: [PlexPlaylist] = []
+
+    /// Counts playlist saves, so a list asked for before one does not replace the list fetched after it.
+    private var playlistRevision = 0
     
     /// Whether library content has been preloaded
     private(set) var isContentPreloaded: Bool = false
@@ -767,14 +777,33 @@ class PlexManager {
         guard let client = serverClient else {
             return []
         }
+        let revision = playlistRevision
         let playlists = try await client.fetchPlaylists()
         // On main, where `connect(to:)` changes the server: a list that lands after that is not kept as the
         // new one's. By ID: the same server connected again has a new client.
         await MainActor.run {
-            guard serverClient?.server.id == client.server.id else { return }
+            guard serverClient?.server.id == client.server.id, revision == playlistRevision else { return }
             cachedPlaylists = playlists
+            guard playlists != toldPlaylists else { return }
+            toldPlaylists = playlists
+            NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
         }
         return playlists
+    }
+
+    /// Create an audio playlist of `ratingKeys` and refresh the cached list so it shows at once.
+    func createPlaylist(name: String, ratingKeys: [String]) async throws {
+        guard let client = serverClient else { throw PlexServerError.serverOffline }
+        try await client.createAudioPlaylist(title: name, ratingKeys: ratingKeys)
+        // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
+        // An empty cache sends the next reader to the server.
+        await MainActor.run { playlistRevision += 1 }
+        guard (try? await fetchPlaylists()) == nil else { return }
+        await MainActor.run {
+            guard serverClient === client else { return }
+            cachedPlaylists = []
+            NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
+        }
     }
     
     /// Fetch audio playlists only

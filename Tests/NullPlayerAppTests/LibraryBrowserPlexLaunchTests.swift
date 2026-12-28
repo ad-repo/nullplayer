@@ -330,7 +330,8 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         <THEME><VIEW id="main" width="120" height="80"><SUBVIEW id="probe" left="0" top="0" width="60" height="80" backgroundColor="#224466"
           onClick="JScript:theme.savePreference('current',player.currentPlaylist.name);"/><SUBVIEW id="first" left="60" top="0" width="60"
           height="80" backgroundColor="#446622" onClick="JScript:player.currentPlaylist = player.playlistCollection.getAll().item(0);"
-          onMouseOver="JScript:player.currentPlaylist = player.playlistCollection.getAll().item(0);"/></VIEW></THEME>
+          onMouseOver="JScript:player.currentPlaylist = player.playlistCollection.getAll().item(0);"
+          selectedItem_onChange="JScript:player.currentPlaylist = player.playlistCollection.getAll().item(0);"/></VIEW></THEME>
         """.utf8))], filename: "OpenPlaylist.wmz"))
         let engine = WindowManager.shared.audioEngine, volume = engine.volume, shared = SourcePlaylistMenu.shared
         let playlists = SourcePlaylists(engine: engine)
@@ -386,8 +387,9 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
     }
 
     /// Of the menu's choice and the skin's own, made while the first one's tracks are on their way, the later plays.
+    /// A row picked in the skin's list is a choice like a click.
     func testTheLaterOfTheMenusAndAWMPSkinsChoicesPlays() async throws {
-        for isMenuLater in [true, false] {
+        for (isMenuLater, act) in [(true, "click"), (false, "click"), (false, "selecteditem_onchange")] {
             PlexStub.itemsDelay = 0.05
             try await overAWMPSkin { playlists, view, current in
                 let engine = WindowManager.shared.audioEngine
@@ -395,7 +397,7 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
                 PlexStub.itemsDelay = 0.6
                 PlexStub.itemsAsked = []
                 @MainActor func chooseInTheMenu() { list()?.performActionForItem(at: 0) }
-                func chooseInTheSkin() { view()?.onScriptEvent?("click", "first", nil) }
+                func chooseInTheSkin() { view()?.onScriptEvent?(act, "first", nil) }
                 isMenuLater ? chooseInTheSkin() : chooseInTheMenu()
                 try await wait("asked") { PlexStub.itemsAsked.count == 1 }
                 isMenuLater ? chooseInTheMenu() : chooseInTheSkin()
@@ -615,6 +617,39 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         XCTAssertEqual(aways.map(\.name), ["away mix"])
     }
 
+    /// A playlist saved to Plex, and the library's Refresh on a tab that lists none, reach **Open Playlist ▸**.
+    /// A server left without any is not asked without end.
+    func testPlaylistsChangedOnPlexAreListedAgain() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        let model = launch(on: home), playlists = SourcePlaylists(engine: AudioEngine())
+        try await wait("loaded") { model.loadState == .idle && self.isHomeConnected && self.plex.isContentPreloaded }
+        playlists.follow()
+        try await wait("listed") { playlists.names.map(\.name) == ["Rock"] }
+
+        try await plex.createPlaylist(name: "Saved", ratingKeys: ["1"])
+        try await wait("the saved one") { playlists.names.map(\.name) == ["Rock", "Saved"] }
+
+        PlexStub.isListingOff = true
+        try await plex.createPlaylist(name: "Unlisted", ratingKeys: ["1"])
+        try await wait("asked in vain") { playlists.hasFailed }
+        XCTAssertEqual(playlists.names.map(\.name), ["Rock", "Saved"], "those known stay")
+        PlexStub.isListingOff = false
+        playlists.follow()
+        try await wait("the one a failed refresh missed") { playlists.names.map(\.name) == ["Rock", "Saved", "Unlisted"] }
+
+        PlexStub.playlistTitles = ["Elsewhere"]
+        XCTAssertEqual(model.browseMode, .artists)
+        model.refreshCurrentSource()
+        try await wait("refreshed") { playlists.names.map(\.name) == ["Elsewhere"] }
+
+        PlexStub.playlistTitles = []
+        PlexStub.playlistsAsked = []
+        model.refreshCurrentSource()
+        try await wait("none left") { playlists.names.isEmpty && !playlists.isListing }
+        try await settle()
+        XCTAssertLessThanOrEqual(PlexStub.playlistsAsked.count, 2)
+    }
+
     /// Only who asks hears of a connection: a .wmz skin builds its catalog when it always did.
     func testOnlyAnObserverThatAsksHearsOfConnections() async throws {
         readLogin()
@@ -642,11 +677,13 @@ private final class PlexStub: URLProtocol {
     static var itemsDelay = 0.05, itemsAsked: [String] = []
     /// The same for a server's list of playlists.
     static var playlistsDelay = 0.05, playlistsAsked: [String] = []
+    /// Its playlists, "<server> mix" when nil. A saved one is added. Listing them can fail alone.
+    static var playlistTitles: [String]?, isListingOff = false
 
     static func reset() {
         plexTVIsUp = true; servers = ["home"]; offServers = []; silentServers = []; librariesStatus = 200
         listings = 0; connections = 0; itemsDelay = 0.05; itemsAsked = []
-        playlistsDelay = 0.05; playlistsAsked = []
+        playlistsDelay = 0.05; playlistsAsked = []; playlistTitles = nil; isListingOff = false
     }
 
     /// Every Plex client makes its session from `.default`; a second call puts it back.
@@ -684,7 +721,14 @@ private final class PlexStub: URLProtocol {
                 status = Self.librariesStatus
                 body = #"{"MediaContainer":{"size":1,"Directory":[{"key":"1","type":"artist","title":"Music","uuid":"u"}]}}"#
             } else if path.hasSuffix("/playlists") {
-                body = #"{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"7","key":"/playlists/7/items","type":"playlist","title":"\#(server) mix","playlistType":"audio","smart":false}]}}"#
+                var titles = Self.playlistTitles ?? ["\(server) mix"]
+                if request.httpMethod == "POST" {
+                    titles.append(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "title" }?.value ?? "")
+                    Self.playlistTitles = titles
+                } else if Self.isListingOff { status = 500 }
+                body = #"{"MediaContainer":{"size":\#(titles.count),"Metadata":["# + titles.enumerated().map {
+                    #"{"ratingKey":"\#(7 + $0)","key":"/playlists/\#(7 + $0)/items","type":"playlist","title":"\#($1)","playlistType":"audio","smart":false}"#
+                }.joined(separator: ",") + "]}}"
             } else if path.hasSuffix("/playlists/7/items") {
                 body = #"{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"1","key":"/library/metadata/1","type":"track","title":"\#(server) track","duration":1000,"Media":[{"id":1,"Part":[{"id":1,"key":"/library/parts/1/file.mp3"}]}]}]}}"#
             }
