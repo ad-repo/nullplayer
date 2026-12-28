@@ -267,6 +267,13 @@ Two numbers decide where a string sits in its box, and both were wrong in the sa
   that group only top-aligned; centred, the clip took their tops. The two skins are the whole
   evidence, and the split is by font source (a face built from a skin file has no
   `kCTFontURLAttribute`). Gold+silver+bronze render sweep: nothing else moved.
+- **A top-aligned TrueType line that fits its box sits 1 to 3 px below its bare cell** (`topBaseline`, #1266,
+  B493, 2026-12-27): the baseline is the win ascent at the declared `fontsize`'s em, before the face is
+  fitted to GDI's cell, rounded, plus 1. It is 2 where a declared `<truetypefont>`'s file is missing and we
+  draw Arial for Winamp's fallback. Never so low that the line leaves its box: Cyclop_VX1's bitrate lost
+  its last rows, and the same limit puts MultiButtons' title on its row. Evidence: 19 cPro skins ship a full-size
+  `screenshot.png` (317x168) with a title in it; 15 land on the row (5 before), the rest are 1 to 2 px off
+  and nearer than they were. Bitmap fonts and centred lines already agreed and are not moved.
 
 Century Gothic reports 23.5 for a 24px cell and puts 19.3 of it above the baseline against digits only
 14 tall, so cPro2 Styler's elapsed clock sat a pixel low in its 22px box — and ClassicPro's

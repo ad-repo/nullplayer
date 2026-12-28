@@ -1264,6 +1264,13 @@ inline, so there is no second window to tuck under, and on CPro_Plasticine, whos
 wide, the list covered the frame's inner edge and rounded corners (`layoutHostedSubviews`,
 `isPlayerView`).
 
+**The library and the playlist stay inside the frame drawn round them** (`WasabiRendererInlineFrame.swift`,
+`componentFrame(of:kind:)`). The engine insets both by 1 px from a `<grid>` whose art can be wider: 3 px on
+CPro_Plasticine, so its dark inner line was covered. In the player's window the box is cut back to the inside of
+the nearest visible grid under it, by as many pixels as each side's art has before the fill colour. The
+playlist widget's own filled `<rect>` is cut the same way (`plateFrame(of:)`), since it paints the whole
+box, search bar included. No reference shows these panes in Winamp; the skin's own frame art is the evidence.
+
 #### A skin change re-asks the route for every window that is open (2026-09-04)
 
 Switching `.wal` skins is not a fresh launch, and the difference was visible: a window that fell back

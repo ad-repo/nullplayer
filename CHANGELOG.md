@@ -19,9 +19,11 @@
     leads to advertising (#1261).
   - Importing the ClassicPro engine says when it is installed (#1267).
   - cPro Satin Carbon's song title and artist take the size, font and colour the skin gives them (#1266).
-  - The library covers less of the frame around it, which showed most on Plasticine (#1260).
-- **Winamp Modern skins:** text that states no size of its own draws at Winamp's size. It was too small
-  (#1266).
+  - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
+- **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
+  small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
+  faded the other way round.
 
 ## 1.1.1
 

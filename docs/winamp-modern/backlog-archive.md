@@ -2,6 +2,14 @@
 
 Closed backlog history moved from `WINAMP5_TASKS.md` and `BENTO_TASKS.md`. Entries below preserve the original text verbatim except for relative link targets adjusted to this directory; the added archive heading records the id, title, and close date. The live, reach-ranked backlog is [`WINAMP5_TASKS.md`](../../tasks/WINAMP5_TASKS.md).
 
+## B493 — Top-aligned text may draw about 2 px higher than Winamp draws it — closed 2026-12-27
+
+| Id | Item | Reach | Effort | Tier |
+|---|---|---:|:---:|---|
+| B493 | **Top-aligned text may draw about 2 px higher than Winamp draws it.** Measured 2026-12-27 for #1266 against cPro Satin Carbon's preview: its status text spans rows 53-61, ours 51-59; the time 26-37, ours 24-35; the song length 47-55, ours 44-52. MultiButtons' `valign="top"` title starts on row 22 of its `screenshot.png`, ours on 20. Centred text agrees (XPlod's timer, rows 64-71 in both). `WasabiSceneRenderer.verticalInset` places a top line, so a change moves text in every `.wal` skin. Done when a third skin with `valign="top"` text and a Winamp screenshot confirms or refutes the offset and, if confirmed, a corpus sweep shows only top-aligned text moving | Satin Carbon, MultiButtons | S | 2 |
+
+**Closed 2026-12-27 (#1266).** Confirmed and fixed: `WasabiTextMetrics.topBaseline`, used by `WasabiSceneRenderer.verticalInset` for a line that fits its box. 19 cPro skins ship a full-size screenshot with a title in it; 15 titles land on Winamp's row, 5 before. @@SWEEP@@ Tests: `WinampModernB144Tests.testATopAlignedLineSitsWhereWinampPutsIt`. The horizontal offset seen beside it is B494.
+
 ## B489 — 4-drelictionreleasepic's Beat Visualizer modes draw nothing: a `$solid` bitmap used as a layer `image=` has no pixels — closed 2026-12-05
 
 | Id | Item | Reach | Effort | Tier |
