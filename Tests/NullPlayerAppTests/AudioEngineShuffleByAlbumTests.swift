@@ -128,19 +128,35 @@ final class AudioEngineShuffleByAlbumTests: XCTestCase {
         XCTAssertEqual(engine.currentIndex, 1)
     }
 
-    /// The menu item's state and action.
+    /// The menu item's action.
     func testShufflingAlbumsTurnsShuffleOnAndLeavesAShuffleOfSongs() {
         let engine = makeEngine()
         engine.shuffleEnabled = false
-        XCTAssertFalse(engine.isShufflingAlbums, "the kind used last, while Shuffle is off")
+        XCTAssertEqual(engine.shuffleMode, .off, "whatever kind was used last")
 
-        engine.isShufflingAlbums = true
+        engine.shuffleMode = .albums
         XCTAssertTrue(engine.shuffleEnabled)
         XCTAssertEqual(Set(split(engine.upcomingIndices)), runs)
 
-        engine.isShufflingAlbums = false
+        engine.shuffleMode = .songs
         XCTAssertTrue(engine.shuffleEnabled)
         XCTAssertFalse(engine.shuffleByAlbum)
+    }
+
+    func testChoosingTheShuffleItAlreadyHasKeepsTheOrder() {
+        let engine = makeEngine()
+        for mode in [AudioEngine.ShuffleMode.songs, .albums] {
+            engine.shuffleMode = mode
+            engine.debugSelectTrackForShuffleTesting(1)
+            engine.next()
+            let current = engine.currentIndex, upcoming = engine.upcomingIndices
+            engine.shuffleMode = mode
+            XCTAssertEqual(engine.shuffleMode, mode)
+            XCTAssertEqual(engine.upcomingIndices, upcoming)
+            XCTAssertEqual(engine.currentIndex, current)
+            engine.previous()
+            XCTAssertEqual(engine.currentIndex, 1, "the song played before, \(mode)")
+        }
     }
 
     func testAlbumsOfOneNameFromTwoServersStayApart() {

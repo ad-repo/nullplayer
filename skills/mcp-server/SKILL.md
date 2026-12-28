@@ -271,5 +271,7 @@ Follow `live-ui-testing`. For this subsystem:
   Plex keeps one current library (and saves it), so `CLISourceResolver.resolve` puts the user's back
   after a video lookup, for the CLI as well; without that every later music search failed ("multiple
   music libraries"), even after a relaunch.
+- `play` with mode replace is refused when none of the tracks' files exist: `loadTracks` leaves missing files
+  out, and would put an empty queue in place of the one playing. Some missing still plays the rest.
 - A local video file with `to` is cast as it is; it is not routed afterwards (a route would find no
   playing track and fail after the cast had started).

@@ -35,6 +35,8 @@ extension MCPTools {
         let query: String
         let kind: String?
         let artist: String?
+        /// Leave each server on the library the app has selected, in the search and in what its rows play.
+        let keepsLibrary: Bool
 
         func wants(_ kind: String) -> Bool { self.kind == nil || self.kind == kind }
 
@@ -44,15 +46,18 @@ extension MCPTools {
 
     static let perKind = 25
 
+    /// The score from which a name is what was asked for. A hit below it plays only when picked from a list.
+    static let closeMatch = 0.6
+
     /// Ranked hits for a query over one source, or every connected one. A source that fails is
     /// skipped and named in `notes` rather than failing the search. The sources are independent, so
     /// they search at once; their rows are merged in source order before ranking.
     @MainActor
     static func hits(_ query: String, source: String?, kind: String?,
-                     artist: String? = nil) async -> (hits: [Hit], notes: [String]) {
+                     artist: String? = nil, keepsLibrary: Bool = false) async -> (hits: [Hit], notes: [String]) {
         let searched: [String]
         if let source { searched = [source] } else { searched = await SourceQueries.sourceStatuses().filter(\.connected).map(\.name) }
-        let scope = Scope(query: query, kind: kind, artist: artist)
+        let scope = Scope(query: query, kind: kind, artist: artist, keepsLibrary: keepsLibrary)
         let results = await withTaskGroup(of: (Int, (hits: [Hit], note: String?)).self) { group in
             for (index, src) in searched.enumerated() {
                 group.addTask { @MainActor in (index, await sourceHits(src, scope)) }
@@ -81,7 +86,7 @@ extension MCPTools {
         var found: [Hit] = []
         do {
             try await CLISourceResolver.checkConnectivity(source: src)
-            try CLISourceResolver.ensureMusicLibrarySelected(source: src)
+            try CLISourceResolver.ensureMusicLibrarySelected(source: src, keepingSelection: scope.keepsLibrary)
             if scope.wants("artist"), scope.artist == nil { found += try await artistHits(src, scope) }
             if scope.wants("album") { found += try await albumHits(src, scope) }
             if scope.wants("track") { found += try await trackHits(src, scope) }
@@ -92,12 +97,18 @@ extension MCPTools {
         return (found, nil)
     }
 
+    /// The names close to the query, each with its score. Not on the main thread: comparing a large library's
+    /// artists takes tens of milliseconds, and the phone remote searches while someone types.
+    private static func closeNames(_ names: [String], to query: String) async -> [(name: String, score: Double)] {
+        names.map { ($0, MCPMatch.score(query, $0)) }.filter { $0.1 >= closeMatch }
+    }
+
     @MainActor
     private static func artistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
-        try await SourceQueries.artists(source: src)
-            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= 0.6 }
-            .sorted { $0.1 > $1.1 }.prefix(perKind)
-            .map { Hit(label: "artist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, artist: $0.0)), score: $0.1) }
+        await closeNames(try await SourceQueries.artists(source: src), to: scope.query)
+            .sorted { $0.score > $1.score }.prefix(perKind)
+            .map { Hit(label: "artist · \($0.name) (\(src))",
+                       target: .resolve(CLIOptions(source: src, artist: $0.name, keepsLibrary: scope.keepsLibrary)), score: $0.score) }
     }
 
     @MainActor
@@ -112,7 +123,8 @@ extension MCPTools {
                 let year = album.year.map { " \($0)" } ?? ""
                 let score = max(MCPMatch.score(scope.query, album.title), MCPMatch.score(scope.query, "\(album.artist ?? "") \(album.title)"))
                 return Hit(label: "album · \(album.title)\(by)\(year) (\(src))",
-                           target: .resolve(CLIOptions(source: src, artist: album.artist, album: album.title)), score: score)
+                           target: .resolve(CLIOptions(source: src, artist: album.artist, album: album.title,
+                                                       keepsLibrary: scope.keepsLibrary)), score: score)
             }
     }
 
@@ -141,9 +153,8 @@ extension MCPTools {
 
     @MainActor
     private static func playlistHits(_ src: String, _ scope: Scope) async throws -> [Hit] {
-        try await SourceQueries.playlists(source: src)
-            .map { ($0, MCPMatch.score(scope.query, $0)) }.filter { $0.1 >= 0.6 }
-            .map { Hit(label: "playlist · \($0.0) (\(src))", target: .resolve(CLIOptions(source: src, playlist: $0.0)), score: $0.1) }
+        await closeNames(try await SourceQueries.playlists(source: src), to: scope.query)
+            .map { Hit(label: "playlist · \($0.name) (\(src))", target: .resolve(CLIOptions(source: src, playlist: $0.name)), score: $0.score) }
     }
 
     // MARK: - Tools
@@ -339,7 +350,7 @@ extension MCPTools {
         }
         let query = try args.required("query", hint: "what to play, e.g. an artist or album name. Or pass ref from search.")
         let (found, notes) = await hits(query, source: try sourceArg(args), kind: kind)
-        guard let top = found.first, top.score >= 0.6 else {
+        guard let top = found.first, top.score >= closeMatch else {
             let near = found.filter { $0.score >= 0.4 }.prefix(5).map(\.label)
             throw MCPToolError("Nothing close to \"\(query)\"." + (near.isEmpty ? "" : " Closest: \(near.joined(separator: "; ")).")
                                + notes.map { " (skipped \($0))" }.joined())
@@ -435,7 +446,7 @@ extension MCPTools {
         switch target {
         case .tracks(let list): return list
         case .query(let query, let kind, let artist):
-            guard let top = await hits(query, source: nil, kind: kind, artist: artist).hits.first, top.score >= 0.6 else {
+            guard let top = await hits(query, source: nil, kind: kind, artist: artist).hits.first, top.score >= closeMatch else {
                 throw MCPToolError("\(label) is not in any connected source.")
             }
             return try await tracks(of: top.target, label: top.label)
@@ -465,6 +476,10 @@ extension MCPTools {
         let tracks = try await self.tracks(of: target, label: label)
         if let epoch, !TrackVerb.isCurrentPlay(epoch) { throw MCPToolError("\(label) was superseded by a later play.") }
         guard !tracks.isEmpty else { throw MCPToolError("\(label) has no tracks.") }
+        // `loadTracks` leaves out files that are gone, and with none left would put an empty queue in this one's place.
+        if verb == .playAndReplaceQueue, !tracks.contains(where: AudioEngine.isLoadable) {
+            throw MCPToolError("\(label) was not found: its files are missing. The queue is as it was.")
+        }
         let before = engine.currentTrack?.id
         verb.perform(tracks)
         if verb.startsPlayback { await settle { engine.state == .playing && engine.currentTrack?.id != before } }

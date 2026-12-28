@@ -42,6 +42,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `geiss-port`, `tripex-port`, `avs-port`, `goom-port`, `corona-port`, `smear-port`, `vis-classic-guide`: visualization ports and compatibility
 - `app-control`: launching, configuring, driving and measuring the running app; test-data targets
 - `mcp-server`: the MCP server AI clients drive the running app through — tools, transports, cheap-model rules, and the Model Analysis Index of every library
+- `phone-remote`: the web page that controls the app from a phone — routes, pairing, the page's rules, testing without a phone
 - `live-ui-testing`: process skill for screen-only defects — instrument first, drive the app yourself, measure what is drawn
 - `testing`: UI test workflows; `non-retina-fixes`: 1x display fixes; `local-library`: SQLite and scanning; `cli`: headless mode; `nullplayer-release`: cutting a release
 - `skin-screenshots`: per-skin main-window captures across all skin systems, and slideshow GIFs

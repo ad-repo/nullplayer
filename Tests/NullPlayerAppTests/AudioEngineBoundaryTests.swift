@@ -9,7 +9,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
     /// outside the engine; an engine helper (`trackDidFinish`, `loadTrack(at:)`, the gapless and
     /// Sweet Fades state) belongs behind one of these instead.
     static let api: Set<String> = [
-        "SortCriteria", "addBeatConsumer", "addFullStereoConsumer", "addMagnitudesConsumer",
+        "ShuffleMode", "SortCriteria", "addBeatConsumer", "addFullStereoConsumer", "addMagnitudesConsumer",
         "addSpectrumConsumer", "addStereoConsumer", "addWaveformConsumer",
         "appendFiles", "appendTracks", "applyEQLayout",
         "audioSpectrumDataUpdated", "balance", "beatsNeeded", "canonicalGains",
@@ -18,16 +18,16 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "eqConfiguration", "eqProfileController", "fillPlaceholders", "flushActiveRadioSession", "fullStereoNeeded",
         "gaplessPlaybackEnabled", "getEQBand", "getPreamp", "initializeCastPlayback",
         "insertTracksAfterCurrent", "isAnyCastingActive", "isAudioCastRoutingActive",
-        "isCastingActive", "isEQEnabled", "isHeadless", "isLoadable", "isLoading", "isShufflingAlbums", "isStreamingPlayback", "lastReportedTime",
+        "isCastingActive", "isEQEnabled", "isHeadless", "isLoadable", "isLoading", "isStreamingPlayback", "lastReportedTime",
         "loadFiles", "loadFolder", "loadTracks", "magnitudesNeeded", "matchingEQPreset", "moveTrack", "moveTracks",
         "next", "nextAlbum", "pause", "pauseCastPlayback", "pauseFadeEnabled", "play", "playNow", "playTrack",
-        "playableCurrentRow", "playbackSpeed", "playlist", "previous", "previousAlbum", "queuePlaylist", "readPlaybackSnapshot", "rejoinCast", "removeBeatConsumer",
+        "playableCurrentRow", "playbackSpeed", "playlist", "playlistVersion", "previous", "previousAlbum", "queuePlaylist", "readPlaybackSnapshot", "rejoinCast", "removeBeatConsumer",
         "removeFullStereoConsumer", "removeMagnitudesConsumer", "removeSpectrumConsumer",
         "removeStereoConsumer", "removeTrack", "removeWaveformConsumer", "repeatEnabled",
         "replaceTrack", "resetCastTime", "restoreEQGains", "resumeCastPlayback", "reversePlaylist",
         "seek", "seekBy", "setClassicEQ", "setEQBand", "setEQEnabled", "setOutputDevice",
         "setPlaybackSpeed", "setPlaylistTracks", "setPreamp", "setTuningEnabled",
-        "setTuningOffsetCents", "setTuningPreset", "shuffleEnabled", "shufflePlaylist",
+        "setTuningOffsetCents", "setTuningPreset", "shuffleEnabled", "shuffleMode", "shufflePlaylist",
         "skipTracks", "sortPlaylist", "spectrumData", "spectrumNeeded", "startCastPlayback",
         "state", "stereoNeeded", "stop", "stopCastPlayback", "stopCount", "stopLocalForCasting",
         "sweetFadeDuration", "sweetFadeEnabled", "sweetFadeOutOnly", "tracksForCueOrSibling",
