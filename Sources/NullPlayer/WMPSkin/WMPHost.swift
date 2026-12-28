@@ -162,6 +162,8 @@ struct WMPHostSnapshot: Hashable, Codable {
     var playlistIndex = -1
     var playlistCount = 0
     var playlistItems: [WMPPlaylistItemSnapshot] = []
+    /// The playlist the app loaded the queue from (`AudioEngine.queuePlaylist`); nil after a script's own choice.
+    var queuePlaylist: QueuePlaylist?
     var equalizer = WMPEqualizerSnapshot()
     var effects = WMPEffectsSnapshot()
     /// The last valid video state for WMP's `videostart`/`videoend` edge detection. This stays

@@ -119,8 +119,8 @@ reasoning.
   artist. Neither was the report.
 - **The library source's playlists are in both of NullPlayer's menus over a skin**, below Play in the pane's and
   first in the window's own, as "Open Playlist": the submenu every family has (`SourcePlaylistMenu`), not the skin's
-  catalog, which can hold another server's list. Just before one plays, the skin is told
-  (`adoptCurrentLibraryPlaylist`), so it knows it as current.
+  catalog, which can hold another server's list. The skin knows the one opened as current by the queue
+  (`object-model/library.md` § *`player.currentPlaylist = …`*).
 - **The pane's right-click is NullPlayer's own playlist menu, because no skin authors one (W272).**
   WMP skins left queue management to WMP's own menus, so the corpus draws no Remove/Sort/Clear
   controls against a `<PLAYLIST>`. `WMPPlaylistSurfaceView.menu(for:)` returns

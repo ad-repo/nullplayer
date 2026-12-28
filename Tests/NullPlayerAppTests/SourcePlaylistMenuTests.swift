@@ -22,7 +22,12 @@ final class SourcePlaylistMenuTests: XCTestCase {
         engine = AudioEngine()
     }
 
-    override func tearDown() async throws { UserDefaults.standard.set(savedSource, forKey: "BrowserSource") }
+    override func tearDown() async throws {
+        held.forEach { $0.resume() }
+        held = []
+        source = nil
+        UserDefaults.standard.set(savedSource, forKey: "BrowserSource")
+    }
 
     private func makeMenu() -> SourcePlaylistMenu {
         source = SourcePlaylists(engine: engine, list: { [self] _ in
@@ -125,7 +130,8 @@ final class SourcePlaylistMenuTests: XCTestCase {
         XCTAssertEqual(letters.items.map(\.state), [.off, .on])
     }
 
-    /// The Playlist window in both looks and a Plexamp skin's queue. A `.wal` playlist's needs a skin.
+    /// The Playlist window in both looks, a Plexamp skin's queue and a `.wmz` skin's pane and window. A `.wal`
+    /// playlist's needs a skin.
     func testEveryPlaylistMenuHasIt() async throws {
         answer = .success(["Rock"])
         let shared = SourcePlaylistMenu.shared
@@ -135,12 +141,14 @@ final class SourcePlaylistMenuTests: XCTestCase {
                                                      windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         let frame = NSRect(x: 0, y: 0, width: 300, height: 300)
         let menus = [PlaylistView(frame: frame).menu(for: event), ModernPlaylistView(frame: frame).menu(for: event),
-                     PlexampQueueMenuTarget().menu(row: 0)]
+                     PlexampQueueMenuTarget().menu(row: 0), WMPPlaylistSurfaceView(frame: frame).menu(for: event)]
         for menu in menus {
             let menu = try XCTUnwrap(menu)
             XCTAssertEqual(menu.items.prefix(3).map(\.title), ["Play", "Open Playlist", ""])
         }
+        let window = try XCTUnwrap(WMPMainView(frame: frame).menu(for: event))
+        XCTAssertEqual(window.items.prefix(2).map(\.title), ["Open Playlist", ""])
         try await letAnswer()
-        XCTAssertEqual(titles(try XCTUnwrap(menus[2])), ["Rock"], "the menu opened last")
+        XCTAssertEqual(titles(window), ["Rock"], "the menu opened last")
     }
 }

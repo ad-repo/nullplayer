@@ -106,8 +106,6 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     var onListDoubleClicked: ((Int, String?, Int) -> Void)?
     /// A row of a library playlist a `<PLAYLIST>` is showing was played: `(the playlist, row)`.
     var onPlayLibraryTracks: ((WMPWidgetScriptState.PlaylistRows, Int) -> Void)?
-    /// The library source's playlists, for NullPlayer's menus over the skin (`SourcePlaylistMenu.item`).
-    var openPlaylistItem: (() -> NSMenuItem?)?
     /// A slider the user has just let go of: its value, then `mouseup`/`dragend`, **in that order
     /// and in one transaction**. See W151. The fourth argument is the seek the gesture is asking
     /// for, held back from every intermediate mouse-move — see `pendingSeek` and W156.
@@ -507,7 +505,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
         isDraggingWindow = false
         onInteractionChanged = nil; onAction = nil; onScriptEvent = nil; onKeyEvent = nil
         onElementValueChanged = nil; onElementTextChanged = nil; onSpectrumDemandChanged = nil
-        onListSelected = nil; onListDoubleClicked = nil; onPlayLibraryTracks = nil; openPlaylistItem = nil
+        onListSelected = nil; onListDoubleClicked = nil; onPlayLibraryTracks = nil
         onElementTextReturn = nil; onOutlineMayHaveMoved = nil
     }
 
@@ -652,7 +650,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
         // shows: `buildMenu` already suppresses the compact-mode rows for `.wmp`, whose skins own
         // their views. The skin still wins wherever it has something of its own to show.
         let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
-        PlaylistMenuBuilder.offerFirst(openPlaylistItem?(), in: menu)
+        PlaylistMenuBuilder.offerFirst(SourcePlaylistMenu.shared.item(), in: menu)
         return menu
     }
 
@@ -1142,7 +1140,6 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
                 actionable.onPlayLibrary = { [weak self] playlist, row in
                     self?.onPlayLibraryTracks?(playlist, row)
                 }
-                actionable.openPlaylistItem = { [weak self] in self?.openPlaylistItem?() }
             }
             if let playlist = view as? WMPPlaylistSurfaceView, let surfaceStyle {
                 playlist.apply(style: surfaceStyle)

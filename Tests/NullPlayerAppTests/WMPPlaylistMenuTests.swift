@@ -12,6 +12,15 @@ import XCTest
 final class WMPPlaylistMenuTests: XCTestCase {
 
     private let rowHeight: CGFloat = 18
+    private var savedSource: Data?
+
+    /// On a source without playlists: `SourcePlaylistMenuTests` has the menus that offer them.
+    override func setUp() {
+        savedSource = UserDefaults.standard.data(forKey: "BrowserSource")
+        LibraryBrowserSource.radio.save()
+    }
+
+    override func tearDown() { UserDefaults.standard.set(savedSource, forKey: "BrowserSource") }
 
     @MainActor
     private func surface(count: Int = 20, playing: Int = 0) -> (WMPPlaylistSurfaceView, NSWindow) {
@@ -81,32 +90,6 @@ final class WMPPlaylistMenuTests: XCTestCase {
         XCTAssertTrue(menu.items.filter { !$0.isSeparatorItem }.allSatisfy(\.isEnabled))
         XCTAssertTrue(menu.items.compactMap(\.submenu).allSatisfy { !$0.autoenablesItems },
                       "a disabled row on the pane must stay disabled")
-    }
-
-    /// The library source's playlists come below Play in the pane's menu and first in the skin window's own, by
-    /// name, and by letter once they are many.
-    @MainActor
-    func testTheSourcesPlaylistsAreInBothMenus() throws {
-        var listed = ["Rock", "blues"], opened: [String] = []
-        let item = { PlaylistMenuBuilder.openPlaylistItem(PlaylistMenuBuilder.openItems(listed.map { name in (name, false, { opened.append(name) }) })) }
-        let (pane, _) = surface()
-        let main = WMPMainView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
-        let own = try menu(at: 3, pane).items.map(\.title), windows = try menu(at: 3, main).items.map(\.title)
-        pane.openPlaylistItem = item
-        main.openPlaylistItem = item
-        for (view, expected) in [(pane, ["Play", "Open Playlist"] + own.dropFirst()), (main, ["Open Playlist", ""] + windows)] as [(NSView, [String])] {
-            let menu = try menu(at: 3, view)
-            XCTAssertEqual(menu.items.map(\.title), expected)
-            let list = try XCTUnwrap(menu.item(withTitle: "Open Playlist")?.submenu)
-            XCTAssertEqual(list.items.map(\.title), ["blues", "Rock"])
-            list.performActionForItem(at: 1)
-        }
-        XCTAssertEqual(opened, ["Rock", "Rock"])
-
-        listed += (1...PlaylistMenuBuilder.flatPlaylistLimit).map { "B\($0)" }
-        XCTAssertEqual(try menu(at: 3, pane).items[1].submenu?.items.map(\.title), ["B", "R"])
-        listed = []
-        XCTAssertEqual(try menu(at: 3, pane).items.map(\.title), own, "a source without playlists")
     }
 
     /// A right-click on a row outside the selection selects that row alone; on a selected row it

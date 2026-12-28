@@ -194,7 +194,7 @@ final class WMPAudioEngineHost: WMPHost {
                                        album: track?.album ?? "",
                                        sourceURL: Self.sourceURLSpelling(track?.url)),
             playlistIndex: engine.currentIndex, playlistCount: engine.playlist.count,
-            playlistItems: playlistItems,
+            playlistItems: playlistItems, queuePlaylist: engine.queuePlaylist,
             equalizer: WMPEqualizerSnapshot(enabled: engine.isEQEnabled(),
                 enhancedAudio: engine.wmpWOWController.enabled,
                 wowLevel: engine.wmpWOWController.level,

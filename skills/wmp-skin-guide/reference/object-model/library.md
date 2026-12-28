@@ -85,12 +85,21 @@ The assignment replaces the queue with the playlist's tracks — `setPlaylistTra
 (`currentLibraryPlaylist`): a pane showing it shows the live queue, and `player.currentPlaylist.name`
 answers its name, which is how `WoW` finds it again (`nList` → `getByName`).
 
+**A playlist the app loaded the queue from** — by Open Playlist, the library browser's Play and Replace Queue or
+a playlist file — **is the current one as long as the queue is it** (`WMPHostSnapshot.queuePlaylist`), and takes the
+place of what the skin chose before. Its name is the queue's. Which of the skin's playlists it is, the catalog
+tells by `queueID`, not by the source's own id: the catalog can still be another server's. Several choosers
+(`NVIDIA`'s `playSelPlaylist()`) compare that name themselves and assign nothing when it is the one
+picked, so a name that outlives its queue leaves the playlist unplayable.
+
 **A playlist with no tracks yet never becomes current, and the `play()` after it is withheld** in that
 transaction. Before this, a server playlist still loading was adopted anyway and every skin's
 `player.controls.play()` straight after it played the previous queue under the new name. A loading
 playlist is played when its fetch lands (`play:` demand); a failed one plays nothing. **Only the latest
 request plays**: a later one, from the skin, a menu or the library browser (`TrackVerb.isCurrentPlay`), or
-any other change to the queue while it loads, makes it stale.
+any other change to the queue while it loads, makes it stale. One the user's own act asked for ends the
+plays still on their way elsewhere at once, as every play does; one from a timer or an `onLoad` only when it
+plays, as its fetch may fail.
 
 ### `<PLAYLIST>` panes and `<LISTBOX>` choosers
 

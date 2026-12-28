@@ -3,10 +3,17 @@ import NullPlayerCore
 import Foundation
 
 /// A playlist as the queue knows it (`AudioEngine.queuePlaylist`), made by `LibraryPlayable.queuePlaylist`.
-struct QueuePlaylist: Equatable {
+struct QueuePlaylist: Hashable, Codable {
     let name: String
     /// Unlike its name, no other playlist's: the source and its server, then the playlist's own id there.
     let id: String
+}
+
+extension QueuePlaylist {
+    /// A local playlist's file.
+    init(file: URL) {
+        self.init(name: file.deletingPathExtension().lastPathComponent, id: file.standardizedFileURL.absoluteString)
+    }
 }
 
 extension AudioEngine {

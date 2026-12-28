@@ -16,13 +16,10 @@ final class SourcePlaylists {
         let name: String
     }
 
-    /// Told the source's own id for a playlist (`LibrarySourcePlaylist.id`) just before it replaces the queue.
-    typealias WillPlay = @MainActor (String) async -> Void
-
     private let engine: AudioEngine
     private let list: (LibraryBrowserSource) async throws -> [LibrarySourcePlaylist]
     /// The playlists of `source`, each with what a queue loaded from it is known by.
-    private var playlists: [(queue: QueuePlaylist, listed: LibrarySourcePlaylist)] = []
+    private var playlists: [(queue: QueuePlaylist, playable: LibraryPlayable)] = []
     private var observer: LibrarySourceObserver?
     private var listing: Task<Void, Never>?
     /// The source last asked for its playlists; only its are listed.
@@ -64,13 +61,11 @@ final class SourcePlaylists {
     /// Replaces the queue with the playlist and plays it, as the library browser's Play and Replace Queue
     /// does, but for one with no track that can be loaded, or whose server was switched meanwhile, its
     /// tracks then the other's: that leaves the queue as it is.
-    func open(_ id: String, willPlay: WillPlay? = nil) {
+    func open(_ id: String) {
         guard id != openingID, let source, source.isConnected, let playlist = playlists.first(where: { $0.queue.id == id }) else { return }
-        TrackVerb.playAndReplaceQueue.run({ [weak self] in
-            let tracks = try await playlist.listed.playable.tracks()
-            guard source.isConnected, tracks.contains(where: AudioEngine.isLoadable) else { return nil }
-            if self?.openingID == id { await willPlay?(playlist.listed.id) }
-            return tracks
+        TrackVerb.playAndReplaceQueue.run({
+            let tracks = try await playlist.playable.tracks()
+            return source.isConnected && tracks.contains(where: AudioEngine.isLoadable) ? tracks : nil
         }, of: playlist.queue, on: engine) { [weak self] in self?.endOpening() }
         // After the play began, which ended the one before.
         openingID = id
@@ -115,7 +110,7 @@ final class SourcePlaylists {
         var names: [Name] = []
         for playlist in Self.listed(found, of: source) {
             guard let queue = playlist.playable.queuePlaylist else { continue }
-            playlists.append((queue, playlist))
+            playlists.append((queue, playlist.playable))
             names.append(.init(id: queue.id, name: playlist.name))
         }
         guard names != self.names || (names.isEmpty && !isListing) else { return }

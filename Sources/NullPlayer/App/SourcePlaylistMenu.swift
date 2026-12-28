@@ -10,8 +10,6 @@ final class SourcePlaylistMenu {
     private let playlists: SourcePlaylists
     /// The submenu that says "Loading…". It is filled where it is, as a menu can stay open for longer.
     private weak var waiting: NSMenu?
-    /// `item(willPlay:)`'s, of the menu opened last.
-    private var willPlay: SourcePlaylists.WillPlay?
     private var observer: NSObjectProtocol?
 
     init(playlists: SourcePlaylists) {
@@ -23,9 +21,8 @@ final class SourcePlaylistMenu {
 
     deinit { observer.map(NotificationCenter.default.removeObserver) }
 
-    /// Nil for a source without playlists, or whose server isn't connected. `willPlay`: see `SourcePlaylists.open`.
-    func item(willPlay: SourcePlaylists.WillPlay? = nil) -> NSMenuItem? {
-        self.willPlay = willPlay
+    /// Nil for a source without playlists, or whose server isn't connected.
+    func item() -> NSMenuItem? {
         playlists.follow()
         guard playlists.names.isEmpty, playlists.isListing else { return PlaylistMenuBuilder.openPlaylistItem(items()) }
         let item = PlaylistMenuBuilder.openPlaylistItem([Self.note("Loading…")])
@@ -41,9 +38,9 @@ final class SourcePlaylistMenu {
     }
 
     private func items() -> [NSMenuItem] {
-        let open = playlists.openID, willPlay = willPlay
+        let open = playlists.openID
         return PlaylistMenuBuilder.openItems(playlists.names.map { playlist in
-            (playlist.name, playlist.id == open, { [weak playlists] in playlists?.open(playlist.id, willPlay: willPlay) })
+            (playlist.name, playlist.id == open, { [weak playlists] in playlists?.open(playlist.id) })
         })
     }
 

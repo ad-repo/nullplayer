@@ -5,8 +5,6 @@ final class WMPPlaylistSurfaceView: NSView {
     var onAction: ((WMPTransportAction, WMPHostValue?) -> Void)?
     /// A row of a *library* playlist was chosen to play: `(the playlist, row)` (W136).
     var onPlayLibrary: ((WMPWidgetScriptState.PlaylistRows, Int) -> Void)?
-    /// The library source's playlists, below Play in its menu.
-    var openPlaylistItem: (() -> NSMenuItem?)?
     private var snapshot = WMPHostSnapshot()
     /// The library playlist the skin pointed this control at (`playlist1.playlist = …`), drawn in
     /// place of the current playlist until the skin points it back. Nil is the current playlist.
@@ -292,7 +290,7 @@ final class WMPPlaylistSurfaceView: NSView {
         let index = firstVisibleIndex + Int(point.y / rowHeight)
         return PlaylistMenuBuilder.menu(target: self, clickedRow: rows.indices.contains(index) ? index : nil, state: .init(
             selectedRows: selectedRows, hasTracks: !rows.isEmpty, canEdit: libraryRows == nil),
-            autoenablesItems: false, openPlaylist: { openPlaylistItem?() })
+            autoenablesItems: false)
     }
 
     /// WMP plays a row of whichever playlist the control shows: a library playlist becomes the

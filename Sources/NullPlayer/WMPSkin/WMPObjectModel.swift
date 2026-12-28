@@ -183,7 +183,19 @@ final class WMPObjectModel {
     /// user adds or replaces from anywhere — and its name is the current playlist's name, which is
     /// how `WoW` finds it again (`nList` → `getByName`). Without this the pane kept a frozen copy
     /// and every queue change made outside the skin looked lost.
+    ///
+    /// The one a skin chose. A playlist the app loaded the queue from comes with the queue
+    /// (`WMPHostSnapshot.queuePlaylist`) and takes its place; see `isCurrentPlaylist`.
     private(set) var currentLibraryPlaylist: String?
+
+    /// Whether the queue is this playlist. The app's is told by its queue ID: the catalog may still be another
+    /// source's, with a playlist of the same id.
+    private func isCurrentPlaylist(_ reference: String) -> Bool {
+        guard let queued = snapshot.queuePlaylist else { return reference == currentLibraryPlaylist }
+        guard let id = Self.libraryPlaylistID(inReference: reference),
+              let index = library.playlistIndex(id: id) else { return false }
+        return library.playlists[index].queueID == queued.id
+    }
 
     func adoptCurrentLibraryPlaylist(_ reference: String) {
         currentLibraryPlaylist = reference
@@ -195,6 +207,7 @@ final class WMPObjectModel {
     /// queue back in front of them, rather than leaving the pane on a list that hides the change.
     private(set) var queueGeneration = 0
     private var lastSeenQueue: [WMPPlaylistItemSnapshot]?
+    private var lastSeenQueuePlaylist: QueuePlaylist?
 
     /// The library playlist a `<PLAYLIST>` shows, or nil when it shows the live queue.
     private func libraryPlaylistShown(by element: WMPScriptElement) -> String? {
@@ -202,7 +215,7 @@ final class WMPObjectModel {
               let reference = Self.objectReference(value),
               reference.hasPrefix(Self.libraryPathPrefix) else { return nil }
         guard element.libraryPlaylistGeneration == queueGeneration,
-              reference != currentLibraryPlaylist else {
+              !isCurrentPlaylist(reference) else {
             element.properties["playlist"] = .string(Self.objectReferencePrefix + "player.currentplaylist")
             return nil
         }
@@ -264,6 +277,9 @@ final class WMPObjectModel {
             if lastSeenQueue != nil { queueGeneration += 1 }
         }
         lastSeenQueue = snapshot.playlistItems
+        // Only when it is another: a transaction can still carry the queue from before a skin's choice.
+        if snapshot.queuePlaylist != lastSeenQueuePlaylist, snapshot.queuePlaylist != nil { currentLibraryPlaylist = nil }
+        lastSeenQueuePlaylist = snapshot.queuePlaylist
         self.preferences = preferences
         currentViewID = viewID
         self.screen = screen
@@ -653,7 +669,7 @@ final class WMPObjectModel {
     /// The name of the event this transaction runs, set per transaction by the context.
     var eventName: String?
 
-    private static let userInputEvents: Set<String> = [
+    static let userInputEvents: Set<String> = [
         "click", "dblclick", "keyup", "keydown", "keypress", "mousedown", "mouseup"
     ]
 
@@ -988,6 +1004,7 @@ final class WMPObjectModel {
         switch name {
         case "count": return .value(.number(Double(snapshot.playlistCount)))
         case "name":
+            if let queued = snapshot.queuePlaylist { return .value(.string(queued.name)) }
             if let currentLibraryPlaylist {
                 return .value(.string(libraryPlaylistName(currentLibraryPlaylist)))
             }
@@ -1555,7 +1572,7 @@ final class WMPObjectModel {
         // handed back to itself, changes nothing.
         case ("player", "currentplaylist"):
             guard let reference = Self.objectReference(value),
-                  reference != currentLibraryPlaylist,
+                  !isCurrentPlaylist(reference),
                   let tracks = libraryTracks(reference) else {
                 inert()
                 return .value(value)
@@ -1574,6 +1591,7 @@ final class WMPObjectModel {
                 return .value(value)
             }
             currentLibraryPlaylist = reference
+            snapshot.queuePlaylist = nil
             // Catalog indices, not URLs: `sourceURL` is WMP's spelling for the skin to read, and
             // the host holds the real locations beside the catalog it built.
             hostCommand("loadLibraryTracks",

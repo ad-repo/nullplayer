@@ -54,7 +54,9 @@ final class WMPLibrarySource {
             fresh.isComplete = false
             if let selectedProvider {
                 let lists = (try? await LibrarySourcePlaylist.list(of: selected)) ?? []
-                fresh.playlists = lists.map { .init(id: $0.id, name: $0.name, tracks: [], loaded: false) }
+                fresh.playlists = lists.map {
+                    .init(id: $0.id, name: $0.name, tracks: [], loaded: false, queueID: $0.playable.queuePlaylist?.id)
+                }
                 fresh.strings = await selectedProvider.strings()
                 guard source == selected else { return false }
             }
@@ -202,7 +204,7 @@ final class WMPLibrarySource {
                               known?.toTrack() ?? Track(lightweightURL: url))
             }
             catalog.playlists.append(.init(id: playlist.url.absoluteString, name: playlist.title,
-                                           tracks: tracks))
+                                           tracks: tracks, queueID: QueuePlaylist(file: playlist.url).id))
         }
         return (catalog, playables)
     }

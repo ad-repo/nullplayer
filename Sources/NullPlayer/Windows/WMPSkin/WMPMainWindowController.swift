@@ -483,9 +483,11 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
     private func fetchLibraryDemands(_ demands: Set<String>, viewID: String,
                                      event: WMPJScriptEvent?) async {
         guard let runtime = scriptRuntime else { return }
-        // Claimed before anything is fetched: see the plays below.
+        // Claimed before anything is fetched: see the plays below. Only the user's own act ends a play still
+        // on its way elsewhere at once; a timer's or an `onLoad`'s does when it plays, as its fetch may fail.
         let plays = demands.filter { $0.hasPrefix("play:") }
-        let request = plays.isEmpty ? nil : (play: TrackVerb.supersedePendingPlays(),
+        let isUsers = WMPObjectModel.userInputEvents.contains(event?.name.lowercased() ?? "")
+        let request = plays.isEmpty ? nil : (play: isUsers ? TrackVerb.supersedePendingPlays() : TrackVerb.currentPlayEpoch,
                                              queue: WindowManager.shared.audioEngine.playlist.map(\.url))
         var fetched = false
         var searchLanded = false
@@ -1180,12 +1182,6 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                                          targetStableID: stableID,
                                          keyCode: WMPVirtualKeyCode.keyDown(keyCode: 36,
                                                     charactersIgnoringModifiers: "\r"))
-            }
-        }
-        view.openPlaylistItem = { [weak self] in
-            // The skin knows it as the current playlist, as after its own `player.currentPlaylist = …`.
-            SourcePlaylistMenu.shared.item { id in
-                await self?.scriptRuntime?.adoptCurrentLibraryPlaylist(WMPObjectModel.libraryPath("playlist", id))
             }
         }
         view.onPlayLibraryTracks = { [weak self] playlist, row in
