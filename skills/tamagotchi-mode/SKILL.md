@@ -27,9 +27,13 @@ The windows are hidden and brought back by `Windows/WindowStandIn.swift`, shared
 - It lives whether or not the mode is on or the app is running. There is no pet until the mode is first entered,
   and an egg does not age, so nobody finds a dead pet they never asked for.
 - Hunger and mood fall only awake (07:00–23:00). Starving counts around the clock: sick at 4 days, dead at 7.
-- The sitter stops time; it is not caught up on after. A clock set back costs nothing.
+- The sitter stops time; it is not caught up on after. It can only be turned on while the history is readable (its menu row is
+  greyed otherwise), so the time before it is never held with it. A clock set back costs nothing.
 - Time waits for the play history: while it cannot be read (`lastEventID` is nil), the clock does not move, so no meal is
-  guessed at and no death is final on a guess. Listening meanwhile feeds the pet without moving the clock.
+  guessed at and no death is final on a guess. Listening meanwhile feeds the pet without moving the clock, except an egg's
+  (it owes no meals), so an egg that hatches while the history is unreadable is not charged the gap.
+- Its reads step with `failableNext()`, never by iterating the statement: SQLite.swift's plain iteration traps on a failed step, so
+  an unreadable history crashed the app instead of reaching the wait above (2026-12-28).
 - A death is recorded where it happens: in the catch-up or while listening (`bury`), so the stone is saved either way.
 - A file that cannot be read or decoded is moved aside (`life.unreadable-<time>.json`) and a new egg starts. If it cannot be
   moved either, the new pet is not saved (`blocked`), so nothing is written over the old one.
@@ -52,7 +56,9 @@ cells at a row's end are dropped. Added pets are copied to `Application Support/
 may hold several. They come from strangers: the sheet's size is checked before it is decoded, and its path may not leave the folder.
 A pet that will not load is tried once per selection (`failedLook`), and its own pet stands in meanwhile; a failed import leaves no folder behind.
 
-Two added pets with one name are told apart in the menu by their folder (`PetPack.menuTitles`), so each row is its own.
+Two added pets with one name are told apart in the menu by their folder (`PetPack.menuTitles`), so each row is its own; a title
+that would still repeat gets a counter (`Boba (boba) 2`).
+A folder import (not a zip) is limited to 50 pets and the zip's 256 MB, since each sheet is decoded and held until it is copied.
 A new folder is reserved with `createDirectory` that does not make parents (`reserveFolder`), so two imports never share one.
 
 NullPlayer's own (`Resources/Pets`) are drawn by `scripts/make_pets.py`; edit that, never the PNGs. Every colour must
@@ -70,6 +76,8 @@ survive the LCD's three shades (`PetScreen.lcd`): a pale mark on a pale body dis
 - The Windows menu is filled on opening, so a script opens it before looking for the item.
 - Reduce Motion: the pet is still. `petChanged` sets the pose of the activity (`wanted`'s first), and a greeting or a meal
   shows its one-shot pose until the next change, at most a minute.
+
+- An unreadable history: in that throwaway home, `ALTER TABLE play_events RENAME TO x` with `sqlite3` while the app runs, and back.
 
 ## Debugging a live defect
 

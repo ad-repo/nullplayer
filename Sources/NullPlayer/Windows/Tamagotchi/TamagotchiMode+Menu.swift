@@ -25,6 +25,7 @@ extension TamagotchiMode {
                 menu.addItem(ClosureMenuItem(title: "Rename…") { mode.rename(life.name) })
                 let sitter = ClosureMenuItem(title: "Pet Sitter (Stops Time)") { keeper.setSitter(!life.hasSitter) }
                 sitter.state = life.hasSitter ? .on : .off
+                sitter.isEnabled = life.hasSitter || keeper.sitterCanStart
                 menu.addItem(sitter)
             }
         }

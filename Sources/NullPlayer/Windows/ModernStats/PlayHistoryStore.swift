@@ -627,22 +627,25 @@ final class PlayHistoryStore: Sendable {
     }
 
     // MARK: - Pet reads (`PetKeeper`)
+    // By `failableNext`: a statement's plain iteration traps when a step fails (locked, damaged or changed underneath).
 
     /// The newest event's id, 0 for an empty history; nil when there is no database to ask.
     func lastEventID() throws -> Int64? {
         guard let db = MediaLibraryStore.shared.analyticsConnection else { return nil }
-        return try db.prepare("SELECT max(id) FROM play_events").map { $0 }.first?[0] as? Int64 ?? 0
+        return try db.prepare("SELECT max(id) FROM play_events").failableNext()?[0] as? Int64 ?? 0
     }
 
     /// The events after `id` that were not skipped, oldest first.
     func events(after id: Int64) throws -> [PlayEventMeal] {
         guard let db = MediaLibraryStore.shared.analyticsConnection else { return [] }
-        return try db.prepare("SELECT id, played_at, duration_listened, content_type FROM play_events WHERE id > ? AND skipped = 0 ORDER BY id",
-                              [id]).compactMap { row in
-            guard let id = row[0] as? Int64, let at = row[1] as? Double else { return nil }
-            return PlayEventMeal(id: id, playedAt: Date(timeIntervalSince1970: at), durationListened: row[2] as? Double ?? 0,
-                                 contentType: row[3] as? String ?? "music")
+        let rows = try db.prepare("SELECT id, played_at, duration_listened, content_type FROM play_events WHERE id > ? AND skipped = 0 ORDER BY id", [id])
+        var meals: [PlayEventMeal] = []
+        while let row = try rows.failableNext() {
+            guard let id = row[0] as? Int64, let at = row[1] as? Double else { continue }
+            meals.append(PlayEventMeal(id: id, playedAt: Date(timeIntervalSince1970: at), durationListened: row[2] as? Double ?? 0,
+                                       contentType: row[3] as? String ?? "music"))
         }
+        return meals
     }
 
     /// The artist of most events in `first < id <= last`, the latest on a tie; nil if none is named.
@@ -651,7 +654,7 @@ final class PlayHistoryStore: Sendable {
         return try db.prepare("""
             SELECT event_artist FROM play_events WHERE id > ? AND id <= ? AND trim(coalesce(event_artist, '')) != ''
             GROUP BY event_artist ORDER BY count(*) DESC, max(id) DESC LIMIT 1
-            """, [first, last]).map { $0 }.first?[0] as? String
+            """, [first, last]).failableNext()?[0] as? String
     }
 
     // MARK: - WHERE clause builder

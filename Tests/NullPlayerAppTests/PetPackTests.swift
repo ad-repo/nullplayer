@@ -103,11 +103,13 @@ final class PetPackTests: XCTestCase {
         }
         // The entry's ".." reaches past the unpacking folder, to the temporary folder's parent.
         let escaped = FileManager.default.temporaryDirectory.deletingLastPathComponent().appendingPathComponent("pet.json")
-        defer { try? FileManager.default.removeItem(at: escaped) }
+        // Only a file this test made is removed: one that was already there is somebody else's.
+        let existed = FileManager.default.fileExists(atPath: escaped.path)
+        defer { if !existed { try? FileManager.default.removeItem(at: escaped) } }
         XCTAssertThrowsError(try PetPack.add(file, to: pets)) {
             XCTAssertEqual($0 as? PetPack.Failure, .init(message: "it holds a file outside itself"))
         }
-        XCTAssertFalse(FileManager.default.fileExists(atPath: escaped.path))
+        XCTAssertEqual(FileManager.default.fileExists(atPath: escaped.path), existed)
         XCTAssertThrowsError(try PetPack.add(root.appendingPathComponent("nothing.zip"), to: pets))
     }
 
@@ -119,6 +121,19 @@ final class PetPackTests: XCTestCase {
 
     func testSharedNamesGetTheirFolderInTheMenu() {
         XCTAssertEqual(PetPack.menuTitles([("boba", "Boba"), ("boba-2", "Boba"), ("pip", "Pip")]), ["Boba (boba)", "Boba (boba-2)", "Pip"])
+    }
+
+    func testAMenuTitleNeverRepeatsEvenWithAFolderSuffixInTheName() {
+        XCTAssertEqual(PetPack.menuTitles([("boba", "Boba"), ("boba-2", "Boba"), ("x", "Boba (boba)")]),
+                       ["Boba (boba)", "Boba (boba-2)", "Boba (boba) 2"])
+    }
+
+    func testAFolderOfTooManyPetsIsRefusedBeforeAnyCopy() throws {
+        for i in 0...50 { try pet("bulk/p\(i)", sheet: sheet(width: 768, height: 936)) }
+        XCTAssertThrowsError(try PetPack.add(root.appendingPathComponent("bulk"), to: pets)) {
+            XCTAssertEqual($0 as? PetPack.Failure, .init(message: "the folder holds more than 50 pets or is too large"))
+        }
+        XCTAssertEqual(PetPack.added(in: pets).count, 0)
     }
 
     func testOurOwnPetsAreWhole() throws {

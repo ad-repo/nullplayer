@@ -126,8 +126,10 @@ final class PetKeeper {
         let span = min(2, now.timeIntervalSince(last.at))
         guard position != last.position, span > 0 else { return }
         let wasEgg = next.life.stage() == .egg
-        // Without the history the meals behind the clock are unknown, so the clock waits (`update`).
-        next.life.listen(seconds: span, at: Self.lastPlayID() == nil ? next.life.clock : Self.petTime(now))
+        // Without the history the meals behind the clock are unknown, so the clock waits (`update`). An egg owes no meals,
+        // and an egg that hatches on a stale clock would be charged the whole gap as a hatched pet.
+        let waits = Self.lastPlayID() == nil && !wasEgg
+        next.life.listen(seconds: span, at: waits ? next.life.clock : Self.petTime(now))
         if next.life.stage() == .dead { bury(&next) }
         let hatched = wasEgg && next.life.stage() != .egg
         if hatched { NSLog("Tamagotchi: %@ hatched", next.life.name) }
@@ -148,8 +150,16 @@ final class PetKeeper {
         save()
     }
 
+    /// Whether the sitter can be turned on now: not while the history is unreadable (`setSitter`).
+    var sitterCanStart: Bool { Self.lastPlayID() != nil }
+
     func setSitter(_ on: Bool) {
+        let readable = sitterCanStart
+        // Time waits for the history, so a sitter starts only while it is readable: the unknown time before it would be held with it.
+        guard readable || !on else { return }
         update()
+        // Unreadable, the held time is moved past here, uncharged, before the sitter lets go.
+        if !readable, saved?.life.hasSitter == true { saved?.life.advance(to: Self.now) }
         saved?.life.hasSitter = on
         save()
     }

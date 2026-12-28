@@ -103,13 +103,26 @@ extension PetPack {
     }
 
     private static let zipLimits = SkinZipLimits(entries: 2000, totalBytes: 256 << 20, entryBytes: 64 << 20, ratio: 200, ratioFloorBytes: 8 << 20)
+    private static let folderPetLimit = 50
+
+    private static func bytes(under folder: URL) -> Int {
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey])?.allObjects as? [URL] ?? []
+        return files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+    }
 
     /// Copies the pets in `source`, a pet's folder or a zip of one or more, into `directory`; returns their folders.
     static func add(_ source: URL, to directory: URL = userDirectory) throws -> [String] {
         let manager = FileManager.default
         var isFolder: ObjCBool = false
         guard manager.fileExists(atPath: source.path, isDirectory: &isFolder) else { throw Failure(message: "it is not there") }
-        if isFolder.boolValue { return try add(folders: folders(under: source, depth: 2), to: directory) }
+        if isFolder.boolValue {
+            let pets = folders(under: source, depth: 2)
+            // A folder has no archive limits: every pet's sheet is decoded and held until the copy, so it gets the zip's byte budget and a pet count.
+            guard pets.count <= folderPetLimit, pets.reduce(0, { $0 + bytes(under: $1) }) <= zipLimits.totalBytes else {
+                throw Failure(message: "the folder holds more than \(folderPetLimit) pets or is too large")
+            }
+            return try add(folders: pets, to: directory)
+        }
 
         let unpacked = manager.temporaryDirectory.appendingPathComponent("pet-\(UUID().uuidString)", isDirectory: true)
         defer { try? manager.removeItem(at: unpacked) }
@@ -140,7 +153,15 @@ extension PetPack {
     /// The menu's names for added pets: two pets with one name get their folder after it, so each row's title is its own.
     static func menuTitles(_ pets: [(folder: String, name: String)]) -> [String] {
         let counts = Dictionary(pets.map { ($0.name, 1) }, uniquingKeysWith: +)
-        return pets.map { counts[$0.name, default: 0] > 1 ? "\($0.name) (\($0.folder))" : $0.name }
+        var used: Set<String> = []
+        return pets.map { pet in
+            let base = counts[pet.name, default: 0] > 1 ? "\(pet.name) (\(pet.folder))" : pet.name
+            // A name that already holds a folder suffix can equal another pet's title: a counter keeps every row distinct.
+            var title = base, n = 2
+            while used.contains(title) { title = "\(base) \(n)"; n += 1 }
+            used.insert(title)
+            return title
+        }
     }
 
     /// A new folder called `base`, or `base-2`, `base-3`…: made without its parents, so a name another import has just
