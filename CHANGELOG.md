@@ -33,6 +33,10 @@
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
+- **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
+  displays and sliders. Compact Mode looks as it did (#1293).
+- **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
+  their old layout until something else redrew them (#1293).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
 

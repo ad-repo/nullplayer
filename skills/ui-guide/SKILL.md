@@ -989,6 +989,12 @@ Implementation rules:
   regions when `compactWindowEnabled` is true. Keep playback buttons, seek, volume,
   close/minimize hit targets consuming their own events. Menu-bar Compact Mode remains anchored
   and should not become draggable from the title/player bar.
+- **Pill look (Original and Metal skins).** The Compact Window has a rounder window and capsule tabs, panels
+  and sliders; Compact Mode and the full library keep the skin's own shapes.
+  `CompactModeWindowController.isFloatingMode` decides, pushed to
+  `ModernLibraryBrowserView.isFloatingCompactWindow`. The radii and metrics are in
+  `ModernSkin/PillLook.swift`; `ModernSkinRenderer.pill` and `ModernLibraryTab`'s `pill:` draw with
+  them. A skin's own slider images still win.
 - Live UI switching should exit Compact Window, rebuild the mode-dependent window layer, then
   re-enter Compact Window so the embedded classic/modern compact surface matches the new mode.
 

@@ -23,6 +23,15 @@ final class CompactPlayerBarView: NSView {
     private var duration: TimeInterval = 0
     private var currentTrack: Track?
 
+    /// The Compact Window's soft look: capsule panels and sliders.
+    var pill: Bool {
+        get { renderer.pill }
+        set {
+            renderer.pill = newValue
+            needsDisplay = true
+        }
+    }
+
     // Interaction state
     private var isDraggingSeek = false
     private var isDraggingVolume = false
