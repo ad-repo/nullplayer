@@ -113,7 +113,7 @@ class PlexManager {
     /// None since a fetch failed: whoever asked in vain is told of the next, whatever it brings.
     private var toldPlaylists: [PlexPlaylist]?
 
-    /// Counts playlist saves, so a list asked for before one does not replace the list fetched after it.
+    /// Counts playlist saves and refreshes, so a list asked for before one does not replace the list fetched after it.
     private var playlistRevision = 0
     
     /// Whether library content has been preloaded
@@ -789,7 +789,8 @@ class PlexManager {
         let revision = await MainActor.run { playlistRevision }
         let playlists: [PlexPlaylist]
         do { playlists = try await client.fetchPlaylists() } catch {
-            await MainActor.run { toldPlaylists = nil }
+            // Not one given up for a newer: the news that made it give up would be told again, without end.
+            if !Task.isCancelled { await MainActor.run { toldPlaylists = nil } }
             throw error
         }
         // On main, where `connect(to:)` changes the server: a list that lands after that is not kept as the

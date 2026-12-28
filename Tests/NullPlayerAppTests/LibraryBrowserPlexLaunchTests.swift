@@ -623,6 +623,10 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         PlexStub.playlistTitles = ["Rock"]
         let model = launch(on: home), playlists = SourcePlaylists(engine: AudioEngine())
         try await wait("loaded") { model.loadState == .idle && self.isHomeConnected && self.plex.isContentPreloaded }
+        // An open `.wmz` skin lists them too, and first.
+        let library = WMPLibrarySource()
+        let skin = LibrarySourceObserver(listed: { library.source }) { Task { _ = await library.rebuild() } }
+        defer { withExtendedLifetime(skin) {} }
         playlists.follow()
         try await wait("listed") { playlists.names.map(\.name) == ["Rock"] }
 
@@ -669,6 +673,10 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         let isChanged = await library.rebuild()
         XCTAssertFalse(isChanged)
         XCTAssertEqual(names(), [["Rock"], ["Ada Field"]])
+        XCTAssertTrue(plex.cachedPlaylists.isEmpty)
+        let isFetched = await library.fetch("playlist:7")
+        XCTAssertTrue(isFetched)
+        XCTAssertEqual(library.catalog.playlists.first?.tracks.count, 1, "one that was kept can be played")
 
         PlexStub.isListingOff = false
         let told = expectation(forNotification: PlexManager.playlistsDidChangeNotification, object: plex)
@@ -679,6 +687,45 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         await plex.preloadLibraryContent()
         _ = await library.rebuild()
         XCTAssertEqual(names(), [["Rock"], []], "loaded again, and without any")
+    }
+
+    /// A listing given up for a newer one is no failure: the list told of last is still no news. Otherwise a menu and
+    /// a skin, each asking again when told, would keep telling each other of a server without playlists.
+    func testAListingGivenUpIsNoFailure() async throws {
+        PlexStub.playlistTitles = []
+        readLogin()
+        await plex.serverRefreshTask?.value
+        _ = try await plex.fetchPlaylists()
+        var told = 0
+        let observer = NotificationCenter.default.addObserver(forName: PlexManager.playlistsDidChangeNotification, object: plex,
+                                                              queue: .main) { _ in told += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        PlexStub.playlistsAsked = []
+        let givenUp = Task { try await self.plex.fetchPlaylists() }
+        try await wait("asked") { !PlexStub.playlistsAsked.isEmpty }
+        givenUp.cancel()
+        let result = await givenUp.result
+        XCTAssertThrowsError(try result.get())
+        _ = try await plex.fetchPlaylists()
+        XCTAssertEqual(told, 0)
+    }
+
+    /// A playlist whose tracks were on their way when the catalog was rebuilt is asked for again, not taken as empty.
+    func testAPlaylistGivenUpForARebuildIsNotEmpty() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        readLogin()
+        await plex.serverRefreshTask?.value
+        home.save()
+        let library = WMPLibrarySource()
+        _ = await library.rebuild()
+        PlexStub.itemsDelay = 0.3
+        let first = Task { await library.fetch("playlist:7") }
+        try await wait("asked") { !PlexStub.itemsAsked.isEmpty }
+        _ = await library.rebuild()
+        _ = await first.value
+        let isFetched = await library.fetch("playlist:7")
+        XCTAssertTrue(isFetched)
+        XCTAssertEqual(library.catalog.playlists.first?.tracks.count, 1)
     }
 
     /// Two rebuilds of one source at once, as a fetched list begins another: the skin's views are loaded again for

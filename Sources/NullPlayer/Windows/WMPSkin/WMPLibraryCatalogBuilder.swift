@@ -118,7 +118,8 @@ final class WMPLibrarySource {
             guard let index = catalog.playlistIndex(id: id), !catalog.playlists[index].loaded
             else { return false }
             let tracks = await provider.loadPlaylist(id)
-            guard catalog.sourceID == sourceID, let index = catalog.playlistIndex(id: id)
+            // Given up for a rebuild: the new catalog is asked for it again, not told that it is empty.
+            guard !(tracks.isEmpty && Task.isCancelled), catalog.sourceID == sourceID, let index = catalog.playlistIndex(id: id)
             else { return false }
             catalog.playlists[index].tracks = append(tracks)
             catalog.playlists[index].loaded = true
@@ -262,9 +263,10 @@ struct WMPLibraryProvider {
                      "genre": sortedUnique(await manager.getGenres())]
                 },
                 loadPlaylist: { id in
-                    guard let playlist = manager.cachedPlaylists.first(where: { $0.id == id }),
-                          let fetched = try? await manager.fetchPlaylistTracks(
-                            playlistID: id, smartContent: playlist.smart ? playlist.content : nil)
+                    // The catalog can know one that a failed refresh left out of the cache.
+                    let playlist = manager.cachedPlaylists.first { $0.id == id }
+                    guard let fetched = try? await manager.fetchPlaylistTracks(
+                        playlistID: id, smartContent: playlist?.smart == true ? playlist?.content : nil)
                     else { return [] }
                     return manager.convertToTracks(fetched)
                 },
