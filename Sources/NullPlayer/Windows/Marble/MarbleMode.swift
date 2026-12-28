@@ -53,9 +53,12 @@ final class MarbleMode {
 
     private final class HiddenWindow {
         let window: NSWindow
+        /// The alpha the skin last asked for: what the window gets back on return.
         var alpha: CGFloat
         let ignoredMouse: Bool
         var observation: NSKeyValueObservation?
+        /// Set while this mode writes the window's alpha, so its own zero is not taken for the skin's.
+        var writing = false
 
         init(_ window: NSWindow) {
             self.window = window
@@ -168,7 +171,9 @@ final class MarbleMode {
     /// The skin on show, by the row ticked in the Skins menu: the one place that knows it for every family.
     private var skin: [String] {
         let mode = WindowManager.shared.uiMode
-        return [mode.rawValue] + ContextMenuBuilder.skinRows(for: mode).filter { $0.state == .on }.map(\.title)
+        // The cube picks a skin per face, which its menu rows do not list.
+        let faces = mode == .cube ? CubeState.faceSkinNames : []
+        return [mode.rawValue] + ContextMenuBuilder.skinRows(for: mode).filter { $0.state == .on }.map(\.title) + faces
     }
 
     private func tick() {
@@ -182,9 +187,10 @@ final class MarbleMode {
         }
     }
 
-    /// The windows that become marbles: every one the window manager knows, and the Viz Cube.
+    /// The windows that become marbles: every one the window manager knows, the DSP windows, the debug console and the Viz Cube.
     private var openWindows: [NSWindow] {
-        let windows = WindowManager.shared.visibleWindows() + [VizCubeWindowController.current?.window].compactMap { $0 }
+        let windows = WindowManager.shared.visibleWindows() + SoundEffectWindowController.openWindows
+            + [VizCubeWindowController.current?.window, WindowManager.shared.debugConsoleWindow].compactMap { $0 }
         return windows.filter(\.isVisible)
     }
 
@@ -193,9 +199,12 @@ final class MarbleMode {
         var found: MarbleBlockers = []
         if !windows.contains(where: { $0.alphaValue > 0 }) { found.insert(.noWindows) }
         if manager.compactModeEnabled || manager.compactWindowEnabled { found.insert(.compact) }
-        if windows.contains(where: { $0.styleMask.contains(.fullScreen) })
+        // A custom fullscreen (ProjectM, PeppyMeter) is a window at the screen saver level, as `VisualizationGLView` finds it.
+        if windows.contains(where: { $0.styleMask.contains(.fullScreen) || $0.level == .screenSaver })
             || (manager.mainWindowController as? CubeWindowController)?.isZen == true { found.insert(.fullScreen) }
-        if NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0.attachedSheet != nil }) { found.insert(.modal) }
+        // The account and station dialogs are plain windows at `.modalPanel`: no session, no sheet.
+        if NSApp.modalWindow != nil
+            || NSApp.windows.contains(where: { $0.attachedSheet != nil || ($0.isVisible && $0.level == .modalPanel) }) { found.insert(.modal) }
         if NSApp.isHidden { found.insert(.hidden) }
         if manager.isVideoPlaying { found.insert(.videoPlaying) }
         return found
@@ -235,12 +244,13 @@ final class MarbleMode {
         for entry in hidden {
             entry.window.alphaValue = 0
             if entry.window === videoWindow { entry.window.ignoresMouseEvents = true }
-            // A skin's script may fade its window meanwhile: the window gets that alpha when it is back.
-            // ponytail: a fade all the way to 0 is not told from this mode's own and is lost.
+            // A skin's script may fade its window meanwhile: the window gets that alpha when it is back, zero included.
             entry.observation = entry.window.observe(\.alphaValue) { [weak entry] window, _ in
-                guard let entry, window.alphaValue != 0 else { return }
+                guard let entry, !entry.writing else { return }
                 entry.alpha = window.alphaValue
+                entry.writing = true
                 window.alphaValue = 0
+                entry.writing = false
             }
         }
     }

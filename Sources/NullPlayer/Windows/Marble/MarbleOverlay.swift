@@ -45,9 +45,10 @@ final class MarbleOverlay: NSPanel {
     /// stand for can go without a gap.
     func drop(shrinking: Bool, onFirstFrame: @escaping () -> Void) {
         world.onFirstFrame = { DispatchQueue.main.async(execute: onFirstFrame) }
-        world.onRest = { [weak self] in 
+        world.onRest = { [weak self] seen in
             DispatchQueue.main.async {
-                guard let self, self.marbleView.isRunning, !self.world.isTouched else { return }
+                // A change made since, a grab included, is still to come to rest.
+                guard let self, self.marbleView.isRunning, self.world.changeCount == seen else { return }
                 self.marbleView.isRunning = false
                 #if DEBUG
                 NSLog("Marble: at rest, rendering paused")

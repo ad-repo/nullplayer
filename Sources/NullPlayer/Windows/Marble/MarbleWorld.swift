@@ -32,9 +32,9 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     let scene = SCNScene()
     let camera = SCNNode()
     var titles: [String] { marbles.map(\.title) }
-    /// Both are called on the render thread.
+    /// Both are called on the render thread; `onRest` with the `changeCount` the marbles came to rest after.
     var onFirstFrame: (() -> Void)?
-    var onRest: (() -> Void)?
+    var onRest: ((Int) -> Void)?
 
     private let size: CGSize
     private var marbles: [Marble] = []
@@ -52,6 +52,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     private let dockNode = SCNNode()
     /// Physics and body edits from the main thread, run on the render thread before the next step.
     private var edits: [() -> Void] = []
+    /// How many changes `edit` has queued, drained or not.
+    private var editCount = 0
     private var lastFrame: TimeInterval?
     private var stillSince: TimeInterval?
 
@@ -193,8 +195,14 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
 
     /// Queues a change to the scene or a body for the render thread, where SceneKit steps the physics.
     private func edit(_ change: @escaping () -> Void) {
-        lock.withLock { edits.append(change) }
+        lock.withLock {
+            edits.append(change)
+            editCount += 1
+        }
     }
+
+    /// Changes made so far, for telling a rest report from a change that came after it.
+    var changeCount: Int { lock.withLock { editCount } }
 
     /// Resizes the marbles where they are, each still standing where it stood.
     func setMarbleSize(_ marbleSize: MarbleSize) {
@@ -258,8 +266,6 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     // MARK: - The hand (main thread)
 
     var isHolding: Bool { lock.withLock { hold != nil } }
-    /// Something has changed that no step has seen yet, or a marble is held: not the time to pause.
-    var isTouched: Bool { lock.withLock { hold != nil || !edits.isEmpty } }
 
     /// The marble under a point of the panel, the nearest if two are.
     func marble(at point: CGPoint) -> Int? {
@@ -323,7 +329,11 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
 
     func renderer(_ renderer: SCNSceneRenderer, didSimulatePhysicsAtTime time: TimeInterval) {
         guard !scene.isPaused else { return }
-        for change in lock.withLock({ () -> [() -> Void] in defer { edits = [] }; return edits }) { change() }
+        let (changes, seen) = lock.withLock { () -> ([() -> Void], Int) in
+            defer { edits = [] }
+            return (edits, editCount)
+        }
+        for change in changes { change() }
         let (held, marbles, glassPull, dock) = lock.withLock { (hold, self.marbles, self.glassPull, dockTarget) }
         let dockMoves = moveDock(to: dock, elapsed: min(max(time - (lastFrame ?? time), 0), 1.0 / 20))
         lastFrame = time
@@ -364,7 +374,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         lock.withLock { centres = places }
         guard !moving else { return stillSince = nil }
         // A marble at the top of a throw is still for a moment too.
-        if let since = stillSince { if time - since > 0.5 { stillSince = nil; onRest?() } } else { stillSince = time }
+        if let since = stillSince { if time - since > 0.5 { stillSince = nil; onRest?(seen) } } else { stillSince = time }
     }
 
     /// Brings a marble's spin `grip` of the way to rolling on the glass. The physics knows only the edges, so
@@ -382,8 +392,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     /// Wider and fainter the higher the marble is.
     private func castShadow(of marble: Marble, at place: SCNVector3) {
         let r = marble.radius / Self.scale
-        var ground = Self.floor / Self.scale
-        if let dockPlace, dockPlace.minX / Self.scale < place.x, place.x < dockPlace.maxX / Self.scale { ground = max(ground, dockPlace.maxY / Self.scale) }
+        let centre = CGPoint(x: place.x * Self.scale, y: place.y * Self.scale)
+        let ground = MarbleGeometry.shadowGround(floor: Self.floor, dock: dockPlace, centre: centre) / Self.scale
         let height = max(0, (place.y - r - ground) / (r * 4))
         marble.shadow.position = SCNVector3(place.x, ground, -4)
         marble.shadow.scale = SCNVector3(1 + height * 0.5, 1 + height * 0.5, 1)

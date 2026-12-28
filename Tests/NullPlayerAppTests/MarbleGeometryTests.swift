@@ -65,6 +65,15 @@ final class MarbleGeometryTests: XCTestCase {
         XCTAssertNil(MarbleGeometry.dockBlock(CGRect(x: 2300, y: 0, width: 802, height: 82), in: area), "another screen")
     }
 
+    /// A marble's shadow falls on the Dock only from above it and over it; below a side Dock it is on the floor.
+    func testAShadowFallsOnTheDockOnlyFromAbove() {
+        let dock = CGRect(x: 0, y: 200, width: 60, height: 600)
+        XCTAssertEqual(MarbleGeometry.shadowGround(floor: 2, dock: dock, centre: CGPoint(x: 40, y: 42)), 2, "below a side Dock")
+        XCTAssertEqual(MarbleGeometry.shadowGround(floor: 2, dock: dock, centre: CGPoint(x: 40, y: 900)), 800, "above it")
+        XCTAssertEqual(MarbleGeometry.shadowGround(floor: 2, dock: dock, centre: CGPoint(x: 200, y: 900)), 2, "beside it")
+        XCTAssertEqual(MarbleGeometry.shadowGround(floor: 2, dock: nil, centre: CGPoint(x: 40, y: 900)), 2, "no Dock")
+    }
+
     func testAHidingDockGrowsInFromItsEdge() {
         let screen = CGRect(x: 0, y: 0, width: 1800, height: 1169)
         func out(_ dock: CGRect) -> CGRect { MarbleGeometry.dockFrame(dock, thickness: 82, in: screen) }

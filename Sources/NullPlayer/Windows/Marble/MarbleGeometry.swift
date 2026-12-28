@@ -49,6 +49,13 @@ enum MarbleGeometry {
         return CGRect(x: isLeft ? shape.maxX - dockDepth : shape.minX, y: shape.minY, width: dockDepth, height: shape.height)
     }
 
+    /// The height, in points, a marble's shadow falls on: the floor, or the Dock block's top for a marble above it and over it.
+    /// Below a side Dock the marble is over the floor, whatever its x.
+    static func shadowGround(floor: CGFloat, dock: CGRect?, centre: CGPoint) -> CGFloat {
+        guard let dock, dock.minX < centre.x, centre.x < dock.maxX, centre.y >= dock.maxY else { return floor }
+        return max(floor, dock.maxY)
+    }
+
     /// The pull of a hand on a marble moving at `velocity` with the pointer `offset` away: it heads there,
     /// slowing as it nears, and is only so strong. Held against a pile it leans on it; setting the marble's
     /// velocity instead, which no pile can resist, scatters the pile and shakes for as long as it is held.

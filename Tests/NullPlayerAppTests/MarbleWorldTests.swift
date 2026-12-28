@@ -49,7 +49,7 @@ final class MarbleWorldTests: XCTestCase {
         let (world, renderer) = world(6)
         var restedAt: TimeInterval?
         let start = clock
-        world.onRest = { restedAt = restedAt ?? self.clock - start }
+        world.onRest = { _ in restedAt = restedAt ?? self.clock - start }
         step(renderer, seconds: 12)
         XCTAssertNotNil(restedAt, "rendering never pauses")
         for index in 0..<6 {
@@ -119,7 +119,8 @@ final class MarbleWorldTests: XCTestCase {
     /// Out again, all are back down.
     func testTheDockLiftsMarbles() {
         let (world, renderer) = world(6)
-        let hidden = CGRect(x: 300, y: -MarbleGeometry.dockDepth, width: 800, height: MarbleGeometry.dockDepth)
+        // So wide that six marbles cannot all lie beside it.
+        let hidden = CGRect(x: 100, y: -MarbleGeometry.dockDepth, width: size.width - 200, height: MarbleGeometry.dockDepth)
         world.setDock(hidden)
         step(renderer, seconds: 12)
         world.setDock(hidden.offsetBy(dx: 0, dy: 82))
@@ -127,13 +128,13 @@ final class MarbleWorldTests: XCTestCase {
         var lifted = 0
         for index in 0..<6 {
             let frame = world.frame(of: index)
-            if frame.midX > 300, frame.midX < 1100 {
+            if frame.midX > hidden.minX, frame.midX < hidden.maxX {
                 lifted += 1
                 XCTAssertGreaterThan(frame.minY, 79, "\(index) is inside the Dock: \(frame)")
             } else {
                 XCTAssertLessThan(frame.minY, 82, "\(index) hangs: \(frame)")
                 // The circle, not its square: one may lean on the Dock's corner.
-                let gap = hypot(frame.midX - min(max(frame.midX, 300), 1100), max(frame.midY - 82, 0))
+                let gap = hypot(frame.midX - min(max(frame.midX, hidden.minX), hidden.maxX), max(frame.midY - 82, 0))
                 XCTAssertGreaterThan(gap, frame.width / 2 - 4, "\(index) is in its side: \(frame)")
             }
         }
@@ -153,7 +154,7 @@ final class MarbleWorldTests: XCTestCase {
             world.setDock(hidden.offsetBy(dx: 3.1, dy: height))
             step(renderer, seconds: 1)
             var rests = 0
-            world.onRest = { rests += 1 }
+            world.onRest = { _ in rests += 1 }
             step(renderer, seconds: 14)
             XCTAssertGreaterThan(rests, 0, "never at rest on a Dock of \(height)")
         }
@@ -221,9 +222,9 @@ final class MarbleWorldTests: XCTestCase {
                 renderer.update(atTime: clock)
                 places.append(CGPoint(x: world.frame(of: 0).midX, y: world.frame(of: 0).midY))
             }
-            // Travel that got it nowhere: one still working its way down through a pile moves, but does not shake.
-            let travel = zip(places.dropFirst(), places).map { hypot($0.x - $1.x, $0.y - $1.y) }.reduce(0, +)
-            let shake = travel - hypot(places.last!.x - places[0].x, places.last!.y - places[0].y)
+            // Only steps that turn back on the one before: a marble may still roll over another into its corner.
+            let steps = zip(places.dropFirst(), places).map { CGVector(dx: $0.x - $1.x, dy: $0.y - $1.y) }
+            let shake = zip(steps.dropFirst(), steps).filter { $0.dx * $1.dx + $0.dy * $1.dy < 0 }.map { hypot($0.0.dx, $0.0.dy) }.reduce(0, +)
             XCTAssertLessThan(shake, count == 1 ? 0.5 : 5, "towards \(target) among \(count)")
         }
     }
@@ -239,6 +240,19 @@ final class MarbleWorldTests: XCTestCase {
         let thrown = world.frame(of: 0)
         step(renderer, seconds: 0.2)
         XCTAssertGreaterThan(world.frame(of: 0).midX, thrown.midX + 40)
+    }
+
+    /// Every change counts, so a rest reported before it can be told apart from the rest after it.
+    func testEveryChangeCounts() {
+        let (world, renderer) = world(1)
+        step(renderer, seconds: 0.1)
+        let before = world.changeCount
+        world.setGravity([0, -1, 0])
+        world.setMarbleSize(.large)
+        world.setDock(CGRect(x: 0, y: 0, width: 400, height: 80))
+        XCTAssertEqual(world.changeCount, before + 3)
+        step(renderer, seconds: 0.1)
+        XCTAssertEqual(world.changeCount, before + 3, "stepping makes no change")
     }
 
     func testRendersEveryStyle() throws {

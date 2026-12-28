@@ -30,9 +30,16 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
   passing clicks at alpha 0. `WMPVideoSurface` already writes the video window's, so `hide` switches that one.
   The overlay's own is switched by a 60 Hz look at the pointer.
 - Windows on other screens become marbles too, on the player's screen, and are hidden with the rest.
-- A script's new alpha while marbled is kept and given to the window on return.
-- **The windows come back by themselves** when the set of open windows or the skin changes, the displays change,
-  Compact Mode starts (its sweep would otherwise adopt the panel), or the Dock icon is clicked.
+- The windows are `WindowManager.visibleWindows()`, plus the DSP windows (`SoundEffectWindowController.openWindows`),
+  the debug console and the Viz Cube (`MarbleMode.openWindows`). A window kind the window manager does not list goes in `MarbleMode.openWindows`.
+- A script's new alpha while marbled is kept and given to the window on return, zero included: the observer ignores
+  the mode's own writes by `HiddenWindow.writing`, not by the value.
+- **Blockers:** `.fullScreen` covers a `.fullScreen` style, a `.screenSaver`-level window (ProjectM and PeppyMeter's
+  custom fullscreen) and the Cube's zen. `.modal` covers a modal session, an attached sheet, and a visible `.modalPanel`
+  window (the account and station dialogs, which have neither).
+- **The windows come back by themselves** when the set of open windows or the skin changes (the skin includes the Cube's
+  face skins), the displays change, Compact Mode starts (its sweep would otherwise adopt the panel), or the Dock icon is clicked.
+- Compact Mode's orphan sweep skips `MarbleOverlay`: the dismissing panel fades out on its own.
 
 ## Physics traps
 
@@ -58,10 +65,11 @@ Other GPU-drawn views (the Metal spectrum) come out blank. Pictures are taken on
   window is on screen from the start of the slide in to the end of the slide out. Hence the thickness worked out from the icon size, the slide at the Dock's measured pace, and marbles that
   come down about 0.2 s after the Dock does. Accessibility is exact but needs the user's permission. A test
   that feeds `setDock` proves only the physics: check the reader against the real Dock.
-- **Rendering stops once every marble is at rest** (`onRest`); anything that moves one sets `isRunning` again.
+- **Rendering stops once every marble is at rest** (`onRest`); anything that moves one sets `isRunning` again. The
+  rest carries the `MarbleWorld.changeCount` it had seen, and the pause is skipped if a change came after it.
 - **Main-thread edits to the physics wait for the render thread.** Gravity, a resize, a grab's restitution and a
   release go through `MarbleWorld.edit`, which the next physics step runs. The caller sets `isRunning`, or a paused
-  scene would hold them; `isTouched` keeps a pause already on its way from landing on top of one.
+  scene would hold them.
 
 ## The motion sensor
 
@@ -69,8 +77,8 @@ There is no public API. `MarbleTilt` reads HID page 0xFF00 usage 3 (transport SP
 the `AppleSPUHIDDriver` with `dispatchAccel` is told to report, which needs no admin right (measured on a
 Mac17,2, macOS 27.3). It is on only while there are marbles, and the driver's values are put back after. macOS
 marks the service `motionRestrictedService`, so a later release may refuse; the marbles then keep plain gravity.
-Only `stop()` puts the driver back, so a crash while marbles are up leaves it reporting at 16 ms until the next
-restart. The lid is asked for about six times a second, on the main thread, at 0.7 ms a call.
+Only `stop()` puts the driver back: a normal quit does it through `applicationWillTerminate` (`restore()`), a crash
+leaves it reporting at 16 ms until the next restart. The lid is asked for about six times a second, on the main thread, at 0.7 ms a call.
 
 Readings are gravity in the base's axes (right, away from the user, out of the keyboard; -1 up on a desk).
 `MarbleGeometry.screenGravity` turns them into gravity along the screen with the lid's angle (page 0x20 usage 0x8A,

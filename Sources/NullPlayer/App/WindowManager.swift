@@ -3106,6 +3106,8 @@ class WindowManager {
             // These windows are allowed to remain visible in Compact Mode (see orderOutRegularWindows).
             if window === videoPlayerWindowController?.window { continue }
             if window === debugWindowController?.window { continue }
+            // A marble drop's panel fades out on its own; taken here, Compact Mode would order it front again on exit.
+            if window is MarbleOverlay { continue }
             // A drop shadow follows its own window in and out, the video player's included.
             if window is SkinShadowWindow { continue }
             if isSystemOrTransientWindow(window) { continue }
@@ -4094,6 +4096,9 @@ class WindowManager {
         toggleProjectMFullscreen()
     }
     
+    /// The debug console's window, once it has been opened.
+    var debugConsoleWindow: NSWindow? { debugWindowController?.window }
+
     /// Whether the debug console window is visible
     var isDebugWindowVisible: Bool {
         debugWindowController?.window?.isVisible == true
