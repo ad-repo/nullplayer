@@ -244,10 +244,11 @@ Published value is `effectiveStreamTitle`:
 UI should consume only `streamMetadataDidChangeNotification` and not assume ICY is always present.
 
 **Showing the song.** Over a station the engine's `currentTrack` stays the station's track, whose title is the
-station's name. `Track.asPlaying` (`Radio/Track+RadioSong.swift`) is that track with the station's song as its
-artist and title, split at the first `" - "` as AIMP 5.40 splits it (a second dash stays in the title; a text
-without one is all title), and is what each skin family's host, the compact player bar and Control Center read.
-Anything new that shows the playing track's title reads it too. Playlist rows keep the station's name, except an
+station's name. `AudioEngine.playingTrack` (`Radio/AudioEngine+RadioSong.swift`) is that track with the station's song
+as its artist and title, split at the first `" - "` as AIMP 5.40 splits it (a second dash stays in the title; a text
+without one is all title), and no album (a station's is its genre). It is what each skin family's host, the compact
+player bar and Control Center read, and anything new that shows the playing track's title reads it too.
+`AudioEngine.radioSong` is the song's text as sent. Playlist rows keep the station's name, except an
 AIMP skin's playing row, which AIMP writes the song into. The Classic and Original main windows show
 `RadioManager.statusText` instead, which also says connecting and reconnecting, and the phone remote puts the
 station in the artist's line.

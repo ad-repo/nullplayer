@@ -17,8 +17,8 @@ protocol MainWindowProviding: ModeDependentWindow {
     /// Update the displayed track info (title, artist, bitrate, etc.)
     func updateTrackInfo(_ track: Track?)
 
-    /// The playing station named another song, or none; the track is the same one (`Track.asPlaying`).
-    func radioSongDidChange()
+    /// The station playing as `track` named another song, or none (`AudioEngine.playingTrack`).
+    func radioSongDidChange(_ track: Track?)
 
     /// Update video track info display
     func updateVideoTrackInfo(title: String, artworkTrack: Track?)
@@ -79,7 +79,7 @@ extension MainWindowProviding {
 
     func clampRestoredFrame(_ frame: NSRect) -> NSRect { frame }
 
-    func radioSongDidChange() { updateTrackInfo(WindowManager.shared.audioEngine.currentTrack) }
+    func radioSongDidChange(_ track: Track?) { updateTrackInfo(track) }
 
     func playlistContentDidChange() {}
 

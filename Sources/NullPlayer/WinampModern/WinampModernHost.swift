@@ -625,7 +625,7 @@ final class WinampModernAudioEngineHost: WinampModernHost {
         get { Int(engine.sweetFadeDuration.rounded()) }
         set { engine.sweetFadeDuration = TimeInterval(newValue) }
     }
-    var trackTitle: String { videoSession()?.title ?? engine.currentTrack?.asPlaying.title ?? "" }
+    var trackTitle: String { videoSession()?.title ?? engine.playingTrack?.title ?? "" }
 
     /// **During a film, everything but the title and the clock answers empty.** A skin hides a line
     /// that comes back `""` — the same "never invent a placeholder" rule `playItemMetadata` follows —
@@ -633,12 +633,12 @@ final class WinampModernAudioEngineHost: WinampModernHost {
     /// the film's title, which is what the readouts did before this.
     var trackArtist: String {
         guard videoSession() == nil else { return "" }
-        return engine.currentTrack?.asPlaying.artist ?? ""
+        return engine.playingTrack?.artist ?? ""
     }
 
     var trackAlbum: String {
         guard videoSession() == nil else { return "" }
-        return engine.currentTrack?.album ?? ""
+        return engine.playingTrack?.album ?? ""
     }
     /// The library row for the playing track, looked up once per track rather than once per key —
     /// a file-info panel asks for a dozen fields in a row, and each one would otherwise take the
@@ -762,7 +762,7 @@ final class WinampModernAudioEngineHost: WinampModernHost {
         // stored; the film that is actually on screen wins over it.
         if let session = videoSession() { return session.title }
         if let trackLoadFailureMessage { return trackLoadFailureMessage }
-        guard let track = engine.currentTrack?.asPlaying else { return "" }
+        guard let track = engine.playingTrack else { return "" }
         guard let artist = track.artist, !artist.isEmpty else { return track.title }
         return "\(artist) - \(track.title)"
     }

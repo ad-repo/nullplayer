@@ -134,7 +134,7 @@ final class PlexampSkinHost {
         // The server's length where it keeps one, as Plexamp shows it, else the decoded one.
         let duration = track == nil ? 0 : library.duration > 0 ? library.duration : max(0, engine.duration.isFinite ? engine.duration : 0)
         let bitrate = library.bitrate > 0 ? library.bitrate : (track?.bitrate ?? 0)
-        return Moment(track: track?.asPlaying, library: library, duration: duration,
+        return Moment(track: engine.playingTrack, library: library, duration: duration,
                       position: scrubPosition.map { $0 * duration } ?? max(0, engine.currentTime.isFinite ? engine.currentTime : 0),
                       codec: library.codec.isEmpty ? (track?.url.pathExtension.uppercased() ?? "") : library.codec,
                       sampleRate: library.sampleRate > 0 ? library.sampleRate : (track?.sampleRate ?? 0), bitrate: bitrate,

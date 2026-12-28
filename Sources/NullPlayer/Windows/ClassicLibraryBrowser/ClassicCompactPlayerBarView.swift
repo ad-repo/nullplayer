@@ -49,7 +49,7 @@ final class ClassicCompactPlayerBarView: NSView {
 
     private var currentTime: TimeInterval = 0
     private var duration: TimeInterval = 0
-    private var currentTrack: Track?
+    private var title = ""
 
     private var isDraggingSeek = false
     private var isDraggingVolume = false
@@ -301,7 +301,6 @@ final class ClassicCompactPlayerBarView: NSView {
     private func drawTitle(renderer: SkinRenderer, context: CGContext) {
         let region = titleRect
         guard region.width > 0 else { return }
-        let title = (currentTrack?.asPlaying.displayTitle ?? "").uppercased()
         guard !title.isEmpty else { return }
 
         context.saveGState()
@@ -493,9 +492,8 @@ final class ClassicCompactPlayerBarView: NSView {
         marqueeTimer?.invalidate()
         let timer = Timer(timeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
             guard let self, self.window?.isVisible == true else { return }
-            let title = (self.currentTrack?.asPlaying.displayTitle ?? "").uppercased()
-            guard !title.isEmpty else { return }
-            let textWidth = CGFloat(title.count) * SkinElements.TextFont.charWidth
+            guard !self.title.isEmpty else { return }
+            let textWidth = CGFloat(self.title.count) * SkinElements.TextFont.charWidth
             guard self.titleRect.width > 0, textWidth > self.titleRect.width else { return }
             self.marqueeOffset += 1
             self.needsDisplay = true
@@ -518,7 +516,7 @@ final class ClassicCompactPlayerBarView: NSView {
     }
 
     func updateTrackInfo(_ track: Track?) {
-        currentTrack = track
+        title = (track?.displayTitle ?? "").uppercased()
         marqueeOffset = 0
         needsDisplay = true
     }

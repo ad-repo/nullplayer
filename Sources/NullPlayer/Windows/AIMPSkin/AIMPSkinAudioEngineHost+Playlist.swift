@@ -81,9 +81,9 @@ extension AIMPSkinAudioEngineHost {
         var texts: [PlaylistKey: (title: String, seconds: Int)] = [:]
         var unsized: [URL] = []
         // AIMP 5.40 writes a station's song into the row that is playing.
-        let playing = engine.currentTrack?.id
+        let playing = engine.currentTrack?.id, song = engine.radioSong
         let rows = engine.playlist.map { entry -> AIMPSkinPlayerSnapshot.Playlist.Row in
-            let track = entry.id == playing ? entry.asPlaying : entry
+            let track = song.flatMap { entry.id == playing ? entry.playing($0) : nil } ?? entry
             let key = PlaylistKey(track, fields: fields)
             let text = texts[key] ?? playlistTextCache[key] ?? (fields.text(for: track),
                                                                 track.duration.map(Self.seconds) ?? 0)
@@ -91,7 +91,7 @@ extension AIMPSkinAudioEngineHost {
             let bytes = fileSizes[track.url]
             if bytes == nil, track.url.isFileURL, !unreadableSizes.contains(track.url) { unsized.append(track.url) }
             // Grouped as AIMP groups a playlist by default: by the file's folder; a stream by its album.
-            let group = track.url.isFileURL ? track.url.deletingLastPathComponent().lastPathComponent : track.album ?? ""
+            let group = track.url.isFileURL ? track.url.deletingLastPathComponent().lastPathComponent : entry.album ?? ""
             return .init(title: text.title, seconds: text.seconds, bytes: bytes ?? 0, group: group,
                          codec: track.url.pathExtension.uppercased(), sampleRate: track.sampleRate ?? 0, bitrate: track.bitrate ?? 0)
         }

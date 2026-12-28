@@ -173,7 +173,7 @@ final class WMPAudioEngineHost: WMPHost {
         case .playing: state = scanState ?? .playing
         case .paused: state = .paused
         }
-        let track = engine.currentTrack?.asPlaying
+        let track = engine.playingTrack
         let playlistItems = engine.playlist.prefix(4_096).map {
             WMPPlaylistItemSnapshot(title: $0.title, artist: $0.artist ?? "",
                                     duration: Self.finite($0.duration ?? 0),
@@ -193,6 +193,7 @@ final class WMPAudioEngineHost: WMPHost {
             metadata: WMPMediaMetadata(title: track?.title ?? "", artist: track?.artist ?? "",
                                        album: track?.album ?? "",
                                        sourceURL: Self.sourceURLSpelling(track?.url)),
+            radioSong: engine.radioSong,
             playlistIndex: engine.currentIndex, playlistCount: engine.playlist.count,
             playlistItems: playlistItems,
             equalizer: WMPEqualizerSnapshot(enabled: engine.isEQEnabled(),
@@ -206,7 +207,6 @@ final class WMPAudioEngineHost: WMPHost {
                 preamp: Double(engine.getPreamp()), gains: classicGains.map(Double.init)),
             effects: WMPEffectsSnapshot(type: effects.current.id, title: effects.current.title,
                                        preset: effects.preset, presetTitle: effects.presetTitle))
-        if track?.isRadioOrigin == true { result.radioSong = RadioManager.shared.currentMetadataTitle }
         // Also the title, while nothing is loaded: most skins print `currentMedia.name` and never
         // `player.status`, the same reason a `.wal` songticker prints the failure.
         if track == nil, state == .stopped, let failure = trackLoadFailureMessage {

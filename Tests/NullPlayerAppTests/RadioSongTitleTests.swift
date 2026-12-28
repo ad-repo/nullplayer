@@ -5,20 +5,20 @@ import XCTest
 @MainActor
 final class RadioSongTitleTests: XCTestCase {
     private let radio = RadioManager.shared
-    private let station = RadioStation(name: "Harbor FM", url: URL(string: "http://radio-test.invalid/live")!)
+    /// One of the stations already there: adding one of the test's own would save it.
+    private var station: RadioStation!
     private let engine = AudioEngine()
 
     override func setUp() async throws {
         _ = NSApplication.shared
         radio.stop()
-        radio.addStation(station)
+        station = try XCTUnwrap(radio.stations.first)
         radio.reactivateIfNeeded(for: station.url)
         play(station.toTrack(), in: engine)
     }
 
     override func tearDown() async throws {
         radio.stop()
-        radio.removeStation(station)
     }
 
     private func play(_ track: Track, in engine: AudioEngine) {
@@ -39,24 +39,33 @@ final class RadioSongTitleTests: XCTestCase {
         XCTAssertEqual(split(" - Blue Harbor"), [nil, " - Blue Harbor"])
     }
 
-    func testOnlyAStationTakesTheSong() {
-        let track = station.toTrack()
-        XCTAssertEqual(track.asPlaying.title, "Harbor FM", "no song named yet")
+    func testAStationsTrackTakesTheSongAndDropsItsAlbum() {
+        let track = Track(url: station.url, title: "Harbor FM", album: "Ambient")
+        let song = track.playing("The Lanterns - Blue Harbor")
+        XCTAssertEqual([song.artist, song.title, song.album], ["The Lanterns", "Blue Harbor", nil])
+        XCTAssertEqual(song.id, track.id, "the same track")
+        XCTAssertNil(track.playing("Station break").artist)
+    }
+
+    func testOnlyAPlayingStationTakesTheSong() {
+        XCTAssertEqual(engine.playingTrack?.title, station.name, "no song named yet")
         name("The Lanterns - Blue Harbor")
-        XCTAssertEqual(track.asPlaying.displayTitle, "The Lanterns - Blue Harbor")
-        XCTAssertEqual(track.asPlaying.id, track.id, "the same track")
-        XCTAssertEqual(track.title, "Harbor FM")
-        XCTAssertEqual(Track(url: station.url, title: "A file").asPlaying.title, "A file")
+        XCTAssertEqual(engine.playingTrack?.displayTitle, "The Lanterns - Blue Harbor")
+        XCTAssertEqual(engine.currentTrack?.title, station.name)
+        engine.currentTrack = engine.playlist[1]
+        XCTAssertEqual(engine.playingTrack?.title, "Other")
+        XCTAssertNil(engine.radioSong)
+        engine.currentTrack = engine.playlist[0]
         radio.stop()
-        XCTAssertEqual(track.asPlaying.title, "Harbor FM", "the station's name comes back")
+        XCTAssertEqual(engine.playingTrack?.title, station.name, "the station's name comes back")
     }
 
     func testEverySkinFamilyReadsTheSong() {
         name("The Lanterns - Blue Harbor")
 
         let wal = WinampModernAudioEngineHost(engine: engine)
-        XCTAssertEqual([wal.trackArtist, wal.trackTitle, wal.trackDisplayTitle],
-                       ["The Lanterns", "Blue Harbor", "The Lanterns - Blue Harbor"])
+        XCTAssertEqual([wal.trackArtist, wal.trackTitle, wal.trackAlbum, wal.trackDisplayTitle],
+                       ["The Lanterns", "Blue Harbor", "", "The Lanterns - Blue Harbor"])
 
         let wmp = WMPAudioEngineHost(audioEngine: engine).snapshot
         XCTAssertEqual([wmp.metadata.artist, wmp.metadata.title], ["The Lanterns", "Blue Harbor"])
@@ -69,7 +78,7 @@ final class RadioSongTitleTests: XCTestCase {
     }
 
     /// Stopped, an AIMP skin has no playing track, but the row holds what the station plays, as AIMP's does.
-    func testAnAIMPSkinsPlayingRowTakesTheSong() {
+    func testAnAIMPSkinsPlayingRowAndPlayerTakeTheSong() {
         let host = AIMPSkinAudioEngineHost(engine: engine) {}
         defer { host.stop() }
         func titles() -> [String] {
@@ -77,13 +86,17 @@ final class RadioSongTitleTests: XCTestCase {
             host.refreshPlaylist()
             return host.snapshot().playlist.rows.map(\.title)
         }
-        XCTAssertEqual(titles(), ["Harbor FM", "Other"])
+        XCTAssertEqual(titles(), [station.name, "Other"])
         name("The Lanterns - Blue Harbor")
         XCTAssertEqual(titles(), ["The Lanterns - Blue Harbor", "Other"])
         name("Ada Field - Paper Moons")
         XCTAssertEqual(titles(), ["Ada Field - Paper Moons", "Other"])
-        // Its own playing track is the same reading as every family's.
-        XCTAssertEqual(engine.playlist[0].title, "Harbor FM", "the queue keeps the station")
+        XCTAssertEqual(host.snapshot().playlist.rows[0].group, station.genre ?? "", "still in the station's group")
+        XCTAssertEqual(engine.playlist[0].title, station.name, "the queue keeps the station")
+        XCTAssertEqual(host.snapshot().title, "", "stopped")
+        engine.state = .paused
+        let player = host.snapshot()
+        XCTAssertEqual([player.artist, player.title, player.album], ["Ada Field", "Paper Moons", ""])
     }
 
     func testAPlexampSkinReadsTheSong() throws {
