@@ -2480,8 +2480,9 @@ final class WinampModernMainView: NSView {
     }
 
     func updateTrackInfo() {
-        // `onTitleChange` is per *track*, not per redraw: `beat.m` resets its running VU maximum from
-        // it, so firing it on every info refresh would keep rescaling the beat animation mid-song.
+        // `onTitleChange` is per *track*, or per song a radio station names, not per redraw: `beat.m` resets
+        // its running VU maximum from it, so firing it on every info refresh would keep rescaling the beat
+        // animation mid-song.
         let title = host.trackDisplayTitle
         if title != lastPostedTitle {
             lastPostedTitle = title

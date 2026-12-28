@@ -16,9 +16,13 @@
   were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
   Style** picks Glass, Cat's-Eye, Steel or Galaxy, and **Marble Size** Small, Medium or Large. On Apple silicon
   MacBooks they roll as you tilt the Mac. The Dock stops them, and lifts them when it slides in (#1281).
+- **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
+  you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
 
 ### Fixes and improvements
 
+- **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
+  and in Control Center. Only Classic and Original showed it (#1262).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).

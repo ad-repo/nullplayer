@@ -157,7 +157,7 @@ final class CompactModeWindowController: NSWindowController {
 
     func seedFromAudioEngine() {
         let engine = WindowManager.shared.audioEngine
-        browserController.updateCompactBarTrack(engine.currentTrack)
+        browserController.updateCompactBarTrack(engine.playingTrack)
         browserController.updateCompactBarTime(current: engine.currentTime, duration: engine.duration)
         browserController.updateCompactBarPlaybackState()
     }
