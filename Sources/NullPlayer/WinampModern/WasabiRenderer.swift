@@ -1697,6 +1697,9 @@ final class WasabiSceneRenderer {
 
     // MARK: - Embedded component hosting
 
+    /// `gridBorder(of:)`'s answers, by the grid's art: `componentHolders()` is asked every turn.
+    var gridBorders: [String: NSEdgeInsets] = [:]
+
     /// Every `windowholder`/`componentbucket` in the active scene whose `hold`/id resolves to a
     /// typed component kind, with its frame in skin coordinates. Used to draw embedded playlist/EQ,
     /// place the library host view, and route input into the right surface.
@@ -1719,7 +1722,8 @@ final class WasabiSceneRenderer {
                let diagnostic = Self.unknownComponentDiagnostic(for: node.object) {
                 loadedSkin.runtime.record(diagnostic)
             }
-            return WinampModernComponentHolder(object: node.object, surfaceID: surfaceID, frame: node.frame,
+            return WinampModernComponentHolder(object: node.object, surfaceID: surfaceID,
+                                               frame: componentFrame(of: node, kind: surfaceID.componentKind ?? .other),
                                                clip: node.clip)
         }
     }
@@ -2374,7 +2378,7 @@ final class WasabiSceneRenderer {
         } else if object.tag.is(.grid) {
             drawGrid(object, frame: node.frame, context: context)
         } else if object.tag.is(.rect) {
-            drawRect(object, frame: node.frame, context: context)
+            drawRect(object, frame: plateFrame(of: node), context: context)
         } else if object.tag.is(.gradient) {
             drawGradient(object, frame: node.frame, context: context)
         } else if object.tag.is(.vis) {
@@ -3455,13 +3459,18 @@ final class WasabiSceneRenderer {
         context.setAlpha(Self.hostComponentAlpha(of: object))
         // The library's bled plate is drawn here, under the border it is bled beneath, deferred or not;
         // a deferred one gets the exact plate over the scene in the overlay pass as well.
-        if kind == .library { drawLibraryComponent(frame: bledHostComponentRect(frame), context: context) }
+        // Inside a border the skin draws in this window, there is nothing to bleed beneath.
+        if kind == .library {
+            let inside = componentFrame(of: node, kind: kind)
+            drawLibraryComponent(frame: inside == frame ? bledHostComponentRect(frame) : inside, context: context)
+        }
         if defersToOverlayPass(kind) {
             deferredHostComponents.append((kind, node))
             return
         }
         switch kind {
-        case .playlist: drawPlaylistComponent(object, frame: frame, context: context)
+        case .playlist:
+            drawPlaylistComponent(object, frame: componentFrame(of: node, kind: kind), context: context)
         case .equalizer: drawEqualizerComponent(frame: frame, context: context)
         case .visualization:
             context.setFillColor(NSColor.black.cgColor)

@@ -188,6 +188,59 @@ final class WinampModernB144Tests: XCTestCase {
                              "pinned to the top edge, the oversized line sits lower than centred")
     }
 
+    // MARK: - Top-aligned text (B493)
+
+    /// The last ink row of a top-aligned line, against Winamp's screenshots: Arial 14 in
+    /// wasabi_player_skin ends on row 10 of its box, and the same size in a face nobody has on row 11
+    /// (cPro Satin Carbon's title). It was row 9 for both.
+    func testATopAlignedLineSitsWhereWinampPutsIt() throws {
+        func bottom(font: String, valign: String) throws -> CGFloat {
+            let scene = try makeScene(canvas: CGSize(width: 100, height: 20), markup: """
+                  <text x="0" y="0" w="100" h="20" font="\(font)" fontsize="14" text="HHH" valign="\(valign)"/>
+            """)
+            return try XCTUnwrap(scene.inkRows()).upperBound
+        }
+        XCTAssertEqual(try bottom(font: "Arial", valign: "top"), 11)
+        XCTAssertEqual(try bottom(font: "no.such.font", valign: "top"), 12)
+        XCTAssertEqual(try bottom(font: "no.such.font", valign: "center"), try bottom(font: "Arial", valign: "center"),
+                       "a centred line is not moved")
+    }
+
+    // MARK: - The frame round the embedded playlist (#1260)
+
+    /// CPro_Plasticine in miniature: a frame 3 px wide with the engine's 1 px inset inside it.
+    func testThePlaylistStaysInsideTheFrameDrawnRoundIt() throws {
+        let side = Self.png(width: 6, height: 4) { x, _ in x < 3 ? (40, 40, 40) : (140, 190, 80) }
+        let edge = Self.png(width: 4, height: 6) { _, y in y < 3 ? (40, 40, 40) : (140, 190, 80) }
+        let fill = Self.png(width: 4, height: 4) { _, _ in (140, 190, 80) }
+        let elements = """
+        <bitmap id="l" file="l.png"/><bitmap id="t" file="t.png"/><bitmap id="m" file="m.png"/>
+        """
+        func frame(left: String) throws -> CGRect {
+            let scene = try makeScene(canvas: CGSize(width: 100, height: 80), markup: """
+                  <grid x="0" y="0" w="100" h="80" left="\(left)" top="t" middle="m"/>
+                  <windowholder id="pl" x="1" y="1" w="98" h="60" hold="guid:{45F3F7C1-A6F3-4EE6-A15E-125E92FC3F8D}"/>
+            """, elements: elements, files: ["l.png": side, "t.png": edge, "m.png": fill])
+            return try XCTUnwrap(scene.renderer.componentHolders().first { $0.kind == .playlist }).frame
+        }
+        XCTAssertEqual(try frame(left: "l"), CGRect(x: 3, y: 3, width: 96, height: 58))
+        XCTAssertEqual(try frame(left: "m"), CGRect(x: 1, y: 3, width: 98, height: 58), "no border on that side")
+    }
+
+    private static func png(width: Int, height: Int, _ color: (Int, Int) -> (Int, Int, Int)) -> Data {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: width * 4, bitsPerPixel: 32)!
+        for y in 0..<height {
+            for x in 0..<width {
+                let (red, green, blue) = color(x, y)
+                var pixel = [red, green, blue, 255]
+                rep.setPixel(&pixel, atX: x, y: y)
+            }
+        }
+        return rep.representation(using: .png, properties: [:])!
+    }
+
     // MARK: - Unsized bitmap text
 
     /// A bitmap line with no `fontsize` keeps the 13px box a short glyph row was judged at; its

@@ -243,6 +243,9 @@ final class WasabiTextMetrics {
     /// takes, so the two never disagree about what "the skin did not give us a face" looks like.
     static let substituteFamily = "Arial"
 
+    /// The names `resolvedFont` could not answer, as the skin wrote them.
+    private(set) var substitutedIdentifiers: Set<String> = []
+
     /// Records the substitution once per name. `resolvedFont` runs only on a cache miss and
     /// `WinampModernLoadedSkin.record` de-duplicates and bounds besides, so this cannot grow per
     /// frame.
@@ -251,6 +254,7 @@ final class WasabiTextMetrics {
         // The host asks for the substitute family by name for its own surfaces (an undeclared list
         // font). A system without Arial is our problem, not the skin's — do not file it against one.
         guard identifier.caseInsensitiveCompare(Self.substituteFamily) != .orderedSame else { return }
+        substitutedIdentifiers.insert(identifier)
         loadedSkin.runtime.record(WalDiagnostic(
             .unresolvedFont,
             "font=\"\(identifier)\" \(reason); it draws in \(Self.substituteFamily) instead.",
