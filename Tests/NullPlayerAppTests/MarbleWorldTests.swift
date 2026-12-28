@@ -70,7 +70,11 @@ final class MarbleWorldTests: XCTestCase {
     }
 
     /// The faster it lands the higher it comes back: a small marble from the top of a tall screen once stopped dead.
-    func testAMarbleBouncesFromHighUp() {
+    func testAMarbleBouncesFromHighUp() throws {
+        // Under `landedBelow` points up, a marble turning back has met the floor, which is `floorOffset` above the screen's bottom.
+        let landedBelow: CGFloat = 100, floorOffset: CGFloat = 2
+        // The rebound must be over a fifth of the drop: it was 10 points off a drop of 900 before the fix.
+        let minimumRebound: CGFloat = 0.2
         for height in [950, 1150, 1350, 1550] {
             let window = MarbleWindow(title: "High", frame: CGRect(x: 550, y: height - 100, width: 300, height: 200), picture: picture(0))
             let world = MarbleWorld(size: CGSize(width: 1400, height: 1800), windows: [window], style: .glass, marbleSize: .small)
@@ -79,10 +83,14 @@ final class MarbleWorldTests: XCTestCase {
             renderer.delegate = world
             world.drop(shrinking: false)
             var heights: [CGFloat] = []
-            step(renderer, seconds: 3) { heights.append(world.frame(of: 0).minY - 2) }
-            // The lowest frame before it first turns back up.
-            let landing = heights.indices.dropFirst().dropLast().first { heights[$0] < 100 && heights[$0 + 1] >= heights[$0] }!
-            XCTAssertGreaterThan(heights[landing...].max()!, heights[..<landing].max()! * 0.2, "from \(height)")
+            step(renderer, seconds: 3) { heights.append(world.frame(of: 0).minY - floorOffset) }
+            // The first frame down on the floor, where it starts to turn back up.
+            let landing = try XCTUnwrap(heights.indices.dropFirst().dropLast().first {
+                heights[$0] < landedBelow && heights[$0 + 1] >= heights[$0]
+            }, "from \(height) it never landed")
+            let drop = try XCTUnwrap(heights[..<landing].max())
+            let rebound = try XCTUnwrap(heights[landing...].max())
+            XCTAssertGreaterThan(rebound, drop * minimumRebound, "from \(height)")
         }
     }
 
