@@ -19,6 +19,7 @@ class ModernLibraryBrowserView: NSView {
     var compactMode: Bool = false {
         didSet {
             guard compactMode != oldValue else { return }
+            updateCoverState()
             refreshBackdrop()
             needsLayout = true
             needsDisplay = true
@@ -67,12 +68,23 @@ class ModernLibraryBrowserView: NSView {
         get { CompactContentMode(rawValue: UserDefaults.standard.integer(forKey: "compactContentMode")) ?? .library }
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: "compactContentMode")
+            updateCoverState()
             updateCompactPlaylistFrame()   // show/hide + size the embedded queue
             // Hand keyboard focus to whichever view is now visible.
             window?.makeFirstResponder(newValue == .queue ? (compactPlaylistView ?? self) : self)
             needsLayout = true
             needsDisplay = true
         }
+    }
+
+    /// The embedded queue stands in for the library content.
+    private var isShowingCompactPlaylist: Bool { compactMode && compactContentMode == .queue }
+
+    /// Covers the art view while the embedded queue is shown. Called at each state transition
+    /// (compact mode and content mode), not from layout.
+    private func updateCoverState() {
+        // The queue is see-through over a backdrop, so Flow / Tiles must hide, not just sit behind it.
+        list.lens.isCovered = isShowingCompactPlaylist
     }
 
     /// Height of the Library|Playlist toggle footer at the bottom of the compact window
@@ -326,8 +338,7 @@ class ModernLibraryBrowserView: NSView {
         }
         // The embedded queue covers the content region in Playlist mode, so the SwiftUI
         // history subview must stay hidden there regardless of browseMode.
-        let inQueueMode = compactMode && compactContentMode == .queue
-        let isVisible = model.browseMode.isHistoryMode && !inQueueMode
+        let isVisible = model.browseMode.isHistoryMode && !isShowingCompactPlaylist
         historyHostingView?.isHidden = !isVisible
         updateEmbeddedSubviewFrames()
     }
@@ -507,7 +518,6 @@ class ModernLibraryBrowserView: NSView {
         let backgroundOpacity = backdropActive
             ? mainOpacity.background * backdropScrimAlpha
             : mainOpacity.background
-        let isShowingCompactPlaylist = compactMode && compactContentMode == .queue
 
         // Fast path: scroll timer marks only server bar dirty — skip full window redraw.
         // Always fill the full background first (copy blend mode) so the layer is never

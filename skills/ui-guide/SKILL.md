@@ -1131,9 +1131,10 @@ tab or source change, and `updateVisibility()` when loading state changes. The v
 recolours its other embedded views (skin change, and in the classic browser a pushed or re-resolved
 `.wal`/`.wmz` palette — the art view takes its colours only when made, so a family switch left
 tiles in the old skin's colours), `frame` from the
-embedded content rect, `teardown()` in `prepareForUITeardown`, `isPresenting` in the draw path (draw
-nothing over the list area so a Cava backdrop shows through; classic fills its list background), and
-`mode` from the buttons. The lens hands keyboard focus to the art view on a mode change, and from
+embedded content rect, `isCovered` while the compact window shows its playlist (the art view is a
+subview above the see-through queue, #1285), `teardown()` in `prepareForUITeardown`, `isPresenting`
+in the draw path (draw nothing over the list area so a Cava backdrop shows through; classic fills its
+list background), and `mode` from the buttons. The lens hands keyboard focus to the art view on a mode change, and from
 the old view to the new one when it swaps them (an album opening, Back out of it) — read before the
 old view is removed, since removing the first responder hands focus to the window.
 

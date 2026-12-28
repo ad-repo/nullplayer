@@ -131,6 +131,24 @@ final class LibraryArtLensTests: XCTestCase {
         XCTAssertTrue(window.firstResponder === lens.view, "…and so does Back")
     }
 
+    func testCoveredArtViewStaysHiddenUntilUncovered() {
+        let lens = makeLens()
+        lens.mode = .tiles
+        XCTAssertEqual(lens.view?.isHidden, false)
+
+        lens.isCovered = true
+        XCTAssertEqual(lens.view?.isHidden, true)
+        lens.rebuild()
+        XCTAssertEqual(lens.view?.isHidden, true, "rows arriving late do not show it")
+        lens.activate(at: 0)
+        lens.activate(at: 1)
+        XCTAssertTrue(lens.view is ArtAlbumView)
+        XCTAssertEqual(lens.view?.isHidden, true, "nor does a newly made view")
+
+        lens.isCovered = false
+        XCTAssertEqual(lens.view?.isHidden, false)
+    }
+
     func testListWithoutArtRowsPresentsTheList() {
         rows = [Row(id: "playlist", isArtItem: false)]
         let lens = makeLens()
