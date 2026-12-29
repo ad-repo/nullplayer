@@ -175,6 +175,11 @@
 - **A cast passes over a song it can't play** and says so: a file that is gone, a format Sonos refuses, or
   a video on a speaker. The song shown is the one you hear. Before, a missing file on Sonos ran the clock in
   silence for up to 30 seconds and could stop the queue there (#1249).
+- **Opus files cast to Sonos.** Sonos can't play Opus, so a local `.opus` file is converted to FLAC as it is
+  cast; before, the cast failed with "SOAP error 500". A song the server says is
+  Opus is passed over, with a message (#1271).
+- **The command line exits when a cast ends**: after the last song, or when it is stopped at the speaker or TV.
+  It used to stay open until you pressed `q`. `--repeat-all` now repeats a cast too (#349).
 - **Fixed: a failed cast after Skip 10 tracks showed the wrong track.** The queue goes back to the song you
   hear.
 
