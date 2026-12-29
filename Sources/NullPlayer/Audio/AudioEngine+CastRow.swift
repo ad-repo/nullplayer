@@ -41,6 +41,7 @@ extension AudioEngine {
     func castCurrentRow(_ caller: String, passingOver: CastPassOver = .advance,
                         onEnd: @escaping @MainActor (Error?) async -> Void) {
         let track = playlist[currentIndex]
+        castRowAttempt += 1
         // For local files, defer UI update until cast completes (prevents UI jumping during rapid clicks)
         // For streaming, update immediately since there's no async delay
         let isLocalFile = !track.isRadioStream && track.url.isFileURL
@@ -49,7 +50,7 @@ extension AudioEngine {
         Task { @MainActor in
             do {
                 let cast = try await CastManager.shared.castNewTrack(
-                    track, nextRow: passingOverRows(passingOver, on: CastManager.shared.activeSession?.device))
+                    track, nextRow: passingOverRows(passingOver))
                 // Audio is published as it starts (`publishCastRow`); only a video is published here, after it returns.
                 if let cast, cast.mediaType == .video, self.currentTrack?.id != cast.id { self.currentTrack = cast }
                 await onEnd(nil)
@@ -116,7 +117,7 @@ extension AudioEngine {
         do {
             // Nothing supersedes a first cast, so nil cannot come back.
             let playable = try await CastManager.shared.playableRow(
-                from: track, on: device, isCurrent: { true }, nextRow: passingOverRows(.advance, on: device)) ?? track
+                from: track, on: device, isCurrent: { true }, nextRow: passingOverRows(.advance)) ?? track
             if playable.id != track.id { await MainActor.run { currentTrack = playable } }
             return playable
         } catch {
@@ -126,17 +127,16 @@ extension AudioEngine {
     }
 
     /// The `nextRow` for `CastManager.playableRow`: moves the queue past each refused row in `passingOver`,
-    /// and gives the row it lands on. Nil once every row in the queue has been refused. Only the first is
+    /// and gives the row it lands on. Nil once there is nowhere left to go, or after two rounds of refusals. Only the first is
     /// shown as a failed load: an unmounted volume refuses every row on it.
-    func passingOverRows(_ passingOver: CastPassOver, on device: CastDevice?) -> @MainActor (Track, CastError) -> Track? {
+    func passingOverRows(_ passingOver: CastPassOver) -> @MainActor (Track, CastError) -> Track? {
         var refused = 0
-        // A Plex player refuses most of a mixed playlist, and a repeating shuffle can have the rest of one
-        // round and all of the next to look through.
-        let rounds = device?.type == .plexPlayer ? 2 : 1
+        // Two rounds: the rest of the shuffle cycle in progress, then one complete new cycle. A repeating
+        // shuffle restarts its order when the cycle ends, so one round alone can stop on a playable row.
         return { row, reason in
             if refused == 0 { self.notifyTrackLoadFailure(track: row, error: reason, message: reason.localizedDescription) }
             refused += 1
-            return refused < rounds * self.playlist.count ? self.rowAfterRefused(passingOver) : nil
+            return refused < 2 * self.playlist.count ? self.rowAfterRefused(passingOver) : nil
         }
     }
 

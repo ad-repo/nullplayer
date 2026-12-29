@@ -471,6 +471,10 @@ class CastManager {
     /// Used to detect and discard stale operations when user rapidly changes tracks
     /// Access must be synchronized - use MainActor for safety
     @MainActor private(set) var castTrackGeneration: Int = 0
+
+    /// Replacement casts (`castNewTrack`) still in progress. While one runs, the device's STOPPED for the
+    /// song it is leaving is not a stop: the engine's clock is not yet on the new song's start.
+    @MainActor private var castReplacementsPending = 0
     
     /// Whether a track cast operation is in progress (for UI loading state)
     /// This is used by AudioEngine to block rapid clicks during local file casting
@@ -1267,8 +1271,11 @@ class CastManager {
               requested.title, requested.mediaType.rawValue, String(describing: currentCast))
         let requestedGeneration = await MainActor.run {
             castTrackGeneration += 1
+            castReplacementsPending += 1
             return castTrackGeneration
         }
+        // Every exit, success or failure, ends the handoff.
+        defer { Task { @MainActor in self.castReplacementsPending -= 1 } }
         guard let sessionDevice = activeSession?.device else { throw CastError.sessionNotActive }
         guard let track = try await playableRow(from: requested, on: sessionDevice,
                                                 isCurrent: { requestedGeneration == self.castTrackGeneration },
@@ -2468,6 +2475,10 @@ class CastManager {
                         NSLog("CastManager: Sonos reported PAUSED (external pause detected)")
                     }
                 case "STOPPED", "NO_MEDIA_PRESENT":
+                    if self.castReplacementsPending > 0 {
+                        NSLog("CastManager: Sonos reported %@ while a replacement track is being cast — not a stop", result.state)
+                        return
+                    }
                     let locallyStopped = self.sonosLocalStopState.suppressesNaturalFinish
                     if !locallyStopped,
                        !self.sonosHasSeenActivePlayback,

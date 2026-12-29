@@ -489,9 +489,13 @@ Always-incompatible formats (regardless of sample rate): `alac`, `aiff`, `aif`, 
 
 The exception is a **local `.opus` file** (`CastManager.sonosNeedsFLAC`): the speaker has no `audio/opus` in
 `GetProtocolInfo` and answers SOAP 500, so `CueCast.cut` writes the whole file as a 16-bit FLAC and that is cast
-(#1271). It takes as long as a cue song's cut (`cue-sheets` § *Casting a cue song*). Opus on a server is not
-downloaded and converted; it is refused, with EQ Cast on too. So is a local one `EQCastCache.canEncode` turns down
-(damaged, or more than two channels). Measured on Living Room 2026-12-29: plays, and starts at the cast position.
+(#1271). It takes as long as a cue song's cut (`cue-sheets` § *Casting a cue song*). A local one that
+`EQCastCache.canEncode` turns down (damaged, or more than two channels) is refused. So is a server track identified as
+Opus (a `.opus` URL or `audio/opus`), with EQ Cast on too: it is not downloaded and converted. Opus the server reports
+by its container (Jellyfin gives Ogg as `audio/ogg`) is not detected and is sent as it is; M193 is about local files only.
+
+The conversion runs inside `castNewTrack`, so the song before can end meanwhile. `castReplacementsPending` makes the
+poll ignore `STOPPED` until the new song is cast; otherwise it reads as an external stop. Measured on Living Room 2026-12-29: plays, and starts at the cast position.
 
 Every track with a known or resolved sample rate is rejected above 48 kHz, regardless of its URL extension or MIME type. Resolve the rate before the final cast verdict for every Plex or local track whose metadata lacks one; do not restore an extension/MIME gate around that resolution. FLAC and WAV additionally require a known rate in strict mode.
 

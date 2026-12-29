@@ -115,10 +115,40 @@ final class CastRowTests: XCTestCase {
 
         engine.shuffleEnabled = false
         let refusal = CastError.playbackFailed("refused")
-        let next = MainActor.assumeIsolated { engine.passingOverRows(.advance, on: sonos) }
+        let next = MainActor.assumeIsolated { engine.passingOverRows(.advance) }
         MainActor.assumeIsolated {
+            // The rest of one cycle, then a new one: the queue gives up on the fourth refusal.
+            XCTAssertNotNil(next(engine.playlist[0], refusal))
+            XCTAssertNotNil(next(engine.playlist[1], refusal))
             XCTAssertNotNil(next(engine.playlist[0], refusal))
             XCTAssertNil(next(engine.playlist[1], refusal))
+        }
+    }
+
+    /// Repeat All under shuffle: the refusal that ends the cycle restarts the shuffle, and the new order can
+    /// put the refused row first again. The playable row is still reached, not given up on at the second refusal.
+    @MainActor
+    func testRepeatAllShuffleReachesThePlayableRowAfterARestart() throws {
+        let engine = AudioEngine()
+        engine.setPlaylistTracks(try ["good.mp3", "bad.opus"].map { try track($0) })
+        let shuffled = engine.shuffleEnabled, repeats = engine.repeatsCastQueue
+        defer { engine.shuffleEnabled = shuffled; engine.repeatsCastQueue = repeats }
+        engine.shuffleEnabled = true
+        engine.repeatsCastQueue = true
+        let refusal = CastError.playbackFailed("test")
+        for _ in 0..<30 {
+            // The cycle is [good, bad]; good has played and bad is the next row the device refuses.
+            engine.currentIndex = try XCTUnwrap(engine.startShufflePlaybackCycle(preferredIndices: [0]))
+            var row = try XCTUnwrap(engine.rowAfterRefused(.advance))
+            let next = engine.passingOverRows(.advance)
+            var landed: Track?
+            for _ in 0..<3 {
+                guard let found = next(row, refusal) else { break }
+                landed = found
+                if found.title == "good.mp3" { break }
+                row = found
+            }
+            XCTAssertEqual(landed?.title, "good.mp3")
         }
     }
 
@@ -143,7 +173,7 @@ final class CastRowTests: XCTestCase {
         let engine = AudioEngine()
         engine.setPlaylistTracks(try ["a.mp3", "b.mp3"].map { try track($0) })
         engine.moveQueue(to: 0, forward: true)
-        let next = engine.passingOverRows(.advance, on: sonos)
+        let next = engine.passingOverRows(.advance)
         let refusal = CastError.playbackFailed("test")
         XCTAssertEqual(next(engine.playlist[0], refusal)?.title, "b.mp3")
         XCTAssertNil(next(engine.playlist[1], refusal))
@@ -155,11 +185,14 @@ final class CastRowTests: XCTestCase {
         let engine = AudioEngine()
         engine.setPlaylistTracks(try ["a.mp3", "b.mp3", "c.mp3", "d.mp3"].map { try track($0) })
         engine.moveQueue(to: 0, forward: true)
-        let next = engine.passingOverRows(.step(forward: true, from: 3), on: sonos)
+        let next = engine.passingOverRows(.step(forward: true, from: 3))
         let refusal = CastError.playbackFailed("test")
         XCTAssertEqual(next(engine.playlist[0], refusal)?.title, "b.mp3")
         engine.removeTrack(at: 3)
         engine.removeTrack(at: 2)
+        // Two rows left: the limit is four refusals, so the traversal goes on to the rows not yet refused.
+        XCTAssertNotNil(next(engine.playlist[1], refusal))
+        XCTAssertNotNil(next(engine.playlist[0], refusal))
         XCTAssertNil(next(engine.playlist[1], refusal))
     }
 
