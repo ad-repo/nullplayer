@@ -903,9 +903,13 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         for sink in auxiliaryChangeSinks { sink.changed(change) }
     }
 
+    /// Every call a script makes but `isMouseOverRect()`: how `dispatchWheel` tells that a handler acted.
+    private(set) var wheelRelevantCallCount = 0
+
     func invoke(method: String, on reference: MakiObjectReference, arguments: [MakiValue],
                 program: MakiProgram) throws -> MakiValue {
         let method = method.lowercased()
+        if method != "ismouseoverrect" { wheelRelevantCallCount &+= 1 }
         if Self.tracesEveryCall {
             let result = try invokeTraced(method: method, on: reference, arguments: arguments, program: program)
             // The **receiver**, not just the call: "who was this written to" is the question a

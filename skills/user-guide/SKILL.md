@@ -244,6 +244,7 @@ Windows automatically snap together when dragged near each other:
 - **Balance Slider**: Pan audio left/right
 - **Tooltips** (Classic): rest the pointer on a button or slider of the main window, equalizer or playlist for its name, its key where it has one, and a slider's value.
 - **Scroll wheel** (Classic): over the balance slider, steps balance 10%; anywhere else on the main window, steps volume 5% (the ↑/↓ step). Trackpad momentum is ignored.
+- **Scroll wheel** (Winamp Modern): over a list, scrolls it; anywhere else on the player window, steps volume 5%, unless the skin's own scripts take the wheel.
 
 ### Transport Buttons
 

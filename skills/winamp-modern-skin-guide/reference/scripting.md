@@ -594,9 +594,14 @@ page, a drawer, a custom list. Two measured facts, both easy to get wrong:
   `config_vscrollbars` **nine times**, once per settings page, so nine handlers run per notch and
   eight correctly do nothing. Dispatching to the object under the pointer reaches none of them.
 
-`WinampModernMainView.scrollWheel` therefore handles NullPlayer's own surfaces first (the colour-theme
-list, the playlist holder) and then dispatches to `renderer.layout`, treating a nonzero handler count
-as consumed. Before that the wheel never reached a skin at all and Big Bento's settings pages had no
+`WinampModernMainView.scrollWheel` (`WinampModernMainView+Wheel.swift`) therefore handles NullPlayer's
+own surfaces first (the colour-theme list, the playlist holder) and then dispatches to
+`renderer.layout` (`WinampModernScriptRuntime.dispatchWheel`). A turn nobody took is the volume over the
+player window (`isPlayerView`), by Classic's step (`ScrollWheelStepper`, `MainWindowKeys.stepVolume`).
+**A handler that ran is not a turn taken**: the ClassicPro engine's drawer runs two per notch wherever
+the pointer is, testing a flag its `onEnterArea` set and not `isMouseOverRect()`. A turn is the skin's
+when a handler called anything but `isMouseOverRect()`; traced with `WINAMP_MODERN_CALL_TRACE=1`, an idle
+one calls nothing. Before that the wheel never reached a skin at all and Big Bento's settings pages had no
 working scroll — everything below the fold was unreachable (BB19).
 
 > **`WINAMP_MODERN_RENDER_EVENTS=onmousewheelup` measures half of this and no more.** It calls
