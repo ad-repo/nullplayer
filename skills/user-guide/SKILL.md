@@ -94,11 +94,13 @@ each face keeps its own open tab and its own library view (Artists, Albums, Data
 
 ### Marble Mode
 
-**Windows ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** turns each open
-window into a marble showing that window; drag to toss, double-click any marble (or click the Dock icon, or open
+**Windows ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** (**⇧⌘M**, again to
+bring them back, while NullPlayer is the front app) turns each open window into a marble that goes on playing that
+window, visualizers included (not video or a web page; with Reduce Motion on, a still picture); drag to toss, right-drag or ⌥-drag to turn one where it stands
+(flick to leave it spinning), double-click any marble (or click the Dock icon, or open
 an audio file from Finder, or **Bring Windows Back**) to restore them all. **When Idle** ▸ Now, Off, or after 1, 5, 10 or 30 minutes without input to
 NullPlayer; it waits while video plays, a window is full screen or a dialog is open. **Marble Style** ▸ Glass,
-Cat's-Eye, Steel, Galaxy. **Marble Size** ▸ Small, Medium, Large. **Tilt With This Mac** (Apple silicon
+Full Face (the window fills the marble, its long side cut off), Cat's-Eye, Steel. **Marble Size** ▸ Extra Small, Small, Medium, Large. **Tilt With This Mac** (Apple silicon
 MacBooks): gravity follows the Mac. The Dock blocks marbles, and lifts those above it when it slides in.
 See `marble-mode`.
 
@@ -1022,6 +1024,7 @@ visual mode.
 - **X / C / V**: Play / Pause / Stop
 - **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
+- **⇧⌘M**: Drop the marbles, or bring the windows back ([Marble Mode](#marble-mode); in every skin and window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%
 - **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**

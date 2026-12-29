@@ -67,7 +67,12 @@ final class MarbleOverlay: NSPanel, StandInPanel {
         pointerWatch = watch
     }
 
-    func setStyle(_ style: MarbleStyle) { world.setStyle(style) }
+    func setStyle(_ style: MarbleStyle) {
+        world.setStyle(style)
+        marbleView.isRunning = true
+    }
+
+    func setPicture(_ picture: MarblePicture, of index: Int) { world.setPicture(picture, of: index) }
 
     func setMarbleSize(_ marbleSize: MarbleSize) {
         world.setMarbleSize(marbleSize)
@@ -146,20 +151,47 @@ private final class MarbleView: SCNView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, world.marble(at: convert(event.locationInWindow, from: nil)) != nil { return onDoubleClick() }
+        grab(with: event, turning: event.modifierFlags.contains(.option))
+    }
+
+    override func mouseDragged(with event: NSEvent) { drag(with: event) }
+
+    override func mouseUp(with event: NSEvent) { letGo(with: event) }
+
+    /// The right button turns a marble where it stands; so does ⌥, for a trackpad.
+    override func rightMouseDown(with event: NSEvent) { grab(with: event, turning: true) }
+
+    override func rightMouseDragged(with event: NSEvent) { drag(with: event) }
+
+    override func rightMouseUp(with event: NSEvent) { letGo(with: event) }
+
+    /// The button whose gesture is under way. Another button's drag or release is not this gesture's.
+    private var gestureButton: Int?
+
+    private func grab(with event: NSEvent, turning: Bool) {
         let point = convert(event.locationInWindow, from: nil)
-        guard let marble = world.marble(at: point) else { return }
-        if event.clickCount == 2 { return onDoubleClick() }
-        world.grab(marble, at: point)
+        // One button at a time.
+        guard !world.isHolding, let marble = world.marble(at: point) else { return }
+        world.grab(marble, at: point, turning: turning)
+        gestureButton = event.buttonNumber
         isRunning = true
         NSCursor.closedHand.push()
     }
 
-    override func mouseDragged(with event: NSEvent) { world.drag(to: convert(event.locationInWindow, from: nil)) }
+    private func drag(with event: NSEvent) {
+        guard event.buttonNumber == gestureButton else { return }
+        world.drag(to: convert(event.locationInWindow, from: nil))
+    }
 
-    override func mouseUp(with event: NSEvent) { letGo() }
+    private func letGo(with event: NSEvent) {
+        guard event.buttonNumber == gestureButton else { return }
+        letGo()
+    }
 
-    /// Ends a drag, if there is one.
+    /// Ends a drag, if there is one. Unconditional, so `dismiss()` can use it.
     func letGo() {
+        gestureButton = nil
         guard world.isHolding else { return }
         world.release()
         NSCursor.pop()

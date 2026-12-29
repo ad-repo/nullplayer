@@ -16,7 +16,8 @@ struct SpectrogramPaneView: NSViewRepresentable {
 }
 
 /// Metal-based spectrogram renderer with scrolling history
-class SpectrogramMetalView: NSView, AudioAnalysisPausableRenderer {
+class SpectrogramMetalView: NSView, AudioAnalysisPausableRenderer, GPUPicturedView {
+    let frameTap = FrameTap()
     private var metalView: MTKView?
     private var device: MTLDevice?
     private var commandQueue: MTLCommandQueue?
@@ -195,6 +196,7 @@ extension SpectrogramMetalView: MTKViewDelegate {
         renderEncoder.endEncoding()
 
         if let drawable = view.currentDrawable {
+            frameTap.copy(drawable.texture, in: commandBuffer)
             commandBuffer.present(drawable)
         }
 
