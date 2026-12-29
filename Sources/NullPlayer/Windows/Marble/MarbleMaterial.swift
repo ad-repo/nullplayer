@@ -63,7 +63,15 @@ enum MarbleStyle: String, CaseIterable {
 /// A marble's surface: SceneKit's physically based reflections, over an inside the shader looks up
 /// through the refracted view ray.
 enum MarbleMaterial {
-    static func make(_ style: MarbleStyle, art: CGImage) -> SCNMaterial {
+    /// The property the shader samples as `art`; its owner swaps its `contents` for a new picture.
+    static func picture(_ art: CGImage) -> SCNMaterialProperty {
+        let property = SCNMaterialProperty(contents: art)
+        property.mipFilter = .linear
+        property.maxAnisotropy = 8
+        return property
+    }
+
+    static func make(_ style: MarbleStyle, art picture: SCNMaterialProperty) -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
         let isSteel = style == .steel
@@ -71,15 +79,9 @@ enum MarbleMaterial {
         material.metalness.contents = isSteel ? 1.0 : 0.0
         material.roughness.contents = isSteel ? 0.16 : 0.04
         material.shaderModifiers = [.fragment: shader(style)]
-        let picture = SCNMaterialProperty(contents: art)
-        picture.mipFilter = .linear
-        picture.maxAnisotropy = 8
+        // SceneKit binds the shader's `#pragma arguments` by this key.
         material.setValue(picture, forKey: "art")
         return material
-    }
-
-    static func setArt(_ art: CGImage, of material: SCNMaterial) {
-        (material.value(forKey: "art") as? SCNMaterialProperty)?.contents = art
     }
 
     private static func shader(_ style: MarbleStyle) -> String {
@@ -135,6 +137,7 @@ enum MarbleMaterial {
         let whole = CGRect(x: 0, y: 0, width: side, height: side)
         context.setFillColor(CGColor(gray: 0.12, alpha: 1))
         context.fill(whole)
+        // Up to 30 a second for each marble: `.high` took most of the feed's queue, and looks the same on a ball.
         context.interpolationQuality = .medium
         func draw(scale: CGFloat) {
             let size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)

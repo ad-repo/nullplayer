@@ -4,9 +4,10 @@ import OpenGL.GL3
 extension VisualizationGLView: GPUPicturedView {
     /// Render thread, context locked, after the engine drew into the back buffer. Read from there and not from a
     /// framebuffer of ours, because projectM 4.1 always draws into framebuffer 0 (`VisualizationGLView+Cast`).
+    /// The frame is kept at `frameTap.maxSide`.
     func copyForTap(width: Int, height: Int) {
         guard width > 0, height > 0, frameTap.wantsFrame() else { return }
-        let ratio = min(1, Double(MarbleFeed.maxSide) / Double(min(width, height)))
+        let ratio = min(1, Double(frameTap.maxSide) / Double(min(width, height)))
         let w = max(1, Int(Double(width) * ratio)), h = max(1, Int(Double(height) * ratio))
         // Made and deleted here, so nothing is left to delete with the right context current.
         var framebuffer: GLuint = 0, colour: GLuint = 0

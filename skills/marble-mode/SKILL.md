@@ -14,6 +14,7 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 | `../WindowStandIn.swift` | Hiding and restoring the windows, `StandInBlockers` (what blocks a drop); shared with `tamagotchi-mode` |
 | `MarbleMode+Menu.swift` | The one submenu both menus show |
 | `MarbleFeed.swift` | The live pictures: which window is photographed when |
+| `MarbleFeed+Trace.swift` | The `MARBLE_FEED_TRACE` log (debug builds only) |
 | `../NSWindow+KeptDrawing.swift` | Keeps the hidden windows drawing |
 | `MarbleOverlay.swift` | `MarbleOverlay` (the panel), `MarbleView` (presses, accessibility) |
 | `MarbleWorld.swift` | The scene and its physics |
@@ -24,8 +25,9 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 
 ## The live pictures
 
-- **`KeptDrawing` answers `.visible` for the hidden windows' `occlusionState`.** At alpha 0 macOS calls a window covered, and
-  about 25 views in every family stop their clocks on that. One replaced getter on `NSWindow` reaches them all, plus a posted
+- **`KeptDrawing` answers `.visible` for the hidden windows' `occlusionState`.** macOS calls a window covered when it is
+  behind another app's, whatever its alpha (0.001 and 0.05 too, measured on macOS 27.3), and can at alpha 0; about 25 views in every
+  family stop their clocks on that. One replaced getter on `NSWindow` reaches them all, plus a posted
   notification, since they look only when told. It is on only for `WindowStandIn.begin(keepsDrawing: true)`: Tamagotchi's windows rest.
   Display links and Metal drawables run on at alpha 0 (measured on macOS 27.3).
 - `Utilities/NSView+Picture.swift` takes a picture: `cacheDisplay`, plus the newest frame of each `GPUPicturedView`, which
@@ -37,13 +39,13 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - A new picture redraws a resting world without waking its physics; do not set `isRunning` for one.
 - Still blank: VLC's video (`tasks/MISC_TASKS.md` M196) and a web page in a `.wal` skin, drawn in another process.
 - Reduce Motion keeps the picture of the drop.
-- `MARBLE_FEED_TRACE=1` (debug builds) logs each window's new pictures a second and the main thread's share; a folder in
+- `MARBLE_FEED_TRACE=1` (debug builds, `MarbleFeed+Trace.swift`) logs each window's new pictures a second and the main thread's share; a folder in
   place of `1` also gets each window's picture. A still window reads 0, which is right for a playlist and wrong for a visualizer.
 
 ## Hiding the windows
 
 - **Alpha 0, never `orderOut`.** The windows stay `isVisible`, so docking, child windows and the saved
-  session see nothing change. macOS passes clicks through an alpha-0 window and reports it occluded.
+  session see nothing change. macOS passes clicks through an alpha-0 window and may report it occluded.
 - **Never write `ignoresMouseEvents` on a skin window.** Written once, even `false`, the window stops
   passing clicks at alpha 0. `WMPVideoSurface` already writes the video window's, so `hide` switches that one.
   The overlay's own is switched by a 60 Hz look at the pointer.
@@ -101,6 +103,9 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - **Turning** (right-drag, ⌥-drag) is the hold with its target left alone, plus the spin the pointer made since the last frame.
   Full Face turns like a dial, about its middle; the others like a trackball. While turned or left spinning (`isSpun`) a
   marble has no friction and no `glassRoll`: with its grip it runs off along the floor or stops within a quarter second.
+
+- **The render thread never writes to `MarbleWorld.marbles`**, which the main thread reads without the lock: what it keeps of a
+  marble (roll, spin) is in the marble's `Motion` object.
 
 ## The motion sensor
 

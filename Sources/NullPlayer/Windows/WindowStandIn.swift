@@ -126,7 +126,7 @@ final class WindowStandIn {
                 entry.writing = false
             }
         }
-        if keepsDrawing { KeptDrawing.begin(shown) }
+        if keepsDrawing, !hidden.isEmpty { KeptDrawing.begin(shown) }
     }
 
     /// Brings the windows back, to the front.

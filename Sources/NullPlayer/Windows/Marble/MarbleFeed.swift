@@ -25,7 +25,7 @@ final class MarbleFeed {
     private static let stillAfter: TimeInterval = 1
     private static let stillInterval: TimeInterval = 0.25
 
-    private final class Source {
+    final class Source {
         weak var window: NSWindow?
         /// One is being made into a marble's picture.
         var isBusy = false
@@ -39,13 +39,18 @@ final class MarbleFeed {
         init(_ window: NSWindow) { self.window = window }
     }
 
-    private let sources: [Source]
+    let sources: [Source]
     private let style: () -> MarbleStyle
     private let onPicture: (Int, MarblePicture) -> Void
     private let queue = DispatchQueue(label: "NullPlayer.MarbleFeed", qos: .userInitiated)
     private let tapped = NSHashTable<NSView>.weakObjects()
     private var timer: Timer?
     private var next = 0
+    #if DEBUG
+    /// The trace's clock and the main thread's time in it (`MarbleFeed+Trace.swift`).
+    var traceStart = ProcessInfo.processInfo.systemUptime
+    var traceSpent: TimeInterval = 0
+    #endif
 
     /// `onPicture` gets a window's index and its new picture, made for `style`.
     init(windows: [NSWindow], style: @escaping () -> MarbleStyle, onPicture: @escaping (Int, MarblePicture) -> Void) {
@@ -90,6 +95,7 @@ final class MarbleFeed {
         source.seen = now
         // Each time: a window may change what it shows.
         for gpu in view.gpuPicturedViews where !gpu.frameTap.isOn {
+            gpu.frameTap.maxSide = Self.maxSide
             gpu.frameTap.isOn = true
             tapped.add(gpu)
         }
@@ -114,33 +120,4 @@ final class MarbleFeed {
             }
         }
     }
-
-    #if DEBUG
-    /// `MARBLE_FEED_TRACE=1`: every two seconds, how many new pictures a second each window gave, and the main thread's
-    /// share. A folder in its place gets each window's newest picture too.
-    private static let traceTarget = ProcessInfo.processInfo.environment["MARBLE_FEED_TRACE"]
-    private var traceStart = ProcessInfo.processInfo.systemUptime
-    private var traceSpent: TimeInterval = 0
-
-    private func trace(spent: TimeInterval) {
-        guard let target = Self.traceTarget else { return }
-        traceSpent += spent
-        let elapsed = ProcessInfo.processInfo.systemUptime - traceStart
-        guard elapsed >= 2 else { return }
-        let rates = sources.enumerated().map { index, source in
-            "\(index) \(source.window?.title ?? "gone") \(Int((Double(source.changes) / elapsed).rounded()))"
-        }
-        NSLog("Marble feed: main %.1f%%, a second: %@", traceSpent / elapsed * 100, rates.joined(separator: " | "))
-        if target.hasPrefix("/") {
-            for (index, source) in sources.enumerated() {
-                guard let picture = source.window?.contentView?.shownPicture(maxSide: Self.maxSide) else { continue }
-                try? NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])?
-                    .write(to: URL(fileURLWithPath: "\(target)/\(index).png"))
-            }
-        }
-        sources.forEach { $0.changes = 0 }
-        traceStart = ProcessInfo.processInfo.systemUptime
-        traceSpent = 0
-    }
-    #endif
 }

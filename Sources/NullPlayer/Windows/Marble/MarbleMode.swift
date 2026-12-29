@@ -133,14 +133,13 @@ final class MarbleMode {
         let isLive = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard let screen = WindowManager.shared.mainWindowController?.window?.screen ?? NSScreen.main,
               let standIn = WindowStandIn.begin(keepsDrawing: isLive, onRestore: { [weak self] in self?.takeMarblesAway() }) else { return }
-        var sources: [NSWindow] = []
-        let pictures = standIn.shown.compactMap { window -> MarbleWindow? in
+        let shown = standIn.shown.compactMap { window -> (window: NSWindow, marble: MarbleWindow)? in
             guard let picture = window.contentView?.shownPicture() else { return nil }
-            sources.append(window)
             let name = window.title.replacingOccurrences(of: "NullPlayer — ", with: "")
-            return MarbleWindow(title: name.isEmpty ? "NullPlayer" : name, frame: window.frame, picture: picture)
+            return (window, MarbleWindow(title: name.isEmpty ? "NullPlayer" : name, frame: window.frame, picture: picture))
         }
-        guard !pictures.isEmpty else { return standIn.abandon() }
+        guard !shown.isEmpty else { return standIn.abandon() }
+        let sources = shown.map(\.window), pictures = shown.map(\.marble)
         let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size) { standIn.restore() }
         self.overlay = overlay
         if isLive {

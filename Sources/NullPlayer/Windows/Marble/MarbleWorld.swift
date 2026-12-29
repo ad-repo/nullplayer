@@ -29,9 +29,17 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         let body: SCNNode
         let ball: SCNNode
         let shadow: SCNNode
-        /// How far it has rolled in the plane of the screen, in radians.
+        /// The picture the ball's shader samples: its contents are swapped for a new picture or style.
+        let art: SCNMaterialProperty
+        let motion = Motion()
+    }
+
+    /// What the render thread writes of a marble. A class, so that no frame writes to `marbles`, which the main thread reads
+    /// without the lock.
+    private final class Motion {
+        /// How far it has rolled in the plane of the screen, in radians. Render thread only.
         var roll: Float = 0
-        /// Set spinning by the hand: it slips where it stands until it is nearly still.
+        /// Set spinning by the hand: it slips where it stands until it is nearly still. Behind the lock.
         var isSpun = false
     }
 
@@ -189,7 +197,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         node.physicsBody = body
 
         sphere.segmentCount = 96
-        sphere.materials = [MarbleMaterial.make(style, art: MarbleMaterial.squareArt(window.picture, for: style))]
+        let art = MarbleMaterial.picture(MarbleMaterial.squareArt(window.picture, for: style))
+        sphere.materials = [MarbleMaterial.make(style, art: art)]
         let ball = SCNNode(geometry: sphere)
         node.addChildNode(ball)
 
@@ -204,7 +213,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         shadow.opacity = 0
         scene.rootNode.addChildNode(shadow)
         scene.rootNode.addChildNode(node)
-        marbles.append(Marble(title: window.title, radius: radius, picture: window.picture, body: node, ball: ball, shadow: shadow))
+        marbles.append(Marble(title: window.title, radius: radius, picture: window.picture, body: node, ball: ball, shadow: shadow, art: art))
     }
 
     func setStyle(_ style: MarbleStyle) {
@@ -212,16 +221,16 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         // Resting marbles have to turn to the viewer, or back.
         edit {}
         for marble in marbles {
-            marble.ball.geometry?.materials = [MarbleMaterial.make(style, art: MarbleMaterial.squareArt(marble.picture, for: style))]
+            marble.art.contents = MarbleMaterial.squareArt(marble.picture, for: style)
+            marble.ball.geometry?.materials = [MarbleMaterial.make(style, art: marble.art)]
         }
     }
 
     /// Gives a marble its window's new picture. It draws even while the marbles rest, and wakes none.
     func setPicture(_ new: MarblePicture, of index: Int) {
         lock.withLock { marbles[index].picture = new.picture }
-        guard let material = marbles[index].ball.geometry?.firstMaterial else { return }
         // Made for the last style if that changed meanwhile.
-        MarbleMaterial.setArt(new.style == style ? new.art : MarbleMaterial.squareArt(new.picture, for: style), of: material)
+        marbles[index].art.contents = new.style == style ? new.art : MarbleMaterial.squareArt(new.picture, for: style)
     }
 
     /// Queues a change to the scene or a body for the render thread, where SceneKit steps the physics.
@@ -318,7 +327,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     func grab(_ index: Int, at point: CGPoint, turning isTurn: Bool = false) {
         lock.withLock {
             turning = isTurn ? Turn(pointer: point) : nil
-            marbles[index].isSpun = false
+            marbles[index].motion.isSpun = false
             grip = CGVector(dx: centres[index].x - point.x, dy: centres[index].y - point.y)
             hold = (index, centres[index])
             heldVelocity = SCNVector3Zero
@@ -334,7 +343,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             guard let index = hold?.index else { return }
             if let last = turning?.pointer {
                 turning?.pending += MarbleGeometry.turn(from: last, to: point, centre: centres[index], radius: marbles[index].radius,
-                                                        rolls: style.facesViewer)
+                                                        mode: style.facesViewer ? .dial : .trackball)
                 turning?.pointer = point
                 return
             }
@@ -360,7 +369,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             body.restitution = Self.bounce
             if let turned {
                 // Here, with the spin: a frame in between would find it still and give it its grip back.
-                self.lock.withLock { self.marbles[index].isSpun = true }
+                self.lock.withLock { self.marbles[index].motion.isSpun = true }
                 return Self.setSpin(turned.spin, of: body)
             }
             guard speed > 1 else { return }
@@ -421,28 +430,20 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
                 body.applyForce(SCNVector3(body.velocity.x > 0 ? -drag * body.mass : drag * body.mass, 0, 0), asImpulse: false)
             }
             let isHeld = held?.index == index
-            if isHeld, let turned {
-                // Over the time it took, so that the marble keeps up with the pointer exactly.
-                var spin = turned / max(elapsed, 1.0 / 240)
-                let rate = simd_length(spin)
-                if rate > Self.maximumSpin { spin *= Self.maximumSpin / rate }
-                Self.setSpin(spin, of: body)
-                lock.withLock { if let last = turning?.spin { turning?.spin = last + (spin - last) * 0.35 } }
+            if isHeld, let turned { turnSpin(of: body, turned: turned, elapsed: elapsed) }
+            let isSpun = lock.withLock { () -> Bool in
+                if abs(body.angularVelocity.w) < Self.leastSpin { marble.motion.isSpun = false }
+                return marble.motion.isSpun
             }
-            if marble.isSpun, abs(body.angularVelocity.w) < Self.leastSpin { lock.withLock { self.marbles[index].isSpun = false } }
             // With its grip, a spinning marble would run off along the floor, or stop dead.
-            let grip = marble.isSpun || (isHeld && turned != nil) ? 0 : Self.friction
-            if body.friction != grip { body.friction = grip }
-            if glassPull > 0, grip > 0 { roll(body, radius: marble.radius / Self.scale, grip: min(1, glassPull / 4)) }
+            let floorFriction = isSpun || (isHeld && turned != nil) ? 0 : Self.friction
+            if body.friction != floorFriction { body.friction = floorFriction }
+            if glassPull > 0, floorFriction > 0 { roll(body, radius: marble.radius / Self.scale, grip: min(1, glassPull / 4)) }
             if hypot(body.velocity.x, body.velocity.y) > 0.06 || abs(body.angularVelocity.w) > 0.1 { moving = true }
             castShadow(of: marble, at: place)
             let spin = body.angularVelocity
-            let roll = marble.roll + Float(spin.z * spin.w * elapsed)
-            lock.withLock { self.marbles[index].roll = roll }
-            // The body tumbles every way; the ball in it takes that back, but for the roll.
-            marble.ball.simdOrientation = style.facesViewer
-                ? marble.body.presentation.simdOrientation.inverse * simd_quatf(angle: roll, axis: [0, 0, 1])
-                : simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+            marble.motion.roll += Float(spin.z * spin.w * elapsed)
+            Self.orient(marble.ball, in: marble.body, roll: marble.motion.roll, facesViewer: style.facesViewer)
         }
         lock.withLock { centres = places }
         guard !moving else { return stillSince = nil }
@@ -450,6 +451,23 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         if !changes.isEmpty { return }
         // A marble at the top of a throw is still for a moment too.
         if let since = stillSince { if time - since > 0.5 { stillSince = nil; onRest?(seen) } } else { stillSince = time }
+    }
+
+    /// Spins a turned marble by what the pointer turned it since the last frame, and smooths the spin a release leaves it with.
+    private func turnSpin(of body: SCNPhysicsBody, turned: SIMD3<Double>, elapsed: TimeInterval) {
+        // Over the time it took, so that the marble keeps up with the pointer exactly.
+        var spin = turned / max(elapsed, 1.0 / 240)
+        let rate = simd_length(spin)
+        if rate > Self.maximumSpin { spin *= Self.maximumSpin / rate }
+        Self.setSpin(spin, of: body)
+        lock.withLock { if let last = turning?.spin { turning?.spin = last + (spin - last) * 0.35 } }
+    }
+
+    /// The body tumbles every way; the ball in it takes that back, but for the roll. A Full Face keeps its picture to the viewer.
+    private static func orient(_ ball: SCNNode, in body: SCNNode, roll: Float, facesViewer: Bool) {
+        ball.simdOrientation = facesViewer
+            ? body.presentation.simdOrientation.inverse * simd_quatf(angle: roll, axis: [0, 0, 1])
+            : simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     }
 
     private static func setSpin(_ spin: SIMD3<Double>, of body: SCNPhysicsBody) {

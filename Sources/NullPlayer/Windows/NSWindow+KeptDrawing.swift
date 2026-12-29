@@ -2,8 +2,8 @@ import AppKit
 
 /// Windows that must go on drawing though nobody can see them (`WindowStandIn.begin(keepsDrawing:)`).
 ///
-/// Some 25 views, in every skin family, stop their clocks when their window's `occlusionState` loses `.visible`, which it
-/// does at alpha 0. Answering `.visible` here, for these windows only, reaches them all.
+/// Some 25 views, in every skin family, stop their clocks when their window's `occlusionState` loses `.visible`, as it does
+/// behind another app's windows, whatever its alpha, and can at alpha 0. Answering `.visible` here, for these windows only, reaches them all.
 enum KeptDrawing {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var windows: Set<ObjectIdentifier> = []

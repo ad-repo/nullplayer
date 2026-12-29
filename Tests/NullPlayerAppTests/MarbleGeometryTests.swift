@@ -38,13 +38,13 @@ final class MarbleGeometryTests: XCTestCase {
 
     func testAMarbleTurnsWithThePointer() {
         let centre = CGPoint(x: 100, y: 100)
-        func turn(_ start: CGPoint, _ end: CGPoint, rolls: Bool) -> SIMD3<Double> {
-            MarbleGeometry.turn(from: start, to: end, centre: centre, radius: 40, rolls: rolls)
+        func turn(_ start: CGPoint, _ end: CGPoint, mode: TurnMode) -> SIMD3<Double> {
+            MarbleGeometry.turn(from: start, to: end, centre: centre, radius: 40, mode: mode)
         }
-        XCTAssertEqual(turn(centre, CGPoint(x: 120, y: 100), rolls: false), [0, 0.5, 0], "right: about the upright axis")
-        XCTAssertEqual(turn(centre, CGPoint(x: 100, y: 120), rolls: false), [-0.5, 0, 0], "up: the front goes up")
-        XCTAssertEqual(turn(CGPoint(x: 140, y: 100), CGPoint(x: 140, y: 104), rolls: true).z, 0.1, accuracy: 0.0001, "a dial, anticlockwise")
-        XCTAssertEqual(turn(centre, CGPoint(x: 101, y: 101), rolls: true), .zero, "from the very middle there is no way to turn it")
+        XCTAssertEqual(turn(centre, CGPoint(x: 120, y: 100), mode: .trackball), [0, 0.5, 0], "right: about the upright axis")
+        XCTAssertEqual(turn(centre, CGPoint(x: 100, y: 120), mode: .trackball), [-0.5, 0, 0], "up: the front goes up")
+        XCTAssertEqual(turn(CGPoint(x: 140, y: 100), CGPoint(x: 140, y: 104), mode: .dial).z, 0.1, accuracy: 0.0001, "a dial, anticlockwise")
+        XCTAssertEqual(turn(centre, CGPoint(x: 101, y: 101), mode: .dial), .zero, "from the very middle there is no way to turn it")
     }
 
     /// The Mac tilted back `degrees` with its lid open 130.

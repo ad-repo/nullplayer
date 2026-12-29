@@ -4,14 +4,15 @@ extension NSView {
     /// The view as AppKit draws it now, its shorter side at most `maxSide` pixels. A GPU-drawn view inside it comes out blank; see
     /// `shownPicture`.
     func displayedPicture(maxSide: CGFloat = .infinity) -> CGImage? {
-        guard var rep = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
-        let ratio = maxSide / CGFloat(max(min(rep.pixelsWide, rep.pixelsHigh), 1))
-        if ratio < 1, let small = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: max(1, Int(CGFloat(rep.pixelsWide) * ratio)), pixelsHigh: max(1, Int(CGFloat(rep.pixelsHigh) * ratio)),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
-            small.size = bounds.size
-            rep = small
-        }
+        let scale = window?.backingScaleFactor ?? 1
+        let shorter = min(bounds.width, bounds.height) * scale
+        let ratio = shorter > 0 ? min(1, maxSide / shorter) : 1
+        // Only the small rep is made when the picture is cut down: a full-size one would be thrown away.
+        let small = ratio < 1 ? NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: max(1, Int(bounds.width * scale * ratio)), pixelsHigh: max(1, Int(bounds.height * scale * ratio)),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) : nil
+        small?.size = bounds.size
+        guard let rep = small ?? bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
         cacheDisplay(in: bounds, to: rep)
         return rep.cgImage
     }

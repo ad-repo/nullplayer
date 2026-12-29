@@ -67,10 +67,7 @@ class ContextMenuBuilder {
             menu.addItem(compactWindow)
             menu.addItem(.separator())
         }
-        menu.addItem(MarbleMode.menuItem())
-        menu.addItem(.separator())
-        menu.addItem(TamagotchiMode.menuItem())
-        menu.addItem(NSMenuItem.separator())
+        addModeItems(to: menu)
 
         // Display toggles
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
@@ -236,10 +233,7 @@ class ContextMenuBuilder {
             menu.addItem(compactWindow)
             menu.addItem(.separator())
         }
-        menu.addItem(MarbleMode.menuItem())
-        menu.addItem(.separator())
-        menu.addItem(TamagotchiMode.menuItem())
-        menu.addItem(NSMenuItem.separator())
+        addModeItems(to: menu)
 
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
         alwaysOnTop.target = MenuActions.shared
@@ -373,6 +367,14 @@ class ContextMenuBuilder {
 
     /// Recording ▸ and a separator, in the one family with a Record key (AIMP's `acPlayerRadioCapture`):
     /// the player's context menu and the menu bar's Playback menu both carry it.
+    /// Marble Mode and Tamagotchi Mode, set apart from what is above and below, in both window menus.
+    private static func addModeItems(to menu: NSMenu) {
+        menu.addItem(MarbleMode.menuItem())
+        menu.addItem(.separator())
+        menu.addItem(TamagotchiMode.menuItem())
+        menu.addItem(NSMenuItem.separator())
+    }
+
     private static func addRecordingMenu(to menu: NSMenu) {
         guard WindowManager.shared.uiMode.controllerFamily.hasRecordKey else { return }
         menu.addItem(MainActor.assumeIsolated { AudioRecorderUI.settingsMenuItem() })

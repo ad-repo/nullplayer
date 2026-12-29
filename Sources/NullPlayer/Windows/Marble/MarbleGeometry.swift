@@ -2,6 +2,9 @@ import Foundation
 import simd
 
 /// Marble mode's arithmetic, in points in the overlay's space (origin bottom-left).
+/// How a pointer turns a marble where it stands: a trackball, or a dial in the plane of the screen.
+enum TurnMode { case trackball, dial }
+
 enum MarbleGeometry {
     /// At `MarbleSize.medium`.
     static let radiusRange: ClosedRange<CGFloat> = 38...46
@@ -70,14 +73,18 @@ enum MarbleGeometry {
     }
 
     /// How far a pointer dragged from `start` to `end` turns the marble of `radius` around `centre`: an axis as long as the
-    /// angle, in radians. The side facing the viewer goes with the pointer, as on a trackball; a marble that only `rolls` is
-    /// turned like a dial.
-    static func turn(from start: CGPoint, to end: CGPoint, centre: CGPoint, radius: CGFloat, rolls: Bool) -> SIMD3<Double> {
+    /// angle, in radians. A trackball turns the side facing the viewer with the pointer; a dial turns the marble in the
+    /// plane of the screen, about its middle.
+    static func turn(from start: CGPoint, to end: CGPoint, centre: CGPoint, radius: CGFloat, mode: TurnMode) -> SIMD3<Double> {
         let move = CGVector(dx: end.x - start.x, dy: end.y - start.y)
-        guard rolls else { return [-move.dy / radius, move.dx / radius, 0] }
-        let arm = CGVector(dx: start.x - centre.x, dy: start.y - centre.y)
-        // Close to the middle, where the least move is a wild turn, the arm counts as half the radius.
-        return [0, 0, (arm.dx * move.dy - arm.dy * move.dx) / max(arm.dx * arm.dx + arm.dy * arm.dy, radius * radius / 4)]
+        switch mode {
+        case .trackball:
+            return [-move.dy / radius, move.dx / radius, 0]
+        case .dial:
+            let arm = CGVector(dx: start.x - centre.x, dy: start.y - centre.y)
+            // Close to the middle, where the least move is a wild turn, the arm counts as half the radius.
+            return [0, 0, (arm.dx * move.dy - arm.dy * move.dx) / max(arm.dx * arm.dx + arm.dy * arm.dy, radius * radius / 4)]
+        }
     }
 
     /// Gravity as the screen has it (x right, y up, z towards the viewer), in g, for a lid open `lid` degrees, from gravity in the Mac's base: x to the

@@ -21,6 +21,13 @@ final class FrameTap {
     private var on = false
     private var frame: CGImage?
     private var lastTaken: TimeInterval = 0
+    private var limit: CGFloat = .infinity
+
+    /// The shorter side, in pixels, of the frames kept: the most a picture of them needs.
+    var maxSide: CGFloat {
+        get { lock.withLock { limit } }
+        set { lock.withLock { limit = newValue } }
+    }
 
     var isOn: Bool {
         get { lock.withLock { on } }

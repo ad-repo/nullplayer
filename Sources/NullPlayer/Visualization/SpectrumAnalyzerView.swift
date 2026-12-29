@@ -354,7 +354,7 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
     /// Ends every render path: returns the frame's semaphore slot once the GPU is done with it.
     private func commit(_ commandBuffer: MTLCommandBuffer, presenting drawable: CAMetalDrawable) {
         commandBuffer.addCompletedHandler { [inFlightSemaphore] _ in inFlightSemaphore.signal() }
-        // The next drawable is the first one that can be copied.
+        // The next drawable is the first one that can be copied. Only on a change: a layer nobody taps is left alone.
         if metalLayer.framebufferOnly == frameTap.isOn { metalLayer.framebufferOnly = !frameTap.isOn }
         frameTap.copy(drawable.texture, in: commandBuffer)
         commandBuffer.present(drawable)
