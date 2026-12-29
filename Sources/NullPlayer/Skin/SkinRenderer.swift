@@ -3170,12 +3170,12 @@ class SkinRenderer {
             path.appendRect(NSRect(x: cx + 4, y: cy - 5, width: 2, height: 10))
             
         case .eject:
-            // Triangle + line
-            path.move(to: NSPoint(x: cx - 5, y: cy - 2))
-            path.line(to: NSPoint(x: cx + 5, y: cy - 2))
-            path.line(to: NSPoint(x: cx, y: cy + 4))
+            // Triangle over a line, in the top-down context
+            path.move(to: NSPoint(x: cx - 5, y: cy + 2))
+            path.line(to: NSPoint(x: cx + 5, y: cy + 2))
+            path.line(to: NSPoint(x: cx, y: cy - 4))
             path.close()
-            path.appendRect(NSRect(x: cx - 5, y: cy - 5, width: 10, height: 2))
+            path.appendRect(NSRect(x: cx - 5, y: cy + 3, width: 10, height: 2))
         }
         
         path.fill()

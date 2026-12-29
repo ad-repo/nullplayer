@@ -43,10 +43,11 @@
   displays and sliders. Compact Mode looks as it did (#1293).
 - **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
   their old layout until something else redrew them (#1293).
-- **Classic skins without their own digits.** The clock, bitrate and kHz are the right way up. They were upside
-  down on skins such as Dirtbike (#1317).
-- **Classic skins without their own equalizer.** The title bar is at the top, its text is the right way up, and
-  each frequency is written under its slider (#1317).
+- **Classic skins without their own digits or letters.** The clock, bitrate and kHz are the right way up. They were
+  upside down on skins such as Dirtbike (#1317).
+- **Classic skins without their own equalizer, main window or buttons.** The equalizer's title bar is at the top, its
+  text is the right way up, and each frequency is written under its slider. The main window's title bar strip is at
+  the top too, and the Eject symbol is the right way up (#1317).
 - **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
   has one, in Flow, Tiles and the list (#1259).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
