@@ -683,6 +683,9 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu?
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
+    /// Whether a playlist manager key shows or hides the playlist (`AIMPSkinMainWindowController`): false where
+    /// the skin's deck shows it.
+    var playlistManagerTogglesPlaylist: Bool { get }
     /// What `view` shows changed: its window refits, carrying what docked against `oldDocking` (the
     /// window's docking frame before the change), its canvas where it stood showing `oldShown`.
     func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect)

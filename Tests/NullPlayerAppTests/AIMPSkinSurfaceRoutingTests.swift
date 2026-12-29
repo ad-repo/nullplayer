@@ -55,17 +55,44 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
     /// A playlist manager key shows or hides a playlist in a window of its own, and leaves one the deck shows be:
     /// CyberLink PowerPlayer's hid the list with the bar the key is on (#1299). A docked one hidden, it shows.
     func testAPlaylistManagerKeyLeavesADockedPlaylistBe() throws {
+        let folder = try temporaryFolder()
         for (docked, visible, asks) in [(true, true, false), (true, false, true), (false, true, true)] {
-            let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist(docked: docked)), player: .probe)
-            defer { runtime.stop() }
-            runtime.state.script["PlaylistWindow"].visible = visible
-            var asked: [AIMPSkinCommand] = []
-            runtime.onAction = { asked.append($0) }
-            let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-            view.runtime = runtime
-            view.perform(try XCTUnwrap(AIMPAction("acPlaylistManager")), at: .zero)
-            XCTAssertEqual(asked, asks ? [.action(.mainShowPlaylist)] : [], "docked \(docked), visible \(visible)")
+            let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+            defer { controller.prepareForUITeardown() }
+            controller.present((try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist(docked: docked)),
+                                folder.appendingPathComponent("Own \(docked) \(visible).acs5")), error: nil)
+            controller.runtime?.state.script["PlaylistWindow"].visible = visible
+            try assertPlaylistManagerKey(controller, asks: asks, "docked \(docked), visible \(visible)")
         }
+    }
+
+    /// PowerPlayer's list is the deck's own, on the main form with no dock site, so the key always leaves it be.
+    /// A deck list behind a site (`PlaylistFrame`) is the deck's while the site shows it: hidden, the key shows it.
+    func testAPlaylistManagerKeyLeavesADeckListBe() throws {
+        let folder = try temporaryFolder()
+        let powerPlayer = #"<layout><items><item class="LayoutContainer" name="Deck"><controls><control name="List" link="Playlist"/></controls></item></items></layout>"#
+        let sited = #"<layout><items><item class="LayoutContainer" name="PlaylistFrame"><controls><control name="List" link="Playlist"/></controls></item></items></layout>"#
+        for (main, site, visible, asks) in [(powerPlayer, nil, true, false), (sited, "PlaylistFrame", true, false), (sited, "PlaylistFrame", false, true)] {
+            let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+            defer { controller.prepareForUITeardown() }
+            controller.present((try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main)])),
+                                folder.appendingPathComponent("Deck \(site ?? "none") \(visible).acs5")), error: nil)
+            if let site { controller.runtime?.setVisible([], decks: [(site: site, pages: [], visible: visible)]) }
+            XCTAssertTrue(controller.drawsSurface(.playlist))
+            try assertPlaylistManagerKey(controller, asks: asks, "site \(site ?? "none"), visible \(visible)")
+        }
+    }
+
+    /// Performs the playlist manager key through the view the controller answers, and checks what it asked the player.
+    private func assertPlaylistManagerKey(_ controller: AIMPSkinMainWindowController, asks: Bool, _ message: String) throws {
+        let runtime = try XCTUnwrap(controller.runtime)
+        var asked: [AIMPSkinCommand] = []
+        runtime.onAction = { asked.append($0) }
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        view.delegate = controller
+        view.runtime = runtime
+        view.perform(try XCTUnwrap(AIMPAction("acPlaylistManager")), at: .zero)
+        XCTAssertEqual(asked, asks ? [.action(.mainShowPlaylist)] : [], message)
     }
 
     /// A dock site reads visible only while it holds its form, docked and shown, as the layout
