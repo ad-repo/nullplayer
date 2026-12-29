@@ -83,9 +83,82 @@ final class PlexampLayerTests: XCTestCase {
         let straight = window(), layered = window()
         paint(straight)
         layered.beginTransparencyLayer(in: CGRect(x: 80, y: 40, width: 100, height: 70), auxiliaryInfo: nil)
-        XCTAssertTrue(renderer.drawLayered(area: group, opacity: 1, layered, paint))
+        XCTAssertTrue(renderer.drawLayered(area: group, opacity: 1, PlexampDrawContext(cg: layered, pixelScale: 1).covered) { paint($0.cg) })
         layered.endTransparencyLayer()
         XCTAssertLessThanOrEqual(worst(straight, layered), 1)
+    }
+
+    /// Noise of every opacity, `width` x `height`: what a rounding or an offset gone wrong shows in.
+    private func noise(_ width: Int, _ height: Int) -> CGImage {
+        let c = CGContext.premultipliedSRGB(width: width, height: height)!
+        let p = c.data!.assumingMemoryBound(to: UInt8.self)
+        var seed: UInt32 = 7
+        func next() -> Int { seed = seed &* 1_664_525 &+ 1_013_904_223; return Int(seed >> 24) }
+        for y in 0..<height {
+            for x in 0..<width {
+                let q = p + y * c.bytesPerRow + x * 4, alpha = next()
+                for k in 0..<3 { q[k] = UInt8(next() * alpha / 255) }
+                q[3] = UInt8(alpha)
+            }
+        }
+        return c.picture()!
+    }
+
+    private func large() -> CGContext {
+        let c = CGContext.premultipliedSRGB(width: 900, height: 700)!
+        c.setFillColor(CGColor(srgbRed: 0.2, green: 0.5, blue: 0.7, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: 900, height: 700))
+        c.translateBy(x: 0, y: 700)
+        c.scaleBy(x: 2, y: -2)
+        return c
+    }
+
+    /// Blended straight onto the bitmap, a picture lands where Core Graphics draws it, cut by the clip and by the window.
+    func testABlendedPictureLooksAsCoreGraphicsDrawsIt() {
+        let picture = noise(760, 640)
+        for (rect, clip) in [(CGRect(x: 20, y: 10, width: 380, height: 320), nil),
+                             (CGRect(x: -30, y: -15, width: 380, height: 320), CGRect(x: 0, y: 20, width: 320, height: 290)),
+                             (CGRect(x: 100, y: 60, width: 380, height: 320), nil)] as [(CGRect, CGRect?)] {
+            for opacity in [1, 0.4] {
+                let drawn = large(), blended = large()
+                if let clip { drawn.clip(to: clip); blended.clip(to: clip) }
+                drawn.draw(flipped: picture, in: rect, opacity: opacity)
+                XCTAssertTrue(blended.blend(picture, in: rect, opacity: opacity), "\(rect)")
+                XCTAssertLessThanOrEqual(worst(drawn, blended), 2, "\(rect) at \(opacity)")
+            }
+        }
+        XCTAssertFalse(large().blend(noise(40, 40), in: CGRect(x: 0, y: 0, width: 20, height: 20), opacity: 1), "too small to hand out")
+        let turned = large()
+        turned.rotate(by: 0.1)
+        XCTAssertFalse(turned.blend(picture, in: CGRect(x: 0, y: 0, width: 380, height: 320), opacity: 1))
+        XCTAssertFalse(PlexampDrawContext(cg: turned, pixelScale: 2).covered.isPlain)
+        XCTAssertTrue(PlexampDrawContext(cg: turned, pixelScale: 2).covered.onto(large()).isPlain, "a surface of its own is plain again")
+    }
+
+    func testTheDifferenceOfTwoBitmapsIsTheBoxTheyDifferIn() {
+        let a = CGContext.premultipliedSRGB(width: 300, height: 260)!, b = CGContext.premultipliedSRGB(width: 300, height: 260)!
+        XCTAssertEqual(a.difference(from: b), .zero)
+        a.setFillColor(CGColor(gray: 1, alpha: 1))
+        a.fill(CGRect(x: 40, y: 260 - 90, width: 5, height: 10)) // rows 80 to 90 from the top
+        a.fill(CGRect(x: 200, y: 260 - 121, width: 1, height: 1))
+        XCTAssertEqual(a.difference(from: b), CGRect(x: 40, y: 80, width: 161, height: 41))
+        XCTAssertNil(a.difference(from: CGContext.premultipliedSRGB(width: 301, height: 260)!))
+    }
+
+    /// The memory of a picture let go is used again; one still held, by itself or by its context, is never written over.
+    func testAHeldPictureKeepsItsMemory() throws {
+        func filled(_ red: CGFloat) -> CGContext {
+            let c = CGContext.premultipliedSRGB(width: 512, height: 512)!
+            c.setFillColor(CGColor(srgbRed: red, green: 0, blue: 0, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 512, height: 512))
+            return c
+        }
+        let held = try autoreleasepool { try XCTUnwrap(filled(1).picture()) }
+        for _ in 0..<20 { autoreleasepool { _ = filled(0).picture() } }
+        let bytes = try XCTUnwrap(held.dataProvider?.data)
+        XCTAssertEqual(CFDataGetBytePtr(bytes)?[0], 255)
+        let clear = CGContext.premultipliedSRGB(width: 512, height: 512)!
+        XCTAssertTrue(pixels(clear).allSatisfy { $0 == 0 }, "memory used before comes back clear")
     }
 
     func testAResizeStepWaitsOnlyForAPictureFarFromItsSize() {

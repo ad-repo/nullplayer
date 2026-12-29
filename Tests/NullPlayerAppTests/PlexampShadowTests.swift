@@ -40,18 +40,39 @@ final class PlexampShadowTests: XCTestCase {
         layered.endTransparencyLayer()
 
         let drawn = window()
-        XCTAssertTrue(renderer.drawShadowed(key: "k", area: area, shadow: red, opacity: 0.7, drawn, group))
+        XCTAssertTrue(renderer.drawShadowed(key: "k", area: area, shadow: red, opacity: 0.7, PlexampDrawContext(cg: drawn, pixelScale: 2)) { group($0.cg) })
         let a = pixels(layered), b = pixels(drawn)
         XCTAssertLessThanOrEqual(zip(a, b).map { abs(Int($0) - Int($1)) }.max() ?? 0, 2)
 
         let again = window()
-        XCTAssertTrue(renderer.drawShadowed(key: "k", area: area, shadow: red, opacity: 0.7, again, group))
+        XCTAssertTrue(renderer.drawShadowed(key: "k", area: area, shadow: red, opacity: 0.7, PlexampDrawContext(cg: again, pixelScale: 2)) { group($0.cg) })
         XCTAssertEqual(pixels(again), b, "a group that looks the same draws its kept shadow")
 
         let blue = PlexampShadow(offset: red.offset, blur: red.blur, color: CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 0.8))
         let recast = window()
-        XCTAssertTrue(renderer.drawShadowed(key: "k", area: area, shadow: blue, opacity: 0.7, recast, group))
+        XCTAssertTrue(renderer.drawShadowed(key: "k", area: area, shadow: blue, opacity: 0.7, PlexampDrawContext(cg: recast, pixelScale: 2)) { group($0.cg) })
         XCTAssertNotEqual(pixels(recast), b, "a changed shadow is cast again")
+    }
+
+    /// A shadow cast again only round what changed is the one cast whole.
+    func testAShadowRecastInPartIsTheWholeOne() throws {
+        let shadow = PlexampShadow(offset: CGSize(width: 3, height: -2), blur: 8, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.8))
+        let area = CGRect(x: 2, y: 2, width: 96, height: 56)
+        func dot(_ x: CGFloat) -> (PlexampDrawContext) -> Void {
+            { dc in
+                self.group(dc.cg)
+                dc.cg.setFillColor(CGColor(gray: 1, alpha: 1))
+                dc.cg.fillEllipse(in: CGRect(x: x, y: 40, width: 6, height: 6))
+            }
+        }
+        let kept = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+        for x: CGFloat in [10, 14, 70, 88] {
+            let part = window(), whole = window()
+            XCTAssertTrue(kept.drawShadowed(key: "k", area: area, shadow: shadow, opacity: 1, PlexampDrawContext(cg: part, pixelScale: 2), dot(x)))
+            let fresh = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+            XCTAssertTrue(fresh.drawShadowed(key: "k", area: area, shadow: shadow, opacity: 1, PlexampDrawContext(cg: whole, pixelScale: 2), dot(x)))
+            XCTAssertLessThanOrEqual(zip(pixels(part), pixels(whole)).map { abs(Int($0) - Int($1)) }.max() ?? 0, 1, "the dot at \(x)")
+        }
     }
 
     /// A translated node at half opacity is layered to the area it paints where it is moved to, not its unmoved box:

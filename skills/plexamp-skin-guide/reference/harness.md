@@ -131,8 +131,11 @@ reuses its output while the small layer under it is byte-identical; and the besi
 backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
 misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
 
-What a large window costs is Core Graphics compositing pixels (issue 1342; Crossbar at 1920×1080 without its queue
-went from 57 to 28 ms, and full screen with it, 1800×1130 live on an M5, draws in 35 ms at 28 fps). Its rules:
+What a large window costs is compositing pixels on the CPU (issue 1342). Crossbar full screen, 1800×1130 points at 2x
+with its queue beside it, draws in 15.8 ms and holds 57–60 fps live on an M5, optimised; it took 30.7 ms before the last
+three rules below. **Judge speed on optimised code**, which the debug build isn't (Crossbar adds 4 ms there). The tests
+don't compile in release, so build the debug configuration optimised, in a folder of its own:
+`swift build --build-tests --scratch-path <folder> -Xswiftc -O`. The rules:
 
 - **Bound every layer.** An unbounded transparency layer is the window's size, and a shadow on it blurs the whole window
   on the CPU. `layerArea` returns nil only where the tree can't tell (`spread`); a new node property that moves paint
@@ -143,6 +146,15 @@ went from 57 to 28 ms, and full screen with it, 1800×1130 live on an M5, draws 
   they overlap.
 - **Bound by the clip (`shownPixels`), never by the bitmap's edges.** Inside a transparency layer the device's origin is
   the layer's, so the bitmap's edges cut off what is drawn there (queue covers and glows went missing that way).
+
+- **Take a picture's memory from `PlexampBufferPool`** (`premultipliedSRGB`, `makeOutput`). Fresh memory is mapped page by
+  page as it is touched: 1.3 ms a full window, twice the blend. `picture()` hands a context's pixels over with no copy,
+  so draw into it no more. Keep the `CGImage`, never its bytes as `Data`: bridging copies them, or outlives them.
+- **Blend a large picture through the draw context** (`PlexampDrawContext.draw`): it goes straight onto the bitmap over
+  every core, 0.7 ms against 2.2. Whatever sets a clip that isn't a rectangle, a blend, a shadow or a transparency
+  layer passes on `covered`, as Core Graphics can't be asked.
+- **Keep what looks the same**: a shadow is cast again only round what changed in its layer, a node standing at an angle
+  keeps its turned picture, and the queue's foot fade is drawn once.
 
 A live resize (a dragged edge, the green button) is drawn at half a Retina screen's density, and a step waits for its frame
 only when the picture on screen is more than a sixth off its size (`PlexampSkinMainView.passes`). A frame that overruns

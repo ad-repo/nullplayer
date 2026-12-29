@@ -384,11 +384,11 @@ final class PlexampShaderRuntime {
     }
 
     /// The output texture over a shared buffer of its own, so the picture handed back is the very bytes
-    /// the shader wrote, with no copy (each run makes a new one: a picture made from it is never written again).
+    /// the shader wrote, with no copy (each run takes another: one is written again only once its picture is let go).
     private func makeOutput(width w: Int, height h: Int) -> (MTLTexture, MTLBuffer, Int)? {
         let align = device.minimumLinearTextureAlignment(for: .rgba8Unorm)
         let rowBytes = (w * 4 + align - 1) / align * align
-        guard let buffer = device.makeBuffer(length: rowBytes * h, options: .storageModeShared) else { return nil }
+        guard let buffer = PlexampBufferPool.shared.take(rowBytes * h, device) else { return nil }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false)
         d.usage = [.shaderRead, .shaderWrite]
         d.storageMode = .shared
@@ -400,7 +400,9 @@ final class PlexampShaderRuntime {
     static func image(_ buffer: MTLBuffer, width w: Int, height h: Int, bytesPerRow: Int) -> CGImage? {
         let retained = Unmanaged.passRetained(buffer as AnyObject).toOpaque()
         guard let provider = CGDataProvider(dataInfo: retained, data: buffer.contents(), size: bytesPerRow * h,
-                                            releaseData: { info, _, _ in if let info { Unmanaged<AnyObject>.fromOpaque(info).release() } })
+                                            releaseData: { info, _, _ in
+            if let info, let buffer = Unmanaged<AnyObject>.fromOpaque(info).takeRetainedValue() as? MTLBuffer { PlexampBufferPool.shared.give(buffer) }
+        })
         else { Unmanaged<AnyObject>.fromOpaque(retained).release(); return nil }
         return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),

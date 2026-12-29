@@ -84,7 +84,7 @@ extension PlexampRenderer {
         if kept == nil {
             guard let (c, _) = ctx.layer(over: area) else { return 0 }
             for n in group { draw(n, in: dc.onto(c)) }
-            guard let image = c.makeImage() else { return 0 }
+            guard let image = c.picture() else { return 0 }
             // A shader still showing an earlier frame's result (the window's GPU a frame behind) is drawn this frame
             // and not kept, or the picture would hold that result while nothing in its signature changed.
             var current = true

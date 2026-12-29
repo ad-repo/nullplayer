@@ -27,11 +27,29 @@ struct PlexampDrawContext {
     /// The opacity of a node that paints with one drawing, for that drawing to take (`PlexampRenderer.paintsOnce`).
     var opacity = 1.0
 
+    /// Whether `cg` draws straight onto its bitmap: its clip a rectangle, and no blend, shadow or transparency layer
+    /// set. Core Graphics can't be asked, so whatever sets one says so (`covered`).
+    private(set) var isPlain = true
+
+    /// The same, under a clip that isn't a rectangle, a blend, a shadow or a transparency layer.
+    var covered: PlexampDrawContext {
+        var other = self
+        other.isPlain = false
+        return other
+    }
+
+    /// Draws a picture made on whole pixels over `rect`, straight onto the bitmap where it can be.
+    func draw(_ image: CGImage, in rect: CGRect, opacity: Double = 1) {
+        if isPlain, cg.blend(image, in: rect, opacity: opacity) { return }
+        cg.draw(flipped: image, in: rect, opacity: opacity)
+    }
+
     /// The same, drawn into another surface, which is itself drawn at the opacity.
     func onto(_ cg: CGContext) -> PlexampDrawContext {
         var other = self
         other.cg = cg
         other.opacity = 1
+        other.isPlain = true
         return other
     }
 }
