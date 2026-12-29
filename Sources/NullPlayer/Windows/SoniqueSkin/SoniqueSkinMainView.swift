@@ -36,6 +36,7 @@ final class SoniqueSkinMainView: NSView {
     private var image: CGImage?
     private var drag = SkinnedWindowDrag()
     private var knobDrag: (control: SoniqueSkinControl, start: NSPoint, value: Double)?
+    private var wheelStepper = ScrollWheelStepper()
     private let windowShadow = SkinWindowShadow()
     /// The visual mode screen's effects surface, present only while that screen shows: removing it
     /// stops its engine.
@@ -325,5 +326,13 @@ final class SoniqueSkinMainView: NSView {
     override func keyDown(with event: NSEvent) {
         if let effects, effects.handleKeyDown(event) { return }
         if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
+    }
+
+    /// The wheel anywhere on the skin turns its volume knob, 5% a step from the player's own volume: `state` is
+    /// behind it while nothing plays.
+    override func scrollWheel(with event: NSEvent) {
+        let steps = wheelStepper.steps(for: event)
+        guard steps != 0 else { return }
+        onDial?(.volume, Double(WindowManager.shared.audioEngine.volume) + Double(steps) * MainWindowKeys.volumeStep)
     }
 }

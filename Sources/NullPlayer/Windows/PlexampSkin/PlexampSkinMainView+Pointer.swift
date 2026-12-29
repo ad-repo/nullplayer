@@ -181,7 +181,9 @@ extension PlexampSkinMainView {
     override func scrollWheel(with event: NSEvent) {
         let v = viewPoint(event)
         guard let shown else { return }
-        let step: Double = event.scrollingDeltaY > 0 ? 1 : event.scrollingDeltaY < 0 ? -1 : 0
+        // Up is louder whether or not natural scrolling is on, as in `ScrollWheelStepper`.
+        let up = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+        let step: Double = up > 0 ? 1 : up < 0 ? -1 : 0
         switch hit(v).map({ ($0.node, $0.node.type) }) {
         case (let dial, "dial")?:
             if step != 0 { turnDial(dial, by: step) }
@@ -189,14 +191,15 @@ extension PlexampSkinMainView {
             if step != 0 { host.setVolume(host.volume + step / 32) }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
-            scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas)
+            scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,
+                   volumeSteps: event.hasPreciseScrollingDeltas ? 0 : Int(step))
         }
         drawFrame()
     }
 
     /// Scrolls what is under `v`: the queue's column, or the page into the queue below. A trackpad (`pulls`) going past
-    /// either end rubber-bands the player.
-    private func scroll(by delta: CGFloat, at v: NSPoint, pulls: Bool) {
+    /// either end rubber-bands the player. A mouse wheel where nothing scrolls is the volume, 5% a step.
+    private func scroll(by delta: CGFloat, at v: NSPoint, pulls: Bool, volumeSteps: Int) {
         change { [weak self] stage in
             // Pulled down past the player's top (skins.md § `bleed`), or pushed up past the end of its queue below.
             let overPlayer = stage.layout?.column.map { !$0.contains(v) } ?? true
@@ -208,11 +211,13 @@ extension PlexampSkinMainView {
                 self?.pulledAt = ProcessInfo.processInfo.systemUptime
             } else if let column = stage.layout?.column {
                 // Beside the player only the column's rows scroll.
-                guard column.contains(v) else { return }
+                guard column.contains(v) else { return MainWindowKeys.stepVolume(volumeSteps) }
                 stage.columnScroll -= delta
                 stage.columnScrolledAt = Date()
             } else if stage.hasBelow {
                 stage.scroll -= delta
+            } else {
+                MainWindowKeys.stepVolume(volumeSteps)
             }
         }
     }

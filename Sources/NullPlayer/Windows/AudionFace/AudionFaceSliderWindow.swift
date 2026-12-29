@@ -31,6 +31,10 @@ final class AudionFaceSliderWindow: NSWindow {
     /// The slider's value, and whether the mouse is up — a scrub's last report.
     var onChange: ((Double, _ finished: Bool) -> Void)?
     var onClose: (() -> Void)?
+    var value: Double {
+        get { slider.doubleValue }
+        set { slider.doubleValue = newValue }
+    }
 
     init(size: NSSize, vertical: Bool, label: String) {
         slider = NSSlider(frame: NSRect(origin: .zero, size: size))

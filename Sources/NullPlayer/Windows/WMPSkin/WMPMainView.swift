@@ -186,6 +186,8 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     /// drawn — the skin's artwork is untouched — and a control the skin draws in that corner keeps
     /// the press.
     var closeTargetEnabled = false
+    /// Whether this is the player's own window, not one a skin opened beside it. Only there is the wheel the volume.
+    var isPlayerView = false
     var onCloseTarget: (() -> Void)?
     /// The target's side, in view points. It takes the corner from the edge band, whose top-right
     /// diagonal is the one resize no corpus skin asks for.
@@ -195,6 +197,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     private var widgetViews: [Int: NSView] = [:]
     private var widgetValues: [Int: Double] = [:]
     private var currentSnapshot = WMPHostSnapshot()
+    private var wheelStepper = ScrollWheelStepper()
     /// Colours for native WMP-owned surfaces, derived from the active skin's own declarations.
     /// This is WMP-only state: no other skin mode reaches these overlays.
     var surfaceStyle: SkinnedSurfaceStyle? {
@@ -924,11 +927,22 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
             let time = snapshot.currentTime + (event.keyCode == 124 ? 5 : -5)
             onAction?(.seek, .number(max(0, min(1, time / snapshot.duration))))
         case 125, 126:
-            onAction?(.volume, .number(max(0, min(1, snapshot.volume + (event.keyCode == 126 ? 0.05 : -0.05)))))
+            stepVolume(event.keyCode == 126 ? 1 : -1)
         default:
             return false
         }
         return true
+    }
+
+    private func stepVolume(_ steps: Int) {
+        onAction?(.volume, .number(max(0, min(1, currentSnapshot.volume + Double(steps) * MainWindowKeys.volumeStep))))
+    }
+
+    /// The wheel anywhere on the player window but over a list is the volume, 5% a step.
+    override func scrollWheel(with event: NSEvent) {
+        guard isPlayerView else { return super.scrollWheel(with: event) }
+        let steps = wheelStepper.steps(for: event)
+        if steps != 0 { stepVolume(steps) }
     }
 
     /// The release half. **`onkeyup` had a dispatch site before it had a name** — `WMPMainView`
