@@ -1276,8 +1276,8 @@ class SkinRenderer {
         let rightCorner = isActive ? SkinElements.Playlist.TitleBarActive.rightCorner : SkinElements.Playlist.TitleBarInactive.rightCorner
         
         // Draw left corner
-        drawSprite(from: pleditImage, sourceRect: leftCorner,
-                  to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner,
+                        to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
 
         // Right corner: mirror the leftCorner sprite so its inner bevel aligns with the
         // 12-wide side border below (same fix as playlist/spectrum/waveform).
@@ -1287,7 +1287,7 @@ class SkinRenderer {
         context.translateBy(x: rightMirrorRect.midX, y: 0)
         context.scaleBy(x: -1, y: 1)
         context.translateBy(x: -rightMirrorRect.midX, y: 0)
-        drawSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
         context.restoreGState()
 
         // Fill the middle section with tiles
@@ -1296,8 +1296,8 @@ class SkinRenderer {
         var x: CGFloat = middleStart
         while x < middleEnd {
             let w = min(tileWidth, middleEnd - x)
-            drawSprite(from: pleditImage, sourceRect: tileSprite,
-                      to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
+            drawFrameSprite(from: pleditImage, sourceRect: tileSprite,
+                            to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
             x += tileWidth
         }
 
@@ -1391,8 +1391,8 @@ class SkinRenderer {
         let rightCorner = isActive ? SkinElements.Playlist.TitleBarActive.rightCorner : SkinElements.Playlist.TitleBarInactive.rightCorner
         
         // Draw left corner
-        drawSprite(from: pleditImage, sourceRect: leftCorner,
-                  to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner,
+                        to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
 
         // Right corner: mirror the leftCorner sprite so its inner bevel aligns with the
         // 12-wide side border below (same fix as the playlist — the original rightCorner
@@ -1404,7 +1404,7 @@ class SkinRenderer {
         context.translateBy(x: rightMirrorRect.midX, y: 0)
         context.scaleBy(x: -1, y: 1)
         context.translateBy(x: -rightMirrorRect.midX, y: 0)
-        drawSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
         context.restoreGState()
 
         // Fill the middle section with tiles
@@ -1413,8 +1413,8 @@ class SkinRenderer {
         var x: CGFloat = middleStart
         while x < middleEnd {
             let w = min(tileWidth, middleEnd - x)
-            drawSprite(from: pleditImage, sourceRect: tileSprite,
-                      to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
+            drawFrameSprite(from: pleditImage, sourceRect: tileSprite,
+                            to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
             x += tileWidth
         }
 
@@ -1686,13 +1686,6 @@ class SkinRenderer {
             tileSprite = SkinElements.Playlist.TitleBarInactive.tile
         }
         
-        // On non-Retina, fill background first to prevent seam gaps
-        let backingScale = NSScreen.main?.backingScaleFactor ?? 2.0
-        if backingScale < 1.5 {
-            NSColor(calibratedRed: 0.14, green: 0.13, blue: 0.16, alpha: 1.0).setFill()
-            context.fill(NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight))
-        }
-        
         // Calculate available space for middle section
         let middleStart = leftCornerWidth
         let middleEnd = bounds.width - rightCornerWidth
@@ -1706,36 +1699,31 @@ class SkinRenderer {
         let titleEndX = titleX + titleWidth
         
         // Fill the left side of the middle section with tiles FIRST
-        // Overlap tiles by 1px on non-Retina to avoid seam artifacts
-        let tileStep = backingScale < 1.5 ? tileWidth - 1 : tileWidth
         var x: CGFloat = middleStart
         while x < titleX {
             let w = min(tileWidth, titleX - x)
-            drawSprite(from: pleditImage, sourceRect: tileSprite,
-                      to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
-            x += tileStep
+            drawFrameSprite(from: pleditImage, sourceRect: tileSprite,
+                            to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
+            x += tileWidth
         }
         
         // Draw centered title sprite from the skin
         if titleWidth > 0 {
-            drawSprite(from: pleditImage, sourceRect: titleSprite,
-                      to: NSRect(x: titleX, y: 0, width: titleWidth, height: titleHeight), in: context)
+            drawFrameSprite(from: pleditImage, sourceRect: titleSprite,
+                            to: NSRect(x: titleX, y: 0, width: titleWidth, height: titleHeight), in: context)
         }
         
         // Fill the right side of the middle section with tiles
         x = titleEndX
         while x < middleEnd {
             let w = min(tileWidth, middleEnd - x)
-            drawSprite(from: pleditImage, sourceRect: tileSprite,
-                      to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
-            x += tileStep
+            drawFrameSprite(from: pleditImage, sourceRect: tileSprite,
+                            to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
+            x += tileWidth
         }
         
-        // Draw corners ON TOP - slightly wider on non-Retina to cover seams
-        let cornerOverlap: CGFloat = backingScale < 1.5 ? 1 : 0
-        
-        drawSprite(from: pleditImage, sourceRect: leftCorner,
-                  to: NSRect(x: 0, y: 0, width: leftCornerWidth + cornerOverlap, height: titleHeight), in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner,
+                        to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
 
         // Right corner: mirror the leftCorner sprite so its inner+outer bevels match the
         // mirrored leftSideTile border below it (symmetric with the left). The original
@@ -1743,13 +1731,13 @@ class SkinRenderer {
         // abut the old 20-wide scrollbar tile), so its interior boundary doesn't line up with
         // the 12-wide side border below — leaving the interior content area wider under the
         // title bar than below it. Mirroring leftCorner avoids that step.
-        let rightMirrorRect = NSRect(x: bounds.width - leftCornerWidth - cornerOverlap, y: 0,
-                                     width: leftCornerWidth + cornerOverlap, height: titleHeight)
+        let rightMirrorRect = NSRect(x: bounds.width - leftCornerWidth, y: 0,
+                                     width: leftCornerWidth, height: titleHeight)
         context.saveGState()
         context.translateBy(x: rightMirrorRect.midX, y: 0)
         context.scaleBy(x: -1, y: 1)
         context.translateBy(x: -rightMirrorRect.midX, y: 0)
-        drawSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
         context.restoreGState()
 
         drawPlaylistTitleBarControls(from: pleditImage, in: context, bounds: bounds,
@@ -1795,33 +1783,20 @@ class SkinRenderer {
     private func drawPlaylistStyleBottomBorder(in context: CGContext, bounds: NSRect, bottomHeight: CGFloat) {
         let sideW: CGFloat = 12
         let goldTrimHeight: CGFloat = 2
-        let snappedHeight = bottomHeight.rounded(.up)
-        let bottomY = (bounds.height - snappedHeight).rounded(.down)
+        let stripHeight = bottomHeight.rounded(.up)
+        let bottomY = bounds.height - stripHeight
         let stripStartX = sideW
         let stripEndX = max(stripStartX, bounds.width - sideW)
 
         guard let rotated = rotatedSideTileForBottomBorder() else {
             NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).setFill()
-            context.fill(NSRect(x: stripStartX, y: bottomY, width: stripEndX - stripStartX, height: snappedHeight))
+            context.fill(NSRect(x: stripStartX, y: bottomY, width: stripEndX - stripStartX, height: stripHeight))
             return
         }
-        let tileNaturalWidth = CGFloat(rotated.width)
 
         // 1) Inset rotated tile strip between the side borders.
-        context.saveGState()
-        context.clip(to: NSRect(x: stripStartX, y: bottomY, width: stripEndX - stripStartX, height: snappedHeight))
-        context.interpolationQuality = .none
-        var x: CGFloat = stripStartX
-        while x < stripEndX {
-            let drawWidth = min(tileNaturalWidth, stripEndX - x)
-            context.saveGState()
-            context.translateBy(x: x, y: bottomY + snappedHeight)
-            context.scaleBy(x: 1, y: -1)
-            context.draw(rotated, in: CGRect(x: 0, y: 0, width: drawWidth, height: snappedHeight))
-            context.restoreGState()
-            x += tileNaturalWidth
-        }
-        context.restoreGState()
+        drawFrameRow(of: rotated, in: NSRect(x: stripStartX, y: bottomY, width: stripEndX - stripStartX,
+                                             height: stripHeight), context: context)
 
         // 2) Crop the rotated tile's bottom `goldTrimHeight` rows — those rows come from the
         //    leftSideTile's outer bevel (the gold-trim column), so every pixel is the same
@@ -1830,22 +1805,8 @@ class SkinRenderer {
         //    → across → right with no slits at the corners.
         let goldStripRect = CGRect(x: 0, y: 0, width: rotated.width, height: Int(goldTrimHeight))
         guard let goldStrip = rotated.cropping(to: goldStripRect) else { return }
-        let goldNaturalWidth = CGFloat(goldStrip.width)
-        let goldY = (bounds.height - goldTrimHeight).rounded(.down)
-        context.saveGState()
-        context.clip(to: NSRect(x: 0, y: goldY, width: bounds.width, height: goldTrimHeight))
-        context.interpolationQuality = .none
-        var gx: CGFloat = 0
-        while gx < bounds.width {
-            let drawWidth = min(goldNaturalWidth, bounds.width - gx)
-            context.saveGState()
-            context.translateBy(x: gx, y: goldY + goldTrimHeight)
-            context.scaleBy(x: 1, y: -1)
-            context.draw(goldStrip, in: CGRect(x: 0, y: 0, width: drawWidth, height: goldTrimHeight))
-            context.restoreGState()
-            gx += goldNaturalWidth
-        }
-        context.restoreGState()
+        drawFrameRow(of: goldStrip, in: NSRect(x: 0, y: bounds.height - goldTrimHeight, width: bounds.width,
+                                               height: goldTrimHeight), context: context)
     }
 
     /// Draw left and right side borders (shared by playlist, spectrum, waveform, projectM).
@@ -1860,7 +1821,6 @@ class SkinRenderer {
         let tileH: CGFloat = 29
         let contentTop = titleHeight
         let contentBottom = bounds.height
-        let backingScale = NSScreen.main?.backingScaleFactor ?? 2.0
 
         guard let pleditImage = skin.pledit else {
             NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).setFill()
@@ -1869,32 +1829,23 @@ class SkinRenderer {
             return
         }
 
-        if backingScale < 1.5 {
-            NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).setFill()
-            context.fill(NSRect(x: 0, y: contentTop, width: sideW, height: contentBottom - contentTop))
-            context.fill(NSRect(x: bounds.width - sideW, y: contentTop, width: sideW, height: contentBottom - contentTop))
-        }
-
-        // Snap tile rects to integer pixels — when bottomHeight/contentBottom is fractional
-        // (e.g. scaleFactor == 1.25), unsnapped destination rects let sub-pixel rendering
-        // bleed between adjacent tiles, producing visible blue seams at every tile join.
-        let snappedBottom = contentBottom.rounded(.down)
-        var y = snappedBottom - tileH
+        // Bottom-up, so a partial tile lands under the title bar.
+        var y = contentBottom - tileH
         while y > contentTop - tileH {
-            let drawY = max(contentTop, y).rounded(.down)
-            let h = min(tileH, snappedBottom - drawY)
+            let drawY = max(contentTop, y)
+            let h = min(tileH, contentBottom - drawY)
             if h > 0 {
                 let leftDest = NSRect(x: 0, y: drawY, width: sideW, height: h)
                 let rightDest = NSRect(x: bounds.width - sideW, y: drawY, width: sideW, height: h)
-                drawSprite(from: pleditImage, sourceRect: SkinElements.Playlist.leftSideTile,
-                          to: leftDest, in: context)
+                drawFrameSprite(from: pleditImage, sourceRect: SkinElements.Playlist.leftSideTile,
+                                to: leftDest, in: context)
                 // Mirror the left tile horizontally so both sides are visually identical
                 context.saveGState()
                 context.translateBy(x: rightDest.midX, y: 0)
                 context.scaleBy(x: -1, y: 1)
                 context.translateBy(x: -rightDest.midX, y: 0)
-                drawSprite(from: pleditImage, sourceRect: SkinElements.Playlist.leftSideTile,
-                          to: rightDest, in: context)
+                drawFrameSprite(from: pleditImage, sourceRect: SkinElements.Playlist.leftSideTile,
+                                to: rightDest, in: context)
                 context.restoreGState()
             }
             y -= tileH
@@ -1920,13 +1871,13 @@ class SkinRenderer {
         }
 
         let source = SkinElements.Playlist.leftSideTile
-        drawSprite(from: pleditImage, sourceRect: source, to: leftDest, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: source, to: leftDest, in: context)
 
         context.saveGState()
         context.translateBy(x: rightDest.midX, y: 0)
         context.scaleBy(x: -1, y: 1)
         context.translateBy(x: -rightDest.midX, y: 0)
-        drawSprite(from: pleditImage, sourceRect: source, to: rightDest, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: source, to: rightDest, in: context)
         context.restoreGState()
     }
 
@@ -2089,8 +2040,8 @@ class SkinRenderer {
         let rightCorner = isActive ? SkinElements.Playlist.TitleBarActive.rightCorner : SkinElements.Playlist.TitleBarInactive.rightCorner
         
         // Use NSImage-based drawing (same as ProjectM) to avoid interpolation artifacts
-        drawSprite(from: pleditImage, sourceRect: leftCorner,
-                  to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner,
+                        to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
 
         // Right corner: mirror the leftCorner sprite so its inner bevel aligns with the
         // 12-wide side border below (same fix as playlist/spectrum/waveform/projectM).
@@ -2100,7 +2051,7 @@ class SkinRenderer {
         context.translateBy(x: rightMirrorRect.midX, y: 0)
         context.scaleBy(x: -1, y: 1)
         context.translateBy(x: -rightMirrorRect.midX, y: 0)
-        drawSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: leftCorner, to: rightMirrorRect, in: context)
         context.restoreGState()
 
         // Fill the middle section with tiles
@@ -2109,8 +2060,8 @@ class SkinRenderer {
         var x: CGFloat = middleStart
         while x < middleEnd {
             let w = min(tileWidth, middleEnd - x)
-            drawSprite(from: pleditImage, sourceRect: tileSprite,
-                      to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
+            drawFrameSprite(from: pleditImage, sourceRect: tileSprite,
+                            to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
             x += tileWidth
         }
 
@@ -2137,16 +2088,16 @@ class SkinRenderer {
         let tileWidth: CGFloat = 25
         
         // Draw left corner
-        drawSprite(from: image, sourceRect: layout.leftCorner,
-                  to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
+        drawFrameSprite(from: image, sourceRect: layout.leftCorner,
+                        to: NSRect(x: 0, y: 0, width: leftCornerWidth, height: titleHeight), in: context)
         
         // Fill middle section with tiles, stopping before the right corner.
         var x: CGFloat = leftCornerWidth
         let tileEnd = bounds.width - rightCornerWidth
         while x < tileEnd {
             let w = min(tileWidth, tileEnd - x)
-            drawSprite(from: image, sourceRect: layout.tile,
-                      to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
+            drawFrameSprite(from: image, sourceRect: layout.tile,
+                            to: NSRect(x: x, y: 0, width: w, height: titleHeight), in: context)
             x += tileWidth
         }
         
@@ -2159,7 +2110,7 @@ class SkinRenderer {
         context.translateBy(x: rightMirrorRect.midX, y: 0)
         context.scaleBy(x: -1, y: 1)
         context.translateBy(x: -rightMirrorRect.midX, y: 0)
-        drawSprite(from: image, sourceRect: layout.leftCorner, to: rightMirrorRect, in: context)
+        drawFrameSprite(from: image, sourceRect: layout.leftCorner, to: rightMirrorRect, in: context)
         context.restoreGState()
 
         // Draw the "LIBRARY" title
@@ -2197,13 +2148,13 @@ class SkinRenderer {
                                 y: SkinElements.Playlist.leftSideTile.minY,
                                 width: sideW,
                                 height: sourceHeight)
-        drawSprite(from: pleditImage, sourceRect: sourceRect, to: leftDest, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: sourceRect, to: leftDest, in: context)
 
         context.saveGState()
         context.translateBy(x: rightDest.midX, y: 0)
         context.scaleBy(x: -1, y: 1)
         context.translateBy(x: -rightDest.midX, y: 0)
-        drawSprite(from: pleditImage, sourceRect: sourceRect, to: rightDest, in: context)
+        drawFrameSprite(from: pleditImage, sourceRect: sourceRect, to: rightDest, in: context)
         context.restoreGState()
     }
     

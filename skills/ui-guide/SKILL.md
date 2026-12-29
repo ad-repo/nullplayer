@@ -199,7 +199,7 @@ Width = (N * 25) + 50  (50 = left corner + right corner)
 
 Valid widths: 275, 300, 425, 450, 475, 500, 550px
 
-**Non-Retina displays**: Even with aligned widths, tile seams may be visible on 1x displays. See the non-retina-fixes skill for techniques like background fill, tile overlap, and bottom-to-top drawing.
+**Seams**: aligned widths don't prevent them: at a fractional scale tiles meet inside a device pixel. Draw frame pieces with `drawFrameSprite`; see the non-retina-fixes skill, § 3.
 
 ## Classic Playlist-Style Window Chrome
 
@@ -211,7 +211,7 @@ Valid widths: 275, 300, 425, 450, 475, 500, 550px
 
 **Bottom-border thickness lives in layout structs**: `Playlist.bottomHeight`, `SpectrumWindow.Layout.bottomBorder`, `WaveformWindow.Layout.bottomBorder`, `ProjectM.Layout.bottomBorder`, `PlexBrowser.Layout.statusBarHeight`, and `LibraryWindow.Layout.statusBarHeight` are all `7 * Skin.scaleFactor`. Interior content rendering uses these constants, so keep them in sync if you change the strip height.
 
-**Pixel snapping**: Both helpers snap tile destinations with `.rounded(.down)` to avoid sub-pixel rendering that bleeds the default Winamp skin's blue-tinted edge pixels between adjacent tiles. See non-retina-fixes skill for the underlying issue.
+**Pixel snapping**: every piece of a frame, in these helpers and in the title bars, is drawn with `drawFrameSprite` or `drawFrameRow` (`Skin/SkinRenderer+Frame.swift`), which put its edges on whole device pixels so no seam shows between pieces. See the non-retina-fixes skill, § 3.
 
 ### Winamp Classic playlist style
 
@@ -578,7 +578,7 @@ draws the dark plate behind both.
 4. **Non-tile-aligned widths** - causes sprite interpolation artifacts
 5. **Drawing over skin sprites** - they already contain labels
 6. **Using blend modes for color conversion** - causes sub-pixel artifacts when scaling; use offscreen pixel manipulation instead
-7. **Tile seams on non-Retina** - visible lines at tile boundaries on 1x displays; requires background fill, overlap, and careful draw order (see non-retina-fixes skill)
+7. **Tile seams** - visible lines where frame pieces meet, on any display; draw them with `drawFrameSprite` (see non-retina-fixes skill, § 3)
 8. **Setting `NSTextField.backgroundColor` alone** - it is inert unless `drawsBackground = true`
 9. **Trusting a requested window frame without checking the result** - required Auto Layout constraints in the content tree can derive a larger minimum size, causing `setFrame` to return a different frame silently. Hidden views still contribute constraints; `isHidden` does not remove them, so remove the view from the hierarchy when its constraints must stop applying. Log the requested frame next to `window.frame` before theorising. See `winamp-modern-skin-guide/reference/components/video.md` for the worked 395pt case.
 10. **Leaving `.resizable` on a `ResizableWindow`** - from macOS 27, AppKit claims a press near a borderless `.resizable` window's frame in `super.sendEvent` and runs its own resize loop, so the view never gets `mouseDown`: a Classic close button in the top-right corner showed a resize cursor and ignored clicks. Create one with `ResizableWindow(contentRect:)`, which is `[.borderless, .miniaturizable]`; `.resizable` is held only during native fullscreen (`toggleFullScreen` adds it, exit drops it), which needs it to fill the screen, and `detectEdges` owns every edge, including the 3pt frame band AppKit used to supply on the right and top edges. Measure with `winhelper drag` at 1-14pt in from each edge before changing those bands, and drive the windows those bands belong to with `winhelper` to confirm they still open, stretch and close (or with `window-interaction-matrix.sh`; move the mouse to stop it).
