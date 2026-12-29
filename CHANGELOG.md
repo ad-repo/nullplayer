@@ -37,6 +37,10 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **AIMP 2 skins (`.acs`):**
+  - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
+    an orange box in their place (#1298).
+  - The Mini Player's level meters show their unlit part. Breeze's had a solid red box there (#1297).
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
 - **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,

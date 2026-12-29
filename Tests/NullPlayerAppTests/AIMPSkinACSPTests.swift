@@ -436,6 +436,55 @@ final class AIMPSkinACSPTests: XCTestCase {
         }
     }
 
+    /// The keys that scroll the tabs (#1298), as AIMP 5.40 draws them on 14 skins: both at the row's right end,
+    /// or with `ScrollBtnPlacement` 1 one at each end (Millenium v1.0), four states a picture.
+    func testTheTabRowHasItsScrollKeys() throws {
+        func controls(_ keys: String, version: UInt8 = 3, next: Bool = true) throws -> (controls: [String: AIMPSkinControl], skin: AIMPSkin) {
+            let suffix = version == 2 ? "_skin" : ""
+            let skin = try AIMPSkinLoader.load(data: Self.package(version: version, entries: [
+                ("main.ini", Self.ini(version == 2 ? "[SKIN_OBJS]\n[SKIN_WIDTHS]\n\(keys)" : "[TabCtrl]\n\(keys)")),
+                ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"PlaylistFrame\"/>".utf8)),
+                ("PlaylistLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"TabCtrl\"/>".utf8)),
+                ("MainClient\(suffix).bmp", Self.solid(width: 200, height: 20)), ("TabCtrl\(suffix).bmp", Self.solid(width: 200, height: 22)),
+                ("ActiveTab\(suffix).bmp", Self.solid(width: 30, height: 22)), ("TCP\(suffix).bmp", Self.solid(width: 44, height: 22)),
+            ] + (next ? [("TCN\(suffix).bmp", Self.solid(width: 80, height: 22))] : [])))
+            return (Self.controls(skin), skin)
+        }
+        for version in [3, 2] as [UInt8] {
+            let (right, skin) = try controls("Offset=10\nScrollBtnPlacement=0\n", version: version)
+            XCTAssertEqual(right["TCP"]?.bindings["Action"]?.source, "PlaylistTab")
+            XCTAssertEqual(right["TCP"]?.bindings["Action"]?.pin, "ScrollUp")
+            XCTAssertEqual(right["TCN"]?.bindings["Action"]?.pin, "ScrollDown")
+            XCTAssertEqual(right["TCN"]?.placement?.margins, [0, 0, 0, 0])
+            XCTAssertEqual(right["TCP"]?.placement?.margins, [0, 0, 20, 0], "beside the other, a state of its picture wide")
+            XCTAssertEqual(right["PlaylistTab"]?.placement?.margins, [10, 0, 31, 0], "the tabs stop short of them")
+            XCTAssertEqual(skin.images["tcn.img"]?.frameCount, 4)
+            XCTAssertEqual(try XCTUnwrap(right["TCN"]).tabScroll(index: skin.index)?.turnsOff, true, "dim while every tab is in view")
+        }
+        let ends = try controls("Offset=10\nScrollBtnPlacement=1\n").controls
+        XCTAssertEqual(ends["TCP"]?.placement?.anchors, [1, 1, 0, 0])
+        XCTAssertEqual(ends["TCN"]?.placement?.anchors, [0, 1, 1, 0])
+        XCTAssertEqual(ends["PlaylistTab"]?.placement?.margins, [21, 0, 20, 0], "the tabs start past the left one")
+        let without = try controls("Offset=10\n", next: false).controls
+        XCTAssertNil(without["TCP"])
+        XCTAssertEqual(without["PlaylistTab"]?.placement?.margins, [10, 0, 0, 0])
+    }
+
+    /// Breeze v1.2.1's tray meters (#1297): the unlit bar over the lit one in a picture twice the box's height.
+    func testATrayLevelMeterIsItsUnlitStateUnderItsLitOne() throws {
+        let unlit: [UInt8] = [200, 0, 0, 0], lit: [UInt8] = [0, 200, 0, 0]
+        let meter = AIMPTestProject.bitmap(width: 1, height: 2, bits: 24, rows: [lit, unlit])
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+            ("main.ini", Self.ini("[Parents]\nTrayLC=TCCTRL\n[TrayLC]\nBounds=0,0,1,1\n")),
+            ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)),
+            ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("TrayCtrl.bmp", Self.solid(width: 40, height: 20)), ("TrayLC.bmp", meter),
+        ]))
+        let image = try XCTUnwrap(skin.images["traylc.img"])
+        XCTAssertEqual(image.frameCount, 2)
+        XCTAssertEqual(image.frameSize, CGSize(width: 1, height: 1))
+        XCTAssertEqual(Self.bgra(image).map { Array($0.prefix(3)) }, [200, 0, 0], "the unlit bar is the first")
+    }
+
     /// A band with no picture of its own takes the ninth's parts, but keeps those it ships.
     func testAnEqualizerBandKeepsThePartsItShips() throws {
         let ini = Self.ini("[SKIN_OBJS]\nAIMPSlider3=0,0,4,20\n[PARENTS]\n")

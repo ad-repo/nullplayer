@@ -125,6 +125,12 @@ extension AIMPSkinAIMP3 {
         static let picture = "TabCtrlTab"
         /// The tabs themselves; `Shape.tabs` places the row, so no `rowOffsets`.
         var tabs = AIMPSkinControl.Tabs(optionsPicture: picture, font: .standard, activeFont: .standard, playingFont: .standard, isVertical: false, alignment: .left)
+        /// Where AIMP 2 puts the keys that scroll the tabs (`ScrollBtnPlacement`): 0 both at the row's right
+        /// end, 1 one at each end. Nil for AIMP 3.0, whose skins place them as objects.
+        enum ScrollKeys { case right, bothEnds }
+        var scrollKeys: ScrollKeys?
+        /// The keys' pictures.
+        static let previousKey = "TCP", nextKey = "TCN"
 
         /// AIMP 3.0's `[TabCtrl]`. `PlayingActiveTab`'s font is `ActiveTab`'s where not given.
         static func aimp3(_ section: INIFile.Section?) -> TabRow {
@@ -331,14 +337,37 @@ extension AIMPSkinAIMP3 {
         func tabs() -> [Spec] {
             guard let tab = picture(TabRow.picture) else { return [] }
             let row = tabRow, vertical = row.tabs.isVertical
+            let keys = tabScrollKeys()
             // A column of them runs down the whole item, a row is one tab high.
-            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, vertical ? 1 : 0],
-                                                                      margins: [row.offsets.left, row.offsets.top, row.offsets.right, vertical ? row.offsets.bottom : 0],
+            var spec = Spec(name: Self.playlistTab, placement: Self.place(anchors: [1, 1, 1, vertical ? 1 : 0],
+                                                                      margins: [row.offsets.left + keys.left, row.offsets.top, row.offsets.right + keys.right,
+                                                                                vertical ? row.offsets.bottom : 0],
                                                                       size: tab.frameSize))
             spec.type = .panel
             spec.confined = true
             spec.tabs = row.tabs
-            return [spec]
+            return [spec] + keys.specs
+        }
+
+        private static let playlistTab = "PlaylistTab"
+
+        /// The keys that scroll the tabs, and the room they take at each end of the row. AIMP 5.40 draws
+        /// them in their disabled frame while every tab is in view (Black Lineage 3's dim ‹ ›, over the
+        /// brown its `TabCtrl` picture keeps for them). None where the skin lacks either picture.
+        private func tabScrollKeys() -> (specs: [Spec], left: Int, right: Int) {
+            guard let placement = tabRow.scrollKeys, let previous = picture(TabRow.previousKey)?.frameSize,
+                  let next = picture(TabRow.nextKey)?.frameSize else { return ([], 0, 0) }
+            func key(_ name: String, _ pin: String, size: CGSize, anchors: [Int], right: Int) -> Spec {
+                var spec = Spec(name: name, placement: Self.place(anchors: anchors, margins: [0, 0, right, 0], size: size))
+                spec.picture = name
+                spec.confined = true
+                spec.bind(Self.playlistTab, pin, "Action")
+                return spec
+            }
+            let atRight = placement == .right, nextWidth = Int(next.width)
+            return ([key(TabRow.previousKey, "ScrollUp", size: previous, anchors: atRight ? [0, 1, 1, 0] : [1, 1, 0, 0], right: atRight ? nextWidth : 0),
+                     key(TabRow.nextKey, "ScrollDown", size: next, anchors: [0, 1, 1, 0], right: 0)],
+                    atRight ? 0 : Int(previous.width), atRight ? Int(previous.width) + nextWidth : nextWidth)
         }
     }
 }
