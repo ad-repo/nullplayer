@@ -99,6 +99,8 @@ each frame on its own thread (`PlexampSkinMainView`) and shows it at the next di
 1. Headless: six skins (`PLEXAMP_FRAME_SKINS` for others) at 390×760 points, 2x, the clock moving a 30th
    of a second a frame. `PLEXAMP_FRAME_SIZE=960x640` measures the desktop window's size instead, and
    `PLEXAMP_FRAME_COUNT=300` draws that many frames a round, long enough to `sample` (step 3).
+   `PLEXAMP_FRAME_RESIZE=1` measures a live resize: a size of its own every frame, at a resize's density.
+   A window at least as wide as tall has the queue beside the player, as live. Measure with nothing else running.
 
 ```bash
 PLEXAMP_FRAME_SIZE=960x640 PLEXAMP_FRAME_SKINS=glass,flow swift test --filter PlexampFrameCostTests 2>&1 | grep PLEXAMP_FRAME
@@ -128,6 +130,26 @@ frame it does, so one that never stands still (Lava's) is drawn straight; a wide
 reuses its output while the small layer under it is byte-identical; and the beside-mode full-window
 backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
 misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
+
+What a large window costs is Core Graphics compositing pixels (issue 1342; Crossbar at 1920×1080 without its queue
+went from 57 to 28 ms, and full screen with it, 1800×1130 live on an M5, draws in 35 ms at 28 fps). Its rules:
+
+- **Bound every layer.** An unbounded transparency layer is the window's size, and a shadow on it blurs the whole window
+  on the CPU. `layerArea` returns nil only where the tree can't tell (`spread`); a new node property that moves paint
+  goes in `movers` and is bounded there.
+- **Never draw a picture under a context's alpha**: that path is some eight times slower (6.4 ms against 0.8 for
+  1300×1300). `draw(flipped:in:opacity:)` fades the pixels first, and `drawLayered` ends a layer that way.
+- **One drawing needs no layer** (`paintsOnce`): it takes the opacity and blend itself. Particles are layered only where
+  they overlap.
+- **Bound by the clip (`shownPixels`), never by the bitmap's edges.** Inside a transparency layer the device's origin is
+  the layer's, so the bitmap's edges cut off what is drawn there (queue covers and glows went missing that way).
+
+A live resize (a dragged edge, the green button) is drawn at half a Retina screen's density, and a step waits for its frame
+only when the picture on screen is more than a sixth off its size (`PlexampSkinMainView.passes`). A frame that overruns
+its tick is shown, and the next started, as it comes in (`showLateFrame`).
+
+When comparing two sweeps with Pillow, convert to RGB first: `getbbox()` on an RGBA difference looks only at alpha, and
+calls any two opaque pictures identical.
 
 Telling a frame at rest, by comparing its bytes with the last one's, costs 0.03 to 0.27 ms of a 15 to 29 ms frame
 (debug build), so it needs no cleverer test.

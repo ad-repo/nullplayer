@@ -24,10 +24,14 @@ struct PlexampDrawContext {
     /// The node being drawn flat into a picture of itself, for its 3D turn.
     var flattening: PlexampSceneNode?
 
-    /// The same, drawn into another surface.
+    /// The opacity of a node that paints with one drawing, for that drawing to take (`PlexampRenderer.paintsOnce`).
+    var opacity = 1.0
+
+    /// The same, drawn into another surface, which is itself drawn at the opacity.
     func onto(_ cg: CGContext) -> PlexampDrawContext {
         var other = self
         other.cg = cg
+        other.opacity = 1
         return other
     }
 }

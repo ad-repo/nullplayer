@@ -1,0 +1,100 @@
+import CoreGraphics
+import XCTest
+@testable import NullPlayer
+
+/// What keeps a large window's frame cheap (`plexamp-skin-guide/reference/harness.md` § *Frame cost*): layers bounded by
+/// what they paint, pictures faded before they are drawn, and a resize that doesn't wait for every frame.
+final class PlexampLayerTests: XCTestCase {
+    private func node(_ properties: [String: Any], _ frame: CGRect, type: String = "box", children: [PlexampSceneNode] = []) -> PlexampSceneNode {
+        let n = PlexampSceneNode(node: PlexampNode(type: type, properties: properties, style: [:], children: [], item: nil, blocks: [:], when: []), entry: nil)
+        n.frame = frame
+        n.children = children
+        return n
+    }
+
+    /// 200x120 points at 1x, y down, on a grey ground.
+    private func window() -> CGContext {
+        let c = CGContext.premultipliedSRGB(width: 200, height: 120)!
+        c.setFillColor(CGColor(gray: 0.3, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: 200, height: 120))
+        c.translateBy(x: 0, y: 120)
+        c.scaleBy(x: 1, y: -1)
+        return c
+    }
+
+    private func pixels(_ c: CGContext) -> [UInt8] {
+        Array(UnsafeBufferPointer(start: c.data!.assumingMemoryBound(to: UInt8.self), count: c.bytesPerRow * c.height))
+    }
+
+    private func worst(_ a: CGContext, _ b: CGContext) -> Int { zip(pixels(a), pixels(b)).map { abs(Int($0) - Int($1)) }.max() ?? 0 }
+
+    /// Crossbar's transport row: keys turned in 3D, one blurred, under a shadow. Its layer was the whole window.
+    func testAGroupHoldingTurnedBlurredAndShadowedNodesIsBounded() throws {
+        let renderer = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+        let dc = PlexampDrawContext(cg: window(), pixelScale: 1)
+        let key = CGRect(x: 500, y: 500, width: 44, height: 44)
+        func area(_ properties: [String: Any]) -> CGRect? {
+            renderer.layerArea(node([:], key, children: [node(properties, key)]), reach: 0, dc)
+        }
+        let turned = try XCTUnwrap(area(["rotateY": "=turn", "perspective": 300.0]))
+        XCTAssertTrue(turned.contains(key))
+        XCTAssertLessThan(turned.width, 100)
+        // Every angle's corners are inside, whatever the expression gives as it is drawn.
+        for turn in stride(from: 0.0, to: 1, by: 0.05) {
+            for p in PlexampPerspective.project([CGPoint(x: 500, y: 500), CGPoint(x: 544, y: 500), CGPoint(x: 544, y: 544), CGPoint(x: 500, y: 544)],
+                                                centre: CGPoint(x: 522, y: 522), rotateX: turn, rotateY: turn, perspective: 300) {
+                XCTAssertTrue(turned.contains(p), "\(turn): \(p)")
+            }
+        }
+        XCTAssertTrue(try XCTUnwrap(area(["blur": 10.0])).contains(key.insetBy(dx: -30, dy: -30)))
+        XCTAssertTrue(try XCTUnwrap(area(["shadow": "#000000", "shadowBlur": 6.0, "shadowY": 2.0])).contains(key.insetBy(dx: -14, dy: -14)))
+        XCTAssertNil(area(["blur": "=en * 100.0"]), "a blur worked out as it is drawn has no bound")
+        XCTAssertNil(area(["rotateY": 0.1, "perspective": 40.0]), "a turn that comes near the eye has none either")
+    }
+
+    func testParticlesAreGatheredOnlyWhereTheyOverlap() {
+        let box = { (x: CGFloat) in CGRect(x: x, y: 0, width: 10, height: 10) }
+        // The last joins the first two groups into one.
+        let groups = PlexampParticles.overlapping([box(0), box(15), box(100), box(8)])
+        XCTAssertEqual(groups.map(\.members).sorted { $0[0] < $1[0] }, [[0, 1, 3], [2]])
+        XCTAssertEqual(PlexampParticles.overlapping((0..<300).map { box(CGFloat($0) * 20) }).count, 1)
+        XCTAssertTrue(PlexampParticles.overlapping([]).isEmpty)
+    }
+
+    func testAFadedPictureLooksAsOneDrawnUnderAnAlpha() throws {
+        let source = CGContext.premultipliedSRGB(width: 60, height: 40)!
+        source.setFillColor(CGColor(srgbRed: 0.9, green: 0.4, blue: 0.1, alpha: 0.7))
+        source.fillEllipse(in: CGRect(x: 0, y: 0, width: 60, height: 40))
+        let picture = try XCTUnwrap(source.makeImage()), rect = CGRect(x: 20, y: 30, width: 60, height: 40)
+        let alpha = window(), faded = window()
+        alpha.setAlpha(0.35)
+        alpha.draw(flipped: picture, in: rect)
+        faded.draw(flipped: picture, in: rect, opacity: 0.35)
+        XCTAssertLessThanOrEqual(worst(alpha, faded), 2)
+        XCTAssertGreaterThan(worst(faded, window()), 20, "it was drawn")
+    }
+
+    /// Inside a transparency layer the device's origin is the layer's: bounded by the bitmap's edges, what was drawn
+    /// there lost its start (the queue's first covers, Synthwave's glow).
+    func testAGroupInsideATransparencyLayerIsWhole() throws {
+        let renderer = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+        let group = CGRect(x: 90, y: 50, width: 60, height: 40)
+        func paint(_ c: CGContext) { c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); c.fill(group) }
+        let straight = window(), layered = window()
+        paint(straight)
+        layered.beginTransparencyLayer(in: CGRect(x: 80, y: 40, width: 100, height: 70), auxiliaryInfo: nil)
+        XCTAssertTrue(renderer.drawLayered(area: group, opacity: 1, layered, paint))
+        layered.endTransparencyLayer()
+        XCTAssertLessThanOrEqual(worst(straight, layered), 1)
+    }
+
+    func testAResizeStepWaitsOnlyForAPictureFarFromItsSize() {
+        let size = CGSize(width: 1200, height: 800)
+        XCTAssertTrue(PlexampSkinMainView.passes(CGSize(width: 1100, height: 740), for: size))
+        XCTAssertFalse(PlexampSkinMainView.passes(CGSize(width: 960, height: 640), for: size))
+        XCTAssertFalse(PlexampSkinMainView.passes(.zero, for: size), "nothing drawn yet")
+        XCTAssertEqual(PlexampSkinMainView.pixelRatio(backing: 2, resizing: true), 1)
+        XCTAssertEqual(PlexampSkinMainView.pixelRatio(backing: 1, resizing: true), 1)
+        XCTAssertEqual(PlexampSkinMainView.pixelRatio(backing: 2, resizing: false), 2)
+    }
+}

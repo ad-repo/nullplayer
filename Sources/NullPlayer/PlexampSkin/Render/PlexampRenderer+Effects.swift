@@ -167,7 +167,7 @@ extension PlexampRenderer {
         if drawWideBlur(padded, amount: amount, key: key, dc, body) { return }
         // ponytail: a blur is drawn again every frame; cache a still one by what it reads if it shows in a profile.
         guard let layer = offscreen(padded, dc, body), let blurred = shaders?.blur(layer, sigma: amount * dc.pixelScale, key: key) else { body(dc); return }
-        dc.cg.draw(flipped: blurred, in: padded)
+        dc.cg.draw(flipped: blurred, in: padded, opacity: dc.opacity)
     }
 
     /// A blur wider than 16 device pixels (8 points at 2x; a cover blurred into a backdrop) keeps no detail
@@ -180,8 +180,7 @@ extension PlexampRenderer {
         let ctx = dc.cg
         let scale = 16 / amount, t = ctx.userSpaceToDeviceSpaceTransform
         guard scale < dc.pixelScale, t.b == 0, t.c == 0, let shaders else { return false }
-        let device = padded.intersection(ctx.boundingBoxOfClipPath).applying(t).integral
-            .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
+        let device = ctx.shownPixels(of: padded)
         guard !device.isEmpty else { return true }
         var coarse = dc
         coarse.pixelScale = scale
@@ -203,7 +202,7 @@ extension PlexampRenderer {
             if effects.wideBlurs.count > 16 { effects.wideBlurs.removeAll() }
             if let bytes { effects.wideBlurs[cacheKey] = (bytes, made) }
         }
-        ctx.draw(flipped: blurred, in: device.applying(t.inverted()))
+        ctx.draw(flipped: blurred, in: device.applying(t.inverted()), opacity: dc.opacity)
         return true
     }
 
@@ -229,7 +228,17 @@ extension PlexampRenderer {
         ctx.restoreGState()
     }
 
-    // MARK: - Shadow
+    // MARK: - Layers and shadow
+
+    /// A group drawn into a layer of its own over `area` and put back at its opacity, under the blend `ctx` holds, as a
+    /// transparency layer is but faster (`draw(flipped:in:opacity:)`). False, having drawn nothing, in a turned space.
+    func drawLayered(area: CGRect, opacity: Double, _ ctx: CGContext, _ content: (CGContext) -> Void) -> Bool {
+        guard let (c, device) = ctx.layer(over: area) else { return false }
+        content(c)
+        guard let image = c.makeImage() else { return false }
+        ctx.draw(flipped: image, in: device.applying(ctx.userSpaceToDeviceSpaceTransform.inverted()), opacity: opacity)
+        return true
+    }
 
     /// A shadowed group drawn into a layer of its own over `area`, on the device's pixels, its shadow kept: Core
     /// Graphics' shadow blur, a third of a heavy skin's frame (`PlexampFrameCostTests`), runs again only when the
@@ -239,15 +248,8 @@ extension PlexampRenderer {
     /// rotated space).
     func drawShadowed(key: String, area: CGRect, shadow: PlexampShadow, opacity: Double, _ ctx: CGContext,
                       _ content: (CGContext) -> Void) -> Bool {
+        guard let (c, device) = ctx.layer(over: area) else { return false }
         let t = ctx.userSpaceToDeviceSpaceTransform
-        guard t.b == 0, t.c == 0 else { return false }
-        let clip = ctx.boundingBoxOfClipPath
-        let device = area.intersection(clip).applying(t).integral.intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
-        guard !device.isEmpty, let c = CGContext.premultipliedSRGB(width: Int(device.width), height: Int(device.height)) else { return false }
-        // The window's device pixels, moved to the layer's corner, in the layer's user space (y up over its own device's y down).
-        c.concatenate(t.concatenating(CGAffineTransform(translationX: -device.minX, y: -device.minY))
-            .concatenating(c.userSpaceToDeviceSpaceTransform.inverted()))
-        if !clip.contains(area) { c.clip(to: clip) }
         content(c)
         guard let bytes = c.data, let image = c.makeImage() else { return false }
         let layer = Data(bytesNoCopy: bytes, count: c.bytesPerRow * c.height, deallocator: .none)
@@ -264,11 +266,8 @@ extension PlexampRenderer {
             if let cast { effects.shadows[key] = (Data(layer), shadow, cast) }
         }
         guard let cast else { return false }
-        ctx.saveGState()
-        ctx.setAlpha(opacity)
-        ctx.draw(flipped: cast, in: device.insetBy(dx: -pad, dy: -pad).applying(t.inverted()))
-        ctx.draw(flipped: image, in: device.applying(t.inverted()))
-        ctx.restoreGState()
+        ctx.draw(flipped: cast, in: device.insetBy(dx: -pad, dy: -pad).applying(t.inverted()), opacity: opacity)
+        ctx.draw(flipped: image, in: device.applying(t.inverted()), opacity: opacity)
         return true
     }
 }

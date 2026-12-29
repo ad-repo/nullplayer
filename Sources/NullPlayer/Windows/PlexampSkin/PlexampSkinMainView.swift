@@ -7,7 +7,7 @@ import AppKit
 /// The frames are drawn on a thread of their own (`frames`), so the main thread only sets a frame's inputs
 /// and shows its picture. The stage and the skin's machine are the frame thread's while it draws: the main thread
 /// reads the last frame's snapshot (`shown`) and leaves what it changes for the frame to be in (`change`). Only a
-/// resize and a skin switch wait for a frame.
+/// skin switch and a change of size wait for a frame, and a live resize's steps only for one near their size.
 @MainActor
 final class PlexampSkinMainView: NSView {
     /// Touched only here and in `change`, with no frame in flight.
@@ -150,12 +150,31 @@ final class PlexampSkinMainView: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        // Drawn before the resize shows, so the window never stretches the last size's picture.
-        drawFrame(waiting: true)
+        // A resize's steps don't wait for a frame while the last picture is near enough their size, stretched until the
+        // next is in; the one being drawn may be. Any other change of size is drawn before it shows.
+        if inLiveResize, frameState.isFinished || !Self.passes(pictureSize, for: newSize) { settle() }
+        drawFrame(waiting: !(inLiveResize && Self.passes(pictureSize, for: newSize)))
     }
 
-    /// In step with the display: the frame drawn since the last tick is shown now and the next one started, so
-    /// every frame waits one tick to show, never part of one. A frame still being drawn lets this tick pass.
+    /// The window size the frame started last is for, and the one the picture on screen was drawn for.
+    private var drawnSize = CGSize.zero, pictureSize = CGSize.zero
+
+    /// Whether a picture drawn for one window size can stand in for another for a frame or two: within a sixth of it.
+    nonisolated static func passes(_ picture: CGSize, for size: CGSize) -> Bool {
+        abs(picture.width - size.width) <= size.width / 6 && abs(picture.height - size.height) <= size.height / 6
+    }
+
+    /// Device pixels a point. While the window is being resized (dragged, zoomed or going full screen) it is drawn at half
+    /// a Retina screen's density, a quarter of the pixels, to keep up, and sharp again once it ends.
+    nonisolated static func pixelRatio(backing: Double, resizing: Bool) -> Double { resizing ? max(1, backing / 2) : backing }
+
+    override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        drawFrame()
+    }
+
+    /// In step with the display: the frame drawn since the last tick is shown now and the next one started. A frame
+    /// still being drawn lets this tick pass, and comes in on its own (`showLateFrame`).
     /// What the skin asked for is done here and nowhere else.
     func tick() {
         if inFlight {
@@ -177,6 +196,14 @@ final class PlexampSkinMainView: NSView {
         drawFrame()
     }
 
+    /// A frame that took longer than a tick is shown, and the next started, as it comes in.
+    private func showLateFrame() {
+        guard inFlight, frameState.isFinished, window?.occlusionState.contains(.visible) == true else { return }
+        tick()
+    }
+
+    /// The display link's: 60 frames a second at most.
+    nonisolated static let tickInterval: TimeInterval = 1.0 / 60
     static let restInterval: TimeInterval = 0.25
     /// The queue row a repeat drew for `index`, in skin points.
     func rowFrame(_ index: Int) -> CGRect? {
@@ -236,15 +263,16 @@ final class PlexampSkinMainView: NSView {
         } else {
             stage.machine.inputs["dialTouch"] = .float(0)
         }
-        let pixelRatio = Double(window?.backingScaleFactor ?? 2), size = bounds.size
+        let pixelRatio = Self.pixelRatio(backing: Double(window?.backingScaleFactor ?? 2), resizing: inLiveResize), size = bounds.size
         // Under a title bar (none in full screen) the skin keeps clear of Plexamp's band, not the system's height.
         let titled = window.map { $0.frame.height > $0.contentLayoutRect.height } ?? false
         stage.topInset = titled ? PlexampSkinStage.desktopTopInset : 0
         needsFrame = false
         inFlight = true
+        drawnSize = size
         let state = frameState
         state.stage = stage
-        frames.async {
+        frames.async { [weak self] in
             guard let stage = state.stage else { return }
             let started = CFAbsoluteTimeGetCurrent()
             let image = stage.frame(window: size, pixelRatio: pixelRatio)
@@ -256,7 +284,10 @@ final class PlexampSkinMainView: NSView {
             stage.machine.inputs["seekTap"] = .float(0)
             let surface = same ? nil : image.flatMap(state.surface)
             state.finish((surface, same, PlexampFrameSnapshot(stage), stage.machine.takeActions()))
-            state.log.note(CFAbsoluteTimeGetCurrent() - started, dropped: !same && image != nil && surface == nil)
+            let spent = CFAbsoluteTimeGetCurrent() - started
+            state.log.note(spent, dropped: !same && image != nil && surface == nil)
+            // One that missed its tick isn't left to wait for the one after, or a frame a hair over a tick runs at half the rate.
+            if spent > Self.tickInterval { DispatchQueue.main.async { self?.showLateFrame() } }
         }
         if waiting { settle() }
     }
@@ -287,6 +318,7 @@ final class PlexampSkinMainView: NSView {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer?.contents = image
+            pictureSize = drawnSize
             CATransaction.commit()
         }
         lastDrawn = Date()

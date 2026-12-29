@@ -15,12 +15,21 @@ final class PlexampFrameCostTests: XCTestCase {
         // `PLEXAMP_FRAME_SIZE=960x640` measures the live window's size instead.
         let dims = (ProcessInfo.processInfo.environment["PLEXAMP_FRAME_SIZE"] ?? "390x760").split(separator: "x").compactMap { Double($0) }
         let window = dims.count == 2 ? CGSize(width: dims[0], height: dims[1]) : CGSize(width: 390, height: 760)
+        // `PLEXAMP_FRAME_RESIZE=1` measures a live resize instead: a window a little larger every frame, at the density
+        // the window draws at meanwhile, so nothing kept by its size is of use.
+        let resizing = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_RESIZE"] != nil
+        let ratio = PlexampSkinMainView.pixelRatio(backing: 2, resizing: resizing)
+        func size(_ k: Int) -> CGSize {
+            resizing ? CGSize(width: window.width + CGFloat(k % 40) * 4, height: window.height + CGFloat(k % 40) * 2) : window
+        }
         for name in names {
             guard let url = urls.first(where: { $0.deletingPathExtension().lastPathComponent == name }) else { continue }
             let skin = try PlexampSkin(url: url)
             let stage = PlexampSkinStage(skin: skin, shaders: shaders)
             PlexampFixture.apply(to: stage)
             let m = stage.machine
+            // As the window grants it: the queue beside the player in a window at least as wide as tall.
+            m.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: window))
             func step(_ k: Int) {
                 let t = 12 + Double(k) / 30
                 m.inputs["time"] = .float(t); m.inputs["realTime"] = .float(t)
@@ -28,14 +37,14 @@ final class PlexampFrameCostTests: XCTestCase {
                 m.inputs["position"] = .float(48 + Double(k) / 30)
                 m.inputs["progress"] = .float((48 + Double(k) / 30) / 214)
             }
-            for k in 0..<3 { step(k); _ = stage.frame(window: window, pixelRatio: 2) }
+            for k in 0..<3 { step(k); _ = stage.frame(window: size(k), pixelRatio: ratio) }
             // The best of three rounds: other work on the machine only ever adds time.
             var ms = Double.infinity
             var best: [String: Double] = [:]
             for round in 0..<3 {
                 PlexampFrameClock.reset()
                 let start = CFAbsoluteTimeGetCurrent()
-                for k in 0..<frames { step(3 + round * frames + k); _ = stage.frame(window: window, pixelRatio: 2) }
+                for k in 0..<frames { step(3 + round * frames + k); _ = stage.frame(window: size(round * frames + k), pixelRatio: ratio) }
                 let mean = (CFAbsoluteTimeGetCurrent() - start) * 1000 / Double(frames)
                 if mean < ms { ms = mean; best = PlexampFrameClock.totals }
             }
