@@ -57,6 +57,8 @@
   their old layout until something else redrew them (#1293).
 - **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
   has one, in Flow, Tiles and the list (#1259).
+- **Saving playlists to a server:** two saved at almost the same time both show in the list at once. The first could
+  hide the second (#1255).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
 

@@ -710,6 +710,23 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         XCTAssertEqual(told, 0)
     }
 
+    /// Of two saves at once, the first one's list fails after the second's is in: that one stays.
+    func testAFailedListAfterASaveLeavesALaterSavesList() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        readLogin()
+        await plex.serverRefreshTask?.value
+        PlexStub.playlistsAsked = []
+        PlexStub.playlistsDelay = 0.5
+        let first = Task { try await self.plex.createPlaylist(name: "First", ratingKeys: ["1"]) }
+        try await wait("the first one's list asked for") { PlexStub.playlistsAsked.count == 2 }
+        PlexStub.playlistsDelay = 0.01
+        try await plex.createPlaylist(name: "Second", ratingKeys: ["1"])
+        XCTAssertEqual(plex.cachedPlaylists.map(\.title), ["Rock", "First", "Second"])
+        PlexStub.isListingOff = true
+        try await first.value
+        XCTAssertEqual(plex.cachedPlaylists.map(\.title), ["Rock", "First", "Second"])
+    }
+
     /// A playlist whose tracks were on their way when the catalog was rebuilt is asked for again, not taken as empty.
     func testAPlaylistGivenUpForARebuildIsNotEmpty() async throws {
         PlexStub.playlistTitles = ["Rock"]
