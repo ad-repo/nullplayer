@@ -33,4 +33,28 @@ final class PlexampSkinAudioTests: XCTestCase {
         XCTAssertEqual(f.waveL.map(abs).max() ?? 0, 1, accuracy: 0.05, "the wave is scaled to its recent peak")
         XCTAssertLessThanOrEqual(f.fft.max() ?? 0, 1)
     }
+
+    /// The tap can bring a buffer only every sixth frame (100 ms): the smoothed bands move on every frame between two,
+    /// where they stood still and then jumped (#1312).
+    func testTheSmoothedBandsEaseBetweenBuffers() {
+        let audio = PlexampSkinAudio()
+        let start = CACurrentMediaTime()
+        func feed(_ amplitude: Float) {
+            audio.process(left: tone(100, amplitude: amplitude), right: tone(100, amplitude: amplitude), sampleRate: 44_100)
+        }
+        for _ in 0..<20 { feed(0.1) }
+        let quiet = audio.take(now: start).attack.x
+        feed(0.8)
+        let frames = (1...6).map { audio.take(now: start + Double($0) / 60).attack.x }
+        // fedAt is the real clock at the last feed, never before `start`, so 0.14 s after it is inside the 0.15 s hold.
+        let target = audio.take(now: start + 0.14).attack.x
+        XCTAssertGreaterThan(target, quiet + 0.5)
+        for (a, b) in zip([quiet] + frames, frames) {
+            XCTAssertGreaterThan(b, a, "it moves on every frame")
+            XCTAssertLessThan(b - a, (target - quiet) * 0.4, "and never most of the way in one")
+        }
+        let paused = CACurrentMediaTime()
+        _ = audio.take(now: paused + 1)
+        XCTAssertEqual(audio.take(now: paused + 1.02).attack.x, 0, "paused, they read 0")
+    }
 }

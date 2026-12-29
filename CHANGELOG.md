@@ -94,6 +94,8 @@
   lines up with its buttons. The whole picture was squeezed into the window (#1313).
 - **Classic skins with 16-bit pictures.** Skins such as Matrix_Neo and Butterfingers show their own background.
   The main window was plain dark (#1316).
+- **Plexamp skins that move to the music:** the visualizer in Prism 2005 and others glides with the bass instead of
+  jumping ten times a second (#1312).
 
 ## 1.1.1
 

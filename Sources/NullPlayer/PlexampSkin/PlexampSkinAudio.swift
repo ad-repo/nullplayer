@@ -18,6 +18,7 @@ final class PlexampSkinAudio {
         var fft = [Double](repeating: 0, count: 512)
         /// bass, mid, treb: 1 the band's long-run average, up to 4.
         var bands = SIMD3<Double>(repeating: 0)
+        /// The bands' `attack`, eased (`easeAttack`) on every frame `take` returns.
         var attack = SIMD3<Double>(repeating: 0)
         var bandBeats = [false, false, false]
         var beat = false
@@ -34,9 +35,17 @@ final class PlexampSkinAudio {
     private var longAverage = SIMD3<Double>(repeating: 0)
     private var wavePeak = 0.0, fftPeak = 0.0
     private var lastBeat = -1.0, clock = 0.0
-    /// The last frame handed out, and when the tap last fed a buffer (`CACurrentMediaTime`).
+    /// The last buffer's reading, and when the tap last fed one (`CACurrentMediaTime`). Its `attack` is not used:
+    /// `take` sets the eased one on return.
     private var held = Frame()
     private var fedAt = -Double.infinity
+    /// The smoothed bands as the last frame read them, and when it did.
+    private var easedAttack = SIMD3<Double>(repeating: 0)
+    private var takenAt = -Double.infinity
+    /// How fast they ease to a buffer's reading: a time constant whose half-life is 1/30 s, one frame at 30 fps
+    /// (MilkDrop's slower rate). The tap can deliver as seldom as every 100 ms (measured), and a line bent by
+    /// `bass_att` jumped with each one (Prism 2005).
+    private static let attackEase = 1 / 30 / log(2.0)
     /// How long without a buffer means the music has stopped: longer than the tap's gap between buffers
     /// (about 20–45 ms), so a frame drawn between two of them holds what the last one read.
     static let silenceAfter = 0.15
@@ -115,22 +124,35 @@ final class PlexampSkinAudio {
     /// without its beats; with no buffer for `silenceAfter` (paused), everything reads 0.
     func take(now: TimeInterval = CACurrentMediaTime()) -> Frame {
         lock.lock(); defer { lock.unlock() }
-        guard count > 0 else {
-            guard now - fedAt < Self.silenceAfter else { return Frame() }
-            var out = held
+        var out: Frame
+        if count > 0 {
+            out = frame
+            out.levelL = (sumL / Double(count)).squareRoot()
+            out.levelR = (sumR / Double(count)).squareRoot()
+            sumL = 0; sumR = 0; count = 0
+            frame.bandBeats = [false, false, false]
+            frame.beat = false
+            frame.peak = 0
+            held = out
+        } else {
+            guard now - fedAt < Self.silenceAfter else {
+                easedAttack = .zero
+                takenAt = now
+                return Frame()
+            }
+            out = held
             out.bandBeats = [false, false, false]
             out.beat = false
             out.peak = 0
-            return out
         }
-        var out = frame
-        out.levelL = (sumL / Double(count)).squareRoot()
-        out.levelR = (sumR / Double(count)).squareRoot()
-        sumL = 0; sumR = 0; count = 0
-        frame.bandBeats = [false, false, false]
-        frame.beat = false
-        frame.peak = 0
-        held = out
+        out.attack = easeAttack(now)
         return out
+    }
+
+    /// The smoothed bands moved towards `frame.attack`, the newest buffer's raw reading, for the time since the last frame.
+    private func easeAttack(_ now: TimeInterval) -> SIMD3<Double> {
+        easedAttack += (frame.attack - easedAttack) * (1 - exp(-max(0, now - takenAt) / Self.attackEase))
+        takenAt = now
+        return easedAttack
     }
 }
