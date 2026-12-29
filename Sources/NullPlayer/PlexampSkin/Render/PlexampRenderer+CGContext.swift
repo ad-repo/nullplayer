@@ -3,13 +3,28 @@ import CoreGraphics
 import Metal
 
 extension CGContext {
+    /// Smaller pictures cost more to hand out of the pool than to make, so only those from 256 KiB up are pooled.
+    static let pooledMinimumBytes = 1 << 18
+    /// A blend's vImage pass costs more than the draw it replaces below a quarter of a megapixel.
+    static let blendMinimumPixels: CGFloat = 250_000
+
+    /// `rect` with its edges rounded to whole pixels.
+    private static func wholePixels(_ rect: CGRect) -> CGRect {
+        CGRect(x: rect.minX.rounded(), y: rect.minY.rounded(), width: rect.maxX.rounded() - rect.minX.rounded(), height: rect.maxY.rounded() - rect.minY.rounded())
+    }
+
+    /// Whether `rect` already sits on whole pixels: `near` is its rounding.
+    private static func isWhole(_ rect: CGRect, _ near: CGRect) -> Bool {
+        abs(near.minX - rect.minX) < 0.01 && abs(near.minY - rect.minY) < 0.01 && abs(near.maxX - rect.maxX) < 0.01 && abs(near.maxY - rect.maxY) < 0.01
+    }
+
     /// An 8-bit premultiplied sRGB bitmap, the pixel format the skin's layers and pictures are drawn into; clear, unless
     /// all of it is about to be painted. A large one's memory is `PlexampBufferPool`'s, back there once the context and
     /// its `picture()` are let go.
     static func premultipliedSRGB(width: Int, height: Int, cleared: Bool = true) -> CGContext? {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.premultipliedLast.rawValue
         let rowBytes = (width * 4 + 63) / 64 * 64
-        guard width > 0, height > 0, rowBytes * height >= 1 << 18, let device = PlexampBufferPool.device,
+        guard width > 0, height > 0, rowBytes * height >= Self.pooledMinimumBytes, let device = PlexampBufferPool.device,
               let buffer = PlexampBufferPool.shared.take(rowBytes * height, device) else {
             return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info)
         }
@@ -66,12 +81,12 @@ extension CGContext {
     /// With an `opacity`, the picture is faded before it is drawn: under a context's alpha Core Graphics blends it
     /// on a path some eight times slower (6.4 ms against 0.8 for 1300x1300).
     func draw(flipped image: CGImage, in rect: CGRect, opacity: Double = 1) {
-        if opacity < 0.998 {
-            if let faded = image.faded(opacity) { draw(flipped: faded, in: rect); return }
-            setAlpha(opacity)
-        }
+        let fade = opacity < 0.998
+        if fade, let faded = image.faded(opacity) { draw(flipped: faded, in: rect); return }
         let rect = pixelAligned(rect, for: image) ?? rect
         saveGState()
+        // The alpha is the state of this save, so the fallback (a picture `faded` can't make) leaves none behind.
+        if fade { setAlpha(opacity) }
         translateBy(x: rect.minX, y: rect.maxY)
         scaleBy(x: 1, y: -1)
         draw(image, in: CGRect(origin: .zero, size: rect.size))
@@ -86,12 +101,10 @@ extension CGContext {
         guard let base = data, bitsPerPixel == 32, alphaInfo == .premultipliedLast, image.isPremultipliedRGBA,
               let device = pixelAligned(rect, for: image)?.applying(t) else { return false }
         let whole = CGRect(x: device.minX.rounded(), y: device.minY.rounded(), width: CGFloat(image.width), height: CGFloat(image.height))
-        let clip = boundingBoxOfClipPath.applying(t), near = CGRect(x: clip.minX.rounded(), y: clip.minY.rounded(),
-                                                                    width: clip.maxX.rounded() - clip.minX.rounded(), height: clip.maxY.rounded() - clip.minY.rounded())
-        guard abs(near.minX - clip.minX) < 0.01, abs(near.minY - clip.minY) < 0.01, abs(near.maxX - clip.maxX) < 0.01, abs(near.maxY - clip.maxY) < 0.01
-                || clip.contains(whole) else { return false }
+        let clip = boundingBoxOfClipPath.applying(t), near = Self.wholePixels(clip)
+        guard Self.isWhole(clip, near) || clip.contains(whole) else { return false }
         let shown = whole.intersection(clip.contains(whole) ? whole : near).intersection(CGRect(x: 0, y: 0, width: width, height: height))
-        guard shown.width * shown.height >= 250_000 else { return false }
+        guard shown.width * shown.height >= Self.blendMinimumPixels else { return false }
         guard let picture = opacity < 0.998 ? image.faded(opacity) : image, let pixels = picture.dataProvider?.data,
               CFDataGetLength(pixels) >= picture.bytesPerRow * picture.height, let bytes = CFDataGetBytePtr(pixels) else { return false }
         let w = vImagePixelCount(shown.width), h = vImagePixelCount(shown.height)
@@ -135,12 +148,20 @@ extension CGContext {
     }
 }
 
+extension PlexampRenderer {
+    /// Whether two frames are the same picture, byte for byte (`memcmp`: a fraction of a frame's cost).
+    nonisolated static func samePixels(_ a: CFData?, _ b: CFData?) -> Bool {
+        guard let a, let b, CFDataGetLength(a) == CFDataGetLength(b), let pa = CFDataGetBytePtr(a), let pb = CFDataGetBytePtr(b) else { return false }
+        return memcmp(pa, pb, CFDataGetLength(a)) == 0
+    }
+}
+
 extension CGImage {
     /// Whether two pictures of a size hold the same bytes.
     func looksLike(_ other: CGImage) -> Bool {
         guard width == other.width, height == other.height, bytesPerRow == other.bytesPerRow, let a = dataProvider?.data, let b = other.dataProvider?.data
         else { return false }
-        return PlexampSkinMainView.samePixels(a, b)
+        return PlexampRenderer.samePixels(a, b)
     }
 
     /// 8-bit premultiplied RGBA, as the skin's layers and shaders' results are.

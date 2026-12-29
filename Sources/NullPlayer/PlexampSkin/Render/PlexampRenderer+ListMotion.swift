@@ -34,10 +34,7 @@ extension PlexampRenderer {
             let p = spec.curve.at(min(1, max(0, (t - e.start) / max(spec.seconds, 0.01))))
             ctx.saveGState()
             ctx.translateBy(x: spec.from.x * CGFloat(p), y: spec.from.y * CGFloat(p))
-            ctx.setAlpha(spec.fade ? 1 - p : 1)
-            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-            draw(e.node, in: dc)
-            ctx.endTransparencyLayer()
+            dc.transparencyLayer(opacity: spec.fade ? 1 - p : 1) { draw(e.node, in: $0) }
             ctx.restoreGState()
         }
     }
@@ -86,9 +83,7 @@ extension PlexampRenderer {
         func drawFaded(_ k: PlexampSceneNode, dx: CGFloat, dy: CGFloat, alpha: Double) {
             ctx.saveGState()
             ctx.translateBy(x: dx, y: dy)
-            if alpha < 0.998 { ctx.setAlpha(alpha); ctx.beginTransparencyLayer(auxiliaryInfo: nil) }
-            drawSwiped(k, in: dc)
-            if alpha < 0.998 { ctx.endTransparencyLayer() }
+            if alpha < 0.998 { dc.transparencyLayer(opacity: alpha) { drawSwiped(k, in: $0) } } else { drawSwiped(k, in: dc) }
             ctx.restoreGState()
         }
         // `crossfade: false` (a cover flow): a place's new entry shows at once, and the one it showed doesn't fade.

@@ -146,13 +146,13 @@ don't compile in release, so build the debug configuration optimised, in a folde
   they overlap.
 - **Bound by the clip (`shownPixels`), never by the bitmap's edges.** Inside a transparency layer the device's origin is
   the layer's, so the bitmap's edges cut off what is drawn there (queue covers and glows went missing that way).
-
 - **Take a picture's memory from `PlexampBufferPool`** (`premultipliedSRGB`, `makeOutput`). Fresh memory is mapped page by
   page as it is touched: 1.3 ms a full window, twice the blend. `picture()` hands a context's pixels over with no copy,
   so draw into it no more. Keep the `CGImage`, never its bytes as `Data`: bridging copies them, or outlives them.
 - **Blend a large picture through the draw context** (`PlexampDrawContext.draw`): it goes straight onto the bitmap over
-  every core, 0.7 ms against 2.2. Whatever sets a clip that isn't a rectangle, a blend, a shadow or a transparency
-  layer passes on `covered`, as Core Graphics can't be asked.
+  every core, 0.7 ms against 2.2. Whatever sets a clip that isn't a rectangle, a blend or a shadow
+  passes on `covered`, as Core Graphics can't be asked, and a transparency layer round nodes is opened only with
+  `PlexampDrawContext.transparencyLayer`: inside one, the context's `data` is still the bitmap under it.
 - **Keep what looks the same**: a shadow is cast again only round what changed in its layer, a node standing at an angle
   keeps its turned picture, and the queue's foot fade is drawn once.
 
@@ -165,6 +165,9 @@ calls any two opaque pictures identical.
 
 Telling a frame at rest, by comparing its bytes with the last one's, costs 0.03 to 0.27 ms of a 15 to 29 ms frame
 (debug build), so it needs no cleverer test.
+
+`CGImage.dataProvider.data` does not copy a picture's bytes on this macOS: a 3600×2260 picture from a raw-buffer provider
+returns in 0.0003 ms and points at the same memory (measured 2026-12-29), so reading a picture's pixels that way is free.
 
 3. Where the time goes: `sample <pid> 4 -file out.txt` while it plays, and total the samples under the
    `NullPlayer.PlexampFrames` thread (the frame) and `com.apple.main-thread` (inputs and showing it) by

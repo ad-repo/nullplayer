@@ -12,7 +12,8 @@ final class PlexampBufferPool: @unchecked Sendable {
     private let lock = NSLock()
     private var free: [MTLBuffer] = []
 
-    /// A buffer of `length` bytes, holding whatever was last in it.
+    /// A buffer of `length` bytes, holding whatever was last in it, or nothing once the system has discarded it (a volatile
+    /// buffer's `.empty`): a caller that doesn't clear it must overwrite all of it.
     func take(_ length: Int, _ device: MTLDevice) -> MTLBuffer? {
         let kept = lock.withLock { free.lastIndex { $0.length == length && $0.device === device }.map { free.remove(at: $0) } }
         guard let kept else { return device.makeBuffer(length: length, options: .storageModeShared) }

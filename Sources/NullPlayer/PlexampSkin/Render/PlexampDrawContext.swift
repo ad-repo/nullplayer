@@ -38,6 +38,17 @@ struct PlexampDrawContext {
         return other
     }
 
+    /// `body` drawn into a transparency layer of Core Graphics' own, at `opacity` and under what `cg` already holds; bounded
+    /// by `area` when it is known. The one way to open one round nodes: they must know they are in it.
+    func transparencyLayer(opacity: Double = 1, in area: CGRect? = nil, _ body: (PlexampDrawContext) -> Void) {
+        cg.saveGState()
+        cg.setAlpha(opacity)
+        if let area { cg.beginTransparencyLayer(in: area, auxiliaryInfo: nil) } else { cg.beginTransparencyLayer(auxiliaryInfo: nil) }
+        body(covered)
+        cg.endTransparencyLayer()
+        cg.restoreGState()
+    }
+
     /// Draws a picture made on whole pixels over `rect`, straight onto the bitmap where it can be.
     func draw(_ image: CGImage, in rect: CGRect, opacity: Double = 1) {
         if isPlain, cg.blend(image, in: rect, opacity: opacity) { return }

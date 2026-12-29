@@ -5,8 +5,8 @@ import XCTest
 /// What keeps a large window's frame cheap (`plexamp-skin-guide/reference/harness.md` § *Frame cost*): layers bounded by
 /// what they paint, pictures faded before they are drawn, and a resize that doesn't wait for every frame.
 final class PlexampLayerTests: XCTestCase {
-    private func node(_ properties: [String: Any], _ frame: CGRect, type: String = "box", children: [PlexampSceneNode] = []) -> PlexampSceneNode {
-        let n = PlexampSceneNode(node: PlexampNode(type: type, properties: properties, style: [:], children: [], item: nil, blocks: [:], when: []), entry: nil)
+    private func node(_ properties: [String: Any], _ frame: CGRect, type: String = "box", when: [String] = [], children: [PlexampSceneNode] = []) -> PlexampSceneNode {
+        let n = PlexampSceneNode(node: PlexampNode(type: type, properties: properties, style: [:], children: children.map(\.node), item: nil, blocks: [:], when: when), entry: nil)
         n.frame = frame
         n.children = children
         return n
@@ -135,6 +135,31 @@ final class PlexampLayerTests: XCTestCase {
         XCTAssertTrue(PlexampDrawContext(cg: turned, pixelScale: 2).covered.onto(large()).isPlain, "a surface of its own is plain again")
     }
 
+    /// A large node on its way out, itself drawn as one picture, fades with the transparency layer it goes out in: blended
+    /// onto the bitmap it would show whole, under the layer.
+    func testALargeNodeLeavingFades() throws {
+        let renderer = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+        let frame = CGRect(x: 20, y: 20, width: 400, height: 300)
+        let leaver = node(["animate": ["seconds": 1.0], "fill": "#FF0000", "opacity": 0.9], frame, when: ["playing"], children: [node(["fill": "#FF0000"], frame)])
+        let parent = node([:], frame)
+        func step(_ time: Double, _ kids: [PlexampSceneNode]) -> CGContext {
+            let c = large(), dc = PlexampDrawContext(cg: c, pixelScale: 2)
+            renderer.machine.inputs["realTime"] = .float(time)
+            renderer.motion.beginFrame(now: time)
+            renderer.drawExits(of: parent, kids, in: dc)
+            for kid in kids { renderer.draw(kid, in: dc) }
+            return c
+        }
+        // Come in and at rest, then gone from the tree.
+        for time in [10, 12.0] { _ = step(time, [leaver]) }
+        _ = step(12.1, [])
+        let late = step(13, [])
+        // Red of the middle pixel: 51 on the ground, 235 whole.
+        let red = pixels(late)[350 * late.bytesPerRow + 450 * 4]
+        XCTAssertGreaterThan(red, 51, "it still shows")
+        XCTAssertLessThan(red, 130, "nearly gone")
+    }
+
     func testTheDifferenceOfTwoBitmapsIsTheBoxTheyDifferIn() {
         let a = CGContext.premultipliedSRGB(width: 300, height: 260)!, b = CGContext.premultipliedSRGB(width: 300, height: 260)!
         XCTAssertEqual(a.difference(from: b), .zero)
@@ -169,5 +194,34 @@ final class PlexampLayerTests: XCTestCase {
         XCTAssertEqual(PlexampSkinMainView.pixelRatio(backing: 2, resizing: true), 1)
         XCTAssertEqual(PlexampSkinMainView.pixelRatio(backing: 1, resizing: true), 1)
         XCTAssertEqual(PlexampSkinMainView.pixelRatio(backing: 2, resizing: false), 2)
+    }
+
+    /// A picture `faded` can't make (opaque, so not premultiplied RGBA) drawn under an opacity takes its alpha from the
+    /// fallback's save, not the caller's context: a fill drawn after it comes out opaque.
+    func testAFadeFallbackLeavesNoAlphaBehind() throws {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let opaque = try XCTUnwrap(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        opaque.setFillColor(CGColor(gray: 1, alpha: 1))
+        opaque.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+        let white = try XCTUnwrap(opaque.makeImage())
+        XCTAssertNil(white.faded(0.5))
+
+        let c = window()
+        // The bitmap's rows run down from the top here, so user space's y 10..30 is rows 10..30.
+        c.draw(flipped: white, in: CGRect(x: 100, y: 10, width: 40, height: 20), opacity: 0.5)
+        c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        c.fill(CGRect(x: 10, y: 10, width: 40, height: 20))
+
+        let bytes = pixels(c), row = 20 * c.bytesPerRow
+        let picture = Int(bytes[row + 120 * 4]), fill = Array(bytes[(row + 30 * 4)..<(row + 30 * 4 + 4)])
+        XCTAssertLessThan(picture, 250, "the picture is faded")
+        XCTAssertGreaterThan(picture, 100, "the picture is drawn")
+        // The same fill on a window nothing was drawn on: the colour the bitmap gives red, opaque.
+        let control = window()
+        control.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        control.fill(CGRect(x: 10, y: 10, width: 40, height: 20))
+        let alone = Array(pixels(control)[(row + 30 * 4)..<(row + 30 * 4 + 4)])
+        XCTAssertEqual(fill, alone, "a fill after the fallback is as opaque as one alone")
     }
 }

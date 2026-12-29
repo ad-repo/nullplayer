@@ -152,6 +152,8 @@ final class PlexampSkinMainView: NSView {
         super.setFrameSize(newSize)
         // A resize's steps don't wait for a frame while the last picture is near enough their size, stretched until the
         // next is in; the one being drawn may be. Any other change of size is drawn before it shows.
+        // Here `settle` blocks the main thread on the frame thread: when the frame in flight has finished or the picture is
+        // off by more than a sixth. A step the picture passes never waits.
         if inLiveResize, frameState.isFinished || !Self.passes(pictureSize, for: newSize) { settle() }
         drawFrame(waiting: !(inLiveResize && Self.passes(pictureSize, for: newSize)))
     }
@@ -236,12 +238,6 @@ final class PlexampSkinMainView: NSView {
     private var restingFrames = 0
     private var lastDrawn = Date.distantPast
 
-    /// Whether two frames are the same picture, byte for byte (`memcmp`: a fraction of a frame's cost).
-    nonisolated static func samePixels(_ a: CFData?, _ b: CFData?) -> Bool {
-        guard let a, let b, CFDataGetLength(a) == CFDataGetLength(b), let pa = CFDataGetBytePtr(a), let pb = CFDataGetBytePtr(b) else { return false }
-        return memcmp(pa, pb, CFDataGetLength(a)) == 0
-    }
-
     func updateSpectrum(_ levels: [Float]) { host.spectrum = levels }
 
     /// Starts a frame on the frame thread with this moment's inputs, or, while one is being drawn, asks the next
@@ -277,7 +273,7 @@ final class PlexampSkinMainView: NSView {
             let started = CFAbsoluteTimeGetCurrent()
             let image = stage.frame(window: size, pixelRatio: pixelRatio)
             let pixels = image?.dataProvider?.data
-            let same = image != nil && Self.samePixels(pixels, state.lastPixels)
+            let same = image != nil && PlexampRenderer.samePixels(pixels, state.lastPixels)
             if image != nil { state.lastPixels = pixels }
             // One-frame inputs: lit for the frame after their event, then off.
             stage.machine.inputs["dialTick"] = .float(0)
