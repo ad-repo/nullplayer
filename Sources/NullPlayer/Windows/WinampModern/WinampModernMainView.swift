@@ -1738,7 +1738,7 @@ final class WinampModernMainView: NSView {
     override func resetCursorRects() {
         super.resetCursorRects()
         guard !isTornDown else { return }
-        for divider in renderer.frameDividers() {
+        for divider in renderer.frameDividers() where divider.hasRoom {
             addCursorRect(viewRect(fromSkin: divider.rect),
                           cursor: divider.isVertical ? .resizeLeftRight : .resizeUpDown)
         }

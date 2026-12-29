@@ -220,6 +220,25 @@ final class WinampModernPhase15Tests: XCTestCase {
         XCTAssertNil(renderer.objectOverridingDivider(at: seam))
     }
 
+    /// Big Bento's window background lies under both of its player's splitters, and took every press on them.
+    func testAPictureUnderTheSplitterDoesNotOverrideItAndOneOverItDoes() throws {
+        let picture = #"<layer id="picture" x="0" y="0" w="500" h="300" rectrgn="1" move="0"/>"#
+        let seam = CGPoint(x: 300, y: 150)
+        let under = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: #"  <Wasabi:Frame id="split""#, with: picture + #"  <Wasabi:Frame id="split""#))
+        XCTAssertEqual(under.object(at: seam)?.xmlID, "picture")
+        XCTAssertNil(under.objectOverridingDivider(at: seam))
+        let over = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(of: "</layout>", with: picture + "</layout>"))
+        XCTAssertEqual(over.objectOverridingDivider(at: seam)?.xmlID, "picture")
+    }
+
+    /// No resize cursor over a divider its own limits hold in one place.
+    func testADividerKnowsWhetherItHasRoom() throws {
+        XCTAssertEqual(try makeRenderer(layout: Self.classicProSplitter).frameDividers().first?.hasRoom, true)
+        let held = Self.classicProSplitter.replacingOccurrences(of: #"maxwidth="-224""#, with: #"maxwidth="-400""#)
+        XCTAssertEqual(try makeRenderer(layout: held).frameDividers().first?.hasRoom, false)
+    }
+
     /// Only the splitter's own frame is excluded: a pane-less frame with a command of its own that
     /// lies over the seam is a control, and it keeps the press.
     func testAPaneLessFrameWithItsOwnCommandOverridesTheSplitterUnderIt() throws {

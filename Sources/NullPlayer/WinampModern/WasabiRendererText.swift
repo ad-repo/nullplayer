@@ -352,7 +352,12 @@ extension WasabiSceneRenderer {
         // `h="20" valign="top"` box at `y="-5"` of a 14px group — the stars fit that group only
         // top-aligned, and centred the group's clip took their upper halves. Anunaki's clock is
         // its own `lcd.ttf`. A face built from a skin's file has no URL; an installed one does.
-        let alignedVertically = WasabiTextMetrics.verticalAlignment(of: object)
+        //
+        // A **line** that asks for `bottom` is drawn at the top: Big Bento's song info is `fontsize="16"
+        // valign="bottom"` in an `h="20"` box at `y="-2"` of a 15px row, which cuts the feet off a line on
+        // the box's bottom edge. A Winamp screenshot shows the rows whole, on the baseline of a top line.
+        let declared = WasabiTextMetrics.verticalAlignment(of: object)
+        let alignedVertically = declared == .bottom && !wraps ? .top : declared
         let shippedFace = CTFontCopyAttribute(font, kCTFontURLAttribute) == nil
         let placedBy = !wraps && cell > frame.height && shippedFace ? .center : alignedVertically
         // A line that fits and sits on the top edge is 1 to 3 px lower in Winamp than its bare cell (B493).

@@ -166,11 +166,15 @@ extension WasabiSceneRenderer {
     /// Every draggable `<Wasabi:Frame>` divider in the active scene, with its grab strip in skin
     /// coordinates. Innermost last, so a hit test walking backwards finds the nested splitter first
     /// (cPro-Bento's playlist frame lives inside its main frame).
-    func frameDividers() -> [(object: WasabiObject, rect: CGRect, isVertical: Bool)] {
+    /// `hasRoom` is false where the frame's own limits leave the divider one place to be.
+    func frameDividers() -> [(object: WasabiObject, rect: CGRect, isVertical: Bool, hasRoom: Bool)] {
         sceneNodes().compactMap { node in
             guard WasabiFrame.isFrame(node.object.tag), isVisible(node.object),
                   let rect = WasabiFrame.dividerRect(of: node.object, in: node.frame) else { return nil }
-            return (node.object, rect, rect.height >= rect.width)
+            let extent = Double(WasabiFrame.isVerticalDivider(node.object) ? node.frame.width : node.frame.height)
+            let hasRoom = WasabiFrame.clampedPosition(0, extent: extent, object: node.object)
+                < WasabiFrame.clampedPosition(extent, extent: extent, object: node.object)
+            return (node.object, rect, rect.height >= rect.width, hasRoom)
         }
     }
 
@@ -193,16 +197,21 @@ extension WasabiSceneRenderer {
     ///
     /// Nor does **the splitter itself**, which is under the pointer when a script hooks its presses:
     /// ClassicPro's does (`mainFrame.onLeftButtonDown`), and no cPro divider moved for it (#1264).
+    ///
+    /// Nor does **anything drawn under the splitter**: Big Bento's `window.background.center` is a picture
+    /// behind the whole window, and it took every press on both of the player's dividers.
     func objectOverridingDivider(at point: CGPoint) -> WasabiObject? {
-        let hit = object(at: point) { object in
+        let scene = sceneNodes(), divider = frameDivider(at: point)
+        let above = scene.firstIndex { $0.object === divider }.map { Array(scene[$0...]) } ?? scene
+        let hit = object(at: point, ignoring: { object in
             if (Int(object.attributes["alpha"] ?? "255") ?? 255) <= 0 { return true }
             // `move="1"` alone. An object that also carries an action, or is a button or a slider, is
             // a real control that happens to be draggable, and keeps its claim.
             return object.attributes["move"] == "1" && !Self.hasOwnCommand(object)
-        }
+        }, in: above)
         // Only the divider under the press is the splitter itself. Any other frame (a pane-less group
         // with its own command) is a control and keeps its claim.
-        return hit.flatMap { frameDivider(at: point) === $0 ? nil : $0 }
+        return hit === divider ? nil : hit
     }
 
     /// Whether an object carries a command of its own, independent of being draggable — the test that

@@ -160,7 +160,8 @@ Part of [compatibility.md](../compatibility.md). What the markup layer supports 
   so Impact and Tahoma draw a smaller em, as TOX Milla's and Nullsoft 2000 SP4 Lite's screenshots
   show; Helvetica stands in for a GDI face and is left alone), `font=` resolves a declared
   `<truetypefont>`, an archive path, **or** an installed family name, `bold`/`italic` are honoured, the
-  string is centred in its box unless `valign` says otherwise (`top`/`center`/`bottom`; a spelling
+  string is centred in its box unless `valign` says otherwise (`top`/`center`/`bottom`, where a single
+  line at `bottom` is drawn at the top, as Winamp draws Big Bento's song info; a spelling
   Wasabi does not know reads as `top`, and only an absent attribute centres), `forcefixed` gives
   fixed-pitch cells, and a **time display is laid out as a run of fields** with the colon in the cell
   `timecolonwidth` sizes, room held for a two-digit minute, and clearance from the edge it aligns

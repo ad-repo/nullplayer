@@ -204,6 +204,8 @@ final class WinampModernB144Tests: XCTestCase {
         XCTAssertEqual(try bottom(font: "no.such.font", valign: "top"), 12)
         XCTAssertEqual(try bottom(font: "no.such.font", valign: "center"), try bottom(font: "Arial", valign: "center"),
                        "a centred line is not moved")
+        XCTAssertEqual(try bottom(font: "Arial", valign: "bottom"), try bottom(font: "Arial", valign: "top"),
+                       "Big Bento's song info, on Winamp's screenshot")
     }
 
     // MARK: - The frame round the embedded playlist (#1260)
