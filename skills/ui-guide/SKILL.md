@@ -914,6 +914,26 @@ geometry as an exact match.
 - The shadow is its own window, so `winhelper capture` of a skin window never shows it: use
   `capture-region`, or capture the `NullPlayer.SkinShadow` window by id.
 
+## Windowshade Mode (Classic Only)
+
+The Classic main window, equalizer and playlist roll up into 14 skin-pixel strips drawn from the skin's own art. The
+0.27.0 version was removed for layout glitches: every view had to lay itself out a second way. This one doesn't touch
+the normal views' layout.
+
+- **One view draws all three strips.** `ClassicShadeView` takes the window's place as `contentView` while it is rolled up
+  (`ClassicShadeController.syncShade`), so the normal view is out of the window and never sees 14 pixels.
+- **State** is `WindowManager.classicFullHeights`: a rolled-up window's full height, at UI Size 100%. Everything that
+  computes a Classic window's height goes through `shadedHeight(_:full:scale:)`. A new height rule that skips it opens
+  the window strip-high or full-high at the wrong time.
+- **The strip's height** follows UI Size (`classicShadeHeight(scale:)`); the title bar stays where it is and docked
+  windows are carried (`setRolledUp`).
+- **Leaving Classic** unrolls everything. `AppStateManager` saves `rolledUpWindows` and restores it before the frames.
+- **Geometry and sprites** are `SkinElements.Windowshade`, drawing is `SkinRenderer+Windowshade`. A skin whose strip has
+  no buttons painted on (the bundled Silver) or no strip art gets plain glyphs. Strip pieces that touch are drawn with
+  `drawFrameSprite` (`non-retina-fixes` § 3).
+
+Covered by `ClassicShadeTests`.
+
 ## Compact Mode
 
 Compact Mode is a WindowManager state transition, not a second main window style.

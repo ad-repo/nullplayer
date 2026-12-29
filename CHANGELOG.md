@@ -20,6 +20,10 @@
   source your library is on. Choosing one replaces the queue and plays it (#1255).
 - **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
+- **Windowshade mode for Classic skins.** The roll-up button in the title bar, or a double-click on the title bar, rolls
+  the main window, equalizer or playlist up into the skin's own thin strip, and the same again rolls it back down. The
+  strips keep the clock, play buttons, seek bar, volume, balance and the current song. Docked windows follow, and the
+  windows come back rolled up after a restart (#1310).
 
 ### Fixes and improvements
 
