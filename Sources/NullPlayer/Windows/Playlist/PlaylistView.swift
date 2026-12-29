@@ -42,6 +42,7 @@ class PlaylistView: NSView {
 
     /// Button being pressed (for visual feedback)
     private var pressedButton: SkinRenderer.PlaylistButtonType?
+    private var isRollUpPressed = false
 
     /// When true this playlist is embedded inside the classic compact library window rather
     /// than being its own standalone window. It draws normally (title bar at the top), and the
@@ -625,6 +626,7 @@ class PlaylistView: NSView {
                                               scrollPosition: scrollPosition,
                                               runningTime: WinampPlaylistBar.runningTime(selectedRows: selectedIndices),
                                               trackSeconds: WinampPlaylistBar.trackSeconds())
+            if isRollUpPressed { renderer.drawRollUpPressed(.playlist, width: drawBounds.width, in: context) }
         } else {
             renderer.drawPlaylistWindow(in: context, bounds: drawBounds, isActive: isActive,
                                         pressedButton: pressedButton, scrollPosition: scrollPosition)
@@ -1131,6 +1133,14 @@ class PlaylistView: NSView {
                skinPoint.x < effectiveSize.width - 30  // Leave room for window buttons
     }
 
+    /// Only Classic's own playlist window rolls up. The Winamp style's title bar has a button for it;
+    /// both styles roll up on a double-click there.
+    private var rollsUp: Bool { !isEmbedded && WindowManager.shared.runningControllerFamily == .classic }
+
+    private func hitTestRollUpButton(at skinPoint: NSPoint) -> Bool {
+        rollsUp && isWinampStyle && SkinElements.Windowshade.playlistRollUpButton(width: effectiveWindowSize.width).contains(skinPoint)
+    }
+
     /// Check if point hits close button (enlarged hit area extends to right edge and top)
     private func hitTestCloseButton(at skinPoint: NSPoint) -> Bool {
         if isEmbedded || WindowManager.shared.hideTitleBars { return false }  // embedded/docked-hidden: no close button
@@ -1196,6 +1206,12 @@ class PlaylistView: NSView {
             return
         }
 
+        if hitTestRollUpButton(at: skinPoint) {
+            isRollUpPressed = true
+            needsDisplay = true
+            return
+        }
+
         if pressWinampBar(at: skinPoint, viewPoint: point) { return }
 
         // Check scrollbar
@@ -1214,6 +1230,10 @@ class PlaylistView: NSView {
 
         // Title bar - start window drag (can undock)
         if hitTestTitleBar(at: skinPoint) {
+            if rollsUp, event.clickCount == 2 {
+                WindowManager.shared.setRolledUp(true, .playlist)
+                return
+            }
             isDraggingWindow = true
             windowDragStartPoint = event.locationInWindow
             if let window = window {
@@ -1339,6 +1359,12 @@ class PlaylistView: NSView {
             }
             pressedButton = nil
             needsDisplay = true
+        }
+
+        if isRollUpPressed {
+            isRollUpPressed = false
+            needsDisplay = true
+            if hitTestRollUpButton(at: skinPoint) { WindowManager.shared.setRolledUp(true, .playlist) }
         }
     }
 
@@ -1634,9 +1660,13 @@ class PlaylistView: NSView {
     // MARK: - Context Menu
 
     override func menu(for event: NSEvent) -> NSMenu? {
+        menu(clickedRow: hitTestTrackList(at: convertToSkinCoordinates(convert(event.locationInWindow, from: nil))))
+    }
+
+    func menu(clickedRow: Int?) -> NSMenu {
         PlaylistMenuBuilder.menu(
             target: self,
-            clickedRow: hitTestTrackList(at: convertToSkinCoordinates(convert(event.locationInWindow, from: nil))),
+            clickedRow: clickedRow,
             state: .init(selectedRows: selectedIndices,
                          hasTracks: !WindowManager.shared.audioEngine.playlist.isEmpty,
                          playlistStyle: canChooseStyle ? ClassicPlaylistStyle.current : nil))

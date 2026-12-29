@@ -16,10 +16,11 @@ final class ArtTileGridView: NSView, LibraryArtView {
     /// The selected tile.
     private(set) var centerIndex = 0
 
-    /// Largest tile width; a row holds as many tiles as keeps them under it, sharing the width
-    /// evenly, so narrowing the window shrinks tiles instead of dropping to fewer, wider ones.
+    /// Largest square tile's width (wide tiles are as much wider as their art is). A row holds as
+    /// many tiles as keeps them under it, sharing the width evenly, so narrowing the window shrinks
+    /// tiles instead of dropping to fewer, wider ones.
     private let maxTileSide: CGFloat = 120
-    /// Every tile's art width over height: posters when the whole level is posters, else square.
+    /// Every tile's art width over height: posters or videos when the whole level is, else square.
     private var artAspect: CGFloat = 1
     private let gap: CGFloat = 12
     private let labelHeight: CGFloat = 34
@@ -58,8 +59,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
         if newItems.isEmpty || newItems.first?.id != items.first?.id { lastApproachingEndItemCount = nil }
         items = newItems
         topRowAnchor = nil
-        let aspects = Set(newItems.filter { !$0.isBack }.map(\.artAspect))
-        artAspect = aspects.count == 1 ? aspects.first! : 1
+        artAspect = newItems.sharedAspect
         removeAllTiles()
         if preservingCenter, let previousId, let kept = newItems.firstIndex(where: { $0.id == previousId }) {
             centerIndex = kept
@@ -79,7 +79,8 @@ final class ArtTileGridView: NSView, LibraryArtView {
 
     // MARK: Geometry
 
-    private var columns: Int { max(1, Int(((bounds.width - gap) / (maxTileSide + gap)).rounded(.up))) }
+    private var maxTileWidth: CGFloat { maxTileSide * max(1, artAspect) }
+    private var columns: Int { max(1, Int(((bounds.width - gap) / (maxTileWidth + gap)).rounded(.up))) }
     private var tileSide: CGFloat { (bounds.width - gap * CGFloat(columns + 1)) / CGFloat(columns) }
     private var artHeight: CGFloat { tileSide / artAspect }
     private var rowHeight: CGFloat { artHeight + labelHeight + gap }
@@ -175,11 +176,13 @@ final class ArtTileGridView: NSView, LibraryArtView {
     private func makeTile(for index: Int) -> TileLayer {
         let item = items[index]
         let tile = TileLayer(item: item, style: style)
-        tile.setImage(item.loadedArt)
+        tile.setImage(item.loadedArt, gravity: item.artGravity)
         layer?.addSublayer(tile)
         tiles[index] = tile
         return tile
     }
+
+    func stepSpinners(_ step: Int) { tiles.values.forEach { $0.busy?.show(step: step) } }
 
     private func removeAllTiles() {
         tiles.values.forEach { $0.removeFromSuperlayer() }
@@ -206,7 +209,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
                 self.resolving.remove(id)
                 guard let preview, let tile = self.tiles[index], self.items.indices.contains(index),
                       self.items[index].id == id else { return }
-                tile.setImage(preview)
+                tile.setImage(preview, gravity: self.items[index].artGravity)
             }
         }
         let preload = LibraryRowThumbnails.preloadOrder(around: visible, count: items.count)
@@ -271,6 +274,7 @@ private final class TileLayer: CALayer {
     private let subtitle = CATextLayer()
     private var backLabel: CATextLayer?
     private(set) var hasImage = false
+    private(set) var busy: ArtBusyLayer?
 
     /// A tile with no art yet shows the missing-art picture.
     @MainActor init(item: LibraryArtItem, style: LibraryArtStyle) {
@@ -287,7 +291,7 @@ private final class TileLayer: CALayer {
         addSublayer(art)
         for (text, layer, size, weight, color) in [
             (item.isBack ? "" : item.title, title, CGFloat(12), NSFont.Weight.semibold, style.titleColor),
-            (item.subtitle, subtitle, CGFloat(10), NSFont.Weight.regular, style.subtitleColor),
+            (item.shownSubtitle, subtitle, CGFloat(10), NSFont.Weight.regular, style.subtitleColor),
         ] {
             layer.string = text
             layer.font = NSFont.systemFont(ofSize: size, weight: weight)
@@ -307,6 +311,11 @@ private final class TileLayer: CALayer {
             art.addSublayer(label)
             backLabel = label
         }
+        if let itemBusy = item.busy {
+            let busy = ArtBusyLayer(item: item, busy: itemBusy, style: style)
+            art.addSublayer(busy)
+            self.busy = busy
+        }
     }
 
     override init(layer: Any) { super.init(layer: layer) }
@@ -314,14 +323,15 @@ private final class TileLayer: CALayer {
 
     func layout(art rect: CGRect, labelHeight: CGFloat) {
         art.frame = rect
+        busy?.frame = art.bounds
         title.frame = CGRect(x: rect.minX, y: rect.minY - 18, width: rect.width, height: 16)
         subtitle.frame = CGRect(x: rect.minX, y: rect.minY - labelHeight, width: rect.width, height: 14)
         backLabel?.frame = CGRect(x: 0, y: rect.height / 2 - 14, width: rect.width, height: 28)
     }
 
-    func setImage(_ image: CGImage?) {
+    func setImage(_ image: CGImage?, gravity: CALayerContentsGravity) {
         guard let image else { return }
-        art.contentsGravity = .resizeAspectFill
+        art.contentsGravity = gravity
         art.contents = image
         hasImage = true
     }

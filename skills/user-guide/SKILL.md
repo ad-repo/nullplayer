@@ -244,6 +244,7 @@ Windows automatically snap together when dragged near each other:
 - **Balance Slider**: Pan audio left/right
 - **Tooltips** (Classic): rest the pointer on a button or slider of the main window, equalizer or playlist for its name, its key where it has one, and a slider's value.
 - **Scroll wheel** (Classic): over the balance slider, steps balance 10%; anywhere else on the main window, steps volume 5% (the ↑/↓ step). Trackpad momentum is ignored.
+- **Windowshade** (Classic): the title bar's roll-up button, or a double-click on the title bar, rolls the main window, equalizer or playlist up into a thin strip; the same again rolls it down. The NullPlayer playlist style has no roll-up button, so there only the double-click rolls the playlist up; its strip has the button to roll it down.
 
 ### Transport Buttons
 
@@ -314,7 +315,9 @@ stations keep their own menus. Code: `App/TrackVerb.swift` (verbs, menu) and `Ap
 
 ### YouTube
 Library Browser → **Source: YouTube**. Subscribe to channels (**+ADD**, or find them by name in the
-**Search** tab) and expand one to list its uploads. Needs `yt-dlp` and `ffmpeg`. Details: `youtube-source`.
+**Search** tab) and expand one to list its uploads. In **Flow** and **Tiles** each channel is a card, and
+opening one shows its videos as cards; a card shows a spinner while its videos or its download are
+on the way, with the download's percentage. Needs `yt-dlp` and `ffmpeg`. Details: `youtube-source`.
 - **A video's menu** (right-click): **Audio ▸** and **Video ▸**, each with the library's four play
   verbs (Play · Play and Replace Queue · Play Next · Add to Queue). That form downloads first if it isn't on disk
   (row spinner), then plays or queues. A video can have both its audio and its video downloaded;

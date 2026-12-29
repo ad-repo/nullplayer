@@ -198,7 +198,7 @@ final class WinampModernPhase39Tests: XCTestCase {
         let host = SingleSelectionHost()
         host.playlistRemoveRows([0, 2, 1])
         XCTAssertEqual(host.removedRows, [2, 1, 0])
-        host.playlistSetSelection([3, 5])
+        host.playlistSetSelection([3, 5], anchor: -1)
         XCTAssertEqual(host.selectedRow, 3)
     }
 

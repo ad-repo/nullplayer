@@ -23,6 +23,13 @@
   source your library is on. Choosing one replaces the queue and plays it (#1255).
 - **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
+- **Windowshade mode for Classic skins.** The roll-up button in the title bar, or a double-click on the title bar, rolls
+  the main window, equalizer or playlist up into the skin's own thin strip, and the same again rolls it back down. The
+  strips keep the clock, play buttons, seek bar, volume, balance and the current song. Docked windows follow, and the
+  windows come back rolled up after a restart (#1310).
+- **YouTube channels as cards.** The library's Flow and Tiles views now work with **Source: YouTube**: each channel
+  is a card with its picture, and opening one shows its videos as cards with their whole 16:9 thumbnails, in
+  Channels and in Search. A card shows a spinner, and how far it has got, while its video downloads (#1280).
 
 ### Fixes and improvements
 
@@ -46,10 +53,14 @@
   - Importing the ClassicPro engine says when it is installed (#1267).
   - cPro Satin Carbon's song title and artist take the size, font and colour the skin gives them (#1266).
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
+- **Winamp Modern skins, ClassicPro included:** Shift-click selects a range of tracks in the playlist and ⌘-click adds
+  or removes one. Delete removes every selected track, where it removed only one (#1290).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
 - **Winamp Modern skins:** a long playlist no longer makes the skin slow to respond. Skins with a playlist or
   its total time in view went through every track several times a second (#1335).
+- **Winamp Modern skins:** curly apostrophes and quotes, long dashes and letters such as ø show in titles drawn in the
+  skin's own font. They were left out, so "Don’t" read "DON T" (#1333).
 - **AIMP skins:**
   - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed, and its
     Mini Player was a blank white box. Its playlist manager key, and other skins', no longer hides a playlist

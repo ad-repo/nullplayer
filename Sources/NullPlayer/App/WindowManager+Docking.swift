@@ -69,7 +69,7 @@ extension WindowManager {
 
     /// Moves each window by its offset as a programmatic move: under `isSnappingWindow`, so it never starts
     /// a group drag, then one layout notification.
-    private func moveSnapTargets(_ moves: [(window: NSWindow, dx: CGFloat, dy: CGFloat)]) {
+    func moveSnapTargets(_ moves: [(window: NSWindow, dx: CGFloat, dy: CGFloat)]) {
         guard !moves.isEmpty else { return }
         isSnappingWindow = true
         defer { isSnappingWindow = false }
@@ -115,7 +115,8 @@ extension WindowManager {
     /// Whether other windows are docked under the player, for a side window to span.
     var centerStackHasMultipleWindows: Bool {
         guard let mainWindow = mainWindowController?.window else { return false }
-        return verticalStackBounds().height > dockingFrame(of: mainWindow).height + 1
+        // Rolled-up Classic windows make a stack too short to be a side window's height.
+        return !hasRolledUpWindow && verticalStackBounds().height > dockingFrame(of: mainWindow).height + 1
     }
 
     func rightDockedSideFrame(for window: NSWindow, width: CGFloat) -> NSRect? {

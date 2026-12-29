@@ -3,11 +3,17 @@ import AppKit
 /// Controller for the equalizer window (classic skin).
 /// Conforms to `EQWindowProviding` so WindowManager can use it interchangeably
 /// with `ModernEQWindowController`.
-class EQWindowController: NSWindowController, EQWindowProviding {
+class EQWindowController: NSWindowController, EQWindowProviding, ClassicShadeController {
     
     // MARK: - Properties
 
     private var eqView: EQView!
+
+    let shadeKind = ClassicShadeWindow.equalizer
+    var fullView: NSView { eqView }
+    private(set) lazy var shadeView = ClassicShadeView(kind: .equalizer, fullView: eqView) { [weak self] _ in
+        self?.window?.close()  // its one other button
+    }
     
     // MARK: - Initialization
     
@@ -41,7 +47,7 @@ class EQWindowController: NSWindowController, EQWindowProviding {
         if let mainWindow = WindowManager.shared.mainWindowController?.window {
             let mainFrame = mainWindow.frame
             let multiplier = WindowManager.shared.classicScaleMultiplier
-            let eqHeight = Skin.eqWindowSize.height * multiplier
+            let eqHeight = WindowManager.shared.shadedHeight(.equalizer, full: Skin.eqWindowSize.height * multiplier)
             // A foreign skin's player is the skin's own canvas, not the classic 275, and the view keeps
             // its aspect: under Clock V2.76's 597-wide player it drew 343 wide between clear margins
             // that took no clicks, and the close corner was one of them; under Kenwood KX-800's
@@ -70,12 +76,15 @@ class EQWindowController: NSWindowController, EQWindowProviding {
         eqView = EQView(frame: NSRect(origin: .zero, size: Skin.eqWindowSize))
         eqView.controller = self
         window?.contentView = eqView
+        (window as? ResizableWindow)?.excludesResize = { _ in WindowManager.shared.isRolledUp(.equalizer) }
+        syncShade()
     }
     
     // MARK: - Public Methods
     
     func skinDidChange() {
         eqView.skinDidChange()
+        shadeView.needsDisplay = true
     }
     
     
@@ -96,13 +105,13 @@ extension EQWindowController: NSWindowDelegate {
     }
     
     func windowDidBecomeKey(_ notification: Notification) {
-        eqView.needsDisplay = true
+        window?.contentView?.needsDisplay = true
         // Bring all app windows to front when this window gets focus
         WindowManager.shared.bringAllWindowsToFront(keepingWindowOnTop: window)
     }
     
     func windowDidResignKey(_ notification: Notification) {
-        eqView.needsDisplay = true
+        window?.contentView?.needsDisplay = true
     }
 
     func windowWillClose(_ notification: Notification) {
