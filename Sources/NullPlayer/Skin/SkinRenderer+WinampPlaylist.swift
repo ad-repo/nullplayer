@@ -23,8 +23,8 @@ extension SkinRenderer {
         guard let pledit = skin.pledit else { return }
 
         let rightCorner = isActive ? PL.TitleBarActive.rightCorner : PL.TitleBarInactive.rightCorner
-        drawSprite(from: pledit, sourceRect: rightCorner,
-                   to: NSRect(x: bounds.width - 25, y: 0, width: 25, height: titleHeight), in: context)
+        drawFrameSprite(from: pledit, sourceRect: rightCorner,
+                        to: NSRect(x: bounds.width - 25, y: 0, width: 25, height: titleHeight), in: context)
         if closePressed {
             NSColor(calibratedWhite: 0.3, alpha: 0.5).setFill()
             context.fill(PL.Editor.closeGlyph(width: bounds.width))
@@ -36,13 +36,13 @@ extension SkinRenderer {
         while y > titleHeight - tileHeight {
             let drawY = max(titleHeight, y)
             let h = y + tileHeight - drawY
-            drawSprite(from: pledit, sourceRect: NSRect(x: PL.leftSideTile.minX, y: PL.leftSideTile.minY,
-                                                        width: 12, height: h),
-                       to: NSRect(x: 0, y: drawY, width: 12, height: h), in: context)
-            drawSprite(from: pledit, sourceRect: NSRect(x: PL.rightSideTile.minX, y: PL.rightSideTile.minY,
-                                                        width: rightBorder, height: h),
-                       to: NSRect(x: bounds.width - rightBorder, y: drawY, width: rightBorder, height: h),
-                       in: context)
+            drawFrameSprite(from: pledit, sourceRect: NSRect(x: PL.leftSideTile.minX, y: PL.leftSideTile.minY,
+                                                             width: 12, height: h),
+                            to: NSRect(x: 0, y: drawY, width: 12, height: h), in: context)
+            drawFrameSprite(from: pledit, sourceRect: NSRect(x: PL.rightSideTile.minX, y: PL.rightSideTile.minY,
+                                                             width: rightBorder, height: h),
+                            to: NSRect(x: bounds.width - rightBorder, y: drawY, width: rightBorder, height: h),
+                            in: context)
             y -= tileHeight
         }
 
@@ -51,17 +51,17 @@ extension SkinRenderer {
         var x: CGFloat = PL.bottomLeftCorner.width
         while x < rightCornerX {
             let w = min(PL.bottomTile.width, rightCornerX - x)
-            drawSprite(from: pledit, sourceRect: NSRect(x: PL.bottomTile.minX, y: PL.bottomTile.minY,
-                                                        width: w, height: bottomHeight),
-                       to: NSRect(x: x, y: bottomY, width: w, height: bottomHeight), in: context)
+            drawFrameSprite(from: pledit, sourceRect: NSRect(x: PL.bottomTile.minX, y: PL.bottomTile.minY,
+                                                             width: w, height: bottomHeight),
+                            to: NSRect(x: x, y: bottomY, width: w, height: bottomHeight), in: context)
             x += PL.bottomTile.width
         }
-        drawSprite(from: pledit, sourceRect: PL.bottomLeftCorner,
-                   to: NSRect(x: 0, y: bottomY, width: PL.bottomLeftCorner.width, height: bottomHeight),
-                   in: context)
-        drawSprite(from: pledit, sourceRect: PL.bottomRightCorner,
-                   to: NSRect(x: rightCornerX, y: bottomY, width: PL.Editor.rightCornerWidth,
-                              height: bottomHeight), in: context)
+        drawFrameSprite(from: pledit, sourceRect: PL.bottomLeftCorner,
+                        to: NSRect(x: 0, y: bottomY, width: PL.bottomLeftCorner.width, height: bottomHeight),
+                        in: context)
+        drawFrameSprite(from: pledit, sourceRect: PL.bottomRightCorner,
+                        to: NSRect(x: rightCornerX, y: bottomY, width: PL.Editor.rightCornerWidth,
+                                   height: bottomHeight), in: context)
 
         // Scrollbar thumb.
         let groove = PL.Editor.scrollbarRect(size: bounds.size)

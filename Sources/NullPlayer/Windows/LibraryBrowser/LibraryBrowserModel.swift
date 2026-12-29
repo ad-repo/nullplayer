@@ -557,7 +557,7 @@ final class LibraryBrowserModel: NSObject {
         clearAllCachedData()
         rowsReplaced()
         loadState = .loading; displayItems = []
-        PlexManager.shared.clearCachedContent()
+        PlexManager.shared.refreshCachedContent()
         loadDataForCurrentMode(generation: generation)
     }
 

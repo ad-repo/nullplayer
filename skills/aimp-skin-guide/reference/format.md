@@ -194,7 +194,9 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   track is `<Object>_sel`, its thumb `<Object>_thumb` (one frame). Digit strips (`time`, `BRINFO`;
   `SRINFO` borrows `BRINFO`'s) are 13 glyphs as AIMP 3's. The equalizer's bands share
   `AIMPSlider9`'s picture when they have none. `PlaylistRating` is four states of one star, the first
-  an unrated track's.
+  an unrated track's. The Mini Player's level meters (`TrayLC`, `TrayRC`) are two states one below the
+  other, unlit then lit, in 211 of the catalog's 212 (#1297). A panel's picture often keeps a flat red or
+  brown where an object goes: seeing it means that object, or one state of it, is not drawn.
 - **Panels.** An object's `[Parents]` value is its panel: `MAIN` is `MainClient` over `BottomDock`
   (two stacked states, the second docked to the playlist; the dock keeps its own width, even past
   `MainClient`'s: Hameleon All-In-One's 348 px under a 338-px player), `EQ` is `MainEquaFrame`
@@ -202,7 +204,10 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   own panel (`[CustomObjects]` `ClassContainer;PlaylistFrame` or `;MainLayoutBox`). `TCCTRL`
   (picture `TrayCtrl`; version 2: `[TC_PARENTS]` empty) is the Mini Player (`TrayControl`) and
   `TCINFO` (`TrayInfo`; version 2: `INFO`) the strip 2 px over it (`TrayControlFlow`), as AIMP
-  5.40's conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them (#1170).
+  5.40's conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them (#1170). An AIMP 3.0
+  skin lays the two out in `TrayControl.xml` and `TrayControlFlow.xml` (194 `.acs3` skins have the first,
+  111 of them the second; Desktop Player's catalog picture shows both, #1301): `Shape.miniPlayer` makes
+  both kinds, and a layout that takes no room is none.
   `QFIClient` (quick file info) and `PlaylistFrame` (the detached playlist's title bar, over
   `PlsTopDock`) are AIMP's windows; `PlsMenu` and `PlsClose` are that title bar's keys even where `[Parents]` names
   `MAIN` or `BTM` (AIMP 5.40's conversions of 24 skins, #1169). A panel clips what lies outside it.
@@ -213,14 +218,21 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   leaves out (`AllInOneMode=0`) is a window right of the player (`[EquaForm]`) that `EQBtn` and the
   equalizer's `HideBtn` show and hide. Version 2 has no layout files: the player over the playlist,
   its tabs over the top panel when `[SKIN_WIDTHS]` `TabCtrlIsUp`.
+- **Tab row's height.** With no bar picture of its own it is as tall as its tab, unless it docks in an item
+  drawn with a picture, whose height it keeps (Millenium v.2.0: 30 px under a 31-px tab).
 - **Tab row.** `[TabCtrl]` (version 2: `[SKIN_WIDTHS]`, the font in `[SKIN_FONTS]`): the lit tab starts
   `Offset` px in, its caption centred between `ActiveTabMargineOffset` + 2 px at each side and
-  `ActiveTabTextOffset` down, as AIMP 5.40's conversions write it (#1169). An AIMP 3.0 skin
+  `ActiveTabTextOffset` down, as AIMP 5.40's conversions write it (#1169). The keys that scroll the tabs
+  are `TCP` (‹) and `TCN` (›), four states a picture, at the row's top: both at its right end with
+  `ScrollBtnPlacement` 0 or none, one at each end with 1, the tabs in the room between; dim (the fourth
+  state) while every tab is in view. Matches AIMP 5.40 on 14 skins, both placements (#1298). An AIMP 3.0 skin
   with no `[TabCtrl]` keys gets `TabRow`'s defaults (no offsets, left-aligned, the standard font);
   AIMP's own are not measured, as no corpus skin lacks them.
-- **Sizing.** Version 3 sizes when `[File] FormDisableResizing=0`. Version 2 has no such key and
-  sizes by height: AIMP 5.40 drags Azenis 2's deck from its bottom edge, 275 to 475 px, its width
-  locked (`windowWidthFixed`); its equalizer window does not size (#1170,
+- **Sizing.** Version 3 sizes by height unless `[File] FormDisableResizing=1` (6 of 124 skins; 98 leave the
+  key out): AIMP 5.40 drags Black Lineage 3 (290x218 to 290x338) and Breeze v1.2.1 (383x248 to 383x368) from
+  the bottom edge, neither with the key (#1296). Version 2 has no such key and sizes by height too: AIMP 5.40
+  drags Azenis 2's deck from its bottom edge, 275 to 475 px, its width locked (`windowWidthFixed`); its
+  equalizer window does not size (#1170,
   `AIMPOracle/pairs/2026-12-22-azenis2-sizing`). Only Azenis 2 is measured against AIMP;
   Black Ice v1.02 and Yellow v1.1 grow cleanly on NullPlayer, the other 38 are not looked at. AIMP's floor is 275, which NullPlayer does not enforce yet (A134).
 - **Objects.** Version 3: a section per object, `Bounds` (left, top, right, bottom in the panel),

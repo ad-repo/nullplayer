@@ -148,6 +148,19 @@ final class AIMPSkinAudioEngineHostTests: XCTestCase {
         XCTAssertNil(AIMPSkinAudioEngineHost.videoTransport(.playerSeekForward))
     }
 
+    /// The tabs show the app's one list of the source's playlists, which a menu opens from too.
+    func testTheSkinHearsOfTheSourcesPlaylistsUntilStopped() {
+        _ = NSApplication.shared
+        var refreshed = 0
+        let host = AIMPSkinAudioEngineHost(engine: AudioEngine()) { refreshed += 1 }
+        func change() { NotificationCenter.default.post(name: SourcePlaylists.didChangeNotification, object: SourcePlaylists.shared) }
+        change()
+        XCTAssertEqual(refreshed, 1)
+        host.stop()
+        change()
+        XCTAssertEqual(refreshed, 1)
+    }
+
     /// The skin's EQ key switches the equalizer as NullPlayer's EQ window's ON key does
     /// (`AudioEngine.setEQEnabled`, which says so), so that window hears it; switched from anywhere
     /// else (that window, a menu, the MCP server), the skin hears it at once, stopped or not.

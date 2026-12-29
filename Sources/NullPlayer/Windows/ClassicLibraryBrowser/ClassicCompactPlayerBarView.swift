@@ -49,7 +49,7 @@ final class ClassicCompactPlayerBarView: NSView {
 
     private var currentTime: TimeInterval = 0
     private var duration: TimeInterval = 0
-    private var currentTrack: Track?
+    private var title = ""
 
     private var isDraggingSeek = false
     private var isDraggingVolume = false
@@ -180,8 +180,8 @@ final class ClassicCompactPlayerBarView: NSView {
 
         // Player surface below the titlebar.
         context.setFillColor(Self.rowColor.cgColor)
-        context.fill(NSRect(x: 0, y: titleBarHeight,
-                            width: designWidth, height: controlRowHeight))
+        context.fill(SkinRenderer.pixelAligned(NSRect(x: 0, y: titleBarHeight,
+                                                      width: designWidth, height: controlRowHeight), in: context))
         context.setStrokeColor(NSColor(calibratedWhite: 0.0, alpha: 0.6).cgColor)
         context.setLineWidth(1)
         context.move(to: CGPoint(x: 0, y: designHeight - 0.5))
@@ -190,8 +190,15 @@ final class ClassicCompactPlayerBarView: NSView {
 
         // Use the active classic main-window titlebar as the menu-bar-facing top border.
         // Preserve its end caps instead of stretching the 275px bitmap across the browser.
-        drawResizableMainTitleBar(renderer: renderer, skin: skin, context: context,
-                                  isActive: window?.isKeyWindow ?? true)
+        if skin.titlebar != nil {
+            renderer.drawExtendedTitleBar(in: context, width: designWidth, isActive: window?.isKeyWindow ?? true)
+        } else {
+            // Skins missing TITLEBAR.BMP (or the empty fallback skin) would otherwise leave the
+            // top strip transparent. Fill it with the same surface color as the control row.
+            context.setFillColor(Self.rowColor.cgColor)
+            context.fill(SkinRenderer.pixelAligned(NSRect(x: 0, y: 0, width: designWidth, height: titleBarHeight),
+                                                   in: context))
+        }
         renderer.drawButton(.minimize,
                             state: pressedButton == .minimize ? .pressed : .normal,
                             at: minimizeRect, in: context)
@@ -237,71 +244,9 @@ final class ClassicCompactPlayerBarView: NSView {
         context.restoreGState()
     }
 
-    private func drawResizableMainTitleBar(renderer: SkinRenderer, skin: Skin,
-                                           context: CGContext, isActive: Bool) {
-        guard let image = skin.titlebar else {
-            // Skins missing TITLEBAR.BMP (or the empty fallback skin) would otherwise leave the
-            // top strip transparent. Fill it with the same surface color as the control row.
-            context.setFillColor(Self.rowColor.cgColor)
-            context.fill(NSRect(x: 0, y: 0, width: designWidth, height: titleBarHeight))
-            return
-        }
-        let source = isActive ? SkinElements.TitleBar.active : SkinElements.TitleBar.inactive
-        let destination = NSRect(x: 0, y: 0, width: designWidth, height: titleBarHeight)
-
-        guard destination.width > source.width else {
-            renderer.drawSprite(from: image, sourceRect: source, to: destination, in: context)
-            return
-        }
-
-        // A skin may bake its title anywhere in the bitmap (centered, left-aligned, or custom
-        // artwork). Keep the entire section before the controls intact so that artwork is never
-        // sliced. Extend only the neutral rail immediately before the right-side controls.
-        let rightWidth: CGFloat = 37
-        let intactWidth = source.width - rightWidth
-        let extensionWidth = destination.width - source.width
-        let railWidth: CGFloat = 8
-        let railSource = NSRect(x: source.maxX - rightWidth - railWidth,
-                                y: source.minY, width: railWidth, height: source.height)
-
-        renderer.drawSprite(
-            from: image,
-            sourceRect: NSRect(x: source.minX, y: source.minY,
-                               width: intactWidth, height: source.height),
-            to: NSRect(x: destination.minX, y: destination.minY,
-                       width: intactWidth, height: destination.height),
-            in: context
-        )
-
-        var railX = intactWidth
-        let railEnd = railX + extensionWidth
-        while railX < railEnd {
-            let width = min(railWidth, railEnd - railX)
-            renderer.drawSprite(
-                from: image,
-                sourceRect: NSRect(x: railSource.minX, y: railSource.minY,
-                                   width: width, height: railSource.height),
-                to: NSRect(x: railX, y: destination.minY,
-                           width: width, height: destination.height),
-                in: context
-            )
-            railX += width
-        }
-
-        renderer.drawSprite(
-            from: image,
-            sourceRect: NSRect(x: source.maxX - rightWidth, y: source.minY,
-                               width: rightWidth, height: source.height),
-            to: NSRect(x: destination.maxX - rightWidth, y: destination.minY,
-                       width: rightWidth, height: destination.height),
-            in: context
-        )
-    }
-
     private func drawTitle(renderer: SkinRenderer, context: CGContext) {
         let region = titleRect
         guard region.width > 0 else { return }
-        let title = (currentTrack?.displayTitle ?? "").uppercased()
         guard !title.isEmpty else { return }
 
         context.saveGState()
@@ -493,9 +438,8 @@ final class ClassicCompactPlayerBarView: NSView {
         marqueeTimer?.invalidate()
         let timer = Timer(timeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
             guard let self, self.window?.isVisible == true else { return }
-            let title = (self.currentTrack?.displayTitle ?? "").uppercased()
-            guard !title.isEmpty else { return }
-            let textWidth = CGFloat(title.count) * SkinElements.TextFont.charWidth
+            guard !self.title.isEmpty else { return }
+            let textWidth = CGFloat(self.title.count) * SkinElements.TextFont.charWidth
             guard self.titleRect.width > 0, textWidth > self.titleRect.width else { return }
             self.marqueeOffset += 1
             self.needsDisplay = true
@@ -518,7 +462,7 @@ final class ClassicCompactPlayerBarView: NSView {
     }
 
     func updateTrackInfo(_ track: Track?) {
-        currentTrack = track
+        title = (track?.displayTitle ?? "").uppercased()
         marqueeOffset = 0
         needsDisplay = true
     }

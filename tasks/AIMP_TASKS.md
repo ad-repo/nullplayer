@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **205**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **206**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -42,6 +42,12 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     `.audioStereoPCMFullDataUpdated` as the meter's source (shared with the `.wal` meter: needs the maintainer's
     yes). **Done when** 220V AIO's bars on both tracks fall within 5 points of AIMP's median, p90 and dark/full
     shares, by the same capture method (`scripts/aimp_oracle.sh` plus 120 window captures at 0.25 s).
+205. **The Spectrum Analyzer lands on Soot's deck after a switch from Classic** (merge qualification of
+    `feat/tamagotchi-mode`, 2026-12-28; debug build). `ui-flow.sh aquamp <out> --switch-to aimp:soot` fails step 6b:
+    the deck holds 745x1130, the screen's full usable height, and the analyzer (344x145) sits over it at 788,1024.
+    The same at `origin/main` `d8ffdbea5`, so not from that branch. Same symptom as the closed A118, whose deck was
+    410x700 with room under it; here there is none, which is the likely cause but was not traced. **Done when** a
+    window docked under the outgoing player is clear of a deck that fills the screen's height, and step 6b passes.
 130. **`CurrentValue` in a link's `Expression` reads as nothing, the tape counter still open** (left by the Flo 4K
     Mode 2 and slip fix, 2026-12-14). Flo 4K's retract is fixed (A138, in `docs/aimp/backlog-archive.md`): `CurrentValue`
     reads the target's own value. **Still open:** Pioneer RT-707's `AutomataReverse` (`currentvalue+value`) did not move

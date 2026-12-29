@@ -49,8 +49,13 @@ the two pointer-revealed variants are for the release's frame, which `endResize`
 affordable because a new size no longer costs a fresh resampling: a nine-slice piece of one opaque
 colour (every panel middle A4 Negative slices) is filled, not stretched (`AIMPSkinCanvas
 .drawStretched`), pixel for pixel the same; slicing was 70% of a drag frame. A4 Negative at 2×,
-debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails the pointer
-less than cPro Bento does (48–96 ms median against 135).
+debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails
+the pointer less than cPro Bento does (48–96 ms median against 135).
+
+A picture of over 4,096 px, sliced or stretched whole, is resampled once per size, scale and smoothing
+and kept (`AIMPSkinCanvas.resampled`): CYBERWAVE at 2×, playing, optimised: 15.2 → 8.6 ms a frame of 16.7,
+107 → 69% of a core (M5, #1295). A sizing drag, where each size is a new key, costs no
+more than before: CyberLink PowerPlayer, 777x764 at 2×, 10.8 ms a frame before and 9.9 after.
 
 `AIMPSkinDataflow` is what layout and painter both read of one frame: what bindings read, and
 what that makes of a control (`AIMPSkinDataflow+Controls.swift`: visibility, bound values,
@@ -67,6 +72,13 @@ An AIMP 3.0 deck (`MainFrame.xml`) sizes from its edges where `main.ini`'s `[Mai
 `SizingHitTestAreaWidth`. Its root `layout` locks a side with `AllowResizeByWidth`/`AllowResizeByHeight`
 `0`: one side locked, it sizes by the other alone (AIMP 5.40 grows Millenium AIO v1.0 from its
 bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475).
+The band a drag sizes from (`AIMPSkinSizing.edges`) runs that deep inside the skin's visible
+edge and as far out over its soft shadow. AIMP 5.40 takes only the inside: on Black Glass v3.1,
+whose shadow is 5 px, a press 8 px up sizes and one at 1 or 4 px does not, which read as "no
+resize" (#1296).
+The resize cursor is set from the press's own test (`sizingCursor`): in `mouseMoved`, and again
+when the band moves under a still pointer (`refreshSizingCursor`: a refit, a window move). Not a
+cursor rect, which stayed an arrow at times after the window moved.
 
 ## Items
 
@@ -213,6 +225,10 @@ speaker cones). A control with no size is not grown.
 | `DigitsDisplay` | `Digits` frames of a digit strip (0–9 first), zero-padded, stepped by frame width + `IndentBetweenDigits`; value from the `DisplayValue` binding and its `Expression`. One digit of a one-frame image is a plain picture (Vega's cassette sticker) |
 | `Rating` | five frames of its star picture (fewer if the strip is too narrow, at least one), stepped by frame width + `IndentBetweenFrames` (negative overlaps: MESS v1.1's 38-px stars at -10, five in 150 px), frame 1 up to the `DisplayValue` rating, frame 0 after; `Visibility` from `MarkAvailable`, true while a local file plays, rated or not (as AIMP marks any file it plays; a stream or server track shows none) |
 
+A double click on the slider or knob of an effect, the speed or the pitch puts it back to its default in every
+skin (#1299, the maintainer's decision): the skin's own right-click reset where it has one, else
+`AIMPSkinProvider.effectDefault`. Volume, balance, position and the equalizer have none.
+
 What a slider or knob moves (`AIMPSkinProvider`): `prvSpeed` and `prvTempo` are NullPlayer's
 tempo-preserving speed (1× held near the middle); `prvPitch` is its pitch shift, the Reference
 Tuning offset, ±1,200 cents end to end (off near the middle; it replaces a Reference Tuning chosen
@@ -252,11 +268,14 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   `Visible` true on a page its own bindings leave on turns the group to it, until one of its pages
   comes on by its bindings (Sharp GF-777's seek group shows `FF` alone, and `Null` again as its
   APLD count is back at 0; Analogue's graph key steps its display graph a view at a time). Not as
-  the skin loads (or on the later tick its budget puts one off to), from a script a key fires, in a
+  the skin loads (or on the later tick its budget puts one off to), from a script a key or a timer fires, in a
   group its pages' bindings do not turn: AIMP runs those only on a press (G.O.A.T. opens on its full caption, Unfavourable on its first page). A
   script's text `'true'`/`'false'` for `Visible` or `Enabled` reads as Delphi reads a Boolean, in
   any case (Analogue's `Set('visible', 'true')`). A page's own `Visible`/`InitialVisible` says only that: it shows
-  while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
+  while it is the active page, and so do `Visibility` bindings that read off: a group always shows a
+  page (CyberLink PowerPlayer's black and silver looks are two pages, each on by its colours' page number,
+  0 as the skin opens; `AIMPSkinDataflow.isShownPage`, #1299; Unsquareable starts on its second, playlist
+  view; RealPlayer's
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).
 - A page the window's own size picks does not size the window. Soot's `MainTabbed` reads `AIOMode`, which reads
@@ -497,6 +516,18 @@ with it. A form with the curve and no sliders (Prolux's `EqualizerFrame`) is non
 cannot be moved, nor is a page the menu cannot turn to, except an AIMP 3.0 skin's floating one
 (`standsForEqualizer`).
 
+A texture that is no picture (nine-sliced or tiled) round parts is a floor for its item's size, not its
+size, in the window as it opens and as it draws: GrooveM2's 26-px frame stretches round its Mini Player's
+160-px cover and keys (`AIMPSkinLayout+Measure.swift` `stretchesAround`, #1303). A window the user cannot size
+opens taller when keys hung from the top of its page would fall under its bottom edge, where the page takes the
+room: AIMP 5.40 opens GrooveM2's settings at 224 px, three check boxes short, and lets the user drag it
+(`AIMPSkinWindowMeasure.swift` `keyShortfall`).
+
+A Mini Player is no bigger than the page it shows adds up to (`openingSize`, or its least size if that is
+more), whatever its other pages or its first picture (`naturalSize`). AIMP 5.40 gives this size exactly for 10 of
+12 measured (2026-12-28; GrooveM2 450x170, W10 302x446, Metro Color 321x511); Ora Mulih v2.5's is 463 wide where
+NullPlayer's is 770, M5's 352 where it is 394.
+
 The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,
 as `.wal` layouts and `.wmz` views are (`AIMPSkinIndex.sizing(main:companions:forms:schema:)`): one
 sizes when `Schema.xml` gives it `SizingHitTestAreaWidth` **and** its root item a `SizeMaximal`,
@@ -521,12 +552,12 @@ until its first measure, so a saved corner is always the one of the window in us
 
 | Control | Drawn and done |
 |---|---|
-| `<control link="Playlist">` | NullPlayer's playlist in `Resources`' fonts and colours; click, Shift- and Command-click select rows, double click plays, wheel, Delete, Return; right-click: NullPlayer's playlist menu (`PlaylistMenuBuilder` through `AIMPSkinPlaylistMenuTarget`) |
+| `<control link="Playlist">` | NullPlayer's playlist in `Resources`' fonts and colours; click, Shift- and Command-click select rows, double click plays, wheel, Delete, Return; right-click: NullPlayer's playlist menu (`PlaylistMenuBuilder` through `AIMPSkinPlaylistMenuTarget`), the library source's playlists below its Play |
 | `SearchEdit` on `Playlist.QuickSearch` (a named `SearchEdit` with that binding) | the search over the box; a click types into a field over it; rows hold every word. Its `Focused` pin is being typed into and `Text` (and `Cancel`) a search set; Escape clears the search and keeps the empty box focused, Return ends typing, as AIMP 5.40 does (`AIMPSkinSource.searchBox`, read by the skin's hint commutators: Soot's `SearchStateAIO` hides the "Quick search" caption over the box while either holds). Left-aligned text, the hint and the field typed into, starts past the picture's left content margin, 4 px at least (A4 Negative's 26, clear of its magnifier), as AIMP 5.40 draws it. Its `Color` (ARGB; `-1` no colour, as an AIMP 3 box's) fills it only where it has no picture of its own: AIMP 5.40 fills Equinox's navy and leaves Tristania_AIO's and UrbanStyle's textures as they are |
 | `<control link="PlaylistSearch">` (classless, `.acs3`'s legacy box) | the same search over the box; its `Focused` and `Text` pins are not indexed and read 0, whatever the search state |
 | `SearchEdit` on `MLTable`/`MLGroupingTree.QuickSearch` | the empty box, inert: the library browser has its own search |
 | `TabControl` whose `Action` is a tabbed group's `Pages` | a tab per page from the row's start, captioned by the page's `DisplayName` through the `.lng` strings, each its caption's width plus `TextOffsetsActive` either side (at least its picture's, at most `AutoSizeMaxWidth`), at its picture's height; the shown page's in frame 1, the rest frame 0, in `FontActive` and `Font`; a click on a tab shows its page (Bliss_AIO's main tabs, A4's and Dark's settings tabs, as AIMP 5.40 draws them; `AIMPControlClass.pageTabs`) |
-| `PlaylistTabs`, `TabControl` on `prvPlaylistManager` | the library source's playlists, after the queue's own tab, "Now Playing", where it is none of them (`AIMPSkinPlayerSnapshot.playlistTabs`), the open one lit in frame 1, `IndentBetweenTabs` apart, in the row `TabsOffset` sets in. Only whole tabs draw, from the one `AIMPSkinTabScroll` starts at; the wheel and the `ScrollUp`/`ScrollDown` keys move it. In a row each is its picture's width, or with `AutoSize` its name's, at most `AutoSizeMaxWidth`; a longer name ends in "…". A double click opens a playlist: it replaces the queue, its tab lit, a spinner for its name, until its tracks are in; one with no track that can be loaded leaves the queue as it is. A server's playlists are listed only while it is the one connected (`AIMPSkinSourcePlaylists.refresh`). AIMP 5.40 instead turns to the next playlist by the wheel and keys, which here would replace the queue |
+| `PlaylistTabs`, `TabControl` on `prvPlaylistManager` | the library source's playlists, after the queue's own tab, "Now Playing", where it is none of them (`AIMPSkinPlayerSnapshot.playlistTabs`), the open one lit in frame 1, `IndentBetweenTabs` apart, in the row `TabsOffset` sets in. Only whole tabs draw, from the one `AIMPSkinTabScroll` starts at; the wheel and the `ScrollUp`/`ScrollDown` keys move it. In a row each is its picture's width, or with `AutoSize` its name's, at most `AutoSizeMaxWidth`; a longer name ends in "…". A double click opens a playlist: it replaces the queue, its tab lit, a spinner for its name, until its tracks are in; one with no track that can be loaded leaves the queue as it is. A server's playlists are listed only while it is the one connected (`SourcePlaylists.refresh`). AIMP 5.40 instead turns to the next playlist by the wheel and keys, which here would replace the queue. A right-click opens the control's `PopupMenu`, or `pmPlaylistTabs` where the skin names none: NullPlayer's playlist menu, the playlists first in it |
 | `TabControl` on `prvMusicLibraryManager` | one lit tab, "Music Library", in the row `TabsOffset` sets in from the control's edges (FUi's library tabs 170 px in, after its title; `AIMPSkinControl.Tabs.row(in:)`) |
 | `<control link="MLGroupingTree">`, `<control link="MLTable">` | the list's fill (`Look.libraryArea`), with NullPlayer's library browser over it in the window (`AIMPSkinLibraryHost`): over the lists' union where they lie together, over the largest alone where their union is more than a quarter bigger than they are (Soot's tree down the left, its table top right over its playlist: the browser over the table); a script's `Style.RowContentOffsets.Top`/`Bottom` on `MLTable` (BECHA's row-spacing key: 8, 4 or 2 a side) adds what passes 2 + 2 to the browser's rows |
 
@@ -718,7 +749,10 @@ is `Normal`; `AIMPSkinControl.Text.captionFont(_:)`). AIMP 5.40 lights AndroEvol
 
 Captions, displays and lists draw in the font the control names; none named is Tahoma (AIMP's
 default, which macOS ships), whose narrow letters the skins are measured against. A height is drawn
-as small as it asks (7themes' 1-px logo caption stays unseen, as in AIMP 5.40); 0 is 8. A Windows face
+as small as it asks (7themes' 1-px logo caption stays unseen, as in AIMP 5.40); 0 is 8. A height is
+the line's: the letters' size is what the face's own list of sizes (`VDMX`) gives that line, else the
+height over its `OS/2` line (`AIMPSkinFont.hintedSize`; Trebuchet MS at 16 is 11 px, not 14: 20 sampled
+skins' text widths against AIMP 5.40's, #1301). A Windows face
 the Mac lacks and the skin does not ship is drawn in `AIMPSkinFont.standIns`' Mac face at the Windows
 face's own line, as `.wal` sizes its missing faces (`substituteScale(forMissing:)`), listed only where
 a skin's screenshot confirms the size: Microsoft YaHei as Heiti SC, Calibri as Seravek (aero_style),

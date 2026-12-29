@@ -328,8 +328,8 @@ final class AIMPSkinACSPTests: XCTestCase {
         let mini = try XCTUnwrap(skin.miniPlayer, "the tray control is the Mini Player")
         XCTAssertNil(mini.master)
         XCTAssertFalse(mini.initiallyVisible)
-        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP2.miniPlayerInfoForm), "the strip shows with it")
-        let info = try XCTUnwrap(skin.companions.first { $0.name == AIMPSkinAIMP2.miniPlayerInfoForm })
+        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP3.miniPlayerStrip), "the strip shows with it")
+        let info = try XCTUnwrap(skin.companions.first { $0.name == AIMPSkinAIMP3.miniPlayerStrip })
         XCTAssertTrue(info.initiallyVisible, "shown with the Mini Player, not held back as a hidden form")
         XCTAssertEqual(info.declaredPlacement?.side, .above)
         XCTAssertEqual(info.declaredPlacement?.offset, -2, "2 px over the Mini Player")
@@ -367,7 +367,7 @@ final class AIMPSkinACSPTests: XCTestCase {
             ("TrayInfo.bmp", Self.solid(width: 40, height: 16)),
         ]))
         XCTAssertNotNil(skin.miniPlayer)
-        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP2.miniPlayerInfoForm))
+        XCTAssertTrue(skin.isMiniPlayerChild(AIMPSkinAIMP3.miniPlayerStrip))
         let controls = Self.controls(skin)
         XCTAssertEqual(controls["trayplay"]?.bindings["Action"]?.source, "acPlayerPlay", "a TCCTRL object is the Mini Player's")
         XCTAssertEqual(controls["traysot"]?.bindings["State"]?.pin, "StayOnTop", "a TCINFO object is the strip's")
@@ -434,6 +434,55 @@ final class AIMPSkinACSPTests: XCTestCase {
             XCTAssertEqual(tabs.idleOffsets, AIMPSkinImage.Margins("8,2,8,0"))
             XCTAssertEqual(tabs.idleFont?.name, version == 2 ? "Arial" : nil)
         }
+    }
+
+    /// The keys that scroll the tabs (#1298), as AIMP 5.40 draws them on 14 skins: both at the row's right end,
+    /// or with `ScrollBtnPlacement` 1 one at each end (Millenium v1.0), four states a picture.
+    func testTheTabRowHasItsScrollKeys() throws {
+        func controls(_ keys: String, version: UInt8 = 3, next: Bool = true) throws -> (controls: [String: AIMPSkinControl], skin: AIMPSkin) {
+            let suffix = version == 2 ? "_skin" : ""
+            let skin = try AIMPSkinLoader.load(data: Self.package(version: version, entries: [
+                ("main.ini", Self.ini(version == 2 ? "[SKIN_OBJS]\n[SKIN_WIDTHS]\n\(keys)" : "[TabCtrl]\n\(keys)")),
+                ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"PlaylistFrame\"/>".utf8)),
+                ("PlaylistLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"TabCtrl\"/>".utf8)),
+                ("MainClient\(suffix).bmp", Self.solid(width: 200, height: 20)), ("TabCtrl\(suffix).bmp", Self.solid(width: 200, height: 22)),
+                ("ActiveTab\(suffix).bmp", Self.solid(width: 30, height: 22)), ("TCP\(suffix).bmp", Self.solid(width: 44, height: 22)),
+            ] + (next ? [("TCN\(suffix).bmp", Self.solid(width: 80, height: 22))] : [])))
+            return (Self.controls(skin), skin)
+        }
+        for version in [3, 2] as [UInt8] {
+            let (right, skin) = try controls("Offset=10\nScrollBtnPlacement=0\n", version: version)
+            XCTAssertEqual(right["TCP"]?.bindings["Action"]?.source, "PlaylistTab")
+            XCTAssertEqual(right["TCP"]?.bindings["Action"]?.pin, "ScrollUp")
+            XCTAssertEqual(right["TCN"]?.bindings["Action"]?.pin, "ScrollDown")
+            XCTAssertEqual(right["TCN"]?.placement?.margins, [0, 0, 0, 0])
+            XCTAssertEqual(right["TCP"]?.placement?.margins, [0, 0, 20, 0], "beside the other, a state of its picture wide")
+            XCTAssertEqual(right["PlaylistTab"]?.placement?.margins, [10, 0, 31, 0], "the tabs stop short of them")
+            XCTAssertEqual(skin.images["tcn.img"]?.frameCount, 4)
+            XCTAssertEqual(try XCTUnwrap(right["TCN"]).tabScroll(index: skin.index)?.turnsOff, true, "dim while every tab is in view")
+        }
+        let ends = try controls("Offset=10\nScrollBtnPlacement=1\n").controls
+        XCTAssertEqual(ends["TCP"]?.placement?.anchors, [1, 1, 0, 0])
+        XCTAssertEqual(ends["TCN"]?.placement?.anchors, [0, 1, 1, 0])
+        XCTAssertEqual(ends["PlaylistTab"]?.placement?.margins, [21, 0, 20, 0], "the tabs start past the left one")
+        let without = try controls("Offset=10\n", next: false).controls
+        XCTAssertNil(without["TCP"])
+        XCTAssertEqual(without["PlaylistTab"]?.placement?.margins, [10, 0, 0, 0])
+    }
+
+    /// Breeze v1.2.1's tray meters (#1297): the unlit bar over the lit one in a picture twice the box's height.
+    func testATrayLevelMeterIsItsUnlitStateUnderItsLitOne() throws {
+        let unlit: [UInt8] = [200, 0, 0, 0], lit: [UInt8] = [0, 200, 0, 0]
+        let meter = AIMPTestProject.bitmap(width: 1, height: 2, bits: 24, rows: [lit, unlit])
+        let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+            ("main.ini", Self.ini("[Parents]\nTrayLC=TCCTRL\n[TrayLC]\nBounds=0,0,1,1\n")),
+            ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)),
+            ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("TrayCtrl.bmp", Self.solid(width: 40, height: 20)), ("TrayLC.bmp", meter),
+        ]))
+        let image = try XCTUnwrap(skin.images["traylc.img"])
+        XCTAssertEqual(image.frameCount, 2)
+        XCTAssertEqual(image.frameSize, CGSize(width: 1, height: 1))
+        XCTAssertEqual(Self.bgra(image).map { Array($0.prefix(3)) }, [200, 0, 0], "the unlit bar is the first")
     }
 
     /// A band with no picture of its own takes the ninth's parts, but keeps those it ships.
@@ -558,6 +607,18 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertTrue(skin.index.dialect.windowWidthFixed)
         XCTAssertNotNil(skin.index.sizing[""], "it sizes from its edges")
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
+    }
+
+    /// A version 3 skin sizes unless `FormDisableResizing` is 1, so one that leaves the key out sizes too (Black Lineage 3).
+    func testVersion3WindowsSizeUnlessTheSkinSaysNot() throws {
+        for (key, sizes) in [("", true), ("FormDisableResizing=0\n", true), ("FormDisableResizing=1\n", false)] {
+            let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+                ("main.ini", Self.ini("[File]\n\(key)[Parents]\nPlayBtn=MAIN\n[PlayBtn]\nBounds=0,0,10,10\n")),
+                ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)),
+                ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("PlayBtn.bmp", Self.solid(width: 10, height: 10)),
+            ]))
+            XCTAssertEqual(skin.index.sizing[""]?.edge, sizes ? 4 : nil, key)
+        }
     }
 
     /// Version 2 has no `FormDisableResizing`, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170).

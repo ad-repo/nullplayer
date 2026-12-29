@@ -10,7 +10,7 @@ final class PlaylistFileCommandsTests: XCTestCase {
     @MainActor
     private func assertFileCommands(on target: PlaylistFileCommands, file: StaticString = #filePath,
                                     line: UInt = #line) throws {
-        let menu = PlaylistMenuBuilder.menu(target: target, state: .init(selectedRows: [], hasTracks: true))
+        let menu = PlaylistMenuBuilder.menu(target: target, state: .init(selectedRows: [], hasTracks: true), openPlaylist: { nil })
         XCTAssertEqual(menu.items.map(\.title),
                        ["Play", "", "Add", "Remove Selected", "Clear Playlist", "Remove Dead Files", "",
                         "Selection", "Sort", "Playlist", "", "File Info...", "", "Show Artist", "Show Album"], file: file, line: line)

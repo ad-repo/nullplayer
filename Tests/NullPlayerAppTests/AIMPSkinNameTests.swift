@@ -99,7 +99,7 @@ final class AIMPSkinNameTests: XCTestCase {
         XCTAssertEqual(AIMPSkinPopup("pmStopOptions"), .sleepTimer)
         XCTAssertEqual(AIMPSkinPopup("pmDisplay"), .visualization)
         XCTAssertEqual(AIMPSkinPopup("pmJump"), .jump)
-        XCTAssertEqual(AIMPSkinPopup("pmPlaylistTabs"), .playlist)
+        XCTAssertEqual(AIMPSkinPopup("pmPlaylistTabs"), .playlistTabs)
         XCTAssertNil(AIMPSkinPopup("pmQuickOptions"), "the player menu")
         XCTAssertEqual(AIMPSkinPopup("pmMLTable"), .unavailable, "the library browser's own")
         typealias Input = AIMPSkinControl.Input

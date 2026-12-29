@@ -27,21 +27,26 @@ final class WMPLibrarySource {
     /// click — waits for the first fetch rather than being turned away as a duplicate, which lost
     /// the play that was waiting on it.
     private var inFlight: [String: Task<Bool, Never>] = [:]
+    /// Rebuilds begun, and the last one whose catalog was taken: an older one never lands over a newer.
+    private var begun = 0, landed = 0
 
     /// Rebuild for the browser's current source. Returns true when the playlist list the skin
     /// fills its chooser from changed — the caller loads those views again. One whose source is
-    /// no longer the selected one when it is done changes nothing.
+    /// no longer the selected one when it is done changes nothing, nor does one a later rebuild was
+    /// faster than: a list of playlists fetched for one rebuild begins another.
     func rebuild() async -> Bool {
         let selected = LibraryBrowserSource.restored()
-        let previousNames = catalog.playlists.map(\.name)
-        let previousSource = catalog.sourceID
+        let previous: WMPLibraryCatalog
         source = selected
+        begun += 1
+        let turn = begun
         inFlight.values.forEach { $0.cancel() }
         inFlight.removeAll()
         switch selected {
         case .local:
             let built = await Task.detached { Self.buildLocal() }.value
-            guard source == selected else { return false }
+            guard source == selected, turn > landed else { return false }
+            previous = catalog
             provider = nil
             catalog = built.catalog
             catalog.indexPlaylists()
@@ -53,11 +58,20 @@ final class WMPLibrarySource {
             fresh.sourceID = Self.sourceID(selected)
             fresh.isComplete = false
             if let selectedProvider {
-                let lists = (try? await LibrarySourcePlaylist.list(of: selected)) ?? []
-                fresh.playlists = lists.map { .init(id: $0.id, name: $0.name, tracks: [], loaded: false) }
+                let lists = try? await LibrarySourcePlaylist.list(of: selected)
                 fresh.strings = await selectedProvider.strings()
-                guard source == selected else { return false }
+                guard source == selected, turn > landed else { return false }
+                let isSameSource = fresh.sourceID == catalog.sourceID
+                // A failed fetch does not say the server has none.
+                fresh.playlists = lists?.map {
+                    .init(id: $0.id, name: $0.name, tracks: [], loaded: false, queueID: $0.playable.queuePlaylist?.id)
+                } ?? (isSameSource ? catalog.playlists : [])
+                // Nor do the names a refresh dropped until the server's library is loaded again.
+                if isSameSource, !selectedProvider.isLoaded() {
+                    fresh.strings.merge(catalog.strings) { new, old in new.isEmpty ? old : new }
+                }
             }
+            previous = catalog
             provider = selectedProvider
             // Keep what this same server already fetched: a manager refresh re-lists the names,
             // it does not unload the tracks a skin is showing.
@@ -81,7 +95,8 @@ final class WMPLibrarySource {
             catalog = fresh
             catalog.indexPlaylists()
         }
-        return catalog.playlists.map(\.name) != previousNames || catalog.sourceID != previousSource
+        landed = turn
+        return catalog.playlists.map(\.name) != previous.playlists.map(\.name) || catalog.sourceID != previous.sourceID
     }
 
     /// Fetch what a skin asked for and the catalog does not hold. Returns false when there was
@@ -103,7 +118,8 @@ final class WMPLibrarySource {
             guard let index = catalog.playlistIndex(id: id), !catalog.playlists[index].loaded
             else { return false }
             let tracks = await provider.loadPlaylist(id)
-            guard catalog.sourceID == sourceID, let index = catalog.playlistIndex(id: id)
+            // Given up for a rebuild: the new catalog is asked for it again, not told that it is empty.
+            guard !(tracks.isEmpty && Task.isCancelled), catalog.sourceID == sourceID, let index = catalog.playlistIndex(id: id)
             else { return false }
             catalog.playlists[index].tracks = append(tracks)
             catalog.playlists[index].loaded = true
@@ -202,7 +218,7 @@ final class WMPLibrarySource {
                               known?.toTrack() ?? Track(lightweightURL: url))
             }
             catalog.playlists.append(.init(id: playlist.url.absoluteString, name: playlist.title,
-                                           tracks: tracks))
+                                           tracks: tracks, queueID: QueuePlaylist(file: playlist.url).id))
         }
         return (catalog, playables)
     }
@@ -213,6 +229,8 @@ final class WMPLibrarySource {
 /// manager calls differ.
 @MainActor
 struct WMPLibraryProvider {
+    /// Whether the manager holds the server's library, so that `strings` without a name says there is none.
+    let isLoaded: () -> Bool
     let strings: () async -> [String: [String]]
     let loadPlaylist: (_ playlistID: String) async -> [Track]
     let loadQuery: (_ attribute: String, _ value: String) async -> [Track]
@@ -238,15 +256,17 @@ struct WMPLibraryProvider {
         case .plex:
             let manager = PlexManager.shared
             return .init(
+                isLoaded: { manager.isContentPreloaded },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.title)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.title)),
                      "genre": sortedUnique(await manager.getGenres())]
                 },
                 loadPlaylist: { id in
-                    guard let playlist = manager.cachedPlaylists.first(where: { $0.id == id }),
-                          let fetched = try? await manager.fetchPlaylistTracks(
-                            playlistID: id, smartContent: playlist.smart ? playlist.content : nil)
+                    // The catalog can know one that a failed refresh left out of the cache.
+                    let playlist = manager.cachedPlaylists.first { $0.id == id }
+                    guard let fetched = try? await manager.fetchPlaylistTracks(
+                        playlistID: id, smartContent: playlist?.smart == true ? playlist?.content : nil)
                     else { return [] }
                     return manager.convertToTracks(fetched)
                 },
@@ -276,6 +296,7 @@ struct WMPLibraryProvider {
         case .subsonic:
             let manager = SubsonicManager.shared
             return .init(
+                isLoaded: { manager.isContentPreloaded },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),
@@ -308,6 +329,7 @@ struct WMPLibraryProvider {
         case .jellyfin:
             let manager = JellyfinManager.shared
             return .init(
+                isLoaded: { manager.isContentPreloaded },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),
@@ -340,6 +362,7 @@ struct WMPLibraryProvider {
         case .emby:
             let manager = EmbyManager.shared
             return .init(
+                isLoaded: { manager.isContentPreloaded },
                 strings: {
                     ["artist": sortedUnique(manager.cachedArtists.map(\.name)),
                      "album": sortedUnique(manager.cachedAlbums.map(\.name)),

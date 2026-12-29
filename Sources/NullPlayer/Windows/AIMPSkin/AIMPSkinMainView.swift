@@ -45,7 +45,6 @@ final class AIMPSkinMainView: NSView {
         // A fixed form opens grown for what the skin shows at once; off the main thread, its first
         // frame waits for that (`refit`).
         refit(pages: false, shown: true, redraws: false)
-        window?.invalidateCursorRects(for: self)
         hoverRects = [:]
         resizedSizes = [:]
         resizeFlips = [:]
@@ -173,11 +172,11 @@ final class AIMPSkinMainView: NSView {
     var onFrameAbsent: (() -> Void)?
     /// The colour links `drawnFrame` was drawn under.
     private(set) var drawnFrameLinks: [String: String] = [:]
-    /// The bounds the sizing band runs along (`resetCursorRects`, `mouseDown`): the view's, less
-    /// the margin a skin draws its soft shadow or glow in (mostly transparent: `isSolid`). Clicks pass
-    /// through those pixels to the window behind, so a band measured from the view's own edge
-    /// showed the sizing cursor where a press could not reach it, and none on the visible border.
+    /// The skin's visible area the sizing band runs along (`sizingEdges`): the view's, less the margin
+    /// the skin draws its soft shadow or glow in (mostly transparent: `isSolid`).
     private(set) var sizingBounds = NSRect.zero
+    /// The resize cursor over the sizing band (`sizingCursor`).
+    var resizeCursor = ResizeCursorTracker()
     /// The view's size `sizingBounds` was measured at.
     private var sizingBoundsMeasuredAt = NSSize.zero
     /// How far in from each side of what the window shows the skin's visible edge is, in skin pixels
@@ -609,9 +608,8 @@ final class AIMPSkinMainView: NSView {
         let bottom = inset(columns) { x, step in NSPoint(x: x, y: bounds.maxY - 0.5 - step) }
         let new = NSRect(x: 0, y: 0, width: bounds.width - right, height: bounds.height - bottom)
         sizingBoundsMeasuredAt = bounds.size
-        guard new != sizingBounds else { return }
         sizingBounds = new
-        window?.invalidateCursorRects(for: self)
+        refreshSizingCursor()
     }
 
     /// Measured in skin pixels from the frame, not the view's bounds: a form's view measures its
@@ -683,6 +681,9 @@ protocol AIMPSkinMainViewDelegate: AnyObject {
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu?
     /// What the skin playlist's keys do to its selection (Delete, Return): its menus' commands.
     var playlistCommands: AIMPSkinPlaylistMenuTarget { get }
+    /// Whether a playlist manager key shows or hides the playlist (`AIMPSkinMainWindowController`): false where
+    /// the skin's deck shows it.
+    var playlistManagerTogglesPlaylist: Bool { get }
     /// What `view` shows changed: its window refits, carrying what docked against `oldDocking` (the
     /// window's docking frame before the change), its canvas where it stood showing `oldShown`.
     func skinViewDidChangeDisplaySize(_ view: AIMPSkinMainView, fromDockingFrame oldDocking: NSRect?, shown oldShown: CGRect)

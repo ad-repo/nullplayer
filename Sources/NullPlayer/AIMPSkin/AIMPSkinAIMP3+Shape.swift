@@ -119,12 +119,19 @@ extension AIMPSkinAIMP3 {
 
     /// The playlist's tab row, as AIMP 3.0's `[TabCtrl]` and AIMP 2's settings give it (`Shape.tabs`).
     struct TabRow {
-        /// `TabsOffset`: the row of tabs set in from the left and top.
-        var offsets = AIMPSkinImage.Margins()
         /// The picture of the tabs.
         static let picture = "TabCtrlTab"
+        /// The keys' names, and their pictures as `AIMPSkin` files them (lowercased).
+        static let previousKey = "TCP", nextKey = "TCN"
+        static let keyPictures = [previousKey, nextKey].map { $0.lowercased() }
+        /// `TabsOffset`: the row of tabs set in from the left and top.
+        var offsets = AIMPSkinImage.Margins()
         /// The tabs themselves; `Shape.tabs` places the row, so no `rowOffsets`.
         var tabs = AIMPSkinControl.Tabs(optionsPicture: picture, font: .standard, activeFont: .standard, playingFont: .standard, isVertical: false, alignment: .left)
+        /// Where the keys that scroll the tabs go: AIMP 2's `ScrollBtnPlacement` gives `.right` (both at the row's
+        /// right end) or `.bothEnds` (one at each end). `.none` for AIMP 3.0, whose skins place them as objects.
+        enum ScrollKeys { case none, right, bothEnds }
+        var scrollKeys: ScrollKeys = .none
 
         /// AIMP 3.0's `[TabCtrl]`. `PlayingActiveTab`'s font is `ActiveTab`'s where not given.
         static func aimp3(_ section: INIFile.Section?) -> TabRow {
@@ -207,8 +214,8 @@ extension AIMPSkinAIMP3 {
         }
 
         /// One layout item, its children docked lowest `AlignLevel` first, and the controls
-        /// `[Parents]` puts in it.
-        mutating func item(_ source: Layout) -> Shaped {
+        /// `[Parents]` puts in it. `onPicture`: it docks in an item drawn with a picture of its own.
+        mutating func item(_ source: Layout, onPicture: Bool = false) -> Shaped {
             let name: String
             if let given = source.name {
                 name = given
@@ -229,7 +236,7 @@ extension AIMPSkinAIMP3 {
             var items: [Shaped] = []
             for child in source.items.enumerated()
                 .sorted(by: { (Int($0.element.level ?? "") ?? 0, $0.offset) < (Int($1.element.level ?? "") ?? 0, $1.offset) }) {
-                items.append(item(child.element))
+                items.append(item(child.element, onPicture: texture != nil))
             }
             var controls: [Spec] = []
             // A dock site's own minimum, which wins over the item's limits and its content's size.
@@ -247,8 +254,10 @@ extension AIMPSkinAIMP3 {
                     framesReading.remove(file.lowercased())
                 } else if name == "TabCtrl" {
                     controls += tabs()
-                    // With no bar of its own, the row is as tall as its tab.
-                    if picture(name) == nil, let tab = picture("TabCtrlTab") {
+                    // With no bar of its own, the row is as tall as its tab; on a row's picture it takes that
+                    // picture's height, unless docked to its top or bottom, where only the tab gives it one:
+                    // AIMP 5.40 keeps Millenium v.2.0's at 30 px under its 31-px tab.
+                    if !onPicture || dock == .top || dock == .bottom, picture(name) == nil, let tab = picture("TabCtrlTab") {
                         siteMinimum = CGSize(width: 0, height: Int(tab.frameSize.height))
                     }
                 } else if name == "Container" {
@@ -331,14 +340,72 @@ extension AIMPSkinAIMP3 {
         func tabs() -> [Spec] {
             guard let tab = picture(TabRow.picture) else { return [] }
             let row = tabRow, vertical = row.tabs.isVertical
+            let keys = tabScrollKeys()
             // A column of them runs down the whole item, a row is one tab high.
-            var spec = Spec(name: "PlaylistTab", placement: Self.place(anchors: [1, 1, 1, vertical ? 1 : 0],
-                                                                      margins: [row.offsets.left, row.offsets.top, row.offsets.right, vertical ? row.offsets.bottom : 0],
+            var spec = Spec(name: Self.playlistTab, placement: Self.place(anchors: [1, 1, 1, vertical ? 1 : 0],
+                                                                      margins: [row.offsets.left + keys.leftRoom, row.offsets.top,
+                                                                                row.offsets.right + keys.rightRoom, vertical ? row.offsets.bottom : 0],
                                                                       size: tab.frameSize))
             spec.type = .panel
             spec.confined = true
             spec.tabs = row.tabs
-            return [spec]
+            return [spec] + keys.specs
         }
+
+        private static let playlistTab = "PlaylistTab"
+
+        /// The scroll keys, and the room they take at each end of the row.
+        private struct TabKeys {
+            var specs: [Spec] = []
+            var leftRoom = 0
+            var rightRoom = 0
+        }
+
+        /// The keys that scroll the tabs, and the room they take at each end of the row. AIMP 5.40 draws
+        /// them in their disabled frame while every tab is in view (Black Lineage 3's dim ‹ ›, over the
+        /// brown its `TabCtrl` picture keeps for them). None where the skin lacks either picture.
+        private func tabScrollKeys() -> TabKeys {
+            guard tabRow.scrollKeys != .none, let previous = picture(TabRow.previousKey)?.frameSize,
+                  let next = picture(TabRow.nextKey)?.frameSize else { return TabKeys() }
+            func key(_ name: String, _ pin: String, size: CGSize, anchors: [Int], right: Int) -> Spec {
+                var spec = Spec(name: name, placement: Self.place(anchors: anchors, margins: [0, 0, right, 0], size: size))
+                spec.picture = name
+                spec.confined = true
+                spec.bind(Self.playlistTab, pin, "Action")
+                return spec
+            }
+            // Both keys at the right end (`.right`), or the previous one at the left end and the next at the right.
+            let atRight = tabRow.scrollKeys == .right
+            let previousWidth = Int(previous.width), nextWidth = Int(next.width)
+            return TabKeys(
+                specs: [key(TabRow.previousKey, "ScrollUp", size: previous, anchors: atRight ? [0, 1, 1, 0] : [1, 1, 0, 0],
+                            right: atRight ? nextWidth : 0),
+                        key(TabRow.nextKey, "ScrollDown", size: next, anchors: [0, 1, 1, 0], right: 0)],
+                leftRoom: atRight ? 0 : previousWidth,
+                rightRoom: atRight ? previousWidth + nextWidth : nextWidth)
+        }
+    }
+}
+
+extension AIMPSkinAIMP3.Shape {
+    /// AIMP 2's and AIMP 3.0's tray control: AIMP 5.40's Mini Player (`TrayControl`, with no master, hidden until
+    /// the deck is minimized), and the strip shown over it (`TrayControlFlow`) while the pointer is over them or
+    /// `PinChildren` pins it, 2 px up, as its conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them.
+    /// None for a layout that takes no room.
+    mutating func miniPlayer(_ player: [AIMPSkinAIMP3.Layout], strip: [AIMPSkinAIMP3.Layout]?) -> [(companion: AIMPSkin.Companion, root: AIMPSkinAIMP3.Shaped)] {
+        func takesRoom(_ root: AIMPSkinAIMP3.Shaped) -> Bool { root.layout.sizeMinimal.map { $0.width > 0 && $0.height > 0 } ?? false }
+        let form = AIMPFormRole.miniPlayerForm, stripForm = AIMPSkinAIMP3.miniPlayerStrip, gap = 2
+        let window = self.form(player, sizingEdge: nil).root
+        guard takesRoom(window) else { return [] }
+        var player = AIMPSkin.Companion(name: form, title: AIMPFormRole.title(ofForm: form, role: .other), initiallyVisible: false,
+                                        role: .other, master: nil)
+        player.leastPages = .shown
+        var made = [(companion: player, root: window)]
+        if let bar = strip.map({ self.form($0, sizingEdge: nil).root }), takesRoom(bar) {
+            // Visible as a form, as an `.acs5` skin's children are.
+            made.append((AIMPSkin.Companion(name: stripForm, title: stripForm, initiallyVisible: true, role: .other, master: form,
+                                            declaredPlacement: .init(side: .above, margins: .init(left: 0, top: -gap, right: 0, bottom: -gap))), bar))
+        }
+        return made
     }
 }

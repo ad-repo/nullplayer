@@ -79,16 +79,18 @@ class NowPlayingManager {
     // MARK: - Notification Handlers
     
     @objc private func handleTrackDidChange(_ notification: Notification) {
-        let track = notification.userInfo?["track"] as? Track
-        updateNowPlayingInfo(for: track)
+        updateNowPlayingInfo(for: WindowManager.shared.audioEngine.playingTrack)
     }
     
-    /// The new song's cover, or the station's logo when the lookup finds none or the title is gone.
+    /// The new song's title and artist, and its cover, or the station's logo when the lookup finds none or the title
+    /// is gone.
     @objc private func handleStreamTitleChanged(_ notification: Notification) {
         guard let track = WindowManager.shared.audioEngine.currentTrack,
               track.isRadioOrigin, track.id == currentTrackId else { return }
         // A cleared title posts no streamTitle; the old song's cover must still go.
         refreshRadioArtwork(for: track, streamTitle: notification.userInfo?["streamTitle"] as? String)
+        // After it, so this finds the new cover's load under way and starts none of its own.
+        updateNowPlayingInfo(for: WindowManager.shared.audioEngine.playingTrack)
     }
 
     @objc private func handlePlaybackStateChanged(_ notification: Notification) {

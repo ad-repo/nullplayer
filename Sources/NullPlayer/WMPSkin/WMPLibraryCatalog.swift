@@ -32,6 +32,8 @@ struct WMPLibraryCatalog: Sendable, Equatable {
         /// name first and its tracks fetched the first time a skin asks for them.
         var tracks: [Int]
         var loaded = true
+        /// What a queue the app loaded from it is known by (`QueuePlaylist.id`).
+        var queueID: String?
     }
 
     /// Which source this is — `local`, `plex:<server>` … — so a switch can be told from a refresh.

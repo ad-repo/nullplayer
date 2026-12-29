@@ -53,7 +53,6 @@ final class LibraryBrowserArt: NSObject {
             return .item(key: override.cacheKey, server: model.currentSource.serverId, owner: self, load: override.load)
         }
         switch item.type {
-        case .localFolder: return nil
         case .youtubeChannel(let channel): return .channel(channel)
         case .youtubeVideo(let video): return .video(video)
         case .radioStation(let station): return .radio(station)
@@ -61,7 +60,11 @@ final class LibraryBrowserArt: NSObject {
         default:
             guard item.type.isArtItem else { return nil }
             let (cacheKey, load) = itemArtwork(for: item)
-            return .item(key: cacheKey ?? "item:\(item.id)", server: model.currentSource.serverId, owner: self, load: load)
+            var source = LibraryRowThumbnails.Source.item(key: cacheKey ?? "item:\(item.id)",
+                                                          server: model.currentSource.serverId, owner: self, load: load)
+            // The Folders tab lists a new watch folder before its scan has added a file.
+            if case .localFolder = item.type { source.retriesOnLibraryChange = true }
+            return source
         }
     }
 
@@ -112,6 +115,8 @@ final class LibraryBrowserArt: NSObject {
             return local("local-album:\(album.id)") { await LocalArtwork.image(forAlbum: album.id) }
         case .localArtist(let artist):
             return local("local-artist:\(artist.name)") { await LocalArtwork.image(forArtist: artist.name) }
+        case .localFolder(let url, _):
+            return local("local-folder:\(url.path)") { await LocalArtwork.image(forFolder: url) }
         case .localTrack(let track): return local(track.url)
         case .localMovie(let movie): return local(movie.url)
         case .localEpisode(let episode): return local(episode.url)
@@ -330,14 +335,15 @@ final class LibraryBrowserArt: NSObject {
         case .youtubeChannel(let channel):
             guard let avatar = channel.avatarURL(side: 512) else { return nil }
             return await LibraryArtwork.remote(urlString: avatar.absoluteString, cacheNamespace: "youtube")?.squareCenterCropped()
-        case .movie, .episode, .album, .artist, .show, .season, .track,
+        case .localFolder,
+             .movie, .episode, .album, .artist, .show, .season, .track,
              .subsonicTrack, .subsonicAlbum, .subsonicArtist,
              .jellyfinTrack, .jellyfinAlbum, .jellyfinArtist, .jellyfinMovie, .jellyfinShow, .jellyfinSeason, .jellyfinEpisode,
              .embyTrack, .embyAlbum, .embyArtist, .embyMovie, .embyShow, .embySeason, .embyEpisode:
             return await itemArtwork(for: item).load()
         default:
-            // Local video art is drawn during playback; folders, playlists, headers and server
-            // radio stations have none.
+            // Local video art is drawn during playback; playlists, headers and server radio stations
+            // have none.
             return nil
         }
     }

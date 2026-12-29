@@ -13,6 +13,10 @@ final class JellyfinManager {
     static let serversDidChangeNotification = Notification.Name("JellyfinServersDidChange")
     static let connectionStateDidChangeNotification = Notification.Name("JellyfinConnectionStateDidChange")
     static let libraryContentDidPreloadNotification = Notification.Name("JellyfinLibraryContentDidPreload")
+
+    /// Posted on main when a playlist was saved: who listed `cachedPlaylists` lists them again. A preload has its own
+    /// (`libraryContentDidPreloadNotification`).
+    static let playlistsDidChangeNotification = Notification.Name("JellyfinPlaylistsDidChange")
     static let musicLibraryDidChangeNotification = Notification.Name("JellyfinMusicLibraryDidChange")
     static let videoLibraryDidChangeNotification = Notification.Name("JellyfinVideoLibraryDidChange")
     
@@ -525,18 +529,22 @@ final class JellyfinManager {
     }
     
     /// Create a playlist of `itemIds` and refresh the cached list so it shows at once.
+    @MainActor
     func createPlaylist(name: String, itemIds: [String]) async throws {
         guard let client = serverClient else { throw JellyfinClientError.serverOffline }
         try await client.createPlaylist(name: name, itemIds: itemIds)
         // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
         // An empty cache sends the next browse to the server. A refresh that lands after the server
-        // changed is dropped, so one server's list never shows under another.
-        await MainActor.run { self.playlistRevision += 1 }
+        // changed is dropped, so one server's list never shows under another; so is one that lands after a
+        // later save, whose own list has both.
+        // A save on a server since left must not advance the revision, or it drops the current server's refresh.
+        guard serverClient === client else { return }
+        playlistRevision += 1
+        let revision = playlistRevision
         let fresh = try? await client.fetchPlaylists()
-        await MainActor.run {
-            guard self.serverClient === client else { return }
-            self.cachedPlaylists = fresh ?? []
-        }
+        guard serverClient === client, revision == playlistRevision else { return }
+        cachedPlaylists = fresh ?? []
+        NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
     }
 
     /// Fetch playlists (uses cache if available)

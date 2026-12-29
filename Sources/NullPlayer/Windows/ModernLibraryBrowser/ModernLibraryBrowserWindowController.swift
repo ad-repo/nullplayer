@@ -147,6 +147,10 @@ class ModernLibraryBrowserWindowController: NSWindowController, LibraryBrowserWi
         browserView.needsDisplay = true
     }
 
+    func setFloatingCompactWindow(_ floating: Bool) {
+        browserView.isFloatingCompactWindow = floating
+    }
+
     func updateCompactBarTime(current: TimeInterval, duration: TimeInterval) {
         browserView.compactBarUpdateTime(current: current, duration: duration)
     }

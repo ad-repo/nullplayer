@@ -4,7 +4,7 @@
 
 ### New features
 
-- **Intel build.** `NullPlayer-Intel.dmg` is a separate download for Intel Macs, with its own versioned copy. It is **experimental and not tested on Intel hardware**: it was checked only under Rosetta on Apple Silicon. Report problems at https://github.com/ad-repo/nullplayer/issues (related request: #463). The Apple Silicon `NullPlayer.dmg` keeps its name and stays Apple Silicon only. The update check offers each Mac its own DMG.
+- **Intel build.** `NullPlayer-Intel.dmg` is a separate download for Intel Macs, with its own versioned copy. It is **experimental**: please report problems at https://github.com/ad-repo/nullplayer/issues (related request: #463). The Apple Silicon `NullPlayer.dmg` keeps its name and stays Apple Silicon only. The update check offers each Mac its own DMG.
 - **A CD for missing album art.** In the library's Flow, Tiles and album screens, an item with no art shows
   a plain CD in place of a flat square that was hard to see on light skins. **Libraries ▸ Missing Album
   Art ▸ Choose Image...** uses a picture of your own, and **Default CD** goes back (#1263).
@@ -12,11 +12,18 @@
   browser controls the player, with no app to install: play, seek, volume, shuffle, repeat, the sleep timer, the
   queue, and search over every connected source. Off by default, and only for paired phones. The connection
   isn't encrypted, so use it on a network you trust (#1273).
+- **Tooltips in Classic skins.** Rest the pointer on a button or slider of the main window, equalizer or playlist to see what
+  it is, with its key where it has one, such as "Stop (V)", and a slider's value, such as "Volume: 60%". Handy in the
+  skins that draw their buttons as something else (#1314).
 - **Marble Mode.** **Windows ▸ Marble Mode** turns every open window into a glass marble showing that window, which
   drops to the bottom of the screen. Toss them around; double-click one and the windows come back where they
   were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
   Style** picks Glass, Cat's-Eye, Steel or Galaxy, and **Marble Size** Small, Medium or Large. On Apple silicon
   MacBooks they roll as you tilt the Mac. The Dock stops them, and lifts them when it slides in (#1281).
+- **Open Playlist in every skin.** Right-click a playlist window for **Open Playlist**: the playlists of the
+  source your library is on. Choosing one replaces the queue and plays it (#1255).
+- **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
+  you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
 
 ### Fixes and improvements
 
@@ -28,6 +35,10 @@
 - **Visualizations in a virtual machine.** With no graphics acceleration, as in VMware, the Visualizations
   window was black. ProjectM, Geiss, Tripex, AVS, Goom, Corona and Smear now draw there at a reduced
   size; NullPlayer-Fractal and NullPlayer-Fluid say they need a graphics processor (#1282).
+- **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
+  and in Control Center. Only Classic and Original showed it (#1262).
+- **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
+  the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
@@ -40,8 +51,49 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **AIMP skins:**
+  - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed, and its
+    Mini Player was a blank white box. Its playlist manager key, and other skins', no longer hides a playlist
+    in the main window (#1299).
+  - Older skins (`.acs3`) have their own Mini Player, with the strip above it where the skin has one. Text in
+    fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
+  - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
+    check boxes (#1303).
+- **AIMP skins:** skins with large stretched pictures draw their windows in less time. CYBERWAVE, whose spectrum
+  bars could move at a low frame rate, takes about half as long a frame (#1295).
+- **AIMP skins:** double-click a tempo, pitch, reverb or other effect slider to put it back to normal, on every
+  skin (#1299).
+- **AIMP skins:** more windows can be made taller, and the edge to drag is easier to find (#1296):
+  - Most AIMP 2 skins (`.acs`), about 100 of them, such as Black Lineage 3 and Breeze, now resize from the
+    bottom edge. They were stuck at one height. A skin that turns resizing off still doesn't resize.
+  - On a skin with a soft shadow, such as Black Glass v3.1, the shadow next to the edge resizes the window
+    too, where dragging it moved the window. The resize cursor shows wherever a drag resizes;
+    at times it didn't.
+- **AIMP 2 skins (`.acs`):**
+  - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
+    an orange box in their place (#1298).
+  - The Mini Player's level meters show their unlit part. Breeze's had a solid red box there (#1297).
+- **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
+  the playlist (#1285).
+- **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
+  displays and sliders. Compact Mode looks as it did (#1293).
+- **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
+  their old layout until something else redrew them (#1293).
+- **Classic skins without their own digits or letters.** The clock, bitrate and kHz are the right way up. They were
+  upside down on skins such as Dirtbike (#1317).
+- **Classic skins without their own equalizer, main window or buttons.** The equalizer's title bar is at the top, its
+  text is the right way up, and each frequency is written under its slider. The main window's title bar strip is at
+  the top too, and the Eject symbol is the right way up (#1317).
+- **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
+  has one, in Flow, Tiles and the list (#1259).
+- **Saving playlists to a server:** two saved at almost the same time both show in the list at once. The first could
+  hide the second (#1255).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
+- **Oversized Classic skins.** A skin whose main window picture is larger than the window, such as Pioneer Wood,
+  lines up with its buttons. The whole picture was squeezed into the window (#1313).
+- **Classic skins with 16-bit pictures.** Skins such as Matrix_Neo and Butterfingers show their own background.
+  The main window was plain dark (#1316).
 
 ## 1.1.1
 

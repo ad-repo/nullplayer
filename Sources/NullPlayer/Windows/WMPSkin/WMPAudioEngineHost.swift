@@ -173,7 +173,7 @@ final class WMPAudioEngineHost: WMPHost {
         case .playing: state = scanState ?? .playing
         case .paused: state = .paused
         }
-        let track = engine.currentTrack
+        let track = engine.playingTrack
         let playlistItems = engine.playlist.prefix(4_096).map {
             WMPPlaylistItemSnapshot(title: $0.title, artist: $0.artist ?? "",
                                     duration: Self.finite($0.duration ?? 0),
@@ -193,8 +193,9 @@ final class WMPAudioEngineHost: WMPHost {
             metadata: WMPMediaMetadata(title: track?.title ?? "", artist: track?.artist ?? "",
                                        album: track?.album ?? "",
                                        sourceURL: Self.sourceURLSpelling(track?.url)),
+            radioSong: engine.radioSong,
             playlistIndex: engine.currentIndex, playlistCount: engine.playlist.count,
-            playlistItems: playlistItems,
+            playlistItems: playlistItems, queuePlaylist: engine.queuePlaylist,
             equalizer: WMPEqualizerSnapshot(enabled: engine.isEQEnabled(),
                 enhancedAudio: engine.wmpWOWController.enabled,
                 wowLevel: engine.wmpWOWController.level,

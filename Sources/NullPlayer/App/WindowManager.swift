@@ -631,10 +631,12 @@ class WindowManager {
         }
 
         // Refresh the materialized graph. Unopened hosted descriptors stay unopened.
+        // The whole subtree: the library's view sits inside a container.
         for record in managedWindowRecords {
-            record.window.contentView?.needsDisplay = true
-            record.window.contentView?.needsLayout = true
+            record.window.contentView?.markSubtreeForDisplayAndLayout()
         }
+        // The Compact Window has no record in the graph.
+        compactWindowController?.window?.contentView?.markSubtreeForDisplayAndLayout()
     }
     
     /// Returns true if any other window is currently docked to the given window.
@@ -2838,9 +2840,9 @@ class WindowManager {
     }
 
     /// A Dock click or a Finder open: shows the player. Compact Mode is menu-bar only by choice, so
-    /// it shows nothing there. Marble Mode's windows come back first, or the player stays clear.
+    /// it shows nothing there. Windows hidden by Marble or Tamagotchi Mode come back first, or the player stays clear.
     func handleAppReopen() {
-        MarbleMode.shared.restore()
+        WindowStandIn.current?.restore()
         guard !compactModeEnabled else { return }
         if compactWindowEnabled {
             mainWindowController?.window?.orderOut(nil)
@@ -2866,8 +2868,8 @@ class WindowManager {
     /// - Parameter activate: When `false` (background launch) the app is not brought forward.
     func enterCompactMode(revealWindow: Bool = true, treatMainAsVisible: Bool = false, activate: Bool = true) {
         guard !uiMode.controllerFamily.bringsOwnRuntime else { return }
-        // Before the sweep below, which would take the marbles' panel for a window to hide and reopen.
-        MarbleMode.shared.restore()
+        // Before the sweep below, which would take a stand-in's panel for a window to hide and reopen.
+        WindowStandIn.current?.restore()
         let compactWindowMainWasVisible = compactWindowEnabled && mainWasVisibleBeforeCompactWindow
         if compactWindowEnabled {
             exitCompactWindow(restoreMainWindow: false)
@@ -3107,8 +3109,8 @@ class WindowManager {
             // These windows are allowed to remain visible in Compact Mode (see orderOutRegularWindows).
             if window === videoPlayerWindowController?.window { continue }
             if window === debugWindowController?.window { continue }
-            // A marble drop's panel fades out on its own; taken here, Compact Mode would order it front again on exit.
-            if window is MarbleOverlay { continue }
+            // A stand-in's panel (marbles, the pet) fades out on its own; taken here, Compact Mode would order it front again on exit.
+            if window is StandInPanel { continue }
             // A drop shadow follows its own window in and out, the video player's included.
             if window is SkinShadowWindow { continue }
             if isSystemOrTransientWindow(window) { continue }
@@ -3380,9 +3382,9 @@ class WindowManager {
         compactWindowController?.updateTime(current: current, duration: duration)
     }
 
-    func compactBarUpdateTrack(_ track: Track?) {
+    func compactBarUpdateTrack() {
         guard compactModeEnabled || compactWindowEnabled else { return }
-        compactWindowController?.updateTrack(track)
+        compactWindowController?.updateTrack(audioEngine.playingTrack)
     }
 
     func compactBarUpdatePlaybackState() {

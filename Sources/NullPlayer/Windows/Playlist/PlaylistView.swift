@@ -38,6 +38,7 @@ class PlaylistView: NSView {
 
     /// Region manager
     private let regionManager = RegionManager.shared
+    let tooltips = ClassicTooltips()
 
     /// Button being pressed (for visual feedback)
     private var pressedButton: SkinRenderer.PlaylistButtonType?
@@ -96,7 +97,7 @@ class PlaylistView: NSView {
 
     // MARK: - Layout Constants
 
-    private struct PlaylistChrome {
+    struct PlaylistChrome {
         let titleBarHeight: CGFloat
         let bottomBarHeight: CGFloat
         let leftBorder: CGFloat
@@ -168,7 +169,7 @@ class PlaylistView: NSView {
 
     /// Where the chrome ends and the track list begins. The borrowed frame's own client hole
     /// wherever there is one, so the list, its hit testing and its scrolling all move together.
-    private var Layout: PlaylistChrome {
+    var Layout: PlaylistChrome {
         if isWinampStyle { return .winamp }
         guard let metrics = hostedFrame?.metrics else {
             // A `.wmz` or `.wal` session draws the unskinned playlist without its title bar: the top edge is
@@ -432,6 +433,8 @@ class PlaylistView: NSView {
     @objc private func windowDidChangeBackingProperties(_ notification: Notification) {
         guard notification.object as? NSWindow == window else { return }
         playlistMarqueeLayer?.updateContentsScale(window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0)
+        // The frame is laid out on this display's pixels.
+        needsDisplay = true
     }
 
     private func configurePlaylistMarqueeLayer(text: String, titleX: CGFloat, titleMaxWidth: CGFloat, rowRect: NSRect, color: NSColor) -> Bool {
@@ -576,6 +579,7 @@ class PlaylistView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        placeTooltips()
 
         let scale = scaleFactor
         let effectiveSize = effectiveWindowSize
@@ -795,9 +799,10 @@ class PlaylistView: NSView {
             height: drawBounds.height - titleHeight - bottomHeight
         )
 
-        // Clip to list area
+        // Clip to list area. The Winamp style fills its selected rows, so there the list ends on the pixels
+        // its frame does.
         context.saveGState()
-        context.clip(to: listRect)
+        context.clip(to: isWinampStyle ? SkinRenderer.pixelAligned(listRect, in: context) : listRect)
 
         let tracks = WindowManager.shared.audioEngine.playlist
         let currentIndex = WindowManager.shared.audioEngine.currentIndex
@@ -828,7 +833,7 @@ class PlaylistView: NSView {
             let isSelected = selectedIndices.contains(index)
             if isSelected, let fill = rows.selectionFill {
                 context.setFillColor(fill.cgColor)
-                context.fill(itemRect)
+                context.fill(SkinRenderer.pixelAligned(itemRect, in: context))
             }
 
             // Draw track text with clipping and marquee for current track

@@ -31,7 +31,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acPlaylistPrev` | 135 (318) | nothing (marked won't) | next/previous playlist tab: NullPlayer has one playlist | previous track | default | wired |
 | `acPlayerRepeatPartAB` | 122 (551) | nothing | A–B repeat: NullPlayer has none | toggle Repeat (one track) | default | wired: toggles Repeat; NullPlayer's repeat is the whole playlist (it has no repeat-one); questioned in review, kept, may change (`SKILL.md` § *Assigned controls*) |
 | `acPlaylistShowPlayable` | 85 (142) | nothing | scroll the playlist to the playing track | scroll the playlist to the playing track and select it (new) | default | wired |
-| `acPlaylistManager` | 70 (177) | nothing (marked won't) |  | show/hide the Playlist window | default | wired |
+| `acPlaylistManager` | 70 (177) | nothing (marked won't) |  | show/hide the Playlist window | default | wired; an already-visible playlist in the main window is left alone, a hidden one is shown (#1299) |
 | `acHelp` | 56 (130) | nothing (marked won't) | AIMP's help file | About nullPlayer | default | wired |
 | `acPlaylistNew` | 57 (109) | nothing (marked won't) | next/previous playlist tab: NullPlayer has one playlist | Clear playlist | default | wired |
 | `acUtilsAudioConverter` | 40 (66) | nothing | Utilities ▸ Audio Converter (seen in AIMP 5.40's main menu) | Show in Finder (the playing file) | default | wired |
@@ -53,7 +53,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | `acPlayableFileSetMark4` | 17 (33) | nothing | AIMP's 0–5 mark of the playing file | rate the playing track 4 stars | default | wired |
 | `acPlayableFileSetMark5` | 17 (33) | nothing | AIMP's 0–5 mark of the playing file | rate the playing track 5 stars | default | wired |
 | `acPlaylistFindNewFiles` | 17 (43) | nothing |  | Refresh Library | default | wired |
-| `acQueueManager` | 13 (34) | nothing |  | show/hide the Playlist window (NullPlayer's queue is the playlist) | default | wired |
+| `acQueueManager` | 13 (34) | nothing |  | show/hide the Playlist window (NullPlayer's queue is the playlist) | default | wired; an already-visible playlist in the main window is left alone, a hidden one is shown (#1299) |
 | `acMainOpenFolder` | 9 (15) | nothing |  | Add folder… | default | wired |
 | `acPlayableFileFindInML` | 12 (18) | nothing |  | Show in Library Browser (playing) | default | partly: opens the library; the browser cannot yet be pointed at one track |
 | `acPlaylistRename` | 11 (24) | nothing (marked won't) |  | no-op (one playlist): leave dimmed | default | left dimmed, as proposed |
@@ -105,7 +105,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | AIMP control | Skins | Today | Note | Proposed default | Assign to | Status |
 |---|---|---|---|---|---|---|
 | `prvBookmarks.ContextMenu` | 2 (3) | nothing | AIMP bookmarks | playlist menu | default | wired |
-| `prvPlaylistManager.Action` | 269 (381) | nothing (marked won't) |  | show/hide the Playlist window | default | wired |
+| `prvPlaylistManager.Action` | 269 (381) | nothing (marked won't) |  | show/hide the Playlist window | default | wired; an already-visible playlist in the main window is left alone, a hidden one is shown (#1299) |
 | `prvVisual.ContextMenu` | 243 (1325) | partly | a right-click on a skin's visualization opens NullPlayer's player menu; answered elsewhere in 3 skins | open the Visualizations menu (engine, presets) | default | wired; not on a spectrum or level meter (2026-12-23, as `pmDisplay`) |
 | `prvEcho.Action` | 211 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | wired (A73) |
 | `prvReverb.Action` | 208 (256) | nothing | sound effects (reverb, echo, chorus, flanger): drawn, locked (`AIMPSkinLayout+Controls.swift`) | **deferred** (row 69, sound effects) | the effect, its knob as Mix (2026-12-12) | wired (A73) |
@@ -171,7 +171,7 @@ NullPlayer feature that did not exist yet; every other default uses one that doe
 | AIMP control | Skins | Today | Note | Proposed default | Assign to | Status |
 |---|---|---|---|---|---|---|
 | `pmMainMenu` | 429 (852) | partly | AIMP's: About, Help, Open files, Open folder, Scheduler, Sound Effects, Lyrics Box, Music Library, Playlist, Utilities ▸ Tag Editor / Audio Converter, Preferences, Plugins, Skins, Hotkeys, Exit | NullPlayer's player menu (as today) | default | as before: NullPlayer's player or playlist menu |
-| `pmPlaylistTabs` | 420 (593) | nothing (marked won't) |  | playlist menu (one playlist) | default | wired |
+| `pmPlaylistTabs` | 420 (593) | nothing (marked won't) |  | playlist menu (one playlist) | default | wired; the library source's playlists come first in it, in "Open Playlist", by letter past 25 |
 | `pmJump` | 1 (1) | nothing | a dimmed key: it opens nothing (`AIMPSkinPopup.unavailable`), not the player menu in its place | jump to track: the playlist's search field (new) | default | wired |
 | `(unnamed)` | 357 (549) | partly | an AIMP 3.0 or AIMP 2 key, or a skin menu's item, whose menu the reader resolved to the player menu | NullPlayer's player menu (as today) | default | as before: NullPlayer's player or playlist menu |
 | `pmDisplay` | 355 (2774) | partly |  | time display menu: Elapsed / Remaining (exists in the player menu) | the visualization display's menu (2026-12-11: the proposal misread the name) | wired: `pmDisplay` is the `PopupMenu` of a skin's `VisualDisplay` and level meters (4X, -Flo-4K, Kenwood KX-800), and AIMP 5.40 opens its visualization menu there; it opens the display's modes (NullPlayer's visual effects among them, 2026-12-18, #1041), then NullPlayer's Visualizations menu as a submenu ("Visualizations Window"). On a spectrum or level meter it is not offered (the maintainer's call, 2026-12-23): the modes draw only in a `VisualDisplay`, so a right click there opens NullPlayer's own menu (`AIMPSkinControl.rightClick`) |

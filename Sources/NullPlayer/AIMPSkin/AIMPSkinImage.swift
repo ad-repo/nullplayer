@@ -20,7 +20,7 @@ import Foundation
 /// stretched columns at 45, u32 width and height at 62), the same premultiplied BGRA pixels, then
 /// a byte per frame.
 struct AIMPSkinImage: Sendable {
-    struct Margins: Equatable, Sendable {
+    struct Margins: Hashable, Sendable {
         var left = 0, top = 0, right = 0, bottom = 0
 
         /// `rect` with these taken off its sides.

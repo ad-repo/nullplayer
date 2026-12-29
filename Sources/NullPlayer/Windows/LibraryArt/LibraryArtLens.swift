@@ -171,6 +171,8 @@ final class LibraryArtLens<Row: LibraryArtRow> {
     private enum ViewKind { case flow, tiles, album }
     private var viewKind: ViewKind?
     var frame: NSRect = .zero { didSet { view?.frame = frame } }
+    /// The browser shows something else in the art view's place: the compact window's playlist.
+    var isCovered = false { didSet { updateVisibility() } }
 
     var mode: LibraryViewMode = .saved {
         didSet {
@@ -249,7 +251,7 @@ final class LibraryArtLens<Row: LibraryArtRow> {
     }
 
     func updateVisibility() {
-        view?.isHidden = !isPresenting || host.isBlocked()
+        view?.isHidden = isCovered || !isPresenting || host.isBlocked()
     }
 
     func teardown() {

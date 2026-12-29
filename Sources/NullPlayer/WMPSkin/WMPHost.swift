@@ -159,9 +159,13 @@ struct WMPHostSnapshot: Hashable, Codable {
     /// track carries no rate, which is the honest answer rather than a guess.
     var bitrate: Double = 0
     var metadata = WMPMediaMetadata()
+    /// The song the playing radio station names, already in `metadata`; nil when it names none.
+    var radioSong: String?
     var playlistIndex = -1
     var playlistCount = 0
     var playlistItems: [WMPPlaylistItemSnapshot] = []
+    /// The playlist the app loaded the queue from (`AudioEngine.queuePlaylist`); nil after a script's own choice.
+    var queuePlaylist: QueuePlaylist?
     var equalizer = WMPEqualizerSnapshot()
     var effects = WMPEffectsSnapshot()
     /// The last valid video state for WMP's `videostart`/`videoend` edge detection. This stays

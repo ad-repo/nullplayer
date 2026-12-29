@@ -66,7 +66,7 @@ final class AIMPSkinAudioEngineHost {
     /// AIMP's pitch knob end to end, in cents: an octave each way.
     private static let pitchSpan = 2400.0
     /// The playlists of the library's source, for the skin's playlist tabs.
-    private(set) lazy var sourcePlaylists = AIMPSkinSourcePlaylists(engine: engine, onChange: onBackgroundUpdate)
+    let sourcePlaylists = SourcePlaylists.shared
     /// NullPlayer's File Info sheet on the window, for the skin playlist's selected row, else the
     /// playing track (`AIMPSkinPlaylistMenuTarget.showFileInfo`).
     var showFileInfo: ((NSWindow?) -> Void)?
@@ -95,6 +95,11 @@ final class AIMPSkinAudioEngineHost {
                                                                 queue: .main) { _ in
             MainActor.assumeIsolated { onBackgroundUpdate() }
         })
+        // The tabs follow the library source's playlists, opened from a menu too.
+        observers.append(NotificationCenter.default.addObserver(forName: SourcePlaylists.didChangeNotification, object: sourcePlaylists,
+                                                                queue: .main) { _ in
+            MainActor.assumeIsolated { onBackgroundUpdate() }
+        })
         // EQ Profiles switched from its menu or the Studio, or SRS or a sound effect from Playback ▸
         // Effects, while stopped: the EQ Profiles key and the effects' knobs follow. A recording's
         // start lands after the permission prompt: the Record key follows. A sleep timer set or
@@ -113,7 +118,6 @@ final class AIMPSkinAudioEngineHost {
     /// recording, which no other family has a key for.
     func stop() {
         AudioRecorder.shared.stop()
-        sourcePlaylists.isShown = false
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         appearanceObserver = nil
@@ -156,7 +160,7 @@ final class AIMPSkinAudioEngineHost {
         let stopped = player.playState == .stopped
         player.playingEntry = engine.currentTrack.map(identity)
         // Stopped, AIMP shows no playing file, a track loaded or not.
-        let track = stopped ? nil : engine.currentTrack
+        let track = stopped ? nil : engine.playingTrack
         player.coverArt = stopped ? nil : coverArt
         player.waveform = stopped ? [] : waveform
         // The library's details of the playing file, which a stopped player has none of either.
@@ -405,7 +409,7 @@ final class AIMPSkinAudioEngineHost {
             }
         case .playlistOpenFolderWithSelectedFile: AIMPSkinPlaylistMenuTarget.showInFinder([engine.currentTrack].compactMap { $0 })
         case .playableFileCopyInfoToClipboard:
-            if let track = engine.currentTrack {
+            if let track = engine.playingTrack {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(track.displayTitle, forType: .string)
             }

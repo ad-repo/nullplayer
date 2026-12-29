@@ -316,6 +316,186 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         XCTAssertFalse(isFetched, "Plex is not asked while the catalog is still Local Files")
     }
 
+    /// Runs `body` over a `.wmz` skin on `home`, its menu that of `playlists`. Its one button saves the current
+    /// playlist's name, which `current` reads, and its other plays the first of its own list, as the pointer
+    /// moving over it does.
+    private func overAWMPSkin(_ body: (_ playlists: SourcePlaylists, _ view: () -> WMPMainView?, _ current: () -> String?) async throws -> Void) async throws {
+        readLogin()
+        await plex.serverRefreshTask?.value
+        home.save()
+        let suite = "WMPOpenPlaylist.\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let importer = WMPSkinImporter(directoryURL: try WMPSkinTestSupport.temporaryDirectory(), defaults: defaults)
+        _ = try await importer.importSkin(from: WMPSkinTestSupport.makeArchive([WMPTestArchiveEntry("skin.wms", data: Data("""
+        <THEME><VIEW id="main" width="120" height="80"><SUBVIEW id="probe" left="0" top="0" width="60" height="80" backgroundColor="#224466"
+          onClick="JScript:theme.savePreference('current',player.currentPlaylist.name);"/><SUBVIEW id="first" left="60" top="0" width="60"
+          height="80" backgroundColor="#446622" onClick="JScript:player.currentPlaylist = player.playlistCollection.getAll().item(0);"
+          onMouseOver="JScript:player.currentPlaylist = player.playlistCollection.getAll().item(0);"
+          selectedItem_onChange="JScript:player.currentPlaylist = player.playlistCollection.getAll().item(0);"/></VIEW></THEME>
+        """.utf8))], filename: "OpenPlaylist.wmz"))
+        let engine = WindowManager.shared.audioEngine, volume = engine.volume, shared = SourcePlaylistMenu.shared
+        let playlists = SourcePlaylists(engine: engine)
+        SourcePlaylistMenu.shared = SourcePlaylistMenu(playlists: playlists)
+        engine.volume = 0
+        engine.clearPlaylist()
+        defer { engine.stop(); engine.clearPlaylist(); engine.volume = volume; SourcePlaylistMenu.shared = shared }
+        let controller = WMPMainWindowController(importer: importer)
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        let view = { controller.window?.contentView as? WMPMainView }
+        _ = SourcePlaylistMenu.shared.item()
+        try await wait("listed") { !playlists.names.isEmpty }
+        // The skin's own list comes with the preload.
+        try await wait("shown") { view()?.onScriptEvent != nil && self.plex.isContentPreloaded }
+        try await settle()
+        try await body(playlists, view, {
+            defaults.dictionaryRepresentation().lazy.filter { $0.key.hasPrefix("wmp.preferences.") }
+                .compactMap { ($0.value as? [String: String])?["current"] }.first
+        })
+    }
+
+    /// A playlist chosen in the menu over a `.wmz` skin: fetched, the queue replaced, and the skin's current one.
+    /// The server down at the first choice, the next asks it again. Another server's are never listed as the source's.
+    func testAPlaylistChosenOverAWMPSkinIsPlayedAndAskedForAgainAfterAFailure() async throws {
+        PlexStub.servers = ["home", "away"]
+        try await overAWMPSkin { playlists, view, current in
+            let engine = WindowManager.shared.audioEngine
+            @MainActor func list() -> NSMenu? { SourcePlaylistMenu.shared.item()?.submenu }
+            try await wait("listed") { list()?.items.map(\.title) == ["home mix"] }
+
+            PlexStub.offServers = ["home"]
+            let earlier = TrackVerb.supersedePendingPlays()
+            list()?.performActionForItem(at: 0)
+            XCTAssertFalse(TrackVerb.isCurrentPlay(earlier), "a play from the library still on its way")
+            try await wait("asked") { !PlexStub.itemsAsked.isEmpty }
+            try await settle()
+            XCTAssertTrue(engine.playlist.isEmpty)
+
+            PlexStub.offServers = []
+            let asked = PlexStub.itemsAsked.count
+            list()?.performActionForItem(at: 0)
+            try await wait("played") { engine.playlist.map(\.title) == ["home track"] }
+            engine.stop()
+            XCTAssertGreaterThan(PlexStub.itemsAsked.count, asked)
+            view()?.onScriptEvent?("click", "probe", nil)
+            try await wait("known to the skin") { current() == "home mix" }
+
+            LibraryBrowserSource.plex(serverId: "away").save()
+            try await wait("home's gone") { playlists.names.isEmpty }
+            try await settle()
+            XCTAssertNil(list(), "home is still the one connected")
+        }
+    }
+
+    /// Of the menu's choice and the skin's own, made while the first one's tracks are on their way, the later plays.
+    /// A row picked in the skin's list is a choice like a click.
+    func testTheLaterOfTheMenusAndAWMPSkinsChoicesPlays() async throws {
+        for (isMenuLater, act) in [(true, "click"), (false, "click"), (false, "selecteditem_onchange")] {
+            PlexStub.itemsDelay = 0.05
+            try await overAWMPSkin { playlists, view, current in
+                let engine = WindowManager.shared.audioEngine
+                @MainActor func list() -> NSMenu? { SourcePlaylistMenu.shared.item()?.submenu }
+                PlexStub.itemsDelay = 0.6
+                PlexStub.itemsAsked = []
+                @MainActor func chooseInTheMenu() { list()?.performActionForItem(at: 0) }
+                func chooseInTheSkin() { view()?.onScriptEvent?(act, "first", nil) }
+                isMenuLater ? chooseInTheSkin() : chooseInTheMenu()
+                try await wait("asked") { PlexStub.itemsAsked.count == 1 }
+                isMenuLater ? chooseInTheMenu() : chooseInTheSkin()
+                try await wait("asked again") { PlexStub.itemsAsked.count == 2 }
+                XCTAssertEqual(playlists.openingID != nil, isMenuLater)
+                XCTAssertTrue(engine.playlist.isEmpty)
+                try await wait("played") { engine.playlist.map(\.title) == ["home track"] }
+                try await settle()
+                engine.stop()
+                XCTAssertEqual(engine.queuePlaylist != nil, isMenuLater, "only the menu's is known to the queue")
+                view()?.onScriptEvent?("click", "probe", nil)
+                try await wait("known to the skin") { current() == "home mix" }
+            }
+        }
+    }
+
+    /// The skin's current playlist is the one the queue is, whatever was chosen before it played or has been since:
+    /// a choice another play ended is never named, one whose source the library left meanwhile is, and once
+    /// the queue is replaced the skin can choose the same one again.
+    func testAWMPSkinNamesThePlaylistTheQueueIs() async throws {
+        try await overAWMPSkin { playlists, view, current in
+            let engine = WindowManager.shared.audioEngine
+            func named(_ name: String, _ message: String) async throws {
+                try await wait("\(message): \(current() ?? "")") {
+                    view()?.onScriptEvent?("click", "probe", nil)
+                    return current() == name
+                }
+            }
+            @MainActor func open() { SourcePlaylistMenu.shared.item()?.submenu?.performActionForItem(at: 0) }
+            PlexStub.itemsDelay = 0.3
+            open()
+            try await wait("asked") { PlexStub.itemsAsked.count == 1 }
+            var isEnded = false
+            TrackVerb.playAndReplaceQueue.run({ nil }, on: engine) { isEnded = true }
+            try await wait("a later play of nothing") { isEnded }
+            try await Task.sleep(nanoseconds: 600_000_000)
+            XCTAssertTrue(engine.playlist.isEmpty)
+            try await named("Now Playing", "ended by the later play")
+
+            open()
+            try await wait("asked again") { PlexStub.itemsAsked.count == 2 }
+            LibraryBrowserSource.local.save()
+            try await wait("played") { engine.playlist.map(\.title) == ["home track"] }
+            engine.stop()
+            try await named("home mix", "the library is on Local Files")
+
+            home.save()
+            try await wait("listed again") { !playlists.names.isEmpty }
+            try await settle()
+            engine.setPlaylistTracks([Track(url: URL(fileURLWithPath: "/nullplayer-tests/other.mp3"))])
+            try await named("Now Playing", "the queue was replaced")
+            view()?.onScriptEvent?("click", "first", nil)
+            try await wait("played by the skin") { engine.playlist.map(\.title) == ["home track"] }
+            engine.stop()
+            try await named("home mix", "the skin's own choice")
+        }
+    }
+
+    /// A playlist a script asks for ends a play from the library still on its way only if the user ran it: its
+    /// fetch can fail, and then nothing would play.
+    func testOnlyTheUsersOwnActInAWMPSkinEndsAPlayOnItsWay() async throws {
+        for (event, isEnded) in [("mouseover", false), ("click", true)] {
+            PlexStub.offServers = []
+            PlexStub.itemsAsked = []
+            try await overAWMPSkin { _, view, _ in
+                PlexStub.offServers = ["home"]
+                let earlier = TrackVerb.supersedePendingPlays()
+                view()?.onScriptEvent?(event, "first", nil)
+                try await wait("asked") { !PlexStub.itemsAsked.isEmpty }
+                try await settle()
+                XCTAssertEqual(TrackVerb.isCurrentPlay(earlier), !isEnded, event)
+                XCTAssertTrue(WindowManager.shared.audioEngine.playlist.isEmpty)
+            }
+        }
+    }
+
+    /// Chosen in the menu, a playlist whose files are all gone leaves the queue and the skin's current playlist as they are.
+    func testAPlaylistOfMissingFilesChosenOverAWMPSkinChangesNothing() async throws {
+        try await overAWMPSkin { _, view, current in
+            let engine = WindowManager.shared.audioEngine
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("wmp-menu-\(UUID().uuidString).m3u")
+            try Data("/nullplayer-tests/gone.mp3\n".utf8).write(to: file)
+            defer { try? FileManager.default.removeItem(at: file) }
+            let gone = SourcePlaylists(engine: engine, list: { _ in [.init(id: "7", name: "Gone", playable: .localPlaylist(file))] })
+            SourcePlaylistMenu.shared = SourcePlaylistMenu(playlists: gone)
+            @MainActor func list() -> NSMenu? { SourcePlaylistMenu.shared.item()?.submenu }
+            try await wait("listed") { list()?.items.map(\.title) == ["Gone"] }
+            let queued = [Track(lightweightURL: file)]
+            engine.setPlaylistTracks(queued)
+            list()?.performActionForItem(at: 0)
+            XCTAssertNotNil(gone.openingID)
+            try await wait("ended") { gone.openingID == nil }
+            XCTAssertEqual(engine.playlist.map(\.id), queued.map(\.id))
+            view()?.onScriptEvent?("click", "probe", nil)
+            try await wait("the skin's current one") { current() == "Now Playing" }
+        }
+    }
+
     // MARK: An AIMP skin's playlist tabs
 
     /// Two servers, each with a playlist 7. The library is saved on a server before that connects: its
@@ -328,9 +508,8 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         let away = LibraryBrowserSource.plex(serverId: "away")
         let engine = AudioEngine()
         engine.queuePlaylist = QueuePlaylist(name: "Mix", id: "mix")
-        let playlists = AIMPSkinSourcePlaylists(engine: engine) {}
-        playlists.isShown = true
-        defer { playlists.isShown = false }
+        let playlists = SourcePlaylists(engine: engine)
+        playlists.follow()
         func names() -> [String] { playlists.names.map(\.name) }
         try await wait("home's") { names() == ["home mix"] }
         let homes = try XCTUnwrap(playlists.names.first).id
@@ -389,18 +568,15 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         home.save()
         var answer: CheckedContinuation<Void, Never>?
         let mix = LibrarySourcePlaylist(id: "7", name: "Mix", playable: .localPlaylist(URL(fileURLWithPath: "/nullplayer-tests/Mix.m3u")))
-        let playlists = AIMPSkinSourcePlaylists(engine: AudioEngine(), list: { _ in
+        let playlists = SourcePlaylists(engine: AudioEngine(), list: { _ in
             await withCheckedContinuation { waiting in
                 answer?.resume()
                 answer = waiting
             }
             return [mix]
-        }, onChange: {})
-        playlists.isShown = true
-        defer {
-            playlists.isShown = false
-            answer?.resume()
-        }
+        })
+        playlists.follow()
+        defer { answer?.resume() }
         // The preload that follows the launch lists them again.
         try await wait("preload") { self.plex.isContentPreloaded && answer != nil }
         try await plex.connect(toServerID: "away")
@@ -441,6 +617,154 @@ final class LibraryBrowserPlexLaunchTests: XCTestCase {
         XCTAssertEqual(aways.map(\.name), ["away mix"])
     }
 
+    /// A playlist saved to Plex, and the library's Refresh on a tab that lists none, reach **Open Playlist ▸**.
+    /// A server left without any is not asked without end.
+    func testPlaylistsChangedOnPlexAreListedAgain() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        let model = launch(on: home), playlists = SourcePlaylists(engine: AudioEngine())
+        try await wait("loaded") { model.loadState == .idle && self.isHomeConnected && self.plex.isContentPreloaded }
+        // An open `.wmz` skin lists them too, and first.
+        let library = WMPLibrarySource()
+        let skin = LibrarySourceObserver(listed: { library.source }) { Task { _ = await library.rebuild() } }
+        defer { withExtendedLifetime(skin) {} }
+        playlists.follow()
+        try await wait("listed") { playlists.names.map(\.name) == ["Rock"] }
+
+        try await plex.createPlaylist(name: "Saved", ratingKeys: ["1"])
+        try await wait("the saved one") { playlists.names.map(\.name) == ["Rock", "Saved"] }
+
+        PlexStub.isListingOff = true
+        try await plex.createPlaylist(name: "Unlisted", ratingKeys: ["1"])
+        try await wait("asked in vain") { playlists.hasFailed }
+        XCTAssertEqual(playlists.names.map(\.name), ["Rock", "Saved"], "those known stay")
+        PlexStub.isListingOff = false
+        playlists.follow()
+        try await wait("the one a failed refresh missed") { playlists.names.map(\.name) == ["Rock", "Saved", "Unlisted"] }
+
+        PlexStub.playlistTitles = ["Elsewhere"]
+        XCTAssertEqual(model.browseMode, .artists)
+        model.refreshCurrentSource()
+        try await wait("refreshed") { playlists.names.map(\.name) == ["Elsewhere"] }
+
+        PlexStub.playlistTitles = []
+        PlexStub.playlistsAsked = []
+        model.refreshCurrentSource()
+        try await wait("none left") { playlists.names.isEmpty && !playlists.isListing }
+        try await settle()
+        let asked = PlexStub.playlistsAsked.count
+        try await settle()
+        XCTAssertEqual(PlexStub.playlistsAsked.count, asked, "asked without end")
+    }
+
+    /// A `.wmz` skin's lists outlive a Refresh, which drops the artists until the library is loaded again, and a
+    /// server that cannot list its playlists. It is told once it can, though the list is the one from before.
+    func testAWMPCatalogKeepsItsNamesThroughARefreshAndAFailure() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        PlexStub.artists = ["Ada Field"]
+        let model = launch(on: home), library = WMPLibrarySource()
+        try await wait("loaded") { model.loadState == .idle && self.isHomeConnected && self.plex.isContentPreloaded }
+        _ = await library.rebuild()
+        @MainActor func names() -> [[String]] { [library.catalog.playlists.map(\.name), library.catalog.strings["artist"] ?? []] }
+        XCTAssertEqual(names(), [["Rock"], ["Ada Field"]])
+
+        PlexStub.isListingOff = true
+        plex.refreshCachedContent()
+        XCTAssertTrue(plex.cachedArtists.isEmpty)
+        let isChanged = await library.rebuild()
+        XCTAssertFalse(isChanged)
+        XCTAssertEqual(names(), [["Rock"], ["Ada Field"]])
+        XCTAssertTrue(plex.cachedPlaylists.isEmpty)
+        let isFetched = await library.fetch("playlist:7")
+        XCTAssertTrue(isFetched)
+        XCTAssertEqual(library.catalog.playlists.first?.tracks.count, 1, "one that was kept can be played")
+
+        PlexStub.isListingOff = false
+        let told = expectation(forNotification: PlexManager.playlistsDidChangeNotification, object: plex)
+        _ = try await plex.fetchPlaylists()
+        await fulfillment(of: [told], timeout: 1)
+
+        PlexStub.artists = []
+        await plex.preloadLibraryContent()
+        _ = await library.rebuild()
+        XCTAssertEqual(names(), [["Rock"], []], "loaded again, and without any")
+    }
+
+    /// A listing given up for a newer one is no failure: the list told of last is still no news. Otherwise a menu and
+    /// a skin, each asking again when told, would keep telling each other of a server without playlists.
+    func testAListingGivenUpIsNoFailure() async throws {
+        PlexStub.playlistTitles = []
+        readLogin()
+        await plex.serverRefreshTask?.value
+        _ = try await plex.fetchPlaylists()
+        var told = 0
+        let observer = NotificationCenter.default.addObserver(forName: PlexManager.playlistsDidChangeNotification, object: plex,
+                                                              queue: .main) { _ in told += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        PlexStub.playlistsAsked = []
+        let givenUp = Task { try await self.plex.fetchPlaylists() }
+        try await wait("asked") { !PlexStub.playlistsAsked.isEmpty }
+        givenUp.cancel()
+        let result = await givenUp.result
+        XCTAssertThrowsError(try result.get())
+        _ = try await plex.fetchPlaylists()
+        XCTAssertEqual(told, 0)
+    }
+
+    /// Of two saves at once, the first one's list fails after the second's is in: that one stays.
+    func testAFailedListAfterASaveLeavesALaterSavesList() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        readLogin()
+        await plex.serverRefreshTask?.value
+        PlexStub.playlistsAsked = []
+        PlexStub.playlistsDelay = 0.5
+        let first = Task { try await self.plex.createPlaylist(name: "First", ratingKeys: ["1"]) }
+        try await wait("the first one's list asked for") { PlexStub.playlistsAsked.count == 2 }
+        PlexStub.playlistsDelay = 0.01
+        try await plex.createPlaylist(name: "Second", ratingKeys: ["1"])
+        XCTAssertEqual(plex.cachedPlaylists.map(\.title), ["Rock", "First", "Second"])
+        PlexStub.isListingOff = true
+        try await first.value
+        XCTAssertEqual(plex.cachedPlaylists.map(\.title), ["Rock", "First", "Second"])
+    }
+
+    /// A playlist whose tracks were on their way when the catalog was rebuilt is asked for again, not taken as empty.
+    func testAPlaylistGivenUpForARebuildIsNotEmpty() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        // With genres to keep, the second rebuild asks the server for nothing: it is done before the tracks are given up.
+        PlexStub.genres = ["Folk"]
+        readLogin()
+        await plex.serverRefreshTask?.value
+        home.save()
+        let library = WMPLibrarySource()
+        _ = await library.rebuild()
+        PlexStub.itemsDelay = 0.3
+        let first = Task { await library.fetch("playlist:7") }
+        try await wait("asked") { !PlexStub.itemsAsked.isEmpty }
+        _ = await library.rebuild()
+        _ = await first.value
+        let isFetched = await library.fetch("playlist:7")
+        XCTAssertTrue(isFetched)
+        XCTAssertEqual(library.catalog.playlists.first?.tracks.count, 1)
+    }
+
+    /// Two rebuilds of one source at once, as a fetched list begins another: the skin's views are loaded again for
+    /// one only, and the older never lands last.
+    func testOverlappingRebuildsOfAWMPCatalogChangeItOnce() async throws {
+        PlexStub.playlistTitles = ["Rock"]
+        readLogin()
+        await plex.serverRefreshTask?.value
+        home.save()
+        let library = WMPLibrarySource()
+        _ = await library.rebuild()
+        PlexStub.playlistTitles = ["Rock", "Saved"]
+        plex.clearCachedContent()
+        async let first = library.rebuild()
+        async let second = library.rebuild()
+        let changed = await [first, second]
+        XCTAssertEqual(changed.filter { $0 }.count, 1)
+        XCTAssertEqual(library.catalog.playlists.map(\.name), ["Rock", "Saved"])
+    }
+
     /// Only who asks hears of a connection: a .wmz skin builds its catalog when it always did.
     func testOnlyAnObserverThatAsksHearsOfConnections() async throws {
         readLogin()
@@ -468,11 +792,15 @@ private final class PlexStub: URLProtocol {
     static var itemsDelay = 0.05, itemsAsked: [String] = []
     /// The same for a server's list of playlists.
     static var playlistsDelay = 0.05, playlistsAsked: [String] = []
+    /// Its playlists, "<server> mix" when nil. A saved one is added. Listing them can fail alone.
+    static var playlistTitles: [String]?, isListingOff = false
+    /// The artists of its music library, and its genres.
+    static var artists: [String] = [], genres: [String] = []
 
     static func reset() {
         plexTVIsUp = true; servers = ["home"]; offServers = []; silentServers = []; librariesStatus = 200
         listings = 0; connections = 0; itemsDelay = 0.05; itemsAsked = []
-        playlistsDelay = 0.05; playlistsAsked = []
+        playlistsDelay = 0.05; playlistsAsked = []; playlistTitles = nil; isListingOff = false; artists = []; genres = []
     }
 
     /// Every Plex client makes its session from `.default`; a second call puts it back.
@@ -509,8 +837,21 @@ private final class PlexStub: URLProtocol {
             } else if path.hasSuffix("/library/sections") {
                 status = Self.librariesStatus
                 body = #"{"MediaContainer":{"size":1,"Directory":[{"key":"1","type":"artist","title":"Music","uuid":"u"}]}}"#
+            } else if path.hasSuffix("/library/sections/1/all"), url.query?.contains("type=8") == true {
+                body = #"{"MediaContainer":{"size":\#(Self.artists.count),"totalSize":\#(Self.artists.count),"Metadata":["# + Self.artists.enumerated().map {
+                    #"{"ratingKey":"a\#($0)","key":"/library/metadata/a\#($0)","type":"artist","title":"\#($1)"}"#
+                }.joined(separator: ",") + "]}}"
+            } else if path.hasSuffix("/library/sections/1/genre") {
+                body = #"{"MediaContainer":{"Directory":["# + Self.genres.map { #"{"key":"\#($0)","title":"\#($0)"}"# }.joined(separator: ",") + "]}}"
             } else if path.hasSuffix("/playlists") {
-                body = #"{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"7","key":"/playlists/7/items","type":"playlist","title":"\#(server) mix","playlistType":"audio","smart":false}]}}"#
+                var titles = Self.playlistTitles ?? ["\(server) mix"]
+                if request.httpMethod == "POST" {
+                    titles.append(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "title" }?.value ?? "")
+                    Self.playlistTitles = titles
+                } else if Self.isListingOff { status = 500 }
+                body = #"{"MediaContainer":{"size":\#(titles.count),"Metadata":["# + titles.enumerated().map {
+                    #"{"ratingKey":"\#(7 + $0)","key":"/playlists/\#(7 + $0)/items","type":"playlist","title":"\#($1)","playlistType":"audio","smart":false}"#
+                }.joined(separator: ",") + "]}}"
             } else if path.hasSuffix("/playlists/7/items") {
                 body = #"{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"1","key":"/library/metadata/1","type":"track","title":"\#(server) track","duration":1000,"Media":[{"id":1,"Part":[{"id":1,"key":"/library/parts/1/file.mp3"}]}]}]}}"#
             }

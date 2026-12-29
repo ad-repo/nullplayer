@@ -147,6 +147,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     }
 
     private static func makeBody(_ r: CGFloat) -> SCNPhysicsBody {
+        // No continuous collision detection: past its threshold Bullet eats the bounce (see marble-mode skill).
         let body = SCNPhysicsBody(type: .dynamic, shape: SCNPhysicsShape(geometry: SCNSphere(radius: r)))
         body.mass = r * r * r * 10
         body.restitution = Self.bounce
@@ -156,7 +157,6 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         body.angularDamping = 0.3
         // They roll in one plane, so none is ever hidden behind another.
         body.velocityFactor = SCNVector3(1, 1, 0)
-        body.continuousCollisionDetectionThreshold = r / 2
         return body
     }
 

@@ -100,9 +100,60 @@ final class WMPHostEventEdgeTests: XCTestCase {
         XCTAssertTrue(WMPMainWindowController.stateEdgeEvents(previous: first,
                                                               current: media("C:\\music\\a.mp3", "A", index: 4))
                         .isEmpty, "a sort or move changes the index with nothing opened")
-        XCTAssertTrue(WMPMainWindowController.stateEdgeEvents(previous: media("http://radio/x", "Song 1", index: 0),
-                                                              current: media("http://radio/x", "Song 2", index: 0))
-                        .isEmpty, "a stream's ICY title changes the metadata with nothing opened")
+
+        // A station's next song is new media to a skin while it plays. The song going away is not: a stop
+        // clears it while the player still reads as playing, and a skin that plays from this event started
+        // the station again (`Plus! HueShifter`, W170's class).
+        func radio(_ song: String?, _ state: WMPHostSnapshot.State = .playing) -> WMPHostSnapshot {
+            var snapshot = media("http://radio/x", song ?? "Station", index: 0, state)
+            snapshot.radioSong = song
+            return snapshot
+        }
+        func edges(_ previous: WMPHostSnapshot, _ current: WMPHostSnapshot) -> [String] {
+            WMPMainWindowController.stateEdgeEvents(previous: previous, current: current)
+        }
+        let song = WMPMainWindowController.radioSongEdge
+        XCTAssertEqual(edges(radio(nil), radio("Song 1")), [song], "the first song")
+        XCTAssertEqual(edges(radio("Song 1"), radio("Song 2")), [song], "the next one")
+        XCTAssertEqual(edges(radio("Song 1"), radio(nil)), [], "stopping: the song first")
+        XCTAssertEqual(edges(radio(nil), radio(nil, .stopped)), ["playstatechange"], "then the player")
+        XCTAssertEqual(edges(radio("Song 1", .paused), radio("Song 2", .paused)), [])
+
+        // A song named during a pause is owed until the station plays again, and told once.
+        func told(from first: WMPHostSnapshot = radio("Song 1"), _ refreshes: [WMPHostSnapshot]) -> [[String]] {
+            var last = first
+            return refreshes.map { current in
+                let events = edges(last, current)
+                last = WMPMainWindowController.lastTold(previous: last, current: current, events: events)
+                return events
+            }
+        }
+        let open = [song], play = ["playstatechange"]
+        XCTAssertEqual(told([radio("Song 1", .paused), radio("Song 2", .paused), radio("Song 2"), radio("Song 2"), radio("Song 2")]),
+                       [play, [], play, open, []], "resumed on another song")
+        XCTAssertEqual(told([radio("Song 2", .paused), radio("Song 1", .paused), radio("Song 1"), radio("Song 1")]),
+                       [play, [], play, []], "resumed on the same one")
+        XCTAssertEqual(told([radio("Song 2", .paused), radio(nil, .paused), radio(nil, .stopped), radio(nil), radio(nil), radio("Song 1")]),
+                       [play, [], play, play, [], open], "stopped from the pause, then played again")
+
+        // The edge waits for the dispatch, and a stop or a pause can come first. A skin gets it only while
+        // the station still plays a song; a media that opened is always due, whichever was queued first.
+        func dispatched(_ pending: [String], _ live: WMPHostSnapshot) -> [String] {
+            WMPMainWindowController.hostEvents(pending: pending, live: live)
+        }
+        XCTAssertEqual(dispatched([song], radio("Song 2")), ["openstatechange"], "still playing")
+        XCTAssertEqual(dispatched([song], radio(nil)), [], "stopping: the song is gone first")
+        XCTAssertEqual(dispatched([song, "playstatechange"], radio(nil, .stopped)), play, "stopped")
+        XCTAssertEqual(dispatched([song, "playstatechange"], radio("Song 2", .paused)), play, "paused")
+        XCTAssertEqual(dispatched([song, "playstatechange"], radio("Song 2")), ["openstatechange"] + play, "paused and resumed")
+        for pending in [[song, "openstatechange"], ["openstatechange", song]] {
+            XCTAssertEqual(dispatched(pending, radio("Song 2")), ["openstatechange"], "told once")
+            XCTAssertEqual(dispatched(pending, radio(nil, .stopped)), ["openstatechange"], "a media opened")
+        }
+
+        // A dropped edge leaves the skin told of no song, so the one playing on resume is news.
+        XCTAssertEqual(told(from: radio(nil, .paused), [radio("Song 2", .paused), radio("Song 2"), radio("Song 2"), radio("Song 2")]),
+                       [[], play, open, []], "dropped by a pause, then resumed")
 
         // Pause and stop still raise no open edge (W170), with a media carrying a URL.
         XCTAssertEqual(WMPMainWindowController.stateEdgeEvents(previous: first,

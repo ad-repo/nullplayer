@@ -243,8 +243,24 @@ Published value is `effectiveStreamTitle`:
 
 UI should consume only `streamMetadataDidChangeNotification` and not assume ICY is always present.
 
+**Showing the song.** Over a station the engine's `currentTrack` stays the station's track, whose title is the
+station's name. `AudioEngine.playingTrack` (`Radio/AudioEngine+RadioSong.swift`) is that track with the station's song
+as its artist and title, split at the first `" - "` as AIMP 5.40 splits it (a second dash stays in the title; a text
+without one is all title), and no album (a station's is its genre). It is what each skin family's host, the compact
+player bar and Control Center read, and anything new that shows the playing track's title reads it too.
+`AudioEngine.radioSong` is the song's text as sent. Playlist rows keep the station's name, except an
+AIMP skin's playing row, which AIMP writes the song into. The Classic and Original main windows show
+`RadioManager.statusText` instead, which also says connecting and reconnecting, and the phone remote puts the
+station in the artist's line.
+
+A next song is no track change: `AppDelegate.radioSongDidChange` tells the main window
+(`MainWindowProviding.radioSongDidChange`, by default `updateTrackInfo`) and the compact bar, and
+`NowPlayingManager` updates Control Center itself.
+
 ### Casting Radio to Sonos
 
+- The Mac stops reading the stream, so `castDidConnect` drops its last title: a SomaFM station then shows the
+  titles of the SomaFM lookup, any other its own name
 - Sonos receives the stream URL directly (no proxy)
 - Time resets to 0:00 (live stream)
 - For MP3 streams use `x-rincon-mp3radio://` URI scheme (Sonos internal buffering)
@@ -598,6 +614,7 @@ Priority order:
 - [ ] Add station with direct stream URL and with .pls/.m3u URL
 - [ ] Add a cleartext `http://` station (e.g. Icecast on a custom port) → it actually plays, not just buffers forever (ATS regression guard, #255 / #310 — no CFNetwork `-1022`; clock advances past `0:00`)
 - [ ] Metadata displays in marquee (ICY when present, Soma fallback when ICY absent)
+- [ ] The song shows, and changes with the station's next one, in a skin of every family, the compact player bar and Control Center; stopping brings the station's name back, except in a Media Player skin that reads the title only from `openstatechange` (`Classic`, `pharaoh`), which keeps the last song; the station stays stopped in every skin
 - [ ] HLS: a TS station (FIP, `https://stream.radiofrance.fr/fip/fip.m3u8?id=radiofrance`) and an ID3 packed-AAC one (`https://ais-sa1.streamon.fm/7000_48k.aac/playlist.m3u8`) play, the second showing its song titles; pause 40 s and resume keeps playing
 - [ ] HLS fMP4 and AES-128: Apple's fMP4 sample (`https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/a1/prog_index.m3u8`, byte ranges, VOD) plays from its start; for encrypted live streams, serve local ones — `ffmpeg -re -f lavfi -i sine=… -c:a aac -f hls -hls_enc 1 -hls_enc_key <hex> -hls_enc_key_url key.bin live.m3u8` gives TS + AES-128 (ffmpeg cannot encrypt fMP4: encrypt its `.m4s` with `openssl enc -aes-128-cbc` and add an `#EXT-X-KEY` after the `#EXT-X-MAP`), and `-c:a aac_at -profile:a 4 -hls_segment_type fmp4` gives HE-AAC fMP4
 - [ ] Per-song art: a station naming "Artist - Title" shows the song's cover in the Art window, and it changes with the song

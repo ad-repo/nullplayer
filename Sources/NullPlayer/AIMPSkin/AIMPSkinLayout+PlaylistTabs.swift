@@ -94,11 +94,11 @@ extension AIMPSkinLayout {
         let look = Look.tabs(shown.map(\.tab), picture: picture, clip: clip)
         guard playlists.contains(where: { $0.id != nil }) else { return (look, []) }
         // The bare row beside the tabs, a window's own in AIMP: the wheel scrolls them over it. The control's
-        // right-click (`PopupMenu`) is over all of it.
+        // right-click (`PopupMenu`) is over all of it, or the tabs' menu where the skin names none.
         var targets = Self.offer(control, control.name ?? "", .playlistTab(id: nil, scroll: scroll), rect: rect) + shown.flatMap {
             Self.tabTarget(control, .playlistTab(id: $0.id, scroll: scroll), tab: $0.tab.rect, clip: clip, in: rect)
         }
-        for i in targets.indices { targets[i].rightClick = control.rightClick }
+        for i in targets.indices { targets[i].rightClick = control.rightClick ?? .menu(.playlistTabs) }
         return (look, targets)
     }
 

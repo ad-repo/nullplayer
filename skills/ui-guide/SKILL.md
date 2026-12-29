@@ -127,6 +127,15 @@ private func convertToWinampCoordinates(_ point: NSPoint) -> NSPoint {
 }
 ```
 
+## Classic Tooltips
+
+`Windows/ClassicTooltips/ClassicTooltips.swift` names the buttons and sliders of the Classic main window, equalizer and playlist
+with standard macOS tooltips, always on. A new control needs its text there; a key appears only if that window's own
+`keyDown` answers it. Each view calls `place(_:on:viewRect:)` with the areas that take its clicks and its own
+conversion from the skin: the main window and equalizer on layout, the playlist as it draws, since its scale is the
+main window's. Playlist rows have none, since a tooltip would cover the next songs. The same views inside another
+family's frame (`.wal`, `.wmz`) get none. Covered by `ClassicTooltipsTests`.
+
 ## Skin File Structure
 
 `.wsz` files are ZIP archives containing:
@@ -147,8 +156,8 @@ private func convertToWinampCoordinates(_ point: NSPoint) -> NSPoint {
 
 ### BMP Parsing
 
-Classic skin BMPs may be 1-bit, 4-bit, 8-bit, 24-bit, or 32-bit. Row stride must be computed in
-bits and then aligned to 4 bytes:
+Classic skin BMPs may be 1-bit, 4-bit, 8-bit, 16-bit (uncompressed 5-5-5, its top bit unused), 24-bit,
+or 32-bit. Row stride must be computed in bits and then aligned to 4 bytes:
 
 ```swift
 let rowSize = ((width * bitsPerPixel + 31) / 32) * 4
@@ -199,7 +208,7 @@ Width = (N * 25) + 50  (50 = left corner + right corner)
 
 Valid widths: 275, 300, 425, 450, 475, 500, 550px
 
-**Non-Retina displays**: Even with aligned widths, tile seams may be visible on 1x displays. See the non-retina-fixes skill for techniques like background fill, tile overlap, and bottom-to-top drawing.
+**Seams**: aligned widths don't prevent them: at a fractional scale tiles meet inside a device pixel. Draw frame pieces with `drawFrameSprite`; see the non-retina-fixes skill, § 3.
 
 ## Classic Playlist-Style Window Chrome
 
@@ -211,7 +220,7 @@ Valid widths: 275, 300, 425, 450, 475, 500, 550px
 
 **Bottom-border thickness lives in layout structs**: `Playlist.bottomHeight`, `SpectrumWindow.Layout.bottomBorder`, `WaveformWindow.Layout.bottomBorder`, `ProjectM.Layout.bottomBorder`, `PlexBrowser.Layout.statusBarHeight`, and `LibraryWindow.Layout.statusBarHeight` are all `7 * Skin.scaleFactor`. Interior content rendering uses these constants, so keep them in sync if you change the strip height.
 
-**Pixel snapping**: Both helpers snap tile destinations with `.rounded(.down)` to avoid sub-pixel rendering that bleeds the default Winamp skin's blue-tinted edge pixels between adjacent tiles. See non-retina-fixes skill for the underlying issue.
+**Pixel snapping**: every piece of a frame, in these helpers and in the title bars, is drawn with `drawFrameSprite` or `drawFrameRow` (`Skin/SkinRenderer+Frame.swift`), which put its edges on whole device pixels so no seam shows between pieces. See the non-retina-fixes skill, § 3.
 
 ### Winamp Classic playlist style
 
@@ -578,7 +587,7 @@ draws the dark plate behind both.
 4. **Non-tile-aligned widths** - causes sprite interpolation artifacts
 5. **Drawing over skin sprites** - they already contain labels
 6. **Using blend modes for color conversion** - causes sub-pixel artifacts when scaling; use offscreen pixel manipulation instead
-7. **Tile seams on non-Retina** - visible lines at tile boundaries on 1x displays; requires background fill, overlap, and careful draw order (see non-retina-fixes skill)
+7. **Tile seams** - visible lines where frame pieces meet, on any display; draw them with `drawFrameSprite` (see non-retina-fixes skill, § 3)
 8. **Setting `NSTextField.backgroundColor` alone** - it is inert unless `drawsBackground = true`
 9. **Trusting a requested window frame without checking the result** - required Auto Layout constraints in the content tree can derive a larger minimum size, causing `setFrame` to return a different frame silently. Hidden views still contribute constraints; `isHidden` does not remove them, so remove the view from the hierarchy when its constraints must stop applying. Log the requested frame next to `window.frame` before theorising. See `winamp-modern-skin-guide/reference/components/video.md` for the worked 395pt case.
 10. **Leaving `.resizable` on a `ResizableWindow`** - from macOS 27, AppKit claims a press near a borderless `.resizable` window's frame in `super.sendEvent` and runs its own resize loop, so the view never gets `mouseDown`: a Classic close button in the top-right corner showed a resize cursor and ignored clicks. Create one with `ResizableWindow(contentRect:)`, which is `[.borderless, .miniaturizable]`; `.resizable` is held only during native fullscreen (`toggleFullScreen` adds it, exit drops it), which needs it to fill the screen, and `detectEdges` owns every edge, including the 3pt frame band AppKit used to supply on the right and top edges. Measure with `winhelper drag` at 1-14pt in from each edge before changing those bands, and drive the windows those bands belong to with `winhelper` to confirm they still open, stretch and close (or with `window-interaction-matrix.sh`; move the mouse to stop it).
@@ -989,6 +998,12 @@ Implementation rules:
   regions when `compactWindowEnabled` is true. Keep playback buttons, seek, volume,
   close/minimize hit targets consuming their own events. Menu-bar Compact Mode remains anchored
   and should not become draggable from the title/player bar.
+- **Pill look (Original and Metal skins).** The Compact Window has a rounder window and capsule tabs, panels
+  and sliders; Compact Mode and the full library keep the skin's own shapes.
+  `CompactModeWindowController.isFloatingMode` decides, pushed to
+  `ModernLibraryBrowserView.isFloatingCompactWindow`. The radii and metrics are in
+  `ModernSkin/PillLook.swift`; `ModernSkinRenderer.pill` and `ModernLibraryTab`'s `pill:` draw with
+  them. A skin's own slider images still win.
 - Live UI switching should exit Compact Window, rebuild the mode-dependent window layer, then
   re-enter Compact Window so the embedded classic/modern compact surface matches the new mode.
 
@@ -1131,9 +1146,10 @@ tab or source change, and `updateVisibility()` when loading state changes. The v
 recolours its other embedded views (skin change, and in the classic browser a pushed or re-resolved
 `.wal`/`.wmz` palette — the art view takes its colours only when made, so a family switch left
 tiles in the old skin's colours), `frame` from the
-embedded content rect, `teardown()` in `prepareForUITeardown`, `isPresenting` in the draw path (draw
-nothing over the list area so a Cava backdrop shows through; classic fills its list background), and
-`mode` from the buttons. The lens hands keyboard focus to the art view on a mode change, and from
+embedded content rect, `isCovered` while the compact window shows its playlist (the art view is a
+subview above the see-through queue, #1285), `teardown()` in `prepareForUITeardown`, `isPresenting`
+in the draw path (draw nothing over the list area so a Cava backdrop shows through; classic fills its
+list background), and `mode` from the buttons. The lens hands keyboard focus to the art view on a mode change, and from
 the old view to the new one when it swaps them (an album opening, Back out of it) — read before the
 old view is removed, since removing the first responder hands focus to the window.
 
@@ -1300,7 +1316,7 @@ the circle shows the art large, in its own shape, beside the row. Shared code li
 
 **Per browser** — the touch points, mirrored in both views:
 - `LibraryBrowserArt.rowThumbnailSource(for:)` (shared) maps a display item to a `LibraryRowThumbnails.Source` (a cache key
-  plus an async loader), or nil for rows that never carry art (folders, headers, playlists).
+  plus an async loader), or nil for rows that never carry art (headers, playlists).
   It reuses `itemArtwork(for:)` — the Flow / Tiles loaders above — for artists, albums, tracks
   and video items, and adds YouTube channels and videos, radio station icons and local playlist
   tracks. Local albums and artists have no cache key there, so they key on `item:<id>`.
@@ -1326,7 +1342,8 @@ the circle shows the art large, in its own shape, beside the row. Shared code li
 - Load order: at most 4 at once; rows on screen first, newest request first (a scroll's landing
   rows beat the ones it passed); `preload` queues two screens either side of the visible rows,
   nearest first (`preloadOrder`), behind them. The queue keeps the 300 newest. A key whose load
-  fails is not retried this session. `didLoadNotification` is coalesced to one post per run-loop
+  fails is not retried this session, unless its source has `retriesOnLibraryChange` (folder rows; `local-library`
+  § *Local Artwork*). `didLoadNotification` is coalesced to one post per run-loop
   pass, and both browsers redraw on it.
 - The preview resolves memory → disk → the row's own load moved to the front.
 

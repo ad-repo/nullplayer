@@ -30,7 +30,7 @@ enum AIMPSkinRenderer {
         guard sides.contains(size.width * scale), sides.contains(size.height * scale) else { return nil }
         let width = Int((size.width * scale).rounded(.up)), height = Int((size.height * scale).rounded(.up))
         guard width > 0, height > 0, width * height <= AIMPSkinPolicy.decodedPixels,
-              let layout = AIMPSkinLayout(flow: flow, interaction: interaction).tree(size: size, item: rootName, form: formName),
+              let layout = AIMPSkinLayout(flow: flow, form: formName, interaction: interaction).tree(size: size, item: rootName, form: formName),
               let context = canvas(width: width, height: height, scale: scale) else { return nil }
         AIMPSkinPainter(flow: flow, context: context, windowIsKey: windowIsKey).paint(layout.root, asItem: layout.rootIsItem)
         guard var frame = context.makeImage().map({ AIMPSkinFrame(image: $0, layout: layout, scale: scale) }) else { return nil }

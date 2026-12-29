@@ -71,6 +71,15 @@ extension AIMPSkinAudioEngineHost {
         }
     }
 
+    /// The one row of the playing track, which its ID alone does not tell: a track queued again keeps its ID. As
+    /// `identity(of:)` finds it, the engine's row, else wherever the track is.
+    private var playingRow: Int? {
+        guard let playing = engine.currentTrack?.id else { return nil }
+        let row = engine.currentIndex, playlist = engine.playlist
+        if playlist.indices.contains(row), playlist[row].id == playing { return row }
+        return playlist.firstIndex { $0.id == playing }
+    }
+
     /// Rebuilds the rows if the playlist changed since the last time, before a snapshot is taken.
     /// Each track's text is made once per key, so a change costs only the tracks it brings in;
     /// local files' sizes (for the totals) are read on the background queue and fill in after.
@@ -80,7 +89,10 @@ extension AIMPSkinAudioEngineHost {
         let fields = PlaylistRowFields.current
         var texts: [PlaylistKey: (title: String, seconds: Int)] = [:]
         var unsized: [URL] = []
-        let rows = engine.playlist.map { track -> AIMPSkinPlayerSnapshot.Playlist.Row in
+        // AIMP 5.40 writes a station's song into the row that is playing.
+        let song = engine.radioSong, playingRow = song == nil ? nil : self.playingRow
+        let rows = engine.playlist.enumerated().map { row, entry -> AIMPSkinPlayerSnapshot.Playlist.Row in
+            let track = song.flatMap { row == playingRow ? entry.playing($0) : nil } ?? entry
             let key = PlaylistKey(track, fields: fields)
             let text = texts[key] ?? playlistTextCache[key] ?? (fields.text(for: track),
                                                                 track.duration.map(Self.seconds) ?? 0)
@@ -88,7 +100,7 @@ extension AIMPSkinAudioEngineHost {
             let bytes = fileSizes[track.url]
             if bytes == nil, track.url.isFileURL, !unreadableSizes.contains(track.url) { unsized.append(track.url) }
             // Grouped as AIMP groups a playlist by default: by the file's folder; a stream by its album.
-            let group = track.url.isFileURL ? track.url.deletingLastPathComponent().lastPathComponent : track.album ?? ""
+            let group = track.url.isFileURL ? track.url.deletingLastPathComponent().lastPathComponent : entry.album ?? ""
             return .init(title: text.title, seconds: text.seconds, bytes: bytes ?? 0, group: group,
                          codec: track.url.pathExtension.uppercased(), sampleRate: track.sampleRate ?? 0, bitrate: track.bitrate ?? 0)
         }

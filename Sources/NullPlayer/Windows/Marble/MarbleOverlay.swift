@@ -10,7 +10,7 @@ struct MarbleWindow {
 
 /// The transparent panel the marbles roll in: it covers one screen below its menu bar, floats over
 /// other apps, and takes the mouse only while the pointer is on a marble.
-final class MarbleOverlay: NSPanel {
+final class MarbleOverlay: NSPanel, StandInPanel {
     private let world: MarbleWorld
     private let marbleView: MarbleView
     private let area: CGRect
