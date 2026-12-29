@@ -83,12 +83,12 @@ extension AIMPSkinLayout {
         // are such pages (`ParcaBilgino`, `SeekBarno`); their 178-px panel opened the window that
         // much taller, a see-through gap over its transport bar. A group showing a page with
         // content is as big as its biggest page (Easiness 2's and BLACK ONIX's views), as is one
-        // whose shown page is so only by state not yet run, or under `leastByEveryPage`.
-        let active = tabbed && !leastByEveryPage ? item.name.map { flow.activePage($0) } : nil
+        // whose shown page is so only by state not yet run, or under `LeastPages.every`.
+        let active = tabbed && leastPages != .every ? item.name.map { flow.activePage($0) } : nil
         let page = active.flatMap { active in shown.first { $0.name.flatMap { skin.index.tabOf[$0]?.index } == active } }
         // Once turned (by a key or a script), the page shown alone: Kantaris-Teyp's mini player
         // page gives back the cassette's height, its info panel takes its own.
-        let turned = item.name.map { flow.state.script[$0].activePage != nil } ?? false
+        let turned = leastPages == .shown || (item.name.map { flow.state.script[$0].activePage != nil } ?? false)
         // An empty page is "off" only beside a page with content (Prolux Revolution's one page,
         // `G1`, holds nothing but its picture, which sizes it).
         let off = { (page: AIMPSkinItem) in page.items.isEmpty && page.controls.isEmpty && shown.count > 1 }

@@ -99,7 +99,7 @@ extension AIMPSkinDataflow {
     /// group (shown beside the page the group had, both seek timers ran and REW went down with FF,
     /// #939), steps Analogue's display graph a view at a time, and swaps Unfavourable's `Group_Full`
     /// page for the one its rail key's script shows (#1114).
-    /// Not in a group no page binding turns, by a script a key fires run as the skin loads
+    /// Not in a group no page binding turns, by a script a key or timer fires run as the skin loads
     /// (`keysScriptAtLoad`): NullPlayer runs those at load (`Engine.settle`), where AIMP does not
     /// (Unfavourable's two menu scripts would leave its rail 282 wide; AIMP opens it narrow). Turned
     /// then, G.O.A.T. opened on its compact caption and Unfavourable on its visualization page; AIMP

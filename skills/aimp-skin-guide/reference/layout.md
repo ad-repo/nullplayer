@@ -252,7 +252,7 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   `Visible` true on a page its own bindings leave on turns the group to it, until one of its pages
   comes on by its bindings (Sharp GF-777's seek group shows `FF` alone, and `Null` again as its
   APLD count is back at 0; Analogue's graph key steps its display graph a view at a time). Not as
-  the skin loads (or on the later tick its budget puts one off to), from a script a key fires, in a
+  the skin loads (or on the later tick its budget puts one off to), from a script a key or a timer fires, in a
   group its pages' bindings do not turn: AIMP runs those only on a press (G.O.A.T. opens on its full caption, Unfavourable on its first page). A
   script's text `'true'`/`'false'` for `Visible` or `Enabled` reads as Delphi reads a Boolean, in
   any case (Analogue's `Set('visible', 'true')`). A page's own `Visible`/`InitialVisible` says only that: it shows
@@ -506,6 +506,11 @@ size, in the window as it opens and as it draws: GrooveM2's 26-px frame stretche
 opens taller when keys hung from the top of its page would fall under its bottom edge, where the page takes the
 room: AIMP 5.40 opens GrooveM2's settings at 224 px, three check boxes short, and lets the user drag it
 (`AIMPSkinWindowMeasure.swift` `keyShortfall`).
+
+A Mini Player is no bigger than the page it shows adds up to (`openingSize`, or its least size if that is
+more), whatever its other pages or its first picture (`naturalSize`). AIMP 5.40 gives this size exactly for 10 of
+12 measured (2026-12-28; GrooveM2 450x170, W10 302x446, Metro Color 321x511); Ora Mulih v2.5's is 463 wide where
+NullPlayer's is 770, M5's 352 where it is 394.
 
 The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,
 as `.wal` layouts and `.wmz` views are (`AIMPSkinIndex.sizing(main:companions:forms:schema:)`): one

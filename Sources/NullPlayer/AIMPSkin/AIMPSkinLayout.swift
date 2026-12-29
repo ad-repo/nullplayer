@@ -243,13 +243,21 @@ final class AIMPSkinLayout {
     /// Least sizes take every page of a tabbed group, not the one it shows (`leastSize`): for a
     /// window whose shown pages measure nothing before its scripts run (IpplePlay's). Fixed for the
     /// layout's life, as the sizes it keeps are measured by it.
-    let leastByEveryPage: Bool
+    let leastPages: LeastPages
 
-    init(flow: AIMPSkinDataflow, interaction: AIMPSkinInteraction = .init(), leastByEveryPage: Bool = false,
+    /// Which of a tabbed group's pages its least size counts.
+    enum LeastPages {
+        /// Every page, unless it shows an "off" one or was turned to the one it shows.
+        case unlessOff
+        case every
+        case shown
+    }
+
+    init(flow: AIMPSkinDataflow, interaction: AIMPSkinInteraction = .init(), leastPages: LeastPages = .unlessOff,
          leastWindow: CGSize? = nil) {
         self.flow = flow
         self.interaction = interaction
-        self.leastByEveryPage = leastByEveryPage
+        self.leastPages = leastPages
         self.leastWindow = leastWindow
     }
 
@@ -263,7 +271,7 @@ final class AIMPSkinLayout {
     /// caption shows while its switcher (threshold 908) does not, which at 920 px it does: AIMP's
     /// least is 920x565.
     func leastWindowSize(_ root: AIMPSkinItem) -> CGSize {
-        AIMPSkinLayout(flow: flow, leastByEveryPage: leastByEveryPage, leastWindow: leastSize(root)).leastSize(root)
+        AIMPSkinLayout(flow: flow, leastPages: leastPages, leastWindow: leastSize(root)).leastSize(root)
     }
 
     /// A form, or its item `rootName`, laid out at `size`; nil for a form or item the skin lacks.

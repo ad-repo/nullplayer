@@ -34,9 +34,10 @@ extension AIMPSkinScript {
         /// Whether the skin is loading (`loaded`): every script run on a moved input only sets the
         /// skin up, as a first run does (`runIfMoved`).
         private(set) var settingUp = false
-        /// Whether a script a key fires is running with no press (`settle`'s one run of a counter bound
-        /// to nothing that a control's `Action` sets, as the skin loads or on the later tick the load's
-        /// budget put it off to): AIMP runs it only on a press.
+        /// Whether a script a key or a timer fires is running unfired (`settle`'s one run of a counter bound
+        /// to nothing, as the skin loads or on the later tick the load's budget put it off to): AIMP runs it only
+        /// as it is fired. M5's and Mareala4's `SizeAnim1`, stepped by a timer, turned their Mini Players to
+        /// another page than AIMP 5.40 opens them on.
         private(set) var runningKeysScriptAtLoad = false
         /// Scripted counters whose scripts are running: one that sets itself only moves.
         private var runningCounters: Set<String> = []
@@ -255,7 +256,7 @@ extension AIMPSkinScript {
                         // (`AIMPSkinIndex.commandCounters`).
                         guard state.animation[name].scriptInputs == nil, !skin.index.commandCounters.contains(name) else { continue }
                         let position = Double(state.script[name].counter ?? provider.positionDefault)
-                        runningKeysScriptAtLoad = skin.index.selectorCounters.contains(name)
+                        runningKeysScriptAtLoad = true
                         moved = runIfMoved(name, inputs: [.value(position)]) { _ in
                             guard let program = program(script) else { return false }
                             return stopsOnLimit { try runCounter(name, program, at: position) }

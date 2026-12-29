@@ -56,6 +56,20 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
         XCTAssertEqual(rects["Body"]?.height, 160)
     }
 
+    /// A Mini Player opens at the size of the page it shows, not of a wider one: AIMP 5.40 opens GrooveM2's 450 wide,
+    /// where its bar page is 512 (#1303). Another window is as wide as its widest page.
+    @MainActor func testAMiniPlayerOpensAtThePageItShows() throws {
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
+        let page = { (name: String, size: String) in
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="\#(size)"/></properties><controls><control class="Button" name="\#(name)Key"/></controls></item>"#
+        }
+        let form = #"<layout><items><item class="LayoutTabbedGroup" name="Pages"><items>\#(page("Player", "450,170") + page("Bar", "512,60"))</items></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"/><form name="Other" master="AIMPMainForm"/></forms></schema>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("TrayControl.xml", form), ("Other.xml", form)]))
+        XCTAssertEqual(skin.naturalSize(form: "TrayControl"), CGSize(width: 450, height: 170))
+        XCTAssertEqual(skin.naturalSize(form: "Other"), CGSize(width: 512, height: 170))
+    }
+
     /// A window that keeps its size opens tall enough for the keys on its page, with the room saved under them: GrooveM2's
     /// settings lost its last check box (#1303). One the user can size opens as the skin says.
     @MainActor func testAFixedWindowOpensWithRoomForTheKeysOnItsPage() throws {

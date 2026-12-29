@@ -35,7 +35,7 @@ extension AIMPSkinRenderer {
         if rootName == nil, formName == nil, !search.pictured, skin.index.mainFormSizing != nil {
             // By the pages it shows; where those measure too little before its scripts run
             // (IpplePlay's), by every page, as all its pages could show.
-            let everyPage = AIMPSkinLayout(flow: docking.flow, leastByEveryPage: true)
+            let everyPage = AIMPSkinLayout(flow: docking.flow, leastPages: .every)
             for docked in [docking.leastWindowSize(root), everyPage.leastWindowSize(root)]
             where docked.width >= AIMPSkinPolicy.leastWindowSide && docked.height >= AIMPSkinPolicy.leastWindowSide { return docked }
         }
@@ -60,9 +60,16 @@ extension AIMPSkinRenderer {
         // window: 488-px bars around a 172-px tab column; RealPlayer 11's all-in-one main form: a
         // 360-px playlist between its menu bar and its 88-px transport panel).
         guard rootName == nil else { return size }
-        let docked = docking.leastWindowSize(root)
+        let docked = leastWindowSize(of: root, named: formName, flow: docking.flow)
         let pictured = size.width
         size = CGSize(width: max(size.width, docked.width), height: max(size.height, docked.height))
+        // A Mini Player is no bigger than the page it shows adds up to, whatever its other pages or its first
+        // picture: AIMP 5.40 opens GrooveM2's 450 wide (its bar page is 512), Mareala4's 342 (picture 571), W10's
+        // 302 (446) and Magmatic 2's 513 (741) (#1303).
+        if formName == AIMPFormRole.miniPlayerForm {
+            let opening = docking.openingSize(root)
+            size = CGSize(width: min(size.width, max(opening.width, docked.width)), height: min(size.height, max(opening.height, docked.height)))
+        }
         // A main form the user sizes with no picture, too thin for its least to decide it above, opens
         // at what its parts add up to as docked: AIMP 5.40 opens Euphoria Lux Compact's 47-px bar 1096
         // wide, its running line at the width its controls take.
@@ -162,6 +169,12 @@ extension AIMPSkinRenderer {
         return CGSize(width: natural.width, height: max(natural.height, deck.height - margins))
     }
 
+    /// The least size of `form`'s window (`AIMPSkinLayout.leastWindowSize`): a Mini Player's by the page it shows
+    /// alone, any other's by its biggest.
+    private static func leastWindowSize(of form: AIMPSkinItem, named name: String?, flow: AIMPSkinDataflow) -> CGSize {
+        AIMPSkinLayout(flow: flow, leastPages: name == AIMPFormRole.miniPlayerForm ? .shown : .unlessOff).leastWindowSize(form)
+    }
+
     /// A fixed form's `natural` size once scripts set its items' sizes or margins (`AIMPSkinState.Script.layouts`):
     /// its least size as they lay it out (`AIMPSkinLayout.leastWindowSize`), a side the form opened at its
     /// least taking the new least either way, any other side growing to it. AIMP 5.40 shows Soot's
@@ -172,8 +185,8 @@ extension AIMPSkinRenderer {
     static func scriptedNatural(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize, state: AIMPSkinState) -> CGSize {
         guard let form = skin.index.form(formName),
               state.script.layouts.keys.contains(where: { form.item(named: $0) != nil }) else { return natural }
-        let opened = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).leastWindowSize(form)
-        let least = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state)).leastWindowSize(form)
+        let opened = leastWindowSize(of: form, named: formName, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+        let least = leastWindowSize(of: form, named: formName, flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
         func side(_ natural: CGFloat, opened: CGFloat, least: CGFloat) -> CGFloat {
             natural == opened ? max(least, 1) : max(natural, least)
         }
