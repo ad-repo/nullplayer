@@ -806,18 +806,21 @@ class PlexManager {
     }
 
     /// Create an audio playlist of `ratingKeys` and refresh the cached list so it shows at once.
+    @MainActor
     func createPlaylist(name: String, ratingKeys: [String]) async throws {
         guard let client = serverClient else { throw PlexServerError.serverOffline }
         try await client.createAudioPlaylist(title: name, ratingKeys: ratingKeys)
         // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
-        // An empty cache sends the next reader to the server.
-        await MainActor.run { playlistRevision += 1 }
-        guard (try? await fetchPlaylists()) == nil else { return }
-        await MainActor.run {
-            guard serverClient?.server.id == client.server.id else { return }
-            cachedPlaylists = []
-            NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
-        }
+        // An empty cache sends the next reader to the server, but a later save's list stays.
+        // A save on a server since left must not advance the revision, or it drops the current server's refresh.
+        guard serverClient?.server.id == client.server.id else { return }
+        playlistRevision += 1
+        let revision = playlistRevision
+        // A refresh that fails leaves the cache empty; one that succeeds has already stored its list.
+        let refreshFailed = (try? await fetchPlaylists()) == nil
+        guard refreshFailed, serverClient?.server.id == client.server.id, revision == playlistRevision else { return }
+        cachedPlaylists = []
+        NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
     }
     
     /// Fetch audio playlists only
