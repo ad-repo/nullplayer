@@ -1,5 +1,6 @@
 import AppKit
 import Metal
+import MetalPerformanceShaders
 
 /// A view the GPU draws on its own clock, which AppKit's snapshot of a window leaves blank.
 protocol GPUPicturedView: NSView {
@@ -62,13 +63,28 @@ final class FrameTap {
         lock.withLock { if on { frame = image } }
     }
 
-    /// Copies a finished `.bgra8Unorm` drawable, in `commandBuffer`'s last pass. Its layer must not be `framebufferOnly`.
-    func copy(_ texture: MTLTexture, in commandBuffer: MTLCommandBuffer) {
-        guard isOn, !texture.isFramebufferOnly, wantsFrame() else { return }
-        let width = texture.width, height = texture.height, rowBytes = width * 4
-        guard let buffer = commandBuffer.device.makeBuffer(length: rowBytes * height, options: .storageModeShared),
+    /// Copies a finished `.bgra8Unorm` drawable, in `commandBuffer`'s last pass, at `maxSide`: scaled on the GPU first, so the
+    /// readback is the picture's size and not the window's. Its layer must not be `framebufferOnly`. `final` skips the rate
+    /// limit, for the last frame before a view goes still, so that frame cannot be the one left out.
+    func copy(_ texture: MTLTexture, in commandBuffer: MTLCommandBuffer, final: Bool = false) {
+        guard isOn, !texture.isFramebufferOnly, final || wantsFrame() else { return }
+        let device = commandBuffer.device
+        let ratio = min(1, Double(maxSide) / Double(min(texture.width, texture.height)))
+        let width = max(1, Int(Double(texture.width) * ratio)), height = max(1, Int(Double(texture.height) * ratio))
+        var source = texture
+        if ratio < 1 {
+            // ponytail: bilinear, as the GL path's blit is; a Lanczos scale is the upgrade if the thumbnails alias.
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: texture.pixelFormat, width: width, height: height, mipmapped: false)
+            descriptor.usage = [.shaderWrite]
+            descriptor.storageMode = .private
+            guard let scaled = device.makeTexture(descriptor: descriptor) else { return }
+            MPSImageBilinearScale(device: device).encode(commandBuffer: commandBuffer, sourceTexture: texture, destinationTexture: scaled)
+            source = scaled
+        }
+        let rowBytes = width * 4
+        guard let buffer = device.makeBuffer(length: rowBytes * height, options: .storageModeShared),
               let blit = commandBuffer.makeBlitCommandEncoder() else { return }
-        blit.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+        blit.copy(from: source, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
                   sourceSize: MTLSize(width: width, height: height, depth: 1),
                   to: buffer, destinationOffset: 0, destinationBytesPerRow: rowBytes, destinationBytesPerImage: rowBytes * height)
         blit.endEncoding()

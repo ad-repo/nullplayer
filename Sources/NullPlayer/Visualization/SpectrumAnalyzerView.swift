@@ -2534,6 +2534,8 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: rpd) {
             encoder.endEncoding()
         }
+        // The marble's picture is this clear, not the last analyzer frame: taken whatever the rate limit says.
+        frameTap.copy(drawable.texture, in: commandBuffer, final: true)
         commandBuffer.present(drawable)
         commandBuffer.commit()
     }

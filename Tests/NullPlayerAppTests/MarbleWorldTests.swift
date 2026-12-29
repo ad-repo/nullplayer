@@ -333,6 +333,30 @@ final class MarbleWorldTests: XCTestCase {
         }
     }
 
+    /// A flick that ends before the next frame still spins the marble: the movement the frame never saw is the spin it is left with.
+    func testAFlickThatEndsBeforeAFrameStillSpins() throws {
+        let (world, renderer) = world(1)
+        step(renderer, seconds: 12)
+        let place = world.frame(of: 0), ball = try XCTUnwrap(world.scene.rootNode.childNodes { node, _ in node.geometry is SCNSphere }.first)
+        let still = ball.presentation.simdWorldOrientation
+        world.grab(0, at: CGPoint(x: place.midX, y: place.midY + place.height * 0.4), turning: true)
+        world.drag(to: CGPoint(x: place.midX + 60, y: place.midY + place.height * 0.4))
+        world.release()
+        step(renderer, seconds: 0.1)
+        let turned = (still.inverse * ball.presentation.simdWorldOrientation).angle
+        XCTAssertGreaterThan(min(turned, 2 * .pi - turned), 0.15, "the flick was lost")
+        // Letting go with a twitch, after holding still, is no flick.
+        world.grab(0, at: CGPoint(x: place.midX, y: place.midY), turning: true)
+        step(renderer, seconds: 0.5)
+        world.drag(to: CGPoint(x: place.midX + 1, y: place.midY))
+        world.release()
+        step(renderer, seconds: 0.05)
+        let held = ball.presentation.simdWorldOrientation
+        step(renderer, seconds: 0.5)
+        let after = (held.inverse * ball.presentation.simdWorldOrientation).angle
+        XCTAssertLessThan(min(after, 2 * .pi - after), 0.2, "a twitch set it spinning")
+    }
+
     /// Every change counts, so a rest reported before it can be told apart from the rest after it.
     func testEveryChangeCounts() {
         let (world, renderer) = world(1)
@@ -404,11 +428,19 @@ final class MarbleWorldTests: XCTestCase {
         let (world, renderer) = world(1, style: .fullFace)
         let ball = try XCTUnwrap(world.scene.rootNode.childNodes { node, _ in node.geometry is SCNSphere }.first)
         var rolls: [Float] = []
-        step(renderer, seconds: 4) {
+        func look() {
             let front = ball.presentation.simdConvertVector([0, 0, 1], to: nil), up = ball.presentation.simdConvertVector([0, 1, 0], to: nil)
             XCTAssertGreaterThan(front.z, 0.98)
             rolls.append(up.x)
         }
+        step(renderer, seconds: 4, each: look)
+        // Thrown, because a drop may land with hardly any roll.
+        let start = world.frame(of: 0)
+        world.grab(0, at: CGPoint(x: start.midX, y: start.midY))
+        world.drag(to: CGPoint(x: start.midX + (start.midX < size.width / 2 ? 150 : -150), y: start.midY))
+        step(renderer, seconds: 0.1, each: look)
+        world.release()
+        step(renderer, seconds: 2, each: look)
         XCTAssertGreaterThan(try XCTUnwrap(rolls.max()) - (try XCTUnwrap(rolls.min())), 0.2, "it never rolls")
         let before = world.changeCount
         world.setStyle(.glass)

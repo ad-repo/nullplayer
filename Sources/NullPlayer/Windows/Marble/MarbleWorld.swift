@@ -50,6 +50,16 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         var pending = SIMD3<Double>.zero
         /// In radians a second, smoothed over a few frames: what a release leaves it with.
         var spin = SIMD3<Double>.zero
+
+        /// Takes in what the pointer turned it over `elapsed` seconds, and returns that as a spin: the marble keeps up with the
+        /// pointer exactly, up to the fastest a hand spins one.
+        mutating func add(_ turned: SIMD3<Double>, elapsed: TimeInterval) -> SIMD3<Double> {
+            var new = turned / max(elapsed, 1.0 / 240)
+            let rate = simd_length(new)
+            if rate > maximumSpin { new *= maximumSpin / rate }
+            spin += (new - spin) * 0.35
+            return new
+        }
     }
 
     let scene = SCNScene()
@@ -370,7 +380,11 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             if let turned {
                 // Here, with the spin: a frame in between would find it still and give it its grip back.
                 self.lock.withLock { self.marbles[index].motion.isSpun = true }
-                return Self.setSpin(turned.spin, of: body)
+                // A flick may end before a frame has seen its last movement: count that as one frame, at the view's 60 a second.
+                var last = turned
+                if last.pending != .zero { _ = last.add(last.pending, elapsed: 1.0 / 60) }
+                // Slower than that it was let go of still, not flicked.
+                return Self.setSpin(simd_length(last.spin) < Self.leastSpin ? .zero : last.spin, of: body)
             }
             guard speed > 1 else { return }
             body.angularVelocity = SCNVector4(-v.y / speed, v.x / speed, -0.4, min(speed / r, 14))
@@ -391,10 +405,10 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             return (edits, editCount)
         }
         for change in changes { change() }
-        let (held, marbles, glassPull, dock, style) = lock.withLock { (hold, self.marbles, self.glassPull, dockTarget, self.style) }
-        let turned = lock.withLock { () -> SIMD3<Double>? in
+        // One section, so the turn is the held marble's even if the main thread grabs another in between.
+        let (held, marbles, glassPull, dock, style, turned) = lock.withLock { () -> ((index: Int, target: CGPoint)?, [Marble], Double, CGRect?, MarbleStyle, SIMD3<Double>?) in
             defer { turning?.pending = .zero }
-            return turning?.pending
+            return (hold, self.marbles, self.glassPull, dockTarget, self.style, turning?.pending)
         }
         let elapsed = min(max(time - (lastFrame ?? time), 0), 1.0 / 20)
         let dockMoves = moveDock(to: dock, elapsed: elapsed)
@@ -453,14 +467,10 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         if let since = stillSince { if time - since > 0.5 { stillSince = nil; onRest?(seen) } } else { stillSince = time }
     }
 
-    /// Spins a turned marble by what the pointer turned it since the last frame, and smooths the spin a release leaves it with.
+    /// Spins a turned marble by what the pointer turned it since the last frame.
     private func turnSpin(of body: SCNPhysicsBody, turned: SIMD3<Double>, elapsed: TimeInterval) {
-        // Over the time it took, so that the marble keeps up with the pointer exactly.
-        var spin = turned / max(elapsed, 1.0 / 240)
-        let rate = simd_length(spin)
-        if rate > Self.maximumSpin { spin *= Self.maximumSpin / rate }
-        Self.setSpin(spin, of: body)
-        lock.withLock { if let last = turning?.spin { turning?.spin = last + (spin - last) * 0.35 } }
+        // Nil when it was let go since: the release sets the spin.
+        if let spin = lock.withLock({ turning?.add(turned, elapsed: elapsed) }) { Self.setSpin(spin, of: body) }
     }
 
     /// The body tumbles every way; the ball in it takes that back, but for the roll. A Full Face keeps its picture to the viewer.

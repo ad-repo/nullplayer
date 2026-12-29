@@ -33,9 +33,24 @@ extension NSView {
             let pixels = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
             guard let picture = source.frameTap.latest
                     ?? source.frameNow(pixelWidth: Int(pixels.width), pixelHeight: Int(pixels.height)) else { continue }
+            // At the opacity the view is drawn at, as the window shows it.
+            context.saveGState()
+            context.setAlpha(source.opacity(in: self))
             context.draw(picture, in: pixels)
+            context.restoreGState()
         }
         return context.makeImage() ?? base
+    }
+
+    /// The `alphaValue` this view is drawn at inside `ancestor`: its own and its superviews' up to, not including, `ancestor`.
+    func opacity(in ancestor: NSView) -> CGFloat {
+        var alpha: CGFloat = 1
+        var view: NSView? = self
+        while let current = view, current !== ancestor {
+            alpha *= current.alphaValue
+            view = current.superview
+        }
+        return alpha
     }
 
     /// The GPU-drawn views in this one, not looking inside one for more.

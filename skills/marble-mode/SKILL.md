@@ -32,8 +32,12 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
   Display links and Metal drawables run on at alpha 0 (measured on macOS 27.3).
 - `Utilities/NSView+Picture.swift` takes a picture: `cacheDisplay`, plus the newest frame of each `GPUPicturedView`, which
   `cacheDisplay` leaves blank. **A new GPU-drawn view must conform**, or its marble is blank there.
-- **The view's own render thread copies the frame** (`FrameTap`). Calling `renderOffscreenImage` for each picture would step the
+- **The view's own render thread copies the frame** (`FrameTap`), scaled on the GPU to the picture's `maxSide` before the
+  readback, so a hidden window costs what its marble needs. The terminal black frame is copied too, past the rate limit, so a
+  stopped analyzer's marble shows the clear. Calling `renderOffscreenImage` for each picture would step the
   engine a second time. It is only for the picture at the drop, before the tap has a frame.
+- `shownPicture` draws each GPU-drawn view at its effective `alphaValue` (its own and its superviews' up to the
+  picture's view), so a translucent overlay stays translucent in its marble.
 - `MarbleFeed` photographs the windows in turn, within a main-thread budget: many open windows lower the pictures a second, not
   the app's smoothness. One unchanged for a second is looked at only four times a second.
 - A new picture redraws a resting world without waking its physics; do not set `isRunning` for one.
@@ -101,6 +105,9 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
   marble it showed a seam and a bullseye at the pole. A change of style has to run the scene for resting marbles to turn.
 
 - **Turning** (right-drag, ⌥-drag) is the hold with its target left alone, plus the spin the pointer made since the last frame.
+  A drag or release belongs to the button that began it: another button's events do not end or move the gesture.
+  Movement no frame has seen by the release counts as one more frame, so a quick flick still spins the marble; a release slower
+  than `leastSpin` leaves it still.
   Full Face turns like a dial, about its middle; the others like a trackball. While turned or left spinning (`isSpun`) a
   marble has no friction and no `glassRoll`: with its grip it runs off along the floor or stops within a quarter second.
 
