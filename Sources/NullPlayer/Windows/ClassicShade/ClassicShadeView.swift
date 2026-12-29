@@ -23,6 +23,7 @@ final class ClassicShadeView: NSView {
     private var isHighlighted = false
     private var scrollStepper = ScrollWheelStepper()
     private var volumeTimer: Timer?
+    let tooltips = ClassicTooltips()
     private var shownVolume: (Float, Float) = (-1, 0)
 
     init(kind: ClassicShadeWindow, fullView: NSView, press: @escaping (ButtonType) -> Void) {
@@ -113,14 +114,14 @@ final class ClassicShadeView: NSView {
         return CGSize(width: max(0.01, across), height: max(0.01, bounds.height / Shade.height))
     }
 
-    private var skinWidth: CGFloat { kind == .playlist ? bounds.width / scale.width : Shade.width }
+    var skinWidth: CGFloat { kind == .playlist ? bounds.width / scale.width : Shade.width }
 
     private func skinPoint(_ event: NSEvent) -> NSPoint {
         let point = convert(event.locationInWindow, from: nil)
         return NSPoint(x: point.x / scale.width, y: (bounds.height - point.y) / scale.height)
     }
 
-    private func viewRect(of rect: NSRect) -> NSRect {
+    func viewRect(of rect: NSRect) -> NSRect {
         NSRect(x: rect.minX * scale.width, y: bounds.height - rect.maxY * scale.height,
                width: rect.width * scale.width, height: rect.height * scale.height)
     }
@@ -150,6 +151,7 @@ final class ClassicShadeView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        placeTooltips()
         if kind == .equalizer {
             let engine = WindowManager.shared.audioEngine
             shownVolume = (engine.volume, engine.balance)
