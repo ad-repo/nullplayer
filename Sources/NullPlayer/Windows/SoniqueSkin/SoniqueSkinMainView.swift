@@ -328,9 +328,11 @@ final class SoniqueSkinMainView: NSView {
         if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
     }
 
-    /// The wheel anywhere on the skin turns its volume knob, 5% a step.
+    /// The wheel anywhere on the skin turns its volume knob, 5% a step from the player's own volume: `state` is
+    /// behind it while nothing plays.
     override func scrollWheel(with event: NSEvent) {
         let steps = wheelStepper.steps(for: event)
-        if steps != 0 { onDial?(.volume, state.host.volume + Double(steps) * 0.05) }
+        guard steps != 0 else { return }
+        onDial?(.volume, Double(WindowManager.shared.audioEngine.volume) + Double(steps) * MainWindowKeys.volumeStep)
     }
 }

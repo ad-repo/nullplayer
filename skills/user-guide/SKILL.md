@@ -244,7 +244,8 @@ Windows automatically snap together when dragged near each other:
 - **Balance Slider**: Pan audio left/right
 - **Tooltips** (Classic): rest the pointer on a button or slider of the main window, equalizer or playlist for its name, its key where it has one, and a slider's value.
 - **Scroll wheel** (Classic): over the balance slider, steps balance 10%; anywhere else on the main window, steps volume 5% (the ↑/↓ step). Trackpad momentum is ignored.
-- **Scroll wheel** (Original, Metal, Audion, Sonique, Windows Media Player): over a list, scrolls it; anywhere else on the player window, steps volume 5%.
+- **Scroll wheel** (Original, Original-Metal, Audion, Sonique): anywhere on the player window, steps volume 5%.
+- **Scroll wheel** (Windows Media Player): over a list, scrolls it; anywhere else on the player window, steps volume 5%.
 - **Scroll wheel** (Plexamp): scrolls the queue or the page where the skin has one there; over a dial or a volume control, turns it; anywhere else, a mouse wheel steps volume 5% and a trackpad pulls the player.
 - **Scroll wheel** (Winamp Modern): over a list, scrolls it; anywhere else on the player window, steps volume 5%, unless the skin's own scripts take the wheel.
 

@@ -51,7 +51,7 @@ extension WinampModernMainView {
     /// The same 5% step the arrow keys take (B299), for the wheel and a skin's `VOLUME_UP`/`VOLUME_DOWN`
     /// buttons. The engine announces no change, so the skin's slider and readout are told here.
     func stepVolume(_ steps: Int) {
-        host.volume += Double(steps) * 0.05
+        host.volume += Double(steps) * MainWindowKeys.volumeStep
         updatePlaybackState()
     }
 }

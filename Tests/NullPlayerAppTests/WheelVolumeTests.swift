@@ -25,16 +25,24 @@ final class WheelVolumeTests: XCTestCase {
         }
     }
 
+    func testAnAudionFacesOpenPopupFollows() throws {
+        let view = AudionFaceMainView(frame: frame)
+        view.volumeSlider.value = 0.5
+        try turnWheel(1, over: view)
+        XCTAssertEqual(view.volumeSlider.value, 0.55, accuracy: 0.001)
+    }
+
+    /// From the engine's volume: the arrow keys leave the skin's own behind while nothing plays.
     func testASoniqueSkinTurnsItsKnob() throws {
         let view = SoniqueSkinMainView(frame: frame)
-        view.state.host.volume = 0.5
-        view.onDial = { control, value in
+        view.state.host.volume = 0.9
+        view.onDial = { [engine] control, value in
             XCTAssertEqual(control, .volume)
-            view.state.host.volume = value
+            engine.volume = Float(value)
         }
         try turnWheel(1, over: view)
         try turnWheel(1, over: view)
-        XCTAssertEqual(view.state.host.volume, 0.6, accuracy: 0.001)
+        XCTAssertEqual(engine.volume, 0.6, accuracy: 0.001)
     }
 
     func testAWMPSkinAsksItsHost() throws {
@@ -47,6 +55,9 @@ final class WheelVolumeTests: XCTestCase {
             XCTAssertEqual(action, .volume)
             asked.append(value?.finiteNumber ?? -1)
         }
+        try turnWheel(1, over: view)
+        XCTAssertEqual(asked, [], "a window the skin opened beside its player")
+        view.isPlayerView = true
         try turnWheel(1, over: view)
         try turnWheel(-1, over: view)
         XCTAssertEqual(asked.count, 2)
@@ -69,17 +80,43 @@ final class WheelVolumeTests: XCTestCase {
             XCTAssertEqual(engine.volume, volume, accuracy: 0.001, "a page below: \(below), a trackpad: \(precise)")
         }
     }
+
+    /// The same turn of the wheel is louder over the skin's own volume control and beside it, natural scrolling or not.
+    func testAPlexampSkinsWheelHasOneDirection() throws {
+        let json: [String: Any] = ["format": 0, "name": "Wheel", "program": "", "root": [
+            "type": "box", "style": ["flex": 1], "children": [["type": "volume", "style": ["height": 40]]]]]
+        let view = PlexampSkinMainView(frame: frame)
+        view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/wheel.json"), name: "Wheel",
+                                                                json: json, root: nil))
+        view.drawFrame(waiting: true)
+        let places = stride(from: 0.5, to: 200, by: 10).map { NSPoint(x: 100, y: $0) }
+        let control = try XCTUnwrap(places.first { view.hit($0)?.node.type == "volume" })
+        let bare = try XCTUnwrap(places.last { view.hit($0) == nil })
+        for (place, step) in [(control, 1.0 / 32), (bare, 0.05)] {
+            for natural in [false, true] {
+                engine.volume = 0.5
+                try turnWheel(natural ? -1 : 1, natural: natural, over: view, at: place)
+                view.drawFrame(waiting: true)
+                XCTAssertEqual(Double(engine.volume), 0.5 + step, accuracy: 0.001, "natural scrolling: \(natural)")
+            }
+        }
+    }
 }
 
 extension XCTestCase {
-    /// A mouse wheel's notches, or a trackpad's points, at a point in `view`: its middle, unless given.
-    func turnWheel(_ amount: Int32, precise: Bool = false, over view: NSView, at point: NSPoint? = nil) throws {
+    /// A mouse wheel's notches, or a trackpad's points, at a point in `view`: its middle, unless given. `natural` says
+    /// natural scrolling turned `amount` round.
+    func turnWheel(_ amount: Int32, precise: Bool = false, natural: Bool = false, over view: NSView, at point: NSPoint? = nil) throws {
         let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line,
                                           wheelCount: 1, wheel1: amount, wheel2: 0, wheel3: 0))
         if precise { event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) }
+        // The field `isDirectionInvertedFromDevice` reads, which has no public name.
+        if natural { event.setIntegerValueField(try XCTUnwrap(CGEventField(rawValue: 137)), value: 1) }
         // With no window an event's place in one is its place on the screen.
         let place = view.convert(point ?? NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
         event.location = CGPoint(x: place.x, y: CGDisplayBounds(CGMainDisplayID()).height - place.y)
-        view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: event)))
+        let turn = try XCTUnwrap(NSEvent(cgEvent: event))
+        XCTAssertEqual(turn.isDirectionInvertedFromDevice, natural)
+        view.scrollWheel(with: turn)
     }
 }

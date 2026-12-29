@@ -1095,6 +1095,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         view.resizeGrips = skin.views
             .first { $0.id.caseInsensitiveCompare(scene.viewID) == .orderedSame }
             .map { WMPResizeGrip.grips(in: $0.node, scriptSources: skin.scriptSources) } ?? []
+        view.isPlayerView = presentation.isPlayer
         // A skin that relied on WMP's title bar for its close gets an invisible one on the player.
         view.closeTargetEnabled = presentation.isPlayer
             && !WMPCloseControl.authorsClose(definitionSource: skin.definitionSource,

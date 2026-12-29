@@ -186,6 +186,8 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     /// drawn — the skin's artwork is untouched — and a control the skin draws in that corner keeps
     /// the press.
     var closeTargetEnabled = false
+    /// Whether this is the player's own window, not one a skin opened beside it. Only there is the wheel the volume.
+    var isPlayerView = false
     var onCloseTarget: (() -> Void)?
     /// The target's side, in view points. It takes the corner from the edge band, whose top-right
     /// diagonal is the one resize no corpus skin asks for.
@@ -933,11 +935,12 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     }
 
     private func stepVolume(_ steps: Int) {
-        onAction?(.volume, .number(max(0, min(1, currentSnapshot.volume + Double(steps) * 0.05))))
+        onAction?(.volume, .number(max(0, min(1, currentSnapshot.volume + Double(steps) * MainWindowKeys.volumeStep))))
     }
 
-    /// The wheel anywhere on the skin but over a list is the volume, 5% a step.
+    /// The wheel anywhere on the player window but over a list is the volume, 5% a step.
     override func scrollWheel(with event: NSEvent) {
+        guard isPlayerView else { return super.scrollWheel(with: event) }
         let steps = wheelStepper.steps(for: event)
         if steps != 0 { stepVolume(steps) }
     }

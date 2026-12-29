@@ -30,7 +30,7 @@ final class AudionFaceMainView: NSView {
     private var tick = 0 { didSet { redraw() } }
     private var clock: Timer?
     /// FaceKit's two popups, at FaceKit's sizes.
-    private let volumeSlider = AudionFaceSliderWindow(size: NSSize(width: 19, height: 96), vertical: true, label: "Volume")
+    let volumeSlider = AudionFaceSliderWindow(size: NSSize(width: 19, height: 96), vertical: true, label: "Volume")
     private var wheelStepper = ScrollWheelStepper()
     private let positionSlider = AudionFaceSliderWindow(size: NSSize(width: 192, height: 19), vertical: false,
                                                         label: "Position")
@@ -323,9 +323,10 @@ final class AudionFaceMainView: NSView {
         if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
     }
 
-    /// The wheel anywhere on the face is the volume, 5% a step.
+    /// The wheel anywhere on the face is the volume, 5% a step. An open volume popup follows.
     override func scrollWheel(with event: NSEvent) {
         MainWindowKeys.stepVolume(wheelStepper.steps(for: event))
+        volumeSlider.value = Double(WindowManager.shared.audioEngine.volume)
     }
 
     // MARK: - Accessibility (FaceKit: a button per face button, the time digits, the two labels)

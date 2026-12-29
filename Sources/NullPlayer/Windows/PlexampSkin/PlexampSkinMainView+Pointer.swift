@@ -181,7 +181,9 @@ extension PlexampSkinMainView {
     override func scrollWheel(with event: NSEvent) {
         let v = viewPoint(event)
         guard let shown else { return }
-        let step: Double = event.scrollingDeltaY > 0 ? 1 : event.scrollingDeltaY < 0 ? -1 : 0
+        // Up is louder whether or not natural scrolling is on, as in `ScrollWheelStepper`.
+        let up = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+        let step: Double = up > 0 ? 1 : up < 0 ? -1 : 0
         switch hit(v).map({ ($0.node, $0.node.type) }) {
         case (let dial, "dial")?:
             if step != 0 { turnDial(dial, by: step) }
@@ -189,9 +191,8 @@ extension PlexampSkinMainView {
             if step != 0 { host.setVolume(host.volume + step / 32) }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
-            var stepper = ScrollWheelStepper()
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,
-                   volumeSteps: event.hasPreciseScrollingDeltas ? 0 : stepper.steps(for: event))
+                   volumeSteps: event.hasPreciseScrollingDeltas ? 0 : Int(step))
         }
         drawFrame()
     }
