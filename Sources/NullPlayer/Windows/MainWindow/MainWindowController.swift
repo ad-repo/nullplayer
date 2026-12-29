@@ -1,11 +1,19 @@
 import AppKit
 
 /// Controller for the main player window
-class MainWindowController: NSWindowController, MainWindowProviding {
+class MainWindowController: NSWindowController, MainWindowProviding, ClassicShadeController {
     
     // MARK: - Properties
     
     private var mainView: MainWindowView!
+
+    let shadeKind = ClassicShadeWindow.main
+    var fullView: NSView { mainView }
+    private(set) lazy var shadeView = ClassicShadeView(kind: .main, fullView: mainView, levels: { [weak self] in
+        self?.mainView.spectrumLevels ?? []
+    }) { [weak self] in
+        self?.mainView.performAction(for: $0)
+    }
     
     // MARK: - Initialization
     
@@ -53,8 +61,9 @@ class MainWindowController: NSWindowController, MainWindowProviding {
         window?.contentView = mainView
         // The bottom-right corner band would otherwise take the free-scale grip for an edge resize.
         (window as? ResizableWindow)?.excludesResize = { [weak mainView] point in
-            mainView?.isOnResizeGrip(windowPoint: point) ?? false
+            WindowManager.shared.isRolledUp(.main) || mainView?.isOnResizeGrip(windowPoint: point) ?? false
         }
+        syncShade()
     }
     
     // MARK: - Public Methods
@@ -62,14 +71,17 @@ class MainWindowController: NSWindowController, MainWindowProviding {
     func skinDidChange() {
         mainView.skinDidChange()  // Update marquee layer's skin image
         mainView.needsDisplay = true
+        shadeView.needsDisplay = true
     }
     
     func updatePlaybackState() {
         mainView.needsDisplay = true
+        shadeView.needsDisplay = true
     }
     
     func updateTime(current: TimeInterval, duration: TimeInterval) {
         mainView.updateTime(current: current, duration: duration)
+        shadeView.updateTime(current: current, duration: duration)
     }
     
     func updateTrackInfo(_ track: Track?) {
@@ -85,10 +97,16 @@ class MainWindowController: NSWindowController, MainWindowProviding {
     
     func clearVideoTrackInfo() {
         mainView.clearVideoTrackInfo()
+        shadeView.clearTime()
     }
     
     func updateSpectrum(_ levels: [Float]) {
-        mainView.updateSpectrum(levels)
+        if WindowManager.shared.isRolledUp(.main) {
+            mainView.holdSpectrum(levels)
+            shadeView.spectrumDidChange()
+        } else {
+            mainView.updateSpectrum(levels)
+        }
     }
 
     func windowVisibilityDidChange() {
@@ -141,7 +159,12 @@ extension MainWindowController: NSWindowDelegate {
     }
     
     func windowDidBecomeKey(_ notification: Notification) {
+        shadeView.needsDisplay = true
         // Bring all app windows to front when main window gets focus
         WindowManager.shared.bringAllWindowsToFront(keepingWindowOnTop: window)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        shadeView.needsDisplay = true
     }
 }
