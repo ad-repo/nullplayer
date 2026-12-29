@@ -8,6 +8,9 @@ clamp, content resolution, width incl. `leftpadding`/`rightpadding`); it hangs o
 because the runtime must be able to measure before any renderer exists — the dump harness runs the
 scripts first.
 
+A negative `rightpadding` moves the drawn text's right edge in by its size (Big Bento's and Winamp
+Modern's titles); the measured width still adds it as written.
+
 Two auto-sizing rules in the renderer, both only when the object declares no `w`: a group with
 `autowidthsource="<id>"` takes the width of the descendant it names, and a `<text>` takes its own
 content's width. A source that is not text answers its declared `w`, else the bitmap it draws at

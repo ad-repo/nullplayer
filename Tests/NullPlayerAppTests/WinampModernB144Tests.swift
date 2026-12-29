@@ -208,6 +208,21 @@ final class WinampModernB144Tests: XCTestCase {
                        "Big Bento's song info, on Winamp's screenshot")
     }
 
+    // MARK: - A negative right padding
+
+    /// Big Bento's title says `rightpadding="-3"` where the text it swaps with says `offsetx="-3"`.
+    func testANegativeRightPaddingMovesTheTextIn() throws {
+        func ink(_ attributes: String) throws -> ClosedRange<CGFloat> {
+            let scene = try makeScene(canvas: CGSize(width: 100, height: 20), markup: """
+                  <text x="0" y="0" w="100" h="20" font="Arial" fontsize="14" text="HHH" \(attributes)/>
+            """)
+            return try XCTUnwrap(scene.inkColumns())
+        }
+        XCTAssertEqual(try ink(#"align="right" rightpadding="-3""#), try ink(#"align="right" offsetx="-3""#))
+        XCTAssertEqual(try ink(#"align="center" leftpadding="5" rightpadding="-5""#), try ink(#"align="center""#),
+                       "Winamp Modern's pair is a margin on each side")
+    }
+
     // MARK: - The frame round the embedded playlist (#1260)
 
     /// CPro_Plasticine in miniature: a frame 3 px wide with the engine's 1 px inset inside it.

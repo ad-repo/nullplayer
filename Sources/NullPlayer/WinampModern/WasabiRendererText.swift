@@ -26,7 +26,12 @@ extension WasabiSceneRenderer {
         // `leftpadding`/`rightpadding` inset the text inside its own rect. They are part of the width
         // a script measures with `getAutoWidth()`, so honouring them here is what makes a box sized
         // from that measurement fit the string it was sized for (ClassicPro's menu bar and SUI tabs).
-        let (left, right) = WasabiTextMetrics.padding(of: object)
+        //
+        // **A negative `rightpadding` moves the right edge in**, by its size. Big Bento lays its song title
+        // (`rightpadding="-3"`) over a text that says `offsetx="-3"`, and a Winamp screenshot ends the
+        // title inside the display; Winamp Modern pairs `leftpadding="5" rightpadding="-5"`.
+        let (left, declaredRight) = WasabiTextMetrics.padding(of: object)
+        let right = abs(declaredRight)
         let frame = CGRect(x: rawFrame.minX + left, y: rawFrame.minY,
                            width: max(0, rawFrame.width - left - right), height: rawFrame.height)
         if let definition = resources.metrics.bitmapFont(of: object) {
