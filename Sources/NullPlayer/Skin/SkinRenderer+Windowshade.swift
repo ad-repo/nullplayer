@@ -129,11 +129,11 @@ extension SkinRenderer {
             var x = PL.leftCorner.width
             while x < cornerRect.minX {
                 let tile = min(PL.tile.width, cornerRect.minX - x)
-                drawSprite(from: sheet, sourceRect: NSRect(origin: PL.tile.origin, size: NSSize(width: tile, height: PL.tile.height)),
-                           to: NSRect(x: x, y: 0, width: tile, height: PL.tile.height), in: context)
+                drawFrameSprite(from: sheet, sourceRect: NSRect(origin: PL.tile.origin, size: NSSize(width: tile, height: PL.tile.height)),
+                                to: NSRect(x: x, y: 0, width: tile, height: PL.tile.height), in: context)
                 x += tile
             }
-            drawSprite(from: sheet, sourceRect: PL.leftCorner, to: NSRect(origin: .zero, size: PL.leftCorner.size), in: context)
+            drawFrameSprite(from: sheet, sourceRect: PL.leftCorner, to: NSRect(origin: .zero, size: PL.leftCorner.size), in: context)
         } else {
             drawPlainStrip(NSRect(x: 0, y: 0, width: width, height: Windowshade.height), in: context)
         }
@@ -182,7 +182,7 @@ extension SkinRenderer {
             drawPlainStrip(dest, in: context)
             return (false, skin.playlistColors.normalText)
         }
-        drawSprite(from: sheet, sourceRect: source, to: dest, in: context)
+        drawFrameSprite(from: sheet, sourceRect: source, to: dest, in: context)
         let field = Self.field(of: sheet, in: controls.offsetBy(dx: source.minX - dest.minX, dy: source.minY - dest.minY))
         return (field.hasDetail, NSColor(calibratedWhite: field.brightness > 0.5 ? 0.15 : 0.85, alpha: 1))
     }

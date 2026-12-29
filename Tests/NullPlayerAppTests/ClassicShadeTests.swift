@@ -156,6 +156,35 @@ final class ClassicShadeTests: XCTestCase {
         }
     }
 
+    /// #1305: the tiles of the rolled-up playlist meet on whole device pixels, whatever the UI Size and the display.
+    func testThePlaylistStripHasNoSeams() throws {
+        let art: [UInt8] = [90, 85, 130, 255]
+        let sheet = try WMPSkinTestSupport.image(premultipliedRGBA: (0..<280 * 186).flatMap { _ in art }, width: 280, height: 186)
+        let skin = Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
+                        shufrep: nil, text: nil, titlebar: nil, volume: nil, balance: nil, eqmain: nil, eqEx: nil,
+                        pledit: NSImage(cgImage: sheet, size: NSSize(width: 280, height: 186)), gen: nil, genFont: nil,
+                        libraryWindow: nil, nullPlayerLogo: nil, playlistColors: .default, visColors: [], regions: nil, cursors: [:])
+        for zoom in [1, 1.25, 1.24, 1.375, 1.5625, 1.875, 2.5] as [CGFloat] {
+            for backing in [1, 2] as [CGFloat] {
+                let scale = zoom * backing, width = Int(400 * scale), height = Int((Shade.height * scale).rounded())
+                let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.translateBy(x: 0, y: CGFloat(height))
+                context.scaleBy(x: scale, y: -CGFloat(height) / Shade.height)
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+                SkinRenderer(skin: skin).drawWindowshade(.playlist, state: .init(), width: CGFloat(width) / scale, in: context)
+                NSGraphicsContext.restoreGraphicsState()
+                let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+                // Across every join, up to the corner's buttons.
+                let seams = (0..<width - Int(45 * scale)).filter { x in
+                    [0, height / 2, height - 1].contains { y in (0..<4).contains { abs(Int(bytes[(y * width + x) * 4 + $0]) - Int(art[$0])) > 1 } }
+                }
+                XCTAssertEqual(seams, [], "at \(zoom), \(backing)x")
+            }
+        }
+    }
+
     func testAnOlderSessionHasNothingRolledUp() throws {
         let data = try JSONEncoder().encode(AppStateManager.AppState.fixture())
         XCTAssertNil(try JSONDecoder().decode(AppStateManager.AppState.self, from: data).rolledUpWindows)
