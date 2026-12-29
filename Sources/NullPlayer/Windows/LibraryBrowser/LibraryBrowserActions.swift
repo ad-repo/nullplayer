@@ -83,6 +83,19 @@ final class LibraryBrowserActions: NSObject {
         model.isLoading || youtubeVideos.hasFetchesInFlight || YouTubeChannelUploads.shared.hasFetchesInFlight
     }
 
+    /// Set while a YouTube channel's uploads or a video's download are on their way: a download reads
+    /// how far it has got; uploads report no progress.
+    func artBusy(of item: LibraryBrowserItem) -> LibraryArtBusy? {
+        switch item.type {
+        case .youtubeChannel(let channel) where YouTubeChannelUploads.shared.isFetching(channel.id):
+            return .indeterminate
+        case .youtubeVideo(let video) where youtubeVideos.isFetching(video.videoId):
+            return .progress { RipJobCenter.shared.fraction(ofDownload: video.watchURL) }
+        default:
+            return nil
+        }
+    }
+
     /// Drop every in-flight action before the view is torn down.
     func cancelAll() {
         radioPlayTask?.cancel(); radioPlayTask = nil; radioPlayEpoch = nil

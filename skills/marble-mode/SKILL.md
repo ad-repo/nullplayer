@@ -35,7 +35,7 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - `MarbleFeed` photographs the windows in turn, within a main-thread budget: many open windows lower the pictures a second, not
   the app's smoothness. One unchanged for a second is looked at only four times a second.
 - A new picture redraws a resting world without waking its physics; do not set `isRunning` for one.
-- Still blank: VLC's video (`tasks/MISC_TASKS.md` M194) and a web page in a `.wal` skin, drawn in another process.
+- Still blank: VLC's video (`tasks/MISC_TASKS.md` M196) and a web page in a `.wal` skin, drawn in another process.
 - Reduce Motion keeps the picture of the drop.
 - `MARBLE_FEED_TRACE=1` (debug builds) logs each window's new pictures a second and the main thread's share; a folder in
   place of `1` also gets each window's picture. A still window reads 0, which is right for a playlist and wrong for a visualizer.
