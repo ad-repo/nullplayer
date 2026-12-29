@@ -25,13 +25,19 @@ extension WasabiTextMetrics {
         return positions
     }()
 
-    /// The cell `character` draws from: its own, or else its letter without the accent — `é` is
-    /// `e`, as in Winamp's classic text font. Nil when neither has a cell (drawn as a space).
+    /// The cell the lowercase `character` draws from, by the rule Classic's TEXT.BMP has too
+    /// (`BitmapFontSpelling`): its own, or else its stand-in's (`’` is `'`), or its letter's without the
+    /// accent (`é` is `e`). Nil when none has a cell, or it takes two (`æ`): drawn as a space.
     static func glyphCell(_ character: Character) -> (Int, Int)? {
         if let cell = glyphPositions[character] { return cell }
-        let base = String(character).decomposedStringWithCompatibilityMapping.unicodeScalars
-            .filter { $0.properties.generalCategory != .nonspacingMark }
-        guard base.count == 1, let scalar = base.first else { return nil }
-        return glyphPositions[Character(scalar)]
+        let uppercase = character.uppercased()
+        guard uppercase.count == 1,
+              let spelling = BitmapFontSpelling.spelling(of: Character(uppercase), hasCell: { position(of: $0) != nil }),
+              spelling.count == 1, let letter = spelling.first else { return nil }
+        return position(of: letter)
+    }
+
+    private static func position(of uppercase: Character) -> (Int, Int)? {
+        uppercase.lowercased().first.flatMap { glyphPositions[$0] }
     }
 }
