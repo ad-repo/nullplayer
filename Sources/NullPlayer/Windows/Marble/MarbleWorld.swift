@@ -405,12 +405,17 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             return (edits, editCount)
         }
         for change in changes { change() }
-        // One section, so the turn is the held marble's even if the main thread grabs another in between.
-        let (held, marbles, glassPull, dock, style, turned) = lock.withLock { () -> ((index: Int, target: CGPoint)?, [Marble], Double, CGRect?, MarbleStyle, SIMD3<Double>?) in
-            defer { turning?.pending = .zero }
-            return (hold, self.marbles, self.glassPull, dockTarget, self.style, turning?.pending)
-        }
         let elapsed = min(max(time - (lastFrame ?? time), 0), 1.0 / 20)
+        // One section, so the turn is the held marble's even if the main thread grabs another in between. The movement
+        // drained here is counted into the spin here too: a release after this section already has it.
+        let (held, marbles, glassPull, dock, style, turnedSpin) = lock.withLock { () -> ((index: Int, target: CGPoint)?, [Marble], Double, CGRect?, MarbleStyle, SIMD3<Double>?) in
+            var spin: SIMD3<Double>?
+            if let pending = turning?.pending {
+                spin = turning?.add(pending, elapsed: elapsed)
+                turning?.pending = .zero
+            }
+            return (hold, self.marbles, self.glassPull, dockTarget, self.style, spin)
+        }
         let dockMoves = moveDock(to: dock, elapsed: elapsed)
         lastFrame = time
         let gravity = scene.physicsWorld.gravity
@@ -444,13 +449,14 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
                 body.applyForce(SCNVector3(body.velocity.x > 0 ? -drag * body.mass : drag * body.mass, 0, 0), asImpulse: false)
             }
             let isHeld = held?.index == index
-            if isHeld, let turned { turnSpin(of: body, turned: turned, elapsed: elapsed) }
+            // Nil when no turn was live at the drain: a release that came since sets the spin, and it comes after this frame.
+            if isHeld, let turnedSpin { Self.setSpin(turnedSpin, of: body) }
             let isSpun = lock.withLock { () -> Bool in
                 if abs(body.angularVelocity.w) < Self.leastSpin { marble.motion.isSpun = false }
                 return marble.motion.isSpun
             }
             // With its grip, a spinning marble would run off along the floor, or stop dead.
-            let floorFriction = isSpun || (isHeld && turned != nil) ? 0 : Self.friction
+            let floorFriction = isSpun || (isHeld && turnedSpin != nil) ? 0 : Self.friction
             if body.friction != floorFriction { body.friction = floorFriction }
             if glassPull > 0, floorFriction > 0 { roll(body, radius: marble.radius / Self.scale, grip: min(1, glassPull / 4)) }
             if hypot(body.velocity.x, body.velocity.y) > 0.06 || abs(body.angularVelocity.w) > 0.1 { moving = true }
@@ -465,12 +471,6 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         if !changes.isEmpty { return }
         // A marble at the top of a throw is still for a moment too.
         if let since = stillSince { if time - since > 0.5 { stillSince = nil; onRest?(seen) } } else { stillSince = time }
-    }
-
-    /// Spins a turned marble by what the pointer turned it since the last frame.
-    private func turnSpin(of body: SCNPhysicsBody, turned: SIMD3<Double>, elapsed: TimeInterval) {
-        // Nil when it was let go since: the release sets the spin.
-        if let spin = lock.withLock({ turning?.add(turned, elapsed: elapsed) }) { Self.setSpin(spin, of: body) }
     }
 
     /// The body tumbles every way; the ball in it takes that back, but for the roll. A Full Face keeps its picture to the viewer.

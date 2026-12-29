@@ -2513,8 +2513,10 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
     
     /// Render a single black frame to clear the display after stopping
     private func renderBlackFrame() {
-        guard let metalLayer = metalLayer,
-              let drawable = metalLayer.nextDrawable(),
+        guard let metalLayer = metalLayer else { return }
+        // As in `commit(_:presenting:)`: a tap turned on while paused has no drawable it can copy yet.
+        if metalLayer.framebufferOnly == frameTap.isOn { metalLayer.framebufferOnly = !frameTap.isOn }
+        guard let drawable = metalLayer.nextDrawable(),
               let commandBuffer = commandQueue?.makeCommandBuffer() else { return }
         
         let rpd = MTLRenderPassDescriptor()

@@ -44,16 +44,35 @@ final class FrameTapTests: XCTestCase {
         XCTAssertEqual(frame.width, 133)
     }
 
-    /// Without `final`, a copy inside the rate limit's window is dropped; with it, the last frame is the one kept.
+    /// The clock is held still, so both copies fall in one rate window whatever the GPU takes: an ordinary copy is refused
+    /// there, and the final one is still admitted and kept.
     func testTheFinalFrameIsNotLeftToTheRateLimit() throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "no Metal device")
         let queue = try XCTUnwrap(device.makeCommandQueue())
-        let tap = FrameTap()
+        var time: TimeInterval = 100
+        let tap = FrameTap(now: { time })
         tap.isOn = true
         let white = try XCTUnwrap(copy(texture(device, width: 64, height: 64, bgra: [255, 255, 255, 255]), through: tap, queue: queue))
         XCTAssertEqual(firstPixel(white), [255, 255, 255, 255])
+        XCTAssertNil(tap.admit(), "an ordinary copy inside the window must be refused")
         let black = try XCTUnwrap(copy(texture(device, width: 64, height: 64, bgra: [0, 0, 0, 255]), through: tap, queue: queue, final: true))
         XCTAssertEqual(firstPixel(black), [0, 0, 0, 255])
+        time += 1
+        XCTAssertNotNil(tap.admit(), "the window passes once the clock moves on")
+    }
+
+    /// A copy admitted before the tap was switched off is dropped, not stored into the tap switched on again.
+    func testACopyFromBeforeSwitchingOffIsDropped() throws {
+        let tap = FrameTap()
+        tap.isOn = true
+        let admitted = try XCTUnwrap(tap.admit())
+        tap.isOn = false
+        tap.isOn = true
+        let rows = Data(repeating: 0, count: 4 * 4 * 4)
+        tap.store(rows, width: 4, height: 4, rowBytes: 16, generation: admitted)
+        XCTAssertNil(tap.latest)
+        tap.store(rows, width: 4, height: 4, rowBytes: 16, generation: tap.generation)
+        XCTAssertNotNil(tap.latest)
     }
 }
 
@@ -79,7 +98,8 @@ final class PictureOpacityTests: XCTestCase {
             container.addSubview(stub)
             stub.frameTap.isOn = true
             // A white frame: premultiplied BGRA, so the composed alpha shows the opacity.
-            stub.frameTap.store(Data(repeating: 255, count: 100 * 100 * 4), width: 100, height: 100, rowBytes: 400)
+            stub.frameTap.store(Data(repeating: 255, count: 100 * 100 * 4), width: 100, height: 100, rowBytes: 400,
+                                generation: stub.frameTap.generation)
             let picture = try XCTUnwrap(container.shownPicture())
             let expected = CGFloat(255) * alpha
             XCTAssertEqual(CGFloat(centre(picture)[3]), expected, accuracy: 2, "alpha \(alpha)")

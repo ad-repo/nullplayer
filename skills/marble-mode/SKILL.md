@@ -33,7 +33,8 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - `Utilities/NSView+Picture.swift` takes a picture: `cacheDisplay`, plus the newest frame of each `GPUPicturedView`, which
   `cacheDisplay` leaves blank. **A new GPU-drawn view must conform**, or its marble is blank there.
 - **The view's own render thread copies the frame** (`FrameTap`), scaled on the GPU to the picture's `maxSide` before the
-  readback, so a hidden window costs what its marble needs. The terminal black frame is copied too, past the rate limit, so a
+  readback, so a hidden window costs what its marble needs. A copy still in flight when the tap goes off is dropped (a generation
+  counter), so a stale picture cannot land after the switch. The terminal black frame is copied too, past the rate limit, so a
   stopped analyzer's marble shows the clear. Calling `renderOffscreenImage` for each picture would step the
   engine a second time. It is only for the picture at the drop, before the tap has a frame.
 - `shownPicture` draws each GPU-drawn view at its effective `alphaValue` (its own and its superviews' up to the
@@ -43,8 +44,8 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - A new picture redraws a resting world without waking its physics; do not set `isRunning` for one.
 - Still blank: VLC's video (`tasks/MISC_TASKS.md` M196) and a web page in a `.wal` skin, drawn in another process.
 - Reduce Motion keeps the picture of the drop.
-- `MARBLE_FEED_TRACE=1` (debug builds, `MarbleFeed+Trace.swift`) logs each window's new pictures a second and the main thread's share; a folder in
-  place of `1` also gets each window's picture. A still window reads 0, which is right for a playlist and wrong for a visualizer.
+- `MARBLE_FEED_TRACE=1` (debug builds, `MarbleFeed+Trace.swift`) logs each window's new pictures a second and the main thread's share; an absolute folder
+  path (starting with `/`) in place of `1` also gets each window's picture; a relative one such as `captures` logs but writes no pictures. A still window reads 0, which is right for a playlist and wrong for a visualizer.
 
 ## Hiding the windows
 

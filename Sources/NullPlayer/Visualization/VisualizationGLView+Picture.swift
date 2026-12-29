@@ -6,7 +6,7 @@ extension VisualizationGLView: GPUPicturedView {
     /// framebuffer of ours, because projectM 4.1 always draws into framebuffer 0 (`VisualizationGLView+Cast`).
     /// The frame is kept at `frameTap.maxSide`.
     func copyForTap(width: Int, height: Int) {
-        guard width > 0, height > 0, frameTap.wantsFrame() else { return }
+        guard width > 0, height > 0, let generation = frameTap.admit() else { return }
         let ratio = min(1, Double(frameTap.maxSide) / Double(min(width, height)))
         let w = max(1, Int(Double(width) * ratio)), h = max(1, Int(Double(height) * ratio))
         // Made and deleted here, so nothing is left to delete with the right context current.
@@ -40,7 +40,7 @@ extension VisualizationGLView: GPUPicturedView {
             // An engine may leave any alpha behind; the view is opaque.
             for alpha in stride(from: 3, to: $0.count, by: 4) { $0[alpha] = 255 }
         }
-        frameTap.store(rows, width: w, height: h, rowBytes: w * 4)
+        frameTap.store(rows, width: w, height: h, rowBytes: w * 4, generation: generation)
     }
 
     func frameNow(pixelWidth: Int, pixelHeight: Int) -> CGImage? {
