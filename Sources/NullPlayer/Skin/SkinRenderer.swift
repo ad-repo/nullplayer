@@ -3072,8 +3072,7 @@ class SkinRenderer {
         context.fill(bounds)
         
         // Title bar
-        let titleRect = NSRect(x: 0, y: bounds.height - SkinElements.titleBarHeight,
-                               width: bounds.width, height: SkinElements.titleBarHeight)
+        let titleRect = NSRect(x: 0, y: 0, width: bounds.width, height: SkinElements.titleBarHeight)
         
         if isActive {
             NSColor.controlAccentColor.withAlphaComponent(0.8).setFill()
@@ -3254,7 +3253,7 @@ class SkinRenderer {
         context.fill(bounds)
         
         // Title bar
-        let titleRect = NSRect(x: 0, y: bounds.height - 14, width: bounds.width, height: 14)
+        let titleRect = NSRect(x: 0, y: 0, width: bounds.width, height: SkinElements.titleBarHeight)
         NSColor.controlAccentColor.withAlphaComponent(0.8).setFill()
         context.fill(titleRect)
         
@@ -3263,9 +3262,9 @@ class SkinRenderer {
             .foregroundColor: NSColor.white,
             .font: NSFont.boldSystemFont(ofSize: 9)
         ]
-        "EQUALIZER".draw(at: NSPoint(x: 6, y: bounds.height - 12), withAttributes: attrs)
+        drawFallbackText("EQUALIZER", at: NSPoint(x: 6, y: 1), withAttributes: attrs, in: context)
         
-        // Draw frequency labels
+        // Draw frequency labels, each centred under its slider
         let freqs = ["60", "170", "310", "600", "1K", "3K", "6K", "12K", "14K", "16K"]
         let smallAttrs: [NSAttributedString.Key: Any] = [
             .foregroundColor: NSColor.secondaryLabelColor,
@@ -3273,7 +3272,9 @@ class SkinRenderer {
         ]
         
         for (i, freq) in freqs.enumerated() {
-            freq.draw(at: NSPoint(x: SkinElements.Equalizer.Sliders.bandX(i), y: 20), withAttributes: smallAttrs)
+            let column = SkinElements.Equalizer.Sliders.column(atX: SkinElements.Equalizer.Sliders.bandX(i))
+            let x = column.midX - freq.size(withAttributes: smallAttrs).width / 2
+            drawFallbackText(freq, at: NSPoint(x: x, y: column.maxY + 2), withAttributes: smallAttrs, in: context)
         }
     }
 }
