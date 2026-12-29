@@ -50,14 +50,11 @@ class SkinRenderer {
     /// Draw the complete main window background
     func drawMainWindowBackground(in context: CGContext, bounds: NSRect, isActive: Bool) {
         if let mainImage = skin.main {
-            // Draw main background from skin
-            if smoothPixelArt {
-                drawSprite(from: mainImage, sourceRect: NSRect(origin: .zero, size: mainImage.size),
-                           to: bounds, in: context)
-            } else {
-                drawImage(mainImage, in: bounds, context: context)
-            }
-            
+            // Some skins' main.bmp is larger than the window, with art Winamp never shows below or to the
+            // right of it: only the window's part is drawn. A side that is too short is stretched to cover.
+            let shown = NSSize(width: min(mainImage.size.width, SkinElements.mainWindowSize.width),
+                               height: min(mainImage.size.height, SkinElements.mainWindowSize.height))
+            drawSprite(from: mainImage, sourceRect: NSRect(origin: .zero, size: shown), to: bounds, in: context)
         } else {
             // Draw fallback background
             drawFallbackMainBackground(in: context, bounds: bounds, isActive: isActive)
