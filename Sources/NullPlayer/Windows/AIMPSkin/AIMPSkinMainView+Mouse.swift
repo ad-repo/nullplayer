@@ -60,6 +60,8 @@ extension AIMPSkinMainView {
             return
         }
         guard let target = pressed, !target.kind.movesWindow else { return drag.begin(event) }
+        // Before the press begins, so nothing drags what it reset: the first click moved the slider there.
+        if event.clickCount == 2, resetEffect(target) { return }
         let under = target.kind.passesDragsThrough ? draggable(at: canvasPoint(event)) : nil
         press.begin(target, under: under.map { ($0, event.locationInWindow) })
         interaction.pressed = target.control
@@ -87,6 +89,31 @@ extension AIMPSkinMainView {
                 self.drag.begin(event)
             }
         }
+    }
+
+    /// A double click on the slider or knob of an effect, speed or pitch puts it back to its default, whatever
+    /// the skin (#1299): where the skin's own right click sets it, if it does, else `AIMPSkinProvider.effectDefault`.
+    /// False for any other target: volume, balance, the position and the equalizer keep what the clicks set.
+    private func resetEffect(_ target: AIMPSkinTarget) -> Bool {
+        switch target.kind {
+        case .slider(let provider?, _), .knob(let provider?):
+            guard let value = provider.effectDefault else { return false }
+            if !resetAsRightClick(target) { move(target, to: value) }
+            return true
+        default: return false
+        }
+    }
+
+    /// Sets what the skin has a right click on `target` set, a value or a counter's position; false when it sets none.
+    private func resetAsRightClick(_ target: AIMPSkinTarget) -> Bool {
+        switch target.rightClick {
+        case .counter(let name, let step)?:
+            guard let position = step.position else { return false }
+            runtime?.setCounter(name, to: position)
+        case .setValue(let provider, let value)?: runtime?.perform(.set(provider, value))
+        default: return false
+        }
+        return true
     }
 
     /// What a target does as the button goes down: a drag starts, a list row is chosen, the search
@@ -463,10 +490,7 @@ extension AIMPSkinMainView {
         }
         guard let click = target.rightClick else { return super.rightMouseDown(with: event) }
         switch click {
-        case .counter(let name, let step):
-            guard let position = step.position else { return }
-            runtime?.setCounter(name, to: position)
-        case .setValue(let provider, let value): runtime?.perform(.set(provider, value))
+        case .counter, .setValue: _ = resetAsRightClick(target)
         // Through the view's own dispatch, as a click's: `acOptionSkins` opens the skins menu.
         case .action(let action): perform(action, at: convert(event.locationInWindow, from: nil))
         // A `PopupMenu` the right button opens (`Input.rightClick`): as a left click on a key opens

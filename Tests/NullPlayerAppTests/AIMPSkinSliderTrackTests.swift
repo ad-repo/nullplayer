@@ -39,6 +39,50 @@ final class AIMPSkinSliderTrackTests: XCTestCase {
         XCTAssertEqual([4, 10, 60, 95].map { alpha($0, 9) }, [0, 0, 0, 0], "3 px each, not stretched with the rest")
     }
 
+    /// A double click puts an effect's slider back to its default, or where the skin's own right click sets it (#1299),
+    /// after the first click moved it; the volume's and a band's go where they were clicked.
+    @MainActor
+    func testADoubleClickResetsAnEffectsSlider() throws {
+        let own = #"<link Source="prvReverb" TargetPin="ContextMenu" Expression="25"/>"#
+        let cases: [(provider: String, extra: String, last: AIMPSkinCommand)] = [
+            ("prvTempo", "", .set(.speed, 0.5)), ("prvPitch", "", .set(.pitch, 0.5)), ("prvReverb", "", .set(.soundEffect(.reverb), 0)),
+            ("prvReverb", own, .set(.soundEffect(.reverb), 0.25)), ("prvTrueBass", "", .set(.trueBass, 0)), ("prvVolume", "", .set(.volume, 0.8)),
+        ]
+        for (provider, extra, last) in cases {
+            let main = """
+            <layout><items><item class="LayoutContainer" name="Main"><properties><property name="Texture" value="Back"/></properties>
+              <controls><control class="SliderHorizontal" name="Knob"><properties>
+                <property name="Bindings"><link Source="\(provider)" SourcePin="Action" TargetPin="Action"/>\(extra)</property>
+                <property name="PlaceInfo" anchors="1,1,0,0" margins="0,0,0,0" Size="100,20"/>
+              </properties></control></controls>
+            </item></items></layout>
+            """
+            let skin = try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8)), ("Back.img", AIMPTestProject.picture(100, 20) { _, _, _ in true })])
+            let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 100, height: 20))
+            view.scheduler.timing = .probe(clock: 1000)
+            let runtime = AIMPSkinRuntime(skin: skin, player: .probe)
+            runtime.scripts.timing = .inline
+            var asked: [AIMPSkinCommand] = []
+            runtime.onAction = { asked.append($0) }
+            view.runtime = runtime
+            runtime.start()
+            defer { runtime.stop() }
+            for clicks in [1, 2] {
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseDragged, .leftMouseUp] {
+                    let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: view.convert(NSPoint(x: 80, y: 10), to: nil), modifierFlags: [], timestamp: 0,
+                                                                 windowNumber: 0, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1))
+                    switch type {
+                    case .leftMouseDown: view.mouseDown(with: event)
+                    case .leftMouseDragged: view.mouseDragged(with: event)
+                    default: view.mouseUp(with: event)
+                    }
+                }
+                if clicks == 1, provider != "prvVolume" { XCTAssertNotEqual(asked.last, last, "\(provider): one click moves it") }
+            }
+            XCTAssertEqual(asked.last, last, provider)
+        }
+    }
+
     /// A 100×20 window holding a 100-px slider `height` px high, centred, its track `track`: the alpha
     /// drawn at a window pixel.
     private static func alphas(track: Data, height: Int) throws -> (Int, Int) -> UInt8 {

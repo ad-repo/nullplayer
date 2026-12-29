@@ -117,6 +117,16 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
+    /// Where an effect, the speed or the pitch does nothing, 0–1: 1× speed, no shift, the effect off. Nil for
+    /// the rest, which have no such place (the volume) or are not effects (the equalizer).
+    var effectDefault: Double? {
+        switch self {
+        case .speed: return value(script: 1)
+        case .pitch, .trueBass, .enhancer, .soundEffect: return value(script: 0)
+        case .volume, .balance, .position, .preamp, .equalizerBand, .named: return nil
+        }
+    }
+
     /// A value 0–1 in the script's units (`value(script:)` the other way).
     func script(value: Double) -> Double {
         switch self {
