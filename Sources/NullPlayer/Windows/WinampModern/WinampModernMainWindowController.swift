@@ -1292,15 +1292,6 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         }
     }
 
-    /// Show the library in the skin's own window at launch, instead of waiting for the user to pick
-    /// Windows → Library Browser.
-    ///
-    /// cPro-Bento opens on its Media Library tab, but the holder that tab displays is only built when
-    /// the component is *revealed* — so the default view was an empty pane until you opened the
-    /// library from the menu. Revealing it once here is the same route the menu takes, so there is no
-    /// second code path to keep in step. Only for a skin that actually embeds the library: one that
-    /// declares its own library window, or falls back to the classic one, is left alone so nothing
-    /// pops open a window at launch.
     // MARK: - Splitter persistence (B44)
 
     /// How long after `start()` the restored divider positions are asserted a second time.
@@ -1370,19 +1361,6 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             view.needsDisplay = true
             view.window?.invalidateCursorRects(for: view)
         }
-    }
-
-    private func revealEmbeddedLibraryAtStartup() {
-        // A ClassicPro strip restores its own tabs, and revealing the library would pull a Media
-        // Library tab the user closed back into the strip (B350).
-        guard classicProTabs == nil,
-              let coordinator = surfaceCoordinator, coordinator.isEmbedded(.library) else { return }
-        // Startup is advisory: let the skin reconcile its own selected tab from
-        // onGetCancelComponent, but do not force hidden ancestors visible behind its bookkeeping.
-        // Explicit user/script reveals still retain the Wasabi `autoopen` fallback below.
-        coordinator.showSurface(.library, allowEmbeddedAutoOpenFallback: false)
-        skinView?.needsLayout = true
-        skinView?.needsDisplay = true
     }
 
     // MARK: - Host components the user can decline
@@ -2822,9 +2800,11 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
     /// The app is quitting, and no `.wal` script hears `onScriptUnloading` then.
     func prepareForTermination() {
         classicProTabs?.recordClosedTabs()
+        recordEmbeddedLibraryPage()
     }
 
     private func tearDownSkin() {
+        recordEmbeddedLibraryPage()
         classicProTabs?.recordClosedTabs()
         classicProTabs = nil
         // A scale the outgoing skin asked for is not owed to the incoming one.

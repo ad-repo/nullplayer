@@ -337,6 +337,39 @@ final class WinampModernPhase62Tests: XCTestCase {
 
     // MARK: - Fixtures
 
+    // MARK: - The library page
+
+    /// Never recorded is not "closed": a skin's first launch announces the library as it always has.
+    func testALibraryPageNeverRecordedIsNotAClosedOne() throws {
+        let configuration = try makeConfiguration()
+        XCTAssertNil(WinampModernSkinState.libraryPageWasShown(in: configuration))
+        WinampModernSkinState.setLibraryPageWasShown(false, in: configuration)
+        XCTAssertEqual(WinampModernSkinState.libraryPageWasShown(in: configuration), false)
+        WinampModernSkinState.setLibraryPageWasShown(true, in: configuration)
+        XCTAssertEqual(WinampModernSkinState.libraryPageWasShown(in: configuration), true)
+    }
+
+    /// Big Bento collapses its player by hiding the group around the holder, not the holder itself.
+    /// Its shade layout has no library holder, so a quit from the shade has nothing to say about the page.
+    func testThePageIsReadFromItsHolderAndALayoutWithoutOneSaysNothing() throws {
+        let renderer = try makeRenderer(layout: """
+        <groupdef id="page"><windowholder id="holder" hold="guid:{6B0EDF80-C9A5-11D3-9F26-00C04F39FFC6}"
+                                          x="0" y="0" w="100" h="100"/></groupdef>
+        <layout id="normal" w="200" h="200"><group id="page" x="0" y="0" w="100" h="100"/></layout>
+        <layout id="shade" w="200" h="20"><text id="title" text="T" x="0" y="0" w="50" h="10"/></layout>
+        """)
+        typealias Controller = WinampModernMainWindowController
+        XCTAssertEqual(Controller.showsPage(.library, in: renderer), true)
+        XCTAssertNil(Controller.showsPage(.playlist, in: renderer), "the skin has no playlist page")
+
+        let page = try XCTUnwrap(renderer.layout.children.first { $0.xmlID == "page" })
+        XCTAssertTrue(page.setAttribute("visible", value: "0"))
+        XCTAssertEqual(Controller.showsPage(.library, in: renderer), false)
+
+        _ = try renderer.activateLayout(id: "shade")
+        XCTAssertNil(Controller.showsPage(.library, in: renderer))
+    }
+
     private func makeConfiguration() throws -> WinampModernConfiguration {
         let suiteName = "WinampModernPhase62Tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

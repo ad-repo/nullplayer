@@ -74,6 +74,56 @@ extension WinampModernMainWindowController {
         #endif
     }
 
+    /// Show the library in the skin's own window at launch, instead of waiting for the user to pick
+    /// Windows → Library Browser.
+    ///
+    /// cPro-Bento opens on its Media Library tab, but the holder that tab displays is only built when
+    /// the component is *revealed* — so the default view was an empty pane until you opened the
+    /// library from the menu. Revealing it once here is the same route the menu takes, so there is no
+    /// second code path to keep in step. Only for a skin that actually embeds the library: one that
+    /// declares its own library window, or falls back to the classic one, is left alone so nothing
+    /// pops open a window at launch.
+    func revealEmbeddedLibraryAtStartup() {
+        // A ClassicPro strip restores its own tabs, and revealing the library would pull a Media
+        // Library tab the user closed back into the strip (B350).
+        guard classicProTabs == nil,
+              let coordinator = surfaceCoordinator, coordinator.isEmbedded(.library) else { return }
+        // A page the user left closed stays closed: Big Bento restores its own collapsed player, and
+        // the announcement would open the library in it again.
+        if let configuration = loadedSkin?.configuration,
+           WinampModernSkinState.libraryPageWasShown(in: configuration) == false { return }
+        // Startup is advisory: let the skin reconcile its own selected tab from
+        // onGetCancelComponent, but do not force hidden ancestors visible behind its bookkeeping.
+        // Explicit user/script reveals still retain the Wasabi `autoopen` fallback below.
+        coordinator.showSurface(.library, allowEmbeddedAutoOpenFallback: false)
+        skinView?.needsLayout = true
+        skinView?.needsDisplay = true
+    }
+
+    /// Store whether the library page is on screen as the skin goes away, for the next launch's
+    /// `revealEmbeddedLibraryAtStartup`. A ClassicPro strip records its own tabs, and a skin put away
+    /// before its load settled is still restoring its page.
+    func recordEmbeddedLibraryPage() {
+        guard classicProTabs == nil, surfaceCoordinator?.isEmbedded(.library) == true,
+              let view = skinView, view.scripts.loadHasSettled, let loadedSkin,
+              let shown = Self.showsPage(.library, in: view.renderer) else { return }
+        WinampModernSkinState.setLibraryPageWasShown(shown, in: loadedSkin.configuration)
+    }
+
+    /// Whether the active layout shows the page, or nil when the layout has no holder for it: a player
+    /// left in its shade says nothing about the page in its normal layout.
+    static func showsPage(_ kind: WinampModernComponentKind, in renderer: WasabiSceneRenderer) -> Bool? {
+        guard holds(kind, in: renderer.layout) else { return nil }
+        return renderer.componentHolders().contains { $0.kind == kind }
+    }
+
+    /// Whether the subtree declares a holder of this kind, visible or not.
+    private static func holds(_ kind: WinampModernComponentKind, in object: WasabiObject) -> Bool {
+        (WinampModernComponentRegistry.isHolderElement(object.tag)
+            && WasabiSceneRenderer.componentKind(of: object) == kind)
+            || object.children.contains { holds(kind, in: $0) }
+    }
+
     /// A skin can hold a component in another layout of the player rather than in this one:
     /// AmpTunes_III's Video tab is a layout of its own (`iWinamp Video`), reached by the skin's
     /// `action="SWITCH"` button. This switches there, as that button does, and the window takes that
@@ -83,14 +133,9 @@ extension WinampModernMainWindowController {
     /// was on is restored.
     func revealBySwitchingLayout(_ kind: WinampModernComponentKind) -> Bool {
         guard let view = skinView else { return false }
-        func holds(_ object: WasabiObject) -> Bool {
-            (WinampModernComponentRegistry.isHolderElement(object.tag)
-                && WasabiSceneRenderer.componentKind(of: object) == kind)
-                || object.children.contains(where: holds)
-        }
         let active = view.renderer.layout
         let candidates = view.renderer.container.children.filter {
-            $0.tag.is(.layout) && $0.stableID != active.stableID && holds($0)
+            $0.tag.is(.layout) && $0.stableID != active.stableID && Self.holds(kind, in: $0)
         }
         for target in candidates {
             if let id = target.xmlID, view.activateLayout(id: id), hasVisibleHolder(kind) { return true }
