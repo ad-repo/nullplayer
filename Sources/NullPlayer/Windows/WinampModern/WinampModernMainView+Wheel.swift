@@ -45,6 +45,9 @@ extension WinampModernMainView {
             super.scrollWheel(with: event)
             return
         }
-        if steps != 0 { MainWindowKeys.stepVolume(steps) }
+        guard steps != 0 else { return }
+        MainWindowKeys.stepVolume(steps)
+        // The engine announces no change, so the skin's slider and readout are told here.
+        updatePlaybackState()
     }
 }

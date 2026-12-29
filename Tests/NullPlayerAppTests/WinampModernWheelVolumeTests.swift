@@ -27,6 +27,15 @@ final class WinampModernWheelVolumeTests: XCTestCase {
         XCTAssertEqual(engine.volume, 0.45, accuracy: 0.001)
     }
 
+    /// At once, not on the next clock tick, which a stopped player never has.
+    func testTheSkinIsToldOfTheNewVolumeAtOnce() throws {
+        let view = try player()
+        view.frames.isOnScreen = false
+        view.frames.owesWholeFrame = false
+        try turn(1, over: view, x: 150, y: 10)
+        XCTAssertTrue(view.frames.owesWholeFrame)
+    }
+
     func testATrackpadSwipeIsSummedIntoSteps() throws {
         let view = try player()
         try turn(5, precise: true, over: view, x: 150, y: 10)
