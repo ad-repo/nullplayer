@@ -164,7 +164,7 @@ final class LibraryArtLensTests: XCTestCase {
         let lens = makeLens()
         lens.mode = .tiles
         let grid = try XCTUnwrap(lens.view as? ArtTileGridView)
-        XCTAssertEqual(grid.items.map(\.subtitle), ["Loading…"])
+        XCTAssertEqual(grid.items.map(\.subtitle), [""], "the browser marks a busy card, not the lens")
 
         lens.activate(at: 0)
         XCTAssertEqual(played, [], "a channel opens, it is not activated as a list row")

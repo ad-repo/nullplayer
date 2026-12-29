@@ -76,6 +76,9 @@ struct LibraryArtItem {
     static let posterAspect: CGFloat = 2.0 / 3.0
     static let videoAspect: CGFloat = 16.0 / 9.0
 
+    /// How a wide cover's art is fitted: whole, letterboxed in its box. Square art fills its box.
+    var artGravity: CALayerContentsGravity { artAspect > 1 ? .resizeAspect : .resizeAspectFill }
+
     static let back = LibraryArtItem(id: "__art_back__", title: "‹ Back", subtitle: "",
                                      cachedArtwork: { nil }, art: nil, isBack: true)
 
@@ -147,7 +150,7 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         var isBlocked: () -> Bool
         var style: () -> LibraryArtStyle
         var item: (Row) -> LibraryArtItem
-        /// The row's children or its file are being fetched: its item says so, and so does ‹ Back inside it.
+        /// The row's children or its file are being fetched: ‹ Back inside it says so.
         var isBusy: (Row) -> Bool
         var isExpanded: (Row) -> Bool
         var toggleExpand: (Row) -> Void
@@ -360,7 +363,7 @@ final class LibraryArtLens<Row: LibraryArtRow> {
             albumView.setAlbum(ratedItem(album), opener: opener.map(host.item), info: host.albumInfo(album))
         }
 
-        let items = backItem(in: rows) + level.map(album == nil ? markedItem : ratedItem)
+        let items = backItem(in: rows) + level.map(album == nil ? host.item : ratedItem)
         // A level change owns its centring; only a refresh of the same level keeps the old centre.
         view.setItems(items, preservingCenter: !centerFirstChild && pendingCenterId == nil)
         if centerFirstChild, !level.isEmpty {
@@ -373,19 +376,12 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         updateVisibility()
     }
 
-    /// ‹ Back, unless at the root.
+    /// ‹ Back, unless at the root; it says so while the container it leaves is being fetched.
     private func backItem(in rows: [Row]) -> [LibraryArtItem] {
         guard let id = focusStack.last else { return [] }
-        let container = rows.first { $0.id == id }
-        return [marked(.back, busy: container.map(host.isBusy) ?? false)]
-    }
-
-    private func markedItem(_ row: Row) -> LibraryArtItem { marked(host.item(row), busy: host.isBusy(row)) }
-
-    private func marked(_ item: LibraryArtItem, busy: Bool) -> LibraryArtItem {
-        var item = item
-        if busy { item.subtitle = "Loading…" }
-        return item
+        var back = LibraryArtItem.back
+        if let container = rows.first(where: { $0.id == id }), host.isBusy(container) { back.subtitle = "Loading…" }
+        return [back]
     }
 
     private func ratedItem(_ row: Row) -> LibraryArtItem {

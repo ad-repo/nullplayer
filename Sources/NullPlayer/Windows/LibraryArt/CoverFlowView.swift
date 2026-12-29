@@ -44,6 +44,12 @@ final class CoverFlowView: NSView, LibraryArtView {
     private let maxAngle: CGFloat = 65 * .pi / 180
     /// Upper bound on covers laid out / loaded per side (keeps a very wide window's work bounded).
     private let maxRadius = 12
+    /// Share of the view's width a square cover may take, and the share a level with wide covers
+    /// gives its widest one (the others scale down by it).
+    private static let squareWidthShare: CGFloat = 0.5
+    private static let wideWidthShare: CGFloat = 0.65
+    /// How many times wider than square the level's widest cover is: 16:9 YouTube videos, else 1.
+    private var widestAspect: CGFloat = 1
     /// Covers per side to lay out — enough to fill the window's width so a stretched window shows
     /// more of the fan (classic Cover Flow) rather than empty side margins. Cover size stays keyed
     /// to height, so wider means *more* covers, not bigger ones.
@@ -236,9 +242,6 @@ final class CoverFlowView: NSView, LibraryArtView {
         CATransaction.commit()
     }
 
-    /// How many times wider than square the level's widest cover is: YouTube videos, else 1.
-    private var widestAspect: CGFloat = 1
-
     /// A cover's width: wide art gets a cover of its own shape, all other art the square.
     private func coverWidth(for index: Int) -> CGFloat { coverSize * max(1, items[index].artAspect) }
 
@@ -247,8 +250,8 @@ final class CoverFlowView: NSView, LibraryArtView {
         // Square album covers sized off the view (minus the reserved label band) so cover flow
         // scales with the window / UI size. Wider means more covers, not bigger ones.
         let usableHeight = max(0, bounds.height - labelAreaHeight)
-        // A wide cover may take a little more of the width, or it would come out much smaller.
-        let widthShare = widestAspect > 1 ? 0.65 / widestAspect : 0.5
+        // A level with wide covers may give them a little more of the width, or they would come out much smaller.
+        let widthShare = widestAspect > 1 ? Self.wideWidthShare / widestAspect : Self.squareWidthShare
         return max(80, min(usableHeight * 0.62, bounds.width * widthShare))
     }
 
@@ -267,6 +270,8 @@ final class CoverFlowView: NSView, LibraryArtView {
         let focusGap = cover * 0.30           // spread of the two covers flanking center
         let stackGap = cover * 0.16           // tight spacing of stacked side covers
 
+        // Every cover's offset is multiplied by the level's widest aspect, so the covers of a mixed level
+        // spread out too: square covers beside a wide one keep the same gaps, not squeezed ones.
         let x = side * (cover * 0.5 * near + focusGap * near + far * stackGap) * widestAspect
         let z = -near * cover * 0.65 - far * cover * 0.04
         let angle = -side * maxAngle * near
@@ -328,7 +333,7 @@ final class CoverFlowView: NSView, LibraryArtView {
             coverLayer.backgroundColor = style.placeholderFill.cgColor
             coverLayer.setLabel(items[index].title, color: style.titleColor)
         } else if let image = loadedImages[index] {
-            coverLayer.setImage(image)
+            coverLayer.setImage(image, gravity: items[index].artGravity)
         } else {
             // One shared bitmap until artwork resolves — never an NSImage.lockFocus bitmap per cover,
             // which is expensive and was a source of main-thread hangs.
@@ -382,11 +387,11 @@ final class CoverFlowView: NSView, LibraryArtView {
             transition.type = .fade
             transition.duration = 0.25
             coverLayer.add(transition, forKey: "contents")
-            coverLayer.setImage(image)
+            coverLayer.setImage(image, gravity: items[index].artGravity)
         } else {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            coverLayer.setImage(image)
+            coverLayer.setImage(image, gravity: items[index].artGravity)
             CATransaction.commit()
         }
     }
@@ -536,10 +541,10 @@ private final class CoverLayer: CALayer {
 
     private var textLayer: CATextLayer?
 
-    func setImage(_ image: NSImage) {
+    func setImage(_ image: NSImage, gravity: CALayerContentsGravity) {
         // An image that will not decode leaves the placeholder up.
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-        show(cgImage, gravity: .resizeAspectFill)
+        show(cgImage, gravity: gravity)
     }
 
     /// `image` on the cover and its reflection: the art, or the placeholder while there is none.

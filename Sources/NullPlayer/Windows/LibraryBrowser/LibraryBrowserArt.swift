@@ -38,9 +38,9 @@ final class LibraryBrowserArt: NSObject {
     // MARK: - Rows
 
     /// A row as the Flow / Tiles views show it.
-    func artItem(for item: LibraryBrowserItem) -> LibraryArtItem {
+    func artItem(for item: LibraryBrowserItem, busy: Bool) -> LibraryArtItem {
         let cacheKey = itemArtwork(for: item).cacheKey
-        return LibraryArtItem(id: item.id, title: item.shownTitle, subtitle: item.info ?? "",
+        return LibraryArtItem(id: item.id, title: item.shownTitle, subtitle: busy ? "Loading…" : (item.info ?? ""),
                               cachedArtwork: { cacheKey.flatMap { LibraryArtwork.cache.object(forKey: NSString(string: $0)) } },
                               art: rowThumbnailSource(for: item, large: true),
                               artAspect: item.type.artAspect)

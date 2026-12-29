@@ -16,8 +16,9 @@ final class ArtTileGridView: NSView, LibraryArtView {
     /// The selected tile.
     private(set) var centerIndex = 0
 
-    /// Largest square tile's width (wide tiles are as much wider as their art is); a row holds as many tiles as keeps them under it, sharing the width
-    /// evenly, so narrowing the window shrinks tiles instead of dropping to fewer, wider ones.
+    /// Largest square tile's width (wide tiles are as much wider as their art is). A row holds as
+    /// many tiles as keeps them under it, sharing the width evenly, so narrowing the window shrinks
+    /// tiles instead of dropping to fewer, wider ones.
     private let maxTileSide: CGFloat = 120
     /// Every tile's art width over height: posters or videos when the whole level is, else square.
     private var artAspect: CGFloat = 1
@@ -176,7 +177,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
     private func makeTile(for index: Int) -> TileLayer {
         let item = items[index]
         let tile = TileLayer(item: item, style: style)
-        tile.setImage(item.loadedArt)
+        tile.setImage(item.loadedArt, gravity: item.artGravity)
         layer?.addSublayer(tile)
         tiles[index] = tile
         return tile
@@ -207,7 +208,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
                 self.resolving.remove(id)
                 guard let preview, let tile = self.tiles[index], self.items.indices.contains(index),
                       self.items[index].id == id else { return }
-                tile.setImage(preview)
+                tile.setImage(preview, gravity: self.items[index].artGravity)
             }
         }
         let preload = LibraryRowThumbnails.preloadOrder(around: visible, count: items.count)
@@ -272,12 +273,9 @@ private final class TileLayer: CALayer {
     private let subtitle = CATextLayer()
     private var backLabel: CATextLayer?
     private(set) var hasImage = false
-    /// Wide art is fitted whole into the square tile of a mixed level; other art fills its tile.
-    private let imageGravity: CALayerContentsGravity
 
     /// A tile with no art yet shows the missing-art picture.
     @MainActor init(item: LibraryArtItem, style: LibraryArtStyle) {
-        imageGravity = item.artAspect > 1 ? .resizeAspect : .resizeAspectFill
         super.init()
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         art.masksToBounds = true
@@ -313,10 +311,7 @@ private final class TileLayer: CALayer {
         }
     }
 
-    override init(layer: Any) {
-        imageGravity = (layer as? TileLayer)?.imageGravity ?? .resizeAspectFill
-        super.init(layer: layer)
-    }
+    override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func layout(art rect: CGRect, labelHeight: CGFloat) {
@@ -326,9 +321,9 @@ private final class TileLayer: CALayer {
         backLabel?.frame = CGRect(x: 0, y: rect.height / 2 - 14, width: rect.width, height: 28)
     }
 
-    func setImage(_ image: CGImage?) {
+    func setImage(_ image: CGImage?, gravity: CALayerContentsGravity) {
         guard let image else { return }
-        art.contentsGravity = imageGravity
+        art.contentsGravity = gravity
         art.contents = image
         hasImage = true
     }

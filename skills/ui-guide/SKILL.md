@@ -1163,7 +1163,8 @@ library's letter-offset paging (inside a container that would rebuild the rows o
 
 - **Tree navigation**: a focus **stack** of the containers drilled into. `isArtItem` covers
   artists, albums, folders, tracks, movies, shows, seasons and episodes across every supported
-  source, and YouTube channels and videos (`youtube-source` § *Cards*). Activating a **track**, **movie** or **episode** plays it; any container (`hasChildren`)
+  source, and YouTube channels and videos (`youtube-source` § *Cards*). Activating a **track**, **movie** or
+  **episode** plays it; any container (`hasChildren`)
   drills in — an **album** into its own screen (below) — the lens expands the row (guarded by `isExpanded`, since
   `toggleExpand` toggles) and pushes its id; the visible level is the container's direct children
   (`indentLevel == parentLevel+1`), so TV follows show → season → episode. A synthetic **‹ Back**
@@ -1198,7 +1199,8 @@ subtitle, the browser's in-memory full-size art (`cachedArtwork`), and the row's
 - Full-size art: `cachedArtwork()`, else `art.load()`. Cover size is keyed to the view **height**
   (minus a reserved bottom label band); a wider window shows **more** covers (`virtualRadius` grows
   with width, capped by `maxRadius`), not bigger ones. An item with a wide `artAspect` (a YouTube video) gets a
-  cover of that shape, and the covers spread by the level's widest. Classic passes
+  cover of that shape, its art fitted whole (`LibraryArtItem.artGravity`, never cropped), and the covers
+  spread by the level's widest. Classic passes
   `flowLabelPlacement: .belowCenteredCover` so its freely stretchable, taller window keeps the title
   attached to the artwork rather than stranded at the bottom edge.
 - Interaction: continuous 1:1 scroll snapped to the nearest cover on release, using the dominant
@@ -1237,11 +1239,12 @@ Missing Album Art** (a `PictureOverrides` picture). It is one shared `CGImage`, 
 
 **`ArtTileGridView`** (Tiles, `Windows/LibraryArt/ArtTileGridView.swift`):
 - Tiles at most 120 pt wide (columns round up against `maxTileSide`, so a narrower window never
-  gets wider tiles; a level of 16:9 YouTube videos allows them 16:9 as wide), sharing a row's width evenly, with title and subtitle under
-  each. Square, or 2:3 posters or 16:9 videos when every item on the level is one
-  (`LibraryArtItem.artAspect`, set from `ItemType.artAspect`: movies, shows and seasons are posters, YouTube
-  videos are 16:9; episodes carry a landscape still and stay square). A mixed level (search results)
-  stays square, with wide art fitted whole inside its tile. Layer-backed and virtualised: only on-screen rows have `TileLayer`s; the view scrolls itself
+  gets wider tiles; a level of 16:9 YouTube videos allows them 16:9 as wide), sharing a row's width
+  evenly, with title and subtitle under each. Square, or 2:3 posters or 16:9 videos when every item on
+  the level is one (`LibraryArtItem.artAspect`, set from `ItemType.artAspect`: movies, shows and seasons
+  are posters, YouTube videos are 16:9; episodes carry a landscape still and stay square). A mixed level
+  (search results) stays square, with wide art fitted whole inside its tile. Layer-backed and
+  virtualised: only on-screen rows have `TileLayer`s; the view scrolls itself
   (no scroller). Click selects (`centerIndex` is the selection), double-click or Return activates,
   arrows move by one or by a row.
 - Art is the 400 px **preview** rendition from `LibraryRowThumbnails` (below), so tiles share loads,

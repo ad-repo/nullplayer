@@ -76,6 +76,25 @@ final class CoverFlowViewTests: XCTestCase {
         XCTAssertLessThan(covers.map(\.bounds.width).max()!, view.bounds.width)
     }
 
+    /// A YouTube video's art is fitted whole into its 16:9 cover, never cropped; square art still fills.
+    func testWideArtIsFittedWholeNotCropped() throws {
+        let art = NSImage(size: NSSize(width: 16, height: 9), flipped: false) { _ in true }
+        let video = LibraryArtItem(id: "video", title: "Video", subtitle: "", cachedArtwork: { art }, art: nil,
+                                   artAspect: LibraryArtItem.videoAspect)
+        let square = LibraryArtItem(id: "square", title: "Square", subtitle: "", cachedArtwork: { art }, art: nil)
+        XCTAssertEqual(video.artGravity, .resizeAspect)
+        XCTAssertEqual(square.artGravity, .resizeAspectFill)
+
+        let view = CoverFlowView()
+        view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
+        view.setItems([video])
+        view.setCenterIndex(0, animated: false)
+        view.layout()
+
+        let covers = try XCTUnwrap(view.layer?.sublayers?.first { !($0 is CATextLayer) }?.sublayers)
+        XCTAssertEqual(covers.map(\.contentsGravity), [.resizeAspect])
+    }
+
     func testBelowCoverLabelPlacementMovesTitleAboveBottomBand() throws {
         let view = CoverFlowView()
         view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)

@@ -252,8 +252,9 @@ start from.
   `LibraryArtItem.videoAspect`), and is fitted whole where a level mixes videos with square cards.
 - Cards take larger images than rows: `rowThumbnailSource(for:large: true)` asks for the video's `hq720`
   thumbnail and a 512 px avatar.
-- The title carries the row's markers (`♫` / `▶` / `✓`). `LibraryBrowserActions.isBusy` puts "Loading…"
-  under a card whose uploads or download are being fetched, and under ‹ Back inside such a channel;
+- The title carries the row's markers (`♫` / `▶` / `✓`). `LibraryBrowserActions.isBusy` says so when a
+  card's uploads or download are being fetched: `LibraryBrowserList` passes it to `LibraryBrowserArt.artItem(for:busy:)`,
+  which sets the card's subtitle to "Loading…"; `LibraryArtLens` says the same on ‹ Back inside such a channel.
   `LibraryBrowserCoordinator.busyChanged` rebuilds the cards when that changes.
 
 #### Column rendering (Channels tab)
