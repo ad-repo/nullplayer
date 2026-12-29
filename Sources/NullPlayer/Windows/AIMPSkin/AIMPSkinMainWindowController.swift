@@ -591,19 +591,9 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         }
     }
 
-    /// Whether the running skin shows `list` only in its deck: the deck's own list, or forms of its
-    /// own for it, every visible one docked (none in a window of its own).
+    /// Whether the running skin shows `list` only in its deck (`AIMPSkinSurfaceSource.isDeckOnly`).
     private func deckOnly(_ list: List) -> Bool {
-        guard let flow = runtime?.flow else { return false }
-        switch source(list.surface) {
-        // The deck's own list (CyberLink PowerPlayer's, Crysis 2 Nanosuite's dock site) lives in it.
-        case .deck: return true
-        case .forms(let forms):
-            let shown = forms.filter { flow.isVisible($0.name) }
-            return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
-        // Never a list's source (`List` has no equalizer): the arm only completes the switch.
-        case .equalizer, .none: return false
-        }
+        runtime.map { source(list.surface).isDeckOnly($0.flow) } ?? false
     }
 
     /// Whether the skin's state shows `surface`: one of its forms, in its window or in its dock site

@@ -52,6 +52,22 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         XCTAssertTrue(controller.managedSkinWindows.isEmpty)
     }
 
+    /// A playlist manager key shows or hides a playlist in a window of its own, and leaves one the deck shows be:
+    /// CyberLink PowerPlayer's hid the list with the bar the key is on (#1299). A docked one hidden, it shows.
+    func testAPlaylistManagerKeyLeavesADockedPlaylistBe() throws {
+        for (docked, visible, asks) in [(true, true, false), (true, false, true), (false, true, true)] {
+            let runtime = AIMPSkinRuntime(skin: try AIMPSkinLoader.load(data: AIMPTestProject.skinWithOwnPlaylist(docked: docked)), player: .probe)
+            defer { runtime.stop() }
+            runtime.state.script["PlaylistWindow"].visible = visible
+            var asked: [AIMPSkinCommand] = []
+            runtime.onAction = { asked.append($0) }
+            let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+            view.runtime = runtime
+            view.perform(try XCTUnwrap(AIMPAction("acPlaylistManager")), at: .zero)
+            XCTAssertEqual(asked, asks ? [.action(.mainShowPlaylist)] : [], "docked \(docked), visible \(visible)")
+        }
+    }
+
     /// A dock site reads visible only while it holds its form, docked and shown, as the layout
     /// draws it: Telos's `DockingState` counter watches its sites' `Visibility` to re-arrange its
     /// columns, so a playlist opened from the menu has to move it.

@@ -85,6 +85,12 @@ extension AIMPSkinMainView {
         case .optionPlugins: ContextMenuBuilder.buildVisualizationsMenu().popUp(positioning: nil, at: point, in: self)
         case .soundEffectsMenu: ContextMenuBuilder.buildEffectsMenu().popUp(positioning: nil, at: point, in: self)
         case .playlistShowPlayable: if !showPlayingRow() { _ = runtime?.showPlayingRow(except: self) }
+        // Not a playlist in the deck: PowerPlayer's key would hide the list with the bar the key is on, and
+        // nothing brought them back (#1299).
+        case .playlistManager:
+            guard let flow = runtime?.flow else { return }
+            let playlist = AIMPSkinSurfaceSource(.playlist, flow: flow)
+            if !playlist.isDeckOnly(flow) || !playlist.isShown(flow) { runtime?.sendToPlayer(.action(.mainShowPlaylist)) }
         case .playlistCrop: commands?.cropSelection(nil)
         case .playlistSelectAll: commands?.selectAll(nil)
         case .playlistPlayFocused: commands?.playSelected(nil)
