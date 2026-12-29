@@ -12,12 +12,12 @@ import Foundation
 /// - Some of AIMP 2's catalog states a pixel offset 1,024 bytes past where its pixels are (a
 ///   palette's room counted twice): the pixels end the file, so they are read from there.
 ///
-/// Read here, not by Classic's `BMPParser`, which decodes a whole file into an `NSImage` and must not
-/// change: AIMP reads a picture's header alone as the skin loads and decodes its pixels later, off
-/// the main thread, into the raw premultiplied BGRA its frames are cut from (`AIMPSkinPixels`); and
-/// AIMP's bitmaps need what Classic's do not: straight 32-bit alpha (and Delphi's all-zero alpha read
-/// as opaque), `BI_BITFIELDS` masks, 16 bits, a palette of `biClrUsed` entries, and the overstated
-/// pixel offset above. Classic's also reads RLE, AIMP's does not.
+/// Read here, not by Classic's `BMPParser`, which decodes a whole file into an `NSImage` and which AIMP
+/// work must not change: AIMP reads a picture's header alone as the skin loads and decodes its pixels
+/// later, off the main thread, into the raw premultiplied BGRA its frames are cut from
+/// (`AIMPSkinPixels`); and AIMP's bitmaps need what Classic's do not: straight 32-bit alpha (and
+/// Delphi's all-zero alpha read as opaque), `BI_BITFIELDS` masks, a palette of `biClrUsed` entries, and
+/// the overstated pixel offset above. Classic's also reads RLE, AIMP's does not.
 ///
 /// Nor by `.wmz`'s `WMPBitmapDecoder`, which has the masks, 16 bits and `biClrUsed` too: it decodes
 /// the whole file at once, as ImageIO's fallback, into straight RGBA under WMP's limits, with no

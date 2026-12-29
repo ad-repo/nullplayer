@@ -47,6 +47,8 @@
   has one, in Flow, Tiles and the list (#1259).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
+- **Classic skins with 16-bit pictures.** Skins such as Matrix_Neo and Butterfingers show their own background.
+  The main window was plain dark (#1316).
 
 ## 1.1.1
 
