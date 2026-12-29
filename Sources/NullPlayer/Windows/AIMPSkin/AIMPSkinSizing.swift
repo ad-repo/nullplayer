@@ -469,13 +469,11 @@ struct AIMPSkinSizing {
         heldHeight.map { CGSize(width: size.width, height: $0) } ?? size
     }
 
-    /// The edges a press at `point` sizes, for a form the user may size: within `edge` of the skin's
-    /// visible edges (`visible`), inside them or out over its soft shadow, in the view's `bounds`. AIMP 5.40
-    /// sizes Black Glass v3.1 from inside its edge alone, a press on its 5-px shadow not sizing; NullPlayer
-    /// takes both (#1296). In view points, `scale` of them per skin pixel.
-    func edges(at point: NSPoint, visible: NSRect, in bounds: NSRect, scale: CGFloat) -> (right: Bool, bottom: Bool)? {
-        guard let edge = edge.map({ $0 * scale }), bounds.contains(point),
-              point.x <= visible.maxX + edge, point.y <= visible.maxY + edge else { return nil }
+    /// The edges a press at `point` sizes, for a form the user may size. `visible` is the skin's visible
+    /// area in view points; the band runs `edge` deep inside its right and bottom edges and as far out
+    /// over the skin's soft shadow, so a press on the shadow sizes too. `scale` view points per skin pixel.
+    func edges(at point: NSPoint, visible: NSRect, scale: CGFloat) -> (right: Bool, bottom: Bool)? {
+        guard let edge = edge.map({ $0 * scale }), visible.insetBy(dx: -edge, dy: -edge).contains(point) else { return nil }
         let right = fixedWidth == nil && !locksWidth && point.x >= visible.maxX - edge
         let bottom = sizesHeight && point.y >= visible.maxY - edge
         return right || bottom ? (right, bottom) : nil

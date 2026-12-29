@@ -172,12 +172,10 @@ final class AIMPSkinMainView: NSView {
     var onFrameAbsent: (() -> Void)?
     /// The colour links `drawnFrame` was drawn under.
     private(set) var drawnFrameLinks: [String: String] = [:]
-    /// The bounds the sizing band runs along (`sizingEdges`): the view's, less
-    /// the margin a skin draws its soft shadow or glow in (mostly transparent: `isSolid`). Clicks pass
-    /// through those pixels to the window behind, so a band measured from the view's own edge
-    /// showed the sizing cursor where a press could not reach it, and none on the visible border.
+    /// The skin's visible area the sizing band runs along (`sizingEdges`): the view's, less the margin
+    /// the skin draws its soft shadow or glow in (mostly transparent: `isSolid`).
     private(set) var sizingBounds = NSRect.zero
-    /// The resize cursor over the sizing band (`sizingEdges`).
+    /// The resize cursor over the sizing band (`sizingCursor`).
     var resizeCursor = ResizeCursorTracker()
     /// The view's size `sizingBounds` was measured at.
     private var sizingBoundsMeasuredAt = NSSize.zero
@@ -611,6 +609,7 @@ final class AIMPSkinMainView: NSView {
         let new = NSRect(x: 0, y: 0, width: bounds.width - right, height: bounds.height - bottom)
         sizingBoundsMeasuredAt = bounds.size
         sizingBounds = new
+        refreshSizingCursor()
     }
 
     /// Measured in skin pixels from the frame, not the view's bounds: a form's view measures its

@@ -891,6 +891,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
     func windowDidMove(_ notification: Notification) {
         guard let window else { return }
         WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
+        skinView.refreshSizingCursor()
     }
 
     /// Minimize All sends the deck last, with the windows docked to it as its children, and its

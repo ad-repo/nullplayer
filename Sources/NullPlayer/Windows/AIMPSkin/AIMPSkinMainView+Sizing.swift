@@ -3,13 +3,27 @@ import AppKit
 extension AIMPSkinMainView {
     // MARK: - Sizing
 
-    /// The edges a press there sizes; nil where the press is not the skin's (a clear pixel, the library
-    /// browser over it). The cursor asks it as the press does, on every move: a cursor rect stayed an arrow
-    /// at times once the window had moved, over an edge that did size (Breeze v1.2.1, #1296).
-    func sizingEdges(at event: NSEvent) -> (right: Bool, bottom: Bool)? {
-        guard sizing.edge != nil, let superview, hitTest(superview.convert(event.locationInWindow, from: nil)) === self else { return nil }
-        return sizing.edges(at: convert(event.locationInWindow, from: nil), visible: sizingBounds.isEmpty ? bounds : sizingBounds,
-                            in: bounds, scale: uiScale)
+    /// The edges a press at `point` (window coordinates) sizes; nil where the press is not the skin's:
+    /// a subview owns the point (the library browser over the band), so AppKit gives it the press.
+    /// The cursor asks the same question as the press does, so it matches what a press would do.
+    func sizingEdges(atWindowPoint point: NSPoint) -> (right: Bool, bottom: Bool)? {
+        guard let superview, hitTest(superview.convert(point, from: nil)) === self else { return nil }
+        return sizing.edges(at: convert(point, from: nil), visible: sizingBounds.isEmpty ? bounds : sizingBounds, scale: uiScale)
+    }
+
+    /// The resize cursor a window point gets: the one its sizing band shows, nil off the band.
+    func sizingCursor(atWindowPoint point: NSPoint) -> NSCursor? {
+        sizingEdges(atWindowPoint: point).flatMap { .resize(horizontal: $0.right, vertical: $0.bottom, top: false, left: false) }
+    }
+
+    /// The band moved under a pointer that did not: a refit, a window move. Sets the cursor the pointer
+    /// would get now, but only when this window is the topmost one under the pointer.
+    func refreshSizingCursor() {
+        guard let window, press.target == nil, sizing.drag == nil else { return }
+        let screen = NSEvent.mouseLocation
+        guard window.frame.contains(screen),
+              NSWindow.windowNumber(at: screen, belowWindowWithWindowNumber: 0) == window.windowNumber else { return }
+        resizeCursor.update(sizingCursor(atWindowPoint: window.convertPoint(fromScreen: screen)))
     }
 
     /// Follows a sizing drag: the window grows from its top-left corner, never below the form's
@@ -73,6 +87,7 @@ extension AIMPSkinMainView {
             // A skin switched meanwhile (`skinDidChange`) is measured anew.
             if skin == self.generation.skin, self.sizing.apply(measure) {
                 self.invalidateContent()
+                self.refreshSizingCursor()
                 if redraws { self.refits.renderWaits = true }
             }
             // A script's sizes waited for it, and are set now, clamped to what the form shows. Dropped
