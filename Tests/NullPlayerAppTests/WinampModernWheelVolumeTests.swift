@@ -31,6 +31,16 @@ final class WinampModernWheelVolumeTests: XCTestCase {
         XCTAssertEqual(host.volume, 0.55, accuracy: 0.001)
     }
 
+    /// A swipe that began over a list brings none of it along.
+    func testWhatAListScrolledIsNoPartOfAStep() throws {
+        let view = try player()
+        try turn(8, precise: true, over: view, x: 50, y: 50)
+        try turn(8, precise: true, over: view, x: 150, y: 10)
+        XCTAssertEqual(host.volume, 0.5, accuracy: 0.001)
+        try turn(5, precise: true, over: view, x: 150, y: 10)
+        XCTAssertEqual(host.volume, 0.55, accuracy: 0.001)
+    }
+
     func testListsKeepTheWheel() throws {
         let view = try player()
         try turn(-1, over: view, x: 50, y: 50)

@@ -2499,6 +2499,8 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // and they worked, which is what "sometimes" meant in the report. Volume, transport and the
         // rest never showed this because every one of their edges is already an event above.
         if previous?.equalizer != snapshot.equalizer { events.append("hostsettle") }
+        // Nor does the clock settle a stopped or paused skin's volume control after the wheel or an arrow key.
+        if previous?.volume != snapshot.volume, !sliderCaptureActive { events.append("hostsettle") }
         // **The host half of the SDK's ambient `<attribute>_onchange` mechanism (W129).** The
         // element half is raised inside the transaction that wrote the attribute
         // (`WMPScriptContext.raiseAttributeChangeHandlers`); these four are attributes of the

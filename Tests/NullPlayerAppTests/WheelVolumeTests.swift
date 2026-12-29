@@ -65,6 +65,33 @@ final class WheelVolumeTests: XCTestCase {
         XCTAssertEqual(asked[1], 0.93, accuracy: 0.001)
     }
 
+    /// With nothing playing there is no clock tick to settle the skin's own volume control.
+    func testAStoppedWMPSkinsControlFollows() async throws {
+        let suite = "WheelVolumeTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let importer = WMPSkinImporter(directoryURL: try WMPSkinTestSupport.temporaryDirectory(), defaults: defaults)
+        _ = try await importer.importSkin(from: try WMPSkinTestSupport.makeArchive([WMPTestArchiveEntry("skin.wms", data: Data("""
+        <THEME><VIEW id="main" width="120" height="80">
+          <CUSTOMSLIDER id="volume" left="0" top="0" width="100" height="10" min="0" max="100"
+                        value="wmpprop:player.settings.volume" value_onchange="theme.savePreference('shown', String(value));"/>
+        </VIEW></THEME>
+        """.utf8))], filename: "Wheel.wmz"))
+        let controller = WMPMainWindowController(importer: importer)
+        func shown() -> Double? {
+            defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("wmp.preferences.") }
+                .compactMap { ($0.value as? [String: String])?["shown"] }.first.flatMap(Double.init)
+        }
+        func wait(for value: Double) async throws {
+            for _ in 0..<300 where abs((shown() ?? -1) - value) > 0.5 { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertEqual(shown() ?? -1, value, accuracy: 0.5)
+        }
+        try await wait(for: 50)
+        try turnWheel(1, over: try XCTUnwrap(controller.window?.contentView as? WMPMainView))
+        XCTAssertEqual(engine.volume, 0.55, accuracy: 0.001)
+        try await wait(for: 55)
+    }
+
     /// A Plexamp skin's wheel scrolls to the queue below the player where it has one, and a trackpad pulls the player.
     func testAPlexampSkinsWheelIsTheVolumeOnlyWhereNothingScrolls() throws {
         for (below, precise, volume) in [(false, false, 0.55), (true, false, 0.5), (false, true, 0.5)] as [(Bool, Bool, Float)] {

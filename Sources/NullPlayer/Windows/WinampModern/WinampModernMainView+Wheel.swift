@@ -6,6 +6,9 @@ extension WinampModernMainView {
     override func scrollWheel(with event: NSEvent) {
         // Fed every event, so a trackpad swipe's first one starts its count.
         let steps = wheelStepper.steps(for: event)
+        // What another taker scrolled is no part of a volume step.
+        var turnsVolume = false
+        defer { if !turnsVolume { wheelStepper = ScrollWheelStepper() } }
         let point = skinPoint(convert(event.locationInWindow, from: nil))
         let delta = event.deltaY > 0 ? -1 : (event.deltaY < 0 ? 1 : 0)
         // The renderer has no scrollbar support, so the wheel is the *only* way down a colour-theme
@@ -45,6 +48,7 @@ extension WinampModernMainView {
             super.scrollWheel(with: event)
             return
         }
+        turnsVolume = true
         if steps != 0 { stepVolume(steps) }
     }
 
