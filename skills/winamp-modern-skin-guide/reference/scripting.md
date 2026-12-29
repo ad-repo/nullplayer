@@ -597,7 +597,7 @@ page, a drawer, a custom list. Two measured facts, both easy to get wrong:
 `WinampModernMainView.scrollWheel` (`WinampModernMainView+Wheel.swift`) therefore handles NullPlayer's
 own surfaces first (the colour-theme list, the playlist holder) and then dispatches to
 `renderer.layout` (`WinampModernScriptRuntime.dispatchWheel`). A turn nobody took is the volume over the
-player window (`isPlayerView`), by Classic's step (`ScrollWheelStepper`, `MainWindowKeys.stepVolume`).
+player window (`isPlayerView`), by Classic's step (`ScrollWheelStepper`, `stepVolume`).
 **A handler that ran is not a turn taken**: the ClassicPro engine's drawer runs two per notch wherever
 the pointer is, testing a flag its `onEnterArea` set and not `isMouseOverRect()`. A turn is the skin's
 when a handler called anything but `isMouseOverRect()`; traced with `WINAMP_MODERN_CALL_TRACE=1`, an idle

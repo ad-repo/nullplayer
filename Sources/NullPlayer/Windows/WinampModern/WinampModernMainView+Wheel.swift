@@ -24,7 +24,8 @@ extension WinampModernMainView {
             needsDisplay = true
             return
         }
-        if let holder = renderer.componentHolder(at: point), holder.kind == .playlist,
+        let holder = renderer.componentHolder(at: point)
+        if let holder, holder.kind == .playlist,
            let rowCount = componentHost?.playlistSnapshot().rows.count {
             guard delta != 0 else { return }
             renderer.scrollPlaylist(byRows: delta, rowCount: rowCount, in: holder.frame,
@@ -40,14 +41,17 @@ extension WinampModernMainView {
         }
         // Then it is the volume, as over Classic's main window. Not over a list, the library's
         // included: it hands on a turn it has no use for.
-        let kind = renderer.componentHolder(at: point)?.kind
-        guard isPlayerView, kind != .playlist, kind != .library else {
+        guard isPlayerView, holder?.kind != .playlist, holder?.kind != .library else {
             super.scrollWheel(with: event)
             return
         }
-        guard steps != 0 else { return }
-        MainWindowKeys.stepVolume(steps)
-        // The engine announces no change, so the skin's slider and readout are told here.
+        if steps != 0 { stepVolume(steps) }
+    }
+
+    /// The same 5% step the arrow keys take (B299), for the wheel and a skin's `VOLUME_UP`/`VOLUME_DOWN`
+    /// buttons. The engine announces no change, so the skin's slider and readout are told here.
+    func stepVolume(_ steps: Int) {
+        host.volume += Double(steps) * 0.05
         updatePlaybackState()
     }
 }

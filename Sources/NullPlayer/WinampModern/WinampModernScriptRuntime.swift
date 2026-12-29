@@ -189,6 +189,8 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// which is why `WINAMP_MODERN_RENDER_XUI`'s `onscriptloaded=false` was mistaken for a dead script
     /// in TASKS §15.6 — it says nothing about execution.
     var dispatchObserver: ((_ event: String, _ program: MakiProgram, _ failure: WalFailure?) -> Void)?
+    /// Told the lowercased name of every method a script calls, while `dispatchWheel` listens.
+    var callObserver: ((_ method: String) -> Void)?
     /// A script has finished an event that moved something, so resolved geometry may have changed and
     /// `onResize` is owed to whatever moved. Called once per outermost event, never mid-event.
     ///
@@ -903,13 +905,10 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         for sink in auxiliaryChangeSinks { sink.changed(change) }
     }
 
-    /// Every call a script makes but `isMouseOverRect()`: how `dispatchWheel` tells that a handler acted.
-    private(set) var wheelRelevantCallCount = 0
-
     func invoke(method: String, on reference: MakiObjectReference, arguments: [MakiValue],
                 program: MakiProgram) throws -> MakiValue {
         let method = method.lowercased()
-        if method != "ismouseoverrect" { wheelRelevantCallCount &+= 1 }
+        callObserver?(method)
         if Self.tracesEveryCall {
             let result = try invokeTraced(method: method, on: reference, arguments: arguments, program: program)
             // The **receiver**, not just the call: "who was this written to" is the question a
