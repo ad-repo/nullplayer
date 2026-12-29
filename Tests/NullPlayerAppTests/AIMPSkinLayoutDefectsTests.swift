@@ -328,14 +328,14 @@ final class AIMPSkinLayoutDefectsTests: XCTestCase {
         view.runtime = runtime
         view.sizing.canvas = CGSize(width: 260, height: 300)
         let bounds = CGRect(x: 0, y: 0, width: 260, height: 300)
-        XCTAssertEqual(view.sizing.edges(at: CGPoint(x: 100, y: 299), in: bounds, scale: 1)?.bottom, true)
+        XCTAssertEqual(view.sizing.edges(at: CGPoint(x: 100, y: 299), visible: bounds, in: bounds, scale: 1)?.bottom, true)
 
         runtime.setVisible("Body", false)
         XCTAssertEqual(view.sizing.canvas, CGSize(width: 260, height: 80), "the caption over the panel")
         XCTAssertFalse(view.sizing.sizesHeight)
         let held = CGRect(x: 0, y: 0, width: 260, height: 80)
-        XCTAssertNil(view.sizing.edges(at: CGPoint(x: 100, y: 79), in: held, scale: 1), "no height drag")
-        XCTAssertEqual(view.sizing.edges(at: CGPoint(x: 259, y: 40), in: held, scale: 1)?.right, true, "the width still sizes")
+        XCTAssertNil(view.sizing.edges(at: CGPoint(x: 100, y: 79), visible: held, in: held, scale: 1), "no height drag")
+        XCTAssertEqual(view.sizing.edges(at: CGPoint(x: 259, y: 40), visible: held, in: held, scale: 1)?.right, true, "the width still sizes")
         XCTAssertEqual(view.sizing.clamped(CGSize(width: 260, height: 500)).height, 80)
         XCTAssertEqual(view.sizing.kept(view.sizing.canvas), CGSize(width: 260, height: 300))
 

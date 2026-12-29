@@ -54,7 +54,7 @@ extension AIMPSkinAIMP2 {
 
     /// What `main.ini` says of the windows rather than their objects.
     struct Settings {
-        /// The window sizes from its edges: version 3's `FormDisableResizing` 0, every version 2 skin.
+        /// The window sizes from its edges: every skin but a version 3 one with `FormDisableResizing` 1.
         var sizingEdge: String?
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`, `SBK`, `SABK`).
         var playlist: [String: String] = [:]
@@ -282,7 +282,7 @@ extension AIMPSkinAIMP2 {
             // Held to a window's sensible bounds: a wild value would not convert back to `Int`.
             let side = { (key: String) in min(max(0, Int(ini["File", key] ?? "") ?? 0), Self.largestSide) }
             let least = CGSize(width: side("FormMinW"), height: side("FormMinH"))
-            return Settings(sizingEdge: ini["File", "FormDisableResizing"] == "0" ? Self.sizingEdge : nil,
+            return Settings(sizingEdge: ini["File", "FormDisableResizing"] == "1" ? nil : Self.sizingEdge,
                             playlist: AIMPSkinAIMP3.playlistSettings(ini), tabs: Self.tabRow(ini["TabCtrl"], fonts: ini["TabCtrl"]),
                             minimumSize: least == .zero ? nil : least)
         }

@@ -47,8 +47,7 @@ extension AIMPSkinMainView {
 
     override func mouseDown(with event: NSEvent) {
         hoverTip.point(at: "", screenPoint: .zero)
-        if let edges = sizing.edges(at: convert(event.locationInWindow, from: nil), in: sizingBounds.isEmpty ? bounds : sizingBounds,
-                                    scale: uiScale) {
+        if let edges = sizing.edges(at: convert(event.locationInWindow, from: nil), visible: visibleSizingBounds, in: bounds, scale: uiScale) {
             sizing.drag = (NSEvent.mouseLocation, sizing.canvas, edges.right, edges.bottom)
             return
         }

@@ -469,12 +469,22 @@ struct AIMPSkinSizing {
         heldHeight.map { CGSize(width: size.width, height: $0) } ?? size
     }
 
-    /// The edges a press at `point` sizes, for a form the user may size; `bounds` and `point` in
-    /// view points, `scale` view points per skin pixel.
-    func edges(at point: NSPoint, in bounds: NSRect, scale: CGFloat) -> (right: Bool, bottom: Bool)? {
-        guard let edge = edge.map({ $0 * scale }), bounds.contains(point) else { return nil }
-        let right = fixedWidth == nil && !locksWidth && point.x >= bounds.maxX - edge
-        let bottom = sizesHeight && point.y >= bounds.maxY - edge
+    /// The strips a drag sizes the form from, right and bottom, nil for a side it does not size: `edge`
+    /// deep inside the skin's visible edges (`visible`) and as far out over its soft shadow, within
+    /// `bounds`. AIMP 5.40 sizes Black Glass v3.1 from inside its edge alone, a press on its 5-px shadow
+    /// moving the window; NullPlayer takes both (#1296). In view points, `scale` of them per skin pixel.
+    func bands(visible: NSRect, in bounds: NSRect, scale: CGFloat) -> (right: NSRect?, bottom: NSRect?) {
+        guard let edge = edge.map({ $0 * scale }) else { return (nil, nil) }
+        let maxX = min(visible.maxX + edge, bounds.maxX), maxY = min(visible.maxY + edge, bounds.maxY)
+        let left = max(visible.maxX - edge, bounds.minX), top = max(visible.maxY - edge, bounds.minY)
+        return (fixedWidth == nil && !locksWidth ? NSRect(x: left, y: bounds.minY, width: maxX - left, height: maxY - bounds.minY) : nil,
+                sizesHeight ? NSRect(x: bounds.minX, y: top, width: maxX - bounds.minX, height: maxY - top) : nil)
+    }
+
+    /// The edges a press at `point` sizes, for a form the user may size (`bands`).
+    func edges(at point: NSPoint, visible: NSRect, in bounds: NSRect, scale: CGFloat) -> (right: Bool, bottom: Bool)? {
+        let bands = bands(visible: visible, in: bounds, scale: scale)
+        let right = bands.right?.contains(point) ?? false, bottom = bands.bottom?.contains(point) ?? false
         return right || bottom ? (right, bottom) : nil
     }
 

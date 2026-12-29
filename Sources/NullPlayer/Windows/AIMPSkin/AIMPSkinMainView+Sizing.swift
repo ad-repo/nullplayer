@@ -5,23 +5,20 @@ extension AIMPSkinMainView {
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        guard let edge = sizing.edge.map({ $0 * uiScale }) else { return }
-        let bounds = sizingBounds.isEmpty ? self.bounds : sizingBounds
-        // A view of fixed width sizes only down (Bento's basic view); one held to its height only
-        // across (RealPlayer 10 with its playlist hidden).
-        guard sizing.fixedWidth == nil else {
-            if sizing.sizesHeight { addCursorRect(NSRect(x: 0, y: bounds.maxY - edge, width: bounds.width, height: edge), cursor: .resizeUpDown) }
+        let bands = sizing.bands(visible: visibleSizingBounds, in: bounds, scale: uiScale)
+        // Overlapping cursor rects have no order: the corner is its own, each side's stops short of it.
+        guard let right = bands.right, let bottom = bands.bottom else {
+            if let right = bands.right { addCursorRect(right, cursor: .resizeLeftRight) }
+            if let bottom = bands.bottom { addCursorRect(bottom, cursor: .resizeUpDown) }
             return
         }
-        guard sizing.sizesHeight else {
-            addCursorRect(NSRect(x: bounds.maxX - edge, y: 0, width: edge, height: bounds.height), cursor: .resizeLeftRight)
-            return
-        }
-        addCursorRect(NSRect(x: bounds.maxX - edge, y: 0, width: edge, height: bounds.height - edge), cursor: .resizeLeftRight)
-        addCursorRect(NSRect(x: 0, y: bounds.maxY - edge, width: bounds.width - edge, height: edge), cursor: .resizeUpDown)
-        addCursorRect(NSRect(x: bounds.maxX - edge, y: bounds.maxY - edge, width: edge, height: edge),
-                      cursor: .diagonalResize(top: false, left: false))
+        addCursorRect(NSRect(x: right.minX, y: right.minY, width: right.width, height: bottom.minY - right.minY), cursor: .resizeLeftRight)
+        addCursorRect(NSRect(x: bottom.minX, y: bottom.minY, width: right.minX - bottom.minX, height: bottom.height), cursor: .resizeUpDown)
+        addCursorRect(right.intersection(bottom), cursor: .diagonalResize(top: false, left: false))
     }
+
+    /// The skin's visible edges once a frame has measured them (`refreshSizingBounds`), else the view's.
+    var visibleSizingBounds: NSRect { sizingBounds.isEmpty ? bounds : sizingBounds }
 
     /// Follows a sizing drag: the window grows from its top-left corner, never below the form's
     /// natural size; each step's frame is drawn in place and its measure refits the window to it.

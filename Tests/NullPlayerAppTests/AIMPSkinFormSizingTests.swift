@@ -79,7 +79,7 @@ final class AIMPSkinFormSizingTests: XCTestCase {
             _ = sizing.apply(AIMPSkinSizing.measure(refit))
         }
         func edges() -> (right: Bool, bottom: Bool)? {
-            sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1)
+            sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), visible: NSRect(origin: .zero, size: sizing.canvas), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1)
         }
         XCTAssertNil(edges(), "the page it opens on locks it")
         turn(to: 1)
@@ -193,7 +193,7 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertNil(skin.index.sizing["Speaker"])
         let sizing = loaded(skin, "Speaker")
         XCTAssertNil(sizing.edge)
-        XCTAssertNil(sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1))
+        XCTAssertNil(sizing.edges(at: NSPoint(x: sizing.canvas.width - 1, y: sizing.canvas.height - 1), visible: NSRect(origin: .zero, size: sizing.canvas), in: NSRect(origin: .zero, size: sizing.canvas), scale: 1))
     }
 
     /// The Mini Player is sized by its band alone, less the side its start page locks (Analogue's and
@@ -369,14 +369,31 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertNil(try skin("VIS", root: locks).index.sizing["VIS"])
     }
 
+    /// Black Glass v3.1's 5-px band (#1296): inside its visible edge, and out over the 5-px shadow around it,
+    /// where a press moved the window. The sides the bands leave out are the ones no press sizes.
+    func testTheBandReachesOverTheShadow() throws {
+        let window = NSRect(x: 0, y: 0, width: 300, height: 400), visible = NSRect(x: 0, y: 0, width: 280, height: 395)
+        let sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 100), edge: 5)
+        func bottom(_ depth: CGFloat) -> Bool? { sizing.edges(at: NSPoint(x: 100, y: window.maxY - depth), visible: visible, in: window, scale: 1)?.bottom }
+        XCTAssertEqual([1, 4, 6, 9].map(bottom), [true, true, true, true])
+        XCTAssertNil(bottom(11), "above the band")
+        XCTAssertNil(sizing.edges(at: NSPoint(x: 290, y: 100), visible: visible, in: window, scale: 1), "no further out than the band is deep")
+
+        let locks = #"<property name="SizeMaximal" value="600,500"/><property name="AllowResizeByWidth" value="False"/>"#
+        let locked = loaded(try skin("VIS", root: locks), "VIS")
+        let bounds = NSRect(origin: .zero, size: locked.canvas), bands = locked.bands(visible: bounds, in: bounds, scale: 1)
+        XCTAssertNil(bands.right, "no cursor on a locked side")
+        XCTAssertNotNil(bands.bottom)
+    }
+
     /// One side locked: the other sizes, the locked one keeps its natural size and has no band.
     func testAFormLockingOneSideSizesTheOther() throws {
         let locks = #"<property name="SizeMaximal" value="600,500"/><property name="AllowResizeByHeight" value="False"/>"#
         var sizing = loaded(try skin("VIS", root: locks), "VIS")
         XCTAssertEqual(sizing.maximum, CGSize(width: 600, height: sizing.minimum.height))
         let bounds = NSRect(origin: .zero, size: sizing.canvas)
-        XCTAssertNil(sizing.edges(at: NSPoint(x: 50, y: bounds.maxY - 1), in: bounds, scale: 1), "no band along the locked side")
-        XCTAssertEqual(sizing.edges(at: NSPoint(x: bounds.maxX - 1, y: 20), in: bounds, scale: 1)?.right, true)
+        XCTAssertNil(sizing.edges(at: NSPoint(x: 50, y: bounds.maxY - 1), visible: bounds, in: bounds, scale: 1), "no band along the locked side")
+        XCTAssertEqual(sizing.edges(at: NSPoint(x: bounds.maxX - 1, y: 20), visible: bounds, in: bounds, scale: 1)?.right, true)
         sizing.drag = (NSPoint(x: 0, y: 0), sizing.canvas, true, true)
         XCTAssertEqual(sizing.dragged(to: NSPoint(x: 100, y: -100), scale: 1), CGSize(width: bounds.width + 100, height: bounds.height))
     }

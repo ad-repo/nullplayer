@@ -67,6 +67,9 @@ An AIMP 3.0 deck (`MainFrame.xml`) sizes from its edges where `main.ini`'s `[Mai
 `SizingHitTestAreaWidth`. Its root `layout` locks a side with `AllowResizeByWidth`/`AllowResizeByHeight`
 `0`: one side locked, it sizes by the other alone (AIMP 5.40 grows Millenium AIO v1.0 from its
 bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475).
+The band a drag sizes from (`AIMPSkinSizing.bands`, the cursor's too) runs that deep inside the skin's visible
+edge and as far out over its soft shadow. AIMP 5.40 takes only the inside: on Black Glass v3.1, whose shadow is
+5 px, a press 8 px up sizes and one at 1 or 4 px does not, which read as "no resize" (#1296).
 
 ## Items
 
