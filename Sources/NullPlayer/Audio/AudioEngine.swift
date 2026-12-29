@@ -495,6 +495,10 @@ class AudioEngine {
         }
     }
     
+    /// The CLI's `--repeat-all` on a cast. Local playback repeats by reloading the queue when it runs out, but
+    /// by then a cast has stopped its device.
+    var repeatsCastQueue = false
+
     /// Repeat mode
     var repeatEnabled: Bool = false {
         didSet {
@@ -1008,6 +1012,10 @@ class AudioEngine {
     /// Prevents the time-update timer from reusing the previous track's near-end clock
     /// against the next track's duration during the async Sonos/DLNA handoff.
     var isAdvancingCastTrack = false
+
+    /// Counts each cast of a row the engine starts (`castCurrentRow`). A queue-end stop that is still
+    /// running compares it to see whether a newer cast has taken over.
+    var castRowAttempt = 0
     
     /// Whether video casting is active (from video player)
     var isVideoCastingActive: Bool {

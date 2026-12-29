@@ -17,5 +17,7 @@ ffmpeg -v error -f lavfi \
 The `.m4a` suffix reproduces valid MPEG-4 Opus downloads. FFmpeg's default M4A
 muxer rejects Opus, hence the explicit `-f mp4`.
 
+`tone.opus` is the same source in its native Ogg container (without `-f mp4`).
+
 `aac-in-m4a.m4a` is the same source encoded with `-c:a aac -b:a 96k` (without
 `-f mp4`), a control for the existing native M4A path.
