@@ -49,25 +49,35 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
     // mutator here reads the selection before calling the engine and writes it after.
 
     func playlistSnapshot() -> WinampModernPlaylistSnapshot {
-        let rows = engine.playlist.enumerated().map { playlistRow($1, at: $0) }
-        return WinampModernPlaylistSnapshot(rows: rows,
-                                            currentIndex: engine.currentIndex,
-                                            selectedIndex: selectedRow < rows.count ? selectedRow : -1,
-                                            selectedRows: selectedRows.filter { $0 < rows.count })
+        let playlist = engine.playlist, currentIndex = engine.currentIndex
+        // By index: iterating copies each whole track, most of the cost with a long queue.
+        var totalDuration: TimeInterval = 0, hasUnknownLength = false
+        for index in playlist.indices {
+            let duration = playlist[index].duration ?? 0
+            totalDuration += duration
+            if duration <= 0 { hasUnknownLength = true }
+        }
+        return WinampModernPlaylistSnapshot(
+            rows: .init(count: playlist.count) { Self.playlistRow(playlist[$0], isCurrent: $0 == currentIndex) },
+            currentIndex: currentIndex,
+            selectedIndex: selectedRow < playlist.count ? selectedRow : -1,
+            selectedRows: selectedRows.filter { $0 < playlist.count },
+            totalDuration: totalDuration, hasUnknownLength: hasUnknownLength)
     }
 
     func playlistRow(at index: Int) -> WinampModernPlaylistRow? {
         let playlist = engine.playlist
-        return playlist.indices.contains(index) ? playlistRow(playlist[index], at: index) : nil
+        guard playlist.indices.contains(index) else { return nil }
+        return Self.playlistRow(playlist[index], isCurrent: index == engine.currentIndex)
     }
 
     var playlistTrackCount: Int { engine.playlist.count }
 
-    private func playlistRow(_ track: Track, at index: Int) -> WinampModernPlaylistRow {
+    private static func playlistRow(_ track: Track, isCurrent: Bool) -> WinampModernPlaylistRow {
         var row = WinampModernPlaylistRow(
             title: track.title,
             duration: track.duration ?? 0,
-            isCurrent: index == engine.currentIndex,
+            isCurrent: isCurrent,
             artist: track.artist ?? "",
             album: track.album ?? "",
             filePath: track.url.isFileURL ? track.url.path : track.url.absoluteString

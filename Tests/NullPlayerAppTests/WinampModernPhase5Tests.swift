@@ -184,7 +184,7 @@ final class WinampModernPhase5Tests: XCTestCase {
         XCTAssertEqual(snapshot.rows.count, 4)
         XCTAssertEqual(snapshot.rows[1].title, "Song 1")
         // What a script reads track by track answers as the snapshot does.
-        XCTAssertEqual((0..<4).map { bridge.playlistRow(at: $0) }, snapshot.rows)
+        XCTAssertEqual((0..<4).map { bridge.playlistRow(at: $0) }, Array(snapshot.rows))
         XCTAssertNil(bridge.playlistRow(at: 4))
         XCTAssertNil(bridge.playlistRow(at: -1))
         XCTAssertEqual(bridge.playlistTrackCount, 4)
@@ -197,6 +197,30 @@ final class WinampModernPhase5Tests: XCTestCase {
         bridge.playlistPlay(row: 99)
         bridge.playlistRemove(row: -1)
         XCTAssertEqual(bridge.playlistSnapshot().rows.count, 3)
+    }
+
+    /// The status line is asked for on every clock tick, so it must not cost a row for every track.
+    func testThePlaylistStatusLineReadsOnlyTheSelectedRows() {
+        var read: [Int] = []
+        let rows = WinampModernPlaylistRows(count: 20_000) {
+            read.append($0)
+            return WinampModernPlaylistRow(title: "", duration: 60, isCurrent: false)
+        }
+        let snapshot = WinampModernPlaylistSnapshot(rows: rows, currentIndex: 0, selectedIndex: 7, selectedRows: [7],
+                                                    totalDuration: 1_200, hasUnknownLength: true)
+        XCTAssertEqual(snapshot.infoLine, "1:00/20:00+")
+        XCTAssertEqual(read, [7])
+    }
+
+    func testThePlaylistBridgeSumsTheQueuesLengths() {
+        let engine = AudioEngine(), bridge = WinampModernComponentBridge(engine: engine)
+        let track = { Track(url: URL(string: "about:blank")!, title: "", duration: $0) }
+        engine.setPlaylistTracks([track(60), track(30)])
+        bridge.playlistSelect(row: 1)
+        XCTAssertEqual(bridge.playlistSnapshot().infoLine, "0:30/1:30")
+        engine.setPlaylistTracks([track(60), track(nil)])
+        bridge.playlistSelect(row: 0)
+        XCTAssertEqual(bridge.playlistSnapshot().infoLine, "1:00/1:00+")
     }
 
     /// The selection bar is the "now playing" marker in every skin whose palette names no distinct

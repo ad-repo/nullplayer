@@ -202,8 +202,27 @@ struct WinampModernPlaylistRow: Equatable {
     }
 }
 
+/// The queue's rows, each made when it is read: a skin asks for the snapshot several times a second and
+/// on every repaint, and a queue can hold many thousands of tracks of which a window shows a few dozen.
+struct WinampModernPlaylistRows: RandomAccessCollection, Equatable {
+    let startIndex = 0
+    let endIndex: Int
+    private let row: (Int) -> WinampModernPlaylistRow
+
+    init(count: Int, row: @escaping (Int) -> WinampModernPlaylistRow) {
+        endIndex = count
+        self.row = row
+    }
+
+    init(_ rows: [WinampModernPlaylistRow]) { self.init(count: rows.count) { rows[$0] } }
+
+    subscript(index: Int) -> WinampModernPlaylistRow { row(index) }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.elementsEqual(rhs) }
+}
+
 struct WinampModernPlaylistSnapshot: Equatable {
-    var rows: [WinampModernPlaylistRow]
+    var rows: WinampModernPlaylistRows
     var currentIndex: Int
     var selectedIndex: Int
     /// Every selected row, which `PE_SEL`'s Select All / Invert and `PE_REM`'s Crop work on.
@@ -215,16 +234,28 @@ struct WinampModernPlaylistSnapshot: Equatable {
     var trackCount: Int
     /// Summed duration of the whole queue, in seconds.
     var totalDuration: TimeInterval
+    /// Whether a row's length is unknown, which leaves it out of `totalDuration`.
+    var hasUnknownLength: Bool
 
     init(rows: [WinampModernPlaylistRow], currentIndex: Int, selectedIndex: Int,
          selectedRows: Set<Int>? = nil,
          trackCount: Int? = nil, totalDuration: TimeInterval? = nil) {
+        self.init(rows: WinampModernPlaylistRows(rows), currentIndex: currentIndex, selectedIndex: selectedIndex,
+                  selectedRows: selectedRows ?? (selectedIndex >= 0 ? [selectedIndex] : []),
+                  trackCount: trackCount,
+                  totalDuration: totalDuration ?? rows.reduce(0) { $0 + $1.duration },
+                  hasUnknownLength: rows.contains { $0.duration <= 0 })
+    }
+
+    init(rows: WinampModernPlaylistRows, currentIndex: Int, selectedIndex: Int, selectedRows: Set<Int>,
+         trackCount: Int? = nil, totalDuration: TimeInterval, hasUnknownLength: Bool) {
         self.rows = rows
         self.currentIndex = currentIndex
         self.selectedIndex = selectedIndex
-        self.selectedRows = selectedRows ?? (selectedIndex >= 0 ? [selectedIndex] : [])
+        self.selectedRows = selectedRows
         self.trackCount = trackCount ?? rows.count
-        self.totalDuration = totalDuration ?? rows.reduce(0) { $0 + $1.duration }
+        self.totalDuration = totalDuration
+        self.hasUnknownLength = hasUnknownLength
     }
 
     /// The row at `index`, or nil off either end.
@@ -242,8 +273,7 @@ struct WinampModernPlaylistSnapshot: Equatable {
     var infoLine: String {
         let selected = selectedRows.union(selectedIndex >= 0 ? [selectedIndex] : [])
             .reduce(0.0) { $0 + (rows.indices.contains($1) ? rows[$1].duration : 0) }
-        let partial = rows.contains { $0.duration <= 0 } ? "+" : ""
-        return "\(Self.clock(selected))/\(Self.clock(totalDuration))\(partial)"
+        return "\(Self.clock(selected))/\(Self.clock(totalDuration))\(hasUnknownLength ? "+" : "")"
     }
 
     private static func clock(_ duration: TimeInterval) -> String {
