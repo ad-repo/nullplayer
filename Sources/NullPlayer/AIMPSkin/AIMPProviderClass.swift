@@ -81,9 +81,15 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
     /// A player knob a skin may declare and drive under its own name: speed, pitch, bass, enhancer
     /// and the four sound effects. Not the EQ, nor volume and balance, which are read as the player's.
     static func isPlayerKnob(_ name: String) -> Bool {
-        switch AIMPSkinProvider(player: name) {
-        case .speed?, .pitch?, .trueBass?, .enhancer?, .soundEffect?: true
-        default: false
+        AIMPSkinProvider(player: name)?.isEffect ?? false
+    }
+
+    /// The effects the player has beside its volume: the speed, the pitch, the bass, the enhancer and the four
+    /// sound effects. Where `isPlayerKnob` and `effectDefault` take their membership.
+    var isEffect: Bool {
+        switch self {
+        case .speed, .pitch, .trueBass, .enhancer, .soundEffect: true
+        case .volume, .balance, .position, .preamp, .equalizerBand, .named: false
         }
     }
 
@@ -120,11 +126,8 @@ enum AIMPSkinProvider: Hashable, Sendable, CustomStringConvertible {
     /// Where an effect, the speed or the pitch does nothing, 0–1: 1× speed, no shift, the effect off. Nil for
     /// the rest, which have no such place (the volume) or are not effects (the equalizer).
     var effectDefault: Double? {
-        switch self {
-        case .speed: return value(script: 1)
-        case .pitch, .trueBass, .enhancer, .soundEffect: return value(script: 0)
-        case .volume, .balance, .position, .preamp, .equalizerBand, .named: return nil
-        }
+        guard isEffect else { return nil }
+        return value(script: self == .speed ? 1 : 0)
     }
 
     /// A value 0–1 in the script's units (`value(script:)` the other way).

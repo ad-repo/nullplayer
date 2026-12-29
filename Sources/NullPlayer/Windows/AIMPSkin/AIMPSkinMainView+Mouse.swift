@@ -61,6 +61,7 @@ extension AIMPSkinMainView {
         }
         guard let target = pressed, !target.kind.movesWindow else { return drag.begin(event) }
         // Before the press begins, so nothing drags what it reset: the first click moved the slider there.
+        // Returning without a press also makes `mouseUp` ignore the release (`press.end()` is nil): keep it so.
         if event.clickCount == 2, resetEffect(target) { return }
         let under = target.kind.passesDragsThrough ? draggable(at: canvasPoint(event)) : nil
         press.begin(target, under: under.map { ($0, event.locationInWindow) })
