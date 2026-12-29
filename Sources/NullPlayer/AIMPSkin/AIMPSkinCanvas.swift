@@ -44,20 +44,22 @@ struct AIMPSkinCanvas {
         }
         let tiled = image.fill == .tile
         let isSliced = m != .init() && m.left + m.right <= sw && m.top + m.bottom <= sh
-        if tiled, !isSliced { return tile(source, in: rect) }
+        if tiled, !isSliced { tile(source, in: rect); return }
         // A large one is made once per picture, size and scale and drawn as made: stretching its
         // middle again every frame cost M5 (a 58-px shadow and a 30-px panel over its window, at 2×)
         // most of its 42 ms a frame, and CYBERWAVE's plain pictures most of its 15 ms (#1295).
+        // A sliced raster keeps CoreGraphics' default quality, as it always has; a plain one is
+        // resampled at the caller's quality, as the direct draw it replaces used.
         let device = context.userSpaceToDeviceSpaceTransform
         let scale = (device.a * device.a + device.b * device.b).squareRoot()
         let width = Int((rect.width * scale).rounded()), height = Int((rect.height * scale).rounded())
         if rect.width * rect.height > 4_096, scale > 0, isSliced || width != sw || height != sh,
-           let made = Self.stretched(source, margins: isSliced ? m : nil, tiled: tiled, insideOut: centred, width: width, height: height,
+           let made = Self.resampled(source, margins: isSliced ? m : nil, tiled: tiled, insideOut: centred, width: width, height: height,
                                      scale: scale, quality: isSliced ? .default : context.interpolationQuality) {
             drawUpright(made, in: rect)
             return
         }
-        guard isSliced else { return drawUpright(source, in: rect) }
+        guard isSliced else { drawUpright(source, in: rect); return }
         nineSlice(source, margins: m, tiled: tiled, insideOut: centred, in: rect)
     }
 
@@ -136,8 +138,8 @@ struct AIMPSkinCanvas {
 
     private struct Stretched: Hashable, Sendable {
         let source: ObjectIdentifier
-        /// Empty for a plain picture, stretched whole.
-        let margins: [Int]
+        /// Nil for a plain picture, stretched whole.
+        let margins: AIMPSkinImage.Margins?
         let tiled: Bool
         let insideOut: Bool
         let width: Int
@@ -147,15 +149,15 @@ struct AIMPSkinCanvas {
         let quality: CGInterpolationQuality.RawValue
     }
 
-    /// Made pictures, each with its source held weakly (`AIMPDerivedImage`): room for all a few windows draw.
-    private static let stretchings = AIMPSkinCache<Stretched, AIMPDerivedImage>(limit: 256, byteLimit: 256 << 20) { $0.image?.aimpCacheBytes ?? 0 }
+    /// Made pictures, each with its source held weakly (`AIMPDerivedImage`), kept within `byteLimit`.
+    private static let stretchings = AIMPSkinCache<Stretched, AIMPDerivedImage>(limit: 64, byteLimit: 256 << 20) { $0.image?.aimpCacheBytes ?? 0 }
 
     /// `source` nine-sliced by `margins`, or stretched whole without them, into `width`×`height` device pixels,
     /// `scale` of them a skin pixel, resampled at `quality`.
-    private static func stretched(_ source: CGImage, margins m: AIMPSkinImage.Margins?, tiled: Bool, insideOut: Bool,
+    private static func resampled(_ source: CGImage, margins m: AIMPSkinImage.Margins?, tiled: Bool, insideOut: Bool,
                                   width: Int, height: Int, scale: CGFloat, quality: CGInterpolationQuality) -> CGImage? {
         guard width > 0, height > 0, width * height <= 16_000_000 else { return nil }
-        let key = Stretched(source: ObjectIdentifier(source), margins: m.map { [$0.left, $0.top, $0.right, $0.bottom] } ?? [], tiled: tiled,
+        let key = Stretched(source: ObjectIdentifier(source), margins: m, tiled: tiled,
                             insideOut: insideOut, width: width, height: height, scale: scale, quality: quality.rawValue)
         return stretchings.value(key, isValid: { $0.isMade(from: source) }) {
             guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -289,7 +291,7 @@ struct AIMPSkinCanvas {
     /// `piece` stretched over `rect`. A piece of one opaque colour (a panel's middle: every middle
     /// A4 Negative slices is one colour) is that colour wherever it is sampled, so the rect is filled
     /// with it: the same pixels without resampling the whole rect, which at a new size (a sizing
-    /// drag: a new slicing every frame, `stretched`) was 70% of a frame.
+    /// drag: a new slicing every frame, `resampled`) was 70% of a frame.
     // ponytail: the colour is scanned per draw (a fresh CGImage crop each frame, so no identity cache):
     // up to 9 pieces of at most 4,096 px a frame. Ceiling: a profile shows it; then cache by (source, slice).
     private func drawStretched(_ piece: CGImage, in rect: CGRect) {

@@ -705,9 +705,10 @@ final class AIMPSkinImageTests: XCTestCase {
         }
     }
 
-    /// A plain picture stretched over a rect of more than 4,096 px is resampled once and kept, not every frame
-    /// (CYBERWAVE, #1295). One kept for a whole-number scale, hard-edged, is not drawn at another, smoothed.
-    func testALargePlainPictureIsKeptAtEachQuality() throws {
+    /// A plain picture stretched over a rect of more than 4,096 px paints its pixels at each quality (CYBERWAVE,
+    /// #1295), twice over so a made picture is drawn again. Hard-edged at `.none`, smoothed at `.high`: the quality
+    /// is in the made picture's key, so one never stands in for the other. Does not check the cache's reuse.
+    func testALargePlainPictureIsPaintedAtEachQuality() throws {
         let halves = Self.ase(width: 2, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget()) { x, _ in x == 0 ? 10 : 200 }
         for _ in 0..<2 {
             let hard = try Self.painted(halves, width: 100, height: 50, quality: .none)
