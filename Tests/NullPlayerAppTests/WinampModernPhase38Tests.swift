@@ -50,7 +50,8 @@ final class WinampModernPhase38Tests: XCTestCase {
 
     // MARK: - The TrueType path
 
-    func testThreeAlignmentsDrawAtThreeHeights() throws {
+    /// `bottom` draws a line at the top, as Winamp draws Big Bento's song info.
+    func testThreeAlignmentsDrawAtTwoHeights() throws {
         let scene = try makeScene(markup: """
               <text id="a" x="0" y="0" w="100" h="60" fontsize="12" color="255,255,255"
                     align="center" valign="top" text="Xy"/>
@@ -64,7 +65,7 @@ final class WinampModernPhase38Tests: XCTestCase {
         let bottom = try XCTUnwrap(scene.textCentreY(inColumns: 200..<300))
 
         XCTAssertLessThan(top, centre, "`top` sits above `center` in the box")
-        XCTAssertLessThan(centre, bottom, "`bottom` sits below `center` in the box")
+        XCTAssertEqual(bottom, top, accuracy: 0.001)
         XCTAssertEqual(centre, 30, accuracy: 4, "a centred string straddles the middle of its box")
     }
 
