@@ -551,7 +551,6 @@ final class SubsonicManager {
     // MARK: - Playlist Management
     
     /// Create a new playlist
-    /// On main, as `PlaylistSaver` is: no other server can be connected between its check of the tracks' and this.
     @MainActor
     func createPlaylist(name: String, songIds: [String] = []) async throws {
         guard let client = serverClient else { return }

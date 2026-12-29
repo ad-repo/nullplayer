@@ -24,6 +24,7 @@ final class ServerPlaylistChangeTests: XCTestCase {
         JellyfinManager.shared.servers.filter { $0.name == "stub" }.forEach { JellyfinManager.shared.removeServer(id: $0.id) }
         EmbyManager.shared.servers.filter { $0.name == "stub" }.forEach { EmbyManager.shared.removeServer(id: $0.id) }
         for (key, id) in savedServers { UserDefaults.standard.set(id, forKey: key) }
+        ServerStub.listDelays = []
         ServerStub.exchangeDefaultConfiguration()
         (savedSource ?? .local).save()
     }

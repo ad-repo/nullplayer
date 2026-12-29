@@ -553,7 +553,6 @@ final class EmbyManager {
     }
 
     /// Create a playlist of `itemIds` and refresh the cached list so it shows at once.
-    /// On main, as `PlaylistSaver` is: no other server can be connected between its check of the tracks' and this.
     @MainActor
     func createPlaylist(name: String, itemIds: [String]) async throws {
         guard let client = serverClient else { throw EmbyClientError.serverOffline }

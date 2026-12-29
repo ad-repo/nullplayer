@@ -806,7 +806,6 @@ class PlexManager {
     }
 
     /// Create an audio playlist of `ratingKeys` and refresh the cached list so it shows at once.
-    /// On main, as `PlaylistSaver` is: no other server can be connected between its check of the tracks' and this.
     @MainActor
     func createPlaylist(name: String, ratingKeys: [String]) async throws {
         guard let client = serverClient else { throw PlexServerError.serverOffline }
@@ -815,8 +814,9 @@ class PlexManager {
         // An empty cache sends the next reader to the server, but a later save's list stays.
         playlistRevision += 1
         let revision = playlistRevision
-        guard (try? await fetchPlaylists()) == nil, serverClient?.server.id == client.server.id,
-              revision == playlistRevision else { return }
+        // A refresh that fails leaves the cache empty; one that succeeds has already stored its list.
+        let refreshFailed = (try? await fetchPlaylists()) == nil
+        guard refreshFailed, serverClient?.server.id == client.server.id, revision == playlistRevision else { return }
         cachedPlaylists = []
         NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
     }
