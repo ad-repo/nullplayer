@@ -707,7 +707,7 @@ final class AIMPSkinImageTests: XCTestCase {
 
     /// A plain picture stretched over a rect of more than 4,096 px paints its pixels at each quality (CYBERWAVE,
     /// #1295), twice over so a made picture is drawn again. Hard-edged at `.none`, smoothed at `.high`: the quality
-    /// is in the made picture's key, so one never stands in for the other. Does not check the cache's reuse.
+    /// is in the made picture's key, so one never stands in for the other.
     func testALargePlainPictureIsPaintedAtEachQuality() throws {
         let halves = Self.ase(width: 2, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget()) { x, _ in x == 0 ? 10 : 200 }
         for _ in 0..<2 {
@@ -716,6 +716,19 @@ final class AIMPSkinImageTests: XCTestCase {
             let smooth = try Self.painted(halves, width: 100, height: 50, quality: .high)[25]
             XCTAssertTrue(smooth.contains { $0 > 60 && $0 < 150 }, "smoothed between its two pixels")
         }
+    }
+
+    /// A made picture is reused, not made again, also after a long animation's worth of others (PowerPlayer
+    /// cycles 411 frames, #1295).
+    func testAMadePictureIsKeptThroughALongAnimation() throws {
+        let frames = Self.ase(width: 2, height: 100, frames: 100, stacked: true, budget: AIMPSkinPixelBudget()) { x, y in UInt8(1 + x + y) }
+        let sources = try (0..<100).map { try XCTUnwrap(frames.frame($0)) }
+        func made(_ source: CGImage) throws -> CGImage {
+            try XCTUnwrap(AIMPSkinCanvas.resampled(source, margins: nil, tiled: false, insideOut: false,
+                                                   width: 100, height: 50, scale: 1, quality: .high))
+        }
+        let first = try sources.map(made)
+        for (source, picture) in zip(sources, first) { XCTAssertTrue(try made(source) === picture) }
     }
 
     /// `image` painted into a `width`×`height` rect: each row's blue, top row first.

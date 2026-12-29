@@ -150,12 +150,14 @@ struct AIMPSkinCanvas {
     }
 
     /// Made pictures, each with its source held weakly (`AIMPDerivedImage`), kept within `byteLimit`.
-    private static let stretchings = AIMPSkinCache<Stretched, AIMPDerivedImage>(limit: 64, byteLimit: 256 << 20) { $0.image?.aimpCacheBytes ?? 0 }
+    // 512 entries: CyberLink PowerPlayer's 411 frames of animated pictures over 4,096 px, drawn at 2× in one cycle, all
+    // missed at 64 (~500 µs a draw, against 305 µs drawn direct) and hit at 512 (130–200 µs), within the byte limit.
+    private static let stretchings = AIMPSkinCache<Stretched, AIMPDerivedImage>(limit: 512, byteLimit: 256 << 20) { $0.image?.aimpCacheBytes ?? 0 }
 
     /// `source` nine-sliced by `margins`, or stretched whole without them, into `width`×`height` device pixels,
-    /// `scale` of them a skin pixel, resampled at `quality`.
-    private static func resampled(_ source: CGImage, margins m: AIMPSkinImage.Margins?, tiled: Bool, insideOut: Bool,
-                                  width: Int, height: Int, scale: CGFloat, quality: CGInterpolationQuality) -> CGImage? {
+    /// `scale` of them a skin pixel, resampled at `quality`. Internal for the tests.
+    static func resampled(_ source: CGImage, margins m: AIMPSkinImage.Margins?, tiled: Bool, insideOut: Bool,
+                          width: Int, height: Int, scale: CGFloat, quality: CGInterpolationQuality) -> CGImage? {
         guard width > 0, height > 0, width * height <= 16_000_000 else { return nil }
         let key = Stretched(source: ObjectIdentifier(source), margins: m, tiled: tiled,
                             insideOut: insideOut, width: width, height: height, scale: scale, quality: quality.rawValue)
