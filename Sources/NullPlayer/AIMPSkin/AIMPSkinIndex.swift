@@ -206,7 +206,8 @@ struct AIMPSkinIndex: Sendable {
     /// Whether a control draws the playlists as tabs.
     var drawsPlaylistTabs: Bool { controls.contains { $0.kind.drawsPlaylistTabs } }
     /// Whether one does, or a click on one or an item of the skin's own menus lists them (`pmPlaylistList`).
-    /// A skin without any never has the library source's looked up, which for a server is a request.
+    /// A skin without any has the library source's looked up only by a menu that offers them (`SourcePlaylistMenu`):
+    /// for a server that is a request.
     var needsSourcePlaylists: Bool {
         func lists(_ item: AIMPSkinCustomMenu.Item) -> Bool { item.press == .menu(.playlistList) || item.items.contains(where: lists) }
         return drawsPlaylistTabs || controls.contains { [$0.input.press, $0.input.rightClick].contains(.menu(.playlistList)) }

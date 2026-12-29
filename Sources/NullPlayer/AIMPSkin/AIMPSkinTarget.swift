@@ -204,6 +204,8 @@ enum AIMPSkinPopup: Sendable, Equatable {
     /// The playlists the tabs show (`pmPlaylistList`), the open one checked: AIMP 5.40's way to those
     /// out of view. The playlist's own menu where there are none.
     case playlistList
+    /// A right-click on the tabs (`pmPlaylistTabs`): the playlist's own menu, those playlists first in it.
+    case playlistTabs
     /// The EQ presets.
     case equalizer
     /// The library window's own menu (`pmMLMisc`, `pmMLMainMenu`): adding to the library and
@@ -242,8 +244,9 @@ enum AIMPSkinPopup: Sendable, Equatable {
         switch name {
         case "pmManagePlaylist": self = .managePlaylist
         case "pmPlaylistList": self = .playlistList
-        // NullPlayer has one playlist: AIMP's playlist tabs and bookmarks menus are its menu.
-        case "pmPlaylistMain", "pmMisc", "pmPlaylistTabs", "pmNewPlaylist", "pmPlayingFileBookmarks":
+        case "pmPlaylistTabs": self = .playlistTabs
+        // NullPlayer has one queue: AIMP's new playlist and bookmarks menus are its menu.
+        case "pmPlaylistMain", "pmMisc", "pmNewPlaylist", "pmPlayingFileBookmarks":
             self = .playlist
         case "pmStopOptions": self = .sleepTimer
         case "pmUtilities": self = .utilities

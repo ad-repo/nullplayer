@@ -16,6 +16,8 @@
   were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
   Style** picks Glass, Cat's-Eye, Steel or Galaxy, and **Marble Size** Small, Medium or Large. On Apple silicon
   MacBooks they roll as you tilt the Mac. The Dock stops them, and lifts them when it slides in (#1281).
+- **Open Playlist in every skin.** Right-click a playlist window for **Open Playlist**: the playlists of the
+  source your library is on. Choosing one replaces the queue and plays it (#1255).
 - **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
 

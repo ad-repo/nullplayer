@@ -70,8 +70,7 @@ enum LibraryPlayable {
             QueuePlaylist(name: name, id: EQProfileScope.source(source, serverId: serverId) + ":" + id)
         }
         switch self {
-        case .localPlaylist(let url):
-            return QueuePlaylist(name: url.deletingPathExtension().lastPathComponent, id: url.standardizedFileURL.absoluteString)
+        case .localPlaylist(let url): return QueuePlaylist(file: url)
         case .plexPlaylist(let playlist): return server(.plex, PlexManager.shared.currentServer?.id, playlist.id, playlist.title)
         case .subsonicPlaylist(let playlist): return server(.subsonic, SubsonicManager.shared.currentServer?.id, playlist.id, playlist.name)
         case .jellyfinPlaylist(let playlist): return server(.jellyfin, JellyfinManager.shared.currentServer?.id, playlist.id, playlist.name)
