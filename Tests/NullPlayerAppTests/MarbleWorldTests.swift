@@ -97,7 +97,7 @@ final class MarbleWorldTests: XCTestCase {
     func testMarblesOnScreenTakeANewSize() {
         let (world, renderer) = world(6)
         step(renderer, seconds: 3)
-        for size in [MarbleSize.large, .small] {
+        for size in [MarbleSize.large, .small, .extraSmall] {
             world.setMarbleSize(size)
             step(renderer, seconds: 8)
             for index in 0..<6 {
@@ -291,6 +291,48 @@ final class MarbleWorldTests: XCTestCase {
         XCTAssertGreaterThan(world.frame(of: 0).midX, thrown.midX + 40)
     }
 
+    /// Turning a marble leaves it where it is, keeps its front under the pointer, and a flick leaves it spinning there.
+    func testAMarbleTurnsAndSpinsWhereItStands() throws {
+        for style in [MarbleStyle.glass, .fullFace] {
+            let (world, renderer) = world(1, style: style)
+            step(renderer, seconds: 12)
+            let place = world.frame(of: 0), ball = try XCTUnwrap(world.scene.rootNode.childNodes { node, _ in node.geometry is SCNSphere }.first)
+            func facing() -> simd_quatf { ball.presentation.simdWorldOrientation }
+            func angle(_ a: simd_quatf, _ b: simd_quatf) -> Float {
+                let turn = (a.inverse * b).angle
+                return min(turn, 2 * .pi - turn)
+            }
+            let still = facing()
+            var pointer = CGPoint(x: place.midX, y: place.midY + place.height * 0.4)
+            world.grab(0, at: pointer, turning: true)
+            for _ in 0..<12 {
+                pointer.x += place.width / 2 * 0.05
+                world.drag(to: pointer)
+                step(renderer, seconds: 1.0 / 60)
+            }
+            step(renderer, seconds: 1.0 / 30)
+            // 0.6 of the radius: as many radians on a trackball. A dial's arm is 0.8 of it, and grows.
+            let turned = angle(still, facing())
+            XCTAssertEqual(turned, style == .glass ? 0.6 : 0.65, accuracy: 0.15, "\(style)")
+            XCTAssertEqual(world.frame(of: 0).midX, place.midX, accuracy: 2, "\(style) moved")
+            for _ in 0..<6 {
+                pointer.x += place.width / 2 * 0.15
+                world.drag(to: pointer)
+                step(renderer, seconds: 1.0 / 60)
+            }
+            world.release()
+            step(renderer, seconds: 0.2)
+            let before = facing()
+            step(renderer, seconds: 0.1)
+            XCTAssertGreaterThan(angle(before, facing()), 0.15, "\(style) does not go on spinning")
+            XCTAssertEqual(world.frame(of: 0).midX, place.midX, accuracy: 6, "\(style) ran off")
+            var rested = false
+            world.onRest = { _ in rested = true }
+            step(renderer, seconds: 30)
+            XCTAssertTrue(rested, "\(style) never comes to rest")
+        }
+    }
+
     /// Every change counts, so a rest reported before it can be told apart from the rest after it.
     func testEveryChangeCounts() {
         let (world, renderer) = world(1)
@@ -302,6 +344,77 @@ final class MarbleWorldTests: XCTestCase {
         XCTAssertEqual(world.changeCount, before + 3)
         step(renderer, seconds: 0.1)
         XCTAssertEqual(world.changeCount, before + 3, "stepping makes no change")
+    }
+
+    /// A live picture shows on a resting marble, leaves its physics asleep, and stays through a change of style.
+    func testAMarbleShowsANewPicture() throws {
+        func flat(_ colour: NSColor) -> CGImage {
+            let context = CGContext(data: nil, width: 512, height: 512, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.setFillColor(colour.cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: 512, height: 512))
+            return context.makeImage()!
+        }
+        let (world, renderer) = world(1)
+        step(renderer, seconds: 6)
+        world.scene.isPaused = true
+        let place = world.frame(of: 0)
+        func middle() throws -> NSColor {
+            SCNTransaction.flush()
+            let image = renderer.snapshot(atTime: clock, with: size, antialiasingMode: .none)
+            let rep = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation)))
+            let scale = CGFloat(rep.pixelsWide) / size.width
+            return try XCTUnwrap(rep.colorAt(x: Int(place.midX * scale), y: Int((size.height - place.midY) * scale))?.usingColorSpace(.deviceRGB))
+        }
+        let before = world.changeCount
+        world.setPicture(MarblePicture(flat(.red), for: .glass), of: 0)
+        let red = try middle()
+        XCTAssertGreaterThan(red.redComponent, red.greenComponent + 0.2)
+        world.setPicture(MarblePicture(flat(.green), for: .glass), of: 0)
+        let green = try middle()
+        XCTAssertGreaterThan(green.greenComponent, green.redComponent + 0.2)
+        XCTAssertEqual(world.changeCount, before, "a picture is no change to the physics")
+        world.setStyle(.fullFace)
+        let restyled = try middle()
+        XCTAssertGreaterThan(restyled.greenComponent, restyled.redComponent + 0.2, "a change of style brought an old picture back")
+        // Made ready before the change of style, and shown after it.
+        world.setPicture(MarblePicture(flat(.red), for: .glass), of: 0)
+        let late = try middle()
+        XCTAssertGreaterThan(late.redComponent, late.greenComponent + 0.2)
+        XCTAssertEqual(world.frame(of: 0), place)
+    }
+
+    /// Full Face shows nothing but the window; the other styles set the whole window on a dim copy of itself.
+    func testFullFaceIsFilledByThePicture() throws {
+        let context = CGContext(data: nil, width: 600, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(NSColor.white.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 600, height: 200))
+        let wide = context.makeImage()!
+        func top(_ style: MarbleStyle) throws -> CGFloat {
+            let art = NSBitmapImageRep(cgImage: MarbleMaterial.squareArt(wide, for: style))
+            return try XCTUnwrap(art.colorAt(x: art.pixelsWide / 2, y: 20)).brightnessComponent
+        }
+        XCTAssertGreaterThan(try top(.fullFace), 0.95)
+        XCTAssertLessThan(try top(.glass), 0.7)
+    }
+
+    /// However the marble tumbles, Full Face shows the front of its picture, and rolls with the marble.
+    func testFullFaceStaysTurnedToTheViewer() throws {
+        let (world, renderer) = world(1, style: .fullFace)
+        let ball = try XCTUnwrap(world.scene.rootNode.childNodes { node, _ in node.geometry is SCNSphere }.first)
+        var rolls: [Float] = []
+        step(renderer, seconds: 4) {
+            let front = ball.presentation.simdConvertVector([0, 0, 1], to: nil), up = ball.presentation.simdConvertVector([0, 1, 0], to: nil)
+            XCTAssertGreaterThan(front.z, 0.98)
+            rolls.append(up.x)
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(rolls.max()) - (try XCTUnwrap(rolls.min())), 0.2, "it never rolls")
+        let before = world.changeCount
+        world.setStyle(.glass)
+        XCTAssertGreaterThan(world.changeCount, before, "marbles at rest would not turn")
+        step(renderer, seconds: 0.1)
+        XCTAssertEqual(ball.simdOrientation.real, 1, accuracy: 0.0001, "the other styles tumble")
     }
 
     func testRendersEveryStyle() throws {

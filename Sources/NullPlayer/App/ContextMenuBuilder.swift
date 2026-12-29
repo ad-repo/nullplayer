@@ -65,8 +65,10 @@ class ContextMenuBuilder {
             compactWindow.target = MenuActions.shared
             compactWindow.state = wm.compactWindowEnabled ? .on : .off
             menu.addItem(compactWindow)
+            menu.addItem(.separator())
         }
         menu.addItem(MarbleMode.menuItem())
+        menu.addItem(.separator())
         menu.addItem(TamagotchiMode.menuItem())
         menu.addItem(NSMenuItem.separator())
 
@@ -232,8 +234,10 @@ class ContextMenuBuilder {
             compactWindow.target = MenuActions.shared
             compactWindow.state = wm.compactWindowEnabled ? .on : .off
             menu.addItem(compactWindow)
+            menu.addItem(.separator())
         }
         menu.addItem(MarbleMode.menuItem())
+        menu.addItem(.separator())
         menu.addItem(TamagotchiMode.menuItem())
         menu.addItem(NSMenuItem.separator())
 

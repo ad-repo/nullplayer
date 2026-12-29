@@ -55,27 +55,30 @@ final class WindowStandIn {
     /// The windows that were open at the start: another set means one opened or closed since.
     private let opened: Set<ObjectIdentifier>
     private let startSkin: [String]
+    private let keepsDrawing: Bool
     private let onRestore: () -> Void
     private var hidden: [HiddenWindow] = []
     private var settingsChanged = false
     private var observers: [NSObjectProtocol] = []
     private var watch: Timer?
 
-    private init(onRestore: @escaping () -> Void) {
+    private init(keepsDrawing: Bool, onRestore: @escaping () -> Void) {
         let open = Self.openWindows
         opened = Set(open.map(ObjectIdentifier.init))
         shown = open.filter { $0.alphaValue > 0 }
         startSkin = Self.skin
+        self.keepsDrawing = keepsDrawing
         self.onRestore = onRestore
     }
 
     static var canBegin: Bool { current == nil && blockers.allowsManualDrop }
 
     /// Starts standing in; the windows stay until `hide()`. `onRestore` takes the stand-in away, whoever asked for the windows.
-    static func begin(onRestore: @escaping () -> Void) -> WindowStandIn? {
+    /// With `keepsDrawing` the hidden windows go on drawing, for a stand-in that shows them live; otherwise they rest.
+    static func begin(keepsDrawing: Bool = false, onRestore: @escaping () -> Void) -> WindowStandIn? {
         dispatchPrecondition(condition: .onQueue(.main))
         guard canBegin else { return nil }
-        let standIn = WindowStandIn(onRestore: onRestore)
+        let standIn = WindowStandIn(keepsDrawing: keepsDrawing, onRestore: onRestore)
         current = standIn
         standIn.startWatching()
         return standIn
@@ -123,6 +126,7 @@ final class WindowStandIn {
                 entry.writing = false
             }
         }
+        if keepsDrawing { KeptDrawing.begin(shown) }
     }
 
     /// Brings the windows back, to the front.
@@ -147,6 +151,7 @@ final class WindowStandIn {
             entry.window.alphaValue = entry.alpha
             if entry.window === Self.videoWindow { entry.window.ignoresMouseEvents = entry.ignoredMouse }
         }
+        if keepsDrawing, !hidden.isEmpty { KeptDrawing.end(shown) }
         hidden = []
         onRestore()
         return true

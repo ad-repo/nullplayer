@@ -35,7 +35,7 @@ private let EKG_SCAN_HEAD_X: Float = 0.965    // normalized x position of the sc
 private let EKG_MAX_BEATS = 8
 
 /// Metal-based spectrum analyzer visualization view
-class SpectrumAnalyzerView: NSView {
+class SpectrumAnalyzerView: NSView, GPUPicturedView {
     nonisolated(unsafe) private static var ekgSharedAmplitudeTarget: Float = 0.5
 
     // Peak-driven EKG: parallel ring buffers of (timestamp, amplitude) for the last 8 detected
@@ -348,9 +348,15 @@ class SpectrumAnalyzerView: NSView {
     // returned, and libdispatch traps disposing a semaphore below its initial value.
     private let inFlightSemaphore = DispatchSemaphore(value: 3)
 
+    /// The view's newest frame, for a picture of its window.
+    let frameTap = FrameTap()
+
     /// Ends every render path: returns the frame's semaphore slot once the GPU is done with it.
     private func commit(_ commandBuffer: MTLCommandBuffer, presenting drawable: CAMetalDrawable) {
         commandBuffer.addCompletedHandler { [inFlightSemaphore] _ in inFlightSemaphore.signal() }
+        // The next drawable is the first one that can be copied.
+        if metalLayer.framebufferOnly == frameTap.isOn { metalLayer.framebufferOnly = !frameTap.isOn }
+        frameTap.copy(drawable.texture, in: commandBuffer)
         commandBuffer.present(drawable)
         commandBuffer.commit()
     }

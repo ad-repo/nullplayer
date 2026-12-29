@@ -14,6 +14,7 @@ final class MarbleGeometryTests: XCTestCase {
         let radii = MarbleSize.allCases.map { MarbleGeometry.radius(forWindow: CGSize(width: 344, height: 145), $0) }
         XCTAssertEqual(radii, radii.sorted())
         XCTAssertEqual(Set(radii).count, radii.count)
+        XCTAssertEqual(MarbleSize.allCases.map(\.title), ["Extra Small", "Small", "Medium", "Large"])
     }
 
     func testAMarbleStartsWhollyInside() {
@@ -33,6 +34,17 @@ final class MarbleGeometryTests: XCTestCase {
         XCTAssertLessThan(arriving.dx, 0, "it slows a marble about to pass the pointer")
         let atSpeed = MarbleGeometry.handAcceleration(offset: CGVector(dx: 9000, dy: 0), velocity: CGVector(dx: MarbleGeometry.maximumSpeed, dy: 0))
         XCTAssertEqual(atSpeed.dx, 0, accuracy: 0.001)
+    }
+
+    func testAMarbleTurnsWithThePointer() {
+        let centre = CGPoint(x: 100, y: 100)
+        func turn(_ start: CGPoint, _ end: CGPoint, rolls: Bool) -> SIMD3<Double> {
+            MarbleGeometry.turn(from: start, to: end, centre: centre, radius: 40, rolls: rolls)
+        }
+        XCTAssertEqual(turn(centre, CGPoint(x: 120, y: 100), rolls: false), [0, 0.5, 0], "right: about the upright axis")
+        XCTAssertEqual(turn(centre, CGPoint(x: 100, y: 120), rolls: false), [-0.5, 0, 0], "up: the front goes up")
+        XCTAssertEqual(turn(CGPoint(x: 140, y: 100), CGPoint(x: 140, y: 104), rolls: true).z, 0.1, accuracy: 0.0001, "a dial, anticlockwise")
+        XCTAssertEqual(turn(centre, CGPoint(x: 101, y: 101), rolls: true), .zero, "from the very middle there is no way to turn it")
     }
 
     /// The Mac tilted back `degrees` with its lid open 130.

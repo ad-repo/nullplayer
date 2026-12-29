@@ -2,11 +2,12 @@ import AppKit
 
 /// The marble size setting: a scale on each marble's radius.
 enum MarbleSize: String, CaseIterable {
-    case small, medium, large
+    case extraSmall, small, medium, large
 
-    var title: String { rawValue.capitalized }
+    var title: String { self == .extraSmall ? "Extra Small" : rawValue.capitalized }
     var scale: CGFloat {
         switch self {
+        case .extraSmall: 0.45
         case .small: 0.7
         case .medium: 1
         case .large: 1.7
@@ -27,6 +28,7 @@ final class MarbleMode {
     private static let tiltKey = "marbleFollowsTilt"
 
     private var overlay: MarbleOverlay?
+    private var feed: MarbleFeed?
     /// The MacBook's motion sensor, on only while there are marbles to feel it.
     private var tilt: MarbleTilt?
     private var watch: Timer?
@@ -127,17 +129,29 @@ final class MarbleMode {
     // MARK: - Dropping and restoring
 
     func drop() {
+        // Reduce Motion: the marbles keep the picture they dropped with.
+        let isLive = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard let screen = WindowManager.shared.mainWindowController?.window?.screen ?? NSScreen.main,
-              let standIn = WindowStandIn.begin(onRestore: { [weak self] in self?.takeMarblesAway() }) else { return }
+              let standIn = WindowStandIn.begin(keepsDrawing: isLive, onRestore: { [weak self] in self?.takeMarblesAway() }) else { return }
+        var sources: [NSWindow] = []
         let pictures = standIn.shown.compactMap { window -> MarbleWindow? in
             guard let picture = window.contentView?.shownPicture() else { return nil }
+            sources.append(window)
             let name = window.title.replacingOccurrences(of: "NullPlayer — ", with: "")
             return MarbleWindow(title: name.isEmpty ? "NullPlayer" : name, frame: window.frame, picture: picture)
         }
         guard !pictures.isEmpty else { return standIn.abandon() }
         let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size) { standIn.restore() }
         self.overlay = overlay
-        overlay.drop(shrinking: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) { standIn.hide() }
+        if isLive {
+            feed = MarbleFeed(windows: sources, style: { [unowned self] in style }, onPicture: { [weak overlay] index, picture in
+                overlay?.setPicture(picture, of: index)
+            })
+        }
+        overlay.drop(shrinking: isLive) { [weak self] in
+            standIn.hide()
+            self?.feed?.start()
+        }
         updateTilt()
         NSLog("Marble: dropped %d windows, style %@", pictures.count, style.rawValue)
     }
@@ -145,6 +159,8 @@ final class MarbleMode {
     private func takeMarblesAway() {
         guard let overlay else { return }
         self.overlay = nil
+        feed?.stop()
+        feed = nil
         overlay.dismiss()
         updateWatch()
         updateTilt()

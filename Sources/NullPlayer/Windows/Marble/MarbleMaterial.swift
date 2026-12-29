@@ -2,16 +2,22 @@ import AppKit
 import SceneKit
 
 enum MarbleStyle: String, CaseIterable {
-    case glass, catsEye, steel, galaxy
+    case glass, fullFace, catsEye, steel
 
     var title: String {
         switch self {
         case .glass: "Glass"
+        case .fullFace: "Full Face"
         case .catsEye: "Cat's-Eye"
         case .steel: "Steel"
-        case .galaxy: "Galaxy"
         }
     }
+
+    /// Whether the window's picture is cut to fill the marble; otherwise all of it shows, on a dim copy of itself.
+    fileprivate var fillsWithPicture: Bool { self == .fullFace }
+
+    /// Whether the picture stays turned to the viewer and only rolls, so that no seam or back ever shows.
+    var facesViewer: Bool { self == .fullFace }
 
     /// The style's inside: sets `inner`, a premultiplied colour. `n` is the point on the unit sphere
     /// and `r` the refracted view ray, both in the marble's own space, so what they find turns with it.
@@ -21,6 +27,10 @@ enum MarbleStyle: String, CaseIterable {
         case .glass: """
             inner = marbleCore(art, n, r, 0.86);
             inner += float4(0.55, 0.75, 0.85, 1.0) * 0.13 * (1.0 - inner.a);
+            """
+        // The picture over all of the side that faces the viewer (`facesViewer`), swelling a little in the middle.
+        case .fullFace: """
+            inner = float4(marbleArt(art, n.xy / sqrt(1.0 + max(n.z, 0.0))), 1.0);
             """
         // The picture on two crossed vanes twisted through the glass.
         case .catsEye: """
@@ -46,22 +56,6 @@ enum MarbleStyle: String, CaseIterable {
             // Metal reflects the room more than glass does.
             _output.color.rgb *= 1.7;
             """
-        // The picture over a deep field of clouds and stars in its own colours.
-        case .galaxy: """
-            inner = marbleCore(art, n, r, 0.6);
-            float3 sky = float3(0.012, 0.01, 0.035);
-            for (int i = 0; i < 5; i++) {
-                float3 q = n + r * (0.12 + 0.2 * float(i));
-                float cloud = marbleNoise(q * 2.6 + 7.0) * 0.6 + marbleNoise(q * 6.0) * 0.4;
-                float3 tint = marbleArt(art, q.yx * 0.6) + float3(0.16, 0.06, 0.34);
-                sky += tint * smoothstep(0.40, 0.75, cloud) * 0.2;
-                float3 cell = floor(q * 16.0);
-                float3 at = fract(q * 16.0) - 0.5;
-                float star = step(0.965, marbleHash(cell));
-                sky += float3(0.9, 0.95, 1.0) * star * smoothstep(0.28, 0.0, length(at));
-            }
-            inner += float4(sky, 1.0) * (1.0 - inner.a);
-            """
         }
     }
 }
@@ -84,6 +78,10 @@ enum MarbleMaterial {
         return material
     }
 
+    static func setArt(_ art: CGImage, of material: SCNMaterial) {
+        (material.value(forKey: "art") as? SCNMaterialProperty)?.contents = art
+    }
+
     private static func shader(_ style: MarbleStyle) -> String {
         """
         #pragma transparent
@@ -97,22 +95,6 @@ enum MarbleMaterial {
         }
         // How far a ray `r` from `n` on the unit sphere runs inside it.
         static float marbleChord(float3 n, float3 r) { return max(0.0, -2.0 * dot(n, r)); }
-        static float marbleHash(float3 p) {
-            p = fract(p * 0.3183099 + 0.1);
-            p *= 17.0;
-            return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
-        static float marbleNoise(float3 x) {
-            float3 i = floor(x), f = fract(x);
-            f = f * f * (3.0 - 2.0 * f);
-            float4 a = float4(marbleHash(i), marbleHash(i + float3(1, 0, 0)),
-                              marbleHash(i + float3(0, 1, 0)), marbleHash(i + float3(1, 1, 0)));
-            float4 b = float4(marbleHash(i + float3(0, 0, 1)), marbleHash(i + float3(1, 0, 1)),
-                              marbleHash(i + float3(0, 1, 1)), marbleHash(i + float3(1, 1, 1)));
-            float4 m = mix(a, b, f.z);
-            float2 k = mix(m.xz, m.yw, f.x);
-            return mix(k.x, k.y, f.y);
-        }
         // The picture on a flattened ball of `size` in the middle, readable from behind too.
         static float4 marbleCore(texture2d<float> art, float3 n, float3 r, float size) {
             float3 radii = float3(size, size, size * 0.6);
@@ -144,8 +126,8 @@ enum MarbleMaterial {
         """
     }
 
-    /// The picture as the shader wants it: the whole window, on a square filled by itself, dimmed.
-    static func squareArt(_ picture: CGImage) -> CGImage {
+    /// The picture as the shader wants it for `style`: a square.
+    static func squareArt(_ picture: CGImage, for style: MarbleStyle) -> CGImage {
         let side = 512
         guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -153,7 +135,7 @@ enum MarbleMaterial {
         let whole = CGRect(x: 0, y: 0, width: side, height: side)
         context.setFillColor(CGColor(gray: 0.12, alpha: 1))
         context.fill(whole)
-        context.interpolationQuality = .high
+        context.interpolationQuality = .medium
         func draw(scale: CGFloat) {
             let size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
             context.draw(picture, in: CGRect(x: whole.midX - size.width / 2, y: whole.midY - size.height / 2,
@@ -161,6 +143,7 @@ enum MarbleMaterial {
         }
         let across = CGFloat(side) / CGFloat(max(picture.width, 1)), up = CGFloat(side) / CGFloat(max(picture.height, 1))
         draw(scale: max(across, up))
+        if style.fillsWithPicture { return context.makeImage() ?? picture }
         context.setFillColor(CGColor(gray: 0, alpha: 0.45))
         context.fill(whole)
         // A little inside the square, whose corners the round marble cuts off.
