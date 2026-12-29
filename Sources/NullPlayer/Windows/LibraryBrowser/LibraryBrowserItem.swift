@@ -85,7 +85,8 @@ struct LibraryBrowserItem {
         }
 
         /// Rows shown in Flow and Tiles. Containers (artists, folders, shows, seasons)
-        /// drill in; albums, tracks, movies, and episodes are leaves that play.
+        /// drill in; albums, tracks, movies, and episodes are leaves that play. A YouTube channel
+        /// drills into its videos.
         var isArtItem: Bool {
             switch self {
             case .artist, .localArtist, .subsonicArtist, .jellyfinArtist, .embyArtist,
@@ -94,7 +95,8 @@ struct LibraryBrowserItem {
                  .movie, .show, .season, .episode,
                  .localMovie, .localShow, .localSeason, .localEpisode,
                  .jellyfinMovie, .jellyfinShow, .jellyfinSeason, .jellyfinEpisode,
-                 .embyMovie, .embyShow, .embySeason, .embyEpisode:
+                 .embyMovie, .embyShow, .embySeason, .embyEpisode,
+                 .youtubeChannel, .youtubeVideo:
                 return true
             default:
                 return isAlbumItem
@@ -112,12 +114,19 @@ struct LibraryBrowserItem {
             }
         }
 
+        /// The shape of the row's card in Flow and Tiles.
+        var artAspect: CGFloat {
+            if case .youtubeVideo = self { return LibraryArtItem.videoAspect }
+            return isPoster ? LibraryArtItem.posterAspect : 1
+        }
+
         /// Search results keep music containers as navigation links, but video containers retain
-        /// their show → season → episode hierarchy inside Flow and Tiles.
+        /// their show → season → episode (or channel → video) hierarchy inside Flow and Tiles.
         var isVideoContainer: Bool {
             switch self {
             case .show, .season, .localShow, .localSeason,
-                 .jellyfinShow, .jellyfinSeason, .embyShow, .embySeason:
+                 .jellyfinShow, .jellyfinSeason, .embyShow, .embySeason,
+                 .youtubeChannel:
                 return true
             default:
                 return false

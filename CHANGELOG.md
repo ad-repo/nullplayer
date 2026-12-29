@@ -27,6 +27,9 @@
   the main window, equalizer or playlist up into the skin's own thin strip, and the same again rolls it back down. The
   strips keep the clock, play buttons, seek bar, volume, balance and the current song. Docked windows follow, and the
   windows come back rolled up after a restart (#1310).
+- **YouTube channels as cards.** The library's Flow and Tiles views now work with **Source: YouTube**: each channel
+  is a card with its picture, and opening one shows its videos as cards with their whole 16:9 thumbnails, in
+  Channels and in Search. A card shows a spinner, and how far it has got, while its video downloads (#1280).
 
 ### Fixes and improvements
 
@@ -34,6 +37,12 @@
   and in Control Center. Only Classic and Original showed it (#1262).
 - **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
   the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
+- **Plexamp skins:**
+  - Backgrounds, analyzers and scopes that stayed blank or flat now draw, as in Paul's Appleish Skin, Starline
+    Terminal, Lucid, Ocarina Songbook and Ice Cube (#1308, #1309).
+  - The cover follows the track in skins that draw it with an effect. It could stay on an earlier track's (#1311).
+  - The seek bar and volume have their round handle, as in Plexamp (#1307).
+  - Blades 360 has its silver buttons and bright green rows (#1307).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
@@ -89,6 +98,8 @@
   lines up with its buttons. The whole picture was squeezed into the window (#1313).
 - **Classic skins with 16-bit pictures.** Skins such as Matrix_Neo and Butterfingers show their own background.
   The main window was plain dark (#1316).
+- **Plexamp skins that move to the music:** the visualizer in Prism 2005 and others glides with the bass instead of
+  jumping ten times a second (#1312).
 
 ## 1.1.1
 
@@ -171,6 +182,11 @@
 - **A cast passes over a song it can't play** and says so: a file that is gone, a format Sonos refuses, or
   a video on a speaker. The song shown is the one you hear. Before, a missing file on Sonos ran the clock in
   silence for up to 30 seconds and could stop the queue there (#1249).
+- **Opus files cast to Sonos.** Sonos can't play Opus, so a local `.opus` file is converted to FLAC as it is
+  cast; before, the cast failed with "SOAP error 500". A song the server says is
+  Opus is passed over, with a message (#1271).
+- **The command line exits when a cast ends**: after the last song, or when it is stopped at the speaker or TV.
+  It used to stay open until you pressed `q`. `--repeat-all` now repeats a cast too (#349).
 - **Fixed: a failed cast after Skip 10 tracks showed the wrong track.** The queue goes back to the song you
   hear.
 
