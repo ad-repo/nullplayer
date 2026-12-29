@@ -67,6 +67,13 @@ An AIMP 3.0 deck (`MainFrame.xml`) sizes from its edges where `main.ini`'s `[Mai
 `SizingHitTestAreaWidth`. Its root `layout` locks a side with `AllowResizeByWidth`/`AllowResizeByHeight`
 `0`: one side locked, it sizes by the other alone (AIMP 5.40 grows Millenium AIO v1.0 from its
 bottom edge, not its right); both locked, it is fixed (Glass Elegant at 332x475).
+The band a drag sizes from (`AIMPSkinSizing.edges`) runs that deep inside the skin's visible
+edge and as far out over its soft shadow. AIMP 5.40 takes only the inside: on Black Glass v3.1,
+whose shadow is 5 px, a press 8 px up sizes and one at 1 or 4 px does not, which read as "no
+resize" (#1296).
+The resize cursor is set from the press's own test (`sizingCursor`): in `mouseMoved`, and again
+when the band moves under a still pointer (`refreshSizingCursor`: a refit, a window move). Not a
+cursor rect, which stayed an arrow at times after the window moved.
 
 ## Items
 
@@ -212,6 +219,10 @@ speaker cones). A control with no size is not grown.
 | `PageSelector` | a cell a frame wide for each page of the group its `Action` link's `Pages` names, from its top left; the shown page's in frame 1, the rest frame 0; a click on a cell shows its page (M5, Red Bias, A4, Soot) |
 | `DigitsDisplay` | `Digits` frames of a digit strip (0–9 first), zero-padded, stepped by frame width + `IndentBetweenDigits`; value from the `DisplayValue` binding and its `Expression`. One digit of a one-frame image is a plain picture (Vega's cassette sticker) |
 | `Rating` | five frames of its star picture (fewer if the strip is too narrow, at least one), stepped by frame width + `IndentBetweenFrames` (negative overlaps: MESS v1.1's 38-px stars at -10, five in 150 px), frame 1 up to the `DisplayValue` rating, frame 0 after; `Visibility` from `MarkAvailable`, true while a local file plays, rated or not (as AIMP marks any file it plays; a stream or server track shows none) |
+
+A double click on the slider or knob of an effect, the speed or the pitch puts it back to its default in every
+skin (#1299, the maintainer's decision): the skin's own right-click reset where it has one, else
+`AIMPSkinProvider.effectDefault`. Volume, balance, position and the equalizer have none.
 
 What a slider or knob moves (`AIMPSkinProvider`): `prvSpeed` and `prvTempo` are NullPlayer's
 tempo-preserving speed (1× held near the middle); `prvPitch` is its pitch shift, the Reference

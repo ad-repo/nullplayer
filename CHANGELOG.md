@@ -45,6 +45,14 @@
     fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
   - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
     check boxes (#1303).
+- **AIMP skins:** double-click a tempo, pitch, reverb or other effect slider to put it back to normal, on every
+  skin (#1299).
+- **AIMP skins:** more windows can be made taller, and the edge to drag is easier to find (#1296):
+  - Most AIMP 2 skins (`.acs`), about 100 of them, such as Black Lineage 3 and Breeze, now resize from the
+    bottom edge. They were stuck at one height. A skin that turns resizing off still doesn't resize.
+  - On a skin with a soft shadow, such as Black Glass v3.1, the shadow next to the edge resizes the window
+    too, where dragging it moved the window. The resize cursor shows wherever a drag resizes;
+    at times it didn't.
 - **AIMP 2 skins (`.acs`):**
   - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
     an orange box in their place (#1298).
