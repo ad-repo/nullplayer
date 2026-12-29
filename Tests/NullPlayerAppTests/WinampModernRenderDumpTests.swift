@@ -1986,9 +1986,9 @@ final class WinampModernRenderDumpTests: XCTestCase {
             selection = [row]
         }
 
-        func playlistSetSelection(_ rows: Set<Int>) {
+        func playlistSetSelection(_ rows: Set<Int>, anchor clicked: Int?) {
             selection = rows.filter { self.rows.indices.contains($0) }
-            anchor = selection.min() ?? -1
+            anchor = clicked.flatMap { selection.contains($0) ? $0 : nil } ?? selection.min() ?? -1
         }
 
         func playlistPlay(row: Int) {

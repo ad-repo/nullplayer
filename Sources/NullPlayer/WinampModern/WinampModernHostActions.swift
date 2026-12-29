@@ -174,13 +174,18 @@ enum WasabiVisualizationMode: CaseIterable {
     }
 }
 
-/// The set arithmetic behind `PE_SEL` and `PE_REM`. Pure, so the menus can be tested without a
+/// The set arithmetic behind row clicks, `PE_SEL` and `PE_REM`. Pure, so the menus can be tested without a
 /// playlist, a window, or a menu-tracking run loop.
 enum WinampModernPlaylistSelection {
     static func all(count: Int) -> Set<Int> { count > 0 ? Set(0..<count) : [] }
 
     static func inverted(_ selection: Set<Int>, count: Int) -> Set<Int> {
         all(count: count).subtracting(selection)
+    }
+
+    /// A Shift-click: every row from the anchor to `row`, or `row` alone with nothing selected.
+    static func extended(from anchor: Int, to row: Int) -> Set<Int> {
+        anchor < 0 ? [row] : Set(min(anchor, row)...max(anchor, row))
     }
 
     /// The rows a crop removes: everything that is *not* selected. Empty when nothing is selected —

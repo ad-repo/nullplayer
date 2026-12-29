@@ -221,6 +221,32 @@ final class WinampModernPhase5Tests: XCTestCase {
         XCTAssertFalse(snapshot.isSelected(1))
     }
 
+    /// A second Shift-click extends from the same anchor, on either side of it, and a ⌘-click's row
+    /// becomes the anchor only while it is selected (#1290).
+    func testPlaylistSelectionKeepsItsAnchor() throws {
+        let engine = AudioEngine()
+        let placeholder = URL(string: "about:blank")!
+        engine.setPlaylistTracks((0..<6).map { Track(url: placeholder, title: "Song \($0)") })
+        let bridge = WinampModernComponentBridge(engine: engine)
+        func shiftClick(_ row: Int) {
+            let anchor = bridge.playlistSnapshot().selectedIndex
+            bridge.playlistSetSelection(WinampModernPlaylistSelection.extended(from: anchor, to: row),
+                                        anchor: anchor)
+        }
+
+        shiftClick(3)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [3])
+        shiftClick(5)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [3, 4, 5])
+        shiftClick(1)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [1, 2, 3])
+        XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, 3)
+
+        bridge.playlistSetSelection([1, 2], anchor: 3)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, 1)
+        XCTAssertFalse(bridge.playlistSnapshot().isSelected(3))
+    }
+
     /// A queue change re-bases the selection onto the playing row, or empties it with nothing
     /// playing, so Misc ▸ Assign EQ Profile never acts on rows of a queue that is gone (M48).
     func testPlaylistSelectionRebasesWhenTheQueueChanges() throws {
