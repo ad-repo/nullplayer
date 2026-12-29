@@ -57,9 +57,9 @@ Use NSImage-based sprite drawing instead of CGImage with `interpolationQuality =
 drawSprite(from: cgImage, sourceRect: leftCorner,
           destRect: NSRect(...), in: context)
 
-// After (matches working windows - no lines):
-drawSprite(from: pleditImage, sourceRect: leftCorner,
-          to: NSRect(...), in: context)
+// After (matches working windows - no lines; a frame piece goes through drawFrameSprite, see § 3):
+drawFrameSprite(from: pleditImage, sourceRect: leftCorner,
+                to: NSRect(...), in: context)
 ```
 
 **Why it works**: NSImage-based drawing uses default interpolation which blends pixel edges smoothly.
@@ -84,7 +84,8 @@ a plain fill through `pixelAligned`.
 - Don't cover a seam with a fill behind it, a 1px overlap or a wider corner. Those were the earlier fix, for 1x only;
   they left the seams at 2x and cut a column off every tile.
 
-- Redraw when the window's backing changes: the frame is laid out on one display's pixels.
+- The frame is laid out on one display's pixels. A view with `layerContentsRedrawPolicy = .onSetNeedsDisplay`, as the
+  playlist, sets `needsDisplay` itself when the window's backing changes.
 
 Covered by `ClassicFrameSeamTests`: a skin of one colour, so any other colour in the frame is a seam, at every UI Size
 at 1x and 2x.
