@@ -184,7 +184,7 @@ final class WinampModernPhase5Tests: XCTestCase {
         XCTAssertEqual(snapshot.rows.count, 4)
         XCTAssertEqual(snapshot.rows[1].title, "Song 1")
         // What a script reads track by track answers as the snapshot does.
-        XCTAssertEqual((0..<4).map { bridge.playlistRow(at: $0) }, snapshot.rows)
+        XCTAssertEqual((0..<4).map { bridge.playlistRow(at: $0) }, Array(snapshot.rows))
         XCTAssertNil(bridge.playlistRow(at: 4))
         XCTAssertNil(bridge.playlistRow(at: -1))
         XCTAssertEqual(bridge.playlistTrackCount, 4)
@@ -197,6 +197,37 @@ final class WinampModernPhase5Tests: XCTestCase {
         bridge.playlistPlay(row: 99)
         bridge.playlistRemove(row: -1)
         XCTAssertEqual(bridge.playlistSnapshot().rows.count, 3)
+    }
+
+    /// The status line is asked for on every clock tick, so it must not make rows, even with all selected.
+    func testThePlaylistStatusLineMakesNoRows() {
+        var made = 0
+        let rows = WinampModernPlaylistRows(count: 20_000, duration: { $0 == 0 ? 0 : 60 }) { _ in
+            made += 1
+            return WinampModernPlaylistRow(title: "", duration: 60, isCurrent: false)
+        }
+        var snapshot = WinampModernPlaylistSnapshot(rows: rows, currentIndex: 0, selectedIndex: 7, selectedRows: [7])
+        XCTAssertEqual(snapshot.infoLine, "1:00/333:19:00+")
+        snapshot.selectedRows = Set(rows.indices)
+        XCTAssertEqual(snapshot.infoLine, "333:19:00/333:19:00+")
+        XCTAssertEqual(made, 0)
+    }
+
+    func testThePlaylistBridgeSumsTheQueuesLengths() {
+        let engine = AudioEngine(), bridge = WinampModernComponentBridge(engine: engine)
+        let track = { Track(url: URL(string: "about:blank")!, title: "", duration: $0) }
+        engine.setPlaylistTracks([track(60), track(30)])
+        bridge.playlistSelect(row: 1)
+        XCTAssertEqual(bridge.playlistSnapshot().infoLine, "0:30/1:30")
+        let held = bridge.playlistSnapshot()
+        for unknown in [nil, 0] as [TimeInterval?] {
+            engine.setPlaylistTracks([track(60), track(unknown)])
+            bridge.playlistSelect(row: 0)
+            XCTAssertEqual(bridge.playlistSnapshot().infoLine, "1:00/1:00+")
+        }
+        engine.setPlaylistTracks([])
+        XCTAssertEqual(held.infoLine, "0:30/1:30", "a snapshot keeps the queue it was taken from")
+        XCTAssertEqual(held.rows[1].duration, 30)
     }
 
     /// The selection bar is the "now playing" marker in every skin whose palette names no distinct
@@ -221,6 +252,32 @@ final class WinampModernPhase5Tests: XCTestCase {
         XCTAssertFalse(snapshot.isSelected(1))
     }
 
+    /// A second Shift-click extends from the same anchor, on either side of it, and a ⌘-click's row
+    /// becomes the anchor only while it is selected (#1290).
+    func testPlaylistSelectionKeepsItsAnchor() throws {
+        let engine = AudioEngine()
+        let placeholder = URL(string: "about:blank")!
+        engine.setPlaylistTracks((0..<6).map { Track(url: placeholder, title: "Song \($0)") })
+        let bridge = WinampModernComponentBridge(engine: engine)
+        func shiftClick(_ row: Int) {
+            let anchor = bridge.playlistSnapshot().selectedIndex
+            bridge.playlistSetSelection(WinampModernPlaylistSelection.extended(from: anchor, to: row),
+                                        anchor: anchor)
+        }
+
+        shiftClick(3)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [3])
+        shiftClick(5)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [3, 4, 5])
+        shiftClick(1)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [1, 2, 3])
+        XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, 3)
+
+        bridge.playlistSetSelection([1, 2], anchor: 3)
+        XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, 1)
+        XCTAssertFalse(bridge.playlistSnapshot().isSelected(3))
+    }
+
     /// A queue change re-bases the selection onto the playing row, or empties it with nothing
     /// playing, so Misc ▸ Assign EQ Profile never acts on rows of a queue that is gone (M48).
     func testPlaylistSelectionRebasesWhenTheQueueChanges() throws {
@@ -229,13 +286,13 @@ final class WinampModernPhase5Tests: XCTestCase {
         engine.setPlaylistTracks((0..<4).map { Track(url: placeholder, title: "Song \($0)") })
         let bridge = WinampModernComponentBridge(engine: engine)
 
-        bridge.playlistSetSelection([0, 1, 2])
+        bridge.playlistSetSelection([0, 1, 2], anchor: -1)
         bridge.playlistQueueDidChange()
         XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [])
         XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, -1)
 
         engine.playTrack(at: 3)
-        bridge.playlistSetSelection([0, 1, 2])
+        bridge.playlistSetSelection([0, 1, 2], anchor: -1)
         bridge.playlistQueueDidChange()
         XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [3])
         XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, 3)

@@ -202,8 +202,26 @@ struct WinampModernPlaylistRow: Equatable {
     }
 }
 
-struct WinampModernPlaylistSnapshot: Equatable {
-    var rows: [WinampModernPlaylistRow]
+/// The queue's rows, each made when it is read: a skin asks for the snapshot several times a second and
+/// on every repaint, and a queue can hold many thousands of tracks of which a window shows a few dozen.
+struct WinampModernPlaylistRows: RandomAccessCollection {
+    let startIndex = 0
+    let endIndex: Int
+    /// One row's length without making the row, for the sums over the whole queue. 0 is unknown.
+    let duration: (Int) -> TimeInterval
+    private let row: (Int) -> WinampModernPlaylistRow
+
+    init(count: Int, duration: @escaping (Int) -> TimeInterval, row: @escaping (Int) -> WinampModernPlaylistRow) {
+        endIndex = count
+        self.duration = duration
+        self.row = row
+    }
+
+    subscript(index: Int) -> WinampModernPlaylistRow { row(index) }
+}
+
+struct WinampModernPlaylistSnapshot {
+    var rows: WinampModernPlaylistRows
     var currentIndex: Int
     var selectedIndex: Int
     /// Every selected row, which `PE_SEL`'s Select All / Invert and `PE_REM`'s Crop work on.
@@ -212,19 +230,21 @@ struct WinampModernPlaylistSnapshot: Equatable {
     var selectedRows: Set<Int>
     /// Total queue length, which is `rows.count` today but is the number `PE_Info` shows and must
     /// stay meaningful if the row list is ever windowed.
-    var trackCount: Int
+    var trackCount: Int { rows.count }
     /// Summed duration of the whole queue, in seconds.
-    var totalDuration: TimeInterval
+    var totalDuration: TimeInterval { rows.indices.reduce(0) { $0 + rows.duration($1) } }
 
-    init(rows: [WinampModernPlaylistRow], currentIndex: Int, selectedIndex: Int,
-         selectedRows: Set<Int>? = nil,
-         trackCount: Int? = nil, totalDuration: TimeInterval? = nil) {
+    init(rows: [WinampModernPlaylistRow], currentIndex: Int, selectedIndex: Int, selectedRows: Set<Int>? = nil) {
+        self.init(rows: .init(count: rows.count, duration: { rows[$0].duration }, row: { rows[$0] }),
+                  currentIndex: currentIndex, selectedIndex: selectedIndex,
+                  selectedRows: selectedRows ?? (selectedIndex >= 0 ? [selectedIndex] : []))
+    }
+
+    init(rows: WinampModernPlaylistRows, currentIndex: Int, selectedIndex: Int, selectedRows: Set<Int>) {
         self.rows = rows
         self.currentIndex = currentIndex
         self.selectedIndex = selectedIndex
-        self.selectedRows = selectedRows ?? (selectedIndex >= 0 ? [selectedIndex] : [])
-        self.trackCount = trackCount ?? rows.count
-        self.totalDuration = totalDuration ?? rows.reduce(0) { $0 + $1.duration }
+        self.selectedRows = selectedRows
     }
 
     /// The row at `index`, or nil off either end.
@@ -241,8 +261,8 @@ struct WinampModernPlaylistSnapshot: Equatable {
     /// selected — the sum of no rows, `0:00`, here.
     var infoLine: String {
         let selected = selectedRows.union(selectedIndex >= 0 ? [selectedIndex] : [])
-            .reduce(0.0) { $0 + (rows.indices.contains($1) ? rows[$1].duration : 0) }
-        let partial = rows.contains { $0.duration <= 0 } ? "+" : ""
+            .reduce(0.0) { $0 + (rows.indices.contains($1) ? rows.duration($1) : 0) }
+        let partial = rows.indices.contains { rows.duration($0) <= 0 } ? "+" : ""
         return "\(Self.clock(selected))/\(Self.clock(totalDuration))\(partial)"
     }
 
@@ -286,8 +306,9 @@ protocol WinampModernComponentHost: AnyObject {
     func playlistSelect(row: Int)
     func playlistPlay(row: Int)
     func playlistRemove(row: Int)
-    /// Replace the whole selection — `PE_SEL`'s Select All / Select None / Invert Selection.
-    func playlistSetSelection(_ rows: Set<Int>)
+    /// Replace the whole selection, with `anchor` as the row a Shift-click extends from. `-1`, or an
+    /// anchor outside `rows`, leaves the selection's first row as the anchor.
+    func playlistSetSelection(_ rows: Set<Int>, anchor: Int)
     /// Remove a whole selection at once — `PE_REM`'s Remove Selected and Crop Selection.
     func playlistRemoveRows(_ rows: Set<Int>)
     /// `PlEdit.moveTo(from, to)` — the playlist context menu's Move selected to top / to bottom /
@@ -375,7 +396,7 @@ extension WinampModernComponentHost {
     func makeVisualizationSurface() -> WinampModernVisualizationSurface? { nil }
     func makeHostedWindowSurface(id: WinampModernHostedWindowID) -> WinampModernHostedSurface? { nil }
     /// A host with no selection model of its own keeps the single anchor it already had.
-    func playlistSetSelection(_ rows: Set<Int>) { playlistSelect(row: rows.min() ?? -1) }
+    func playlistSetSelection(_ rows: Set<Int>, anchor: Int) { playlistSelect(row: rows.min() ?? -1) }
     /// Highest row first, so each removal cannot shift the rows still to come.
     func playlistRemoveRows(_ rows: Set<Int>) {
         for row in WinampModernPlaylistSelection.removalOrder(rows) { playlistRemove(row: row) }

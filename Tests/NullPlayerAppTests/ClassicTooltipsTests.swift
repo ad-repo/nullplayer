@@ -26,20 +26,31 @@ final class ClassicTooltipsTests: XCTestCase {
     func testTheEqualizersTooltips() {
         let view = EQView(frame: NSRect(origin: .zero, size: Skin.baseEQSize))
         let areas = view.tooltipAreas
-        XCTAssertEqual(areas.count, 15)
-        XCTAssertTrue(areas[5].text().hasPrefix("60 Hz: "), areas[5].text())
-        XCTAssertTrue(areas[14].text().hasPrefix("16 kHz: "), areas[14].text())
+        XCTAssertEqual(areas.count, 16)
+        XCTAssertTrue(areas[6].text().hasPrefix("60 Hz: "), areas[6].text())
+        XCTAssertTrue(areas[15].text().hasPrefix("16 kHz: "), areas[15].text())
         assertApart(areas)
     }
 
     func testThePlaylistsTooltipsFollowItsStyleAndLeaveTheRowsAlone() {
         for size in [NSSize(width: 275, height: 116), NSSize(width: 500, height: 300)] {
             let winamp = ClassicTooltips.playlistAreas(size: size, closeWidth: Editor.closeWidth, winampStyle: true)
-            XCTAssertEqual(winamp.count, Editor.Control.allCases.count + 1)
+            XCTAssertEqual(winamp.count, Editor.Control.allCases.count + 2)
             assertApart(winamp)
             let rows = NSRect(x: 12, y: 20, width: size.width - 12 - Editor.rightBorder, height: size.height - 20 - Editor.barHeight)
             XCTAssertFalse(winamp.contains { $0.rect.intersects(rows) })
             XCTAssertEqual(ClassicTooltips.playlistAreas(size: size, closeWidth: 20, winampStyle: false).map { $0.text() }, ["Close"])
+        }
+    }
+
+    /// The strips' controls have the texts of the full windows', and the roll-up button's says the opposite.
+    func testTheWindowshadeStripsTooltips() {
+        for (window, width, count) in [(ClassicShadeWindow.main, CGFloat(275), 11), (.equalizer, 275, 4), (.playlist, 400, 2)] {
+            let areas = ClassicTooltips.shadeAreas(of: window, width: width)
+            XCTAssertEqual(areas.count, count, "\(window)")
+            XCTAssertEqual(areas.count, SkinElements.Windowshade.controls(of: window, width: width).count)
+            XCTAssertTrue(areas.contains { $0.text() == "Roll Down" })
+            assertApart(areas)
         }
     }
 

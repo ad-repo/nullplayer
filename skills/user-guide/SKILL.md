@@ -248,6 +248,7 @@ Windows automatically snap together when dragged near each other:
 - **Scroll wheel** (Windows Media Player): over a list, scrolls it; anywhere else on the player window, steps volume 5%.
 - **Scroll wheel** (Plexamp): scrolls the queue or the page where the skin has one there; over a dial or a volume control, turns it; anywhere else, a mouse wheel steps volume 5% and a trackpad pulls the player.
 - **Scroll wheel** (Winamp Modern): over a list, scrolls it; anywhere else on the player window, steps volume 5%, unless the skin's own scripts take the wheel.
+- **Windowshade** (Classic): the title bar's roll-up button, or a double-click on the title bar, rolls the main window, equalizer or playlist up into a thin strip; the same again rolls it down. The NullPlayer playlist style has no roll-up button, so there only the double-click rolls the playlist up; its strip has the button to roll it down.
 
 ### Transport Buttons
 

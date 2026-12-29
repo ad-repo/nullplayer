@@ -184,10 +184,14 @@ CornerAmp ships playlist + EQ, Winamp Modern ships playlist + library. The engin
 - `WinampModernComponentHost` is the sandboxed seam supplying app-side content per kind;
   `WinampModernComponentBridge` implements it over `AudioEngine` and owns the embedded library.
 - The embedded playlist carries **two** selections since Phase 39: `selectedIndex`, the *anchor* a
-  click and the Delete key mean, and `selectedRows`, the set `PE_SEL`'s Select All / Invert and
+  click sets, and `selectedRows`, the set the Delete key, `PE_SEL`'s Select All / Invert and
   `PE_REM`'s Crop work on (`playlistSetSelection` / `playlistRemoveRows`). A click collapses both to
   one row. Both new calls have protocol defaults over the single-row ones, so a host without a
   selection model of its own — every test fake — still conforms.
+- **Shift-click extends from the anchor, ⌘-click toggles a row (#1290)** —
+  `WinampModernMainView+PlaylistSelection.swift`. `playlistSetSelection(_:anchor:)` carries the
+  anchor, so a second Shift-click extends from the same row. ⌘ on a row only *primes* the window drag
+  (B59): under 3pt the release toggles the row, over it the window moves and the selection stays.
 - **A queue change re-bases the selection (M48).** `WindowManager.reloadPlaylistViews` reaches the
   controller's `playlistContentDidChange()`, which calls the bridge's `playlistQueueDidChange()`:
   the selection becomes the playing row, or empty. That callback fires *inside* every engine queue
@@ -1428,9 +1432,9 @@ A synthetic drag whose first step is large loses that whole step, which reads li
 **⌘-drag moves the window from anywhere**, ahead of the menu bar, the divider, the resize border, every
 holder and every control. The corpus is why: median draggable share is **72%** across 120 containers,
 but **29 of them** have a top-24px strip under 25% draggable — Ujola Cat's player is 24%, meridian's
-25%, and every blocker is the skin's own declaration, so no policy change can reach them. ⌘ is unused
-everywhere else in `WinampModernMainView`'s mouse path and the press returns without being dispatched,
-so no script sees an event it would otherwise have had.
+25%, and every blocker is the skin's own declaration, so no policy change can reach them. The press
+returns without being dispatched, so no script sees an event it would otherwise have had. On a playlist
+row the drag is primed rather than begun, because a ⌘-click there toggles the row (#1290).
 
 **The corpus drag numbers above are a pre-B59 baseline.** They were measured with
 `WINAMP_MODERN_DRAG_PROBE` before the deferral existed, and the probe samples `shouldDragWindow` only
