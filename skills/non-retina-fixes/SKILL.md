@@ -66,20 +66,25 @@ drawSprite(from: pleditImage, sourceRect: leftCorner,
 
 ### 3. Tile Seams in Window Frames (every display)
 
-**Problem**: Thin lines where the pieces of a Classic window frame meet (#1305). A classic window is drawn at
-`Skin.scaleFactor` (1.25) × UI Size, so a 25px tile is 31.25 device pixels wide at 1x and 62.5 at 2x. Two pieces that
+**Problem**: Thin lines where the pieces of a Classic window frame meet (#1305). The playlist and the
+compact player are drawn at a scale, `Skin.scaleFactor` (1.25) × UI Size for the playlist, so a 25px tile is 31.25
+device pixels wide at 1x and 62.5 at 2x. (The library, visualizations, analyzer and the windows that share its chrome
+draw their frame unscaled, but with the same code.) Two pieces that
 meet inside a device pixel each cover part of it, and what is behind them shows through. It is not a 1x problem: at
 2x only some sizes are free of it, 200% for one.
 
 **Solution**: `SkinRenderer+Frame.swift`. `drawFrameSprite` puts each edge of a piece on the nearest device pixel of
 the context it draws into (`pixelAligned`), so pieces that share an edge still share it. `drawFrameRow` does the same
-for a row of tiles. Draw every piece of a frame that touches another piece with these, corners and title included.
+for a row of tiles. Draw every piece of a frame that touches another piece with these, corners and title included, and pass
+a plain fill through `pixelAligned`.
 
 - Align to **device** pixels, not to whole skin pixels: a whole skin pixel is still a fraction of a device pixel.
 - Don't branch on `NSScreen.main?.backingScaleFactor`. That is the main screen, not the one the window is on, and the
   context already knows its own scale.
 - Don't cover a seam with a fill behind it, a 1px overlap or a wider corner. Those were the earlier fix, for 1x only;
   they left the seams at 2x and cut a column off every tile.
+
+- Redraw when the window's backing changes: the frame is laid out on one display's pixels.
 
 Covered by `ClassicFrameSeamTests`: a skin of one colour, so any other colour in the frame is a seam, at every UI Size
 at 1x and 2x.

@@ -33,25 +33,25 @@ final class ClassicFrameSeamTests: XCTestCase {
         }
     ]
 
-    private func renderer(library: Bool = false) throws -> SkinRenderer {
-        func sheet(_ width: Int, _ height: Int) throws -> NSImage {
-            let bytes = (0..<width * height).flatMap { _ in Self.art }
-            return NSImage(cgImage: try WMPSkinTestSupport.image(premultipliedRGBA: bytes, width: width, height: height),
-                           size: NSSize(width: width, height: height))
-        }
-        let skin = Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
-                        shufrep: nil, text: nil, titlebar: nil, volume: nil, balance: nil, eqmain: nil, eqEx: nil,
-                        pledit: try sheet(280, 186), gen: nil, genFont: nil,
-                        libraryWindow: library ? try sheet(500, 348) : nil, nullPlayerLogo: nil,
-                        playlistColors: .default, visColors: [], regions: nil, cursors: [:])
-        return SkinRenderer(skin: skin)
+    private func sheet(_ width: Int, _ height: Int) throws -> NSImage {
+        let bytes = (0..<width * height).flatMap { _ in Self.art }
+        return NSImage(cgImage: try WMPSkinTestSupport.image(premultipliedRGBA: bytes, width: width, height: height),
+                       size: NSSize(width: width, height: height))
     }
 
-    /// Off-colour pixels on lines across the frame of `window`, `size` points large, on a display with `backing` pixels to a
-    /// point. `zoom` is what the window draws its skin pixels at.
-    private func seams(in window: Window, size: NSSize, zoom: CGFloat, backing: CGFloat,
-                       renderer: SkinRenderer) throws -> Int {
-        let width = Int(size.width * backing), height = Int(size.height * backing), scale = zoom * backing
+    private func skin(titlebar: NSImage? = nil, eqmain: NSImage? = nil, pledit: NSImage? = nil, library: NSImage? = nil) -> Skin {
+        Skin(main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
+             shufrep: nil, text: nil, titlebar: titlebar, volume: nil, balance: nil, eqmain: eqmain, eqEx: nil,
+             pledit: pledit, gen: nil, genFont: nil, libraryWindow: library, nullPlayerLogo: nil,
+             playlistColors: .default, visColors: [], regions: nil, cursors: [:])
+    }
+
+    private func renderer(library: Bool = false) throws -> SkinRenderer {
+        SkinRenderer(skin: skin(pledit: try sheet(280, 186), library: library ? try sheet(500, 348) : nil))
+    }
+
+    /// What `draw` leaves in a picture with a window's top-left origin.
+    private func context(width: Int, height: Int, scale: CGFloat, _ draw: (CGContext) -> Void) throws -> CGContext {
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                               bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
@@ -60,7 +60,18 @@ final class ClassicFrameSeamTests: XCTestCase {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-        window.draw(renderer, context, NSRect(x: 0, y: 0, width: size.width / zoom, height: size.height / zoom))
+        draw(context)
+        return context
+    }
+
+    /// Off-colour pixels on lines across the frame of `window`, `size` points large, on a display with `backing` pixels to a
+    /// point. `zoom` is what the window draws its skin pixels at.
+    private func seams(in window: Window, size: NSSize, zoom: CGFloat, backing: CGFloat,
+                       renderer: SkinRenderer) throws -> Int {
+        let width = Int(size.width * backing), height = Int(size.height * backing), scale = zoom * backing
+        let context = try context(width: width, height: height, scale: scale) {
+            window.draw(renderer, $0, NSRect(x: 0, y: 0, width: size.width / zoom, height: size.height / zoom))
+        }
 
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         func isSeam(_ x: Int, _ y: Int) -> Bool {
@@ -93,7 +104,8 @@ final class ClassicFrameSeamTests: XCTestCase {
         }
     }
 
-    /// The other windows draw their frame at its own size, whatever the UI Size is.
+    /// The other windows draw their frame unscaled, so their joins are on whole pixels already. This keeps the
+    /// pieces themselves where they belong.
     func testTheOtherWindowsHaveNoSeamsOnAnyDisplay() throws {
         for library in [false, true] {
             let renderer = try renderer(library: library)
@@ -105,6 +117,54 @@ final class ClassicFrameSeamTests: XCTestCase {
                     }
                 }
             }
+        }
+    }
+
+    /// The compact player's title bar, which nothing is painted behind, and the main window's, which
+    /// covers the top of the window's own picture.
+    func testATitleBarEndsOnWholePixels() throws {
+        let sheet = try sheet(400, 120)
+        let renderer = SkinRenderer(skin: skin(titlebar: sheet, eqmain: nil))
+        let bars: [(name: String, draw: (CGContext, CGFloat) -> Void)] = [
+            ("compact player", { renderer.drawExtendedTitleBar(in: $0, width: $1, isActive: true) }),
+            ("main window", { renderer.drawTitleBar(in: $0, bounds: NSRect(x: 0, y: 0, width: $1, height: 116), isActive: false) })
+        ]
+        for bar in bars {
+            for zoom in [1, 1.25, 1.24, 1.875, 2.5] as [CGFloat] {
+                for backing in [1, 2] as [CGFloat] {
+                    let scale = zoom * backing, width = Int(371 * scale), height = Int(20 * scale)
+                    let context = try context(width: width, height: height, scale: scale) { bar.draw($0, CGFloat(width) / scale) }
+                    let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+                    let alphas = Set((0..<width * height).map { bytes[$0 * 4 + 3] })
+                    XCTAssertEqual(alphas, [0, 255], "\(bar.name) at \(zoom), \(backing)x")
+                    let end = Int((14 * scale).rounded())
+                    XCTAssertTrue((0..<width * end).allSatisfy { bytes[$0 * 4 + 3] == 255 }, "\(bar.name) at \(zoom), \(backing)x")
+                }
+            }
+        }
+    }
+
+    /// The pieces of the compact player's title bar are the right ones: all but the rail are drawn once.
+    func testTheExtendedTitleBarOnlyRepeatsItsRail() throws {
+        let source = SkinElements.TitleBar.active, width = 320
+        var bytes = [UInt8](repeating: 0, count: 400 * 120 * 4)
+        for y in 0..<120 {
+            for x in 0..<400 {
+                let column = x - Int(source.minX)
+                bytes.replaceSubrange((y * 400 + x) * 4..<(y * 400 + x) * 4 + 4,
+                                      with: [UInt8(max(0, column) % 256), UInt8(max(0, y - Int(source.minY)) % 256), UInt8(max(0, column) / 256), 255])
+            }
+        }
+        let image = try WMPSkinTestSupport.image(premultipliedRGBA: bytes, width: 400, height: 120)
+        let renderer = SkinRenderer(skin: skin(titlebar: NSImage(cgImage: image, size: NSSize(width: 400, height: 120)), eqmain: nil))
+        let context = try context(width: width, height: 14, scale: 1) { renderer.drawExtendedTitleBar(in: $0, width: CGFloat(width), isActive: true) }
+        let drawn = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        // 45 more columns than the bitmap's 275: 238 intact, the rail's 230-237 repeated, then the last 37.
+        let expected = Array(0..<238) + (0..<45).map { 230 + $0 % 8 } + Array(238..<275)
+        for y in [0, 13] {
+            let columns = (0..<width).map { Int(drawn[(y * width + $0) * 4]) + Int(drawn[(y * width + $0) * 4 + 2]) * 256 }
+            XCTAssertEqual(columns, expected, "row \(y)")
+            XCTAssertEqual(Int(drawn[y * width * 4 + 1]), y)
         }
     }
 }

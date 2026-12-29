@@ -91,8 +91,8 @@ class SkinRenderer {
         // Use original TITLEBAR.BMP sprites
         if let titlebarImage = skin.titlebar {
             let sourceRect = isActive ? SkinElements.TitleBar.active : SkinElements.TitleBar.inactive
-            drawSprite(from: titlebarImage, sourceRect: sourceRect,
-                      to: NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight), in: context)
+            drawFrameSprite(from: titlebarImage, sourceRect: sourceRect,
+                            to: NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight), in: context)
         }
     }
     
@@ -923,7 +923,7 @@ class SkinRenderer {
             
             // Draw title bar from EQMAIN.BMP (active/inactive strips in skin file)
             let titleSourceRect = isActive ? SkinElements.Equalizer.titleActive : SkinElements.Equalizer.titleInactive
-            drawSprite(
+            drawFrameSprite(
                 from: eqImage,
                 sourceRect: titleSourceRect,
                 to: NSRect(x: 0, y: 0, width: bounds.width, height: titleSourceRect.height),
@@ -1527,18 +1527,20 @@ class SkinRenderer {
                            width: textWidth + padding * 2, height: plateHeight)
         
         style.plate.setFill()
-        context.fill(plate)
+        context.fill(Self.pixelAligned(plate, in: context))
         
         // Each end fades and narrows away from the plate
         for i in 0..<Int(capWidth) {
             let inset = CGFloat(i)
             style.cap.withAlphaComponent((capWidth - inset) / capWidth).setFill()
-            context.fill(NSRect(x: plate.minX - inset - 1, y: plate.minY + inset, width: 1, height: plateHeight - inset * 2))
+            context.fill(Self.pixelAligned(NSRect(x: plate.minX - inset - 1, y: plate.minY + inset, width: 1,
+                                                  height: plateHeight - inset * 2), in: context))
         }
         for i in 0..<Int(capWidth) {
             let inset = CGFloat(i)
             style.cap.withAlphaComponent((capWidth - inset) / capWidth).setFill()
-            context.fill(NSRect(x: plate.maxX + inset, y: plate.minY + inset, width: 1, height: plateHeight - inset * 2))
+            context.fill(Self.pixelAligned(NSRect(x: plate.maxX + inset, y: plate.minY + inset, width: 1,
+                                                  height: plateHeight - inset * 2), in: context))
         }
         
         var x = textRect.minX
@@ -1790,7 +1792,8 @@ class SkinRenderer {
 
         guard let rotated = rotatedSideTileForBottomBorder() else {
             NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).setFill()
-            context.fill(NSRect(x: stripStartX, y: bottomY, width: stripEndX - stripStartX, height: stripHeight))
+            context.fill(Self.pixelAligned(NSRect(x: stripStartX, y: bottomY, width: stripEndX - stripStartX,
+                                                  height: stripHeight), in: context))
             return
         }
 
@@ -1824,8 +1827,10 @@ class SkinRenderer {
 
         guard let pleditImage = skin.pledit else {
             NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).setFill()
-            context.fill(NSRect(x: 0, y: contentTop, width: sideW, height: contentBottom - contentTop))
-            context.fill(NSRect(x: bounds.width - sideW, y: contentTop, width: sideW, height: contentBottom - contentTop))
+            for x in [0, bounds.width - sideW] {
+                context.fill(Self.pixelAligned(NSRect(x: x, y: contentTop, width: sideW,
+                                                      height: contentBottom - contentTop), in: context))
+            }
             return
         }
 
