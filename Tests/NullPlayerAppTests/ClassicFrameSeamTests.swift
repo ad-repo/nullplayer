@@ -120,6 +120,25 @@ final class ClassicFrameSeamTests: XCTestCase {
         }
     }
 
+    /// A skin without PLEDIT.BMP gets a plain frame, whose title bar and sides meet the same way.
+    func testThePlainPlaylistFrameHasNoSeamUnderItsTitleBar() throws {
+        let renderer = SkinRenderer(skin: skin()), title = SkinElements.Playlist.titleHeight
+        for zoom in [1.25, 1.24, 1.375, 1.875] as [CGFloat] {
+            for backing in [1, 2] as [CGFloat] {
+                let scale = zoom * backing, width = Int(400 * scale), height = Int(200 * scale)
+                let context = try context(width: width, height: height, scale: scale) {
+                    renderer.drawPlaylistWindow(in: $0, bounds: NSRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale),
+                                                isActive: false, pressedButton: nil, scrollPosition: 0)
+                }
+                let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+                let below = Int((title * scale).rounded())
+                func red(_ y: Int) -> Int { Int(bytes[(y * width + 1) * 4]) }
+                XCTAssertEqual(red(below - 1), red(below - 2), accuracy: 3, "title bar at \(zoom), \(backing)x")
+                XCTAssertEqual(red(below), red(below + 1), accuracy: 3, "side at \(zoom), \(backing)x")
+            }
+        }
+    }
+
     /// The compact player's title bar, which nothing is painted behind, and the main window's, which
     /// covers the top of the window's own picture.
     func testATitleBarEndsOnWholePixels() throws {

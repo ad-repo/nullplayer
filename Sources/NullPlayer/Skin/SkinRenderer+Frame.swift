@@ -3,8 +3,9 @@ import AppKit
 /// Drawing the pieces of a window frame so that they meet without a seam.
 ///
 /// Several classic windows, the playlist first, are drawn at 1.25 times the UI Size, so the edge of a sprite is
-/// often between two device pixels. Two pieces that meet there each cover part of that pixel, and what is behind them shows through as a
-/// thin line (#1305). On whole device pixels they meet exactly, whatever the scale and on any display.
+/// often between two device pixels. Two pieces that meet there each cover part of that pixel, and what is behind
+/// them shows through as a thin line (#1305). On whole device pixels they meet exactly, whatever the scale and on
+/// any display.
 extension SkinRenderer {
     /// `drawSprite` for a piece of a frame that touches another piece.
     func drawFrameSprite(from image: NSImage, sourceRect: NSRect, to destRect: NSRect, in context: CGContext) {

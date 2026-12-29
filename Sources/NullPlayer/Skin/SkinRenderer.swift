@@ -1897,7 +1897,7 @@ class SkinRenderer {
     
     private func drawFallbackPlaylistTitleBar(in context: CGContext, bounds: NSRect, isActive: Bool) {
         let titleHeight = SkinElements.Playlist.titleHeight
-        let titleRect = NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight)
+        let titleRect = Self.pixelAligned(NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight), in: context)
         
         // Draw gradient background matching main window style
         if isActive {
