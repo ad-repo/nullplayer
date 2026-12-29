@@ -196,7 +196,8 @@ final class ClassicCompactPlayerBarView: NSView {
             // Skins missing TITLEBAR.BMP (or the empty fallback skin) would otherwise leave the
             // top strip transparent. Fill it with the same surface color as the control row.
             context.setFillColor(Self.rowColor.cgColor)
-            context.fill(NSRect(x: 0, y: 0, width: designWidth, height: titleBarHeight))
+            context.fill(SkinRenderer.pixelAligned(NSRect(x: 0, y: 0, width: designWidth, height: titleBarHeight),
+                                                   in: context))
         }
         renderer.drawButton(.minimize,
                             state: pressedButton == .minimize ? .pressed : .normal,

@@ -1870,8 +1870,8 @@ class SkinRenderer {
 
         guard let pleditImage = skin.pledit else {
             NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).setFill()
-            context.fill(leftDest)
-            context.fill(rightDest)
+            context.fill(Self.pixelAligned(leftDest, in: context))
+            context.fill(Self.pixelAligned(rightDest, in: context))
             return
         }
 

@@ -799,9 +799,10 @@ class PlaylistView: NSView {
             height: drawBounds.height - titleHeight - bottomHeight
         )
 
-        // Clip to list area
+        // Clip to list area. The Winamp style fills its selected rows, so there the list ends on the pixels
+        // its frame does.
         context.saveGState()
-        context.clip(to: listRect)
+        context.clip(to: isWinampStyle ? SkinRenderer.pixelAligned(listRect, in: context) : listRect)
 
         let tracks = WindowManager.shared.audioEngine.playlist
         let currentIndex = WindowManager.shared.audioEngine.currentIndex
@@ -832,7 +833,7 @@ class PlaylistView: NSView {
             let isSelected = selectedIndices.contains(index)
             if isSelected, let fill = rows.selectionFill {
                 context.setFillColor(fill.cgColor)
-                context.fill(itemRect)
+                context.fill(SkinRenderer.pixelAligned(itemRect, in: context))
             }
 
             // Draw track text with clipping and marquee for current track

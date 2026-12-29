@@ -25,6 +25,8 @@
 
 - **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
   and in Control Center. Only Classic and Original showed it (#1262).
+- **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
+  the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
@@ -47,8 +49,6 @@
   displays and sliders. Compact Mode looks as it did (#1293).
 - **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
   their old layout until something else redrew them (#1293).
-- **Classic skins:** no more thin dark lines in the playlist's title bar and borders. They showed at most UI Sizes,
-  above all on Retina and 4K displays (#1305).
 - **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
   has one, in Flow, Tiles and the list (#1259).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They

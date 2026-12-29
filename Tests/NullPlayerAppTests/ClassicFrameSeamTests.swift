@@ -186,4 +186,26 @@ final class ClassicFrameSeamTests: XCTestCase {
             XCTAssertEqual(Int(drawn[y * width * 4 + 1]), y)
         }
     }
+
+    /// A row repeats its tile upright and unmirrored, which a tile of one colour can't show.
+    func testAFrameRowRepeatsItsTileTheRightWayUp() throws {
+        let tileWidth = 4, tileHeight = 3, tiles = 3
+        let bytes = (0..<tileWidth * tileHeight).flatMap { pixel -> [UInt8] in
+            [UInt8(pixel % tileWidth * 60), UInt8(pixel / tileWidth * 100), 0, 255]
+        }
+        let tile = try WMPSkinTestSupport.image(premultipliedRGBA: bytes, width: tileWidth, height: tileHeight)
+        let renderer = SkinRenderer(skin: skin())
+        for scale in [1, 2] {
+            let width = tileWidth * tiles * scale, height = tileHeight * scale
+            let context = try context(width: width, height: height, scale: CGFloat(scale)) {
+                renderer.drawFrameRow(of: tile, in: NSRect(x: 0, y: 0, width: tileWidth * tiles, height: tileHeight), context: $0)
+            }
+            let drawn = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            for y in 0..<height {
+                let pixels = (0..<width).map { (y * width + $0) * 4 }
+                XCTAssertEqual(pixels.map { Int(drawn[$0]) }, (0..<width).map { $0 / scale % tileWidth * 60 }, "row \(y) at \(scale)x")
+                XCTAssertTrue(pixels.allSatisfy { Int(drawn[$0 + 1]) == y / scale * 100 }, "row \(y) at \(scale)x")
+            }
+        }
+    }
 }
