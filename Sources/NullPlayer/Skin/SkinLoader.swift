@@ -38,7 +38,7 @@ class SkinLoader {
 
     /// NullPlayer-Silver's eqmain.bmp, read the first time a skin without one is loaded.
     private static let builtInEqmain: NSImage? = BundleHelper
-        .url(forResource: "NullPlayer-Silver", withExtension: "wsz", subdirectory: "Resources/Skins")
+        .url(forResource: "NullPlayer-Silver", withExtension: "wsz", subdirectory: "Skins")
         .flatMap { try? shared.load(from: $0, withCursors: false).eqmain }
     
     /// Load the default skin -- returns an unskinned fallback with nil images.
