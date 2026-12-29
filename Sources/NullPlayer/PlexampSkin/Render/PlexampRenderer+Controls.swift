@@ -141,7 +141,13 @@ extension PlexampRenderer {
         ctx.setFillColor(Self.cg(rest)); ctx.fillPath()
         let played = vertical ? CGRect(x: track.minX, y: track.maxY - track.height * CGFloat(value), width: thick, height: track.height * CGFloat(value))
                               : CGRect(x: track.minX, y: track.minY, width: track.width * CGFloat(value), height: thick)
-        ctx.addPath(CGPath(roundedRect: played, cornerWidth: thick / 2, cornerHeight: thick / 2, transform: nil))
+        // The knob is centred on the value, past the bar's end at either limit; one shape with the played part, so a
+        // see-through colour doesn't show twice (measured in Plexamp: `reference/harness.md` § *Measured from the oracle*).
+        let knob = min(vertical ? frame.width : frame.height, 14)
+        let at = vertical ? CGPoint(x: track.midX, y: played.minY) : CGPoint(x: played.maxX, y: track.midY)
+        let bar = CGPath(roundedRect: played, cornerWidth: min(thick, played.width, played.height) / 2,
+                         cornerHeight: min(thick, played.width, played.height) / 2, transform: nil)
+        ctx.addPath(bar.union(CGPath(ellipseIn: CGRect(x: at.x - knob / 2, y: at.y - knob / 2, width: knob, height: knob), transform: nil)))
         ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
     }
 

@@ -49,6 +49,11 @@ demos carry none.
   Evidence: `ipod-nano-4th-generation` `shaders.wheel` returns `half4(c*a, a)`.
 - **A colour uniform** (`float3`/`float4`) takes a program `color` as 0–1 channels: `metal` in
   `alloy` is `out color metal` (`#079de8`).
+- **A uniform's number can be written as words**: Blades 360's `"metal": "1"` is 1 (its keys are silver in the
+  gallery's picture, and green when it reads as 0). A name the machine knows still binds that variable first.
+- **`data` arrays reach a shader as a picture read by place**, no blending between values (`PlexampRenderer.arrays`,
+  `PlexampShaderRuntime.Input.rows`); 9 of the 101 skins use it (an analyzer, a scope, a cover's colours as a mesh).
+  `<name>Size` is filled for a skin's own `images` too.
 - **`requires`** in `published` is the engine level; the nano needs 34 (`volumeControl`).
 - **A particle's `size` is points**: a `line`'s width (Amp's waveform is 2, Apollonian's glow
   ribbon 7), a `circle`'s diameter (Bloom's pollen 12–30), a `square`'s side; a `path` or `icon`
@@ -83,21 +88,21 @@ demos carry none.
 
 ## What the corpus uses
 
-Skins using each, of the 98 on 2026-12-26 (`harness.md` § *The corpus*, step 4, prints it afresh). Every skin has a
+Skins using each, of the 101 on 2026-12-29 (`harness.md` § *The corpus*, step 4, prints it afresh). Every skin has a
 program; none uses `frame` statements.
 
 | Node | Skins | Node | Skins | Node | Skins |
 |---|---|---|---|---|---|
-| `box`, `text`, `button` | 98 | `seek` | 82 | `post`, `seekprint` | 19 |
-| `art` | 96 | `volume` | 75 | `dial` | 13 |
-| `shader` | 95 | `rating` | 59 | `spinner`, `spectrum` | 3 |
-| `repeat` | 92 | `particles` | 30 | `widget` | 1 |
-| `path` | 87 | `feedback` | 25 | | |
-| `icon` | 85 | | | | |
+| `box`, `text`, `button` | 101 | `seek` | 85 | `post`, `seekprint` | 20, 19 |
+| `art` | 99 | `volume` | 77 | `dial` | 13 |
+| `shader` | 98 | `rating` | 60 | `spinner`, `spectrum` | 4, 3 |
+| `repeat` | 94 | `particles` | 30 | `widget` | 1 |
+| `path` | 88 | `feedback` | 26 | | |
+| `icon` | 86 | | | | |
 
 - **Not played yet:** a key's or dial's `sound` (P41). Of the `widget` nodes only `rating` is drawn, the one the corpus uses.
-- **Actions:** `next`, `prev`, `menu` 97, `toggle` 96, `play` 91, `signalPath` 84, `queue` 78, `cast` 76, `repeat` 71,
-  `shuffle` 70, `close` 69, `speakers` 58, `rate` 26, the rest under 20. What each does here: `SKILL.md` § *What a key does here*.
+- **Actions:** `next`, `prev`, `menu` 100, `toggle` 99, `play` 93, `signalPath` 85, `queue` 80, `cast` 78, `repeat` 73,
+  `shuffle` 72, `close` 71, `speakers` 58, `rate` 26, the rest under 20. What each does here: `SKILL.md` § *What a key does here*.
 - **Built-in fonts:** `inter` 49, `mono` 25, `serif` 12, `italic` 10, `pixel` 7, `heavy` 6, the rest under 5. 16 bundles
   bring `.ttf` or `.otf` files.
 - **Icons:** `play` 68, `pause` 64 and `source` 52 lead; an `icon` may also be raw SVG path data.

@@ -93,6 +93,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 | text, font or an icon is wrong or missing | `PlexampText`, `PlexampTemplate`; `PlexampIcons` (fetched once, blank until then) |
 | a click, drag or scroll does nothing | `PlexampSkinMainView.hit` and `+Pointer`; the table above |
 | the queue is empty, stuck, or scrolls to the wrong row | `PlexampSkinStage.scrollColumn`, `PlexampSkinHost.loadedPositions` |
+| a shader shows an earlier track's cover, or stale arrays | `PlexampShaderRuntime.Tag`: everything a run is made from has to be in it |
 | a rating or cover is missing or late | `PlexampSkinHost.readRating`, `loadCover` |
 | the window stutters | harness § *Frame cost* |
 | VoiceOver misses a control | `PlexampSkinMainView+Access` |

@@ -54,8 +54,8 @@ final class PlexampShaderTests: XCTestCase {
             if c == nil { Thread.sleep(forTimeInterval: 0.01) }
         }
         let compiled = try XCTUnwrap(c, "ready once compiled")
-        func run(_ color: UInt32) throws -> (red: UInt8, tag: [PlexampValue]) {
-            let r = try XCTUnwrap(runtime.run(compiled, key: "n", tag: [.color(color)], pixels: CGSize(width: 2, height: 2), scale: 1,
+        func run(_ color: UInt32) throws -> (red: UInt8, tag: PlexampShaderRuntime.Tag) {
+            let r = try XCTUnwrap(runtime.run(compiled, key: "n", tag: .init(values: [.color(color)]), pixels: CGSize(width: 2, height: 2), scale: 1,
                                               value: { _ in .color(color) }, inputs: [:]))
             return ((try XCTUnwrap(r.image.dataProvider?.data) as Data)[0], r.tag)
         }
@@ -63,7 +63,7 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertEqual(first.red, 255, "the node's first is waited for")
         for _ in 0..<50 {
             let r = try run(0xFF00_0000 | 0x0000_FF00)
-            XCTAssertEqual(r.red == 255, r.tag == [.color(0xFFFF_0000)], "a result is tagged with the values it was run for")
+            XCTAssertEqual(r.red == 255, r.tag == .init(values: [.color(0xFFFF_0000)]), "a result is tagged with the values it was run for")
             if r.red == 0 { return }
             Thread.sleep(forTimeInterval: 0.01)
         }
@@ -87,7 +87,7 @@ final class PlexampShaderTests: XCTestCase {
         _ = PlexampShaderPipelines.shared.lookup(source: source, library: nil, device: runtime.device, background: false)
         let shader = try runtime.compile("red", source: source, library: nil)
         for i in 0..<300 {
-            XCTAssertNotNil(runtime.run(shader, key: "node", tag: [], pixels: CGSize(width: 40 + i, height: 30), scale: 1,
+            XCTAssertNotNil(runtime.run(shader, key: "node", tag: .init(), pixels: CGSize(width: 40 + i, height: 30), scale: 1,
                                         value: { _ in .float(0) }, inputs: [:]))
         }
         XCTAssertLessThanOrEqual(runtime.running.count, 1)

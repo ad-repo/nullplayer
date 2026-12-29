@@ -30,6 +30,12 @@
   and in Control Center. Only Classic and Original showed it (#1262).
 - **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
   the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
+- **Plexamp skins:**
+  - Backgrounds, analyzers and scopes that stayed blank or flat now draw, as in Paul's Appleish Skin, Starline
+    Terminal, Lucid, Ocarina Songbook and Ice Cube (#1308, #1309).
+  - The cover follows the track in skins that draw it with an effect. It could stay on an earlier track's (#1311).
+  - The seek bar and volume have their round handle, as in Plexamp (#1307).
+  - Blades 360 has its silver buttons and bright green rows (#1307).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).

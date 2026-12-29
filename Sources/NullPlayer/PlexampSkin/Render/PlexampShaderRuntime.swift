@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 import Metal
@@ -25,6 +26,25 @@ final class PlexampShaderRuntime {
         /// A picture that lasts (a cover, a skin's picture) keeps its texture; one drawn each frame
         /// (a `post` node's children) is uploaded and let go.
         var lasting = true
+        /// Numbers in place of a picture, a row an array (`data`): read a value at a time by place, never blended.
+        var rows: [[Double]]?
+
+        /// What `<name>Size` tells a shader: a picture's pixels, or the longest row and the number of rows.
+        var size: (width: Int, height: Int) {
+            if let rows { return (rows.map(\.count).max() ?? 0, rows.count) }
+            return (image?.width ?? 0, image?.height ?? 0)
+        }
+    }
+
+    /// What a run was made from: the uniforms' values and the arrays it reads, and its pictures by identity (held,
+    /// so a freed one's address is never taken for a new one's). Two runs with equal tags draw the same.
+    struct Tag: Equatable {
+        var values: [PlexampValue] = []
+        var pictures: [CGImage?] = []
+
+        static func == (a: Tag, b: Tag) -> Bool {
+            a.values == b.values && a.pictures.elementsEqual(b.pictures) { $0 === $1 }
+        }
     }
 
     let device: MTLDevice
@@ -33,8 +53,8 @@ final class PlexampShaderRuntime {
     let live: Bool
     /// A live runtime's shader runs by the node and pass they draw: the one the GPU is on, and the last it finished.
     /// One of each a key, whatever its size, so a resize replaces its entry.
-    private(set) var running: [String: (commands: MTLCommandBuffer, image: CGImage?, tag: [PlexampValue])] = [:]
-    private(set) var finished: [String: (image: CGImage, tag: [PlexampValue])] = [:]
+    private(set) var running: [String: (commands: MTLCommandBuffer, image: CGImage?, tag: Tag)] = [:]
+    private(set) var finished: [String: (image: CGImage, tag: Tag)] = [:]
     /// By the picture, which the entry keeps alive, so a freed picture's address is never taken for a new one's.
     private var textureCache: [ObjectIdentifier: (image: CGImage, texture: MTLTexture)] = [:]
     private lazy var blank: MTLTexture = makeTexture(width: 1, height: 1)!
@@ -84,6 +104,36 @@ final class PlexampShaderRuntime {
         return t
     }
 
+    private func texture(for input: Input) -> MTLTexture? {
+        if let rows = input.rows { return texture(rows: rows) }
+        return input.image.flatMap { texture(for: $0, lasting: input.lasting) }
+    }
+
+    /// Arrays as a picture, a value a pixel in its red channel, a row an array, short ones padded with 0 (skins.md
+    /// § *Arrays a shader reads by a worked-out index*); half floats, as the spec has them.
+    private func texture(rows: [[Double]]) -> MTLTexture? {
+        let width = rows.map(\.count).max() ?? 0, height = rows.count
+        guard width > 0, height > 0, width <= 4_096, height <= 4_096, width * height <= 1 << 20 else { return nil }
+        var values = [Float](repeating: 0, count: width * height)
+        for (y, row) in rows.enumerated() {
+            for (x, v) in row.enumerated() { values[y * width + x] = Float(PlexampValue.clean(v)) }
+        }
+        var halves = [UInt16](repeating: 0, count: values.count)
+        let converted = values.withUnsafeMutableBytes { source in
+            halves.withUnsafeMutableBytes { target in
+                var from = vImage_Buffer(data: source.baseAddress, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: width * 4)
+                var to = vImage_Buffer(data: target.baseAddress, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: width * 2)
+                return vImageConvert_PlanarFtoPlanar16F(&from, &to, 0)
+            }
+        }
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: width, height: height, mipmapped: false)
+        d.usage = .shaderRead
+        d.storageMode = .shared
+        guard converted == kvImageNoError, let t = device.makeTexture(descriptor: d) else { return nil }
+        t.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: halves, bytesPerRow: width * 2)
+        return t
+    }
+
     private func texture(for image: CGImage, lasting: Bool) -> MTLTexture? {
         let key = ObjectIdentifier(image)
         if let hit = textureCache[key], hit.image === image { return hit.texture }
@@ -107,12 +157,12 @@ final class PlexampShaderRuntime {
         return t
     }
 
-    /// A node's shader over `pixels`, with the uniform values it was run for (`tag`), its picture stretched on
+    /// A node's shader over `pixels`, with what it was run for (`tag`), its picture stretched on
     /// the GPU to `output` pixels when given (a `density` below the screen's, so Core Graphics copies the picture
     /// instead of resampling it). A live runtime runs it for `tag` and hands back the newest result the GPU has
     /// finished, waiting only for the node's first; a headless one waits for this run. `key` names the node and the pass.
-    func run(_ c: Compiled, key: String, tag: [PlexampValue], pixels: CGSize, output: CGSize? = nil, scale: Double,
-             value: (PlexampTranslatedShader.Uniform) -> PlexampValue, inputs: [String: Input]) -> (image: CGImage, tag: [PlexampValue])? {
+    func run(_ c: Compiled, key: String, tag: Tag, pixels: CGSize, output: CGSize? = nil, scale: Double,
+             value: (PlexampTranslatedShader.Uniform) -> PlexampValue, inputs: [String: Input]) -> (image: CGImage, tag: Tag)? {
         guard live else { return run(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs).map { ($0, tag) } }
         return latest(key, tag: tag) {
             encode(c, pixels: pixels, output: output, scale: scale, value: value, inputs: inputs)
@@ -123,8 +173,8 @@ final class PlexampShaderRuntime {
     /// last is still running, and the newest finished result handed back, waited for only when there is none yet.
     /// The one kept may be of another size or for other values, a resize's last one stretched, so nothing waits on
     /// the GPU; with `exact` only a result for this very `tag` will do, and any other is waited past.
-    private func latest(_ key: String, tag: [PlexampValue], exact: Bool = false,
-                        _ encode: () -> (MTLCommandBuffer, CGImage?)?) -> (image: CGImage, tag: [PlexampValue])? {
+    private func latest(_ key: String, tag: Tag, exact: Bool = false,
+                        _ encode: () -> (MTLCommandBuffer, CGImage?)?) -> (image: CGImage, tag: Tag)? {
         if let job = running[key], job.commands.status.rawValue >= MTLCommandBufferStatus.completed.rawValue {
             if let image = job.image { finished[key] = (image, job.tag) }
             running[key] = nil
@@ -172,9 +222,11 @@ final class PlexampShaderRuntime {
             if u.name == "_scale" {
                 v = .float(scale)
             } else if u.name.hasSuffix("_xf"), let input = inputs[String(u.name.dropLast(3))] {
-                v = .vector(SIMD4(Double(input.scale.width), Double(input.scale.height), Double(input.offset.x), Double(input.offset.y)), 4)
+                // No scale marks an array: `_eval` reads it by place.
+                v = input.rows != nil ? .vector(.zero, 4)
+                    : .vector(SIMD4(Double(input.scale.width), Double(input.scale.height), Double(input.offset.x), Double(input.offset.y)), 4)
             } else if u.name.hasSuffix("_size"), let input = inputs[String(u.name.dropLast(5))] {
-                v = .vector(SIMD4(Double(input.image?.width ?? 1), Double(input.image?.height ?? 1), 0, 0), 2)
+                v = .vector(SIMD4(Double(input.size.width), Double(input.size.height), 0, 0), 2)
             } else {
                 v = value(u)
             }
@@ -186,7 +238,7 @@ final class PlexampShaderRuntime {
         encoder.setBuffer(buffer, offset: 0, index: 0)
         encoder.setSamplerState(linear, index: 0)
         for (i, name) in c.shader.textures.enumerated() {
-            let t = PlexampFrameClock.measure("sh.upload") { inputs[name].flatMap { input in input.image.flatMap { texture(for: $0, lasting: input.lasting) } } ?? blank }
+            let t = PlexampFrameClock.measure("sh.upload") { inputs[name].flatMap(texture(for:)) ?? blank }
             encoder.setTexture(t, index: i + 1)
         }
         let tw = c.pipeline.threadExecutionWidth, th = max(1, c.pipeline.maxTotalThreadsPerThreadgroup / tw)
@@ -245,7 +297,7 @@ final class PlexampShaderRuntime {
     /// picture was cut from) only one cut from there; a headless one waits (`blurNow`).
     func blur(_ image: CGImage, sigma: Double, clamp: Bool = false, key: String, place: CGRect? = nil) -> CGImage? {
         guard live else { return blurNow(image, sigma: sigma, clamp: clamp) }
-        let tag = place.map { [PlexampValue.vector(SIMD4($0.minX, $0.minY, $0.width, $0.height), 4)] } ?? []
+        let tag = Tag(values: place.map { [.vector(SIMD4($0.minX, $0.minY, $0.width, $0.height), 4)] } ?? [])
         return latest("blur/" + key, tag: tag, exact: place != nil) {
             encodeBlur(image, sigma: sigma, clamp: clamp)
         }?.image

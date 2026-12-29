@@ -9,7 +9,7 @@ final class PlexampRenderer {
     let shaders: PlexampShaderRuntime?
     /// What the lists drawn last frame looked like, to move them as they change (`+ListMotion`).
     var listMotion = PlexampListMotion()
-    private var shaderCache: [String: (signature: [PlexampValue], image: CGImage)] = [:]
+    private var shaderCache: [String: (signature: PlexampShaderRuntime.Tag, image: CGImage)] = [:]
     /// Shader nodes whose last draw showed the result for their values (a window's may show the frame before's).
     private var shaderCurrent: Set<String> = []
     /// Each `feedback` node's last frame and other pictures, kept across frames (`PlexampRenderer+Effects`).
@@ -543,8 +543,22 @@ final class PlexampRenderer {
     /// its name. Every reader of a shader's uniforms asks here, so a kept picture goes by what is drawn.
     func uniform(_ n: PlexampSceneNode, _ name: String) -> (value: PlexampValue, given: Bool) {
         if let raw = (n.node.properties["uniforms"] as? [String: Any])?[name],
-           let v = Self.bound(raw, machine) ?? n.node.value("uniforms." + name, raw: raw, machine: machine) { return (v, true) }
+           let v = Self.bound(raw, machine) ?? n.node.value("uniforms." + name, raw: raw, machine: machine) {
+            // A number written as words (Blades 360's `"metal": "1"`) is the number.
+            if case .string(let s) = v, let number = Double(s), number.isFinite { return (.float(number), true) }
+            return (v, true)
+        }
         return (machine[name], false)
+    }
+
+    /// The arrays a node hands its shader as the picture `texture` (its `data`: one array's name, or a list, a row
+    /// each), each the program's or an input's; nil when it names none.
+    func arrays(_ n: PlexampSceneNode, _ texture: String) -> [[Double]]? {
+        guard let raw = (n.node.properties["data"] as? [String: Any])?[texture] else { return nil }
+        return ((raw as? [String]) ?? (raw as? String).map { [$0] } ?? []).map {
+            if case .array(let values) = machine[$0] { return values }
+            return []
+        }
     }
 
     /// The node's shader, looked up once a skin by its name; nil while it is still compiling, or if it can't be.
@@ -571,11 +585,30 @@ final class PlexampRenderer {
         let density = density(n, dc)
         let pixels = CGSize(width: (frame.width * density).rounded(.up), height: (frame.height * density).rounded(.up))
         let output = atDensity ? pixels : CGSize(width: (frame.width * dc.pixelScale).rounded(.up), height: (frame.height * dc.pixelScale).rounded(.up))
+        var inputs: [String: PlexampShaderRuntime.Input] = [:]
+        for texture in compiled.shader.textures {
+            switch texture {
+            case _ where extra[texture] != nil:
+                inputs[texture] = extra[texture]
+            default:
+                if let rows = arrays(n, texture) {
+                    inputs[texture] = .init(rows: rows)
+                    continue
+                }
+                let picture = texture == "image" ? image : (n.node.properties["images"] as? [String: String])?[texture].flatMap(picture)
+                if let picture {
+                    inputs[texture] = texture == "image" ? Self.coverMapping(picture, frame.size) : .init(image: picture)
+                }
+            }
+        }
         func value(_ u: PlexampTranslatedShader.Uniform) -> PlexampValue {
             switch u.name {
             case "resolution": return .vector(SIMD4(frame.width, frame.height, 0, 0), 2)
             case "pixelRatio": return .float(density)
             default:
+                if u.name.hasSuffix("Size"), let size = inputs[String(u.name.dropLast(4))]?.size {
+                    return .vector(SIMD4(Double(size.width), Double(size.height), 0, 0), 2)
+                }
                 let now = uniform(n, u.name)
                 guard now.given, let timing = PlexampMotionTiming.uniform(n.node, u.name) else { return now.value }
                 let k = Self.key(n)
@@ -583,35 +616,25 @@ final class PlexampRenderer {
                                    seconds: timing.seconds, curve: timing.curve)
             }
         }
-        let values = compiled.shader.skinUniforms.map(value)
+        let tag = PlexampShaderRuntime.Tag(
+            values: compiled.shader.skinUniforms.map(value) + compiled.shader.textures.flatMap { (inputs[$0]?.rows ?? []).map(PlexampValue.array) },
+            pictures: compiled.shader.textures.map { inputs[$0]?.image })
         let key = slot(n, dc)
-        if let hit = shaderCache[key], hit.signature == values, hit.image.width == PlexampValue.pixels(output.width), hit.image.height == PlexampValue.pixels(output.height),
+        if let hit = shaderCache[key], hit.signature == tag, hit.image.width == PlexampValue.pixels(output.width), hit.image.height == PlexampValue.pixels(output.height),
            extra.isEmpty {
             shaderCurrent.insert(key)
             return hit.image
         }
         shaderCurrent.remove(key)
-        var inputs: [String: PlexampShaderRuntime.Input] = [:]
-        for texture in compiled.shader.textures {
-            switch texture {
-            case _ where extra[texture] != nil:
-                inputs[texture] = extra[texture]
-            default:
-                let picture = texture == "image" ? image : (n.node.properties["images"] as? [String: String])?[texture].flatMap(picture)
-                if let picture {
-                    inputs[texture] = texture == "image" ? Self.coverMapping(picture, frame.size) : .init(image: picture)
-                }
-            }
-        }
         // A `feedback` shader reads its own last frame, so its result is waited for, even in the window: one handed
         // back a frame late would start each frame from the one two before, two chains drawn in turn.
         if n.type == "feedback" { return shaders.run(compiled, pixels: pixels, output: output, scale: density, value: value, inputs: inputs) }
-        guard let result = shaders.run(compiled, key: key, tag: values, pixels: pixels, output: output, scale: density, value: value, inputs: inputs)
+        guard let result = shaders.run(compiled, key: key, tag: tag, pixels: pixels, output: output, scale: density, value: value, inputs: inputs)
         else { return nil }
         if shaderCache.count > 512 { shaderCache.removeAll() }
-        // Kept for the values it was run for: a live runtime's may be the frame before's.
+        // Kept for what it was run for: a live runtime's may be the frame before's.
         shaderCache[key] = (result.tag, result.image)
-        if result.tag == values { shaderCurrent.insert(key) }
+        if result.tag == tag { shaderCurrent.insert(key) }
         return result.image
     }
 

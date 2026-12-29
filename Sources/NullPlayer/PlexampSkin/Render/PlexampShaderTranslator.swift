@@ -132,7 +132,7 @@ enum PlexampShaderTranslator {
             out += "#define _ARGS _u, _g, _smp" + textureArgs.map { ", " + $0 }.joined() + "\n"
             for t in textures {
                 let s = Self.safe(t)
-                out += "inline float4 _eval_\(s)(_CTX, float2 p) { float2 uv = (p * _u.\(s)_xf.xy + _u.\(s)_xf.zw) / max(_u.\(s)_size, float2(1.0)); return \(s).sample(_smp, uv); }\n"
+                out += "inline float4 _eval_\(s)(_CTX, float2 p) { if (_u.\(s)_xf.x == 0.0) return \(s).read(uint2(clamp(p, float2(0.0), float2(\(s).get_width() - 1, \(s).get_height() - 1)))); float2 uv = (p * _u.\(s)_xf.xy + _u.\(s)_xf.zw) / max(_u.\(s)_size, float2(1.0)); return \(s).sample(_smp, uv); }\n"
             }
             var hasMain = false
             for item in items {

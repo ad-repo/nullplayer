@@ -44,4 +44,91 @@ final class PlexampNodeDrawingTests: XCTestCase {
         XCTAssertNil(PlexampRatingWidget.star(at: CGPoint(x: frame.minX + 4, y: frame.midY), in: frame))
         XCTAssertEqual((view.accessibilityChildren()?.first as? NSAccessibilityElement)?.accessibilityLabel(), "Rating")
     }
+
+    private func pixel(_ image: CGImage, _ x: Int, _ y: Int) throws -> [Int] {
+        let c = try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: x, y: y))
+        return [c.redComponent, c.greenComponent, c.blueComponent].map { Int(($0 * 255).rounded()) }
+    }
+
+    /// A shader drawn over a 40 x 20 window, its uniforms given by the node.
+    private func shaderStage(_ source: String, _ node: [String: Any], live: Bool = false) throws -> PlexampSkinStage {
+        guard let shaders = PlexampShaderRuntime(live: live) else { throw XCTSkip("no Metal device") }
+        let fill: [String: Any] = ["position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0]
+        let json: [String: Any] = ["format": 0, "name": "Node", "scale": false, "shaders": ["s": source],
+                                   "root": ["type": "box", "style": ["flex": 1],
+                                            "children": [node.merging(["shader": "s", "style": fill]) { $1 }]]]
+        _ = PlexampShaderPipelines.shared.lookup(source: source, library: nil, device: shaders.device, background: false)
+        let package = PlexampSkinPackage(url: URL(fileURLWithPath: "/node.json"), name: "Node", json: json, root: nil)
+        return PlexampSkinStage(skin: try PlexampSkin(package: package), shaders: shaders)
+    }
+    private let window = CGSize(width: 40, height: 20)
+
+    private func flat(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) throws -> CGImage {
+        let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 8, height: 8))
+        c.setFillColor(CGColor(srgbRed: red, green: green, blue: blue, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        return try XCTUnwrap(c.makeImage())
+    }
+
+    /// `data` hands a shader the arrays by place, a row each, short ones padded with 0 (Starline's analyzer, #1309),
+    /// and a backdrop kept from frame to frame is drawn again as a value in them changes.
+    func testAShaderReadsItsDataArrays() throws {
+        let stage = try shaderStage("""
+            uniform shader cells;
+            uniform float2 cellsSize;
+            half4 main(float2 p) {
+              float2 at = float2(floor(p.x / 10.0) + 0.5, floor(p.y / 10.0) + 0.5);
+              return half4(cells.eval(at).r, cellsSize.x / 8.0, cellsSize.y / 4.0, 1.0);
+            }
+            """, ["type": "shader", "data": ["cells": ["spectrum", "peaks"]]])
+        stage.machine.inputs["spectrum"] = .array([0, 1, 0, 1])
+        stage.machine.inputs["peaks"] = .array([1])
+        var image = try XCTUnwrap(stage.frame(window: window, pixelRatio: 1))
+        XCTAssertEqual(try (0..<4).map { try pixel(image, $0 * 10 + 5, 5)[0] }, [0, 255, 0, 255], "the first row")
+        XCTAssertEqual(try (0..<4).map { try pixel(image, $0 * 10 + 5, 15)[0] }, [255, 0, 0, 0], "the short row, padded")
+        XCTAssertEqual(Array(try pixel(image, 5, 5)[1...]), [128, 128], "the longest row's length and the number of rows")
+        for _ in 0..<3 { _ = stage.frame(window: window, pixelRatio: 1) }
+        stage.machine.inputs["spectrum"] = .array([1, 1, 0, 1])
+        image = try XCTUnwrap(stage.frame(window: window, pixelRatio: 1))
+        XCTAssertEqual(try pixel(image, 5, 5)[0], 255, "a value changed")
+    }
+
+    /// A cover drawn through a shader whose uniforms stand still follows the track's (#1311), in the window's live
+    /// runtime too, a frame late at most.
+    func testAShadedCoverFollowsTheTrack() throws {
+        for live in [false, true] {
+            let stage = try shaderStage("uniform shader image;\nhalf4 main(float2 p) { return image.eval(p); }", ["type": "art"], live: live)
+            func shown(_ cover: CGImage) throws -> [Int] {
+                stage.content.cover = cover
+                var image: CGImage?
+                for _ in 0..<(live ? 20 : 1) {
+                    image = stage.frame(window: window, pixelRatio: 1)
+                    if live { Thread.sleep(forTimeInterval: 0.005) }
+                }
+                return try pixel(try XCTUnwrap(image), 20, 10)
+            }
+            XCTAssertEqual(try shown(flat(1, 0, 0)), [255, 0, 0])
+            XCTAssertEqual(try shown(flat(0, 0, 1)), [0, 0, 255], "the next track's cover, live: \(live)")
+        }
+    }
+
+    /// Blades 360 gives its shaders numbers as words: `"metal": "1"` (#1307).
+    func testAUniformWrittenAsWordsIsItsNumber() throws {
+        let stage = try shaderStage("uniform float metal;\nhalf4 main(float2 p) { return half4(metal, 0.0, 0.0, 1.0); }",
+                                    ["type": "shader", "uniforms": ["metal": "1"]])
+        XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: window, pixelRatio: 1)), 20, 10), [255, 0, 0])
+    }
+
+    /// The seek bar and the volume carry a knob centred on the value: 14 points, or the bar's height if that is less.
+    func testASliderHasItsKnob() throws {
+        for (type, input, height, knob) in [("seek", "progress", 32, 14), ("volume", "volume", 10, 10)] {
+            let stage = PlexampSkinStage(skin: try skin(["type": type, "color": "#ff0000", "track": "#0000ff",
+                                                        "style": ["width": 100, "height": height]]))
+            stage.machine.inputs[input] = .float(0.5)
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 100, height: height), pixelRatio: 1))
+            XCTAssertEqual(try lit(image, x: 50).count, knob, "\(type)'s knob")
+            XCTAssertEqual(try lit(image, x: 20).count, 4, "\(type)'s played part")
+            XCTAssertEqual(try lit(image, x: 80).count, 0, "\(type)'s track")
+        }
+    }
 }
