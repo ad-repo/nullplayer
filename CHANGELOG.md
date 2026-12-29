@@ -37,6 +37,28 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **AIMP skins:**
+  - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed, and its
+    Mini Player was a blank white box. Its playlist manager key, and other skins', no longer hides a playlist
+    in the main window (#1299).
+  - Older skins (`.acs3`) have their own Mini Player, with the strip above it where the skin has one. Text in
+    fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
+  - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
+    check boxes (#1303).
+- **AIMP skins:** skins with large stretched pictures draw their windows in less time. CYBERWAVE, whose spectrum
+  bars could move at a low frame rate, takes about half as long a frame (#1295).
+- **AIMP skins:** double-click a tempo, pitch, reverb or other effect slider to put it back to normal, on every
+  skin (#1299).
+- **AIMP skins:** more windows can be made taller, and the edge to drag is easier to find (#1296):
+  - Most AIMP 2 skins (`.acs`), about 100 of them, such as Black Lineage 3 and Breeze, now resize from the
+    bottom edge. They were stuck at one height. A skin that turns resizing off still doesn't resize.
+  - On a skin with a soft shadow, such as Black Glass v3.1, the shadow next to the edge resizes the window
+    too, where dragging it moved the window. The resize cursor shows wherever a drag resizes;
+    at times it didn't.
+- **AIMP 2 skins (`.acs`):**
+  - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
+    an orange box in their place (#1298).
+  - The Mini Player's level meters show their unlit part. Breeze's had a solid red box there (#1297).
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
 - **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
@@ -45,8 +67,12 @@
   their old layout until something else redrew them (#1293).
 - **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
   has one, in Flow, Tiles and the list (#1259).
+- **Saving playlists to a server:** two saved at almost the same time both show in the list at once. The first could
+  hide the second (#1255).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
+- **Oversized Classic skins.** A skin whose main window picture is larger than the window, such as Pioneer Wood,
+  lines up with its buttons. The whole picture was squeezed into the window (#1313).
 - **Classic skins with 16-bit pictures.** Skins such as Matrix_Neo and Butterfingers show their own background.
   The main window was plain dark (#1316).
 

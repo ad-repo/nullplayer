@@ -299,9 +299,9 @@ struct AIMPSkinSizing {
             // page beside its 342-px deck, which declares no minimum of its own): not the least any
             // page of theirs might need (ClassicPro's 346-px view, though its bottom bar's 503-px page
             // is not shown).
-            let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: refit.state)).size(form).width
+            let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: refit.state), form: refit.form).size(form).width
             let start = measuresStartWidth
-                ? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).size(form).width : nil
+                ? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), form: refit.form).size(form).width : nil
             return .pages(natural: AIMPSkinRenderer.naturalSize(skin, form: refit.form, state: refit.state), shownWidth: shown,
                           startWidth: start, fixedWidth: AIMPSkinRenderer.fixedWidth(skin, form: refit.form, state: refit.state),
                           collapsed: AIMPSkinRenderer.collapsedHeight(skin, form: refit.form, state: refit.state),
@@ -469,12 +469,13 @@ struct AIMPSkinSizing {
         heldHeight.map { CGSize(width: size.width, height: $0) } ?? size
     }
 
-    /// The edges a press at `point` sizes, for a form the user may size; `bounds` and `point` in
-    /// view points, `scale` view points per skin pixel.
-    func edges(at point: NSPoint, in bounds: NSRect, scale: CGFloat) -> (right: Bool, bottom: Bool)? {
-        guard let edge = edge.map({ $0 * scale }), bounds.contains(point) else { return nil }
-        let right = fixedWidth == nil && !locksWidth && point.x >= bounds.maxX - edge
-        let bottom = sizesHeight && point.y >= bounds.maxY - edge
+    /// The edges a press at `point` sizes, for a form the user may size. `visible` is the skin's visible
+    /// area in view points; the band runs `edge` deep inside its right and bottom edges and as far out
+    /// over the skin's soft shadow, so a press on the shadow sizes too. `scale` view points per skin pixel.
+    func edges(at point: NSPoint, visible: NSRect, scale: CGFloat) -> (right: Bool, bottom: Bool)? {
+        guard let edge = edge.map({ $0 * scale }), visible.insetBy(dx: -edge, dy: -edge).contains(point) else { return nil }
+        let right = fixedWidth == nil && !locksWidth && point.x >= visible.maxX - edge
+        let bottom = sizesHeight && point.y >= visible.maxY - edge
         return right || bottom ? (right, bottom) : nil
     }
 

@@ -20,6 +20,8 @@ extension AIMPSkinAIMP2 {
     /// The playlist's own parts (its detached title bar's keys, its scroll bar, its tab scroll keys):
     /// no panel's objects, whatever parent the skin gives them.
     private static let playlistParts: Set<String> = ["plsmenu", "plsclose", "playlistscroll", "tcn", "tcp"]
+    /// The Mini Player's level meters.
+    private static let levelMeters: Set<String> = ["traylc", "trayrc"]
     /// A playlist row's star strip: four states side by side.
     private static let ratingFrames = 4
     /// A digit strip's glyphs: 0–9, the separator, the minus and a blank, as AIMP 3's.
@@ -54,7 +56,7 @@ extension AIMPSkinAIMP2 {
 
     /// What `main.ini` says of the windows rather than their objects.
     struct Settings {
-        /// The window sizes from its edges: version 3's `FormDisableResizing` 0, every version 2 skin.
+        /// The window sizes from its edges: every skin but a version 3 one with `FormDisableResizing` 1.
         var sizingEdge: String?
         /// `[Playlist]`'s fonts (`Nrm`, `Act`, `Sel`, `SelAct`) and colours (`BK`, `ABK`, `SBK`, `SABK`).
         var playlist: [String: String] = [:]
@@ -72,9 +74,9 @@ extension AIMPSkinAIMP2 {
         for object in objects {
             let key = object.name.lowercased()
             guard let image = images[key + ".img"] else { continue }
-            let frames = Self.frameCount(object, stripWidth: image.width)
-            images[key + ".img"] = image.laidOut(AIMPSkinImage.Layout(frames: frames))
-            if let lit = images[key + "_sel.img"], frames == 1, let track = AIMPSkinImage.stacking([image, lit]) {
+            let cut = Self.cut(object, image)
+            images[key + ".img"] = cut
+            if let lit = images[key + "_sel.img"], cut.frameCount == 1, let track = AIMPSkinImage.stacking([image, lit]) {
                 images[key + ".img"] = track
             }
         }
@@ -94,11 +96,21 @@ extension AIMPSkinAIMP2 {
         // An arrow that declares no `SkinFrames` takes the default states AIMP 3.0's arrows without one do
         // (`ScrollArrowNames.frames`), a single-frame strip at least a state wide; a declared one stands.
         let frames = AIMPControlClass.ScrollArrowNames.frames
-        for name in AIMPControlClass.ScrollArrowNames.aimp3.pictures where ini[name, "SkinFrames"] == nil {
+        for name in AIMPControlClass.ScrollArrowNames.aimp3.pictures + AIMPSkinAIMP3.TabRow.keyPictures where ini[name, "SkinFrames"] == nil {
             if let arrow = images[name + ".img"], arrow.frameCount == 1, arrow.width >= frames {
                 images[name + ".img"] = arrow.laidOut(AIMPSkinImage.Layout(frames: frames))
             }
         }
+    }
+
+    /// An object's picture cut into its states. A tray level meter's two states lie one below the other, unlit
+    /// then lit (Breeze v1.2.1's 33x14 `TrayLC` in a 33x7 box, as 211 of the catalogue's 212): drawn as one
+    /// frame, only its lit part showed, and the red its panel keeps under it. So it is stacked as its two frames.
+    private static func cut(_ object: Placed, _ image: AIMPSkinImage) -> AIMPSkinImage {
+        if levelMeters.contains(object.base), image.height == 2 * (object.bounds[3] - object.bounds[1]) {
+            return image.laidOut(AIMPSkinImage.Layout(frames: 2, stacked: true))
+        }
+        return image.laidOut(AIMPSkinImage.Layout(frames: frameCount(object, stripWidth: image.width)))
     }
 
     /// How many states an object's picture holds: a digit strip's glyphs, else `SkinFrames` when the
@@ -282,7 +294,7 @@ extension AIMPSkinAIMP2 {
             // Held to a window's sensible bounds: a wild value would not convert back to `Int`.
             let side = { (key: String) in min(max(0, Int(ini["File", key] ?? "") ?? 0), Self.largestSide) }
             let least = CGSize(width: side("FormMinW"), height: side("FormMinH"))
-            return Settings(sizingEdge: ini["File", "FormDisableResizing"] == "0" ? Self.sizingEdge : nil,
+            return Settings(sizingEdge: ini["File", "FormDisableResizing"] == "1" ? nil : Self.sizingEdge,
                             playlist: AIMPSkinAIMP3.playlistSettings(ini), tabs: Self.tabRow(ini["TabCtrl"], fonts: ini["TabCtrl"]),
                             minimumSize: least == .zero ? nil : least)
         }
@@ -314,10 +326,18 @@ extension AIMPSkinAIMP2 {
             return AIMPSkinImage.Margins(left: inset, top: number(tab + "TextOffset"), right: inset, bottom: 0)
         }
         let active = AIMPSkinFont(flat: fonts?["ActiveTab"]) ?? .standard
-        return AIMPSkinAIMP3.TabRow(offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0), tabs: .init(
-            optionsPicture: AIMPSkinAIMP3.TabRow.picture, font: active, activeFont: active, playingFont: active,
-            isVertical: false, offsets: offsets("ActiveTab"), alignment: .center,
-            idleFont: AIMPSkinFont(flat: fonts?["CustomTab"]), idleOffsets: offsets("CustomTab")))
+        return AIMPSkinAIMP3.TabRow(
+            offsets: AIMPSkinImage.Margins(left: number("Offset"), top: 0, right: 0, bottom: 0),
+            tabs: .init(
+                optionsPicture: AIMPSkinAIMP3.TabRow.picture, font: active, activeFont: active, playingFont: active,
+                isVertical: false, offsets: offsets("ActiveTab"), alignment: .center,
+                idleFont: AIMPSkinFont(flat: fonts?["CustomTab"]), idleOffsets: offsets("CustomTab")),
+            scrollKeys: scrollKeys(section))
+    }
+
+    /// AIMP 2's `ScrollBtnPlacement`: 1 puts one key at each end of the row, anything else both at its right end.
+    private static func scrollKeys(_ section: INIFile.Section?) -> AIMPSkinAIMP3.TabRow.ScrollKeys {
+        section?["ScrollBtnPlacement"] == "1" ? .bothEnds : .right
     }
 
     /// The panel's size as the skin was saved: version 3's `ParentBounds`, else its picture's

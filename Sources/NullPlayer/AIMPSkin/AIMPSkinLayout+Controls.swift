@@ -16,7 +16,9 @@ extension AIMPSkinLayout {
         // Nor an item laid out with no room on an axis, a bare anchor: AIMP 5.40 draws Soot's tree-pane
         // footer (`pafTreeBottom`, 110 px) from its 0-px `liAioTreeBottom` over the tree above it.
         let collapsed = rect.width <= 0 || rect.height <= 0
-        func outlives(_ control: AIMPSkinControl) -> Bool { (dialectOutlives && !control.confined) || !item.clipsChildren || collapsed }
+        func outlives(_ control: AIMPSkinControl) -> Bool {
+            keysOutlive || (dialectOutlives && !control.confined) || !item.clipsChildren || collapsed
+        }
         func inside(_ control: AIMPSkinControl) -> Bool {
             guard !outlives(control), let placement = control.placement else { return true }
             let set = control.name.map { flow.state.script[$0] }

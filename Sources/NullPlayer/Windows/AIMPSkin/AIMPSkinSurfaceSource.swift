@@ -82,6 +82,20 @@ enum AIMPSkinSurfaceSource {
         }
     }
 
+    /// Whether the skin shows it only in its deck: the deck's own list, or forms of its own for it, every
+    /// visible one docked (none in a window of its own).
+    func isDeckOnly(_ flow: AIMPSkinDataflow) -> Bool {
+        switch self {
+        // The deck's own list (CyberLink PowerPlayer's, Crysis 2 Nanosuite's dock site) lives in it.
+        case .deck: return true
+        case .forms(let forms):
+            let shown = forms.filter { flow.isVisible($0.name) }
+            return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
+        // Never a list's source.
+        case .equalizer, .none: return false
+        }
+    }
+
     /// The skin's equalizer forms (`AIMPFormRole.equalizer`, or named for one: AIMP 2's `EquaForm`,
     /// AIMP 3.0's `EqualizerFrame`), which a skin switch opens or closes as the equalizer was.
     static func equalizerForms(_ skin: AIMPSkin) -> [AIMPSkin.Companion] {

@@ -7,6 +7,7 @@ import XCTest
 @MainActor
 class SilentSkinViewDelegate: AIMPSkinMainViewDelegate {
     let playlistCommands = AIMPSkinPlaylistMenuTarget()
+    var playlistManagerTogglesPlaylist: Bool { false }
     func skinView(_ view: AIMPSkinMainView, didMoveLibraryArea rect: NSRect?, colours: AIMPSkinControl.Library?) {}
     func skinMenuItems() -> [NSMenuItem] { [] }
     func menu(for popup: AIMPSkinPopup, clickedRow: Int?, at point: NSPoint?, from view: AIMPSkinMainView) -> NSMenu? { nil }

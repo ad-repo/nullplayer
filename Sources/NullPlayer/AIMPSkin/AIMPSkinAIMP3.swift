@@ -17,6 +17,8 @@ import Foundation
 enum AIMPSkinAIMP3 {
     /// The floating equalizer's window name: AIMP's conversion calls the form `EqualizerFrame`.
     static let equalizerWindow = "EqualizerFrame"
+    /// The strip over the Mini Player: AIMP's conversion calls the form `TrayControlFlow`.
+    static let miniPlayerStrip = "TrayControlFlow"
 
     /// The main form, its index, read from the skin's layout documents and `main.ini`, and the
     /// window beside it: the skin's equalizer, where `EqFrame.xml` is docked nowhere.
@@ -67,6 +69,12 @@ enum AIMPSkinAIMP3 {
             if extends.count == 4 { companion.declaredPlacement = .init(side: .right, margins: .init(left: extends[0], top: extends[1], right: extends[2], bottom: extends[3])) }
             companions.append((companion, root))
         }
+        // `TrayControl.xml` is the Mini Player and `TrayControlFlow.xml` the strip over it (Desktop Player's
+        // catalogue screenshot shows both). One with nothing in it, or whose items have no size, is none.
+        let tray = [AIMPFormRole.miniPlayerForm, miniPlayerStrip].map { name in
+            documents.node(name + ".xml").map(Layout.items).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        if let player = tray[0] { companions += shape.miniPlayer(player, strip: tray[1]) }
         // A layout that locks one side keeps it and sizes by the other: AIMP 5.40 sizes Millenium AIO
         // v1.0 (`AllowResizeByWidth="0"`) by its bottom edge and not its right.
         var index = Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions, locks: locks)

@@ -27,6 +27,34 @@ final class AIMPSkinPageBindingTests: XCTestCase {
         XCTAssertEqual(next.flow.activePage("Function"), 1)
     }
 
+    /// A group shows the page it is on though that page's own `Visibility` binding is off, as it opens and as a key
+    /// turns it: CyberLink PowerPlayer's two looks, each bound to a page number that starts at 0 (#1299).
+    func testAGroupsPageShowsWithItsBindingOff() throws {
+        func group(_ name: String, _ pages: [(String, String?)]) -> String {
+            let items = pages.map { page, source in
+                let gate = source.map { source in
+                    #"<property name="Bindings"><link Source="\#(source)" SourcePin="ActivePage" TargetPin="Visibility"/></property>"#
+                } ?? ""
+                return #"<item class="LayoutContainer" name="\#(page)"><properties>\#(gate)</properties></item>"#
+            }.joined()
+            return #"<item class="LayoutTabbedGroup" name="\#(name)"><properties/><items>\#(items)</items></item>"#
+        }
+        let main = "<layout><items>" + group("Look", [("Black", "Colours"), ("Silver", "Greys")])
+            + group("Colours", [("Blue", nil), ("Red", nil)]) + group("Greys", [("Light", nil), ("Dark", nil)]) + "</items></layout>"
+        let runtime = AIMPSkinRuntime(skin: try AIMPTestProject.skin([("AIMPMainForm.xml", Data(main.utf8))]), player: .probe)
+        runtime.scripts.timing = .inline
+        runtime.start()
+        defer { runtime.stop() }
+        func shown() -> [Double] { runtime.tick(); return ["Black", "Silver"].map { runtime.flow.value($0, "Visibility") } }
+        XCTAssertEqual(shown(), [1, 0], "as it opens")
+        runtime.turnPage("Look", by: AIMPSkinStep("(value + 1) MOD 2"))
+        XCTAssertEqual(shown(), [0, 1], "its key turns it")
+        runtime.turnPage("Look", by: AIMPSkinStep("(value + 1) MOD 2"))
+        XCTAssertEqual(shown(), [1, 0], "and back")
+        runtime.turnPage("Colours", by: AIMPSkinStep("(value + 1) MOD 2"))
+        XCTAssertEqual(shown(), [1, 0], "its binding on")
+    }
+
     /// With nothing moving the counter after it, a turn holds until the counter moves, then the
     /// binding sets the page; the counter moving back later does not bring the turn back.
     func testATurnHoldsUntilTheBindingsSourceMoves() throws {

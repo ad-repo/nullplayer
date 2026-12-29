@@ -75,20 +75,20 @@ extension AIMPSkinLayout {
         let holds = layout.sizesToContent(least: true)
         let tabbed = item.isTabbedGroup
         let shown = AIMPSkinAlignment.participants(item.items, of: item, pages: .everyElseFirst, index: skin.index) {
-            holds && $0.savedShown && !self.hiddenWithPage($0) && !self.hiddenBySkinState($0) && self.siteHolds($0)
-                && !self.yieldsWhenSmall($0)
+            holds && (($0.savedShown && !self.hiddenBySkinState($0)) || self.drawsAsShownPage($0)) && !self.hiddenWithPage($0)
+                && self.siteHolds($0) && !self.yieldsWhenSmall($0)
         }
         // A tabbed group showing an empty page, an "off" page beside a panel, takes no room, as
         // AIMP sizes the window to what it shows: Kantaris-Teyp's track-info and wave-bar panels
         // are such pages (`ParcaBilgino`, `SeekBarno`); their 178-px panel opened the window that
         // much taller, a see-through gap over its transport bar. A group showing a page with
         // content is as big as its biggest page (Easiness 2's and BLACK ONIX's views), as is one
-        // whose shown page is so only by state not yet run, or under `leastByEveryPage`.
-        let active = tabbed && !leastByEveryPage ? item.name.map { flow.activePage($0) } : nil
+        // whose shown page is so only by state not yet run, or under `LeastPages.every`.
+        let active = tabbed && leastPages != .every ? item.name.map { flow.activePage($0) } : nil
         let page = active.flatMap { active in shown.first { $0.name.flatMap { skin.index.tabOf[$0]?.index } == active } }
         // Once turned (by a key or a script), the page shown alone: Kantaris-Teyp's mini player
         // page gives back the cassette's height, its info panel takes its own.
-        let turned = item.name.map { flow.state.script[$0].activePage != nil } ?? false
+        let turned = leastPages == .shown || (item.name.map { flow.state.script[$0].activePage != nil } ?? false)
         // An empty page is "off" only beside a page with content (Prolux Revolution's one page,
         // `G1`, holds nothing but its picture, which sizes it).
         let off = { (page: AIMPSkinItem) in page.items.isEmpty && page.controls.isEmpty && shown.count > 1 }
@@ -123,12 +123,14 @@ extension AIMPSkinLayout {
         // 224, and its `MainDock` (8 to 16) shows its 16-px frame, as AIMP 5.40 lays them out.
         // `AutoSize` `False` keeps the minimum as its size (Crysis 2 Nanosuite's `MainClient`).
         var size = layout.autoSize ? (layout.size ?? .zero) : layout.floored(layout.size ?? .zero)
-        // Opening, a texture that is no picture (a nine-slice frame, a tile) around parts is only a
-        // floor: it stretches around them. Euphoria Lux Compact's 206-px shadow frame around its
-        // deck, which AIMP 5.40 opens at what the deck's parts add up to (`stretchesAround`).
+        // A texture that is no picture (a nine-slice frame, a tile) around parts is only a floor: it
+        // stretches around them, in every measure, `.frame` as well as `.opening`, for every AIMP skin
+        // (a deliberate change, #1303: GrooveM2's 26-px frame around its Mini Player's 160-px cover and keys
+        // was cut to a strip under `.frame`). Euphoria Lux Compact's 206-px shadow frame around its deck,
+        // which AIMP 5.40 opens at what the deck's parts add up to.
         var stretchesAround = false
         if size.width == 0 || size.height == 0, let picture = flow.image(item.texture), picture.hasPixels {
-            stretchesAround = opening && !AIMPSkinPolicy.isPicture(picture) && !heldItems(item).isEmpty
+            stretchesAround = !AIMPSkinPolicy.isPicture(picture) && !heldItems(item).isEmpty
             if size.width == 0 { size.width = picture.frameSize.width }
             if size.height == 0 { size.height = picture.frameSize.height }
         }
@@ -199,6 +201,12 @@ extension AIMPSkinLayout {
             if case .item(let other)? = skin.index.byName[source], hiddenAtLeastWindow(other) { return gate.shaped(0) == 0 }
             return flow.value(of: gate, gating: item.name) == 0
         }
+    }
+
+    /// Whether `item` is the page its group shows, which a Mini Player measures though its skin-state gate is closed
+    /// or it was saved hidden (`LeastPages.shown`): the page is drawn then, as `flow.isShownPage` reads it.
+    func drawsAsShownPage(_ item: AIMPSkinItem) -> Bool {
+        leastPages == .shown && flow.isShownPage(item.name)
     }
 
     /// Whether `item` is hidden by where a form docks: a `Visibility` binding to a form's `Docked` pin

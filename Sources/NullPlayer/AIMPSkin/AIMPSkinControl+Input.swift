@@ -259,7 +259,7 @@ extension AIMPSkinControl {
             case ("prvVisual", "contextmenu"): .menu(.visualization)
             case ("prvVisual", "fullscreen"): .action(.visualFullScreen)
             case ("prvVisual", nil): .action(.visualizationShow)
-            case ("prvPlaylistManager", "action"): .action(.mainShowPlaylist)
+            case ("prvPlaylistManager", "action"): .action(.playlistManager)
             default: nil
             }
         }

@@ -11,6 +11,9 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     case mainDSPManager, mainDSPManagerEQ, mainShowPlaylist, mainShowMusicLibrary, mainShowEqualizer
     case equalizerSwitch, equalizerShow, visualizationShow, visualNext, visualPrev
     case playlistShow, playlistAddFiles, playlistAddFolder, playlistAddURL, playlistFocusedItemShowQTE, playlistOpenFolderWithSelectedFile
+    /// AIMP's playlist manager, a window over the skin that NullPlayer lacks: shows or hides a playlist in a
+    /// window of its own, and leaves one in the deck be (`AIMPSkinMainView.perform`).
+    case playlistManager
     case musicLibraryShow, musicLibraryAddFiles
     case playableFileShowFileInfoAtCursor, playableFileShowQTE
     case playableFileCopyInfoToClipboard, playableFileCopyFileToClipboard
@@ -77,7 +80,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
     var performer: Performer {
         switch self {
         case .options, .optionSkins, .optionShutdown, .optionPlugins, .soundEffectsMenu: .windowMenu
-        case .visualNext, .visualPrev, .searchQuick, .searchAdvanced,
+        case .visualNext, .visualPrev, .searchQuick, .searchAdvanced, .playlistManager,
              .playlistCrop, .playlistSelectAll, .playlistPlayFocused, .playlistShowPlayable, .playlistQueueSelected,
              .playlistInsertAfterPlaying, .playlistCopySelected, .playlistReloadTags, .playlistShowSelectedFile: .window
         default: .player
@@ -117,7 +120,8 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         (.equalizerSwitch, "acEqualizerSwitch", "Equalizer on / off"), (.equalizerShow, "acEqualizerShow", nil),
         (.visualizationShow, "acVisualizationShow", nil),
         (.visualNext, "acVisualNext", "Next visualization"), (.visualPrev, "acVisualPrev", "Previous visualization"),
-        (.playlistShow, "acPlaylistShow", nil), (.playlistAddFiles, "acPlaylistAddFiles", nil),
+        (.playlistShow, "acPlaylistShow", nil),
+        (.playlistManager, "acPlaylistManager", nil), (.playlistAddFiles, "acPlaylistAddFiles", nil),
         (.playlistAddFolder, "acPlaylistAddFolder", nil), (.playlistAddURL, "acPlaylistAddURL", nil),
         (.playlistFocusedItemShowQTE, "acPlaylistFocusedItemShowQTE", nil),
         (.playlistOpenFolderWithSelectedFile, "acPlaylistOpenFolderWithSelectedFile", nil),
@@ -188,7 +192,7 @@ enum AIMPAction: Hashable, Sendable, CustomStringConvertible {
         // bookmarks or converter.
         "acPlaylistNext": .playerNextTrack, "acPlaylistNextAndPlay": .playerNextTrack,
         "acPlaylistPrev": .playerPrevTrack, "acPlaylistPrevAndPlay": .playerPrevTrack, "acPlaylistPlayPrevious": .playerPrevTrack,
-        "acPlaylistManager": .mainShowPlaylist, "acQueueManager": .mainShowPlaylist, "acHelp": .mainAbout,
+        "acQueueManager": .playlistManager, "acHelp": .mainAbout,
         "acPlaylistNew": .playlistClear, "acPlaylistClose": .playlistClear,
         "acPlaylistCloseOthers": .playlistCrop, "acPlaylistSaveAsTrackList": .playlistSave,
         "acUtilsAudioConverter": .playlistOpenFolderWithSelectedFile, "acPlayableFileFolder": .playlistOpenFolderWithSelectedFile,
