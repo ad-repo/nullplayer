@@ -324,19 +324,21 @@ final class PlexampSkinMainView: NSView {
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
         let columnScroll = shown.columnScroll
         // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
-        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat) -> (PlexampSceneNode, CGFloat)? {
+        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat, _ area: (PlexampSceneNode) -> CGRect) -> (PlexampSceneNode, CGFloat)? {
             var inner = dy
             if ObjectIdentifier(n.node) == boxKey {
                 guard let frame = shown.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
                 inner += columnScroll
             }
             let p = CGPoint(x: q.x, y: q.y + inner - dy)
-            for child in n.children.reversed() { if let found = search(child, p, inner) { return found } }
-            return Self.isControl(n) && n.frame.contains(q) ? (n, dy) : nil
+            for child in n.children.reversed() { if let found = search(child, p, inner, area) { return found } }
+            return Self.isControl(n) && area(n).contains(q) ? (n, dy) : nil
         }
         func found(_ scene: PlexampScene?, origin: CGPoint, scroll: CGFloat) -> Hit? {
             let base = { (v: NSPoint) in CGPoint(x: (v.x - origin.x) / s, y: (v.y - origin.y) / s + scroll) }
-            guard let scene, let (node, dy) = search(scene.root, base(v), 0) else { return nil }
+            // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
+            guard let scene, let (node, dy) = search(scene.root, base(v), 0, \.frame)
+                ?? search(scene.root, base(v), 0, PlexampSliderHandle.reach) else { return nil }
             return Hit(node: node, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
         }
         if let column = shown.layout.column {

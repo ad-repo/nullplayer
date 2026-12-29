@@ -36,7 +36,7 @@ extension PlexampRenderer {
         } else if n.node.properties["shader"] != nil {
             base = previous
             for _ in 0..<max(1, min(64, PlexampValue.whole(num(n, "iterations") ?? 1))) {
-                let input = PlexampShaderRuntime.Input(image: base, scale: CGSize(width: density, height: density), lasting: false)
+                let input = PlexampShaderRuntime.Input.picture(.init(image: base, scale: CGSize(width: density, height: density), lasting: false))
                 base = shaderImage(n, frame: frame, image: content.cover, dc, extra: ["previous": input], atDensity: true) ?? base
             }
         } else {
@@ -114,7 +114,7 @@ extension PlexampRenderer {
             case "cells": return .array(grid)
             default: return .float(0)
             }
-        }, inputs: ["previous": .init(image: previous, scale: CGSize(width: density, height: density), lasting: false)])
+        }, inputs: ["previous": .picture(.init(image: previous, scale: CGSize(width: density, height: density), lasting: false))])
     }
 
     /// The warp as a shader of the engine's own, in the skin language like every other: each pixel takes
@@ -160,7 +160,7 @@ extension PlexampRenderer {
     // MARK: - Blur
 
     /// `body` drawn into a layer `amount` points of Gaussian blur wide (as CSS's `blur()`, the standard
-    /// deviation), the layer padded so the blur spreads past the node's edges, then drawn in place.
+    /// deviation), the layer padded so the blur spreads past `frame`, what the node and its children paint, then drawn in place.
     func drawBlurred(frame: CGRect, amount: Double, key: String, _ dc: PlexampDrawContext, _ body: (PlexampDrawContext) -> Void) {
         let pad = CGFloat(amount * 3)
         let padded = frame.insetBy(dx: -pad, dy: -pad)
