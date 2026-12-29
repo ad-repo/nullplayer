@@ -331,7 +331,7 @@ class SkinRenderer {
                 .foregroundColor: white ? NSColor.white : NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 6, weight: .regular)
             ]
-            text.draw(at: position, withAttributes: attrs)
+            drawFallbackText(text, at: position, withAttributes: attrs, in: context)
             return CGFloat(text.count) * 5
         }
         
@@ -361,7 +361,7 @@ class SkinRenderer {
                 .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
             ]
             let str = String(number)
-            str.draw(at: position, withAttributes: attrs)
+            drawFallbackText(str, at: position, withAttributes: attrs, in: context)
             return CGFloat(str.count) * 9
         }
         
@@ -394,7 +394,7 @@ class SkinRenderer {
                 .foregroundColor: NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
             ]
-            str.draw(at: position, withAttributes: attrs)
+            drawFallbackText(str, at: position, withAttributes: attrs, in: context)
             return CGFloat(str.count) * 9
         }
         
@@ -782,7 +782,7 @@ class SkinRenderer {
                 .foregroundColor: NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 7, weight: .regular)
             ]
-            text.draw(at: NSPoint(x: rect.minX, y: rect.minY), withAttributes: attrs)
+            drawFallbackText(text, at: rect.origin, withAttributes: attrs, in: context)
         }
     }
     
@@ -827,7 +827,7 @@ class SkinRenderer {
             // Draw text twice for circular scroll
             for pass in 0..<2 {
                 let xPos = rect.minX - scrollOffset + (CGFloat(pass) * totalWidth)
-                text.draw(at: NSPoint(x: xPos, y: rect.minY), withAttributes: attrs)
+                drawFallbackText(text, at: NSPoint(x: xPos, y: rect.minY), withAttributes: attrs, in: context)
             }
         }
         
@@ -3190,8 +3190,20 @@ class SkinRenderer {
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
         ]
         
-        let rect = NSRect(x: 48, y: 26, width: 63, height: 13)
-        timeString.draw(in: rect, withAttributes: attrs)
+        drawFallbackText(timeString, at: NSPoint(x: 48, y: 26), withAttributes: attrs, in: context)
+    }
+
+    /// Text in a system font, for a skin without the bitmap it would be cut from. `position` is the top left of
+    /// its line: the context is top-down, so the line is flipped back about its own middle to be upright.
+    private func drawFallbackText(_ text: String, at position: NSPoint,
+                                  withAttributes attrs: [NSAttributedString.Key: Any], in context: CGContext) {
+        let centerY = position.y + text.size(withAttributes: attrs).height / 2
+        context.saveGState()
+        context.translateBy(x: 0, y: centerY)
+        context.scaleBy(x: 1, y: -1)
+        context.translateBy(x: 0, y: -centerY)
+        text.draw(at: position, withAttributes: attrs)
+        context.restoreGState()
     }
     
     private func drawFallbackPlaybackStatus(
