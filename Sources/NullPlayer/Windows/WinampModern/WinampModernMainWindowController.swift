@@ -2611,6 +2611,8 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
 
     func playlistContentDidChange() {
         componentBridge?.playlistQueueDidChange()
+        // An open ⌘-press names a row of the queue as it was; its release must not toggle another track.
+        for view in viewsByContainer.values { view.commandPressedPlaylistRow = nil }
         surfaceCoordinator?.surfaceContentDidChange()
     }
 
