@@ -705,13 +705,26 @@ final class AIMPSkinImageTests: XCTestCase {
         }
     }
 
+    /// A plain picture stretched over a rect of more than 4,096 px is resampled once and kept, not every frame
+    /// (CYBERWAVE, #1295). One kept for a whole-number scale, hard-edged, is not drawn at another, smoothed.
+    func testALargePlainPictureIsKeptAtEachQuality() throws {
+        let halves = Self.ase(width: 2, height: 1, frames: 1, stacked: false, budget: AIMPSkinPixelBudget()) { x, _ in x == 0 ? 10 : 200 }
+        for _ in 0..<2 {
+            let hard = try Self.painted(halves, width: 100, height: 50, quality: .none)
+            XCTAssertEqual(hard, Array(repeating: Array(repeating: 10, count: 50) + Array(repeating: 200, count: 50), count: 50))
+            let smooth = try Self.painted(halves, width: 100, height: 50, quality: .high)[25]
+            XCTAssertTrue(smooth.contains { $0 > 60 && $0 < 150 }, "smoothed between its two pixels")
+        }
+    }
+
     /// `image` painted into a `width`×`height` rect: each row's blue, top row first.
-    private static func painted(_ image: AIMPSkinImage, width: Int, height: Int) throws -> [[UInt8]] {
+    private static func painted(_ image: AIMPSkinImage, width: Int, height: Int, quality: CGInterpolationQuality = .default) throws -> [[UInt8]] {
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: 1, y: -1)
+        context.interpolationQuality = quality
         AIMPSkinCanvas(context: context, clock: 0).paint(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         return (0..<height).map { y in (0..<width).map { x in bytes[(y * width + x) * 4 + 2] } }
