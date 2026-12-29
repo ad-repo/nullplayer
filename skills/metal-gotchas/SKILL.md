@@ -50,8 +50,9 @@ This applies to both `SpectrumAnalyzerView` (Metal) and `VisualizationGLView` (O
 
 A `CAMetalLayer`'s drawables are `framebufferOnly` by default: a render pass may draw into them, and a
 blit (`copy(from:to:)`) may not. Metal validation rejects the blit ("destinationTexture must not be a
-framebufferOnly texture") and the debug layer aborts on it. Normal runs on the tested machine were not
-visibly affected, so the fault shows only under validation. Set `metalLayer.framebufferOnly = false` for a
+framebufferOnly texture") and the debug layer aborts on it. Normal runs on the tested machine showed no
+visible fault, but Apple prohibits the copy, ignored validation errors can cause undefined behavior, and
+other hardware or drivers may fault. Set `metalLayer.framebufferOnly = false` for a
 mode that copies into the drawable, and only while that mode is on, so the other modes keep the
 framebufferOnly layer: with it off for every mode, Fire's CPU use rose from about 21.0% to 22.7% (measured
 2026-12-24, Apple Silicon). `SpectrumAnalyzerView.syncFramebufferOnly()` is the example (vis_classic).

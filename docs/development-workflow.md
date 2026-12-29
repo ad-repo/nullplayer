@@ -113,7 +113,7 @@ After publishing the release, the helper also updates the Homebrew cask (see bel
 Useful helper options:
 
 ```bash
-./scripts/create_release.sh --dry-run     # Build notes and assets, but do not call GitHub
+./scripts/create_release.sh --dry-run     # Build notes and assets; reads the cask via gh api when the tap would be updated, uploads nothing
 ./scripts/create_release.sh --skip-build  # Reuse an existing dist/NullPlayer-X.Y.Z.dmg
 ./scripts/create_release.sh --draft       # Create/update the release as a draft
 ./scripts/create_release.sh --prerelease  # Mark the release as a prerelease
@@ -138,6 +138,8 @@ cask "nullplayer" do
 ```
 
 Before anything is built or published, a run that could update the tap reads the cask (read-only) and stops if it is still in the old single-checksum layout. Convert the cask first, then release. `--dry-run` runs the same read-only check, and nothing is uploaded or edited.
+
+For the first Intel release, convert the cask by hand right before releasing: add `arch intel: "-Intel"`, put `#{arch}` in the `url`, keep the current version and Apple Silicon checksum, and use 64 zeros as the Intel checksum. Apple Silicon installs are unaffected; an Intel install fails until the release, because that version has no Intel archive. `create_release.sh` then writes both real checksums. The **Fallback** cannot do this conversion: it edits only a cask already in this layout.
 
 The automatic update runs only when the versioned asset actually changed — a fresh release, a first upload, or an explicit `--replace-versioned` — and never for `--draft`/`--prerelease` builds, whose download URL is not live yet. Pass `--skip-tap` to publish the release without touching the cask.
 

@@ -160,8 +160,10 @@ published_sha() { # $1 = versioned asset name; prints the published archive's sh
   curl -sfL -o "$tmp" "https://github.com/ad-repo/nullplayer/releases/download/$V/$1" || { rm -f "$tmp"; return 1; }
   xcrun stapler validate -q "$tmp" >&2 && spctl --assess --type open --context context:primary-signature "$tmp" \
     || { rm -f "$tmp"; return 1; }
-  sha=$(shasum -a 256 "$tmp" | awk '{print $1}')
+  sha=$(shasum -a 256 "$tmp") || sha=""   # the pipeline's status would be awk's, not shasum's
   rm -f "$tmp"
+  sha=${sha%% *}
+  [[ $sha =~ ^[0-9a-f]{64}$ ]] || return 1
   printf '%s' "$sha"
 }
 SHA=$(published_sha "NullPlayer-$V.dmg") && SHA_INTEL=$(published_sha "NullPlayer-$V-Intel.dmg") \

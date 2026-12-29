@@ -12,7 +12,13 @@ final class SoftwareGLBenchmarkTests: XCTestCase {
         UserDefaults.standard.set(true, forKey: VisualizationGLView.forceSoftwareRendererKey)
         defer { UserDefaults.standard.removeObject(forKey: VisualizationGLView.forceSoftwareRendererKey) }
 
-        for type in VisualizationType.allCases where only.map({ $0.contains("\(type)") }) ?? !type.needsGPU {
+        for type in VisualizationType.allCases {
+            guard only.map({ $0.contains("\(type)") }) ?? !type.needsGPU else { continue }
+            // An explicit pick that needs the GPU would time its clear-and-readback path, not the engine.
+            if type.needsGPU {
+                print("BENCH SKIP \(type): needs a GPU, which this software renderer does not have")
+                continue
+            }
             for (width, height) in [(400, 225), (640, 360), (1280, 720)] {
                 let view = try XCTUnwrap(VisualizationGLView(frame: NSRect(x: 0, y: 0, width: width, height: height),
                                                              pixelFormat: nil))
