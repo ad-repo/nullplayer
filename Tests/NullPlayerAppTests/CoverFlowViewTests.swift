@@ -57,6 +57,69 @@ final class CoverFlowViewTests: XCTestCase {
         XCTAssertEqual(requestCount, 2)
     }
 
+    /// A YouTube video's cover has its thumbnail's 16:9 shape, so the picture is never cropped or spilled
+    /// past the cover; ‹ Back beside it stays square.
+    func testWideArtGetsAWideCover() throws {
+        let view = CoverFlowView()
+        view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
+        var video = items(count: 1)[0]
+        video.artAspect = LibraryArtItem.videoAspect
+        view.setItems([.back, video])
+        view.setCenterIndex(1, animated: false)
+        view.layout()
+
+        let covers = try XCTUnwrap(view.layer?.sublayers?.first { !($0 is CATextLayer) }?.sublayers)
+        let shapes = covers.map { $0.bounds.width / $0.bounds.height }.sorted()
+        XCTAssertEqual(shapes.count, 2)
+        XCTAssertEqual(shapes[0], 1, accuracy: 0.001)
+        XCTAssertEqual(shapes[1], LibraryArtItem.videoAspect, accuracy: 0.001)
+        XCTAssertLessThan(covers.map(\.bounds.width).max()!, view.bounds.width)
+    }
+
+    /// A YouTube video's art is fitted whole into its 16:9 cover, never cropped; square art still fills.
+    func testWideArtIsFittedWholeNotCropped() throws {
+        let art = NSImage(size: NSSize(width: 16, height: 9), flipped: false) { _ in true }
+        let video = LibraryArtItem(id: "video", title: "Video", subtitle: "", cachedArtwork: { art }, art: nil,
+                                   artAspect: LibraryArtItem.videoAspect)
+        let square = LibraryArtItem(id: "square", title: "Square", subtitle: "", cachedArtwork: { art }, art: nil)
+        XCTAssertEqual(video.artGravity, .resizeAspect)
+        XCTAssertEqual(square.artGravity, .resizeAspectFill)
+
+        let view = CoverFlowView()
+        view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
+        view.setItems([video])
+        view.setCenterIndex(0, animated: false)
+        view.layout()
+
+        let covers = try XCTUnwrap(view.layer?.sublayers?.first { !($0 is CATextLayer) }?.sublayers)
+        XCTAssertEqual(covers.map(\.contentsGravity), [.resizeAspect])
+    }
+
+    /// A rebuild that only changes the busy state keeps the art; another source for the item loads again.
+    func testRebuildKeepsTheArtOfAnItemWithTheSameSource() async {
+        let art = NSImage(size: NSSize(width: 16, height: 9), flipped: false) { _ in true }
+        var loads: [String] = []
+        func item(key: String, busy: LibraryArtBusy? = nil) -> LibraryArtItem {
+            let source = LibraryRowThumbnails.Source.item(key: key, server: nil, owner: self) { @MainActor in
+                loads.append(key)
+                return art
+            }
+            return LibraryArtItem(id: "video", title: "Video", subtitle: "", cachedArtwork: { nil }, art: source, busy: busy)
+        }
+        let view = CoverFlowView()
+        view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
+        func show(_ item: LibraryArtItem) async {
+            view.setItems([item])
+            view.layout()
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        await show(item(key: "a"))
+        await show(item(key: "a", busy: .indeterminate))
+        XCTAssertEqual(loads, ["a"])
+        await show(item(key: "b"))
+        XCTAssertEqual(loads, ["a", "b"])
+    }
+
     func testBelowCoverLabelPlacementMovesTitleAboveBottomBand() throws {
         let view = CoverFlowView()
         view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)

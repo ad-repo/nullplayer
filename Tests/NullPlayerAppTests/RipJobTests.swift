@@ -94,6 +94,9 @@ private final class UpdateRecorder: @unchecked Sendable {
     var titles: [String] {
         updates.compactMap { if case .title(let title) = $0 { title } else { nil } }
     }
+    var phases: [RipJob.Phase] {
+        updates.compactMap { if case .phase(let phase) = $0 { phase } else { nil } }
+    }
 }
 
 final class RipProgressTests: XCTestCase {
@@ -112,6 +115,15 @@ final class RipProgressTests: XCTestCase {
         XCTAssertEqual(recorder.fractions[2], 0.95, accuracy: 0.0001)
         XCTAssertEqual(recorder.fractions[3], 0.955, accuracy: 0.0001, "the audio stream starts at 95 %")
         XCTAssertEqual(recorder.titles, ["Rush Live"])
+    }
+
+    /// Audio extraction after a 100 % download reports the conversion phase, which has no fraction.
+    func testYtDlpPostProcessingReportsConversionPhase() {
+        let recorder = UpdateRecorder()
+        let reader = YtDlpProgressReader(handle: recorder.handle(id: "test"), isVideo: false)
+        reader.consume(Data("[youtube] abc: Downloading\n[download] Destination: a.webm\nNPPROG|  50.0%|NA|Song\nNPPROG| 100.0%|NA|Song\n[ExtractAudio] Destination: a.mp3\n[Metadata] Adding metadata\n".utf8))
+        XCTAssertEqual(recorder.fractions, [0.5, 1])
+        XCTAssertEqual(recorder.phases, [.converting, .converting])
     }
 
     /// A pipe read can end mid-character; the title still decodes whole.
