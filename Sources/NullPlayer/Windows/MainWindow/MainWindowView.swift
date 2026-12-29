@@ -1352,7 +1352,8 @@ class MainWindowView: NSView {
         needsDisplay = true
     }
     
-    /// Keeps the newest levels for when the window rolls down, drawing nothing: a Metal visualization may be the one hidden.
+    /// Takes the newest levels while the window is rolled up, for the strip and for the way back, and draws nothing:
+    /// the view is out of its window, and may hold a Metal visualization.
     func holdSpectrum(_ levels: [Float]) { spectrumLevels = levels }
 
     func updateSpectrum(_ levels: [Float]) {

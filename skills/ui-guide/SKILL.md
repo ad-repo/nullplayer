@@ -134,7 +134,8 @@ with standard macOS tooltips, always on. A new control needs its text there; a k
 `keyDown` answers it. Each view calls `place(_:on:viewRect:)` with the areas that take its clicks and its own
 conversion from the skin: the main window and equalizer on layout, the playlist as it draws, since its scale is the
 main window's. Playlist rows have none, since a tooltip would cover the next songs. The same views inside another
-family's frame (`.wal`, `.wmz`) get none. Covered by `ClassicTooltipsTests`.
+family's frame (`.wal`, `.wmz`) get none. The rolled-up strips' are in `ClassicTooltips+Windowshade.swift`, placed as
+a strip draws. Covered by `ClassicTooltipsTests`.
 
 ## Skin File Structure
 
@@ -945,7 +946,7 @@ the normal views' layout.
 - **Geometry and sprites** are `SkinElements.Windowshade`, drawing is `SkinRenderer+Windowshade`. A skin whose strip has
   no buttons painted on (the bundled Silver) or no strip art gets plain glyphs. Strip pieces that touch are drawn with
   `drawFrameSprite` (`non-retina-fixes` § 3). `Windowshade.controls` is the one list of a strip's controls: clicks, plain
-  glyphs and accessibility read it.
+  glyphs, accessibility and tooltips read it, and a new one needs its tooltip in `ClassicTooltips+Windowshade.swift`.
 
 Covered by `ClassicShadeTests`.
 

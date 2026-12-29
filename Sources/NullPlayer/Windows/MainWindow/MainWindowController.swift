@@ -9,7 +9,9 @@ class MainWindowController: NSWindowController, MainWindowProviding, ClassicShad
 
     let shadeKind = ClassicShadeWindow.main
     var fullView: NSView { mainView }
-    private(set) lazy var shadeView = ClassicShadeView(kind: .main, fullView: mainView) { [weak self] in
+    private(set) lazy var shadeView = ClassicShadeView(kind: .main, fullView: mainView, levels: { [weak self] in
+        self?.mainView.spectrumLevels ?? []
+    }) { [weak self] in
         self?.mainView.performAction(for: $0)
     }
     
@@ -100,8 +102,8 @@ class MainWindowController: NSWindowController, MainWindowProviding, ClassicShad
     
     func updateSpectrum(_ levels: [Float]) {
         if WindowManager.shared.isRolledUp(.main) {
-            shadeView.updateSpectrum(levels)
             mainView.holdSpectrum(levels)
+            shadeView.spectrumDidChange()
         } else {
             mainView.updateSpectrum(levels)
         }

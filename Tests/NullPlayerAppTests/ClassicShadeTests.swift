@@ -304,13 +304,18 @@ final class ClassicShadeTests: XCTestCase {
         }
     }
 
-    /// Paused, no more levels come, so the bars that show again are the last ones the strip had.
-    func testTheFullWindowComesBackWithTheStripsBars() throws {
+    /// Paused, no more levels come, so the bars there are stay, on the way up as on the way down.
+    func testTheBarsStayThroughRollingUpAndDown() throws {
         try withClassicWindows {
             _ = try openStack()
             let main = try XCTUnwrap(wm.mainWindowController), view = try XCTUnwrap(controller(.main).fullView as? MainWindowView)
             main.updateSpectrum(Array(repeating: 0.9, count: 75))
             wm.setRolledUp(true, .main)
+            let strip = try controller(.main).shadeView
+            func picture() throws -> CFData { try XCTUnwrap(strip.displayedPicture()?.dataProvider?.data) }
+            let paused = try picture()
+            main.updateSpectrum(Array(repeating: 0, count: 75))
+            XCTAssertNotEqual(paused, try picture(), "the strip showed the bars from before")
             main.updateSpectrum(Array(repeating: 0.2, count: 75))
             wm.setRolledUp(false, .main)
             XCTAssertEqual(view.spectrumLevels, Array(repeating: 0.2, count: 75))
@@ -325,21 +330,21 @@ final class ClassicShadeTests: XCTestCase {
         wm.showMainWindow()
         let skin = SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Windowshade test \(UUID().uuidString)", action: nil, keyEquivalent: ""),
                                          classicFile: nil)
-        let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("NullPlayer/SkinPreviews/\(skin.previewKey).png")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let file = folder.appendingPathComponent("\(skin.previewKey).png")
         defer {
-            try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.removeItem(at: folder)
             wm.classicFullHeights = [:]
             wm.teardownModeDependentWindows()
             wm.uiMode = mode
         }
         wm.setRolledUp(true, .main)
-        await SkinPreviewStore.saveShownSkin(of: skin)
+        await SkinPreviewStore.saveShownSkin(of: skin, in: folder)
         XCTAssertNil(SkinPreviewStore.cached(key: skin.previewKey))
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
 
         wm.setRolledUp(false, .main)
-        await SkinPreviewStore.saveShownSkin(of: skin)
+        await SkinPreviewStore.saveShownSkin(of: skin, in: folder)
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "at full height it is")
     }
 

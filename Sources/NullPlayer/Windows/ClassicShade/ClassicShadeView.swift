@@ -9,12 +9,13 @@ final class ClassicShadeView: NSView {
     let kind: ClassicShadeWindow
     /// The window's own view, which goes on answering its keys and dropped files.
     private let fullView: NSView
+    /// The full view's visualizer levels: one copy, so a paused picture is the same rolled up and down.
+    private let levels: () -> [Float]
     /// What the window does for each button but the roll-up one.
     private let press: (ButtonType) -> Void
 
     private var time: TimeInterval = 0
     private var duration: TimeInterval = 0
-    private var levels: [Float] = []
     private var pressed: Shade.Control?
     private var draggedPosition: CGFloat?
     private var lastSeekTime: Date?
@@ -26,9 +27,11 @@ final class ClassicShadeView: NSView {
     let tooltips = ClassicTooltips()
     private var shownVolume: (Float, Float) = (-1, 0)
 
-    init(kind: ClassicShadeWindow, fullView: NSView, press: @escaping (ButtonType) -> Void) {
+    init(kind: ClassicShadeWindow, fullView: NSView, levels: @escaping () -> [Float] = { [] },
+         press: @escaping (ButtonType) -> Void) {
         self.kind = kind
         self.fullView = fullView
+        self.levels = levels
         self.press = press
         super.init(frame: .zero)
         wantsLayer = true
@@ -83,8 +86,7 @@ final class ClassicShadeView: NSView {
         needsDisplay = true
     }
 
-    func updateSpectrum(_ levels: [Float]) {
-        self.levels = levels
+    func spectrumDidChange() {
         if window != nil { setNeedsDisplay(viewRect(of: Shade.Main.visualization).insetBy(dx: -1, dy: -1)) }
     }
 
@@ -95,7 +97,6 @@ final class ClassicShadeView: NSView {
         pressed = nil
         isDraggingWindow = false
         draggedPosition = nil
-        levels = []  // the last ones it was sent, before it left the window
         guard window != nil, kind == .equalizer else { return }
         // ponytail: nothing announces a volume or balance change, so the thumbs look 4 times a second;
         // drop this if `AudioEngine` ever posts one.
@@ -136,7 +137,7 @@ final class ClassicShadeView: NSView {
             state.position = draggedPosition ?? (duration > 0 ? CGFloat(time / duration) : nil)
             let shown = draggedPosition.map { TimeInterval($0) * duration } ?? time
             state.time = wm.timeDisplayMode == .remaining && duration > 0 ? shown - duration : shown
-            state.levels = levels
+            state.levels = levels()
         case .equalizer:
             state.volume = CGFloat(engine.volume)
             state.balance = CGFloat(engine.balance + 1) / 2
