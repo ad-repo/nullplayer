@@ -43,6 +43,10 @@
   - On a skin with a soft shadow, such as Black Glass v3.1, the shadow next to the edge resizes the window
     too, where dragging it moved the window. The resize cursor shows wherever a drag resizes;
     at times it didn't.
+- **AIMP 2 skins (`.acs`):**
+  - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
+    an orange box in their place (#1298).
+  - The Mini Player's level meters show their unlit part. Breeze's had a solid red box there (#1297).
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
 - **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
