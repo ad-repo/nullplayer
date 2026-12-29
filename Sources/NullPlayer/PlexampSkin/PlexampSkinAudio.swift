@@ -37,6 +37,12 @@ final class PlexampSkinAudio {
     /// The last frame handed out, and when the tap last fed a buffer (`CACurrentMediaTime`).
     private var held = Frame()
     private var fedAt = -Double.infinity
+    /// The smoothed bands as the last frame read them, and when it did.
+    private var easedAttack = SIMD3<Double>(repeating: 0)
+    private var takenAt = -Double.infinity
+    /// How fast they ease to a buffer's reading: MilkDrop's slower rate, half a frame at 30 fps. The tap can deliver as
+    /// seldom as every 100 ms (measured), and a line bent by `bass_att` jumped with each one (Prism 2005).
+    private static let attackEase = 1 / 30 / log(2.0)
     /// How long without a buffer means the music has stopped: longer than the tap's gap between buffers
     /// (about 20–45 ms), so a frame drawn between two of them holds what the last one read.
     static let silenceAfter = 0.15
@@ -116,8 +122,13 @@ final class PlexampSkinAudio {
     func take(now: TimeInterval = CACurrentMediaTime()) -> Frame {
         lock.lock(); defer { lock.unlock() }
         guard count > 0 else {
-            guard now - fedAt < Self.silenceAfter else { return Frame() }
+            guard now - fedAt < Self.silenceAfter else {
+                easedAttack = .zero
+                takenAt = now
+                return Frame()
+            }
             var out = held
+            out.attack = easeAttack(now)
             out.bandBeats = [false, false, false]
             out.beat = false
             out.peak = 0
@@ -131,6 +142,14 @@ final class PlexampSkinAudio {
         frame.beat = false
         frame.peak = 0
         held = out
+        out.attack = easeAttack(now)
         return out
+    }
+
+    /// The smoothed bands moved towards the newest buffer's for the time since the last frame.
+    private func easeAttack(_ now: TimeInterval) -> SIMD3<Double> {
+        easedAttack += (frame.attack - easedAttack) * (1 - exp(-max(0, now - takenAt) / Self.attackEase))
+        takenAt = now
+        return easedAttack
     }
 }
