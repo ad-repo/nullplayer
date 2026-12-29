@@ -314,7 +314,10 @@ final class LibraryBrowserCoordinator: NSObject {
         let rowsAreBusy = actions.rowsAreBusy
         guard rowsAreBusy || isLibraryScanning else { stopSpinner(); return }
         spinnerStep += 1
-        if rowsAreBusy { host.redraw(.list) }
+        if rowsAreBusy {
+            host.redraw(.list)
+            list.lens.stepSpinners(spinnerStep)
+        }
         if isLibraryScanning { host.redraw(.serverBar) }
     }
 

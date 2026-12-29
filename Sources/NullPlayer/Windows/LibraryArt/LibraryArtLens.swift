@@ -59,13 +59,17 @@ enum LibraryBarIcon {
 struct LibraryArtItem {
     let id: String
     let title: String
-    var subtitle: String
+    let subtitle: String
     /// The browser's in-memory full-size art, if it has it already.
     let cachedArtwork: () -> NSImage?
     /// The art's loader and cache key. Cover Flow runs `load` for full-size art; tiles take the
     /// 400 px preview through `LibraryRowThumbnails`, which shares its loads with the list rows.
     let art: LibraryRowThumbnails.Source?
     var isBack = false
+    /// Set while the item's children or its file are being fetched: how far that has got, 0...1, or nil
+    /// when unknown. The views draw the spinner over the item, stepped by `stepSpinners`.
+    var busy: (() -> Double?)?
+    var shownSubtitle: String { busy == nil ? subtitle : "Loading…" }
     /// The art's width over its height: 1 for covers, `posterAspect` for movies, shows and seasons,
     /// `videoAspect` for YouTube videos. Wide art is always shown whole, never cropped to a square.
     var artAspect: CGFloat = 1
@@ -122,6 +126,8 @@ protocol LibraryArtView: NSView {
     var centerIndex: Int { get }
     func setItems(_ items: [LibraryArtItem], preservingCenter: Bool)
     func setCenterIndex(_ index: Int, animated: Bool)
+    /// Turn the busy items' spinners to the browser's `step`.
+    func stepSpinners(_ step: Int)
 }
 
 /// A browser display row as the lens sees it.
@@ -150,8 +156,6 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         var isBlocked: () -> Bool
         var style: () -> LibraryArtStyle
         var item: (Row) -> LibraryArtItem
-        /// The row's children or its file are being fetched: ‹ Back inside it says so.
-        var isBusy: (Row) -> Bool
         var isExpanded: (Row) -> Bool
         var toggleExpand: (Row) -> Void
         var play: (Row) -> Void
@@ -256,6 +260,8 @@ final class LibraryArtLens<Row: LibraryArtRow> {
     func restyle() {
         view?.style = host.style()
     }
+
+    func stepSpinners(_ step: Int) { view?.stepSpinners(step) }
 
     func updateVisibility() {
         view?.isHidden = isCovered || !isPresenting || host.isBlocked()
@@ -380,7 +386,7 @@ final class LibraryArtLens<Row: LibraryArtRow> {
     private func backItem(in rows: [Row]) -> [LibraryArtItem] {
         guard let id = focusStack.last else { return [] }
         var back = LibraryArtItem.back
-        if let container = rows.first(where: { $0.id == id }), host.isBusy(container) { back.subtitle = "Loading…" }
+        back.busy = rows.first { $0.id == id }.flatMap { host.item($0).busy }
         return [back]
     }
 

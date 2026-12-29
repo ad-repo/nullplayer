@@ -25,7 +25,7 @@
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
 - **YouTube channels as cards.** The library's Flow and Tiles views now work with **Source: YouTube**: each channel
   is a card with its picture, and opening one shows its videos as cards with their whole 16:9 thumbnails, in
-  Channels and in Search (#1280).
+  Channels and in Search. A card shows a spinner, and how far it has got, while its video downloads (#1280).
 
 ### Fixes and improvements
 

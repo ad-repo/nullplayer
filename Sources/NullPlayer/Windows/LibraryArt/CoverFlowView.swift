@@ -173,7 +173,7 @@ final class CoverFlowView: NSView, LibraryArtView {
         }
         let item = items[centerIndex]
         titleLayer.string = item.isBack ? nil : item.title
-        subtitleLayer.string = item.subtitle.isEmpty ? nil : item.subtitle
+        subtitleLayer.string = item.shownSubtitle.isEmpty ? nil : item.shownSubtitle
         titleLayer.foregroundColor = style.titleColor.cgColor
         subtitleLayer.foregroundColor = style.subtitleColor.cgColor
     }
@@ -339,10 +339,15 @@ final class CoverFlowView: NSView, LibraryArtView {
             // which is expensive and was a source of main-thread hangs.
             coverLayer.show(MissingArtPlaceholder.image, gravity: MissingArtPlaceholder.gravity)
         }
+        if let progress = items[index].busy {
+            coverLayer.showBusy(ArtBusyLayer(item: items[index], progress: progress, style: style))
+        }
         containerLayer.addSublayer(coverLayer)
         coverLayers[index] = coverLayer
         return coverLayer
     }
+
+    func stepSpinners(_ step: Int) { coverLayers.values.forEach { $0.busy?.show(step: step) } }
 
     private func rebuildLayers() {
         for (_, layer) in coverLayers { layer.removeFromSuperlayer() }
@@ -540,6 +545,12 @@ private final class CoverLayer: CALayer {
     }
 
     private var textLayer: CATextLayer?
+    private(set) var busy: ArtBusyLayer?
+
+    func showBusy(_ layer: ArtBusyLayer) {
+        addSublayer(layer)
+        busy = layer
+    }
 
     func setImage(_ image: NSImage, gravity: CALayerContentsGravity) {
         // An image that will not decode leaves the placeholder up.
@@ -573,6 +584,7 @@ private final class CoverLayer: CALayer {
     }
 
     func updateReflection(strength: CGFloat) {
+        busy?.frame = bounds
         let reflectionHeight = bounds.height * 0.5
         // Reflection sits directly below the cover; the flip transform mirrors it downward.
         reflectionLayer.frame = CGRect(x: 0, y: -reflectionHeight, width: bounds.width, height: reflectionHeight)

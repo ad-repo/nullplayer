@@ -183,6 +183,8 @@ final class ArtTileGridView: NSView, LibraryArtView {
         return tile
     }
 
+    func stepSpinners(_ step: Int) { tiles.values.forEach { $0.busy?.show(step: step) } }
+
     private func removeAllTiles() {
         tiles.values.forEach { $0.removeFromSuperlayer() }
         tiles.removeAll()
@@ -273,6 +275,7 @@ private final class TileLayer: CALayer {
     private let subtitle = CATextLayer()
     private var backLabel: CATextLayer?
     private(set) var hasImage = false
+    private(set) var busy: ArtBusyLayer?
 
     /// A tile with no art yet shows the missing-art picture.
     @MainActor init(item: LibraryArtItem, style: LibraryArtStyle) {
@@ -289,7 +292,7 @@ private final class TileLayer: CALayer {
         addSublayer(art)
         for (text, layer, size, weight, color) in [
             (item.isBack ? "" : item.title, title, CGFloat(12), NSFont.Weight.semibold, style.titleColor),
-            (item.subtitle, subtitle, CGFloat(10), NSFont.Weight.regular, style.subtitleColor),
+            (item.shownSubtitle, subtitle, CGFloat(10), NSFont.Weight.regular, style.subtitleColor),
         ] {
             layer.string = text
             layer.font = NSFont.systemFont(ofSize: size, weight: weight)
@@ -309,6 +312,11 @@ private final class TileLayer: CALayer {
             art.addSublayer(label)
             backLabel = label
         }
+        if let progress = item.busy {
+            let busy = ArtBusyLayer(item: item, progress: progress, style: style)
+            art.addSublayer(busy)
+            self.busy = busy
+        }
     }
 
     override init(layer: Any) { super.init(layer: layer) }
@@ -316,6 +324,7 @@ private final class TileLayer: CALayer {
 
     func layout(art rect: CGRect, labelHeight: CGFloat) {
         art.frame = rect
+        busy?.frame = art.bounds
         title.frame = CGRect(x: rect.minX, y: rect.minY - 18, width: rect.width, height: 16)
         subtitle.frame = CGRect(x: rect.minX, y: rect.minY - labelHeight, width: rect.width, height: 14)
         backLabel?.frame = CGRect(x: 0, y: rect.height / 2 - 14, width: rect.width, height: 28)
