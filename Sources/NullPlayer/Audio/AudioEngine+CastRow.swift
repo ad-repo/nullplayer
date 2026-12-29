@@ -167,9 +167,12 @@ extension AudioEngine {
     }
 
     /// The row playback goes to when the current one ends, or nil at the end of the queue. Under shuffle
-    /// this moves the shuffle on.
+    /// this moves the shuffle on. With `repeatsCastQueue` the queue starts again instead of ending.
     func playbackAdvanceIndex() -> Int? {
-        if shuffleEnabled { return nextShuffleIndexForPlaybackAdvance() }
-        return currentIndex + 1 < playlist.count ? currentIndex + 1 : nil
+        if shuffleEnabled {
+            return nextShuffleIndexForPlaybackAdvance() ?? (repeatsCastQueue ? startShufflePlaybackCycle() : nil)
+        }
+        if currentIndex + 1 < playlist.count { return currentIndex + 1 }
+        return repeatsCastQueue && !playlist.isEmpty ? 0 : nil
     }
 }

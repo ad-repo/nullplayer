@@ -115,7 +115,10 @@ extension CastManager {
                 // For a song that was removed here, the next one of the player's queue that was not.
                 engine.castDeviceDidSkip(to: row)
             } else {
-                Task { await softStopForActiveDevice() }  // the end of the queue
+                Task {  // the end of the queue
+                    await softStopForActiveDevice()
+                    Self.postNotificationOnMain(name: Self.audioCastDidEndNotification)
+                }
             }
         case .finished:
             engine.castPlaybackDidEndNaturally()
@@ -125,6 +128,7 @@ extension CastManager {
             if reading == .neverStarted, let player = plexPlayerManager.activeSession?.device.name {
                 postError(.playbackFailed("\(player) did not start the song"))
             }
+            if reading == .takenOver { Self.postNotificationOnMain(name: Self.audioCastDidEndNotification) }
         }
     }
 

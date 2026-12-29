@@ -635,7 +635,10 @@ extension AudioEngine {
     private func endCastQueue() {
         Task {
             await CastManager.shared.softStopForActiveDevice()
-            await MainActor.run { self.isAdvancingCastTrack = false }
+            await MainActor.run {
+                self.isAdvancingCastTrack = false
+                NotificationCenter.default.post(name: CastManager.audioCastDidEndNotification, object: nil)
+            }
         }
     }
     

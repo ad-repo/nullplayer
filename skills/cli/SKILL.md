@@ -381,7 +381,21 @@ no repeat-all restart) — audio is on the cast device, and the engine re-enters
 
 It's a **session** flag, not a one-shot: it stays set for the life of a successful cast so the
 CLI doesn't auto-exit on the `.stopped` events cast auto-advance can emit between tracks (a
-one-shot cleared after the first `.stopped` would exit mid-playlist). The user quits with `q`.
+one-shot cleared after the first `.stopped` would exit mid-playlist).
+
+**The end of an audio cast exits 0** (#349), through `quit(code:)`, so the device is stopped and its rooms
+ungrouped. It is never read from the engine's state, which looks the same for a handoff, a pause and an
+auto-advance. `observeCastEnd`, installed once the cast has started, listens for:
+
+- `CastManager.audioCastDidEndNotification`: the queue ran out (`AudioEngine.endCastQueue`), Sonos reported
+  `STOPPED` with neither a natural end nor a Stop from here, or a Plex player was taken over or ran out.
+  Not posted for a pause.
+- `sessionDidChangeNotification` with no session left: a cast stopped at a Chromecast, or a device that is
+  gone. It looks again after the inflight queue, because a song followed by a video changes sessions.
+
+`--repeat-all` on a cast is the engine's `repeatsCastQueue`, set from `options.repeatAll`:
+`playbackAdvanceIndex` goes back to the top, so the session and its room group go on. Reloading the queue,
+as local playback does, would come after the device had been stopped.
 
 **Failure must clear it.** If `castCurrentTrack` throws (e.g. an all-Sonos-incompatible
 playlist), the `catch` sets `castSessionActive = false` — otherwise the guard would swallow
@@ -403,7 +417,7 @@ stop from a `Task` the exit cuts off, leaving a Sonos playing. A second quit whi
 
 | Code | Meaning |
 |------|---------|
-| 0 | Success / clean quit |
+| 0 | Success / clean quit / an audio cast that ended |
 | 1 | Error (auth failure, no matches, invalid args), a queue in which nothing played, a video the cast receiver rejected or never started |
 | 130 | Interrupted (SIGINT / Ctrl+C) |
 

@@ -14,6 +14,9 @@ extension CastManager {
             return device.supportsVideo ? nil : .playbackFailed("'\(track.title)' is a video, which \(device.name) cannot play")
         }
         guard device.type == .sonos else { return nil }
+        if sonosNeedsFLAC(track), await !Task.detached(operation: { EQCastCache.canEncode(url) }).value {
+            return .playbackFailed("'\(track.title)' is not a supported format on Sonos, and could not be converted")
+        }
         let sampleRate = await resolveSonosSampleRate(for: track)
         return isSonosCompatible(track, sampleRateOverride: sampleRate, allowUnknownSampleRate: url.isFileURL)
             ? nil : .playbackFailed("'\(track.title)' is not a supported format on Sonos")

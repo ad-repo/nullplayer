@@ -495,6 +495,10 @@ class AudioEngine {
         }
     }
     
+    /// The CLI's `--repeat-all` on a cast. Local playback repeats by reloading the queue when it runs out, but
+    /// by then a cast has stopped its device.
+    var repeatsCastQueue = false
+
     /// Repeat mode
     var repeatEnabled: Bool = false {
         didSet {

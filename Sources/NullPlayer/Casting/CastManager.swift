@@ -32,6 +32,9 @@ class CastManager {
     static let playbackStateDidChangeNotification = Notification.Name("CastPlaybackStateDidChange")
     static let trackChangeLoadingNotification = Notification.Name("CastTrackChangeLoading")
     static let errorNotification = Notification.Name("CastError")
+    /// An audio cast has nothing more to play: its queue ran out, or it was stopped at the device. Never posted
+    /// for a pause or between songs. The session can still be there (Sonos and Plex players keep it).
+    static let audioCastDidEndNotification = Notification.Name("CastAudioDidEnd")
 
     /// Posts a cast notification on the main thread, dispatching asynchronously if called from a background thread.
     /// ChromecastManager and UPnPManager are not @MainActor, so their notification posts would otherwise
@@ -1219,7 +1222,7 @@ class CastManager {
                 }
             }
             
-            cueCut = try await CueCast.shared.cut(track)
+            if eqFile == nil { cueCut = try await CueCast.shared.cut(track, for: device.type) }
             if cueCut != nil { effectiveContentType = "audio/flac" }
             // A stop during the cut cancels this request: its cut is not registered or cast.
             guard await MainActor.run(body: { generation == castTrackGeneration }) else {
@@ -1402,9 +1405,9 @@ class CastManager {
             }
             
             // A superseded request is abandoned below, so it does not encode its cue stretch first.
-            if await MainActor.run(body: { myGeneration == self.castTrackGeneration }) {
+            if eqFile == nil, await MainActor.run(body: { myGeneration == self.castTrackGeneration }) {
                 do {
-                    cueCut = try await CueCast.shared.cut(track)
+                    cueCut = try await CueCast.shared.cut(track, for: session.device.type)
                 } catch {
                     clearLoadingState()
                     throw error
@@ -2541,6 +2544,7 @@ class CastManager {
                     // Don't auto-disconnect, just update state so UI reflects reality
                     engine.pauseCastPlayback()
                     CastManager.postNotificationOnMain(name: Self.playbackStateDidChangeNotification)
+                    CastManager.postNotificationOnMain(name: Self.audioCastDidEndNotification)
                 case "TRANSITIONING":
                     // Sonos is loading/buffering - don't change state, just wait
                     break
@@ -2701,7 +2705,13 @@ class CastManager {
     /// ALAC: decoder absent on S1 devices. AIFF: not in Sonos's UPnP supported-format list.
     /// WavPack (.wv): unsupported codec on all Sonos hardware.
     /// Monkey's Audio (.ape): proprietary codec, not supported by Sonos.
-    static let sonosUnsupportedExtensions: Set<String> = ["alac", "aiff", "aif", "wv", "ape"]
+    /// Opus: not in the speaker's `GetProtocolInfo`; it answers 500. A local file is cast as FLAC (`sonosNeedsFLAC`).
+    static let sonosUnsupportedExtensions: Set<String> = ["alac", "aiff", "aif", "wv", "ape", "opus"]
+
+    /// A local file that is written as a FLAC for Sonos (`CueCast`), so its own codec does not matter.
+    static func sonosNeedsFLAC(_ track: Track) -> Bool {
+        track.url.isFileURL && track.url.pathExtension.lowercased() == "opus"
+    }
 
     /// Sonos S1 fails above 48 kHz PCM; use as conservative safe limit.
     static let sonosMaxSampleRate: Int = 48000
@@ -2720,6 +2730,7 @@ class CastManager {
         case "audio/x-aiff", "audio/aiff":  return "aiff"
         case "audio/alac", "audio/x-alac":  return "alac"
         case "audio/flac", "audio/x-flac":  return "flac"
+        case "audio/opus":                  return "opus"
         case "audio/wav", "audio/x-wav":    return "wav"
         default:                            return ""
         }
@@ -2786,7 +2797,7 @@ class CastManager {
                                    allowUnknownSampleRate: Bool = false) -> Bool {
         let ext = sonosFormatExtension(for: track)
 
-        if sonosUnsupportedExtensions.contains(ext) { return false }
+        if sonosUnsupportedExtensions.contains(ext), !sonosNeedsFLAC(track) { return false }
 
         // The hardware limit applies regardless of which container or MIME type
         // identified the audio. Restricting this check to FLAC/WAV let high-rate
