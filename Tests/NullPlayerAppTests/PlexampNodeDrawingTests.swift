@@ -132,6 +132,21 @@ final class PlexampNodeDrawingTests: XCTestCase {
         }
     }
 
+    /// A seek bar at the start has its handle past the bar's left end. A blur's and a turn's offscreen pictures are bounded
+    /// by the handle too, so it is drawn whole, not cut where the bar's frame ends.
+    func testASeekHandleIsNotCutOffByABlurOrATurn() throws {
+        guard let shaders = PlexampShaderRuntime(live: false) else { throw XCTSkip("no Metal device") }
+        for effect in [["blur": 1], ["rotateY": 0.05]] as [[String: Any]] {
+            let node = ["type": "seek", "color": "#ff0000", "track": "#0000ff", "style": ["position": "absolute", "left": 20, "top": 6, "width": 20, "height": 20]]
+                .merging(effect) { $1 }
+            let json: [String: Any] = ["format": 0, "name": "Node", "scale": false, "root": ["type": "box", "style": ["flex": 1], "children": [node]]]
+            let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/node.json"), name: "Node", json: json, root: nil)), shaders: shaders)
+            stage.machine.inputs["progress"] = .float(0)
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 60, height: 32), pixelRatio: 1))
+            XCTAssertGreaterThan(try pixel(image, 15, 16)[0], 200, "the handle's left overhang, drawn with \(effect)")
+        }
+    }
+
     /// A seek bar's handle reaches past either end by its radius, so a press on its visible half is the bar's, and a
     /// shadow's area covers it; a seekprint has no handle and reaches no further than its frame.
     func testASliderHandleReachesPastItsEnds() {

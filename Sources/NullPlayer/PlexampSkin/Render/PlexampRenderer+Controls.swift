@@ -213,4 +213,10 @@ enum PlexampSliderHandle {
         let r = diameter(n) / 2
         return n.frame.insetBy(dx: vertical ? 0 : -r, dy: vertical ? -r : 0)
     }
+
+    /// Where a node and everything in it paint, handles included: the offscreen pictures a blur or a turn makes are
+    /// bounded by this, or a handle past its frame is cut off.
+    static func subtreeReach(of n: PlexampSceneNode) -> CGRect {
+        n.children.reduce(reach(of: n)) { $0.union(subtreeReach(of: $1)) }
+    }
 }

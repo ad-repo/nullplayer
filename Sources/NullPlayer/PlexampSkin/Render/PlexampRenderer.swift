@@ -214,7 +214,7 @@ final class PlexampRenderer {
                 self.drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, key: self.slot(n, dc), dc.cg)
             }
             if let amount = self.num(n, "blur"), amount > 0.01 {
-                self.drawBlurred(frame: frame, amount: amount, key: self.slot(n, dc), dc, body)
+                self.drawBlurred(frame: PlexampSliderHandle.subtreeReach(of: n), amount: amount, key: self.slot(n, dc), dc, body)
             } else {
                 body(dc)
             }
@@ -401,9 +401,7 @@ final class PlexampRenderer {
     /// everything in it, which is then mapped through the turn about its centre, after its 2D transforms.
     private func drawTurned(_ n: PlexampSceneNode, frame: CGRect, entrance: Double, _ dc: PlexampDrawContext) {
         let ctx = dc.cg
-        var bounds = frame
-        func union(_ m: PlexampSceneNode) { bounds = bounds.union(m.frame); m.children.forEach(union) }
-        n.children.forEach(union)
+        let bounds = PlexampSliderHandle.subtreeReach(of: n)
         var flattened = dc
         flattened.flattening = n
         guard let flat = offscreen(bounds, flattened, { self.draw(n, in: $0) }) else { return }

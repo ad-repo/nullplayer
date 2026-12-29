@@ -202,11 +202,28 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertEqual(a, PlexampShaderRuntime.Tag.rows(of: ["a", "b"], in: ["a": .rows(rows)]))
     }
 
-    /// A skin's own array-named uniform is the skin's to set; only the ones the translation adds for a texture are left out.
+    /// A skin's own uniforms are the skin's to set, array-named or not; only the ones the translation adds (underscored) are left out.
     func testASkinUniformNamedLikeAGeneratedOneIsStillASkinUniform() {
         let uniform = { (name: String) in PlexampTranslatedShader.Uniform(name: name, type: "float", count: nil, offset: 0) }
-        let shader = PlexampTranslatedShader(source: "", uniforms: ["gain_arr", "pic_xf", "pic_size", "pic_arr", "_scale"].map(uniform),
+        let shader = PlexampTranslatedShader(source: "", uniforms: ["gain_arr", "pic_xf", "pic_size", "pic_arr", "_pic_xf", "_pic_size", "_pic_arr", "_scale"].map(uniform),
                                              textures: ["pic"], bufferSize: 0)
-        XCTAssertEqual(shader.skinUniforms.map(\.name), ["gain_arr"])
+        XCTAssertEqual(shader.skinUniforms.map(\.name), ["gain_arr", "pic_xf", "pic_size", "pic_arr"])
+    }
+
+    /// A skin's own `pic_arr` beside a texture `pic` is the skin's uniform, and the texture's array flag is named apart from
+    /// it: two fields of one name in the uniform struct would not compile on Metal, so the shader would draw nothing.
+    func testATextureFlagIsNamedApartFromASkinUniform() throws {
+        let shader = try PlexampShaderTranslator.translate("uniform shader pic;\nuniform float pic_arr;\nhalf4 main(float2 p) { return pic.eval(p) * pic_arr; }")
+        XCTAssertEqual(shader.source.components(separatedBy: " pic_arr;").count - 1, 1, "one field named pic_arr")
+        XCTAssertEqual(shader.skinUniforms.map(\.name), ["pic_arr"])
+    }
+
+    /// Both name clashes compile on Metal: a skin's `pic_arr` beside a texture `pic`, and a texture named with a word Metal keeps.
+    func testClashingTextureNamesCompile() throws {
+        guard let shaders = PlexampShaderRuntime(live: false) else { throw XCTSkip("no Metal device") }
+        for source in ["uniform shader pic;\nuniform float pic_arr;\nhalf4 main(float2 p) { return pic.eval(p) * pic_arr; }",
+                       "uniform shader level;\nhalf4 main(float2 p) { return level.eval(p); }"] {
+            XCTAssertNoThrow(try shaders.compile("clash", source: source, library: nil), source)
+        }
     }
 }

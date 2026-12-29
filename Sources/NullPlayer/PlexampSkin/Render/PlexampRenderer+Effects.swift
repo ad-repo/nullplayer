@@ -160,7 +160,7 @@ extension PlexampRenderer {
     // MARK: - Blur
 
     /// `body` drawn into a layer `amount` points of Gaussian blur wide (as CSS's `blur()`, the standard
-    /// deviation), the layer padded so the blur spreads past the node's edges, then drawn in place.
+    /// deviation), the layer padded so the blur spreads past `frame`, what the node and its children paint, then drawn in place.
     func drawBlurred(frame: CGRect, amount: Double, key: String, _ dc: PlexampDrawContext, _ body: (PlexampDrawContext) -> Void) {
         let pad = CGFloat(amount * 3)
         let padded = frame.insetBy(dx: -pad, dy: -pad)

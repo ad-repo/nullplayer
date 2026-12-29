@@ -256,16 +256,16 @@ final class PlexampShaderRuntime {
             var v: PlexampValue
             if u.name == "_scale" {
                 v = .float(scale)
-            } else if u.name.hasSuffix("_arr"), let input = inputs[String(u.name.dropLast(4))] {
+            } else if let t = c.shader.textures.first(where: { u.name == "_\($0)_arr" }), let input = inputs[t] {
                 // `_eval` reads an array by place, a picture by its mapping.
                 v = .float(input.rowValues == nil ? 0 : 1)
-            } else if u.name.hasSuffix("_xf"), let input = inputs[String(u.name.dropLast(3))] {
+            } else if let t = c.shader.textures.first(where: { u.name == "_\($0)_xf" }), let input = inputs[t] {
                 var xf = SIMD4<Double>.zero
                 if case .picture(let p) = input {
                     xf = SIMD4(Double(p.scale.width), Double(p.scale.height), Double(p.offset.x), Double(p.offset.y))
                 }
                 v = .vector(xf, 4)
-            } else if u.name.hasSuffix("_size"), let input = inputs[String(u.name.dropLast(5))] {
+            } else if let t = c.shader.textures.first(where: { u.name == "_\($0)_size" }), let input = inputs[t] {
                 v = .vector(SIMD4(Double(input.size.width), Double(input.size.height), 0, 0), 2)
             } else {
                 v = value(u)
