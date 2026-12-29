@@ -385,6 +385,52 @@ final class ClassicShadeTests: XCTestCase {
         }
     }
 
+    /// A screen reader presses the buttons and steps the sliders, with the element it was handed first.
+    func testAScreenReaderWorksTheStripsControls() throws {
+        try withClassicWindows {
+            _ = try openStack()
+            let engine = wm.audioEngine, volume = engine.volume, balance = engine.balance
+            defer { (engine.volume, engine.balance) = (volume, balance) }
+            @MainActor func control(_ label: String, of kind: ClassicShadeWindow) throws -> NSAccessibilityElement {
+                let elements = try controls(controller(kind).shadeView)
+                return try XCTUnwrap(elements.first { $0.accessibilityLabel() == label })
+            }
+            func value(_ element: NSAccessibilityElement) throws -> Double {
+                try XCTUnwrap(element.accessibilityValue() as? NSNumber).doubleValue
+            }
+            ClassicShadeWindow.allCases.forEach { wm.setRolledUp(true, $0) }
+
+            let volumeSlider = try control("Volume", of: .equalizer), balanceSlider = try control("Balance", of: .equalizer)
+            (engine.volume, engine.balance) = (0.5, 0)
+            XCTAssertTrue(volumeSlider.accessibilityPerformIncrement())
+            XCTAssertEqual(try value(volumeSlider), 0.55, accuracy: 0.001)
+            XCTAssertTrue(volumeSlider.accessibilityPerformDecrement())
+            XCTAssertTrue(balanceSlider.accessibilityPerformDecrement())
+            XCTAssertEqual(engine.volume, 0.5, accuracy: 0.001)
+            XCTAssertEqual(try value(balanceSlider), 0.45, accuracy: 0.001)
+
+            playASong(lasting: 100)
+            let strip = try controller(.main).shadeView, seek = try control("Seek", of: .main)
+            strip.updateTime(current: 10, duration: 100)
+            XCTAssertTrue(seek.accessibilityPerformIncrement())
+            XCTAssertEqual(try value(seek), 0.15, accuracy: 0.001)
+            XCTAssertFalse(seek.accessibilityPerformPress(), "a slider has no press")
+
+            for kind in ClassicShadeWindow.allCases {
+                XCTAssertTrue(try control("Roll Down", of: kind).accessibilityPerformPress())
+                XCTAssertFalse(wm.isRolledUp(kind))
+            }
+        }
+        var pressed: [ButtonType] = []
+        let strip = ClassicShadeView(kind: .main, fullView: NSView()) { pressed.append($0) }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 275, height: 14), styleMask: .borderless, backing: .buffered, defer: true)
+        window.contentView = strip
+        for element in try controls(strip) where !["Roll Down", "Seek"].contains(element.accessibilityLabel()) {
+            XCTAssertTrue(element.accessibilityPerformPress())
+        }
+        XCTAssertEqual(pressed, [.close, .minimize, .menu, .previous, .play, .pause, .stop, .next, .eject])
+    }
+
     /// Right-clicking a strip opens the menu its full window has.
     func testAStripHasItsFullWindowsMenu() throws {
         let shared = SourcePlaylistMenu.shared

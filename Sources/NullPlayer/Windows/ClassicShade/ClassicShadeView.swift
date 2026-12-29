@@ -25,6 +25,8 @@ final class ClassicShadeView: NSView {
     private var scrollStepper = ScrollWheelStepper()
     private var volumeTimer: Timer?
     let tooltips = ClassicTooltips()
+    /// One for each control, kept: a screen reader acts on the one it was handed before.
+    private lazy var accessibilityElements = Shade.controls(of: kind, width: skinWidth).map { accessibilityElement(for: $0.control) }
     private var shownVolume: (Float, Float) = (-1, 0)
 
     init(kind: ClassicShadeWindow, fullView: NSView, levels: @escaping () -> [Float] = { [] },
@@ -216,8 +218,12 @@ final class ClassicShadeView: NSView {
             seek(to: position)
         } else if case .button(let button) = control,
                   Shade.control(at: skinPoint(event), of: kind, width: skinWidth) == control {
-            if button == .shade { WindowManager.shared.setRolledUp(false, kind) } else { press(button) }
+            activate(button)
         }
+    }
+
+    private func activate(_ button: ButtonType) {
+        if button == .shade { WindowManager.shared.setRolledUp(false, kind) } else { press(button) }
     }
 
     private func drag(_ control: Shade.Control, to x: CGFloat) {
@@ -280,25 +286,46 @@ extension ClassicShadeView {
     /// The strip's controls, which are drawn and not views, as the full main window's are.
     override func accessibilityChildren() -> [Any]? {
         guard let window else { return [] }
-        let state = state
-        return Shade.controls(of: kind, width: skinWidth).map { control, rect in
-            let element = NSAccessibilityElement()
-            element.setAccessibilityParent(self)
-            element.setAccessibilityFrame(window.convertToScreen(convert(viewRect(of: rect), to: nil)))
-            element.setAccessibilityLabel(Self.accessibilityLabel(of: control))
-            let name: String
-            if case .button(let button) = control {
-                name = "\(button)Button"
-                element.setAccessibilityRole(.button)
-            } else {
-                name = "\(control)Slider"
-                element.setAccessibilityRole(.slider)
-                let value = control == .volume ? state.volume : control == .balance ? state.balance : state.position ?? 0
-                element.setAccessibilityValue(NSNumber(value: Double(value)))
-            }
-            element.setAccessibilityIdentifier("\(kind.rawValue)Windowshade.\(name)")
+        return zip(accessibilityElements, Shade.controls(of: kind, width: skinWidth)).map { element, control in
+            element.setAccessibilityFrame(window.convertToScreen(convert(viewRect(of: control.rect), to: nil)))
             return element
         }
+    }
+
+    private func accessibilityElement(for control: Shade.Control) -> ClassicShadeAccessibilityElement {
+        let element = ClassicShadeAccessibilityElement()
+        element.setAccessibilityElement(true)
+        element.setAccessibilityParent(self)
+        element.setAccessibilityLabel(Self.accessibilityLabel(of: control))
+        let name: String
+        if case .button(let button) = control {
+            name = "\(button)Button"
+            element.setAccessibilityRole(.button)
+            element.press = { [weak self] in self?.activate(button) }
+        } else {
+            name = "\(control)Slider"
+            element.setAccessibilityRole(.slider)
+            element.value = { [weak self] in self?.value(of: control) ?? 0 }
+            element.step = { [weak self] in self?.step(control, by: $0) }
+        }
+        element.setAccessibilityIdentifier("\(kind.rawValue)Windowshade.\(name)")
+        return element
+    }
+
+    private func value(of slider: Shade.Control) -> CGFloat {
+        let state = state
+        return slider == .volume ? state.volume : slider == .balance ? state.balance : state.position ?? 0
+    }
+
+    /// A step up (1) or down (-1): the volume's and balance's as the scroll wheel's on the full window, the song's a twentieth.
+    private func step(_ slider: Shade.Control, by direction: Int) {
+        switch slider {
+        case .volume: MainWindowKeys.stepVolume(direction)
+        case .balance: WindowManager.shared.audioEngine.balance += Float(direction) * 0.1
+        case .position: seek(to: min(1, max(0, value(of: .position) + CGFloat(direction) / 20)))
+        case .button: return
+        }
+        needsDisplay = true
     }
 
     private static func accessibilityLabel(of control: Shade.Control) -> String {
@@ -312,6 +339,19 @@ extension ClassicShadeView {
         case .button(let button): "\(button)".capitalized
         }
     }
+}
+
+/// One of a strip's controls to a screen reader.
+private final class ClassicShadeAccessibilityElement: NSAccessibilityElement {
+    var press: (() -> Void)?
+    /// A slider's, 0 to 1, as it is now.
+    var value: (() -> CGFloat)?
+    var step: ((Int) -> Void)?
+
+    override func accessibilityValue() -> Any? { value.map { NSNumber(value: Double($0())) } }
+    override func accessibilityPerformPress() -> Bool { press?(); return press != nil }
+    override func accessibilityPerformIncrement() -> Bool { step?(1); return step != nil }
+    override func accessibilityPerformDecrement() -> Bool { step?(-1); return step != nil }
 }
 
 /// The controller of a Classic window that rolls up. `WindowManager` decides when
