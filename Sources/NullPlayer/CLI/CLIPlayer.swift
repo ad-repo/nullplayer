@@ -279,6 +279,8 @@ class CLIPlayer: AudioEngineDelegate {
             return
         }
         observeCastEnd()
+        // A session that ended during the await posted before the observers above existed.
+        guard CastManager.shared.activeSession != nil else { castDidEnd(); return }
 
         // Cast is now active. Grouping is best-effort: a room that fails to join must
         // not tear down the working cast, so failures here are per-room warnings only
@@ -296,26 +298,30 @@ class CLIPlayer: AudioEngineDelegate {
 
     /// Exits once the cast has nothing left to play, as local playback does at the end of its queue.
     private func observeCastEnd() {
-        _ = NotificationCenter.default.addObserver(
-            forName: CastManager.audioCastDidEndNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            self?.castDidEnd()
-        }
-        // A cast stopped at a Chromecast, or a device that is gone, ends the session itself.
-        _ = NotificationCenter.default.addObserver(
-            forName: CastManager.sessionDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            guard CastManager.shared.activeSession == nil else { return }
-            Task { @MainActor in
-                // A change from a song to a video ends one session and starts another in one operation: look after it.
-                try? await CastManager.shared.enqueueInflight {}.value
-                if CastManager.shared.activeSession == nil { self?.castDidEnd() }
-            }
-        }
+        castEndObservers = [
+            NotificationCenter.default.addObserver(
+                forName: CastManager.audioCastDidEndNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                self?.castDidEnd()
+            },
+            // A cast stopped at a Chromecast, or a device that is gone, ends the session itself.
+            NotificationCenter.default.addObserver(
+                forName: CastManager.sessionDidChangeNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                guard CastManager.shared.activeSession == nil else { return }
+                Task { @MainActor in
+                    // A change from a song to a video ends one session and starts another in one operation: look after it.
+                    try? await CastManager.shared.enqueueInflight {}.value
+                    if CastManager.shared.activeSession == nil { self?.castDidEnd() }
+                }
+            },
+        ]
     }
 
     private func castDidEnd() {
         guard !isQuitting else { return }
+        castEndObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        castEndObservers = []
         quit(code: 0)
     }
 
@@ -353,6 +359,8 @@ class CLIPlayer: AudioEngineDelegate {
     private var videoCast: VideoCastPhase?
     private var videoCastActive: Bool { videoCast != nil }
     private var videoSessionObserver: NSObjectProtocol?
+    /// The observers that end a cast, removed when it ends.
+    private var castEndObservers: [NSObjectProtocol] = []
     private var videoMediaStatusObserver: NSObjectProtocol?
     private var videoCastErrorObserver: NSObjectProtocol?
 

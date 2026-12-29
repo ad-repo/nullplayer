@@ -2708,11 +2708,6 @@ class CastManager {
     /// Opus: not in the speaker's `GetProtocolInfo`; it answers 500. A local file is cast as FLAC (`sonosNeedsFLAC`).
     static let sonosUnsupportedExtensions: Set<String> = ["alac", "aiff", "aif", "wv", "ape", "opus"]
 
-    /// A local file that is written as a FLAC for Sonos (`CueCast`), so its own codec does not matter.
-    static func sonosNeedsFLAC(_ track: Track) -> Bool {
-        track.url.isFileURL && track.url.pathExtension.lowercased() == "opus"
-    }
-
     /// Sonos S1 fails above 48 kHz PCM; use as conservative safe limit.
     static let sonosMaxSampleRate: Int = 48000
 
@@ -2845,6 +2840,8 @@ class CastManager {
     func postError(_ error: CastError) {
         let errorMessage = error.localizedDescription
         NSLog("CastManager: Error - %@", errorMessage)
+        // Read now: a test has put it back by the time the block runs, and the alert then waits for a click.
+        let isHeadless = AudioEngine.isHeadless
         
         DispatchQueue.main.async {
             NotificationCenter.default.post(
@@ -2853,7 +2850,7 @@ class CastManager {
                 userInfo: ["error": error]
             )
             // A modal alert would block the CLI's main thread; it reports errors itself.
-            guard !AudioEngine.isHeadless else { return }
+            guard !isHeadless else { return }
 
             // Show alert to user
             let alert = NSAlert()

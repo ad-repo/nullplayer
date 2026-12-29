@@ -1,6 +1,12 @@
 import Foundation
 
 extension CastManager {
+    /// A local .opus file that is written as a FLAC for Sonos (`CueCast`), so its own codec does not matter.
+    // ponytail: decided by extension only; an .m4a or .ogg holding Opus is sent as it is (M193). Probe the codec to catch it.
+    static func sonosNeedsFLAC(_ track: Track) -> Bool {
+        track.url.isFileURL && track.url.pathExtension.lowercased() == "opus"
+    }
+
     /// Why `device` cannot play `track`, or nil when it can.
     static func refusal(of track: Track, by device: CastDevice) async -> CastError? {
         // It fetches the song from the server itself, so nothing else about the track matters.

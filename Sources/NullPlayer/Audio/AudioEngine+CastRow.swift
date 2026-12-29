@@ -145,7 +145,7 @@ extension AudioEngine {
         guard playlist.indices.contains(currentIndex) else { return nil }
         switch passOver {
         case .advance:
-            guard let index = playbackAdvanceIndex() else { return nil }
+            guard let index = playbackAdvanceIndex() ?? restartCastQueue() else { return nil }
             currentIndex = index
         case .step(let forward, let start):
             guard let index = forward ? nextQueueIndex(from: currentIndex) : previousQueueIndex(from: currentIndex),
@@ -163,16 +163,20 @@ extension AudioEngine {
     /// row selected (a load the device refused, a cleared queue filled again) it starts at the top.
     func castIndexAfterFinish() -> Int? {
         if repeatEnabled, !shuffleEnabled, playlist.indices.contains(currentIndex) { return currentIndex }
-        return playbackAdvanceIndex()
+        return playbackAdvanceIndex() ?? restartCastQueue()
     }
 
     /// The row playback goes to when the current one ends, or nil at the end of the queue. Under shuffle
-    /// this moves the shuffle on. With `repeatsCastQueue` the queue starts again instead of ending.
+    /// this moves the shuffle on.
     func playbackAdvanceIndex() -> Int? {
-        if shuffleEnabled {
-            return nextShuffleIndexForPlaybackAdvance() ?? (repeatsCastQueue ? startShufflePlaybackCycle() : nil)
-        }
-        if currentIndex + 1 < playlist.count { return currentIndex + 1 }
-        return repeatsCastQueue && !playlist.isEmpty ? 0 : nil
+        if shuffleEnabled { return nextShuffleIndexForPlaybackAdvance() }
+        return currentIndex + 1 < playlist.count ? currentIndex + 1 : nil
+    }
+
+    /// The row a cast goes to once the queue has run out, under `repeatsCastQueue`: the top of the queue, or a
+    /// new shuffle round. Called only where the cast really advances, since a new round resets the order.
+    func restartCastQueue() -> Int? {
+        guard repeatsCastQueue, !playlist.isEmpty else { return nil }
+        return shuffleEnabled ? startShufflePlaybackCycle() : 0
     }
 }

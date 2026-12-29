@@ -394,7 +394,7 @@ auto-advance. `observeCastEnd`, installed once the cast has started, listens for
   gone. It looks again after the inflight queue, because a song followed by a video changes sessions.
 
 `--repeat-all` on a cast is the engine's `repeatsCastQueue`, set from `options.repeatAll`:
-`playbackAdvanceIndex` goes back to the top, so the session and its room group go on. Reloading the queue,
+`restartCastQueue` goes back to the top once the queue has run out, so the session and its room group go on. Reloading the queue,
 as local playback does, would come after the device had been stopped.
 
 **Failure must clear it.** If `castCurrentTrack` throws (e.g. an all-Sonos-incompatible
