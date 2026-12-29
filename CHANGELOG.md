@@ -71,6 +71,12 @@
     fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
   - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
     check boxes (#1303).
+- **AIMP skins:** labels and pages stay in their places (#ISSUE):
+  - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
+    last frequencies of Groover's equalizer.
+  - Groover's pages fill the window beside its sidebar. Now playing and the playlist were pushed to the right,
+    behind a wide blank strip. In Red Bias the cover sits beside the track info, as in AIMP.
+  - Red House's playlist sits right under the deck. A blank strip as tall as the cover split them while a cover showed.
 - **AIMP skins:** skins with large stretched pictures draw their windows in less time. CYBERWAVE, whose spectrum
   bars could move at a low frame rate, takes about half as long a frame (#1295).
 - **AIMP skins:** double-click a tempo, pitch, reverb or other effect slider to put it back to normal, on every

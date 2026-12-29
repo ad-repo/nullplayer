@@ -497,7 +497,13 @@ final class AIMPSkinLayout {
             let fixed = skin.index.fixedItems.contains(ObjectIdentifier(item))
             let frames = fixed ? clients.map { extent(size(items[$0])) } : []
             let fits = fixed && clients.map { let sides = slot(items[$0]); return horizontal ? sides.0 : sides.1 }.reduce(0, +) <= extent(free.size) + 0.5
-            let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal,
+            // In a form the user sizes, one that can fill only so much (`usableRoom`) leaves the rest to
+            // one that can fill any: AIMP 5.40 sets Red Bias's cover and track info at the right of the
+            // spectrum. Groover's sidebar keeps its 320 px beside its page, unlike AIMP 5.40: that shares
+            // by their minimums, and its Now playing page, with none, gets no room at all.
+            let usable = fixed ? [] : clients.map { usableRoom(items[$0], horizontal: horizontal) }
+            let limits = usable.contains(nil) ? usable : []
+            let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal, limits: limits,
                                             minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item))
             for (i, rect) in zip(clients, shares) { shared[i] = rect }
         }

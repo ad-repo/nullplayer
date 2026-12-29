@@ -153,20 +153,16 @@ extension AIMPSkinLayout {
     /// margins and the 4 px AIMP sets text in on either side, from its left, or about its centre when
     /// it is centred: FLAT DARK's track-info lines (a 44-px box drawn "Psyc") and its player bar's
     /// title, centred over its seek bar.
+    ///
+    /// Any other keeps its box, a fixed label too, and ends a longer text in "..." (AIMP 5.40, on test
+    /// labels and Groover's frequency row).
     func autoSized(_ rect: CGRect, _ control: AIMPSkinControl, margins: AIMPSkinImage.Margins? = nil) -> CGRect {
         guard control.kind.key?.role == .textDisplay else { return rect }
         let text = control.text, name = control.name ?? ""
+        guard text.sizesHeight || text.sizesWidth else { return rect }
         // Measured in the font it is drawn in: through the resources a script repointed (a theme's
         // larger caption), as the painter resolves it (`AIMPSkinPainter.font`).
         let font = text.font.resolved(in: skin.resources, links: flow.state.script.resourceLinks)
-        // A fixed label (no bindings, left-aligned, one line) is as wide as its text: AIMP sized it
-        // so where it was drawn (Red Bias 2.0's 39-px " Вид:" box reads " Layout:" in English).
-        if !control.bindings.declared, !text.declaresAutoSize, !text.declaresAlignment, !text.wraps, flow.state.script[name].text == nil {
-            let width = AIMPSkinText.width(flow.displayText(control), font: font, shelf: skin.fontShelf) + 8
-            if width > rect.width { return CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height) }
-            return rect
-        }
-        guard text.sizesHeight || text.sizesWidth else { return rect }
         let shown = flow.state.script[name].text.map { AIMPSkinTemplate.format($0, host: flow.host) } ?? flow.displayText(control)
         var sized = CGRect(x: rect.origin.x, y: rect.origin.y, width: abs(rect.width), height: rect.height)
         // A text of several lines (`\n`, as Soot's caption templates write it) is as wide as its widest.

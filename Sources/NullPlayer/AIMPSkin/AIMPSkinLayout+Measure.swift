@@ -152,7 +152,7 @@ extension AIMPSkinLayout {
         // Telos's hidden equalizer site left a 110-px gap over its playlist, which AIMP 5.40
         // draws straight under the top panel.
         let shown = AIMPSkinAlignment.participants(heldItems(item), of: item, pages: .active { self.flow.activePage($0) },
-                                                   index: skin.index) { siteHolds($0) && flow.isShown($0) }
+                                                   index: skin.index) { siteHolds($0) && flow.isShown($0) && !neverShows($0, in: item) }
         // Opening, a `laNone` tile and an `AutoHide` client take no room, margins and all; an
         // `AutoHide` bar none across its dock, its margins there given back (`slot` adds them).
         // A tabbed group's page is the group's whole room, whatever its own `Alignment`.
@@ -289,6 +289,38 @@ extension AIMPSkinLayout {
             && heldItems(item).allSatisfy { self.isHollow($0, horizontal: horizontal) }
         measures.setHollow(isHollow, for: key)
         return isHollow
+    }
+
+    /// The most room along a row (down it when not `horizontal`) that what `item` holds can fill, nil
+    /// where nothing bounds it: a tabbed group's page docked along it (Groover's sidebar), or parts that
+    /// all stop at a `SizeMaximal`, their own or one inside them (Red Bias's cover and track info). An
+    /// item that shows a picture, colour or control of its own fills any.
+    func usableRoom(_ item: AIMPSkinItem, horizontal: Bool) -> CGFloat? {
+        guard !item.declaresColor, flow.image(item.texture)?.hasPixels != true,
+              !heldControls(item, own: item.controls).contains(where: flow.isShown) else { return nil }
+        let shown = shownItems(of: item).filter { !isHollow($0, horizontal: horizontal) }
+        guard !shown.isEmpty else { return nil }
+        func runsAlong(_ part: AIMPSkinItem) -> Bool {
+            switch layout(of: part).dock {
+            case .left?, .right?: horizontal
+            case .top?, .bottom?: !horizontal
+            default: false
+            }
+        }
+        if item.isTabbedGroup, let page = shown.first, runsAlong(page) {
+            let least = leastSize(item)
+            return horizontal ? least.width : least.height
+        }
+        // Parts beside each other add up; those stacked the other way take the widest one's.
+        var beside: CGFloat = 0, stacked: CGFloat = 0
+        for part in shown {
+            let laid = layout(of: part)
+            guard let most = AIMPSkinItem.Layout.extent(laid.sizeMaximal, vertical: !horizontal) ?? usableRoom(part, horizontal: horizontal)
+            else { return nil }
+            let room = most + (laid.margins.map { CGFloat(horizontal ? $0.left + $0.right : $0.top + $0.bottom) } ?? 0)
+            if runsAlong(part) || laid.dock == .client { beside += room } else { stacked = max(stacked, room) }
+        }
+        return max(beside, stacked)
     }
 
     /// Whether an item declares a size (or a script gave it a minimum) or shows a picture with one.

@@ -116,6 +116,15 @@ cursor rect, which stayed an arrow at times after the window moved.
    row, no picture or colour, no control shown and only empty items inside (`AIMPSkinLayout.isHollow`):
    M5's fallback title panel, 100 px tall at least and its one panel shown only while the full title
    is not, takes none of its top row in AIMP 5.40.
+   In a form the user sizes, a client that can fill only so much leaves the rest to one that can
+   fill any (`AIMPSkinLayout.usableRoom`): one whose parts all stop at a `SizeMaximal`, with nothing of its own
+   around them (Red Bias's cover and track info, at the right of its spectrum in AIMP 5.40 at 920 and
+   1,700 px), and a tabbed group whose page docks along the row (Groover v3.2's 320-px sidebar). The
+   second is not AIMP's: 5.40 shares Groover's row by its clients' `SizeMinimal`s (320 to 850: its
+   equalizer page starts at 323, 376 and 492 in windows 1,182, 1,375 and 1,800 px wide), so its Now
+   playing page, which has none, gets no room and its playlist about 50 px.
+   An `AutoHide` side panel whose threshold its parent's `SizeMaximal` never reaches takes no height
+   (`AIMPSkinLayout.neverShows`: Red House's, from 460 px in a deck capped at 400).
    In a form the user cannot size (none in `sizing`, the dock site's item holding one included:
    `AIMPSkinIndex.fixedItems`), where the room holds every client at its frame size (its picture's,
    `AIMPSkinLayout.size`), each starts there and the rest is shared as above: AIMP 5.40 draws
