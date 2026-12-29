@@ -3,22 +3,14 @@ import AppKit
 extension AIMPSkinMainView {
     // MARK: - Sizing
 
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        let bands = sizing.bands(visible: visibleSizingBounds, in: bounds, scale: uiScale)
-        // Overlapping cursor rects have no order: the corner is its own, each side's stops short of it.
-        guard let right = bands.right, let bottom = bands.bottom else {
-            if let right = bands.right { addCursorRect(right, cursor: .resizeLeftRight) }
-            if let bottom = bands.bottom { addCursorRect(bottom, cursor: .resizeUpDown) }
-            return
-        }
-        addCursorRect(NSRect(x: right.minX, y: right.minY, width: right.width, height: bottom.minY - right.minY), cursor: .resizeLeftRight)
-        addCursorRect(NSRect(x: bottom.minX, y: bottom.minY, width: right.minX - bottom.minX, height: bottom.height), cursor: .resizeUpDown)
-        addCursorRect(right.intersection(bottom), cursor: .diagonalResize(top: false, left: false))
+    /// The edges a press there sizes; nil where the press is not the skin's (a clear pixel, the library
+    /// browser over it). The cursor asks it as the press does, on every move: a cursor rect stayed an arrow
+    /// at times once the window had moved, over an edge that did size (Breeze v1.2.1, #1296).
+    func sizingEdges(at event: NSEvent) -> (right: Bool, bottom: Bool)? {
+        guard sizing.edge != nil, let superview, hitTest(superview.convert(event.locationInWindow, from: nil)) === self else { return nil }
+        return sizing.edges(at: convert(event.locationInWindow, from: nil), visible: sizingBounds.isEmpty ? bounds : sizingBounds,
+                            in: bounds, scale: uiScale)
     }
-
-    /// The skin's visible edges once a frame has measured them (`refreshSizingBounds`), else the view's.
-    var visibleSizingBounds: NSRect { sizingBounds.isEmpty ? bounds : sizingBounds }
 
     /// Follows a sizing drag: the window grows from its top-left corner, never below the form's
     /// natural size; each step's frame is drawn in place and its measure refits the window to it.
@@ -80,8 +72,6 @@ extension AIMPSkinMainView {
             self.refits.measuring = false
             // A skin switched meanwhile (`skinDidChange`) is measured anew.
             if skin == self.generation.skin, self.sizing.apply(measure) {
-                // A form the user sizes has sizing cursors: a turn or a held height moves them.
-                if self.sizing.edge != nil { self.window?.invalidateCursorRects(for: self) }
                 self.invalidateContent()
                 if redraws { self.refits.renderWaits = true }
             }

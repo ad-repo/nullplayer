@@ -41,7 +41,8 @@
   - Most AIMP 2 skins (`.acs`), such as Black Lineage 3 and Breeze, now resize from the bottom edge. They were
     stuck at one height.
   - On a skin with a soft shadow, such as Black Glass v3.1, the shadow next to the edge resizes the window
-    too, where dragging it moved the window. A side that doesn't resize no longer shows a resize cursor.
+    too, where dragging it moved the window. The resize cursor shows wherever a drag resizes;
+    at times it didn't.
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
 - **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,

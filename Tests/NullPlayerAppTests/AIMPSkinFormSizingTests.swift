@@ -370,20 +370,14 @@ final class AIMPSkinFormSizingTests: XCTestCase {
     }
 
     /// Black Glass v3.1's 5-px band (#1296): inside its visible edge, and out over the 5-px shadow around it,
-    /// where a press moved the window. The sides the bands leave out are the ones no press sizes.
-    func testTheBandReachesOverTheShadow() throws {
+    /// where a press moved the window.
+    func testTheBandReachesOverTheShadow() {
         let window = NSRect(x: 0, y: 0, width: 300, height: 400), visible = NSRect(x: 0, y: 0, width: 280, height: 395)
         let sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 100), edge: 5)
         func bottom(_ depth: CGFloat) -> Bool? { sizing.edges(at: NSPoint(x: 100, y: window.maxY - depth), visible: visible, in: window, scale: 1)?.bottom }
         XCTAssertEqual([1, 4, 6, 9].map(bottom), [true, true, true, true])
         XCTAssertNil(bottom(11), "above the band")
         XCTAssertNil(sizing.edges(at: NSPoint(x: 290, y: 100), visible: visible, in: window, scale: 1), "no further out than the band is deep")
-
-        let locks = #"<property name="SizeMaximal" value="600,500"/><property name="AllowResizeByWidth" value="False"/>"#
-        let locked = loaded(try skin("VIS", root: locks), "VIS")
-        let bounds = NSRect(origin: .zero, size: locked.canvas), bands = locked.bands(visible: bounds, in: bounds, scale: 1)
-        XCTAssertNil(bands.right, "no cursor on a locked side")
-        XCTAssertNotNil(bands.bottom)
     }
 
     /// One side locked: the other sizes, the locked one keeps its natural size and has no band.
