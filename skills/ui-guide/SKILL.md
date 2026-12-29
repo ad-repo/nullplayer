@@ -134,7 +134,8 @@ with standard macOS tooltips, always on. A new control needs its text there; a k
 `keyDown` answers it. Each view calls `place(_:on:viewRect:)` with the areas that take its clicks and its own
 conversion from the skin: the main window and equalizer on layout, the playlist as it draws, since its scale is the
 main window's. Playlist rows have none, since a tooltip would cover the next songs. The same views inside another
-family's frame (`.wal`, `.wmz`) get none. Covered by `ClassicTooltipsTests`.
+family's frame (`.wal`, `.wmz`) get none. The rolled-up strips' are in `ClassicTooltips+Windowshade.swift`, placed as
+a strip draws. Covered by `ClassicTooltipsTests`.
 
 ## Skin File Structure
 
@@ -922,6 +923,32 @@ geometry as an exact match.
   default on. Trace: `NP_SKIN_SHADOW_TRACE=1`.
 - The shadow is its own window, so `winhelper capture` of a skin window never shows it: use
   `capture-region`, or capture the `NullPlayer.SkinShadow` window by id.
+
+## Windowshade Mode (Classic Only)
+
+The Classic main window, equalizer and playlist roll up into 14 skin-pixel strips drawn from the skin's own art. The
+0.27.0 version was removed for layout glitches: every view had to lay itself out a second way. This one doesn't touch
+the normal views' layout.
+
+- **One view draws all three strips.** `ClassicShadeView` takes the window's place as `contentView` while it is rolled up
+  (`ClassicShadeController.syncShade`), so the normal view is out of the window and never sees 14 pixels.
+- **State** is `WindowManager.classicFullHeights`: a rolled-up window's full height, at UI Size 100%. Everything that
+  computes a Classic window's height goes through `shadedHeight(_:full:scale:)`. A new height rule that skips it opens
+  the window strip-high or full-high at the wrong time.
+- **The strip's height** follows UI Size (`classicShadeHeight(scale:)`); the title bar stays where it is and docked
+  windows are carried (`setRolledUp`).
+- **A strip is lower than the gap the stack repair closes** (`repairClassicCenterStackFrames`), so with one docked under
+  the main window the repair reaches half a strip only (`stackedStripHeight`). Any other near-dock tolerance has to stay
+  below a strip's height too.
+- **`contentView` is the strip** while a window is rolled up. Code that pictures or reads the main window through it asks
+  `isRolledUp` first, as `SkinPreviewStore.saveShownSkin` does.
+- **Leaving Classic** unrolls everything. `AppStateManager` saves `rolledUpWindows` and restores it before the frames.
+- **Geometry and sprites** are `SkinElements.Windowshade`, drawing is `SkinRenderer+Windowshade`. A skin whose strip has
+  no buttons painted on (the bundled Silver) or no strip art gets plain glyphs. Strip pieces that touch are drawn with
+  `drawFrameSprite` (`non-retina-fixes` § 3). `Windowshade.controls` is the one list of a strip's controls: clicks, plain
+  glyphs, accessibility and tooltips read it, and a new one needs its tooltip in `ClassicTooltips+Windowshade.swift`.
+
+Covered by `ClassicShadeTests`.
 
 ## Compact Mode
 

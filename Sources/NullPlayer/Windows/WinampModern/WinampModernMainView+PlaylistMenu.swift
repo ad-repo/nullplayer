@@ -54,7 +54,7 @@ final class WinampModernPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     func removeAll(_ sender: Any?) {
         engine.clearPlaylist()
-        componentHost?.playlistSetSelection([])
+        componentHost?.playlistSetSelection([], anchor: -1)
         view.playlistDidChange()
     }
 
@@ -69,12 +69,12 @@ final class WinampModernPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
 
     func selectAll(_ sender: Any?) {
         componentHost?.playlistSetSelection(
-            WinampModernPlaylistSelection.all(count: engine.playlist.count))
+            WinampModernPlaylistSelection.all(count: engine.playlist.count), anchor: -1)
         view.playlistDidChange()
     }
 
     func selectNone(_ sender: Any?) {
-        componentHost?.playlistSetSelection([])
+        componentHost?.playlistSetSelection([], anchor: -1)
         view.playlistDidChange()
     }
 
@@ -82,7 +82,7 @@ final class WinampModernPlaylistMenuTarget: NSObject, PlaylistMenuTarget {
         guard let componentHost else { return }
         let snapshot = componentHost.playlistSnapshot()
         componentHost.playlistSetSelection(
-            WinampModernPlaylistSelection.inverted(snapshot.selectedRows, count: snapshot.rows.count))
+            WinampModernPlaylistSelection.inverted(snapshot.selectedRows, count: snapshot.rows.count), anchor: -1)
         view.playlistDidChange()
     }
 

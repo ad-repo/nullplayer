@@ -106,13 +106,13 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
         playlistFollowCurrentTrack()
     }
 
-    func playlistSetSelection(_ rows: Set<Int>) {
+    func playlistSetSelection(_ rows: Set<Int>, anchor: Int) {
         let valid = rows.filter { $0 >= 0 && $0 < engine.playlist.count }
         selectedRows = valid
-        // The anchor follows the selection: emptied by Select None, and pinned to the first row of
-        // whatever Select All or Invert just produced, so Delete and the skin's own readouts have a
-        // row to name.
-        selectedRow = valid.min() ?? -1
+        // The anchor stays inside the selection: the clicked row, else the first row of whatever
+        // Select All or Invert just produced, so the skin's own readouts have a row to name; none
+        // after Select None.
+        selectedRow = valid.contains(anchor) ? anchor : (valid.min() ?? -1)
     }
 
     func playlistRemoveRows(_ rows: Set<Int>) {

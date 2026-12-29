@@ -33,6 +33,7 @@ enum ButtonType: CaseIterable {
     // Window controls
     case close
     case minimize
+    case shade    // Rolls the window up into its strip
     case menu     // Top-left menu icon - opens ProjectM
     
     // Toggle buttons
