@@ -53,7 +53,8 @@ final class PlexampSkinAudioTests: XCTestCase {
             XCTAssertGreaterThan(b, a, "it moves on every frame")
             XCTAssertLessThan(b - a, (target - quiet) * 0.4, "and never most of the way in one")
         }
-        _ = audio.take(now: start + 1)
-        XCTAssertEqual(audio.take(now: start + 1.02).attack.x, 0, "paused, they read 0")
+        let paused = CACurrentMediaTime()
+        _ = audio.take(now: paused + 1)
+        XCTAssertEqual(audio.take(now: paused + 1.02).attack.x, 0, "paused, they read 0")
     }
 }

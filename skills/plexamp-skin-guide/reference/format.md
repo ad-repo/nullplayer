@@ -51,7 +51,7 @@ demos carry none.
   `alloy` is `out color metal` (`#079de8`).
 - **`bass_att`, `mid_att`, `treb_att` and `vol_att` (their mean) ease from frame to frame** (`PlexampSkinAudio.easeAttack`): the tap delivers a
   buffer as seldom as every 100 ms, and read as they came they stood still five frames in six and then jumped. The raw
-  `bass`, `mid`, `treb`, the wave and `fft` still change only with a buffer.
+  `bass`, `mid`, `treb`, the wave and `fft` still change only with a buffer, and all read 0 once none has come for 0.15 s.
 - **`requires`** in `published` is the engine level; the nano needs 34 (`volumeControl`).
 - **A particle's `size` is points**: a `line`'s width (Amp's waveform is 2, Apollonian's glow
   ribbon 7), a `circle`'s diameter (Bloom's pollen 12–30), a `square`'s side; a `path` or `icon`
