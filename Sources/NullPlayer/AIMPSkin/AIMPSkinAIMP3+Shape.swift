@@ -207,8 +207,8 @@ extension AIMPSkinAIMP3 {
         }
 
         /// One layout item, its children docked lowest `AlignLevel` first, and the controls
-        /// `[Parents]` puts in it.
-        mutating func item(_ source: Layout) -> Shaped {
+        /// `[Parents]` puts in it. `onPicture`: it docks in an item drawn with a picture of its own.
+        mutating func item(_ source: Layout, onPicture: Bool = false) -> Shaped {
             let name: String
             if let given = source.name {
                 name = given
@@ -229,7 +229,7 @@ extension AIMPSkinAIMP3 {
             var items: [Shaped] = []
             for child in source.items.enumerated()
                 .sorted(by: { (Int($0.element.level ?? "") ?? 0, $0.offset) < (Int($1.element.level ?? "") ?? 0, $1.offset) }) {
-                items.append(item(child.element))
+                items.append(item(child.element, onPicture: texture != nil))
             }
             var controls: [Spec] = []
             // A dock site's own minimum, which wins over the item's limits and its content's size.
@@ -247,8 +247,9 @@ extension AIMPSkinAIMP3 {
                     framesReading.remove(file.lowercased())
                 } else if name == "TabCtrl" {
                     controls += tabs()
-                    // With no bar of its own, the row is as tall as its tab.
-                    if picture(name) == nil, let tab = picture("TabCtrlTab") {
+                    // With no bar of its own, the row is as tall as its tab; on a row's picture, as tall as that:
+                    // AIMP 5.40 keeps Millenium v.2.0's at 30 px under its 31-px tab.
+                    if !onPicture, picture(name) == nil, let tab = picture("TabCtrlTab") {
                         siteMinimum = CGSize(width: 0, height: Int(tab.frameSize.height))
                     }
                 } else if name == "Container" {
@@ -340,5 +341,26 @@ extension AIMPSkinAIMP3 {
             spec.tabs = row.tabs
             return [spec]
         }
+    }
+}
+
+extension AIMPSkinAIMP3.Shape {
+    /// AIMP 2's and AIMP 3.0's tray control: AIMP 5.40's Mini Player (`TrayControl`, with no master, hidden until
+    /// the deck is minimized), and the strip shown over it (`TrayControlFlow`) while the pointer is over them or
+    /// `PinChildren` pins it, 2 px up, as its conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them.
+    /// None for a layout that takes no room.
+    mutating func miniPlayer(_ player: [AIMPSkinAIMP3.Layout], strip: [AIMPSkinAIMP3.Layout]?) -> [(companion: AIMPSkin.Companion, root: AIMPSkinAIMP3.Shaped)] {
+        func takesRoom(_ root: AIMPSkinAIMP3.Shaped) -> Bool { root.layout.sizeMinimal.map { $0.width > 0 && $0.height > 0 } ?? false }
+        let form = AIMPFormRole.miniPlayerForm, stripForm = AIMPSkinAIMP3.miniPlayerStrip, gap = 2
+        let window = self.form(player, sizingEdge: nil).root
+        guard takesRoom(window) else { return [] }
+        var made = [(companion: AIMPSkin.Companion(name: form, title: AIMPFormRole.title(ofForm: form, role: .other), initiallyVisible: false,
+                                                   role: .other, master: nil), root: window)]
+        if let bar = strip.map({ self.form($0, sizingEdge: nil).root }), takesRoom(bar) {
+            // Visible as a form, as an `.acs5` skin's children are.
+            made.append((AIMPSkin.Companion(name: stripForm, title: stripForm, initiallyVisible: true, role: .other, master: form,
+                                            declaredPlacement: .init(side: .above, margins: .init(left: 0, top: -gap, right: 0, bottom: -gap))), bar))
+        }
+        return made
     }
 }

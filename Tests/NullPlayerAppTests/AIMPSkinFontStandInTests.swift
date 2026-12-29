@@ -51,6 +51,19 @@ final class AIMPSkinFontStandInTests: XCTestCase {
         XCTAssertFalse(AIMPSkinText.emboldens(unknown.font, shelf: nil, standIn: unknown.standIn), "the system face has a bold of its own")
     }
 
+    /// A face that lists its own sizes (`VDMX`) is drawn at the one Windows picks for the line: Trebuchet MS at 16 is
+    /// 11 px, not the 14 its line works out at (Desktop Player's "MP3 WMA FLAC APE", #1301). Verdana at 13 agrees with its line.
+    func testAFaceListingItsSizesIsDrawnAtWindowsSize() {
+        for (name, height, size) in [("Trebuchet MS", 16, 11), ("Verdana", 13, 11), ("Tahoma", 13, 11)] {
+            let font = AIMPSkinFont(name: name, height: height, bold: false, color: 0xFFFF_FFFF).ctFont(on: nil)
+            XCTAssertEqual(CTFontGetSize(font), CGFloat(size), "\(name) \(height)")
+        }
+        let letters = AIMPSkinFont(flat: "Trebuchet MS,0,-16,0")
+        XCTAssertEqual(letters.map { CTFontGetSize($0.ctFont(on: nil)) }, 16, "a negative height is the letters' own")
+        XCTAssertNil(AIMPSkinFont.hintedSize(CTFontCreateWithName("Helvetica" as CFString, 10, nil), line: 16), "no list")
+        XCTAssertNil(AIMPSkinFont.hintedSize(CTFontCreateWithName("Trebuchet MS" as CFString, 10, nil), line: 100_000), "past its list")
+    }
+
     /// Only a name a stand-in answers is a stand-in: a skin naming Andale Mono itself gets no
     /// emboldening for being that face's family.
     func testANamedFaceIsNotAStandInByItsFamily() {

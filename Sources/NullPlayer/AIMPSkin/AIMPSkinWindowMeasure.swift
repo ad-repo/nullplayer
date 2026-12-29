@@ -82,7 +82,17 @@ extension AIMPSkinRenderer {
         // playlist under its cover-art panel), its parts sized by their pictures alone: laid out
         // empty, it grows by what the list lacks. On the pages `state` shows, as it was measured.
         let lists = [AIMPSkinList.playlist.rawValue, AIMPSkinList.libraryTable.rawValue]
-        let natural = grown(size, form: formName, flow: docking.flow, ceiling: ceiling) { listShortfall($0, names: lists) }
+        var natural = grown(size, form: formName, flow: docking.flow, ceiling: ceiling) { listShortfall($0, names: lists) }
+        // One the user cannot size has no other way to show the keys under its bottom edge: it opens taller
+        // where the page takes the room, and so shows them.
+        func keysCut(_ size: CGSize) -> CGFloat {
+            guard Int(size.width) > 0, Int(size.height) > 0 else { return 0 }
+            return AIMPSkinLayout(flow: docking.flow).tree(size: size, form: formName).map { keyShortfall($0.root) } ?? 0
+        }
+        if skin.index.sizing[formName] == nil {
+            let taller = CGSize(width: natural.width, height: natural.height + keysCut(natural))
+            if taller != natural, taller.height <= ceiling, keysCut(taller) == 0 { natural = taller }
+        }
         return placedSize(skin, form: formName, natural: natural, docking: docking)
     }
 
@@ -116,6 +126,19 @@ extension AIMPSkinRenderer {
     /// height it is laid out at, nil-free (0 where no such list is shown).
     private static func listShortfall(_ tree: AIMPSkinLayout.Tree, names: [String]) -> CGFloat {
         tree.offers.targets.first { names.contains($0.name) }.map { AIMPSkinPolicy.listRoom - $0.rect.height } ?? 0
+    }
+
+    /// How far the lowest key of `placed` and the items in it reaches under its item's bottom edge, with the room
+    /// the skin saved under it: a key hung from the top of a page saved taller than the window opens. AIMP 5.40
+    /// opens GrooveM2's settings window 224 px tall, without the three check boxes at the foot of its 300-px page,
+    /// and lets the user drag it taller; NullPlayer's window keeps its size, so it opens with them (#1303).
+    private static func keyShortfall(_ placed: AIMPSkinLayout.Item) -> CGFloat {
+        let own = placed.controls.compactMap { control -> CGFloat? in
+            guard placed.visible == nil, !control.targets.isEmpty, let info = control.control.placement, info.margins.count == 4, info.margins[3] >= 0,
+                  AIMPPlacement.anchoring(info.anchors)?.y == .low, control.rect.maxY > placed.rect.maxY else { return nil }
+            return control.rect.maxY + CGFloat(info.margins[3]) - placed.rect.maxY
+        }
+        return (own + placed.items.map(keyShortfall)).max() ?? 0
     }
 
     /// The size form `formName`, when `Schema.xml` opens its window beside the deck (`Placement` left

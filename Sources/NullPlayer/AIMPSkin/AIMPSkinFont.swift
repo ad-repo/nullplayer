@@ -86,8 +86,9 @@ struct AIMPSkinFont: Equatable, Sendable {
     func drawn(on shelf: AIMPSkinFonts.Shelf?) -> Drawn {
         let key = Face(name: name, height: height, emHeight: emHeight, bold: bold, shelf: shelf?.id ?? 0)
         if let made = Self.faces.withLockUnchecked({ $0[key] }) { return made }
-        let (family, line, standIn) = Self.family(of: name, bold: bold, shelf: shelf)
-        let size = height == 0 ? 8 : min(Self.largestSize, max(1, (emHeight || line <= 0 ? CGFloat(height) : CGFloat(height) / line).rounded()))
+        let (family, line, own, standIn) = Self.family(of: name, bold: bold, shelf: shelf)
+        let hinted = emHeight ? nil : own.flatMap { Self.hintedSize($0, line: height) }
+        let size = height == 0 ? 8 : min(Self.largestSize, max(1, hinted ?? (emHeight || line <= 0 ? CGFloat(height) : CGFloat(height) / line).rounded()))
         let made = Drawn(font: Self.face(family, size: size, bold: bold, shelf: shelf).font, standIn: standIn)
         Self.faces.withLockUnchecked { faces in
             // Every load of a skin with fonts makes a new shelf, and a face made from one holds its
@@ -140,12 +141,15 @@ struct AIMPSkinFont: Equatable, Sendable {
     }
 
     /// The family `name` is drawn in and its line per em: the Windows face's own line when the Mac has
-    /// it; a stand-in's (below) for a face it lacks that has one; else the system face at 1.25.
-    private static func family(of name: String, bold: Bool, shelf: AIMPSkinFonts.Shelf?) -> (family: String, line: CGFloat, standIn: Bool) {
+    /// it, with the face itself (`own`); a stand-in's (below) for a face it lacks that has one; else the
+    /// system face at 1.25.
+    private static func family(of name: String, bold: Bool, shelf: AIMPSkinFonts.Shelf?) -> (family: String, line: CGFloat, own: CTFont?, standIn: Bool) {
         let sample = face(name, size: 100, bold: bold, shelf: shelf)
-        if sample.found { return (name, windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100, false) }
-        if let standIn = standIns[name.lowercased()] { return (standIn.face, standIn.line, true) }
-        return (name, 1.25, false)
+        if sample.found {
+            return (name, windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100, sample.font, false)
+        }
+        if let standIn = standIns[name.lowercased()] { return (standIn.face, standIn.line, nil, true) }
+        return (name, 1.25, nil, false)
     }
 
     /// Windows faces the Mac lacks and the skin does not ship, drawn in the Mac face whose widths
@@ -183,6 +187,33 @@ struct AIMPSkinFont: Equatable, Sendable {
         guard units > 0 else { return nil }
         let line = CGFloat(u16(os2, 74) + u16(os2, 76)) / CGFloat(units)
         return line > 0 ? line : nil
+    }
+
+    /// The size Windows sets a `line`-px line of `font` at where the font lists its own (`VDMX`: for each
+    /// size, how far its hinted letters reach up and down): the first size whose line is exactly `line`,
+    /// else the last below it. Trebuchet MS at 16 is 11 px, where its `OS/2` line gives 14: Desktop
+    /// Player's "MP3 WMA FLAC APE" ran off its display (#1301). Nil without a list, or outside it.
+    static func hintedSize(_ font: CTFont, line: Int) -> CGFloat? {
+        guard let table = CTFontCopyTable(font, CTFontTableTag(kCTFontTableVDMX), []) as Data? else { return nil }
+        let bytes = [UInt8](table)
+        func u16(_ at: Int) -> Int? { bytes.indices.contains(at + 1) ? Int(bytes[at]) << 8 | Int(bytes[at + 1]) : nil }
+        func s16(_ at: Int) -> Int? { u16(at).map { Int(Int16(truncatingIfNeeded: $0)) } }
+        // The group for square pixels: the first ratio of 1:1, or the one of all zeros, for any.
+        guard let ratios = u16(4), let ratio = (0..<ratios).first(where: { i in
+            let at = 6 + i * 4
+            guard at + 3 < bytes.count else { return false }
+            let (x, low, high) = (bytes[at + 1], bytes[at + 2], bytes[at + 3])
+            return (x == 0 && low == 0 && high == 0) || (x > 0 && low <= x && x <= high)
+        }), let group = u16(6 + ratios * 4 + ratio * 2), let count = u16(group) else { return nil }
+        var below: Int?
+        for i in 0..<count {
+            let at = group + 4 + i * 6
+            guard let size = u16(at), let top = s16(at + 2), let bottom = s16(at + 4) else { return nil }
+            if top - bottom == line { return CGFloat(size) }
+            if top - bottom > line { return below.map { CGFloat($0) } }
+            below = size
+        }
+        return nil
     }
 
     private struct Face: Hashable {

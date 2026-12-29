@@ -39,6 +39,44 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
         XCTAssertEqual(meters.maxY - 10, cassette.minY, "the panel overlaps it by its -10 margin")
     }
 
+    /// A frame texture that is no picture stretches around the parts it holds as shown too, not only as a window opens:
+    /// GrooveM2's 26-px one cut its Mini Player's 160-px cover and keys to a strip (#1303).
+    @MainActor func testAFrameTextureStretchesAroundItsParts() throws {
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutTabbedGroup" name="Group"><items>
+          <item class="LayoutContainer" name="Shell"><properties><property name="Alignment" value="laClient"/>
+            <property name="Texture" value="Shell"/></properties>
+            <items><item class="LayoutContainer" name="Body"><properties><property name="Alignment" value="laClient"/>
+              <property name="AlignmentMargins" value="0,5,0,5"/><property name="SizeMinimal" value="280,160"/></properties></item></items></item>
+        </items></item></items></layout>
+        """, files: [("Shell.img", AIMPTestProject.picture(26, 26))])
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: AIMPSkinState())
+        let rects = try XCTUnwrap(AIMPSkinLayout(flow: flow).tree(size: CGSize(width: 280, height: 170))).offers.namedRects
+        XCTAssertEqual(rects["Group"]?.height, 170)
+        XCTAssertEqual(rects["Body"]?.height, 160)
+    }
+
+    /// A window that keeps its size opens tall enough for the keys on its page, with the room saved under them: GrooveM2's
+    /// settings lost its last check box (#1303). One the user can size opens as the skin says.
+    @MainActor func testAFixedWindowOpensWithRoomForTheKeysOnItsPage() throws {
+        func height(sizable: Bool = false, fills: Bool = true) throws -> CGFloat? {
+            let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
+            let options = """
+            <layout><items><item class="LayoutContainer" name="Page"><properties><property name="SizeMinimal" value="200,100"/>
+              \(sizable ? #"<property name="SizeMaximal" value="400,400"/>"# : "")
+              \(fills ? #"<property name="Alignment" value="laClient"/>"# : "")</properties>
+              <controls><control class="Button" name="Last"><properties><property name="Bindings"><link Source="acPlayerPlay" TargetPin="Action"/></property>
+                <property name="PlaceInfo" anchors="1,1,0,0" margins="10,90,0,13" Size="50,30"/></properties></control></controls></item></items></layout>
+            """
+            let schema = #"<schema><forms><form name="Options" master="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+            return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("Options.xml", options)]))
+                .naturalSize(form: "Options")?.height
+        }
+        XCTAssertEqual(try height(), 133, "the key ends at 120, 13 px of room under it")
+        XCTAssertEqual(try height(sizable: true), 100)
+        XCTAssertEqual(try height(fills: false), 100, "a page that keeps its height gains nothing by a taller window")
+    }
+
     /// The window refits however the panel is shown: not only by a click in that window, but by a
     /// key in another window, a script or a menu (LX-tix's main-window keys show the panels of its
     /// settings and equalizer windows), and gives the room back when it is hidden.

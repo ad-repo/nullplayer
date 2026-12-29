@@ -54,6 +54,39 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
         XCTAssertNotNil(skin.index.form("EqualizerFrame"), "its own form, read from EqFrame.xml")
     }
 
+    /// `TrayControl.xml` is the Mini Player, `TrayControlFlow.xml` the strip over it (Desktop Player, #1301); a skin
+    /// without them, or whose layout takes no room, has none.
+    func testTrayLayoutsAreTheMiniPlayerAndItsStrip() throws {
+        func layout(_ size: String) -> String {
+            #"<?xml version="1.0" ?><layout><item Class="TAIMPLayoutContainerItem" Name="Tray\#(size.count)" Align="client" MinSize="\#(size)"/></layout>"#
+        }
+        let skin = try AIMPSkinTestFixtures.skin(documents: ["TrayControl": layout("120,24"), "TrayControlFlow": layout("120,8")])
+        XCTAssertEqual(skin.miniPlayer?.title, "Mini Player")
+        XCTAssertEqual(skin.naturalSize(form: AIMPFormRole.miniPlayerForm), CGSize(width: 120, height: 24))
+        let strip = try XCTUnwrap(skin.companions.first { $0.name == AIMPSkinAIMP3.miniPlayerStrip })
+        XCTAssertEqual(strip.master, AIMPFormRole.miniPlayerForm)
+        XCTAssertEqual(strip.declaredPlacement?.side, .above)
+
+        XCTAssertNil(try AIMPSkinTestFixtures.skin().miniPlayer)
+        let empty = try AIMPSkinTestFixtures.skin(documents: ["TrayControl": layout("0,0"), "TrayControlFlow": layout("120,8")])
+        XCTAssertNil(empty.miniPlayer)
+        XCTAssertFalse(empty.companions.contains { $0.name == AIMPSkinAIMP3.miniPlayerStrip }, "no strip without its Mini Player")
+    }
+
+    /// A tab row with no bar of its own is as tall as its tab, but on a row's picture as tall as that: AIMP 5.40 keeps
+    /// Millenium v.2.0's at its picture's 30 px under a 31-px tab.
+    func testATabRowOnAPictureKeepsThePicturesHeight() throws {
+        let playlist = #"<?xml version="1.0" ?><layout><item Class="TAIMPLayoutTextureItem" Name="Row" Align="top"><item Class="TAIMPLayoutDockSiteItem" Name="TabCtrl" Align="client"/></item></layout>"#
+        func siteHeight(picture: Bool) throws -> CGFloat {
+            let skin = try AIMPSkinTestFixtures.skin(pictureSizes: ["TabCtrlTab": (20, 24)].merging(picture ? ["Row": (40, 11)] : [:]) { $1 },
+                                                     documents: ["PlaylistFrame": playlist])
+            guard case .item(let site)? = skin.index.byName["TabCtrl"] else { return -1 }
+            return site.layout.sizeMinimal?.height ?? 0
+        }
+        XCTAssertEqual(try siteHeight(picture: true), 0)
+        XCTAssertGreaterThan(try siteHeight(picture: false), 0)
+    }
+
     func testDockedEqFrameStaysInTheDeck() throws {
         let skin = try AIMPSkinTestFixtures.skin(equalizerSite: true)
         XCTAssertTrue(skin.companions.isEmpty)

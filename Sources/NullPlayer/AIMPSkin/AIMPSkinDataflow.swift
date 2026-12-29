@@ -203,8 +203,8 @@ struct AIMPSkinDataflow {
 
     /// Whether `item` is a tabbed group's page, and the one the group is on. Such a page shows with its own
     /// `Visibility` bindings off: a group always shows a page. CyberLink PowerPlayer's black and silver looks are
-    /// two pages, each on by the page number of its colours, 0 as the skin opens; AIMP 5.40 opens it black, and
-    /// its key turns it silver. Read off, everything drawn in either look was gone (#1299).
+    /// two pages, each on by the page number of its colours, 0 as the skin opens, and
+    /// AIMP 5.40 shows the one its group is on. Read off, everything drawn in either look was gone (#1299).
     func isShownPage(_ item: String?, depth: Int = 0) -> Bool {
         guard let item, skin.index.tabOf[item] != nil else { return false }
         return isOnActivePage(item, depth: depth)

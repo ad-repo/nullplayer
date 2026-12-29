@@ -37,6 +37,13 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **AIMP skins:**
+  - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed or
+    its utilities were opened, and its Mini Player was a blank white box (#1299).
+  - Older skins (`.acs3`) have their own Mini Player, with the strip above it where the skin has one. Text in
+    fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
+  - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
+    check boxes (#1303).
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
 - **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
