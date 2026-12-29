@@ -131,4 +131,15 @@ final class PlexampNodeDrawingTests: XCTestCase {
             XCTAssertEqual(try lit(image, x: 80).count, 0, "\(type)'s track")
         }
     }
+
+    /// A seek bar's handle reaches past either end by its radius, so a press on its visible half is the bar's, and a
+    /// shadow's area covers it; a seekprint has no handle and reaches no further than its frame.
+    func testASliderHandleReachesPastItsEnds() {
+        let seek = PlexampSceneNode(node: PlexampNode(type: "seek", properties: [:], style: [:], children: [], item: nil, blocks: [:], when: []), entry: nil)
+        seek.frame = CGRect(x: 10, y: 10, width: 100, height: 32)
+        XCTAssertEqual(PlexampSliderHandle.reach(of: seek), CGRect(x: 3, y: 10, width: 114, height: 32))
+        let bars = PlexampSceneNode(node: PlexampNode(type: "seekprint", properties: [:], style: [:], children: [], item: nil, blocks: [:], when: []), entry: nil)
+        bars.frame = seek.frame
+        XCTAssertEqual(PlexampSliderHandle.reach(of: bars), seek.frame)
+    }
 }

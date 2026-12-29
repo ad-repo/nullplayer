@@ -69,6 +69,15 @@ final class PlexampShaderRuntime {
         static func == (a: Tag, b: Tag) -> Bool {
             a.values == b.values && a.pictures.elementsEqual(b.pictures) { $0 === $1 }
         }
+
+        /// The rows of each texture, in texture order, each texture behind a marker for whether it has rows: a texture
+        /// without any adds nothing, so without the marker two textures trading their arrays would look the same.
+        static func rows(of textures: [String], in inputs: [String: Input]) -> [PlexampValue] {
+            textures.flatMap { name -> [PlexampValue] in
+                guard let rows = inputs[name]?.rowValues else { return [.float(0)] }
+                return [.float(1)] + rows.map(PlexampValue.array)
+            }
+        }
     }
 
     let device: MTLDevice

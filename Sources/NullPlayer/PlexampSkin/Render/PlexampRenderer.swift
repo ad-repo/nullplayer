@@ -253,9 +253,10 @@ final class PlexampRenderer {
             node.properties.keys.contains(where: Self.movers.contains)
                 || node.blocks.values.contains { $0.keys.contains(where: Self.movers.contains) }
         }
-        /// Where one node paints: its frame, and a text's lines past it either way as aligned, its glyphs past their line.
+        /// Where one node paints: its frame, a text's lines past it either way as aligned, its glyphs past their line,
+        /// and a slider's handle past either end.
         func painted(_ m: PlexampSceneNode) -> CGRect {
-            guard m.type == "text" else { return m.frame }
+            guard m.type == "text" else { return PlexampSliderHandle.reach(of: m) }
             let f = m.frame
             let text = m.text ?? PlexampText.layout(m.textWords, m.textStyle, maxWidth: f.width)
             let em = CGFloat(m.textStyle.size)
@@ -616,7 +617,7 @@ final class PlexampRenderer {
             }
         }
         let tag = PlexampShaderRuntime.Tag(
-            values: compiled.shader.skinUniforms.map(value) + compiled.shader.textures.flatMap { (inputs[$0]?.rowValues ?? []).map(PlexampValue.array) },
+            values: compiled.shader.skinUniforms.map(value) + PlexampShaderRuntime.Tag.rows(of: compiled.shader.textures, in: inputs),
             pictures: compiled.shader.textures.map { inputs[$0]?.image })
         let key = slot(n, dc)
         if let hit = shaderCache[key], hit.signature == tag, hit.image.width == PlexampValue.pixels(output.width), hit.image.height == PlexampValue.pixels(output.height),

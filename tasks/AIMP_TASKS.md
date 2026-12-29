@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **206**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **207**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -510,6 +510,14 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     row (`AIMPSkinRuntime.update`), and the menu's removals clear the selection first. **Done when**
     a removal leaves the row in the first removed one's place selected and focused, checked against
     AIMP on CT 107 for one row, several rows, and the last row.
+
+206. **`AIMPSkinPlaylistTabsTests.testOpeningReplacesTheQueueWhichIsThatPlaylist` can abort its whole test process**
+    (seen landing #1329 and #1330, 2026-12-29). XCTest stops with "multiple calls made to -[XCTestExpectation fulfill]
+    for opening, then ended", and every class after it in that process goes unrun. Two of two runs with the suite's
+    classes, sorted by name, dealt over six processes, where this class comes near the start of its own; it passes
+    alone, and with the classes dealt over three. The second call comes from `SourcePlaylists.refresh`, through the
+    `LibrarySourceObserver` that `follow()` starts. Which notification brings it isn't traced; `EmbyManager`
+    loads its servers just before. Next: find it, then have the test wait for the state it wants, not one notification.
 
 ## Waiting on the maintainer (no code until decided)
 

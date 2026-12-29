@@ -191,4 +191,22 @@ final class PlexampShaderTests: XCTestCase {
             for p in pictures[2...] { XCTAssertTrue(p === pictures[1], opacity) }
         }
     }
+
+    /// Two textures trading their arrays (one with rows, the other none) make the same rows in the same order; the tag
+    /// tells them apart by which texture has them.
+    func testTheTagTellsWhichTextureHoldsTheRows() {
+        let rows = [[1.0]]
+        let a = PlexampShaderRuntime.Tag.rows(of: ["a", "b"], in: ["a": .rows(rows)])
+        let b = PlexampShaderRuntime.Tag.rows(of: ["a", "b"], in: ["b": .rows(rows)])
+        XCTAssertNotEqual(a, b)
+        XCTAssertEqual(a, PlexampShaderRuntime.Tag.rows(of: ["a", "b"], in: ["a": .rows(rows)]))
+    }
+
+    /// A skin's own array-named uniform is the skin's to set; only the ones the translation adds for a texture are left out.
+    func testASkinUniformNamedLikeAGeneratedOneIsStillASkinUniform() {
+        let uniform = { (name: String) in PlexampTranslatedShader.Uniform(name: name, type: "float", count: nil, offset: 0) }
+        let shader = PlexampTranslatedShader(source: "", uniforms: ["gain_arr", "pic_xf", "pic_size", "pic_arr", "_scale"].map(uniform),
+                                             textures: ["pic"], bufferSize: 0)
+        XCTAssertEqual(shader.skinUniforms.map(\.name), ["gain_arr"])
+    }
 }

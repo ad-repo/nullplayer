@@ -18,9 +18,10 @@ struct PlexampTranslatedShader {
     var textures: [String]
     var bufferSize: Int
 
-    /// The uniforms a skin sets, without those the translation adds (a texture's mapping, size and array flag).
+    /// The uniforms a skin sets, without those the translation adds for a texture (its mapping, size and array flag).
     var skinUniforms: [Uniform] {
-        uniforms.filter { !$0.name.hasPrefix("_") && !$0.name.hasSuffix("_xf") && !$0.name.hasSuffix("_size") && !$0.name.hasSuffix("_arr") }
+        let generated = Set(textures.flatMap { [$0 + "_xf", $0 + "_size", $0 + "_arr"] })
+        return uniforms.filter { !$0.name.hasPrefix("_") && !generated.contains($0.name) }
     }
 }
 

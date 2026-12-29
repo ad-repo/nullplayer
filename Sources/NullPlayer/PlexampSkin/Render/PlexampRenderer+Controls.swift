@@ -143,7 +143,7 @@ extension PlexampRenderer {
                               : CGRect(x: track.minX, y: track.minY, width: track.width * CGFloat(value), height: thick)
         // The knob is centred on the value, past the bar's end at either limit; one shape with the played part, so a
         // see-through colour doesn't show twice (measured in Plexamp: `reference/harness.md` § *Measured from the oracle*).
-        let knob = min(vertical ? frame.width : frame.height, 14)
+        let knob = PlexampSliderHandle.diameter(n)
         let at = vertical ? CGPoint(x: track.midX, y: played.minY) : CGPoint(x: played.maxX, y: track.midY)
         let radius = min(thick, played.width, played.height) / 2
         let bar = CGPath(roundedRect: played, cornerWidth: radius, cornerHeight: radius, transform: nil)
@@ -193,5 +193,24 @@ extension PlexampRenderer {
             let name = halves >= 2 ? "star-full" : halves >= 1 ? "star-half" : "star-empty"
             drawIcon(named: name, color: halves >= 1 ? 0xFFFF_FFFF : 0x99FF_FFFF, in: PlexampRatingWidget.cell(star, in: frame).insetBy(dx: 0.9, dy: 0), ctx)
         }
+    }
+}
+
+/// The slider handle's shape, one definition for the drawing, the shadow's area and the press: a disc centred on the
+/// value, 14 points or the bar's thickness if less, so it overhangs the bar's ends only, never its sides.
+enum PlexampSliderHandle {
+    /// A `seek` or `volume` carries a handle; a `seekprint` is only bars.
+    static func hasHandle(_ n: PlexampSceneNode) -> Bool { n.type == "seek" || n.type == "volume" }
+
+    static func diameter(_ n: PlexampSceneNode) -> CGFloat {
+        min(n.node.properties["vertical"] as? Bool == true ? n.frame.width : n.frame.height, 14)
+    }
+
+    /// Where a node paints or takes a press: its frame, and for a handle, its overhang past either end.
+    static func reach(of n: PlexampSceneNode) -> CGRect {
+        guard hasHandle(n) else { return n.frame }
+        let vertical = n.node.properties["vertical"] as? Bool == true
+        let r = diameter(n) / 2
+        return n.frame.insetBy(dx: vertical ? 0 : -r, dy: vertical ? -r : 0)
     }
 }
