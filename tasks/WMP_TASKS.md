@@ -23,7 +23,9 @@ defect*).
 
 ## Script runtime
 
-No open rows. W322–W324, from the click sweep over the 46 crawled skins, closed 2026-11-19.
+| ID | Item | Reach | Notes |
+|---|---|---|---|
+| W327 | A `.wmz` skin's library catalog does not check which server its playlists come from, so a skin can list or play another server's playlist | **Read from code 2026-12-28, not reproduced.** Found by CodeRabbit on PR #1284 and confirmed in the code; `main` had both gaps before that PR. Needs two servers of one kind, and for the second gap the same playlist id on both | Two gaps, one cause. **Listing:** `WMPLibrarySource.rebuild()` calls `LibrarySourcePlaylist.list(of:)` without asking `selected.isConnected`, and the manager answers for the server it is connected to. With B selected while A is still connected, A's playlists are stored under B's `sourceID`, and tracks already loaded for one of them are kept for a playlist of B's with the same id. **Playing:** in `WMPMainWindowController.fetchLibraryDemands` a `play:` demand carries only the playlist's id; if the source changes before its fetch starts, the new source's playlist with that id is fetched and played. **Direction:** list only while the source is connected, before and after the fetch, as `SourcePlaylists.refresh` does, and keep `catalog.sourceID` with the play request, dropping the play when it differs. **Check first:** that a rebuild always follows the connection, as this observer does not hear connections (`hearsConnections`), only the preload after one. **First step:** a failing test beside `testAWMPSkinNamesThePlaylistTheQueueIs` in `LibraryBrowserPlexLaunchTests`, whose `PlexStub` can serve two servers that both have a playlist 7 |
 
 Do not add a name to `handlerNames`/`supportedEvents` without its dispatch site — `object-model/classification.md`
 § *Recognising an event is not dispatching it*. Candidate gaps already disproved (incl. the author-typo
