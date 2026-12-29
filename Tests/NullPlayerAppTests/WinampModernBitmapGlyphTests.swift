@@ -1,7 +1,8 @@
 import XCTest
 @testable import NullPlayer
 
-/// #983: a bitmap font draws an accented letter as its plain letter, not as a space; the same for curly quotes.
+/// A bitmap font draws an accented letter as its plain letter, not as a space (#983); the same for curly
+/// quotes (#1333).
 final class WinampModernBitmapGlyphTests: XCTestCase {
     func testAnAccentedLetterDrawsAsItsPlainLetter() {
         XCTAssertEqual(cell("é"), cell("e"))
