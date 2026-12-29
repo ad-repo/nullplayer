@@ -378,6 +378,27 @@ final class WindowRestoreGeometryTests: XCTestCase {
         )
     }
 
+    /// Big Bento at 150%: the frame goes back on before UI Size does, which then multiplies it. Taken
+    /// verbatim, 862×592 reopened at 1940×1332, and its collapsed 166 high at 374.
+    func testAWalFrameSavedAtAnotherUISizeRestoresTheSkinsCanvas() {
+        func restore(_ saved: NSRect, savedScale: CGFloat, currentScale: CGFloat) -> NSRect {
+            AppStateManager.mainFrameForRestore(
+                saved: saved, ownSize: NSSize(width: 800, height: 600), savedUnderSkin: "Big Bento",
+                loadedSkin: "Big Bento", isWinampModern: true, savedScale: savedScale, currentScale: currentScale)
+        }
+        let open = NSRect(x: 100, y: 200, width: 1293, height: 888)
+        XCTAssertEqual(restore(open, savedScale: 1.5, currentScale: 1),
+                       NSRect(x: 100, y: 496, width: 862, height: 592), "the top-left stays")
+        XCTAssertEqual(restore(open, savedScale: 1.5, currentScale: 1.5), open, "already at that UI Size")
+        XCTAssertEqual(restore(NSRect(x: 0, y: 0, width: 1293, height: 249), savedScale: 1.5, currentScale: 1).height, 166)
+        // A canvas comes back whole from a frame that was rounded to points.
+        for level in UIScaleLevel.allCases where level.scaleFactor >= 1 {
+            let scale = level.scaleFactor
+            let saved = NSRect(x: 0, y: 0, width: (633 * scale).rounded(), height: (493 * scale).rounded())
+            XCTAssertEqual(restore(saved, savedScale: scale, currentScale: 1).size, NSSize(width: 633, height: 493))
+        }
+    }
+
     /// Every state written before the skin name was recorded decodes as `nil`. That never matches a
     /// loaded skin, so an old state falls back to the skin's own size — which is how the stale Bento
     /// frame already sitting in a user's preferences gets corrected on the next launch.
