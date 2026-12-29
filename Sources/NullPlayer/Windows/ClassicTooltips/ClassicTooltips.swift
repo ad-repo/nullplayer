@@ -39,12 +39,13 @@ final class ClassicTooltips: NSObject, NSViewToolTipOwner {
 
 extension ClassicTooltips {
     /// The five transport buttons, which both the main window and the playlist have, with the keys both
-    /// answer. While a video plays, previous and next skip within it (`WindowManager.perform`).
+    /// answer (the main window by the key's place, as on a US keyboard; the playlist by its letter). While a
+    /// video plays, play and pause are one toggle and previous and next skip within it (`WindowManager.perform`).
     static func text(for action: TransportAction, video: Bool = WindowManager.shared.isVideoActivePlayback) -> String {
         switch action {
         case .previous: return video ? "Back 10 Seconds (Z)" : "Previous (Z)"
-        case .play: return "Play (X)"
-        case .pause: return "Pause (C)"
+        case .play: return video ? "Play/Pause (X)" : "Play (X)"
+        case .pause: return video ? "Play/Pause (C)" : "Pause (C)"
         case .stop: return "Stop (V)"
         case .next: return video ? "Forward 10 Seconds (B)" : "Next (B)"
         }
@@ -130,16 +131,6 @@ extension ClassicTooltips {
 }
 
 extension EQView {
-    /// Where `rect` of the skin (top-down) is in this view, in the Classic family's own window: the
-    /// inverse of `convertToOriginalCoordinates`.
-    func viewRect(_ rect: NSRect) -> NSRect {
-        let size = Skin.baseEQSize
-        let scale = min(bounds.width / size.width, bounds.height / size.height)
-        return NSRect(x: (bounds.width - size.width * scale) / 2 + rect.minX * scale,
-                      y: (bounds.height - size.height * scale) / 2 + (size.height - rect.maxY) * scale,
-                      width: rect.width * scale, height: rect.height * scale)
-    }
-
     var tooltipAreas: [ClassicTooltips.Area] {
         typealias Area = ClassicTooltips.Area
         let metrics = Metrics.classic
@@ -193,11 +184,14 @@ extension PlaylistView {
     /// changes without this view being laid out. The Classic family's own playlist only.
     func placeTooltips() {
         guard canChooseStyle else { return }
-        let size = effectiveWindowSize, scale = WindowManager.shared.playlistChromeScale
-        tooltips.place(ClassicTooltips.playlistAreas(size: size, closeWidth: Layout.closeWidth, winampStyle: isWinampStyle),
-                       on: self) { rect in
-            NSRect(x: rect.minX * scale, y: (size.height - rect.maxY) * scale,
-                   width: rect.width * scale, height: rect.height * scale)
-        }
+        tooltips.place(ClassicTooltips.playlistAreas(size: effectiveWindowSize, closeWidth: Layout.closeWidth,
+                                                     winampStyle: isWinampStyle), on: self, viewRect: viewRect)
+    }
+
+    /// Where `rect` of the skin (top-down) is in this view: the inverse of `convertToSkinCoordinates`.
+    func viewRect(_ rect: NSRect) -> NSRect {
+        let scale = WindowManager.shared.playlistChromeScale
+        return NSRect(x: rect.minX * scale, y: (effectiveWindowSize.height - rect.maxY) * scale,
+                      width: rect.width * scale, height: rect.height * scale)
     }
 }

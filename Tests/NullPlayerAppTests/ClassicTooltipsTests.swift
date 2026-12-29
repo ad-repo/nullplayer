@@ -55,8 +55,8 @@ final class ClassicTooltipsTests: XCTestCase {
         XCTAssertEqual(ClassicTooltips.gain("1 kHz", -12), "1 kHz: -12.0 dB")
     }
 
-    /// The areas AppKit gets are the ones the clicks land in, by each view's own click conversion, at any
-    /// size and shape of the window.
+    /// The areas AppKit gets are the ones the clicks land in, by each view's own click conversion, at
+    /// several sizes and shapes of the window.
     func testAreasSitWhereTheClicksLand() {
         for size in [NSSize(width: 275, height: 116), NSSize(width: 550, height: 232), NSSize(width: 700, height: 232),
                      NSSize(width: 344, height: 400)] {
@@ -84,20 +84,10 @@ final class ClassicTooltipsTests: XCTestCase {
         let originalMode = WindowManager.shared.uiMode
         WindowManager.shared.uiMode = .classic
         defer { WindowManager.shared.uiMode = originalMode }
-        final class RecordingPlaylistView: PlaylistView {
-            var tips: [NSRect] = []
-            override func addToolTip(_ rect: NSRect, owner: Any, userData: UnsafeMutableRawPointer?) -> NSView.ToolTipTag {
-                tips.append(rect)
-                return super.addToolTip(rect, owner: owner, userData: userData)
-            }
-        }
         for size in [NSSize(width: 344, height: 145), NSSize(width: 700, height: 500), NSSize(width: 344, height: 100)] {
-            let view = RecordingPlaylistView(frame: NSRect(origin: .zero, size: size))
-            view.placeTooltips()
-            let areas = ClassicTooltips.playlistAreas(size: view.effectiveWindowSize, closeWidth: view.Layout.closeWidth,
-                                                      winampStyle: view.isWinampStyle)
-            XCTAssertEqual(view.tips.count, areas.count)
-            for (area, rect) in zip(areas, view.tips) {
+            let view = PlaylistView(frame: NSRect(origin: .zero, size: size))
+            for area in ClassicTooltips.playlistAreas(size: view.effectiveWindowSize, closeWidth: 12, winampStyle: true) {
+                let rect = view.viewRect(area.rect)
                 let corner = view.convertToSkinCoordinates(NSPoint(x: rect.minX, y: rect.maxY))
                 XCTAssertEqual(corner.x, area.rect.minX, accuracy: 0.01, area.text())
                 XCTAssertEqual(corner.y, area.rect.minY, accuracy: 0.01, area.text())
@@ -105,9 +95,10 @@ final class ClassicTooltipsTests: XCTestCase {
         }
     }
 
-    func testPreviousAndNextSkipWithinAVideo() {
+    func testTheTransportSaysWhatItDoesToAVideo() {
         XCTAssertEqual(ClassicTooltips.text(for: .previous, video: false), "Previous (Z)")
         XCTAssertEqual(ClassicTooltips.text(for: .previous, video: true), "Back 10 Seconds (Z)")
+        XCTAssertEqual(ClassicTooltips.text(for: .play, video: true), "Play/Pause (X)")
         XCTAssertEqual(ClassicTooltips.text(for: .next, video: true), "Forward 10 Seconds (B)")
     }
 

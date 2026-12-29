@@ -391,6 +391,15 @@ class EQView: NSView {
         return min(scaleX, scaleY)
     }
     
+    /// Where `rect` of the skin (top-down) is in this view, in the Classic family's own window: the
+    /// inverse of `convertToOriginalCoordinates`.
+    func viewRect(_ rect: NSRect) -> NSRect {
+        let size = Skin.baseEQSize, scale = scaleFactor
+        return NSRect(x: (bounds.width - size.width * scale) / 2 + rect.minX * scale,
+                      y: (bounds.height - size.height * scale) / 2 + (size.height - rect.maxY) * scale,
+                      width: rect.width * scale, height: rect.height * scale)
+    }
+
     /// Convert a point from view coordinates to original (unscaled) coordinates
     func convertToOriginalCoordinates(_ point: NSPoint) -> NSPoint {
         let originalSize = Skin.baseEQSize
