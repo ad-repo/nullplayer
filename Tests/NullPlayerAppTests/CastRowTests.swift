@@ -298,7 +298,7 @@ final class CastRowTests: XCTestCase {
         let chromecast = try await CueCast.shared.cut(local, for: .chromecast)
         XCTAssertNil(chromecast)
 
-        for (url, type) in [("http://server.test/file.opus", nil), ("http://server.test/stream", "audio/opus")] {
+        for (url, type) in [("http://server.test/file.opus", nil), ("http://server.test/stream", "audio/opus"), ("http://server.test/file.ogg", "audio/opus")] {
             let remote = Track(url: try XCTUnwrap(URL(string: url)), title: "Remote", sampleRate: 48_000, contentType: type)
             XCTAssertFalse(CastManager.isSonosCompatible(remote), url)
         }

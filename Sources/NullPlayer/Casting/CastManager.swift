@@ -2374,6 +2374,9 @@ class CastManager {
         // stale success can't write its position into it. CastSession is a class, so === is identity.
         let polledSession = activeSession
         Task {
+            // Captured before the two SOAP reads: a replacement cast that starts during them makes this result
+            // span a track change, so the stale STOPPED of the outgoing song is discarded, not read as a stop.
+            let polledGeneration = await MainActor.run { castTrackGeneration }
             guard let result = await upnpManager.pollSonosPlaybackState() else {
                 await MainActor.run {
                     // Ignore results from a poll that belonged to an already-replaced session.
@@ -2407,7 +2410,8 @@ class CastManager {
             await MainActor.run {
                 // Ignore results from a poll that belonged to an already-replaced session, so a stale
                 // success can't reset the new session's failure counter or overwrite its position.
-                guard self.activeSession === polledSession else {
+                guard self.activeSession === polledSession,
+                      self.castTrackGeneration == polledGeneration else {
                     NSLog("CastManager: Sonos poll result ignored — session changed since poll started")
                     return
                 }
@@ -2803,7 +2807,9 @@ class CastManager {
                                    allowUnknownSampleRate: Bool = false) -> Bool {
         let ext = sonosFormatExtension(for: track)
 
-        if sonosUnsupportedExtensions.contains(ext), !sonosNeedsFLAC(track) { return false }
+        // The MIME type counts even when the URL has an extension: a server names the codec, not the container.
+        let codecExt = track.contentType.map(contentTypeToExtension) ?? ""
+        if sonosUnsupportedExtensions.contains(ext) || codecExt == "opus", !sonosNeedsFLAC(track) { return false }
 
         // The hardware limit applies regardless of which container or MIME type
         // identified the audio. Restricting this check to FLAC/WAV let high-rate
