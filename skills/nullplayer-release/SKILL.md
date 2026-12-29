@@ -72,7 +72,7 @@ export NOTARY_PROFILE=nullplayer   # notarytool keychain profile
 The helper prints the versioned/stable asset paths, the SHA256, and — after publishing — the Homebrew cask commit URL. It:
 
 - extracts the `## $V` section from `CHANGELOG.md` (falling back to a placeholder with a warning if missing) and merges it into `.github/release_template.md`,
-- builds the Intel DMG too (`build_dmg.sh --arch x86_64`), and uploads `NullPlayer-$V-Intel.dmg` and `NullPlayer-Intel.dmg` beside the Apple Silicon pair. The Intel build is experimental: it has never run on Intel hardware, so the release notes and download page say so.
+- builds the Intel DMG too (`build_dmg.sh --arch x86_64`), and uploads `NullPlayer-$V-Intel.dmg` and `NullPlayer-Intel.dmg` beside the Apple Silicon pair. The Intel build is experimental until `tasks/MISC_TASKS.md` M190 closes, and the release notes and download page say so.
 - uploads `NullPlayer-$V.dmg` (versioned, what Homebrew pins to) and `NullPlayer.dmg` (stable, `releases/latest/download`),
 - hashes the versioned DMG and rewrites `version` + `sha256` in `Casks/nullplayer.rb` via the GitHub API.
 
@@ -192,10 +192,11 @@ gh api -X PUT repos/ad-repo/homebrew-nullplayer/contents/Casks/nullplayer.rb \
 rm -f "$CASK_TMP"
 ```
 
-Only `version` and the two `sha256` values change. The `url` line is templated on `#{version}` and `#{arch}` and needs no edit. Leave the `postflight` xattr block, `zap`, and keychain note alone.
+Only `version` and the two `sha256` values change. The `url` line is templated on `#{version}` and `#{arch}` and needs no edit. Leave `zap` and the keychain note alone.
 
 ## Gotchas
 
+- **Replacing an asset resets its download count.** GitHub counts per upload, and re-running the helper on an existing release replaces the stable DMGs (`--replace-versioned` replaces the versioned ones too). Note the old counts first (`gh release view "$V" -R ad-repo/nullplayer --json assets -q '.assets[] | "\(.name) \(.downloadCount)"'`) and add them to `DELETED` in `ad-repo/nullplayer-www`'s `release.js` and `_data/release.js`.
 - **sha256 must match the published versioned archive byte-for-byte.** Homebrew downloads the versioned asset, so the cask pins its bytes. After a partial retry the retained archive can differ from `dist/`; a cask pinned to a local rebuild fails with a checksum mismatch.
 - **Tag scheme is bare** (no `v`). The script tags with `CFBundleShortVersionString`; `gh release list` is the source of truth. Older tags used `v` prefixes, don't copy those.
 - **The tap is a separate repo** with its own commit history — the cask change does NOT go in the app repo, and the script edits it via `gh api`, not by committing to this working copy.

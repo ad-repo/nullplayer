@@ -59,7 +59,7 @@ The terminal file shows `exit_code: 0` after the build script completes, but new
 ```bash
 ./scripts/build_dmg.sh           # Full release build + DMG
 ./scripts/build_dmg.sh --skip-build  # Use existing release build
-./scripts/build_dmg.sh --arch x86_64  # Experimental Intel build: dist/NullPlayer-Intel.dmg (untested on Intel hardware)
+./scripts/build_dmg.sh --arch x86_64  # Experimental Intel build: dist/NullPlayer-Intel.dmg
 ```
 
 Output:
@@ -131,7 +131,7 @@ The cask must use the per-architecture layout, with one checksum for each DMG:
 
 ```ruby
 cask "nullplayer" do
-  arch arm: "", intel: "-Intel"
+  arch intel: "-Intel"
   version "X.Y.Z"
   sha256 arm: "...", intel: "..."
   url "https://github.com/ad-repo/nullplayer/releases/download/#{version}/NullPlayer-#{version}#{arch}.dmg"

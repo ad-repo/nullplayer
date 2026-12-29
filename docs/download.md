@@ -6,12 +6,11 @@ https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer.dmg
 
 Requires macOS 14 Sonoma or newer. This DMG is for Apple Silicon Macs. Intel Macs use the experimental build below.
 
-**Intel Mac (experimental, not tested on Intel hardware):** `NullPlayer-Intel.dmg` is built for Intel Macs
-and has been checked only under Rosetta on Apple Silicon:
+**Intel Mac (experimental):** `NullPlayer-Intel.dmg` is built for Intel Macs:
 
 https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer-Intel.dmg
 
-If you try it, please report what happens at https://github.com/ad-repo/nullplayer/issues (related request: #463).
+If anything goes wrong, please report it at https://github.com/ad-repo/nullplayer/issues (related request: #463).
 
 ## Install
 
