@@ -49,8 +49,13 @@ the two pointer-revealed variants are for the release's frame, which `endResize`
 affordable because a new size no longer costs a fresh resampling: a nine-slice piece of one opaque
 colour (every panel middle A4 Negative slices) is filled, not stretched (`AIMPSkinCanvas
 .drawStretched`), pixel for pixel the same; slicing was 70% of a drag frame. A4 Negative at 2×,
-debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails the pointer
-less than cPro Bento does (48–96 ms median against 135).
+debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails
+the pointer less than cPro Bento does (48–96 ms median against 135).
+
+A picture of over 4,096 px, sliced or stretched whole, is resampled once per size, scale and smoothing
+and kept (`AIMPSkinCanvas.resampled`): CYBERWAVE at 2×, playing, optimised: 15.2 → 8.6 ms a frame of 16.7,
+107 → 69% of a core (M5, #1295). A sizing drag, where each size is a new key, costs no
+more than before: CyberLink PowerPlayer, 777x764 at 2×, 10.8 ms a frame before and 9.9 after.
 
 `AIMPSkinDataflow` is what layout and painter both read of one frame: what bindings read, and
 what that makes of a control (`AIMPSkinDataflow+Controls.swift`: visibility, bound values,
@@ -263,11 +268,14 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   `Visible` true on a page its own bindings leave on turns the group to it, until one of its pages
   comes on by its bindings (Sharp GF-777's seek group shows `FF` alone, and `Null` again as its
   APLD count is back at 0; Analogue's graph key steps its display graph a view at a time). Not as
-  the skin loads (or on the later tick its budget puts one off to), from a script a key fires, in a
+  the skin loads (or on the later tick its budget puts one off to), from a script a key or a timer fires, in a
   group its pages' bindings do not turn: AIMP runs those only on a press (G.O.A.T. opens on its full caption, Unfavourable on its first page). A
   script's text `'true'`/`'false'` for `Visible` or `Enabled` reads as Delphi reads a Boolean, in
   any case (Analogue's `Set('visible', 'true')`). A page's own `Visible`/`InitialVisible` says only that: it shows
-  while it is the active page (Unsquareable starts on its second, playlist view; RealPlayer's
+  while it is the active page, and so do `Visibility` bindings that read off: a group always shows a
+  page (CyberLink PowerPlayer's black and silver looks are two pages, each on by its colours' page number,
+  0 as the skin opens; `AIMPSkinDataflow.isShownPage`, #1299; Unsquareable starts on its second, playlist
+  view; RealPlayer's
   equalizer window holds one page saved hidden). A page with no size or picture of its own fills
   the group, whatever its alignment (Kantaris-Teyp's decks).
 - A page the window's own size picks does not size the window. Soot's `MainTabbed` reads `AIOMode`, which reads
@@ -508,6 +516,18 @@ with it. A form with the curve and no sliders (Prolux's `EqualizerFrame`) is non
 cannot be moved, nor is a page the menu cannot turn to, except an AIMP 3.0 skin's floating one
 (`standsForEqualizer`).
 
+A texture that is no picture (nine-sliced or tiled) round parts is a floor for its item's size, not its
+size, in the window as it opens and as it draws: GrooveM2's 26-px frame stretches round its Mini Player's
+160-px cover and keys (`AIMPSkinLayout+Measure.swift` `stretchesAround`, #1303). A window the user cannot size
+opens taller when keys hung from the top of its page would fall under its bottom edge, where the page takes the
+room: AIMP 5.40 opens GrooveM2's settings at 224 px, three check boxes short, and lets the user drag it
+(`AIMPSkinWindowMeasure.swift` `keyShortfall`).
+
+A Mini Player is no bigger than the page it shows adds up to (`openingSize`, or its least size if that is
+more), whatever its other pages or its first picture (`naturalSize`). AIMP 5.40 gives this size exactly for 10 of
+12 measured (2026-12-28; GrooveM2 450x170, W10 302x446, Metro Color 321x511); Ora Mulih v2.5's is 463 wide where
+NullPlayer's is 770, M5's 352 where it is 394.
+
 The deck's other windows (visualization, speakers, amplifiers, info panels) are sized form by form,
 as `.wal` layouts and `.wmz` views are (`AIMPSkinIndex.sizing(main:companions:forms:schema:)`): one
 sizes when `Schema.xml` gives it `SizingHitTestAreaWidth` **and** its root item a `SizeMaximal`,
@@ -729,7 +749,10 @@ is `Normal`; `AIMPSkinControl.Text.captionFont(_:)`). AIMP 5.40 lights AndroEvol
 
 Captions, displays and lists draw in the font the control names; none named is Tahoma (AIMP's
 default, which macOS ships), whose narrow letters the skins are measured against. A height is drawn
-as small as it asks (7themes' 1-px logo caption stays unseen, as in AIMP 5.40); 0 is 8. A Windows face
+as small as it asks (7themes' 1-px logo caption stays unseen, as in AIMP 5.40); 0 is 8. A height is
+the line's: the letters' size is what the face's own list of sizes (`VDMX`) gives that line, else the
+height over its `OS/2` line (`AIMPSkinFont.hintedSize`; Trebuchet MS at 16 is 11 px, not 14: 20 sampled
+skins' text widths against AIMP 5.40's, #1301). A Windows face
 the Mac lacks and the skin does not ship is drawn in `AIMPSkinFont.standIns`' Mac face at the Windows
 face's own line, as `.wal` sizes its missing faces (`substituteScale(forMissing:)`), listed only where
 a skin's screenshot confirms the size: Microsoft YaHei as Heiti SC, Calibri as Seravek (aero_style),

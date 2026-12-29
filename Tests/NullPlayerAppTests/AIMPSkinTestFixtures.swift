@@ -17,12 +17,14 @@ enum AIMPSkinTestFixtures {
     /// `lockedWidth`: the layout says `AllowResizeByWidth` "0" and the form sizes by its edges;
     /// `pictureSizes` the pictures of other sizes than 8x8, by name; `keyColoured` the pictures drawn
     /// all in the key colour (magenta), which draw nothing; `drawnColumns` the pictures, by name, drawn
-    /// only in some columns, the rest the key colour; `myimgs` the pictures given as `.myimg` files (`ase`), by name.
+    /// only in some columns, the rest the key colour; `myimgs` the pictures given as `.myimg` files (`ase`), by name;
+    /// `documents` more layout files, by name.
     static func skin(dockFrames: Int = 2, equalizerSite: Bool = false, fixedWidth: Bool = false, lockedWidth: Bool = false,
                              objects: [(name: String, custom: String?)] = [], objectSettings: String = "",
                              pictures: [String] = [], pictureSizes: [String: (width: Int, height: Int)] = [:],
                              pictureSettings: String = "", keyColoured: Set<String> = [],
-                             drawnColumns: [String: (Int) -> Bool] = [:], myimgs: [String: Data] = [:]) throws -> AIMPSkin {
+                             drawnColumns: [String: (Int) -> Bool] = [:], myimgs: [String: Data] = [:],
+                             documents: [String: String] = [:]) throws -> AIMPSkin {
         let main = """
         <?xml version="1.0" ?>
         <layout\(lockedWidth ? #" AllowResizeByWidth="0""# : "")>
@@ -59,6 +61,7 @@ enum AIMPSkinTestFixtures {
         func drawn(_ name: String) -> (Int) -> Bool { drawnColumns[name] ?? { _ in !keyColoured.contains(name) } }
         for name in objects.map(\.name) + pictures { entries[name + ".bmp"] = bitmap(width: 8, height: 8, drawn: drawn(name)) }
         for (name, size) in pictureSizes { entries[name + ".bmp"] = bitmap(width: size.width, height: size.height, drawn: drawn(name)) }
+        for (name, text) in documents { entries[name + ".xml"] = Data(text.utf8) }
         for (name, data) in myimgs { entries[name + ".myimg"] = data }
         var file = Array("ACS3".utf8) + [1] + scrambled(Array("3SCA".utf8), at: 5)
         file += scrambled(AIMPTestProject.zlib(AIMPTestProject.toc(entries)), at: file.count)

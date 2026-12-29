@@ -103,9 +103,6 @@ struct AIMPSkinAIMP2 {
     /// for the Mini Player, `INFO` for the strip).
     static let miniPlayerPanel = "TCCTRL"
     static let miniPlayerInfoPanel = "TCINFO"
-    /// The strip's form, over the Mini Player as AIMP 5.40's conversion of Azenis 2 places it, by `miniPlayerInfoGap` px.
-    static let miniPlayerInfoForm = "TrayControlFlow"
-    static let miniPlayerInfoGap = 2
     /// The tray control's pictures (`TrayCtrl`, `TrayInfo`, in both versions), by the panel names above.
     private static let trayPictures = ["trayctrl": miniPlayerPanel.lowercased(), "trayinfo": miniPlayerInfoPanel.lowercased()]
 
@@ -132,22 +129,10 @@ struct AIMPSkinAIMP2 {
             companions.append((AIMPSkin.Companion(name: Self.equalizerWindow, title: "Equalizer", initiallyVisible: false, role: .other,
                                                   placement: .right), equalizer.root))
         }
-        // The tray control is AIMP 5.40's Mini Player (`TrayControl`, with no master, hidden until the
-        // deck is minimized) and the strip shown over it (`TrayControlFlow`), as its conversion of
-        // Azenis 2 (version 2) and of EuphoriaLux v1.0 and Millenium v1.0 (version 3) write them.
-        if images[Self.miniPlayerPanel.lowercased() + ".img"] != nil {
-            let mini = AIMPSkin.Companion(name: AIMPFormRole.miniPlayerForm, title: AIMPFormRole.title(ofForm: AIMPFormRole.miniPlayerForm, role: .other),
-                                          initiallyVisible: false, role: .other, master: nil)
-            companions.append((mini, shape.form([Layout(name: Self.miniPlayerPanel)], sizingEdge: nil).root))
-            if images[Self.miniPlayerInfoPanel.lowercased() + ".img"] != nil {
-                // Visible as a form, as an `.acs5` skin's children are: it shows while the Mini Player
-                // does and the pointer is over them or `PinChildren` pins it.
-                let gap = Self.miniPlayerInfoGap
-                let info = AIMPSkin.Companion(name: Self.miniPlayerInfoForm, title: Self.miniPlayerInfoForm, initiallyVisible: true, role: .other,
-                                              master: AIMPFormRole.miniPlayerForm,
-                                              declaredPlacement: .init(side: .above, margins: .init(left: 0, top: -gap, right: 0, bottom: -gap)))
-                companions.append((info, shape.form([Layout(name: Self.miniPlayerInfoPanel)], sizingEdge: nil).root))
-            }
+        let holdsPicture = { (panel: String) in images[panel.lowercased() + ".img"] != nil }
+        if holdsPicture(Self.miniPlayerPanel) {
+            companions += shape.miniPlayer([Layout(name: Self.miniPlayerPanel)],
+                                           strip: holdsPicture(Self.miniPlayerInfoPanel) ? [Layout(name: Self.miniPlayerInfoPanel)] : nil)
         }
         let index = AIMPSkinAIMP3.Build(shape: shape, dialect: dialect, strings: strings).index(form, companions: companions)
         return (index, companions.map(\.companion), images)

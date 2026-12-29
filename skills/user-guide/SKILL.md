@@ -242,6 +242,7 @@ Windows automatically snap together when dragged near each other:
 - **Position Bar**: Seek through track
 - **Volume Slider**: Adjust playback volume (0-100%)
 - **Balance Slider**: Pan audio left/right
+- **Tooltips** (Classic): rest the pointer on a button or slider of the main window, equalizer or playlist for its name, its key where it has one, and a slider's value.
 - **Scroll wheel** (Classic): over the balance slider, steps balance 10%; anywhere else on the main window, steps volume 5% (the ↑/↓ step). Trackpad momentum is ignored.
 - **Windowshade** (Classic): the title bar's roll-up button, or a double-click on the title bar, rolls the main window, equalizer or playlist up into a thin strip; the same again rolls it down.
 

@@ -86,9 +86,9 @@ struct AIMPSkinFont: Equatable, Sendable {
     func drawn(on shelf: AIMPSkinFonts.Shelf?) -> Drawn {
         let key = Face(name: name, height: height, emHeight: emHeight, bold: bold, shelf: shelf?.id ?? 0)
         if let made = Self.faces.withLockUnchecked({ $0[key] }) { return made }
-        let (family, line, standIn) = Self.family(of: name, bold: bold, shelf: shelf)
-        let size = height == 0 ? 8 : min(Self.largestSize, max(1, (emHeight || line <= 0 ? CGFloat(height) : CGFloat(height) / line).rounded()))
-        let made = Drawn(font: Self.face(family, size: size, bold: bold, shelf: shelf).font, standIn: standIn)
+        let family = Self.family(of: name, bold: bold, shelf: shelf)
+        let size = Self.pixelSize(height: height, emHeight: emHeight, line: family.line, own: family.own)
+        let made = Drawn(font: Self.face(family.name, size: size, bold: bold, shelf: shelf).font, standIn: family.standIn)
         Self.faces.withLockUnchecked { faces in
             // Every load of a skin with fonts makes a new shelf, and a face made from one holds its
             // font data: past `faceLimit` the faces are let go and made again as drawn.
@@ -139,13 +139,26 @@ struct AIMPSkinFont: Equatable, Sendable {
         return (system ?? CTFontCreateWithName(name as CFString, size, nil), false)
     }
 
+    /// The face a font is drawn in: its family name, its line per em, the Windows face itself where the Mac
+    /// has it (`own`), and whether it stands in for one it lacks (`standIns`).
+    private struct Family {
+        let name: String
+        let line: CGFloat
+        let own: CTFont?
+        let standIn: Bool
+    }
+
     /// The family `name` is drawn in and its line per em: the Windows face's own line when the Mac has
-    /// it; a stand-in's (below) for a face it lacks that has one; else the system face at 1.25.
-    private static func family(of name: String, bold: Bool, shelf: AIMPSkinFonts.Shelf?) -> (family: String, line: CGFloat, standIn: Bool) {
+    /// it, with the face itself (`own`); a stand-in's (below) for a face it lacks that has one; else the
+    /// system face at 1.25.
+    private static func family(of name: String, bold: Bool, shelf: AIMPSkinFonts.Shelf?) -> Family {
         let sample = face(name, size: 100, bold: bold, shelf: shelf)
-        if sample.found { return (name, windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100, false) }
-        if let standIn = standIns[name.lowercased()] { return (standIn.face, standIn.line, true) }
-        return (name, 1.25, false)
+        if sample.found {
+            return Family(name: name, line: windowsLine(sample.font) ?? (CTFontGetAscent(sample.font) + CTFontGetDescent(sample.font)) / 100,
+                          own: sample.font, standIn: false)
+        }
+        if let standIn = standIns[name.lowercased()] { return Family(name: standIn.face, line: standIn.line, own: nil, standIn: true) }
+        return Family(name: name, line: 1.25, own: nil, standIn: false)
     }
 
     /// Windows faces the Mac lacks and the skin does not ship, drawn in the Mac face whose widths

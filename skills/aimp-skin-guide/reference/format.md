@@ -204,7 +204,10 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   own panel (`[CustomObjects]` `ClassContainer;PlaylistFrame` or `;MainLayoutBox`). `TCCTRL`
   (picture `TrayCtrl`; version 2: `[TC_PARENTS]` empty) is the Mini Player (`TrayControl`) and
   `TCINFO` (`TrayInfo`; version 2: `INFO`) the strip 2 px over it (`TrayControlFlow`), as AIMP
-  5.40's conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them (#1170).
+  5.40's conversions of Azenis 2, EuphoriaLux v1.0 and Millenium v1.0 write them (#1170). An AIMP 3.0
+  skin lays the two out in `TrayControl.xml` and `TrayControlFlow.xml` (194 `.acs3` skins have the first,
+  111 of them the second; Desktop Player's catalog picture shows both, #1301): `Shape.miniPlayer` makes
+  both kinds, and a layout that takes no room is none.
   `QFIClient` (quick file info) and `PlaylistFrame` (the detached playlist's title bar, over
   `PlsTopDock`) are AIMP's windows; `PlsMenu` and `PlsClose` are that title bar's keys even where `[Parents]` names
   `MAIN` or `BTM` (AIMP 5.40's conversions of 24 skins, #1169). A panel clips what lies outside it.
@@ -215,6 +218,8 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   leaves out (`AllInOneMode=0`) is a window right of the player (`[EquaForm]`) that `EQBtn` and the
   equalizer's `HideBtn` show and hide. Version 2 has no layout files: the player over the playlist,
   its tabs over the top panel when `[SKIN_WIDTHS]` `TabCtrlIsUp`.
+- **Tab row's height.** With no bar picture of its own it is as tall as its tab, unless it docks in an item
+  drawn with a picture, whose height it keeps (Millenium v.2.0: 30 px under a 31-px tab).
 - **Tab row.** `[TabCtrl]` (version 2: `[SKIN_WIDTHS]`, the font in `[SKIN_FONTS]`): the lit tab starts
   `Offset` px in, its caption centred between `ActiveTabMargineOffset` + 2 px at each side and
   `ActiveTabTextOffset` down, as AIMP 5.40's conversions write it (#1169). The keys that scroll the tabs

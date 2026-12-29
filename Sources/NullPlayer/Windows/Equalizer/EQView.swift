@@ -37,6 +37,7 @@ class EQView: NSView {
     
     /// Region manager for hit testing
     private let regionManager = RegionManager.shared
+    private let tooltips = ClassicTooltips()
 
     /// Set when this view is mounted inside a `.wal` skin's own standard frame (B55). The frame
     /// draws the title bar, the close button and the window drag, so this view draws and hit-tests
@@ -47,7 +48,7 @@ class EQView: NSView {
     
     // MARK: - Layout Constants
     
-    private struct Layout {
+    struct Layout {
         static let titleBarHeight: CGFloat = 14
         
         // Toggle buttons
@@ -303,7 +304,7 @@ class EQView: NSView {
     /// horizontal ones, and only for a hosted view, which is as wide as the player it docks under
     /// (B55) rather than the 275 the classic artwork was cut for. Drawing and hit testing both read
     /// this, so they cannot disagree about where a slider is.
-    private struct Metrics {
+    struct Metrics {
         let onOff: NSRect
         let auto: NSRect
         let presets: NSRect
@@ -390,8 +391,17 @@ class EQView: NSView {
         return min(scaleX, scaleY)
     }
     
+    /// Where `rect` of the skin (top-down) is in this view, in the Classic family's own window: the
+    /// inverse of `convertToOriginalCoordinates`.
+    func viewRect(_ rect: NSRect) -> NSRect {
+        let size = Skin.baseEQSize, scale = scaleFactor
+        return NSRect(x: (bounds.width - size.width * scale) / 2 + rect.minX * scale,
+                      y: (bounds.height - size.height * scale) / 2 + (size.height - rect.maxY) * scale,
+                      width: rect.width * scale, height: rect.height * scale)
+    }
+
     /// Convert a point from view coordinates to original (unscaled) coordinates
-    private func convertToOriginalCoordinates(_ point: NSPoint) -> NSPoint {
+    func convertToOriginalCoordinates(_ point: NSPoint) -> NSPoint {
         let originalSize = Skin.baseEQSize
         let scale = scaleFactor
 
@@ -732,6 +742,13 @@ class EQView: NSView {
     }
 
     // MARK: - Public Methods
+
+    /// In the Classic family's own window only: another family's frame lays this view out its own way.
+    override func layout() {
+        super.layout()
+        guard WindowManager.shared.runningControllerFamily == .classic else { return }
+        tooltips.place(tooltipAreas, on: self, viewRect: viewRect)
+    }
 
     @objc func skinDidChange() {
         needsDisplay = true

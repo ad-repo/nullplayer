@@ -167,7 +167,7 @@ struct AIMPSkinDataflow {
         // bindings shows as they leave it (Loreen's playlist panel, saved hidden, is the one AIMP
         // shows), as `isShown` draws it.
         if let open = gatesOpen(skin.index.byName[name]?.gates ?? [], of: name, depth: depth + 1) {
-            if !open { return 0 }
+            if !open { return isShownPage(name, depth: depth + 1) ? 1 : 0 }
             if skin.index.loopItems.contains(name) { return isOnActivePage(name, depth: depth + 1) ? 1 : 0 }
         }
         return startValue(name, depth: depth)
@@ -199,6 +199,15 @@ struct AIMPSkinDataflow {
     func isOnActivePage(_ item: String, depth: Int = 0) -> Bool {
         guard let tab = skin.index.tabOf[item] else { return true }
         return activePage(tab.group, depth: depth) == tab.index
+    }
+
+    /// Whether `item` is a tabbed group's page, and the one the group is on. Such a page shows with its own
+    /// `Visibility` bindings off: a group always shows a page. CyberLink PowerPlayer's black and silver looks are
+    /// two pages, each on by the page number of its colours, 0 as the skin opens, and
+    /// AIMP 5.40 shows the one its group is on. Read off, everything drawn in either look was gone (#1299).
+    func isShownPage(_ item: String?, depth: Int = 0) -> Bool {
+        guard let item, skin.index.tabOf[item] != nil else { return false }
+        return isOnActivePage(item, depth: depth)
     }
 
     /// Whether every one of `gates`, `item`'s `Visibility` bindings, reads non-zero, its mirror's
