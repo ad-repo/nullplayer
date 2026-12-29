@@ -194,7 +194,9 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   track is `<Object>_sel`, its thumb `<Object>_thumb` (one frame). Digit strips (`time`, `BRINFO`;
   `SRINFO` borrows `BRINFO`'s) are 13 glyphs as AIMP 3's. The equalizer's bands share
   `AIMPSlider9`'s picture when they have none. `PlaylistRating` is four states of one star, the first
-  an unrated track's.
+  an unrated track's. The Mini Player's level meters (`TrayLC`, `TrayRC`) are two states one below the
+  other, unlit then lit, in 211 of the catalog's 212 (#1297). A panel's picture often keeps a flat red or
+  brown where an object goes: seeing it means that object, or one state of it, is not drawn.
 - **Panels.** An object's `[Parents]` value is its panel: `MAIN` is `MainClient` over `BottomDock`
   (two stacked states, the second docked to the playlist; the dock keeps its own width, even past
   `MainClient`'s: Hameleon All-In-One's 348 px under a 338-px player), `EQ` is `MainEquaFrame`
@@ -215,7 +217,10 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   its tabs over the top panel when `[SKIN_WIDTHS]` `TabCtrlIsUp`.
 - **Tab row.** `[TabCtrl]` (version 2: `[SKIN_WIDTHS]`, the font in `[SKIN_FONTS]`): the lit tab starts
   `Offset` px in, its caption centred between `ActiveTabMargineOffset` + 2 px at each side and
-  `ActiveTabTextOffset` down, as AIMP 5.40's conversions write it (#1169). An AIMP 3.0 skin
+  `ActiveTabTextOffset` down, as AIMP 5.40's conversions write it (#1169). The keys that scroll the tabs
+  are `TCP` (‹) and `TCN` (›), four states a picture, at the row's top: both at its right end with
+  `ScrollBtnPlacement` 0 or none, one at each end with 1, the tabs in the room between; dim (the fourth
+  state) while every tab is in view. Matches AIMP 5.40 on 14 skins, both placements (#1298). An AIMP 3.0 skin
   with no `[TabCtrl]` keys gets `TabRow`'s defaults (no offsets, left-aligned, the standard font);
   AIMP's own are not measured, as no corpus skin lacks them.
 - **Sizing.** Version 3 sizes when `[File] FormDisableResizing=0`. Version 2 has no such key and
