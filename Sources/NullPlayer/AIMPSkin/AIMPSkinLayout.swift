@@ -257,11 +257,13 @@ final class AIMPSkinLayout {
         case shown
     }
 
-    init(flow: AIMPSkinDataflow, interaction: AIMPSkinInteraction = .init(), leastPages: LeastPages = .unlessOff,
-         leastWindow: CGSize? = nil) {
+    /// `form`: the form laid out, whose companion's page policy the layout takes (`AIMPSkin.leastPages(form:)`),
+    /// so its measure and its placement agree; `leastPages` overrides it for a measure of its own.
+    init(flow: AIMPSkinDataflow, form formName: String? = nil, interaction: AIMPSkinInteraction = .init(),
+         leastPages: LeastPages? = nil, leastWindow: CGSize? = nil) {
         self.flow = flow
         self.interaction = interaction
-        self.leastPages = leastPages
+        self.leastPages = leastPages ?? flow.skin.leastPages(form: formName)
         self.leastWindow = leastWindow
     }
 

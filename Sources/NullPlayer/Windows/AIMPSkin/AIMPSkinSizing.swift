@@ -299,9 +299,9 @@ struct AIMPSkinSizing {
             // page beside its 342-px deck, which declares no minimum of its own): not the least any
             // page of theirs might need (ClassicPro's 346-px view, though its bottom bar's 503-px page
             // is not shown).
-            let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: refit.state)).size(form).width
+            let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: refit.state), form: refit.form).size(form).width
             let start = measuresStartWidth
-                ? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).size(form).width : nil
+                ? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), form: refit.form).size(form).width : nil
             return .pages(natural: AIMPSkinRenderer.naturalSize(skin, form: refit.form, state: refit.state), shownWidth: shown,
                           startWidth: start, fixedWidth: AIMPSkinRenderer.fixedWidth(skin, form: refit.form, state: refit.state),
                           collapsed: AIMPSkinRenderer.collapsedHeight(skin, form: refit.form, state: refit.state),

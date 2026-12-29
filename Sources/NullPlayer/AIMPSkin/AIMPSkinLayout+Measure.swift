@@ -75,7 +75,7 @@ extension AIMPSkinLayout {
         let holds = layout.sizesToContent(least: true)
         let tabbed = item.isTabbedGroup
         let shown = AIMPSkinAlignment.participants(item.items, of: item, pages: .everyElseFirst, index: skin.index) {
-            holds && $0.savedShown && !self.hiddenWithPage($0) && (!self.hiddenBySkinState($0) || self.drawsAsShownPage($0))
+            holds && (($0.savedShown && !self.hiddenBySkinState($0)) || self.drawsAsShownPage($0)) && !self.hiddenWithPage($0)
                 && self.siteHolds($0) && !self.yieldsWhenSmall($0)
         }
         // A tabbed group showing an empty page, an "off" page beside a panel, takes no room, as
@@ -204,7 +204,7 @@ extension AIMPSkinLayout {
     }
 
     /// Whether `item` is the page its group shows, which a Mini Player measures though its skin-state gate is closed
-    /// (`LeastPages.shown`): the page is drawn then, as `flow.isShownPage` reads it.
+    /// or it was saved hidden (`LeastPages.shown`): the page is drawn then, as `flow.isShownPage` reads it.
     func drawsAsShownPage(_ item: AIMPSkinItem) -> Bool {
         leastPages == .shown && flow.isShownPage(item.name)
     }

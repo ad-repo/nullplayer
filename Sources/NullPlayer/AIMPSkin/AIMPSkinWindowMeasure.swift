@@ -20,9 +20,8 @@ extension AIMPSkinRenderer {
         if let rootName, form.item(named: rootName) == nil { return nil }
         let root = rootName.flatMap(form.item(named:)) ?? form
         let flow = AIMPSkinDataflow(skin: skin, host: .init(), state: state)
-        let docking = AIMPSkinLayout(flow: flow)
+        let docking = AIMPSkinLayout(flow: flow, form: formName)
         let measure = NaturalSize(skin: skin, layout: docking)
-        let leastPages = skin.companions.first { $0.name == formName }?.leastPages ?? .unlessOff
         var search = measure.search(root, revealing: false)
         let revealed = search.measured == nil
         if revealed {
@@ -61,13 +60,13 @@ extension AIMPSkinRenderer {
         // window: 488-px bars around a 172-px tab column; RealPlayer 11's all-in-one main form: a
         // 360-px playlist between its menu bar and its 88-px transport panel).
         guard rootName == nil else { return size }
-        let docked = AIMPSkinLayout(flow: docking.flow, leastPages: leastPages).leastWindowSize(root)
+        let docked = AIMPSkinLayout(flow: docking.flow, form: formName).leastWindowSize(root)
         let pictured = size.width
         size = CGSize(width: max(size.width, docked.width), height: max(size.height, docked.height))
         // A Mini Player is no bigger than the page it shows adds up to, whatever its other pages or its first
         // picture: AIMP 5.40 opens GrooveM2's 450 wide (its bar page is 512), Mareala4's 342 (picture 571), W10's
         // 302 (446) and Magmatic 2's 513 (741) (#1303).
-        if leastPages == .shown {
+        if docking.leastPages == .shown {
             let opening = docking.openingSize(root)
             size = CGSize(width: min(size.width, max(opening.width, docked.width)), height: min(size.height, max(opening.height, docked.height)))
         }
@@ -95,7 +94,7 @@ extension AIMPSkinRenderer {
         // where the page takes the room, and so shows them.
         func keysCut(_ size: CGSize) -> CGFloat {
             guard Int(size.width) > 0, Int(size.height) > 0 else { return 0 }
-            let measuring = AIMPSkinLayout(flow: docking.flow)
+            let measuring = AIMPSkinLayout(flow: docking.flow, form: formName)
             measuring.keysOutlive = true
             return measuring.tree(size: size, form: formName).map { keyShortfall($0.root) } ?? 0
         }
@@ -185,9 +184,8 @@ extension AIMPSkinRenderer {
     static func scriptedNatural(_ skin: AIMPSkin, form formName: String? = nil, natural: CGSize, state: AIMPSkinState) -> CGSize {
         guard let form = skin.index.form(formName),
               state.script.layouts.keys.contains(where: { form.item(named: $0) != nil }) else { return natural }
-        let leastPages = skin.companions.first { $0.name == formName }?.leastPages ?? .unlessOff
-        let opened = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), leastPages: leastPages).leastWindowSize(form)
-        let least = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state), leastPages: leastPages).leastWindowSize(form)
+        let opened = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), form: formName).leastWindowSize(form)
+        let least = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state), form: formName).leastWindowSize(form)
         func side(_ natural: CGFloat, opened: CGFloat, least: CGFloat) -> CGFloat {
             natural == opened ? max(least, 1) : max(natural, least)
         }
@@ -204,7 +202,7 @@ extension AIMPSkinRenderer {
     static func mostSize(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGSize {
         let unbounded = CGSize(width: CGFloat.infinity, height: .infinity)
         guard let form = skin.index.form(formName) else { return unbounded }
-        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state), form: formName)
         func most(_ item: AIMPSkinItem, depth: Int) -> CGSize {
             let written = layout.layout(of: item)
             func side(_ size: CGFloat?, _ maximal: CGFloat?) -> CGFloat {
@@ -246,7 +244,7 @@ extension AIMPSkinRenderer {
         guard let form = skin.index.form(formName) else { return nil }
         // In a format whose windows keep their width, all of it (`AIMPSkinDialect.windowWidthFixed`).
         if skin.index.dialect.windowWidthFixed { return skin.naturalSize(form: formName)?.width }
-        let docking = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        let docking = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state), form: formName)
         return fixedWidth(of: form, holdsWindow: true, docking: docking)
     }
 
@@ -263,13 +261,13 @@ extension AIMPSkinRenderer {
     /// `NOT` its `Visibility`) takes the height too: held only when neither takes it.
     static func collapsedHeight(_ skin: AIMPSkin, form formName: String? = nil, state: AIMPSkinState) -> CGFloat? {
         guard let form = skin.index.form(formName) else { return nil }
-        let now = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state))
+        let now = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: state), form: formName)
         var unhidden = state
         unhidden.script.autoHidden = []
         guard !now.stretchesDown(form),
-              !AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: unhidden)).stretchesDown(form),
+              !AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: unhidden), form: formName).stretchesDown(form),
               skin.startStretching[formName ?? ""]
-                ?? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init())).stretchesDown(form) else { return nil }
+                ?? AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), form: formName).stretchesDown(form) else { return nil }
         let height = now.size(form).height.rounded(.up)
         return height >= AIMPSkinPolicy.leastWindowSide ? height : nil
     }
@@ -335,12 +333,12 @@ extension AIMPSkinRenderer {
         // window's `natural` size was measured too), not as `state` shows it: kept as measured, since a
         // change here moves the window's height.
         if let hidden = skin.index.collapsibleItems.first(where: { form.item(named: $0) != nil && flow.value($0, "Visibility") == 0 }),
-           let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()))
+           let shown = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: .init()), form: formName)
                .tree(size: natural, form: formName)?.offers.namedRects[hidden] {
             return CGSize(width: natural.width, height: max(1, natural.height - shown.height))
         }
         guard skin.index.hiddenItems.contains(where: { form.item(named: $0) != nil && flow.value($0, "Visibility") != 0 }),
-              let tree = AIMPSkinLayout(flow: flow).tree(size: natural, form: formName) else { return natural }
+              let tree = AIMPSkinLayout(flow: flow, form: formName).tree(size: natural, form: formName) else { return natural }
         let rects = tree.offers.namedRects
         let bottom = form.items.compactMap { $0.name.flatMap { rects[$0] }?.maxY }.max() ?? 0
         return CGSize(width: natural.width, height: min(max(natural.height, bottom.rounded(.up)), natural.height * 4))
@@ -380,7 +378,7 @@ extension AIMPSkinRenderer {
         var size = size
         for _ in 0..<AIMPSkinPolicy.listGrowthSteps {
             guard Int(size.width) > 0, Int(size.height) > 0,
-                  let tree = AIMPSkinLayout(flow: flow).tree(size: size, form: formName) else { break }
+                  let tree = AIMPSkinLayout(flow: flow, form: formName).tree(size: size, form: formName) else { break }
             let lack = shortfall(tree)
             guard lack > 1 else { break }
             size.height = min(ceiling, size.height + lack)

@@ -211,6 +211,43 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
         XCTAssertEqual(view.sizing.canvas, CGSize(width: 200, height: 150), "the script's height does not undo the panel's")
     }
 
+    /// A Mini Player measures the page its group shows even when that page was saved hidden: the page is drawn, so
+    /// its sibling (512 wide) is not the one the window is held to (450 for a page of 450, the comment's example).
+    @MainActor func testAMiniPlayerMeasuresASavedHiddenPageItShows() throws {
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
+        let page = { (name: String, size: String, hidden: Bool) in
+            let saved = hidden ? #"<property name="InitialVisible" value="False"/>"# : ""
+            return #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/>\#(saved)<property name="SizeMinimal" value="\#(size)"/></properties><controls><control class="Button" name="\#(name)Key"/></controls></item>"#
+        }
+        let form = #"<layout><items><item class="LayoutTabbedGroup" name="Pages"><items>\#(page("Player", "450,170", true) + page("Bar", "512,60", false))</items></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"/></forms></schema>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("TrayControl.xml", form)]))
+        var state = AIMPSkinState()
+        state.script["Pages"].activePage = 0
+        let flow = AIMPSkinDataflow(skin: skin, host: AIMPSkinHostState(), state: state)
+        let root = try XCTUnwrap(skin.index.form("TrayControl"))
+        XCTAssertEqual(AIMPSkinLayout(flow: flow, leastPages: .shown).leastWindowSize(root), CGSize(width: 450, height: 170),
+                       "the saved-hidden page the group shows is drawn, so it is measured")
+    }
+
+    /// A Mini Player places its clients by the page policy it is measured by: a tabbed group's 300-px alternate page
+    /// does not push the 100-px client after it out of the 200-px window it is measured at (the comment's example).
+    @MainActor func testAMiniPlayerPlacesItsClientsAtThePagesItMeasures() throws {
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
+        let page = { (name: String, size: String) in
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="\#(size)"/></properties><controls><control class="Button" name="\#(name)Key"/></controls></item>"#
+        }
+        let row = #"<layout><items><item class="LayoutContainer" name="Row"><properties><property name="LayoutDirection" value="ldHorizontal"/></properties><items>"#
+            + #"<item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties><items>\#(page("Player", "100,100") + page("Alt", "300,100"))</items></item>"#
+            + #"<item class="LayoutContainer" name="Second"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,100"/></properties></item>"#
+            + #"</items></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"/></forms></schema>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("TrayControl.xml", row)]))
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 100), form: "TrayControl"))
+        let second = try XCTUnwrap(frame.namedRects["Second"])
+        XCTAssertLessThanOrEqual(second.maxX, 200, "the client stays inside the window the page it shows measures")
+    }
+
     func testCassette3DGrowsForItsVUMeters() throws {
         let skin = try AIMPCorpusSkin.load("Cassette-3D.acs4")
         let natural = try XCTUnwrap(skin.naturalSize(form: nil))

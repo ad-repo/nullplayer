@@ -89,7 +89,7 @@ extension AIMPSkinScript {
             if laidOut[key] == nil {
                 let place = host.places[formName ?? AIMPFormRole.mainForm]?.size
                 let size = place ?? AIMPSkinRenderer.naturalSize(skin, form: formName, state: state)
-                laidOut[key] = size.flatMap { AIMPSkinLayout(flow: flow).tree(size: $0, form: formName)?.offers.namedRects } ?? [:]
+                laidOut[key] = size.flatMap { AIMPSkinLayout(flow: flow, form: formName).tree(size: $0, form: formName)?.offers.namedRects } ?? [:]
             }
             let rects = laidOut[key] ?? [:]
             if let rect = rects[name] { return CGSize(width: abs(rect.width), height: abs(rect.height)) }
