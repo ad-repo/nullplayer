@@ -38,6 +38,7 @@ class PlaylistView: NSView {
 
     /// Region manager
     private let regionManager = RegionManager.shared
+    private let tooltips = ClassicTooltips()
 
     /// Button being pressed (for visual feedback)
     private var pressedButton: SkinRenderer.PlaylistButtonType?
@@ -243,6 +244,7 @@ class PlaylistView: NSView {
         super.layout()
         fitScrollOffsetToStyle()
         updateCurrentTrackTextWidth()
+        placeTooltips()
     }
 
     override func viewDidMoveToWindow() {
@@ -1108,7 +1110,16 @@ class PlaylistView: NSView {
         fitScrollOffsetToStyle()
         updateCurrentTrackTextWidth()
         playlistMarqueeLayer?.skinTextImage = WindowManager.shared.currentSkin?.text
+        placeTooltips()
         needsDisplay = true
+    }
+
+    /// The Classic family's own playlist only (`canChooseStyle`).
+    private func placeTooltips() {
+        guard canChooseStyle else { return }
+        let size = effectiveWindowSize
+        tooltips.place(ClassicTooltips.playlistAreas(size: size, closeWidth: Layout.closeWidth, winampStyle: isWinampStyle),
+                       of: size, on: self)
     }
 
     // MARK: - Hit Testing

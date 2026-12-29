@@ -168,6 +168,7 @@ class MainWindowView: NSView {
 
     /// Region manager for hit testing
     private let regionManager = RegionManager.shared
+    private let tooltips = ClassicTooltips()
 
     /// Skin renderer
     private var renderer: SkinRenderer {
@@ -1019,6 +1020,7 @@ class MainWindowView: NSView {
         super.layout()
         updateMarqueeLayerFrame()
         updateMetalOverlayFrame()
+        tooltips.place(ClassicTooltips.mainWindowAreas, of: Skin.baseMainSize, on: self)
     }
 
     override func draw(_ dirtyRect: NSRect) {

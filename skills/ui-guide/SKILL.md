@@ -127,6 +127,14 @@ private func convertToWinampCoordinates(_ point: NSPoint) -> NSPoint {
 }
 ```
 
+## Classic Tooltips
+
+`Windows/ClassicTooltips/ClassicTooltips.swift` names every control of the Classic main window, equalizer and playlist
+with standard macOS tooltips, always on. A new control needs its text there; a key appears only if that window's own
+`keyDown` answers it. Each view calls `place(_:of:on:)` on every layout, with the areas that take its clicks in skin
+coordinates. Playlist rows have none, since a tooltip would cover the next songs. The same views inside another
+family's frame (`.wal`, `.wmz`) get none. Covered by `ClassicTooltipsTests`.
+
 ## Skin File Structure
 
 `.wsz` files are ZIP archives containing:

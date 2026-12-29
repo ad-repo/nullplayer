@@ -11,6 +11,9 @@
   browser controls the player, with no app to install: play, seek, volume, shuffle, repeat, the sleep timer, the
   queue, and search over every connected source. Off by default, and only for paired phones. The connection
   isn't encrypted, so use it on a network you trust (#1273).
+- **Tooltips in Classic skins.** Rest the pointer on a button or slider of the main window, equalizer or playlist to see what
+  it is, with its key where it has one, such as "Stop (V)", and a slider's value, such as "Volume: 60%". Handy in the
+  skins that draw their buttons as something else (#1314).
 - **Marble Mode.** **Windows ▸ Marble Mode** turns every open window into a glass marble showing that window, which
   drops to the bottom of the screen. Toss them around; double-click one and the windows come back where they
   were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
