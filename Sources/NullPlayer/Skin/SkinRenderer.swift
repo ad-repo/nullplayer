@@ -52,9 +52,9 @@ class SkinRenderer {
         if let mainImage = skin.main {
             // Some skins' main.bmp is larger than the window, with art Winamp never shows below or to the
             // right of it: only the window's part is drawn. A side that is too short is stretched to cover.
-            let shown = NSSize(width: min(mainImage.size.width, SkinElements.mainWindowSize.width),
-                               height: min(mainImage.size.height, SkinElements.mainWindowSize.height))
-            drawSprite(from: mainImage, sourceRect: NSRect(origin: .zero, size: shown), to: bounds, in: context)
+            let shown = NSRect(origin: .zero, size: mainImage.size)
+                .intersection(NSRect(origin: .zero, size: SkinElements.mainWindowSize))
+            drawSprite(from: mainImage, sourceRect: shown, to: bounds, in: context)
         } else {
             // Draw fallback background
             drawFallbackMainBackground(in: context, bounds: bounds, isActive: isActive)

@@ -31,11 +31,7 @@ final class ClassicMainBackgroundTests: XCTestCase {
                 bytes += [pixel.red, pixel.green, pixel.blue, 255]
             }
         }
-        let provider = try XCTUnwrap(CGDataProvider(data: Data(bytes) as CFData))
-        let sheet = try XCTUnwrap(CGImage(width: size.width, height: size.height, bitsPerComponent: 8, bitsPerPixel: 32,
-                                          bytesPerRow: size.width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                          bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                                          provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let sheet = try WMPSkinTestSupport.image(premultipliedRGBA: bytes, width: size.width, height: size.height)
         let renderer = SkinRenderer(skin: Self.skin(main: NSImage(cgImage: sheet, size: NSSize(width: size.width, height: size.height))),
                                     smoothPixelArt: smooth)
         guard smooth else { return try draw(renderer) }
