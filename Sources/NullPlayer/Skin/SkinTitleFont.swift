@@ -27,32 +27,16 @@ extension SkinElements.TextFont {
     /// space, as it always has.
     static let drawableCharacters = Set(cells.keys).union([","])
 
-    /// Uppercase characters with no compatibility decomposition onto the glyph set.
-    private static let standIns: [Character: String] = [
-        "‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'", "`": "'", "´": "'",
-        "“": "\"", "”": "\"", "„": "\"", "‟": "\"", "″": "\"", "«": "\"", "»": "\"",
-        "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "―": "-", "−": "-",
-        "Ø": "O", "Æ": "AE", "Œ": "OE", "Ł": "L", "Đ": "D", "Ð": "D", "Þ": "TH",
-    ]
-
     /// `text` spelled in `drawableCharacters`, or nil when some character has no stand-in.
     static func bitmapText(_ text: String) -> String? {
         var folded = ""
         for character in text.uppercased() {
-            guard let drawable = drawable(character) else { return nil }
+            guard let drawable = BitmapFontSpelling.spelling(of: character, hasCell: drawableCharacters.contains) else {
+                return nil
+            }
             folded += drawable
         }
         return folded
-    }
-
-    private static func drawable(_ character: Character) -> String? {
-        if drawableCharacters.contains(character) { return String(character) }
-        if let standIn = standIns[character] { return standIn }
-        // NFKD splits `É` into `E` + accent and `Ⅱ` into `II`; drop the accents, keep the letters.
-        let scalars = String(character).decomposedStringWithCompatibilityMapping.unicodeScalars
-            .filter { $0.properties.generalCategory != .nonspacingMark }
-        let base = String(String.UnicodeScalarView(scalars)).uppercased()
-        return !base.isEmpty && base.allSatisfy(drawableCharacters.contains) ? base : nil
     }
 
     /// The colour of the skin's lettering: the pixel of the `A` cell least like the space cell. A
