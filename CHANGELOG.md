@@ -71,6 +71,8 @@
   hide the second (#1255).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
+- **Oversized Classic skins.** A skin whose main window picture is larger than the window, such as Pioneer Wood,
+  lines up with its buttons. The whole picture was squeezed into the window (#1313).
 
 ## 1.1.1
 
