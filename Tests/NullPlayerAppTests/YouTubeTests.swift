@@ -806,6 +806,16 @@ final class YouTubeTests: XCTestCase {
         XCTAssertEqual(rows.map(\.info), [nil, "1:15", nil, nil, nil])
         XCTAssertEqual(rows.map(\.hasChildren), [true, false, false, false, false])
 
+        // Flow and Tiles show the channel as a container and its uploads as leaves; in a search they
+        // take the level under the header as their root
+        let items = rows.map { LibraryBrowserItem($0) }
+        XCTAssertTrue(items.allSatisfy(\.isArtItem))
+        XCTAssertEqual(items.map(\.isVideoContainer), [true, false, false, false, false])
+        XCTAssertEqual(items.map(\.type.artAspect), [1] + Array(repeating: LibraryArtItem.videoAspect, count: 4))
+        let result = YouTubeChannelSearchResult(channelId: "UC1", handle: "@ch", title: "Chan", followerCount: nil,
+                                                avatarURL: nil)
+        XCTAssertEqual(YouTubeRowBuilder(expanded: [], uploads: [:]).channelSearch([result]).map(\.indentLevel), [0, 1])
+
         // The Local search's download rows carry the same markers
         let found = YouTubeRowBuilder(expanded: [], uploads: [:]).localSearch(query: "film", excluding: [])
         let download = try XCTUnwrap(found.first { $0.id == "youtube-download-film" })

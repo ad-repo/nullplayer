@@ -26,6 +26,11 @@ final class RipJobCenter {
 
     var runningCount: Int { jobs.filter { !$0.phase.isFinished }.count }
 
+    /// How far the newest running job for `url` has got, or nil while its phase reports nothing.
+    func fraction(ofDownload url: URL) -> Double? {
+        jobs.first { !$0.phase.isFinished && $0.request.url == url }?.fraction
+    }
+
     /// Whether running jobs show rows in the top-right notification panel. Off by default.
     var showsActivityNotifications: Bool {
         get { UserDefaults.standard.bool(forKey: Self.showsActivityNotificationsKey) }

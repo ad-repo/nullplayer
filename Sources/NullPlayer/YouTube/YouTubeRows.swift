@@ -39,7 +39,8 @@ struct YouTubeRowBuilder {
         channels.flatMap { channelRows($0, id: "youtube-channel-\($0.id)", title: $0.title, indentLevel: 0) }
     }
 
-    /// The YouTube source's Search tab: channel results under one header. A result already
+    /// The YouTube source's Search tab: channel results under one header, a level below it as every
+    /// search's results are (Flow and Tiles take that level as their root). A result already
     /// subscribed is shown as its subscription, so every channel row — here or on the Channels
     /// tab — carries a subscription's own `id` when there is one, and expand/preview/download
     /// reuse the Channels-tab paths.
@@ -53,7 +54,7 @@ struct YouTubeRowBuilder {
             let info = result.infoText
             return channelRows(channel, id: "youtube-search-\(result.channelId)", title: result.channel.title,
                                titlePrefix: subscription != nil ? "✓" : nil,
-                               info: info.isEmpty ? nil : info, indentLevel: 0)
+                               info: info.isEmpty ? nil : info, indentLevel: 1)
         }
     }
 
