@@ -249,6 +249,12 @@ actor EQCastCache {
         guard rename(part.path, file.path) == 0 else { throw RenderError(reason: "rename failed: \(errno)") }
     }
 
+    /// Whether `encode` can take the file: it opens, has audio, and is mono or stereo.
+    static func canEncode(_ url: URL) -> Bool {
+        guard let file = try? AVAudioFile(forReading: url) else { return false }
+        return file.length > 0 && file.processingFormat.channelCount <= 2
+    }
+
     /// 16-bit FLAC at the source's rate: Sonos S1 decodes only 16-bit FLAC, and any device may play it.
     /// Writing from an Int16 buffer is what makes Core Audio encode 16-bit; Float32 input gives 24.
     /// `start` and `end`, in seconds, take a stretch of the file; a nil `curve` leaves the sound as it is.

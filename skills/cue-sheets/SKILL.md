@@ -61,6 +61,8 @@ teardown, so a cue song that replaces a video cast keeps its own cut; its reques
 
 - The cut is made when the song is cast: about 0.25 s per minute of audio in a debug build, so a 25-minute
   song takes about 6 s.
+- The same path writes a whole local `.opus` file as FLAC for Sonos, which cannot decode Opus
+  (`sonos-casting` § *Format Compatibility*).
 - EQ Cast leaves cue songs out: they are cast without their EQ profile. More than two channels cannot be cut.
 - The sheet's last song has no end mark. `Track.filling` takes its length as the file's less its start.
 - Measured on Sonos (2026-12-26, #1249). Not run on Chromecast or DLNA.
