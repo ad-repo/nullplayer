@@ -95,6 +95,31 @@ final class CoverFlowViewTests: XCTestCase {
         XCTAssertEqual(covers.map(\.contentsGravity), [.resizeAspect])
     }
 
+    /// A rebuild that only changes the busy state keeps the art; another source for the item loads again.
+    func testRebuildKeepsTheArtOfAnItemWithTheSameSource() async {
+        let art = NSImage(size: NSSize(width: 16, height: 9), flipped: false) { _ in true }
+        var loads: [String] = []
+        func item(key: String, busy: LibraryArtBusy? = nil) -> LibraryArtItem {
+            let source = LibraryRowThumbnails.Source.item(key: key, server: nil, owner: self) { @MainActor in
+                loads.append(key)
+                return art
+            }
+            return LibraryArtItem(id: "video", title: "Video", subtitle: "", cachedArtwork: { nil }, art: source, busy: busy)
+        }
+        let view = CoverFlowView()
+        view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
+        func show(_ item: LibraryArtItem) async {
+            view.setItems([item])
+            view.layout()
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        await show(item(key: "a"))
+        await show(item(key: "a", busy: .indeterminate))
+        XCTAssertEqual(loads, ["a"])
+        await show(item(key: "b"))
+        XCTAssertEqual(loads, ["a", "b"])
+    }
+
     func testBelowCoverLabelPlacementMovesTitleAboveBottomBand() throws {
         let view = CoverFlowView()
         view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)

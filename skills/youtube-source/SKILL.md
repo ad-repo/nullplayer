@@ -251,15 +251,20 @@ start from.
 - **Never cropped** (user's rule, 2026-12-29): a video's card is 16:9 (`ItemType.artAspect`,
   `LibraryArtItem.videoAspect`), and is fitted whole where a level mixes videos with square cards.
 - Rows and cards share the larger image: `rowThumbnailSource(for:)` asks for the video's `hq720`
-  thumbnail and a 512 px avatar, and a row cuts its square thumbnail from it.
+  thumbnail and a 512 px avatar, and a row cuts its square thumbnail from it. A video whose `hq720` fails to
+  load falls back to its `mqdefault` row thumbnail (`LibraryRowThumbnails.Source.video`).
 - The title carries the row's markers (`♫` / `▶` / `✓`).
 - **Loading**: `LibraryBrowserActions.artBusy(of:)` gives a card whose uploads or download are being
   fetched its `LibraryArtItem.busy` (`.indeterminate` for uploads, `.progress` for a download): "Loading…" as
   its subtitle and, over the dimmed art, `ArtBusyLayer`, which is the list's own spinner
   (`LibraryBrowserListPainter.drawSpinner`) with the download's percentage
-  (`RipJobCenter.fraction(ofDownload:)`; uploads and conversion report none). ‹ Back inside a loading channel
+  (`RipJobCenter.fraction(ofDownload:)`; uploads report none). Once yt-dlp starts a post-processor
+  (`[ExtractAudio]`, `[Merger]`, `[Metadata]`…, see `YtDlpProgressReader`), the job reports its
+  `.converting` phase, which clears the fraction: the card shows the spinner with no percentage, and the Rip
+  window and notification row say "Converting". ‹ Back inside a loading channel
   carries it too. `LibraryBrowserCoordinator` steps it with the rows' spinners, and its `busyChanged` rebuilds
-  the cards when a fetch starts or ends.
+  the cards when a fetch starts or ends; a rebuilt card keeps the art it has drawn for the same item and source
+  (`CoverFlowView.setItems`), so it does not load again.
 
 #### Column rendering (Channels tab)
 

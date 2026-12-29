@@ -136,6 +136,12 @@ final class CoverFlowView: NSView, LibraryArtView {
         let previousFirstId = items.first?.id
         let previousLastId = items.last?.id
         let previousCount = items.count
+        // Art already drawn is kept for an item that stays with the same source, so a rebuild that
+        // only changes busy state (a download starting or ending) does not load the covers again.
+        var shownArt: [String: (key: String?, image: NSImage)] = [:]
+        for (index, image) in loadedImages where items.indices.contains(index) {
+            shownArt[items[index].id] = (items[index].art?.key, image)
+        }
         items = newItems
         widestAspect = newItems.widestAspect
 
@@ -146,7 +152,10 @@ final class CoverFlowView: NSView, LibraryArtView {
             lastApproachingEndItemCount = nil
         }
 
-        loadedImages.removeAll()
+        loadedImages = [:]
+        for (index, item) in newItems.enumerated() {
+            if let shown = shownArt[item.id], shown.key == item.art?.key { loadedImages[index] = shown.image }
+        }
         loadingIndices.removeAll()
         attemptedIndices.removeAll()
 
