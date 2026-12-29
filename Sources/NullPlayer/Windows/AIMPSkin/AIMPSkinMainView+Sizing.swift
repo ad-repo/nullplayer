@@ -3,24 +3,27 @@ import AppKit
 extension AIMPSkinMainView {
     // MARK: - Sizing
 
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        guard let edge = sizing.edge.map({ $0 * uiScale }) else { return }
-        let bounds = sizingBounds.isEmpty ? self.bounds : sizingBounds
-        // A view of fixed width sizes only down (Bento's basic view); one held to its height only
-        // across (RealPlayer 10 with its playlist hidden).
-        guard sizing.fixedWidth == nil else {
-            if sizing.sizesHeight { addCursorRect(NSRect(x: 0, y: bounds.maxY - edge, width: bounds.width, height: edge), cursor: .resizeUpDown) }
-            return
-        }
-        guard sizing.sizesHeight else {
-            addCursorRect(NSRect(x: bounds.maxX - edge, y: 0, width: edge, height: bounds.height), cursor: .resizeLeftRight)
-            return
-        }
-        addCursorRect(NSRect(x: bounds.maxX - edge, y: 0, width: edge, height: bounds.height - edge), cursor: .resizeLeftRight)
-        addCursorRect(NSRect(x: 0, y: bounds.maxY - edge, width: bounds.width - edge, height: edge), cursor: .resizeUpDown)
-        addCursorRect(NSRect(x: bounds.maxX - edge, y: bounds.maxY - edge, width: edge, height: edge),
-                      cursor: .diagonalResize(top: false, left: false))
+    /// The edges a press at `point` (window coordinates) sizes; nil where the press is not the skin's:
+    /// a subview owns the point (the library browser over the band), so AppKit gives it the press.
+    /// The cursor asks the same question as the press does, so it matches what a press would do.
+    func sizingEdges(atWindowPoint point: NSPoint) -> (right: Bool, bottom: Bool)? {
+        guard let superview, hitTest(superview.convert(point, from: nil)) === self else { return nil }
+        return sizing.edges(at: convert(point, from: nil), visible: sizingBounds.isEmpty ? bounds : sizingBounds, scale: uiScale)
+    }
+
+    /// The resize cursor a window point gets: the one its sizing band shows, nil off the band.
+    func sizingCursor(atWindowPoint point: NSPoint) -> NSCursor? {
+        sizingEdges(atWindowPoint: point).flatMap { .resize(horizontal: $0.right, vertical: $0.bottom, top: false, left: false) }
+    }
+
+    /// The band moved under a pointer that did not: a refit, a window move. Sets the cursor the pointer
+    /// would get now, but only when this window is the topmost one under the pointer.
+    func refreshSizingCursor() {
+        guard let window, press.target == nil, sizing.drag == nil else { return }
+        let screen = NSEvent.mouseLocation
+        guard window.frame.contains(screen),
+              NSWindow.windowNumber(at: screen, belowWindowWithWindowNumber: 0) == window.windowNumber else { return }
+        resizeCursor.update(sizingCursor(atWindowPoint: window.convertPoint(fromScreen: screen)))
     }
 
     /// Follows a sizing drag: the window grows from its top-left corner, never below the form's
@@ -83,9 +86,8 @@ extension AIMPSkinMainView {
             self.refits.measuring = false
             // A skin switched meanwhile (`skinDidChange`) is measured anew.
             if skin == self.generation.skin, self.sizing.apply(measure) {
-                // A form the user sizes has sizing cursors: a turn or a held height moves them.
-                if self.sizing.edge != nil { self.window?.invalidateCursorRects(for: self) }
                 self.invalidateContent()
+                self.refreshSizingCursor()
                 if redraws { self.refits.renderWaits = true }
             }
             // A script's sizes waited for it, and are set now, clamped to what the form shows. Dropped

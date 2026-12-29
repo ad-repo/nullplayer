@@ -37,6 +37,12 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **AIMP skins:** more windows can be made taller, and the edge to drag is easier to find (#1296):
+  - Most AIMP 2 skins (`.acs`), about 100 of them, such as Black Lineage 3 and Breeze, now resize from the
+    bottom edge. They were stuck at one height. A skin that turns resizing off still doesn't resize.
+  - On a skin with a soft shadow, such as Black Glass v3.1, the shadow next to the edge resizes the window
+    too, where dragging it moved the window. The resize cursor shows wherever a drag resizes;
+    at times it didn't.
 - **AIMP 2 skins (`.acs`):**
   - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
     an orange box in their place (#1298).

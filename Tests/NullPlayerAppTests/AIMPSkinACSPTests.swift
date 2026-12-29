@@ -609,6 +609,18 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertEqual(AIMPSkinRenderer.fixedWidth(skin, state: AIMPSkinState()), skin.naturalSize(form: nil)?.width)
     }
 
+    /// A version 3 skin sizes unless `FormDisableResizing` is 1, so one that leaves the key out sizes too (Black Lineage 3).
+    func testVersion3WindowsSizeUnlessTheSkinSaysNot() throws {
+        for (key, sizes) in [("", true), ("FormDisableResizing=0\n", true), ("FormDisableResizing=1\n", false)] {
+            let skin = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+                ("main.ini", Self.ini("[File]\n\(key)[Parents]\nPlayBtn=MAIN\n[PlayBtn]\nBounds=0,0,10,10\n")),
+                ("MainLayout.xml", Data("<item Align=\"top\" Level=\"0\" Control=\"MainFrame\"/>".utf8)),
+                ("MainClient.bmp", Self.solid(width: 40, height: 20)), ("PlayBtn.bmp", Self.solid(width: 10, height: 10)),
+            ]))
+            XCTAssertEqual(skin.index.sizing[""]?.edge, sizes ? 4 : nil, key)
+        }
+    }
+
     /// Version 2 has no `FormDisableResizing`, and AIMP 5.40 sizes its deck by height (Azenis 2, #1170).
     func testVersion2WindowsSizeByHeight() throws {
         let skin = try AIMPSkinLoader.load(data: Self.package(version: 2, entries: [

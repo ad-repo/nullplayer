@@ -67,10 +67,10 @@ final class AIMPSkinWindowTests: XCTestCase {
         var sizing = AIMPSkinSizing(minimum: CGSize(width: 100, height: 50), edge: 4)
         XCTAssertEqual(sizing.clamped(CGSize(width: 20, height: 900)), CGSize(width: 100, height: 200))
         let bounds = NSRect(x: 0, y: 0, width: 200, height: 100)
-        XCTAssertNil(sizing.edges(at: NSPoint(x: 100, y: 50), in: bounds, scale: 2), "the middle")
-        XCTAssertEqual(sizing.edges(at: NSPoint(x: 195, y: 50), in: bounds, scale: 2)?.right, true, "8 view points of band at 2x")
-        XCTAssertEqual(sizing.edges(at: NSPoint(x: 195, y: 95), in: bounds, scale: 2)?.bottom, true)
-        XCTAssertNil(AIMPSkinSizing().edges(at: NSPoint(x: 359, y: 95), in: bounds, scale: 1), "a form of fixed size")
+        XCTAssertNil(sizing.edges(at: NSPoint(x: 100, y: 50), visible: bounds, scale: 2), "the middle")
+        XCTAssertEqual(sizing.edges(at: NSPoint(x: 195, y: 50), visible: bounds, scale: 2)?.right, true, "8 view points of band at 2x")
+        XCTAssertEqual(sizing.edges(at: NSPoint(x: 195, y: 95), visible: bounds, scale: 2)?.bottom, true)
+        XCTAssertNil(AIMPSkinSizing().edges(at: NSPoint(x: 359, y: 95), visible: bounds, scale: 1), "a form of fixed size")
 
         sizing.drag = (NSPoint(x: 500, y: 500), sizing.canvas, true, true)
         // Screen points grow upward: down and right by 20 at 2x is 10 skin pixels each way.

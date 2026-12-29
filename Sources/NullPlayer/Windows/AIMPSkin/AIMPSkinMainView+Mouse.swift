@@ -19,6 +19,7 @@ extension AIMPSkinMainView {
 
     override func mouseMoved(with event: NSEvent) {
         guard press.target == nil else { return }
+        resizeCursor.update(sizingCursor(atWindowPoint: event.locationInWindow))
         let point = canvasPoint(event)
         interaction.hovered = inputFrame?.target(at: point)?.control
         pointerMoved(to: point)
@@ -39,6 +40,7 @@ extension AIMPSkinMainView {
 
     override func mouseExited(with event: NSEvent) {
         delegate?.skinView(self, pointerIsInside: false)
+        if sizing.drag == nil { resizeCursor.exit() }
         hoverTip.point(at: "", screenPoint: .zero)
         runMouseHandlers(at: nil)
         pointerMoved(to: nil)
@@ -47,8 +49,7 @@ extension AIMPSkinMainView {
 
     override func mouseDown(with event: NSEvent) {
         hoverTip.point(at: "", screenPoint: .zero)
-        if let edges = sizing.edges(at: convert(event.locationInWindow, from: nil), in: sizingBounds.isEmpty ? bounds : sizingBounds,
-                                    scale: uiScale) {
+        if let edges = sizingEdges(atWindowPoint: event.locationInWindow) {
             sizing.drag = (NSEvent.mouseLocation, sizing.canvas, edges.right, edges.bottom)
             return
         }
