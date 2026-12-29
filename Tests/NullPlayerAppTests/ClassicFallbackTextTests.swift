@@ -7,11 +7,7 @@ final class ClassicFallbackTextTests: XCTestCase {
     private static let size = NSSize(width: 275, height: 116)
     private static let scale = 4
 
-    private let renderer = SkinRenderer(skin: Skin(
-        main: nil, cbuttons: nil, monoster: nil, numbers: nil, numsEx: nil, playpaus: nil, posbar: nil,
-        shufrep: nil, text: nil, titlebar: nil, volume: nil, balance: nil, eqmain: nil, eqEx: nil, pledit: nil,
-        gen: nil, genFont: nil, libraryWindow: nil, nullPlayerLogo: nil, playlistColors: .default, visColors: [],
-        regions: nil, cursors: [:]))
+    private let renderer = SkinRenderer(skin: SkinLoader.shared.loadDefault())
 
     /// How many pixels are inked in each row `draw` inks, from the top, and where it inks, in skin points.
     private func ink(_ draw: (CGContext) -> Void) throws -> (rows: [Int], frame: NSRect) {
