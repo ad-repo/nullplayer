@@ -66,8 +66,9 @@ extension PlexampRenderer {
         func sign(_ n: PlexampSceneNode) {
             let shader = compiledShader(n)?.shader
             let picture = n.type == "art" ? artImage(n) : shader?.textures.contains("image") == true ? content.cover : nil
+            let arrays = shader?.textures.flatMap { (self.arrays(n, $0) ?? []).map(PlexampValue.array) } ?? []
             signature.layers.append(.init(node: ObjectIdentifier(n.node), frame: n.frame, state: Self.drawnKeys.map { stateValue(n, $0) },
-                                          uniforms: shader?.skinUniforms.map { uniform(n, $0.name).value } ?? [], picture: .init(image: picture)))
+                                          uniforms: (shader?.skinUniforms.map { uniform(n, $0.name).value } ?? []) + arrays, picture: .init(image: picture)))
             n.children.forEach(sign)
         }
         group.forEach(sign)

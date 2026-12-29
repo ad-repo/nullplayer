@@ -54,8 +54,8 @@ final class PlexampShaderTests: XCTestCase {
             if c == nil { Thread.sleep(forTimeInterval: 0.01) }
         }
         let compiled = try XCTUnwrap(c, "ready once compiled")
-        func run(_ color: UInt32) throws -> (red: UInt8, tag: [PlexampValue]) {
-            let r = try XCTUnwrap(runtime.run(compiled, key: "n", tag: [.color(color)], pixels: CGSize(width: 2, height: 2), scale: 1,
+        func run(_ color: UInt32) throws -> (red: UInt8, tag: PlexampShaderRuntime.Tag) {
+            let r = try XCTUnwrap(runtime.run(compiled, key: "n", tag: .init(values: [.color(color)]), pixels: CGSize(width: 2, height: 2), scale: 1,
                                               value: { _ in .color(color) }, inputs: [:]))
             return ((try XCTUnwrap(r.image.dataProvider?.data) as Data)[0], r.tag)
         }
@@ -63,7 +63,7 @@ final class PlexampShaderTests: XCTestCase {
         XCTAssertEqual(first.red, 255, "the node's first is waited for")
         for _ in 0..<50 {
             let r = try run(0xFF00_0000 | 0x0000_FF00)
-            XCTAssertEqual(r.red == 255, r.tag == [.color(0xFFFF_0000)], "a result is tagged with the values it was run for")
+            XCTAssertEqual(r.red == 255, r.tag == .init(values: [.color(0xFFFF_0000)]), "a result is tagged with the values it was run for")
             if r.red == 0 { return }
             Thread.sleep(forTimeInterval: 0.01)
         }
@@ -87,7 +87,7 @@ final class PlexampShaderTests: XCTestCase {
         _ = PlexampShaderPipelines.shared.lookup(source: source, library: nil, device: runtime.device, background: false)
         let shader = try runtime.compile("red", source: source, library: nil)
         for i in 0..<300 {
-            XCTAssertNotNil(runtime.run(shader, key: "node", tag: [], pixels: CGSize(width: 40 + i, height: 30), scale: 1,
+            XCTAssertNotNil(runtime.run(shader, key: "node", tag: .init(), pixels: CGSize(width: 40 + i, height: 30), scale: 1,
                                         value: { _ in .float(0) }, inputs: [:]))
         }
         XCTAssertLessThanOrEqual(runtime.running.count, 1)
@@ -189,6 +189,41 @@ final class PlexampShaderTests: XCTestCase {
             XCTAssertNil(pictures[0], "nothing to compare the first frame with")
             XCTAssertEqual(pictures[1] != nil, stays, opacity)
             for p in pictures[2...] { XCTAssertTrue(p === pictures[1], opacity) }
+        }
+    }
+
+    /// Two textures trading their arrays (one with rows, the other none) make the same rows in the same order; the tag
+    /// tells them apart by which texture has them.
+    func testTheTagTellsWhichTextureHoldsTheRows() {
+        let rows = [[1.0]]
+        let a = PlexampShaderRuntime.Tag.rows(of: ["a", "b"], in: ["a": .rows(rows)])
+        let b = PlexampShaderRuntime.Tag.rows(of: ["a", "b"], in: ["b": .rows(rows)])
+        XCTAssertNotEqual(a, b)
+        XCTAssertEqual(a, PlexampShaderRuntime.Tag.rows(of: ["a", "b"], in: ["a": .rows(rows)]))
+    }
+
+    /// A skin's own uniforms are the skin's to set, array-named or not; only the ones the translation adds (underscored) are left out.
+    func testASkinUniformNamedLikeAGeneratedOneIsStillASkinUniform() {
+        let uniform = { (name: String) in PlexampTranslatedShader.Uniform(name: name, type: "float", count: nil, offset: 0) }
+        let shader = PlexampTranslatedShader(source: "", uniforms: ["gain_arr", "pic_xf", "pic_size", "pic_arr", "_pic_xf", "_pic_size", "_pic_arr", "_scale"].map(uniform),
+                                             textures: ["pic"], bufferSize: 0)
+        XCTAssertEqual(shader.skinUniforms.map(\.name), ["gain_arr", "pic_xf", "pic_size", "pic_arr"])
+    }
+
+    /// A skin's own `pic_arr` beside a texture `pic` is the skin's uniform, and the texture's array flag is named apart from
+    /// it: two fields of one name in the uniform struct would not compile on Metal, so the shader would draw nothing.
+    func testATextureFlagIsNamedApartFromASkinUniform() throws {
+        let shader = try PlexampShaderTranslator.translate("uniform shader pic;\nuniform float pic_arr;\nhalf4 main(float2 p) { return pic.eval(p) * pic_arr; }")
+        XCTAssertEqual(shader.source.components(separatedBy: " pic_arr;").count - 1, 1, "one field named pic_arr")
+        XCTAssertEqual(shader.skinUniforms.map(\.name), ["pic_arr"])
+    }
+
+    /// Both name clashes compile on Metal: a skin's `pic_arr` beside a texture `pic`, and a texture named with a word Metal keeps.
+    func testClashingTextureNamesCompile() throws {
+        guard let shaders = PlexampShaderRuntime(live: false) else { throw XCTSkip("no Metal device") }
+        for source in ["uniform shader pic;\nuniform float pic_arr;\nhalf4 main(float2 p) { return pic.eval(p) * pic_arr; }",
+                       "uniform shader level;\nhalf4 main(float2 p) { return level.eval(p); }"] {
+            XCTAssertNoThrow(try shaders.compile("clash", source: source, library: nil), source)
         }
     }
 }

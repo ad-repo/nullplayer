@@ -49,6 +49,23 @@ final class PlexampSkinMainViewTests: XCTestCase {
         XCTAssertEqual(view.shown?.text("label", of: try XCTUnwrap(view.hit(at)).node), "On")
     }
 
+    /// A slider's handle hangs past its bar's ends: a press there is the slider's, but not where a key has the point.
+    func testAHandlesOverhangIsPressedOnlyWhereNoKeyIs() throws {
+        let row: [String: Any] = ["type": "box", "style": ["flexDirection": "row"], "children": [
+            ["type": "button", "style": ["width": 60, "height": 20]], ["type": "volume", "style": ["width": 60, "height": 20]]]]
+        let view = try view(program: "", keys: [row])
+        view.drawFrame(waiting: true)
+        var pressed: [String: [CGFloat]] = [:]
+        for x in stride(from: 0.5, to: 200, by: 1) {
+            let at = NSPoint(x: x, y: 5)
+            if let hit = view.hit(at) { pressed[hit.node.type, default: []].append(hit.local(at).x - hit.node.frame.minX) }
+        }
+        let key = try XCTUnwrap(pressed["button"]), bar = try XCTUnwrap(pressed["volume"])
+        XCTAssertGreaterThan(try XCTUnwrap(key.max()), 58, "the key keeps its edge")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(bar.min()), 0)
+        XCTAssertEqual(try XCTUnwrap(bar.max()), 67, accuracy: 1.5, "7 points past the bar's 60")
+    }
+
     /// What a skin's program asks the player for is done by the display's tick, once, not by whatever next reads the skin.
     func testASkinsActionsAreDoneOnceByTheTick() throws {
         let engine = WindowManager.shared.audioEngine
