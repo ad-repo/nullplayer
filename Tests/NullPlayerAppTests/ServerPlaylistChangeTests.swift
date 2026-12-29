@@ -15,6 +15,7 @@ final class ServerPlaylistChangeTests: XCTestCase {
         }
         LibraryBrowserSource.local.save()
         ServerStub.titles = ["Rock"]
+        ServerStub.listDelays = []
         ServerStub.exchangeDefaultConfiguration()
     }
 
@@ -52,7 +53,7 @@ final class ServerPlaylistChangeTests: XCTestCase {
     }
 
     /// `save` adds "Saved" to the connected server of `source`.
-    private func check(_ source: LibraryBrowserSource, isPreloaded: @escaping () -> Bool, save: () async throws -> Void) async throws {
+    private func check(_ source: LibraryBrowserSource, isPreloaded: @escaping () -> Bool, save: @escaping @MainActor () async throws -> Void) async throws {
         source.save()
         try await wait("preloaded", until: isPreloaded)
         let playlists = SourcePlaylists(engine: AudioEngine())
@@ -60,6 +61,14 @@ final class ServerPlaylistChangeTests: XCTestCase {
         try await wait("listed") { playlists.names.map(\.name) == ["Rock"] && !playlists.isListing }
         try await save()
         try await wait("the saved one") { playlists.names.map(\.name) == ["Rock", "Saved"] }
+
+        // Of two saves at once, the first one's list lands last, without the second's playlist.
+        ServerStub.listDelays = [0.4]
+        let first = Task { try await save() }
+        try await wait("the first one's list asked for") { ServerStub.listDelays.isEmpty }
+        try await save()
+        try await first.value
+        try await wait("both") { playlists.names.count == 4 && !playlists.isListing }
     }
 
     private func wait(_ what: String, until condition: () -> Bool) async throws {
@@ -72,6 +81,8 @@ final class ServerPlaylistChangeTests: XCTestCase {
 /// A Subsonic, Jellyfin and Emby server in one, with no music, that keeps the playlists it is given.
 private final class ServerStub: URLProtocol {
     @MainActor static var titles: [String] = []
+    /// How long the next lists take to arrive, each as it was when asked for.
+    @MainActor static var listDelays: [Double] = []
 
     /// Every client makes its session from `.default`; a second call puts it back.
     static func exchangeDefaultConfiguration() {
@@ -98,9 +109,12 @@ private final class ServerStub: URLProtocol {
                 ? #"{"subsonic-response":{"status":"ok","version":"1.16.1"\#(isList ? #","playlists":{"playlist":[\#(listed.joined(separator: ","))]}"# : "")}}"#
                 : #"{"Items":[\#(listed.joined(separator: ","))],"TotalRecordCount":\#(listed.count)}"#
             let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data(body.utf8))
-            client?.urlProtocolDidFinishLoading(self)
+            let delay = isList && !Self.listDelays.isEmpty ? Self.listDelays.removeFirst() : 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(body.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
         }
     }
 }

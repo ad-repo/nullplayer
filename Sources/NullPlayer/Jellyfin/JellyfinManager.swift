@@ -529,19 +529,21 @@ final class JellyfinManager {
     }
     
     /// Create a playlist of `itemIds` and refresh the cached list so it shows at once.
+    /// On main, as `PlaylistSaver` is: no other server can be connected between its check of the tracks' and this.
+    @MainActor
     func createPlaylist(name: String, itemIds: [String]) async throws {
         guard let client = serverClient else { throw JellyfinClientError.serverOffline }
         try await client.createPlaylist(name: name, itemIds: itemIds)
         // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
         // An empty cache sends the next browse to the server. A refresh that lands after the server
-        // changed is dropped, so one server's list never shows under another.
-        await MainActor.run { self.playlistRevision += 1 }
+        // changed is dropped, so one server's list never shows under another; so is one that lands after a
+        // later save, whose own list has both.
+        playlistRevision += 1
+        let revision = playlistRevision
         let fresh = try? await client.fetchPlaylists()
-        await MainActor.run {
-            guard self.serverClient === client else { return }
-            self.cachedPlaylists = fresh ?? []
-            NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
-        }
+        guard serverClient === client, revision == playlistRevision else { return }
+        cachedPlaylists = fresh ?? []
+        NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
     }
 
     /// Fetch playlists (uses cache if available)
