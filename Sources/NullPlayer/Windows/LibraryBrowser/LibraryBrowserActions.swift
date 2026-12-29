@@ -83,6 +83,15 @@ final class LibraryBrowserActions: NSObject {
         model.isLoading || youtubeVideos.hasFetchesInFlight || YouTubeChannelUploads.shared.hasFetchesInFlight
     }
 
+    /// A YouTube channel's uploads or a video's download are on their way.
+    func isBusy(_ item: LibraryBrowserItem) -> Bool {
+        switch item.type {
+        case .youtubeChannel(let channel): return YouTubeChannelUploads.shared.isFetching(channel.id)
+        case .youtubeVideo(let video): return youtubeVideos.isFetching(video.videoId)
+        default: return false
+        }
+    }
+
     /// Drop every in-flight action before the view is torn down.
     func cancelAll() {
         radioPlayTask?.cancel(); radioPlayTask = nil; radioPlayEpoch = nil

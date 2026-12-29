@@ -40,21 +40,22 @@ final class LibraryBrowserArt: NSObject {
     /// A row as the Flow / Tiles views show it.
     func artItem(for item: LibraryBrowserItem) -> LibraryArtItem {
         let cacheKey = itemArtwork(for: item).cacheKey
-        return LibraryArtItem(id: item.id, title: item.title, subtitle: item.info ?? "",
+        return LibraryArtItem(id: item.id, title: item.shownTitle, subtitle: item.info ?? "",
                               cachedArtwork: { cacheKey.flatMap { LibraryArtwork.cache.object(forKey: NSString(string: $0)) } },
-                              art: rowThumbnailSource(for: item),
-                              artAspect: item.type.isPoster ? LibraryArtItem.posterAspect : 1)
+                              art: rowThumbnailSource(for: item, large: true),
+                              artAspect: item.type.artAspect)
     }
 
     /// The art for a row's round thumbnail, or nil for rows that never carry art. Cover Flow items
-    /// reuse `itemArtwork`'s loaders, keyed within the current server.
-    func rowThumbnailSource(for item: LibraryBrowserItem) -> LibraryRowThumbnails.Source? {
+    /// reuse `itemArtwork`'s loaders, keyed within the current server. `large` asks YouTube, whose
+    /// row images are small, for one that fills a cover.
+    func rowThumbnailSource(for item: LibraryBrowserItem, large: Bool = false) -> LibraryRowThumbnails.Source? {
         if let override = pictureOverride(for: item) {
             return .item(key: override.cacheKey, server: model.currentSource.serverId, owner: self, load: override.load)
         }
         switch item.type {
-        case .youtubeChannel(let channel): return .channel(channel)
-        case .youtubeVideo(let video): return .video(video)
+        case .youtubeChannel(let channel): return .channel(channel, large: large)
+        case .youtubeVideo(let video): return .video(video, large: large)
         case .radioStation(let station): return .radio(station)
         case .localPlaylistTrack(let track): return .localFile(track.url)
         default:

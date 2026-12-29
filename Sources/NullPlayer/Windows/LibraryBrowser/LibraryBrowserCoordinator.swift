@@ -290,6 +290,8 @@ final class LibraryBrowserCoordinator: NSObject {
     /// A YouTube download or a channel's uploads started or finished loading.
     func busyChanged() {
         updateSpinner()
+        // Flow and Tiles mark a busy item when its items are built, not as it draws.
+        if model.showsYouTubeRows { list.lens.rowsDidChange() }
         host.redraw(.all)
     }
 

@@ -131,6 +131,7 @@ final class CoverFlowView: NSView, LibraryArtView {
         let previousLastId = items.last?.id
         let previousCount = items.count
         items = newItems
+        widestAspect = newItems.map(\.artAspect).reduce(1, max)
 
         // A replaced/cleared dataset starts a new pagination sequence. An appended page changes the
         // item count, which is already enough to permit the next request when its end is approached.
@@ -235,11 +236,20 @@ final class CoverFlowView: NSView, LibraryArtView {
         CATransaction.commit()
     }
 
+    /// How many times wider than square the level's widest cover is: YouTube videos, else 1.
+    private var widestAspect: CGFloat = 1
+
+    /// A cover's width: wide art gets a cover of its own shape, all other art the square.
+    private func coverWidth(for index: Int) -> CGFloat { coverSize * max(1, items[index].artAspect) }
+
+    /// A cover's height.
     private var coverSize: CGFloat {
         // Square album covers sized off the view (minus the reserved label band) so cover flow
         // scales with the window / UI size. Wider means more covers, not bigger ones.
         let usableHeight = max(0, bounds.height - labelAreaHeight)
-        return max(80, min(usableHeight * 0.62, bounds.width * 0.5))
+        // A wide cover may take a little more of the width, or it would come out much smaller.
+        let widthShare = widestAspect > 1 ? 0.65 / widestAspect : 0.5
+        return max(80, min(usableHeight * 0.62, bounds.width * widthShare))
     }
 
     private var coverCenterY: CGFloat {
@@ -257,7 +267,7 @@ final class CoverFlowView: NSView, LibraryArtView {
         let focusGap = cover * 0.30           // spread of the two covers flanking center
         let stackGap = cover * 0.16           // tight spacing of stacked side covers
 
-        let x = side * (cover * 0.5 * near + focusGap * near + far * stackGap)
+        let x = side * (cover * 0.5 * near + focusGap * near + far * stackGap) * widestAspect
         let z = -near * cover * 0.65 - far * cover * 0.04
         let angle = -side * maxAngle * near
         return (x, z, angle)
@@ -289,7 +299,7 @@ final class CoverFlowView: NSView, LibraryArtView {
             let p = CGFloat(index) - selectedOffset
             let g = geometry(for: p)
 
-            coverLayer.bounds = CGRect(x: 0, y: 0, width: cover, height: cover)
+            coverLayer.bounds = CGRect(x: 0, y: 0, width: coverWidth(for: index), height: cover)
             coverLayer.position = CGPoint(x: centerX + g.x, y: centerY)
             // Painter ordering: nearer covers (smaller |p|) draw on top.
             coverLayer.zPosition = g.z
@@ -480,7 +490,7 @@ final class CoverFlowView: NSView, LibraryArtView {
             let p = CGFloat(index) - selectedOffset
             let g = geometry(for: p)
             // Approximate the on-screen footprint; foreshorten side covers by their turn.
-            let width = cover * (0.35 + 0.65 * (1 - min(abs(p), 1)))
+            let width = coverWidth(for: index) * (0.35 + 0.65 * (1 - min(abs(p), 1)))
             let rect = NSRect(x: centerX + g.x - width / 2, y: centerY - cover / 2,
                               width: width, height: cover)
             if rect.contains(point) { return index }

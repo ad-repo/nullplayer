@@ -314,7 +314,9 @@ stations keep their own menus. Code: `App/TrackVerb.swift` (verbs, menu) and `Ap
 
 ### YouTube
 Library Browser → **Source: YouTube**. Subscribe to channels (**+ADD**, or find them by name in the
-**Search** tab) and expand one to list its uploads. Needs `yt-dlp` and `ffmpeg`. Details: `youtube-source`.
+**Search** tab) and expand one to list its uploads. In **Flow** and **Tiles** each channel is a card, and
+opening one shows its videos as cards; a card reads *Loading…* while its videos or its download are on
+the way. Needs `yt-dlp` and `ffmpeg`. Details: `youtube-source`.
 - **A video's menu** (right-click): **Audio ▸** and **Video ▸**, each with the library's four play
   verbs (Play · Play and Replace Queue · Play Next · Add to Queue). That form downloads first if it isn't on disk
   (row spinner), then plays or queues. A video can have both its audio and its video downloaded;

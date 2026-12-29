@@ -240,6 +240,22 @@ yt-dlp --flat-playlist -J --playlist-end 20 \
   `StreamRipper.downloadVideo(…, extraArgs:)`; the stream-ripper's own URL-rip path is unchanged.
   Files downloaded earlier keep 16:9 art.
 
+#### Cards (Flow and Tiles)
+
+Channels and videos are art rows (`ItemType.isArtItem`), so the browser's Flow and Tiles
+(`ui-guide` § *List, Flow and Tiles*) show them; a channel is an `isVideoContainer`, so it opens into its
+videos in a search too, where List's double-click would subscribe (**Subscribe** is on the card's menu).
+Channel search results sit at indent 1, under their header, because that is the level a search's cards
+start from.
+
+- **Never cropped** (user's rule, 2026-12-29): a video's card is 16:9 (`ItemType.artAspect`,
+  `LibraryArtItem.videoAspect`), and is fitted whole where a level mixes videos with square cards.
+- Cards take larger images than rows: `rowThumbnailSource(for:large: true)` asks for the video's `hq720`
+  thumbnail and a 512 px avatar.
+- The title carries the row's markers (`♫` / `▶` / `✓`). `LibraryBrowserActions.isBusy` puts "Loading…"
+  under a card whose uploads or download are being fetched, and under ‹ Back inside such a channel;
+  `LibraryBrowserCoordinator.busyChanged` rebuilds the cards when that changes.
+
 #### Column rendering (Channels tab)
 
 Video (leaf) rows render through the **established resizable-column path** (the list painter's `drawCells`), not the simple list path, so a long title truncates inside its column instead of printing over the time. The column set is:

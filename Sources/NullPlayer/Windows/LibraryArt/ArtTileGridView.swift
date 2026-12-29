@@ -16,10 +16,10 @@ final class ArtTileGridView: NSView, LibraryArtView {
     /// The selected tile.
     private(set) var centerIndex = 0
 
-    /// Largest tile width; a row holds as many tiles as keeps them under it, sharing the width
+    /// Largest square tile's width (wide tiles are as much wider as their art is); a row holds as many tiles as keeps them under it, sharing the width
     /// evenly, so narrowing the window shrinks tiles instead of dropping to fewer, wider ones.
     private let maxTileSide: CGFloat = 120
-    /// Every tile's art width over height: posters when the whole level is posters, else square.
+    /// Every tile's art width over height: posters or videos when the whole level is, else square.
     private var artAspect: CGFloat = 1
     private let gap: CGFloat = 12
     private let labelHeight: CGFloat = 34
@@ -79,7 +79,8 @@ final class ArtTileGridView: NSView, LibraryArtView {
 
     // MARK: Geometry
 
-    private var columns: Int { max(1, Int(((bounds.width - gap) / (maxTileSide + gap)).rounded(.up))) }
+    private var maxTileWidth: CGFloat { maxTileSide * max(1, artAspect) }
+    private var columns: Int { max(1, Int(((bounds.width - gap) / (maxTileWidth + gap)).rounded(.up))) }
     private var tileSide: CGFloat { (bounds.width - gap * CGFloat(columns + 1)) / CGFloat(columns) }
     private var artHeight: CGFloat { tileSide / artAspect }
     private var rowHeight: CGFloat { artHeight + labelHeight + gap }
@@ -271,9 +272,12 @@ private final class TileLayer: CALayer {
     private let subtitle = CATextLayer()
     private var backLabel: CATextLayer?
     private(set) var hasImage = false
+    /// Wide art is fitted whole into the square tile of a mixed level; other art fills its tile.
+    private let imageGravity: CALayerContentsGravity
 
     /// A tile with no art yet shows the missing-art picture.
     @MainActor init(item: LibraryArtItem, style: LibraryArtStyle) {
+        imageGravity = item.artAspect > 1 ? .resizeAspect : .resizeAspectFill
         super.init()
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         art.masksToBounds = true
@@ -309,7 +313,10 @@ private final class TileLayer: CALayer {
         }
     }
 
-    override init(layer: Any) { super.init(layer: layer) }
+    override init(layer: Any) {
+        imageGravity = (layer as? TileLayer)?.imageGravity ?? .resizeAspectFill
+        super.init(layer: layer)
+    }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func layout(art rect: CGRect, labelHeight: CGFloat) {
@@ -321,7 +328,7 @@ private final class TileLayer: CALayer {
 
     func setImage(_ image: CGImage?) {
         guard let image else { return }
-        art.contentsGravity = .resizeAspectFill
+        art.contentsGravity = imageGravity
         art.contents = image
         hasImage = true
     }

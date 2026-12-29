@@ -23,6 +23,9 @@
   source your library is on. Choosing one replaces the queue and plays it (#1255).
 - **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
+- **YouTube channels as cards.** The library's Flow and Tiles views now work with **Source: YouTube**: each channel
+  is a card with its picture, and opening one shows its videos as cards with their whole 16:9 thumbnails, in
+  Channels and in Search (#1280).
 
 ### Fixes and improvements
 

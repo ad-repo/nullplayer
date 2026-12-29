@@ -57,6 +57,25 @@ final class CoverFlowViewTests: XCTestCase {
         XCTAssertEqual(requestCount, 2)
     }
 
+    /// A YouTube video's cover has its thumbnail's 16:9 shape, so the picture is never cropped or spilled
+    /// past the cover; ‹ Back beside it stays square.
+    func testWideArtGetsAWideCover() throws {
+        let view = CoverFlowView()
+        view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
+        var video = items(count: 1)[0]
+        video.artAspect = LibraryArtItem.videoAspect
+        view.setItems([.back, video])
+        view.setCenterIndex(1, animated: false)
+        view.layout()
+
+        let covers = try XCTUnwrap(view.layer?.sublayers?.first { !($0 is CATextLayer) }?.sublayers)
+        let shapes = covers.map { $0.bounds.width / $0.bounds.height }.sorted()
+        XCTAssertEqual(shapes.count, 2)
+        XCTAssertEqual(shapes[0], 1, accuracy: 0.001)
+        XCTAssertEqual(shapes[1], LibraryArtItem.videoAspect, accuracy: 0.001)
+        XCTAssertLessThan(covers.map(\.bounds.width).max()!, view.bounds.width)
+    }
+
     func testBelowCoverLabelPlacementMovesTitleAboveBottomBand() throws {
         let view = CoverFlowView()
         view.frame = NSRect(x: 0, y: 0, width: 700, height: 500)

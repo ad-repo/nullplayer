@@ -59,20 +59,22 @@ enum LibraryBarIcon {
 struct LibraryArtItem {
     let id: String
     let title: String
-    let subtitle: String
+    var subtitle: String
     /// The browser's in-memory full-size art, if it has it already.
     let cachedArtwork: () -> NSImage?
     /// The art's loader and cache key. Cover Flow runs `load` for full-size art; tiles take the
     /// 400 px preview through `LibraryRowThumbnails`, which shares its loads with the list rows.
     let art: LibraryRowThumbnails.Source?
     var isBack = false
-    /// The art's width over its height: 1 for covers, `posterAspect` for movies, shows and seasons.
+    /// The art's width over its height: 1 for covers, `posterAspect` for movies, shows and seasons,
+    /// `videoAspect` for YouTube videos. Wide art is always shown whole, never cropped to a square.
     var artAspect: CGFloat = 1
     /// The item's rating in stars, 0 when unrated; nil when it has none. Only the album screen
     /// shows it, so only its items carry it.
     var rating: Int?
 
     static let posterAspect: CGFloat = 2.0 / 3.0
+    static let videoAspect: CGFloat = 16.0 / 9.0
 
     static let back = LibraryArtItem(id: "__art_back__", title: "‹ Back", subtitle: "",
                                      cachedArtwork: { nil }, art: nil, isBack: true)
@@ -124,7 +126,7 @@ protocol LibraryArtRow {
     var id: String { get }
     var indentLevel: Int { get }
     var hasChildren: Bool { get }
-    /// Artists, albums, folders, tracks, movies, shows, seasons and episodes.
+    /// Artists, albums, folders, tracks, movies, shows, seasons, episodes, and YouTube channels and videos.
     var isArtItem: Bool { get }
     var isAlbumItem: Bool { get }
     var isVideoContainer: Bool { get }
@@ -145,6 +147,8 @@ final class LibraryArtLens<Row: LibraryArtRow> {
         var isBlocked: () -> Bool
         var style: () -> LibraryArtStyle
         var item: (Row) -> LibraryArtItem
+        /// The row's children or its file are being fetched: its item says so, and so does ‹ Back inside it.
+        var isBusy: (Row) -> Bool
         var isExpanded: (Row) -> Bool
         var toggleExpand: (Row) -> Void
         var play: (Row) -> Void
@@ -356,7 +360,7 @@ final class LibraryArtLens<Row: LibraryArtRow> {
             albumView.setAlbum(ratedItem(album), opener: opener.map(host.item), info: host.albumInfo(album))
         }
 
-        let items = (focusStack.isEmpty ? [] : [LibraryArtItem.back]) + level.map(album == nil ? host.item : ratedItem)
+        let items = backItem(in: rows) + level.map(album == nil ? markedItem : ratedItem)
         // A level change owns its centring; only a refresh of the same level keeps the old centre.
         view.setItems(items, preservingCenter: !centerFirstChild && pendingCenterId == nil)
         if centerFirstChild, !level.isEmpty {
@@ -367,6 +371,21 @@ final class LibraryArtLens<Row: LibraryArtRow> {
             view.setCenterIndex(idx + backOffset, animated: false)
         }
         updateVisibility()
+    }
+
+    /// ‹ Back, unless at the root.
+    private func backItem(in rows: [Row]) -> [LibraryArtItem] {
+        guard let id = focusStack.last else { return [] }
+        let container = rows.first { $0.id == id }
+        return [marked(.back, busy: container.map(host.isBusy) ?? false)]
+    }
+
+    private func markedItem(_ row: Row) -> LibraryArtItem { marked(host.item(row), busy: host.isBusy(row)) }
+
+    private func marked(_ item: LibraryArtItem, busy: Bool) -> LibraryArtItem {
+        var item = item
+        if busy { item.subtitle = "Loading…" }
+        return item
     }
 
     private func ratedItem(_ row: Row) -> LibraryArtItem {

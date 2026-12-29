@@ -17,6 +17,8 @@ final class LibraryArtLensTests: XCTestCase {
     private var expanded: Set<String> = []
     private var played: [String] = []
     private var menus: [String] = []
+    private var busy: Set<String> = []
+    private var isSearch = false
     private var savedMode: LibraryViewMode = .list
 
     override func setUp() {
@@ -28,6 +30,8 @@ final class LibraryArtLensTests: XCTestCase {
         expanded = []
         played = []
         menus = []
+        busy = []
+        isSearch = false
     }
 
     override func tearDown() { LibraryViewMode.saved = savedMode }
@@ -35,11 +39,12 @@ final class LibraryArtLensTests: XCTestCase {
     private func makeLens(container: NSView = NSView()) -> LibraryArtLens<Row> {
         LibraryArtLens(container: container, host: .init(
             rows: { [unowned self] in rows },
-            isSearch: { false },
+            isSearch: { [unowned self] in isSearch },
             selectedIndex: { nil },
             isBlocked: { false },
             style: { .fallback },
             item: { LibraryArtItem(id: $0.id, title: $0.id, subtitle: "", cachedArtwork: { nil }, art: nil) },
+            isBusy: { [unowned self] in busy.contains($0.id) },
             isExpanded: { [unowned self] in expanded.contains($0.id) },
             toggleExpand: { [unowned self] row in
                 // Expanding inserts the children below the row, as the browsers do.
@@ -147,6 +152,31 @@ final class LibraryArtLensTests: XCTestCase {
 
         lens.isCovered = false
         XCTAssertEqual(lens.view?.isHidden, false)
+    }
+
+    /// A YouTube channel in a search opens into its videos, and says so while they are fetched.
+    func testSearchedChannelOpensInPlaceAndShowsItsFetch() throws {
+        isSearch = true
+        rows = [Row(id: "header", isArtItem: false),
+                Row(id: "channel", indentLevel: 1, hasChildren: true, isVideoContainer: true)]
+        expanded = ["channel"]
+        busy = ["channel"]
+        let lens = makeLens()
+        lens.mode = .tiles
+        let grid = try XCTUnwrap(lens.view as? ArtTileGridView)
+        XCTAssertEqual(grid.items.map(\.subtitle), ["Loading…"])
+
+        lens.activate(at: 0)
+        XCTAssertEqual(played, [], "a channel opens, it is not activated as a list row")
+        XCTAssertEqual(shownIds(lens), [LibraryArtItem.back.id])
+        XCTAssertEqual(grid.items.map(\.subtitle), ["Loading…"], "‹ Back says the videos are coming")
+
+        busy = []
+        rows.append(Row(id: "video", indentLevel: 2))
+        lens.rebuild()
+        XCTAssertEqual(shownIds(lens), [LibraryArtItem.back.id, "video"])
+        XCTAssertEqual(grid.items.map(\.subtitle), ["", ""])
+        XCTAssertEqual(grid.centerIndex, 1)
     }
 
     func testListWithoutArtRowsPresentsTheList() {
