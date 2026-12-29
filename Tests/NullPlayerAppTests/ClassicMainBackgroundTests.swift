@@ -35,8 +35,12 @@ final class ClassicMainBackgroundTests: XCTestCase {
         let renderer = SkinRenderer(skin: Self.skin(main: NSImage(cgImage: sheet, size: NSSize(width: size.width, height: size.height))),
                                     smoothPixelArt: smooth)
         guard smooth else { return try draw(renderer) }
-        // The first draw asks for the magnified copy and the next one uses it.
-        let landed = expectation(forNotification: PixelArtSmoothing.didMagnifyNotification, object: nil)
+        // The first draw asks for the magnified copy and the next one uses it. The notification does not say
+        // whose copy landed, and one still queued from an earlier test would leave the next draw a plain one.
+        let main = try XCTUnwrap(renderer.skin.main?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let landed = expectation(forNotification: PixelArtSmoothing.didMagnifyNotification, object: nil) { _ in
+            PixelArtSmoothing.magnified(main, rect: CGRect(origin: .zero, size: Self.window), devicePixelsPerPixel: 1) != nil
+        }
         _ = try draw(renderer)
         wait(for: [landed], timeout: 10)
         return try draw(renderer)
