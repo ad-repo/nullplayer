@@ -223,9 +223,11 @@ Version 3 (124 of the catalog's 166) leaves the header's name empty and credits 
   state) while every tab is in view. Matches AIMP 5.40 on 14 skins, both placements (#1298). An AIMP 3.0 skin
   with no `[TabCtrl]` keys gets `TabRow`'s defaults (no offsets, left-aligned, the standard font);
   AIMP's own are not measured, as no corpus skin lacks them.
-- **Sizing.** Version 3 sizes when `[File] FormDisableResizing=0`. Version 2 has no such key and
-  sizes by height: AIMP 5.40 drags Azenis 2's deck from its bottom edge, 275 to 475 px, its width
-  locked (`windowWidthFixed`); its equalizer window does not size (#1170,
+- **Sizing.** Version 3 sizes by height unless `[File] FormDisableResizing=1` (6 of 124 skins; 98 leave the
+  key out): AIMP 5.40 drags Black Lineage 3 (290x218 to 290x338) and Breeze v1.2.1 (383x248 to 383x368) from
+  the bottom edge, neither with the key (#1296). Version 2 has no such key and sizes by height too: AIMP 5.40
+  drags Azenis 2's deck from its bottom edge, 275 to 475 px, its width locked (`windowWidthFixed`); its
+  equalizer window does not size (#1170,
   `AIMPOracle/pairs/2026-12-22-azenis2-sizing`). Only Azenis 2 is measured against AIMP;
   Black Ice v1.02 and Yellow v1.1 grow cleanly on NullPlayer, the other 38 are not looked at. AIMP's floor is 275, which NullPlayer does not enforce yet (A134).
 - **Objects.** Version 3: a section per object, `Bounds` (left, top, right, bottom in the panel),

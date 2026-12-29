@@ -565,6 +565,7 @@ final class AIMPSkinFormWindowMaterializer: NSObject, NSWindowDelegate {
         }
         WindowManager.shared.postWindowLayoutDidChange()
         recordPlace(of: name)
+        views[name]?.refreshSizingCursor()
     }
 
     /// A form window brought forward brings the deck and the rest with it, a turn later, once a
