@@ -37,6 +37,9 @@
   and in Control Center. Only Classic and Original showed it (#1262).
 - **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
   the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
+- **Classic skins that leave out some of their pictures:** the balance slider is drawn like the skin's volume slider, where
+  it was a plain blue bar, and the equalizer is the built-in Silver skin's, where it was a plain window whose buttons
+  had no names (#ISSUE).
 - **Plexamp skins:**
   - Backgrounds, analyzers and scopes that stayed blank or flat now draw, as in Paul's Appleish Skin, Starline
     Terminal, Lucid, Ocarina Songbook and Ice Cube (#1308, #1309).

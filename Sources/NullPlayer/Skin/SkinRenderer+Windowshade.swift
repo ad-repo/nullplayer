@@ -161,7 +161,17 @@ extension SkinRenderer {
         return room <= 3 ? String(text.prefix(room)) : text.prefix(room - 3) + "..."
     }
 
-    // MARK: - The roll-up button on the full windows
+    // MARK: - The full windows' title bars
+
+    /// The equalizer's name and buttons, which the title bar lent by the built-in skin does not carry.
+    func drawBorrowedEqualizerTitle(width: CGFloat, in context: CGContext) {
+        let ink = NSColor(calibratedWhite: 0.15, alpha: 1), title = "EQUALIZER"
+        let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: ink, .font: NSFont.boldSystemFont(ofSize: 8)]
+        let size = title.size(withAttributes: attributes)
+        drawFallbackText(title, at: NSPoint(x: ((width - size.width) / 2).rounded(), y: (SkinElements.titleBarHeight - size.height) / 2),
+                         withAttributes: attributes, in: context)
+        drawGlyphs(of: .equalizer, width: width, ink: ink, tracks: false, in: context)
+    }
 
     /// The full title bar's roll-up button held down; its art carries the button as it rests.
     func drawRollUpPressed(_ window: ClassicShadeWindow, width: CGFloat, in context: CGContext) {
@@ -269,12 +279,13 @@ extension SkinRenderer {
         }
     }
 
-    /// Plain buttons, and the grooves and colon, for a strip whose art has none.
-    private func drawGlyphs(of window: ClassicShadeWindow, width: CGFloat, ink: NSColor, in context: CGContext) {
+    /// Plain buttons, and the grooves and colon, for a strip whose art has none. Without `tracks`, for a full title bar.
+    private func drawGlyphs(of window: ClassicShadeWindow, width: CGFloat, ink: NSColor, tracks: Bool = true,
+                            in context: CGContext) {
         ink.setFill()
         for (control, _) in Windowshade.controls(of: window, width: width) {
             if let track = Windowshade.track(of: control) {
-                context.fill(NSRect(x: track.minX, y: track.midY - 0.5, width: track.width, height: 1))
+                if tracks { context.fill(NSRect(x: track.minX, y: track.midY - 0.5, width: track.width, height: 1)) }
                 continue
             }
             let r = Self.glyphRect(of: control, window: window, width: width).insetBy(dx: 1, dy: 1)

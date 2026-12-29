@@ -31,8 +31,15 @@ class SkinLoader {
         try FileManager.default.unzipItem(at: url, to: tempDir)
         
         // Load all skin assets
-        return try loadSkin(from: tempDir, withCursors: withCursors)
+        var skin = try loadSkin(from: tempDir, withCursors: withCursors)
+        if skin.eqmain == nil { skin.borrowedEqmain = Self.builtInEqmain }
+        return skin
     }
+
+    /// NullPlayer-Silver's eqmain.bmp, read the first time a skin without one is loaded.
+    private static let builtInEqmain: NSImage? = BundleHelper
+        .url(forResource: "NullPlayer-Silver", withExtension: "wsz", subdirectory: "Resources/Skins")
+        .flatMap { try? shared.load(from: $0, withCursors: false).eqmain }
     
     /// Load the default skin -- returns an unskinned fallback with nil images.
     /// Users must load a .wsz skin file to get a skinned appearance.
