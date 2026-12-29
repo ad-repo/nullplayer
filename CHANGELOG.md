@@ -49,6 +49,8 @@
   - Importing the ClassicPro engine says when it is installed (#1267).
   - cPro Satin Carbon's song title and artist take the size, font and colour the skin gives them (#1266).
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
+- **Winamp Modern skins, ClassicPro included:** Shift-click selects a range of tracks in the playlist and ⌘-click adds
+  or removes one. Delete removes every selected track, where it removed only one (#1290).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
 - **AIMP skins:**
