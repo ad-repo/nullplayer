@@ -2,7 +2,8 @@ import AVFoundation
 import Foundation
 
 /// A cue song on a cast: its stretch of the sheet's file, cut into a FLAC of its own. The device then
-/// plays, times and seeks it as any other file, and its end is the song's end.
+/// plays, times and seeks it as any other file, and its end is the song's end. A whole file whose codec
+/// Sonos lacks (`CastManager.sonosNeedsFLAC`) is written as a FLAC the same way.
 actor CueCast {
     static let shared = CueCast()
 
@@ -16,11 +17,13 @@ actor CueCast {
     /// The cuts a receiver has taken, oldest first. The device may still be reading the one before the newest.
     private var accepted: [URL] = []
 
-    /// Nil when `track` is not a cue song. The cut is not kept until `accept`; a load that does not happen
-    /// hands it back to `discard`, so it never evicts a cut the device still plays.
+    /// Nil when `device` can take the file of `track` as it is. The cut is not kept until `accept`; a load
+    /// that does not happen hands it back to `discard`, so it never evicts a cut the device still plays.
     // ponytail: cut when the song is cast, ~0.25 s per minute of audio; cut the next one ahead if that gap is heard.
-    func cut(_ track: Track) async throws -> Cut? {
-        guard let start = track.cueStartOffset, track.url.isFileURL else { return nil }
+    func cut(_ track: Track, for device: CastDeviceType) async throws -> Cut? {
+        let needsFLAC = device == .sonos && CastManager.sonosNeedsFLAC(track)
+        guard track.url.isFileURL, track.cueStartOffset != nil || needsFLAC else { return nil }
+        let start = track.cueStartOffset ?? 0
         let input = try await LocalAudioFile.open(track.url)
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let file = Self.folder.appendingPathComponent("\(UUID().uuidString).flac")
