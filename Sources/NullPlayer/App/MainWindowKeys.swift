@@ -78,6 +78,7 @@ enum MainWindowKeys {
 
     /// Steps the volume 5% per step, clamped to 0…1.
     static func stepVolume(_ steps: Int) {
+        guard steps != 0 else { return }
         let audioEngine = WindowManager.shared.audioEngine
         audioEngine.volume = min(1, max(0, audioEngine.volume + Float(steps) * 0.05))
     }

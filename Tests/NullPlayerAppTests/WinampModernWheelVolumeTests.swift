@@ -111,16 +111,9 @@ final class WinampModernWheelVolumeTests: XCTestCase {
         return view
     }
 
-    /// A mouse wheel's notches, or a trackpad's points, at a point in skin coordinates.
     private func turn(_ amount: Int32, precise: Bool = false, over view: WinampModernMainView,
                       x: CGFloat, y: CGFloat) throws {
-        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: precise ? .pixel : .line,
-                                          wheelCount: 1, wheel1: amount, wheel2: 0, wheel3: 0))
-        if precise { event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1) }
-        // With no window an event's place in one is its place on the screen.
-        let point = view.convert(NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y), to: nil)
-        event.location = CGPoint(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).height - point.y)
-        view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: event)))
+        try turnWheel(amount, precise: precise, over: view, at: NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y))
     }
 
     private final class WheelResponder: NSResponder {

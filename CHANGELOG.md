@@ -51,8 +51,8 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
-- **Winamp Modern skins:** the mouse wheel over the player window changes the volume, as in Classic. Over a
-  list it still scrolls the list (#1336).
+- **Mouse wheel volume in every kind of skin.** The wheel over the player window changes the volume, as it does in
+  Classic and AIMP skins. Over a list it still scrolls the list (#1336).
 - **AIMP skins:**
   - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed, and its
     Mini Player was a blank white box. Its playlist manager key, and other skins', no longer hides a playlist

@@ -195,6 +195,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     private var widgetViews: [Int: NSView] = [:]
     private var widgetValues: [Int: Double] = [:]
     private var currentSnapshot = WMPHostSnapshot()
+    private var wheelStepper = ScrollWheelStepper()
     /// Colours for native WMP-owned surfaces, derived from the active skin's own declarations.
     /// This is WMP-only state: no other skin mode reaches these overlays.
     var surfaceStyle: SkinnedSurfaceStyle? {
@@ -924,11 +925,21 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
             let time = snapshot.currentTime + (event.keyCode == 124 ? 5 : -5)
             onAction?(.seek, .number(max(0, min(1, time / snapshot.duration))))
         case 125, 126:
-            onAction?(.volume, .number(max(0, min(1, snapshot.volume + (event.keyCode == 126 ? 0.05 : -0.05)))))
+            stepVolume(event.keyCode == 126 ? 1 : -1)
         default:
             return false
         }
         return true
+    }
+
+    private func stepVolume(_ steps: Int) {
+        onAction?(.volume, .number(max(0, min(1, currentSnapshot.volume + Double(steps) * 0.05))))
+    }
+
+    /// The wheel anywhere on the skin but over a list is the volume, 5% a step.
+    override func scrollWheel(with event: NSEvent) {
+        let steps = wheelStepper.steps(for: event)
+        if steps != 0 { stepVolume(steps) }
     }
 
     /// The release half. **`onkeyup` had a dispatch site before it had a name** — `WMPMainView`
