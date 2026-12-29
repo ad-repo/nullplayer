@@ -103,6 +103,7 @@ The "Lib:" zone in the status bar shows the current folder name ("All" when nil)
 | `serversDidChangeNotification` | `servers` array changes |
 | `connectionStateDidChangeNotification` | Connection state changes |
 | `libraryContentDidPreloadNotification` | Background preload completes |
+| `playlistsDidChangeNotification` | A playlist was saved; `cachedPlaylists` holds it |
 | `musicFolderDidChangeNotification` | `currentMusicFolder` changes |
 
 ## Track Identification

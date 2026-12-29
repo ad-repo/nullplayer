@@ -649,7 +649,9 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
         // are the two rows that matter here, and it is the same menu Classic's own main window
         // shows: `buildMenu` already suppresses the compact-mode rows for `.wmp`, whose skins own
         // their views. The skin still wins wherever it has something of its own to show.
-        return ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
+        let menu = ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false)
+        PlaylistMenuBuilder.offerFirst(SourcePlaylistMenu.shared.item(), in: menu)
+        return menu
     }
 
     override func mouseMoved(with event: NSEvent) {

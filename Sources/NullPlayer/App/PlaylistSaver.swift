@@ -26,10 +26,10 @@ enum PlaylistSaver {
         }
         switch source {
         case .plex:
-            guard let client = PlexManager.shared.serverClient else { throw Refusal("Plex is not connected.") }
+            guard PlexManager.shared.serverClient != nil else { throw Refusal("Plex is not connected.") }
             let keys = try serverIds(tracks, source, id: \.plexRatingKey, server: \.plexServerId,
                                      connected: PlexManager.shared.currentServer?.id)
-            try await client.createAudioPlaylist(title: name, ratingKeys: keys)
+            try await PlexManager.shared.createPlaylist(name: name, ratingKeys: keys)
             return ("Plex playlist \"\(name)\"", keys.count)
         case .subsonic:
             guard SubsonicManager.shared.serverClient != nil else { throw Refusal("Subsonic is not connected.") }

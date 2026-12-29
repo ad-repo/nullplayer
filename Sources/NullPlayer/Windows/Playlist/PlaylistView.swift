@@ -433,6 +433,8 @@ class PlaylistView: NSView {
     @objc private func windowDidChangeBackingProperties(_ notification: Notification) {
         guard notification.object as? NSWindow == window else { return }
         playlistMarqueeLayer?.updateContentsScale(window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0)
+        // The frame is laid out on this display's pixels.
+        needsDisplay = true
     }
 
     private func configurePlaylistMarqueeLayer(text: String, titleX: CGFloat, titleMaxWidth: CGFloat, rowRect: NSRect, color: NSColor) -> Bool {

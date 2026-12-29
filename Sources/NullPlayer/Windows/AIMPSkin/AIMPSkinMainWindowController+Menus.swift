@@ -21,17 +21,24 @@ extension AIMPSkinMainWindowController {
             menu.addItem(ClosureMenuItem(title: "Rescan Library") { MediaLibrary.shared.rescanWatchFolders() })
         case .playlist:
             return playlist.menu(clickedRow: clickedRow)
+        case .playlistTabs:
+            // The playlists are what a click on the tabs is about.
+            let own = playlist.menu(clickedRow: clickedRow, openPlaylist: { nil })
+            PlaylistMenuBuilder.offerFirst(SourcePlaylistMenu.shared.item(), in: own)
+            return own
         case .playlistList:
             guard let runtime = playlist.runtime, !runtime.host.player.sourcePlaylists.isEmpty else { return playlist.menu(clickedRow: clickedRow) }
-            for tab in runtime.host.player.playlistTabs {
-                let item = ClosureMenuItem(title: tab.name) { [weak runtime] in
-                    if let id = tab.id { runtime?.openPlaylist(id) }
-                }
-                // The queue's own is what is open.
-                item.isEnabled = tab.id != nil
-                item.state = tab.lit ? .on : .off
+            let tabs = runtime.host.player.playlistTabs
+            // The queue's own, where it is none of them, is what is open: it stays first and opens nothing.
+            if let queue = tabs.first, queue.id == nil {
+                let item = NSMenuItem(title: queue.name, action: nil, keyEquivalent: "")
+                item.isEnabled = false
+                item.state = queue.lit ? .on : .off
                 menu.addItem(item)
             }
+            PlaylistMenuBuilder.openItems(tabs.compactMap { tab in
+                tab.id.map { id in (tab.name, tab.lit, { [weak runtime] in runtime?.openPlaylist(id) }) }
+            }).forEach(menu.addItem)
         case .remove:
             return PlaylistMenuBuilder.removeMenu(target: playlist, hasSelection: !playlist.selection.isEmpty)
         case .sort:

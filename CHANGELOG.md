@@ -16,6 +16,8 @@
   were. **When Idle** does it by itself after NullPlayer has been left alone for a while (off by default), **Marble
   Style** picks Glass, Cat's-Eye, Steel or Galaxy, and **Marble Size** Small, Medium or Large. On Apple silicon
   MacBooks they roll as you tilt the Mac. The Dock stops them, and lifts them when it slides in (#1281).
+- **Open Playlist in every skin.** Right-click a playlist window for **Open Playlist**: the playlists of the
+  source your library is on. Choosing one replaces the queue and plays it (#1255).
 - **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
 
@@ -35,12 +37,18 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **AIMP 2 skins (`.acs`):**
+  - The arrows that scroll the playlist tabs are drawn, and work. Many skins had none, and Black Lineage 3 showed
+    an orange box in their place (#1298).
+  - The Mini Player's level meters show their unlit part. Breeze's had a solid red box there (#1297).
 - **Compact Mode and Compact Window (Original skins):** the library's Flow and Tiles covers no longer draw over
   the playlist (#1285).
 - **Compact Window (Original and Metal skins):** a softer, pill-shaped look, with a rounder window, tabs,
   displays and sliders. Compact Mode looks as it did (#1293).
 - **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
   their old layout until something else redrew them (#1293).
+- **Classic skins:** no more thin dark lines in the playlist's title bar and borders. They showed at most UI Sizes,
+  above all on Retina and 4K displays (#1305).
 - **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
   has one, in Flow, Tiles and the list (#1259).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They

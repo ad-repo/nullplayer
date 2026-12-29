@@ -164,6 +164,74 @@ final class WMPLibraryTests: XCTestCase {
         await session.teardown()
     }
 
+    /// **The playlist the app loaded the queue from is the current one**, by the queue's word and not the catalog's,
+    /// which may be another source's. It takes the place of what a skin chose, and leaves with the queue.
+    func testAPlaylistTheAppOpenedIsTheCurrentOneWhileTheQueueIsIt() async throws {
+        let skin = try await load(chooser)
+        let (session, cleanup) = try runtime(); defer { cleanup() }
+        var library = catalog()
+        library.playlists[0].queueID = "a's"
+        library.playlists[1].queueID = "b's"
+        await session.setLibrary(library)
+        let pl = try stableID(skin, "pl")
+        func queue(_ title: String, _ playlist: QueuePlaylist? = nil) -> WMPHostSnapshot {
+            var snapshot = WMPHostSnapshot()
+            snapshot.playlistItems = [.init(title: title, artist: "", duration: 1)]
+            snapshot.queuePlaylist = playlist
+            return snapshot
+        }
+        /// What the skin's own choice of `name` loads, and the current one's name right after.
+        func choose(_ name: String, over snapshot: WMPHostSnapshot) async -> [String?] {
+            let output = await transact(session, skin, """
+                player.currentPlaylist = player.playlistCollection.getByName('\(name)').item(0);
+                box.deleteAll(); box.appendItem(player.currentPlaylist.name);
+                """, snapshot: snapshot)
+            return [output.hostCommands.first { $0.action == "loadLibraryTracks" }?.value?.string,
+                    output.listItems[try! stableID(skin, "box")]?.first]
+        }
+        /// The current one's name, and whether a pane pointed at `B` shows the queue.
+        func current(_ snapshot: WMPHostSnapshot) async throws -> (name: String?, isB: Bool) {
+            let output = await transact(session, skin, """
+                pl.playlist = player.playlistCollection.getByName('B').item(0);
+                box.deleteAll(); box.appendItem(player.currentPlaylist.name);
+                """, snapshot: snapshot)
+            return (output.listItems[try stableID(skin, "box")]?.first, output.widgetState.playlists[pl] == nil)
+        }
+        let b = QueuePlaylist(name: "B", id: "b's"), others = QueuePlaylist(name: "Other", id: "another server's b")
+
+        var chosen = await choose("A", over: queue("before"))
+        XCTAssertEqual(chosen, ["0", "A"])
+        var now = try await current(queue("Two", b))
+        XCTAssertEqual(now.name, "B", "opened in the app's menu")
+        XCTAssertTrue(now.isB)
+        chosen = await choose("B", over: queue("Two", b))
+        XCTAssertEqual(chosen, [nil, "B"], "handed back to itself")
+        now = try await current(queue("Theirs", others))
+        XCTAssertEqual(now.name, "Other")
+        XCTAssertFalse(now.isB, "another server's of the same id")
+
+        now = try await current(queue("album"))
+        XCTAssertEqual(now.name, "Now Playing")
+        chosen = await choose("A", over: queue("album"))
+        XCTAssertEqual(chosen, ["0", "A"], "the queue is no longer the one chosen first")
+
+        now = try await current(queue("Two", b))
+        chosen = await choose("A", over: queue("Two", b))
+        XCTAssertEqual(chosen, ["0", "A"], "the later choice")
+        _ = try await current(queue("Two", b))
+        now = try await current(queue("One"))
+        XCTAssertEqual(now.name, "A", "kept through a transaction that still had the queue before")
+
+        now = try await current(queue("Two", b))
+        library.sourceID = "jellyfin:other"
+        library.playlists = []
+        library.indexPlaylists()
+        await session.setLibrary(library)
+        now = try await current(queue("Two", b))
+        XCTAssertEqual(now.name, "B", "the library is on another source, the queue as it was")
+        await session.teardown()
+    }
+
     /// A host object stored on an element reads back as that object: `WoW` keeps its selection in
     /// `playlist1.playlist` and plays it from there in a later transaction.
     func testAPlaylistStoredOnAnElementReadsBackAsThePlaylist() async throws {

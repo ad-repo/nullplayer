@@ -13,6 +13,10 @@ final class JellyfinManager {
     static let serversDidChangeNotification = Notification.Name("JellyfinServersDidChange")
     static let connectionStateDidChangeNotification = Notification.Name("JellyfinConnectionStateDidChange")
     static let libraryContentDidPreloadNotification = Notification.Name("JellyfinLibraryContentDidPreload")
+
+    /// Posted on main when a playlist was saved: who listed `cachedPlaylists` lists them again. A preload has its own
+    /// (`libraryContentDidPreloadNotification`).
+    static let playlistsDidChangeNotification = Notification.Name("JellyfinPlaylistsDidChange")
     static let musicLibraryDidChangeNotification = Notification.Name("JellyfinMusicLibraryDidChange")
     static let videoLibraryDidChangeNotification = Notification.Name("JellyfinVideoLibraryDidChange")
     
@@ -536,6 +540,7 @@ final class JellyfinManager {
         await MainActor.run {
             guard self.serverClient === client else { return }
             self.cachedPlaylists = fresh ?? []
+            NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
         }
     }
 

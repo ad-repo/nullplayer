@@ -12,6 +12,15 @@ import XCTest
 final class WMPPlaylistMenuTests: XCTestCase {
 
     private let rowHeight: CGFloat = 18
+    private var savedSource: Data?
+
+    /// On a source without playlists: `SourcePlaylistMenuTests` has the menus that offer them.
+    override func setUp() {
+        savedSource = UserDefaults.standard.data(forKey: "BrowserSource")
+        LibraryBrowserSource.radio.save()
+    }
+
+    override func tearDown() { UserDefaults.standard.set(savedSource, forKey: "BrowserSource") }
 
     @MainActor
     private func surface(count: Int = 20, playing: Int = 0) -> (WMPPlaylistSurfaceView, NSWindow) {
@@ -228,7 +237,7 @@ final class WMPPlaylistMenuTests: XCTestCase {
     @MainActor
     func testTheBuilderKeepsAutoenablingByDefault() {
         let (view, _) = surface()
-        let menu = PlaylistMenuBuilder.menu(target: view, state: .init(selectedRows: [], hasTracks: true))
+        let menu = PlaylistMenuBuilder.menu(target: view, state: .init(selectedRows: [], hasTracks: true), openPlaylist: { nil })
         XCTAssertTrue(menu.autoenablesItems)
         XCTAssertTrue(menu.items.compactMap(\.submenu).allSatisfy(\.autoenablesItems))
     }

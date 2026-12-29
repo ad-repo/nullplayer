@@ -13,6 +13,10 @@ final class EmbyManager {
     static let serversDidChangeNotification = Notification.Name("EmbyServersDidChange")
     static let connectionStateDidChangeNotification = Notification.Name("EmbyConnectionStateDidChange")
     static let libraryContentDidPreloadNotification = Notification.Name("EmbyLibraryContentDidPreload")
+
+    /// Posted on main when a playlist was saved: who listed `cachedPlaylists` lists them again. A preload has its own
+    /// (`libraryContentDidPreloadNotification`).
+    static let playlistsDidChangeNotification = Notification.Name("EmbyPlaylistsDidChange")
     static let musicLibraryDidChangeNotification = Notification.Name("EmbyMusicLibraryDidChange")
     static let videoLibraryDidChangeNotification = Notification.Name("EmbyVideoLibraryDidChange")
 
@@ -557,8 +561,11 @@ final class EmbyManager {
         // changed is dropped, so one server's list never shows under another.
         playlistRevision += 1
         let fresh = try? await client.fetchPlaylists()
-        guard serverClient === client else { return }
-        cachedPlaylists = fresh ?? []
+        await MainActor.run {
+            guard serverClient === client else { return }
+            cachedPlaylists = fresh ?? []
+            NotificationCenter.default.post(name: Self.playlistsDidChangeNotification, object: self)
+        }
     }
 
     /// Fetch playlists (uses cache if available)
