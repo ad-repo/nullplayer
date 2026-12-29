@@ -559,6 +559,8 @@ final class SubsonicManager {
         // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
         // An empty cache sends the next browse to the server; a refresh after a server switch is dropped,
         // and so is one that lands after a later save, whose own list has both.
+        // A save on a server since left must not advance the revision, or it drops the current server's refresh.
+        guard serverClient === client else { return }
         playlistRevision += 1
         let revision = playlistRevision
         let fresh = try? await client.fetchPlaylists()

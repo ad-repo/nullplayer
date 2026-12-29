@@ -15,7 +15,7 @@ final class ServerPlaylistChangeTests: XCTestCase {
         }
         LibraryBrowserSource.local.save()
         ServerStub.titles = ["Rock"]
-        ServerStub.listDelays = []
+        ServerStub.holdNext = nil
         ServerStub.exchangeDefaultConfiguration()
     }
 
@@ -24,7 +24,7 @@ final class ServerPlaylistChangeTests: XCTestCase {
         JellyfinManager.shared.servers.filter { $0.name == "stub" }.forEach { JellyfinManager.shared.removeServer(id: $0.id) }
         EmbyManager.shared.servers.filter { $0.name == "stub" }.forEach { EmbyManager.shared.removeServer(id: $0.id) }
         for (key, id) in savedServers { UserDefaults.standard.set(id, forKey: key) }
-        ServerStub.listDelays = []
+        while !ServerStub.held.isEmpty { ServerStub.releaseOldest() } // a test that failed before releasing must not leave its save hanging
         ServerStub.exchangeDefaultConfiguration()
         (savedSource ?? .local).save()
     }
@@ -32,7 +32,9 @@ final class ServerPlaylistChangeTests: XCTestCase {
     func testASubsonicPlaylistSavedIsListed() async throws {
         let manager = SubsonicManager.shared
         let id = try await manager.addServer(name: "stub", url: "http://stub.test", username: "u", password: "p").id
-        try await check(.subsonic(serverId: id), isPreloaded: { manager.isContentPreloaded }) {
+        try await check(.subsonic(serverId: id), isPreloaded: { manager.isContentPreloaded }, cached: { manager.cachedPlaylists.map(\.name) }, switchServer: {
+            _ = try await manager.addServer(name: "stub", url: "http://other.test", username: "u", password: "p")
+        }) {
             try await manager.createPlaylist(name: "Saved", songIds: ["1"])
         }
     }
@@ -40,7 +42,9 @@ final class ServerPlaylistChangeTests: XCTestCase {
     func testAJellyfinPlaylistSavedIsListed() async throws {
         let manager = JellyfinManager.shared
         let id = try await manager.addServer(name: "stub", url: "http://stub.test", username: "u", password: "p").id
-        try await check(.jellyfin(serverId: id), isPreloaded: { manager.isContentPreloaded }) {
+        try await check(.jellyfin(serverId: id), isPreloaded: { manager.isContentPreloaded }, cached: { manager.cachedPlaylists.map(\.name) }, switchServer: {
+            _ = try await manager.addServer(name: "stub", url: "http://other.test", username: "u", password: "p")
+        }) {
             try await manager.createPlaylist(name: "Saved", itemIds: ["1"])
         }
     }
@@ -48,13 +52,16 @@ final class ServerPlaylistChangeTests: XCTestCase {
     func testAnEmbyPlaylistSavedIsListed() async throws {
         let manager = EmbyManager.shared
         let id = try await manager.addServer(name: "stub", url: "http://stub.test", username: "u", password: "p").id
-        try await check(.emby(serverId: id), isPreloaded: { manager.isContentPreloaded }) {
+        try await check(.emby(serverId: id), isPreloaded: { manager.isContentPreloaded }, cached: { manager.cachedPlaylists.map(\.name) }, switchServer: {
+            _ = try await manager.addServer(name: "stub", url: "http://other.test", username: "u", password: "p")
+        }) {
             try await manager.createPlaylist(name: "Saved", itemIds: ["1"])
         }
     }
 
-    /// `save` adds "Saved" to the connected server of `source`.
-    private func check(_ source: LibraryBrowserSource, isPreloaded: @escaping () -> Bool, save: @escaping @MainActor () async throws -> Void) async throws {
+    /// `save` adds "Saved" to the connected server, `source`'s until `switchServer`; `cached` are its manager's playlists.
+    private func check(_ source: LibraryBrowserSource, isPreloaded: @escaping () -> Bool, cached: () -> [String],
+                       switchServer: () async throws -> Void, save: @escaping @MainActor () async throws -> Void) async throws {
         source.save()
         try await wait("preloaded", until: isPreloaded)
         let playlists = SourcePlaylists(engine: AudioEngine())
@@ -64,12 +71,28 @@ final class ServerPlaylistChangeTests: XCTestCase {
         try await wait("the saved one") { playlists.names.map(\.name) == ["Rock", "Saved"] }
 
         // Of two saves at once, the first one's list lands last, without the second's playlist.
-        ServerStub.listDelays = [0.4]
+        ServerStub.holdNext = .list
         let first = Task { try await save() }
-        try await wait("the first one's list asked for") { ServerStub.listDelays.isEmpty }
+        try await wait("the first one's list held") { ServerStub.held.count == 1 }
         try await save()
+        ServerStub.releaseOldest()
         try await first.value
         try await wait("both") { playlists.names.count == 4 && !playlists.isListing }
+
+        // A save answered after its server was left does not drop the list of one on the server now connected.
+        ServerStub.holdNext = .creation
+        let left = Task { try await save() }
+        try await wait("the save held") { ServerStub.held.count == 1 }
+        try await switchServer()
+        try await wait("the other server preloaded", until: isPreloaded)
+        ServerStub.holdNext = .list
+        let current = Task { try await save() }
+        try await wait("its list held") { ServerStub.held.count == 2 }
+        ServerStub.releaseOldest()
+        try await left.value
+        ServerStub.releaseOldest()
+        try await current.value
+        XCTAssertEqual(cached(), ServerStub.titles)
     }
 
     private func wait(_ what: String, until condition: () -> Bool) async throws {
@@ -82,8 +105,12 @@ final class ServerPlaylistChangeTests: XCTestCase {
 /// A Subsonic, Jellyfin and Emby server in one, with no music, that keeps the playlists it is given.
 private final class ServerStub: URLProtocol {
     @MainActor static var titles: [String] = []
-    /// How long the next lists take to arrive, each as it was when asked for.
-    @MainActor static var listDelays: [Double] = []
+    /// Holds the answer to the next such request, as it was when asked for, until `releaseOldest()`.
+    enum Request { case list, creation }
+    @MainActor static var holdNext: Request?
+    @MainActor static private(set) var held: [() -> Void] = []
+
+    @MainActor static func releaseOldest() { held.removeFirst()() }
 
     /// Every client makes its session from `.default`; a second call puts it back.
     static func exchangeDefaultConfiguration() {
@@ -102,7 +129,8 @@ private final class ServerStub: URLProtocol {
         func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
         DispatchQueue.main.async { [self] in
             let isSubsonic = url.path.contains("/rest/")
-            if endpoint.hasPrefix("createPlaylist") || endpoint == "Playlists" { Self.titles.append(value("name") ?? value("Name") ?? "") }
+            let isCreation = endpoint.hasPrefix("createPlaylist") || endpoint == "Playlists"
+            if isCreation { Self.titles.append(value("name") ?? value("Name") ?? "") }
             let isList = endpoint.hasPrefix("getPlaylists") || value("IncludeItemTypes") == "Playlist"
             let listed = isList ? Self.titles.enumerated().map { isSubsonic ? #"{"id":"\#($0)","name":"\#($1)","songCount":1}"#
                                                                             : #"{"Id":"\#($0)","Name":"\#($1)","Type":"Playlist"}"# } : []
@@ -110,11 +138,16 @@ private final class ServerStub: URLProtocol {
                 ? #"{"subsonic-response":{"status":"ok","version":"1.16.1"\#(isList ? #","playlists":{"playlist":[\#(listed.joined(separator: ","))]}"# : "")}}"#
                 : #"{"Items":[\#(listed.joined(separator: ","))],"TotalRecordCount":\#(listed.count)}"#
             let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-            let delay = isList && !Self.listDelays.isEmpty ? Self.listDelays.removeFirst() : 0
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
+            let deliver = { [self] in
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: Data(body.utf8))
                 client?.urlProtocolDidFinishLoading(self)
+            }
+            if let request = Self.holdNext, request == .list ? isList : isCreation {
+                Self.holdNext = nil
+                Self.held.append(deliver)
+            } else {
+                DispatchQueue.main.async(execute: deliver)
             }
         }
     }

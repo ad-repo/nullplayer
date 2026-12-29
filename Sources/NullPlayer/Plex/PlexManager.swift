@@ -812,6 +812,8 @@ class PlexManager {
         try await client.createAudioPlaylist(title: name, ratingKeys: ratingKeys)
         // The playlist exists now: a failed refresh must not fail the save, or a retry duplicates it.
         // An empty cache sends the next reader to the server, but a later save's list stays.
+        // A save on a server since left must not advance the revision, or it drops the current server's refresh.
+        guard serverClient?.server.id == client.server.id else { return }
         playlistRevision += 1
         let revision = playlistRevision
         // A refresh that fails leaves the cache empty; one that succeeds has already stored its list.
