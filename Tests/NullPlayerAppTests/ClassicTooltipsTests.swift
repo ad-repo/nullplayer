@@ -55,20 +55,63 @@ final class ClassicTooltipsTests: XCTestCase {
         XCTAssertEqual(ClassicTooltips.gain("1 kHz", -12), "1 kHz: -12.0 dB")
     }
 
-    /// The area AppKit gets is the one the click lands in, at any size and shape of the window.
-    func testAreasSitOverTheControlsAtAnySize() {
-        let play = RegionManager.shared.hitRect(for: .play)!
-        for size in [Skin.baseMainSize, NSSize(width: 550, height: 232), NSSize(width: 700, height: 232)] {
-            let view = MainWindowView(frame: NSRect(origin: .zero, size: size))
-            let rect = ClassicTooltips.viewRect(play, of: Skin.baseMainSize, in: view.bounds)
-            let scale = min(size.width / 275, size.height / 116)
-            XCTAssertEqual(rect.width, play.width * scale, accuracy: 0.01)
-            XCTAssertEqual(rect.minX, (size.width - 275 * scale) / 2 + play.minX * scale, accuracy: 0.01)
-            XCTAssertEqual(rect.maxY, size.height - play.minY * scale, accuracy: 0.01)
+    /// The areas AppKit gets are the ones the clicks land in, by each view's own click conversion, at any
+    /// size and shape of the window.
+    func testAreasSitWhereTheClicksLand() {
+        for size in [NSSize(width: 275, height: 116), NSSize(width: 550, height: 232), NSSize(width: 700, height: 232),
+                     NSSize(width: 344, height: 400)] {
+            let main = MainWindowView(frame: NSRect(origin: .zero, size: size))
+            for area in ClassicTooltips.mainWindowAreas {
+                check(area, main.exactViewRect(forSkinRect: area.rect), height: 116, main.convertToOriginalCoordinates)
+            }
+            let equalizer = EQView(frame: NSRect(origin: .zero, size: size))
+            for area in equalizer.tooltipAreas {
+                check(area, equalizer.viewRect(area.rect), height: 116, equalizer.convertToOriginalCoordinates)
+            }
         }
     }
 
-    /// A resize moves the tooltips; a layout that moves nothing keeps them, or none would ever show.
+    private func check(_ area: ClassicTooltips.Area, _ rect: NSRect, height: CGFloat, _ click: (NSPoint) -> NSPoint) {
+        for corner in [NSPoint(x: rect.minX, y: rect.maxY), NSPoint(x: rect.maxX, y: rect.minY)] {
+            let point = click(corner), top = corner.y == rect.maxY
+            XCTAssertEqual(point.x, top ? area.rect.minX : area.rect.maxX, accuracy: 0.01, area.text())
+            XCTAssertEqual(height - point.y, top ? area.rect.minY : area.rect.maxY, accuracy: 0.01, area.text())
+        }
+    }
+
+    /// The playlist's too, down to a window shorter than the skin's 116 at the main window's scale.
+    func testThePlaylistPlacesItsTooltipsWhereTheClicksLand() {
+        let originalMode = WindowManager.shared.uiMode
+        WindowManager.shared.uiMode = .classic
+        defer { WindowManager.shared.uiMode = originalMode }
+        final class RecordingPlaylistView: PlaylistView {
+            var tips: [NSRect] = []
+            override func addToolTip(_ rect: NSRect, owner: Any, userData: UnsafeMutableRawPointer?) -> NSView.ToolTipTag {
+                tips.append(rect)
+                return super.addToolTip(rect, owner: owner, userData: userData)
+            }
+        }
+        for size in [NSSize(width: 344, height: 145), NSSize(width: 700, height: 500), NSSize(width: 344, height: 100)] {
+            let view = RecordingPlaylistView(frame: NSRect(origin: .zero, size: size))
+            view.placeTooltips()
+            let areas = ClassicTooltips.playlistAreas(size: view.effectiveWindowSize, closeWidth: view.Layout.closeWidth,
+                                                      winampStyle: view.isWinampStyle)
+            XCTAssertEqual(view.tips.count, areas.count)
+            for (area, rect) in zip(areas, view.tips) {
+                let corner = view.convertToSkinCoordinates(NSPoint(x: rect.minX, y: rect.maxY))
+                XCTAssertEqual(corner.x, area.rect.minX, accuracy: 0.01, area.text())
+                XCTAssertEqual(corner.y, area.rect.minY, accuracy: 0.01, area.text())
+            }
+        }
+    }
+
+    func testPreviousAndNextSkipWithinAVideo() {
+        XCTAssertEqual(ClassicTooltips.text(for: .previous, video: false), "Previous (Z)")
+        XCTAssertEqual(ClassicTooltips.text(for: .previous, video: true), "Back 10 Seconds (Z)")
+        XCTAssertEqual(ClassicTooltips.text(for: .next, video: true), "Forward 10 Seconds (B)")
+    }
+
+    /// Areas that move are placed again; a layout that moves nothing keeps them, or none would ever show.
     func testAViewPlacesItsTooltipsAgainOnlyWhenTheyMove() {
         final class CountingView: NSView {
             var added = 0, removed = 0
@@ -83,10 +126,9 @@ final class ClassicTooltipsTests: XCTestCase {
         }
         let view = CountingView(frame: NSRect(origin: .zero, size: Skin.baseMainSize))
         let tooltips = ClassicTooltips(), areas = ClassicTooltips.mainWindowAreas
-        for _ in 0..<3 { tooltips.place(areas, of: Skin.baseMainSize, on: view) }
+        for _ in 0..<3 { tooltips.place(areas, on: view) { $0 } }
         XCTAssertEqual([view.added, view.removed], [areas.count, 0])
-        view.setFrameSize(NSSize(width: 550, height: 232))
-        tooltips.place(areas, of: Skin.baseMainSize, on: view)
+        tooltips.place(areas, on: view) { $0.offsetBy(dx: 1, dy: 0) }
         XCTAssertEqual([view.added, view.removed], [areas.count * 2, areas.count])
     }
 }

@@ -933,7 +933,7 @@ class MainWindowView: NSView {
     }
 
     /// Convert a point from view coordinates to original (unscaled) coordinates
-    private func convertToOriginalCoordinates(_ point: NSPoint) -> NSPoint {
+    func convertToOriginalCoordinates(_ point: NSPoint) -> NSPoint {
         let originalSize = Skin.baseMainSize
         let scale = scaleFactor
         let hidingTitleBar = WindowManager.shared.hideTitleBars
@@ -986,7 +986,7 @@ class MainWindowView: NSView {
 
     /// Convert without invalidation padding. Drawing into the padded rect would spill over the
     /// skin's 76×16 visualization well.
-    private func exactViewRect(forSkinRect skinRect: NSRect) -> NSRect {
+    func exactViewRect(forSkinRect skinRect: NSRect) -> NSRect {
         let originalSize = Skin.baseMainSize
         let scale = scaleFactor
         let hidingTitleBar = WindowManager.shared.hideTitleBars
@@ -1020,7 +1020,7 @@ class MainWindowView: NSView {
         super.layout()
         updateMarqueeLayerFrame()
         updateMetalOverlayFrame()
-        tooltips.place(ClassicTooltips.mainWindowAreas, of: Skin.baseMainSize, on: self)
+        tooltips.place(ClassicTooltips.mainWindowAreas, on: self, viewRect: exactViewRect)
     }
 
     override func draw(_ dirtyRect: NSRect) {

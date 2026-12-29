@@ -15,11 +15,11 @@ final class ClassicTooltips: NSObject, NSViewToolTipOwner {
     private var placed: [NSRect] = []
     private var texts: [NSView.ToolTipTag: () -> String] = [:]
 
-    /// Puts `areas` on `view`, whose skin of `skinSize` is drawn centred at the largest scale that fits,
-    /// as the Classic windows draw theirs. Call it on every layout: areas that haven't moved are kept, so
-    /// a tooltip on screen or about to show isn't lost.
-    func place(_ areas: [Area], of skinSize: NSSize, on view: NSView) {
-        let rects = areas.map { Self.viewRect($0.rect, of: skinSize, in: view.bounds) }
+    /// Puts `areas` on `view`; `viewRect` is the view's own conversion from the skin to itself. Call it
+    /// whenever the view is laid out or drawn: areas that haven't moved are kept, so a tooltip on screen
+    /// or about to show isn't lost.
+    func place(_ areas: [Area], on view: NSView, viewRect: (NSRect) -> NSRect) {
+        let rects = areas.map { viewRect($0.rect) }
         guard rects != placed else { return }
         placed = rects
         texts.keys.forEach(view.removeToolTip)
@@ -29,16 +29,25 @@ final class ClassicTooltips: NSObject, NSViewToolTipOwner {
         }
     }
 
-    static func viewRect(_ rect: NSRect, of skinSize: NSSize, in bounds: NSRect) -> NSRect {
-        let scale = min(bounds.width / skinSize.width, bounds.height / skinSize.height)
-        return NSRect(x: (bounds.width - skinSize.width * scale) / 2 + rect.minX * scale,
-                      y: (bounds.height - skinSize.height * scale) / 2 + (skinSize.height - rect.maxY) * scale,
-                      width: rect.width * scale, height: rect.height * scale)
-    }
-
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
               userData data: UnsafeMutableRawPointer?) -> String {
         texts[tag]?() ?? ""
+    }
+}
+
+// MARK: - Transport
+
+extension ClassicTooltips {
+    /// The five transport buttons, which both the main window and the playlist have, with the keys both
+    /// answer. While a video plays, previous and next skip within it (`WindowManager.perform`).
+    static func text(for action: TransportAction, video: Bool = WindowManager.shared.isVideoActivePlayback) -> String {
+        switch action {
+        case .previous: return video ? "Back 10 Seconds (Z)" : "Previous (Z)"
+        case .play: return "Play (X)"
+        case .pause: return "Pause (C)"
+        case .stop: return "Stop (V)"
+        case .next: return video ? "Forward 10 Seconds (B)" : "Next (B)"
+        }
     }
 }
 
@@ -53,14 +62,14 @@ extension ClassicTooltips {
     }
 
     /// `action`'s text; nil for one that isn't a control of the main window's, or needs no name.
-    /// The keys are those of `MainWindowView.keyDown`, where only the transport has any.
+    /// Of these buttons only the transport's have a key in `MainWindowView.keyDown`.
     static func text(for action: PlayerAction) -> (() -> String)? {
         switch action {
-        case .previous: return { "Previous (Z)" }
-        case .play: return { "Play (X)" }
-        case .pause: return { "Pause (C)" }
-        case .stop: return { "Stop (V)" }
-        case .next: return { "Next (B)" }
+        case .previous: return { text(for: TransportAction.previous) }
+        case .play: return { text(for: TransportAction.play) }
+        case .pause: return { text(for: TransportAction.pause) }
+        case .stop: return { text(for: TransportAction.stop) }
+        case .next: return { text(for: TransportAction.next) }
         case .eject: return { "Open File" }
         case .shuffle: return { "Shuffle" }
         case .repeat: return { "Repeat" }
@@ -121,6 +130,16 @@ extension ClassicTooltips {
 }
 
 extension EQView {
+    /// Where `rect` of the skin (top-down) is in this view, in the Classic family's own window: the
+    /// inverse of `convertToOriginalCoordinates`.
+    func viewRect(_ rect: NSRect) -> NSRect {
+        let size = Skin.baseEQSize
+        let scale = min(bounds.width / size.width, bounds.height / size.height)
+        return NSRect(x: (bounds.width - size.width * scale) / 2 + rect.minX * scale,
+                      y: (bounds.height - size.height * scale) / 2 + (size.height - rect.maxY) * scale,
+                      width: rect.width * scale, height: rect.height * scale)
+    }
+
     var tooltipAreas: [ClassicTooltips.Area] {
         typealias Area = ClassicTooltips.Area
         let metrics = Metrics.classic
@@ -157,14 +176,28 @@ extension ClassicTooltips {
         case .select: return "Select"
         case .misc: return "Sort and File Info"
         case .list: return "New, Save or Load Playlist"
-        case .previous: return "Previous (Z)"
-        case .play: return "Play (X)"
-        case .pause: return "Pause (C)"
-        case .stop: return "Stop (V)"
-        case .next: return "Next (B)"
+        case .previous: return text(for: TransportAction.previous)
+        case .play: return text(for: TransportAction.play)
+        case .pause: return text(for: TransportAction.pause)
+        case .stop: return text(for: TransportAction.stop)
+        case .next: return text(for: TransportAction.next)
         case .eject: return "Add Files (L)"
         case .scrollUp: return "Scroll Up"
         case .scrollDown: return "Scroll Down"
+        }
+    }
+}
+
+extension PlaylistView {
+    /// From the draw, not the layout: the controls are drawn and clicked at the main window's scale, which
+    /// changes without this view being laid out. The Classic family's own playlist only.
+    func placeTooltips() {
+        guard canChooseStyle else { return }
+        let size = effectiveWindowSize, scale = WindowManager.shared.playlistChromeScale
+        tooltips.place(ClassicTooltips.playlistAreas(size: size, closeWidth: Layout.closeWidth, winampStyle: isWinampStyle),
+                       on: self) { rect in
+            NSRect(x: rect.minX * scale, y: (size.height - rect.maxY) * scale,
+                   width: rect.width * scale, height: rect.height * scale)
         }
     }
 }

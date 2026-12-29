@@ -38,7 +38,7 @@ class PlaylistView: NSView {
 
     /// Region manager
     private let regionManager = RegionManager.shared
-    private let tooltips = ClassicTooltips()
+    let tooltips = ClassicTooltips()
 
     /// Button being pressed (for visual feedback)
     private var pressedButton: SkinRenderer.PlaylistButtonType?
@@ -97,7 +97,7 @@ class PlaylistView: NSView {
 
     // MARK: - Layout Constants
 
-    private struct PlaylistChrome {
+    struct PlaylistChrome {
         let titleBarHeight: CGFloat
         let bottomBarHeight: CGFloat
         let leftBorder: CGFloat
@@ -169,7 +169,7 @@ class PlaylistView: NSView {
 
     /// Where the chrome ends and the track list begins. The borrowed frame's own client hole
     /// wherever there is one, so the list, its hit testing and its scrolling all move together.
-    private var Layout: PlaylistChrome {
+    var Layout: PlaylistChrome {
         if isWinampStyle { return .winamp }
         guard let metrics = hostedFrame?.metrics else {
             // A `.wmz` or `.wal` session draws the unskinned playlist without its title bar: the top edge is
@@ -244,7 +244,6 @@ class PlaylistView: NSView {
         super.layout()
         fitScrollOffsetToStyle()
         updateCurrentTrackTextWidth()
-        placeTooltips()
     }
 
     override func viewDidMoveToWindow() {
@@ -578,6 +577,7 @@ class PlaylistView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        placeTooltips()
 
         let scale = scaleFactor
         let effectiveSize = effectiveWindowSize
@@ -1110,16 +1110,7 @@ class PlaylistView: NSView {
         fitScrollOffsetToStyle()
         updateCurrentTrackTextWidth()
         playlistMarqueeLayer?.skinTextImage = WindowManager.shared.currentSkin?.text
-        placeTooltips()
         needsDisplay = true
-    }
-
-    /// The Classic family's own playlist only (`canChooseStyle`).
-    private func placeTooltips() {
-        guard canChooseStyle else { return }
-        let size = effectiveWindowSize
-        tooltips.place(ClassicTooltips.playlistAreas(size: size, closeWidth: Layout.closeWidth, winampStyle: isWinampStyle),
-                       of: size, on: self)
     }
 
     // MARK: - Hit Testing

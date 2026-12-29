@@ -392,7 +392,7 @@ class EQView: NSView {
     }
     
     /// Convert a point from view coordinates to original (unscaled) coordinates
-    private func convertToOriginalCoordinates(_ point: NSPoint) -> NSPoint {
+    func convertToOriginalCoordinates(_ point: NSPoint) -> NSPoint {
         let originalSize = Skin.baseEQSize
         let scale = scaleFactor
 
@@ -736,7 +736,7 @@ class EQView: NSView {
     override func layout() {
         super.layout()
         guard WindowManager.shared.runningControllerFamily == .classic else { return }
-        tooltips.place(tooltipAreas, of: Skin.baseEQSize, on: self)
+        tooltips.place(tooltipAreas, on: self, viewRect: viewRect)
     }
 
     @objc func skinDidChange() {
