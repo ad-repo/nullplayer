@@ -24,6 +24,8 @@ enum PlaylistSaver {
         guard sources.count == 1, let source = sources.first else {
             throw Refusal("These tracks come from \(sources.map(\.displayName).sorted().joined(separator: " and ")); a playlist holds one source.")
         }
+        // Each server's createPlaylist is @MainActor and makes no other await before its save, so no server can
+        // connect between `serverIds`' check of the tracks and the save.
         switch source {
         case .plex:
             guard PlexManager.shared.serverClient != nil else { throw Refusal("Plex is not connected.") }

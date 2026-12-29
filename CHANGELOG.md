@@ -45,6 +45,8 @@
     fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
   - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
     check boxes (#1303).
+- **AIMP skins:** skins with large stretched pictures draw their windows in less time. CYBERWAVE, whose spectrum
+  bars could move at a low frame rate, takes about half as long a frame (#1295).
 - **AIMP skins:** double-click a tempo, pitch, reverb or other effect slider to put it back to normal, on every
   skin (#1299).
 - **AIMP skins:** more windows can be made taller, and the edge to drag is easier to find (#1296):
@@ -65,6 +67,8 @@
   their old layout until something else redrew them (#1293).
 - **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
   has one, in Flow, Tiles and the list (#1259).
+- **Saving playlists to a server:** two saved at almost the same time both show in the list at once. The first could
+  hide the second (#1255).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
   faded the other way round.
 
