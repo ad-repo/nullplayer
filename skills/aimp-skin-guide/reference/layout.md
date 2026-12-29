@@ -220,6 +220,10 @@ speaker cones). A control with no size is not grown.
 | `DigitsDisplay` | `Digits` frames of a digit strip (0–9 first), zero-padded, stepped by frame width + `IndentBetweenDigits`; value from the `DisplayValue` binding and its `Expression`. One digit of a one-frame image is a plain picture (Vega's cassette sticker) |
 | `Rating` | five frames of its star picture (fewer if the strip is too narrow, at least one), stepped by frame width + `IndentBetweenFrames` (negative overlaps: MESS v1.1's 38-px stars at -10, five in 150 px), frame 1 up to the `DisplayValue` rating, frame 0 after; `Visibility` from `MarkAvailable`, true while a local file plays, rated or not (as AIMP marks any file it plays; a stream or server track shows none) |
 
+A double click on the slider or knob of an effect, the speed or the pitch puts it back to its default in every
+skin (#1299, the maintainer's decision): the skin's own right-click reset where it has one, else
+`AIMPSkinProvider.effectDefault`. Volume, balance, position and the equalizer have none.
+
 What a slider or knob moves (`AIMPSkinProvider`): `prvSpeed` and `prvTempo` are NullPlayer's
 tempo-preserving speed (1× held near the middle); `prvPitch` is its pitch shift, the Reference
 Tuning offset, ±1,200 cents end to end (off near the middle; it replaces a Reference Tuning chosen
