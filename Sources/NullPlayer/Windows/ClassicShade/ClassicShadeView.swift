@@ -94,6 +94,7 @@ final class ClassicShadeView: NSView {
         pressed = nil
         isDraggingWindow = false
         draggedPosition = nil
+        levels = []  // the last ones it was sent, before it left the window
         guard window != nil, kind == .equalizer else { return }
         // ponytail: nothing announces a volume or balance change, so the thumbs look 4 times a second;
         // drop this if `AudioEngine` ever posts one.
@@ -231,6 +232,9 @@ final class ClassicShadeView: NSView {
 
     private func seek(to position: CGFloat) {
         let wm = WindowManager.shared
+        // The length now: the song may have changed since the drag began.
+        let length = wm.isVideoActivePlayback ? wm.videoDuration : wm.audioEngine.duration
+        if length > 0, length.isFinite { duration = length }
         time = duration * TimeInterval(position)
         lastSeekTime = Date()
         if wm.isVideoActivePlayback {
@@ -250,7 +254,11 @@ final class ClassicShadeView: NSView {
     // MARK: - What the full view goes on doing
 
     override var acceptsFirstResponder: Bool { true }
-    override func keyDown(with event: NSEvent) { fullView.keyDown(with: event) }
+    override func keyDown(with event: NSEvent) {
+        // The Delete keys would remove rows that can't be seen.
+        if kind == .playlist, [51, 117].contains(event.keyCode) { return }
+        fullView.keyDown(with: event)
+    }
     override func menu(for event: NSEvent) -> NSMenu? {
         // The playlist's looks up the row under the pointer, and the strip has none.
         (fullView as? PlaylistView)?.menu(clickedRow: nil) ?? fullView.menu(for: event)

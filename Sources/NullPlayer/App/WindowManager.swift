@@ -5283,7 +5283,7 @@ class WindowManager {
         }
         
         let mainAdjustedSize = NSSize(width: mainTargetSize.width,
-                                      height: shadedHeight(.main, full: mainTargetSize.height, scale: scale))
+                                      height: shadedHeight(.main, newFull: mainTargetSize.height, scale: scale))
         
         // Update minSize. A `.wal` skin declares its own `minimum_w`/`minimum_h` and may be freely
         // resizable, so pinning the minimum to the current size would take that away. A `.wmz`
@@ -5323,7 +5323,7 @@ class WindowManager {
                                       height: Skin.eqWindowSize.height * scale)
             }
             let eqAdjustedSize = NSSize(width: eqTargetSize.width,
-                                        height: shadedHeight(.equalizer, full: eqTargetSize.height, scale: scale))
+                                        height: shadedHeight(.equalizer, newFull: eqTargetSize.height, scale: scale))
             eqWindow.minSize = eqTargetSize
             eqWindow.maxSize = eqTargetSize
             if eqWindow.isVisible {
@@ -6335,24 +6335,23 @@ class WindowManager {
                                                width: window.frame.width, height: window.frame.height)))
         }
 
-        // Side windows span the full stack height
+        // Side windows span the full stack height, or keep their own beside rolled-up windows, whose
+        // stack is too short to span.
         let stackTopY = mainFrame.maxY
-        let stackBottomY = nextY
-        let stackHeight = stackTopY - stackBottomY
+        let stackHeight = hasRolledUpWindow ? nil : stackTopY - nextY
         
         var browserFrame: NSRect?
         var projectMFrame: NSRect?
         
         if let plexWindow = plexBrowserWindowController?.window, plexWindow.isVisible {
             let w = plexWindow.frame.width
-            // Rolled-up windows make a stack too short to span: the side window keeps its own height.
-            let h = hasRolledUpWindow ? plexWindow.frame.height : stackHeight
+            let h = stackHeight ?? plexWindow.frame.height
             browserFrame = NSRect(x: mainFrame.maxX, y: stackTopY - h, width: w, height: h)
         }
         
         if let projectMWindow = projectMWindowController?.window, projectMWindow.isVisible {
             let w = projectMWindow.frame.width
-            let h = hasRolledUpWindow ? projectMWindow.frame.height : stackHeight
+            let h = stackHeight ?? projectMWindow.frame.height
             projectMFrame = NSRect(x: mainFrame.minX - w, y: stackTopY - h, width: w, height: h)
         }
         

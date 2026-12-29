@@ -25,7 +25,16 @@ extension WindowManager {
 
     /// `full`, a window's height at `scale`, or its strip's while it is rolled up.
     func shadedHeight(_ kind: ClassicShadeWindow, full: CGFloat, scale: CGFloat? = nil) -> CGFloat {
-        isRolledUp(kind) ? Self.classicShadeHeight(scale: scale ?? classicScaleMultiplier) : full
+        guard isRolledUp(kind) else { return full }
+        // The playlist is drawn at the main window's zoom, whose edges may have been dragged.
+        if kind == .playlist, scale == nil { return SkinElements.Windowshade.height * playlistChromeScale }
+        return Self.classicShadeHeight(scale: scale ?? classicScaleMultiplier)
+    }
+
+    /// `shadedHeight` where the window is given a new size, which it goes back to when it is rolled down.
+    func shadedHeight(_ kind: ClassicShadeWindow, newFull full: CGFloat, scale: CGFloat) -> CGFloat {
+        if isRolledUp(kind) { classicFullHeights[kind] = full / scale }
+        return shadedHeight(kind, full: full, scale: scale)
     }
 
     /// The main window's height as if it were not rolled up; nil while it is not.

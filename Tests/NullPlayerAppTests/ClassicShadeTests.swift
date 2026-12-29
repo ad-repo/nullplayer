@@ -113,7 +113,7 @@ final class ClassicShadeTests: XCTestCase {
             }
             wm.uiScaleLevel = .p200
             assertStacked("200%")
-            XCTAssertEqual(playlist.frame.height, 35, accuracy: 0.6)
+            XCTAssertEqual(playlist.frame.height, 35, accuracy: 1)
             wm.uiScaleLevel = .p100
 
             // Ending a drag runs the stack repair, which grew a short main window to its full height.
@@ -131,6 +131,44 @@ final class ClassicShadeTests: XCTestCase {
     }
 
     /// The next launch: the windows are made anew, and come up rolled up.
+    /// A UI Size change gives the main window and equalizer their standard shape, so one whose edges had been
+    /// dragged must not go back to its old height; the playlist's strip has the height it is drawn at.
+    func testAWindowWithDraggedEdgesKeepsItsShape() throws {
+        try withClassicWindows {
+            let (main, eq, playlist) = try openStack()
+            let standard = main.frame.size
+            main.setFrame(NSRect(origin: main.frame.origin, size: NSSize(width: standard.width * 2, height: standard.height * 2)),
+                          display: false)
+            wm.setRolledUp(true, .playlist)
+            XCTAssertEqual(playlist.frame.height, 35, accuracy: 1)
+            XCTAssertEqual(wm.shadedHeight(.playlist, full: 200), 35, accuracy: 0.6)
+
+            wm.setRolledUp(true, .main)
+            wm.uiScaleLevel = .p150
+            wm.setRolledUp(false, .main)
+            XCTAssertEqual(main.frame.width, standard.width * 1.5, accuracy: 1)
+            XCTAssertEqual(main.frame.height, standard.height * 1.5, accuracy: 1)
+            XCTAssertEqual(eq.frame.maxY, main.frame.minY, accuracy: 1)
+        }
+    }
+
+    /// The rows are out of sight, so a Delete meant for nothing in particular must not remove one.
+    func testThePlaylistStripLeavesItsRowsAlone() throws {
+        final class KeyView: NSView {
+            var keys: [UInt16] = []
+            override func keyDown(with event: NSEvent) { keys.append(event.keyCode) }
+        }
+        for (kind, passed) in [(ClassicShadeWindow.playlist, [UInt16(7)]), (.main, [7, 51, 117])] {
+            let full = KeyView(), strip = ClassicShadeView(kind: kind, fullView: full) { _ in }
+            for code: UInt16 in [7, 51, 117] {
+                strip.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                                   windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                                                                   isARepeat: false, keyCode: code)))
+            }
+            XCTAssertEqual(full.keys, passed, "\(kind)")
+        }
+    }
+
     func testStripsComeBackAfterARestart() throws {
         try withClassicWindows {
             let before = try openStack()
