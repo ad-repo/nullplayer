@@ -474,7 +474,7 @@ answers its HEAD with an empty chunked body (`skills/visualization-cast`).
 
 **Supported formats:** MP3 (320kbps), AAC/HE-AAC (320kbps), FLAC (24-bit, 48kHz), WAV (16-bit), OGG Vorbis (320kbps).
 
-**Not supported for Sonos casting:** ALAC, AIFF/AIF, WavPack (`wv`), Monkey's Audio (`ape`).
+**Not supported for Sonos casting:** ALAC, AIFF/AIF, WavPack (`wv`), Monkey's Audio (`ape`), Opus from a server (a local `.opus` file is converted).
 
 ## Format Compatibility and Auto-Skip
 
@@ -485,7 +485,18 @@ answers its HEAD with an empty chunked body (`skills/visualization-cast`).
 - **Strict (default)**: nil sample rate on a lossless track → incompatible. Used as the _final_ verdict in `castCurrentTrack` and `castNewTrack` after the sample rate has been fetched.
 - **Permissive** (`allowUnknownSampleRate: true`): nil sample rate → pass through. Used in _scan/positioning_ functions that advance the playlist index before casting begins.
 
-Always-incompatible formats (regardless of sample rate): `alac`, `aiff`, `aif`, `wv` (WavPack), `ape` (Monkey's Audio).
+Always-incompatible formats (regardless of sample rate): `alac`, `aiff`, `aif`, `wv` (WavPack), `ape` (Monkey's Audio), `opus`.
+
+The exception is a **local `.opus` file** (`CastManager.sonosNeedsFLAC`): the speaker has no `audio/opus` in
+`GetProtocolInfo` and answers SOAP 500, so `CueCast.cut` writes the whole file as a 16-bit FLAC and that is cast
+(#1271). It takes as long as a cue song's cut (`cue-sheets` § *Casting a cue song*). A local one that
+`EQCastCache.canEncode` turns down (damaged, or more than two channels) is refused. So is a server track identified as
+Opus (a `.opus` URL or `audio/opus`), with EQ Cast on too: it is not downloaded and converted. Opus the server reports
+by its container (Jellyfin gives Ogg as `audio/ogg`) is not detected and is sent as it is; M193 is about local files only.
+
+The conversion runs inside `castNewTrack`, so the song before can end meanwhile. `castReplacementsPending` makes the
+poll ignore `STOPPED` until the new song is cast; otherwise it reads as an external stop. Measured on Living Room 2026-12-29: plays, and starts at the cast position.
+
 Every track with a known or resolved sample rate is rejected above 48 kHz, regardless of its URL extension or MIME type. Resolve the rate before the final cast verdict for every Plex or local track whose metadata lacks one; do not restore an extension/MIME gate around that resolution. FLAC and WAV additionally require a known rate in strict mode.
 
 Format classification uses the URL extension first, then normalized `Track.contentType` when the URL is extensionless. MIME types are normalized case-insensitively and parameters are ignored, so `Audio/X-FLAC; charset=binary` is treated as FLAC. This matters for Plex, Subsonic/Navidrome, Jellyfin, and Emby stream URLs that may not end in `.flac` or `.wav`.

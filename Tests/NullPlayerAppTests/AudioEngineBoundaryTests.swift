@@ -23,7 +23,7 @@ final class AudioEngineBoundaryTests: XCTestCase {
         "next", "nextAlbum", "pause", "pauseCastPlayback", "pauseFadeEnabled", "play", "playNow", "playTrack",
         "playableCurrentRow", "playbackSpeed", "playlist", "playlistVersion", "previous", "previousAlbum", "queuePlaylist", "readPlaybackSnapshot", "rejoinCast", "removeBeatConsumer",
         "removeFullStereoConsumer", "removeMagnitudesConsumer", "removeSpectrumConsumer",
-        "removeStereoConsumer", "removeTrack", "removeWaveformConsumer", "repeatEnabled",
+        "removeStereoConsumer", "removeTrack", "removeWaveformConsumer", "repeatEnabled", "repeatsCastQueue",
         "replaceTrack", "resetCastTime", "restoreEQGains", "resumeCastPlayback", "reversePlaylist",
         "seek", "seekBy", "setClassicEQ", "setEQBand", "setEQEnabled", "setOutputDevice",
         "setPlaybackSpeed", "setPlaylistTracks", "setPreamp", "setTuningEnabled",
