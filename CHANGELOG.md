@@ -47,8 +47,8 @@
   displays and sliders. Compact Mode looks as it did (#1293).
 - **Hide Title Bars (Original and Metal skins):** the library and Compact Window follow it at once. They kept
   their old layout until something else redrew them (#1293).
-- **Classic skins:** no more thin dark lines in the playlist's title bar and borders. They showed at most UI Sizes,
-  above all on Retina and 4K displays (#1305).
+- **Classic skins:** no more thin dark lines in the playlist's title bar and borders, or in the title bar of the
+  library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
 - **The library's Folders tab shows covers.** A folder shows its own, else that of the first folder inside it that
   has one, in Flow, Tiles and the list (#1259).
 - **The library's Flow screen:** the reflections are strongest next to the covers and fade away from them. They
