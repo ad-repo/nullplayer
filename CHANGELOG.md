@@ -25,6 +25,8 @@
 
 - **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
   and in Control Center. Only Classic and Original showed it (#1262).
+- **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
+  the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).

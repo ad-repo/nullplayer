@@ -1,6 +1,6 @@
 ---
 name: non-retina-fixes
-description: Non-Retina display artifact fixes, blue line issues, tile seam corrections, and targeted redraw optimizations. Use when debugging rendering issues on 1x displays or working on skin rendering code.
+description: Non-Retina display artifact fixes, blue line issues, tile seams in Classic window frames on any display, and targeted redraw optimizations. Use when debugging rendering issues on 1x displays or working on skin rendering code.
 ---
 
 # Non-Retina Display Fixes
@@ -30,8 +30,8 @@ Caused by code that disabled anti-aliasing on non-Retina displays (`context.setS
 ### Tile Seam Artifacts
 
 Visible lines at tile boundaries occurred because:
-- Sprite tiles drawn edge-to-edge can have sub-pixel gaps on 1x displays
-- Without anti-aliasing to blend edges, boundaries become visible
+- Sprite tiles drawn edge-to-edge meet inside a device pixel at a fractional scale, on 1x and 2x displays alike
+- Anti-aliasing blends each edge with what is behind it, not with its neighbour (see § 3)
 
 ## Working Solutions
 
@@ -57,77 +57,38 @@ Use NSImage-based sprite drawing instead of CGImage with `interpolationQuality =
 drawSprite(from: cgImage, sourceRect: leftCorner,
           destRect: NSRect(...), in: context)
 
-// After (matches working windows - no lines):
-drawSprite(from: pleditImage, sourceRect: leftCorner,
-          to: NSRect(...), in: context)
+// After (matches working windows - no lines; a frame piece goes through drawFrameSprite, see § 3):
+drawFrameSprite(from: pleditImage, sourceRect: leftCorner,
+                to: NSRect(...), in: context)
 ```
 
 **Why it works**: NSImage-based drawing uses default interpolation which blends pixel edges smoothly.
 
-### 3. Playlist Window Tile Seam Fixes
+### 3. Tile Seams in Window Frames (every display)
 
-**Problem**: Vertical and horizontal line artifacts at tile boundaries on non-Retina displays.
+**Problem**: Thin lines where the pieces of a Classic window frame meet (#1305). The playlist and the
+compact player are drawn at a scale, `Skin.scaleFactor` (1.25) × UI Size for the playlist, so a 25px tile is 31.25
+device pixels wide at 1x and 62.5 at 2x. (The library, visualizations, analyzer and the windows that share its chrome
+draw their frame unscaled, but with the same code.) Two pieces that
+meet inside a device pixel each cover part of it, and what is behind them shows through. It is not a 1x problem: at
+2x only some sizes are free of it, 200% for one.
 
-**Solution**: Multi-part approach for each tiled area:
+**Solution**: `SkinRenderer+Frame.swift`. `drawFrameSprite` puts each edge of a piece on the nearest device pixel of
+the context it draws into (`pixelAligned`), so pieces that share an edge still share it. `drawFrameRow` does the same
+for a row of tiles. Draw every piece of a frame that touches another piece with these, corners and title included, and pass
+a plain fill through `pixelAligned`.
 
-#### Title Bar Fix
+- Align to **device** pixels, not to whole skin pixels: a whole skin pixel is still a fraction of a device pixel.
+- Don't branch on `NSScreen.main?.backingScaleFactor`. That is the main screen, not the one the window is on, and the
+  context already knows its own scale.
+- Don't cover a seam with a fill behind it, a 1px overlap or a wider corner. Those were the earlier fix, for 1x only;
+  they left the seams at 2x and cut a column off every tile.
 
-1. Fill solid background first to cover any gaps
-2. Draw tiles with 1px overlap (step by 24px instead of 25px)
-3. Draw corners ON TOP of tiles, slightly wider (+1px) to cover seams
+- The frame is laid out on one display's pixels. A view with `layerContentsRedrawPolicy = .onSetNeedsDisplay`, as the
+  playlist, sets `needsDisplay` itself when the window's backing changes.
 
-```swift
-// On non-Retina, fill background first to prevent seam gaps
-let backingScale = NSScreen.main?.backingScaleFactor ?? 2.0
-if backingScale < 1.5 {
-    NSColor(calibratedRed: 0.14, green: 0.13, blue: 0.16, alpha: 1.0).setFill()
-    context.fill(NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight))
-}
-
-// Fill tiles first with overlap
-let tileStep = backingScale < 1.5 ? tileWidth - 1 : tileWidth
-var x: CGFloat = middleStart
-while x < middleEnd {
-    // ... draw tile ...
-    x += tileStep
-}
-
-// Draw corners ON TOP - slightly wider on non-Retina to cover seams
-let cornerOverlap: CGFloat = backingScale < 1.5 ? 1 : 0
-drawSprite(from: pleditImage, sourceRect: leftCorner,
-          to: NSRect(x: 0, y: 0, width: leftCornerWidth + cornerOverlap, height: titleHeight), in: context)
-```
-
-#### Side Borders and Scrollbar Fix
-
-1. Fill solid dark background first
-2. Draw tiles from BOTTOM to TOP (partial tile at top, hidden under title bar)
-
-```swift
-// On non-Retina, fill solid background first to cover any gaps
-if backingScale < 1.5 {
-    NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).setFill()
-    context.fill(NSRect(x: 0, y: titleHeight, width: 12, height: bounds.height - titleHeight - bottomHeight))
-}
-
-// Draw tiles from BOTTOM to TOP so any partial tile is at top (under title bar)
-var y: CGFloat = contentBottom - tileHeight
-while y >= contentTop - tileHeight {
-    let drawY = max(contentTop, y)
-    let h = min(tileHeight, contentBottom - drawY)
-    if h > 0 {
-        drawSprite(from: pleditImage, sourceRect: SkinElements.Playlist.leftSideTile,
-                  to: NSRect(x: 0, y: drawY, width: 12, height: h), in: context)
-    }
-    y -= tileHeight
-}
-```
-
-**Why it works**:
-- Background fill ensures gaps show a matching dark color instead of artifacts
-- Drawing corners on top covers imperfect seams at boundaries
-- Bottom-to-top tiling places partial tiles where they're less visible
-- Overlap ensures tiles blend together
+Covered by `ClassicFrameSeamTests`: a skin of one colour, so any other colour in the frame is a seam, at every UI Size
+at 1x and 2x.
 
 ### 4. Targeted Redraw for Visualizer Animation
 
@@ -193,7 +154,7 @@ them, and the thumb covering the track's end cap near max volume. Both are the s
 
 ## Files Changed
 
-1. **`Skin/SkinRenderer.swift`** - NSImage rendering for title bars, playlist tile fixes
+1. **`Skin/SkinRenderer.swift`**, **`Skin/SkinRenderer+Frame.swift`** - NSImage rendering for title bars, frame pieces on device pixels
 2. **`Windows/ClassicLibraryBrowser/ClassicLibraryBrowserView.swift`** - Rounded coordinates, targeted redraws
 3. **`Windows/Playlist/PlaylistView.swift`** - Rounded scroll offset
 
@@ -203,8 +164,8 @@ them, and the thumb covering the track's end cap near max volume. Both are the s
 2. **Avoid modifying BMP files** - Format differences cause rendering issues
 3. **Blanket color conversion is risky** - The blue-to-grayscale conversion (issue #256) was removed because it discolored legitimate blue tones across all classic skins on 1× displays. If blue-line artifacts resurface, address them via the anti-aliasing and rounded-coordinate strategies documented in sections 1–5 above, not by mangling pixel colors.
 4. **NSImage vs CGImage matters** - CGImage with `.none` makes edges harsh
-5. **Tile seams need multiple strategies** - Background fill, overlap, draw order
-6. **Non-Retina fixes must be conditional** - Always check `backingScaleFactor < 1.5`
+5. **Tile seams need one strategy** - Every piece of a frame on whole device pixels (§ 3)
+6. **Non-Retina fixes must be conditional** - Always check `backingScaleFactor < 1.5`; tile seams are not one, they show at 2x too
 7. **Use targeted redraws for animations** - Use `setNeedsDisplay(rect)` instead of `needsDisplay = true`
 
 ## Known Issues (Future Fixes)
