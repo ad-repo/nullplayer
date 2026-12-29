@@ -100,6 +100,9 @@ class BMPParser {
                 parse8Bit(data: data, offset: pixelOffset, width: width, height: height,
                           rowSize: rowSize, palette: palette, pixels: &pixels, topDown: topDown)
             }
+        case 16 where compression == 0:
+            parse16Bit(data: data, offset: pixelOffset, width: width, height: height,
+                       rowSize: rowSize, pixels: &pixels, topDown: topDown)
         case 24, 32:
             parseDirectColor(data: data, offset: pixelOffset, width: width, height: height,
                              rowSize: rowSize, bytesPerPixel: Int(bitsPerPixel) / 8,
@@ -193,6 +196,33 @@ class BMPParser {
         }
     }
     
+    /// 16-bit BI_RGB pixels are opaque 5-5-5, blue in the low bits. The top bit is unused.
+    private static func parse16Bit(data: Data, offset: Int, width: Int, height: Int,
+                                   rowSize: Int, pixels: inout [UInt8], topDown: Bool) {
+        // Repeating the top bits in the low ones takes 0...31 to 0...255, so magenta stays exact.
+        func eightBits(_ fiveBits: UInt16) -> UInt8 {
+            let value = UInt8(fiveBits & 0x1F)
+            return value << 3 | value >> 2
+        }
+
+        for y in 0..<height {
+            let srcY = topDown ? y : (height - 1 - y)
+            let rowOffset = offset + srcY * rowSize
+
+            for x in 0..<width {
+                let srcIndex = rowOffset + x * 2
+                guard srcIndex + 1 < data.count else { continue }
+
+                let color = readUInt16(data, offset: srcIndex)
+                let dstIndex = (y * width + x) * 4
+                pixels[dstIndex] = eightBits(color >> 10)     // R
+                pixels[dstIndex + 1] = eightBits(color >> 5)  // G
+                pixels[dstIndex + 2] = eightBits(color)       // B
+                pixels[dstIndex + 3] = 255                    // A
+            }
+        }
+    }
+
     /// 24- and 32-bit BI_RGB pixels are opaque BGR. A 32-bit pixel's 4th byte is reserved
     /// (usually 0), not alpha — Winamp ignores it too.
     private static func parseDirectColor(data: Data, offset: Int, width: Int, height: Int,

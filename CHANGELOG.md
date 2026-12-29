@@ -73,6 +73,8 @@
   faded the other way round.
 - **Oversized Classic skins.** A skin whose main window picture is larger than the window, such as Pioneer Wood,
   lines up with its buttons. The whole picture was squeezed into the window (#1313).
+- **Classic skins with 16-bit pictures.** Skins such as Matrix_Neo and Butterfingers show their own background.
+  The main window was plain dark (#1316).
 
 ## 1.1.1
 

@@ -24,6 +24,55 @@ final class BMPParserTests: XCTestCase {
         XCTAssertEqual(pixel(atX: 1, y: 0, in: image), RGBA(0, 0, 255, 255))
     }
 
+    /// Uncompressed 16-bit pixels are 5-5-5, blue in the low bits: x rrrrr ggggg bbbbb. Dirtbike and
+    /// Matrix_Neo lost their main window background to these.
+    func testSixteenBitBMPScalesFiveBitChannelsToTheFullRange() throws {
+        let words: [UInt16] = [0x7C00, 0x03E0, 0x001F, 0x7FFF, 0x0000, 0x0421, 0x4210]
+        let image = try XCTUnwrap(BMPParser.parse(data: makeSixteenBitBMP(width: words.count, rows: [words])))
+
+        XCTAssertEqual((0..<words.count).map { pixel(atX: $0, y: 0, in: image) }, [
+            RGBA(255, 0, 0, 255), RGBA(0, 255, 0, 255), RGBA(0, 0, 255, 255), RGBA(255, 255, 255, 255),
+            RGBA(0, 0, 0, 255), RGBA(8, 8, 8, 255), RGBA(132, 132, 132, 255),
+        ])
+    }
+
+    /// Three 16-bit pixels take 6 bytes and the row 8, so a row read without its padding shifts the next.
+    func testSixteenBitBMPReadsPaddedRowsInBothDirections() throws {
+        let red: UInt16 = 0x7C00, green: UInt16 = 0x03E0, blue: UInt16 = 0x001F
+        let rows = [[red, green, blue], [blue, red, green]]
+        let first = [RGBA(255, 0, 0, 255), RGBA(0, 255, 0, 255), RGBA(0, 0, 255, 255)]
+        let second = [RGBA(0, 0, 255, 255), RGBA(255, 0, 0, 255), RGBA(0, 255, 0, 255)]
+
+        for (topDown, expected) in [(false, [second, first]), (true, [first, second])] {
+            let data = makeSixteenBitBMP(width: 3, rows: rows, topDown: topDown)
+            let image = try XCTUnwrap(BMPParser.parse(data: data))
+            XCTAssertEqual(image.size, NSSize(width: 3, height: 2))
+            for y in 0..<2 {
+                XCTAssertEqual((0..<3).map { pixel(atX: $0, y: y, in: image) }, expected[y], "row \(y), top-down \(topDown)")
+            }
+        }
+    }
+
+    /// The top bit is unused. Some of Dirtbike's sheets set it, and it must not change the colour.
+    func testSixteenBitBMPIgnoresTheTopBitAndKeepsMagentaTransparent() throws {
+        let magenta: UInt16 = 0x7C1F, nearMagenta: UInt16 = 0x7C1E, unused: UInt16 = 0x8000
+        let words = [magenta, magenta | unused, nearMagenta, unused]
+        let image = try XCTUnwrap(BMPParser.parse(data: makeSixteenBitBMP(width: words.count, rows: [words])))
+
+        XCTAssertEqual(pixel(atX: 0, y: 0, in: image)?.a, 0)
+        XCTAssertEqual(pixel(atX: 1, y: 0, in: image)?.a, 0)
+        XCTAssertEqual(pixel(atX: 2, y: 0, in: image), RGBA(255, 0, 247, 255))
+        XCTAssertEqual(pixel(atX: 3, y: 0, in: image), RGBA(0, 0, 0, 255))
+    }
+
+    /// A file cut off in the middle of a pixel must keep what is there, not trap.
+    func testTruncatedSixteenBitBMPKeepsThePixelsItHas() throws {
+        let data = makeSixteenBitBMP(width: 2, rows: [[0x7C00, 0x7C00]]).dropLast()
+        let image = try XCTUnwrap(BMPParser.parse(data: data))
+        XCTAssertEqual(pixel(atX: 0, y: 0, in: image), RGBA(255, 0, 0, 255))
+        XCTAssertEqual(pixel(atX: 1, y: 0, in: image)?.a, 0)
+    }
+
     func testOversizedDimensionsAreRejectedBeforeAllocation() {
         // A 54-byte header claiming 2^31 - 1 by 2^31 - 1 pixels: the product overflows Int.
         var header = Data(count: 54)
@@ -76,9 +125,17 @@ final class BMPParserTests: XCTestCase {
                        rows: [[0x78, 0x9A, 0xB0, 0x00], [0x12, 0x34, 0x50, 0x00]])
     }
 
-    /// A BITMAPINFOHEADER BI_RGB file; `rows` are already padded and bottom-up.
+    /// `rows` in file order: bottom-up, or top-down with the negative height that says so.
+    private func makeSixteenBitBMP(width: Int, rows: [[UInt16]], topDown: Bool = false) -> Data {
+        let padding = [UInt8](repeating: 0, count: width % 2 * 2)
+        return makeBMP(width: width, height: rows.count, bitsPerPixel: 16, palette: [],
+                       rows: rows.map { $0.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] } + padding }, topDown: topDown)
+    }
+
+    /// A BITMAPINFOHEADER BI_RGB file; `rows` are already padded and in file order.
     private func makeBMP(width: Int, height: Int, bitsPerPixel: UInt16,
-                         palette: [(r: UInt8, g: UInt8, b: UInt8)], rows: [[UInt8]]) -> Data {
+                         palette: [(r: UInt8, g: UInt8, b: UInt8)], rows: [[UInt8]],
+                         topDown: Bool = false) -> Data {
         let pixelDataOffset = 14 + 40 + palette.count * 4
         let rowSize = ((width * Int(bitsPerPixel) + 31) / 32) * 4
         let fileSize = pixelDataOffset + rowSize * height
@@ -93,7 +150,7 @@ final class BMPParserTests: XCTestCase {
 
         appendUInt32(40, to: &data)
         appendInt32(Int32(width), to: &data)
-        appendInt32(Int32(height), to: &data)
+        appendInt32(Int32(topDown ? -height : height), to: &data)
         appendUInt16(1, to: &data)
         appendUInt16(bitsPerPixel, to: &data)
         appendUInt32(0, to: &data)

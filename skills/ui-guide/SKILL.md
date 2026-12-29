@@ -147,8 +147,8 @@ private func convertToWinampCoordinates(_ point: NSPoint) -> NSPoint {
 
 ### BMP Parsing
 
-Classic skin BMPs may be 1-bit, 4-bit, 8-bit, 24-bit, or 32-bit. Row stride must be computed in
-bits and then aligned to 4 bytes:
+Classic skin BMPs may be 1-bit, 4-bit, 8-bit, 16-bit (uncompressed 5-5-5, its top bit unused), 24-bit,
+or 32-bit. Row stride must be computed in bits and then aligned to 4 bytes:
 
 ```swift
 let rowSize = ((width * bitsPerPixel + 31) / 32) * 4
