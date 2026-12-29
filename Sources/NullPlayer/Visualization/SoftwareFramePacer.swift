@@ -17,6 +17,10 @@ struct SoftwareFramePacer {
     /// Frames after a size change that are not judged: the renderer compiles its shaders again.
     static let settling = 3
 
+    /// The smallest size the pacer steps down to, as an index into `pixelBudgets`.
+    static let lowestLevelWithGL = 3  // 320x180
+    static let lowestLevelOnCPU = 2   // 400x225
+
     private let lowestLevel: Int
     private(set) var level = 0
     private var unjudged = 0
@@ -26,7 +30,7 @@ struct SoftwareFramePacer {
     private var nextDraw = 0.0
 
     init(drawsWithGL: Bool = true) {
-        lowestLevel = Self.pixelBudgets.count - (drawsWithGL ? 1 : 2)
+        lowestLevel = drawsWithGL ? Self.lowestLevelWithGL : Self.lowestLevelOnCPU
     }
 
     func shouldDraw(at now: Double) -> Bool { now >= nextDraw }

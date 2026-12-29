@@ -87,7 +87,7 @@ normal cast first stops a vis cast (`_castCore`), `CastMetadata.isLive` / `loadM
 - **Never finish a live stream under the encoder's lock:** `finish()` runs its termination handler,
   which takes the same lock. Switching quality on a DLNA cast deadlocked the app that way.
 - **Changing resolution or frame rate is stop-then-start** (`qualityDidChange`); the TV reconnects.
-- **The window is dark, the right-click menu is not.** `CastOverlayLabel` passes clicks through, so
+- **The window is dark, the right-click menu is not.** `GLViewNoteLabel` passes clicks through, so
   engines, presets and the cast submenu work over it; it names the device and the live
   engine — preset, and says the TV's picture and sound run behind, so changes can take 15–30 seconds to show there.
 

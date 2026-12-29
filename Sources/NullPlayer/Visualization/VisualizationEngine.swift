@@ -173,6 +173,10 @@ enum VisualizationType: String, CaseIterable, Codable {
     /// 12 s, holding the engine lock throughout (`SoftwareGLBenchmarkTests`).
     var needsGPU: Bool { self == .fractal || self == .fluid }
 
+    /// Software frames of these engines may step down to the 320x180 floor (`SoftwareFramePacer`);
+    /// the others keep the 400-wide floor of the CPU engines.
+    var drawsWithGL: Bool { self == .projectM || self == .tripex }
+
     /// Human-readable display name
     var displayName: String {
         switch self {

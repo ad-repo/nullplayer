@@ -97,8 +97,11 @@ with a GPU never reach it; `-viz.forceSoftwareRenderer YES` forces it on one.
   CPU engines, see above) when most frames are slow, and rests as long as each frame took.
 - **A size change needs `NSOpenGLContext.update()`, on main.** Setting `kCGLCPSurfaceBackingSize`
   alone, or with `CGLUpdateContext`, leaves the old surface and the picture fills only a corner.
-  `softwareSurfaceIsReady` does both under `engineLock` and skips frames until then.
+  `requestSoftwareSurface` queues that on main under `engineLock` (one block at a time, `+Software.swift`),
+  and the render thread skips frames until `softwareSurfaceMatches` holds.
 - **The first frames after a size change or preset load take 200 to 800 ms** (shaders recompile).
+- **Which engines get the 320x180 floor** is `VisualizationType.drawsWithGL` (projectM, tripex); the rest
+  keep the 400-wide floor. The `.wmz` / Sonique offscreen scale is 1 in software (`offscreenScale`).
 - **Fractal and Fluid are not offered** (`VisualizationType.needsGPU`): 12 s and 0.4 s a frame at
   640x360 on an M5. The view shows a note instead.
 - projectM on an M5, heavy presets: 60 to 175 ms a frame at the top size, 22 to 66 at the smallest.

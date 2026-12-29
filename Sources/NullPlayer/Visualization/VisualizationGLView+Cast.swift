@@ -60,11 +60,11 @@ extension VisualizationGLView {
 
     /// Shows the note while a cast encoder is set and removes it after; runs on the main thread.
     func updateCastOverlay() {
-        let existing = subviews.first { type(of: $0) == GLViewNoteLabel.self }
-        guard castEncoder != nil else { existing?.removeFromSuperview(); return }
-        guard existing == nil else { return }
+        guard castEncoder != nil else { castNote?.removeFromSuperview(); return }
+        guard castNote == nil else { return }
         let label = GLViewNoteLabel()
-        addNote(label)
+        addNote(label, top: false)
+        castNote = label
         label.stringValue = castOverlayText
         // The engine and preset change from the menu; the label follows until it is removed.
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self, weak label] timer in
@@ -73,16 +73,6 @@ extension VisualizationGLView {
                 label.stringValue = self.castOverlayText
             }
         }
-    }
-
-    func addNote(_ label: GLViewNoteLabel) {
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
     }
 
     private var castOverlayText: String {
@@ -189,25 +179,4 @@ extension VisualizationGLView {
         quality.save()
         VisualizationCast.shared.qualityDidChange()
     }
-}
-
-/// A note over the visualization: casting, or an engine that needs a GPU. Clicks pass through, so
-/// the window's right-click menu (engines, presets, the cast) works as before.
-class GLViewNoteLabel: NSTextField {
-    init() {
-        super.init(frame: .zero)
-        isEditable = false
-        isSelectable = false
-        isBordered = false
-        drawsBackground = false
-        alignment = .center
-        textColor = NSColor(white: 0.75, alpha: 1)
-        font = .systemFont(ofSize: 13)
-        lineBreakMode = .byWordWrapping
-        maximumNumberOfLines = 0
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
