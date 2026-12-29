@@ -633,9 +633,16 @@ extension AudioEngine {
 
     /// The queue ran out during a cast: apply the active device's stop policy.
     private func endCastQueue() {
+        let attempt = castRowAttempt
         Task {
             await CastManager.shared.softStopForActiveDevice()
-            await MainActor.run { self.isAdvancingCastTrack = false }
+            await MainActor.run {
+                self.isAdvancingCastTrack = false
+                // The stop can take seconds. A row started meanwhile (Next, a new Play) is playing, so the
+                // queue has not ended and the CLI must not exit.
+                guard attempt == self.castRowAttempt else { return }
+                NotificationCenter.default.post(name: CastManager.audioCastDidEndNotification, object: nil)
+            }
         }
     }
     

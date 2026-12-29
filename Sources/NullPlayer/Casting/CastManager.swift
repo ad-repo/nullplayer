@@ -32,6 +32,9 @@ class CastManager {
     static let playbackStateDidChangeNotification = Notification.Name("CastPlaybackStateDidChange")
     static let trackChangeLoadingNotification = Notification.Name("CastTrackChangeLoading")
     static let errorNotification = Notification.Name("CastError")
+    /// An audio cast has nothing more to play: its queue ran out, or it was stopped at the device. Never posted
+    /// for a pause or between songs. The session can still be there (Sonos and Plex players keep it).
+    static let audioCastDidEndNotification = Notification.Name("CastAudioDidEnd")
 
     /// Posts a cast notification on the main thread, dispatching asynchronously if called from a background thread.
     /// ChromecastManager and UPnPManager are not @MainActor, so their notification posts would otherwise
@@ -468,6 +471,10 @@ class CastManager {
     /// Used to detect and discard stale operations when user rapidly changes tracks
     /// Access must be synchronized - use MainActor for safety
     @MainActor private(set) var castTrackGeneration: Int = 0
+
+    /// Replacement casts (`castNewTrack`) still in progress. While one runs, the device's STOPPED for the
+    /// song it is leaving is not a stop: the engine's clock is not yet on the new song's start.
+    @MainActor private var castReplacementsPending = 0
     
     /// Whether a track cast operation is in progress (for UI loading state)
     /// This is used by AudioEngine to block rapid clicks during local file casting
@@ -1219,7 +1226,7 @@ class CastManager {
                 }
             }
             
-            cueCut = try await CueCast.shared.cut(track)
+            if eqFile == nil { cueCut = try await CueCast.shared.cut(track, for: device.type) }
             if cueCut != nil { effectiveContentType = "audio/flac" }
             // A stop during the cut cancels this request: its cut is not registered or cast.
             guard await MainActor.run(body: { generation == castTrackGeneration }) else {
@@ -1264,8 +1271,11 @@ class CastManager {
               requested.title, requested.mediaType.rawValue, String(describing: currentCast))
         let requestedGeneration = await MainActor.run {
             castTrackGeneration += 1
+            castReplacementsPending += 1
             return castTrackGeneration
         }
+        // Every exit, success or failure, ends the handoff.
+        defer { Task { @MainActor in self.castReplacementsPending -= 1 } }
         guard let sessionDevice = activeSession?.device else { throw CastError.sessionNotActive }
         guard let track = try await playableRow(from: requested, on: sessionDevice,
                                                 isCurrent: { requestedGeneration == self.castTrackGeneration },
@@ -1402,9 +1412,9 @@ class CastManager {
             }
             
             // A superseded request is abandoned below, so it does not encode its cue stretch first.
-            if await MainActor.run(body: { myGeneration == self.castTrackGeneration }) {
+            if eqFile == nil, await MainActor.run(body: { myGeneration == self.castTrackGeneration }) {
                 do {
-                    cueCut = try await CueCast.shared.cut(track)
+                    cueCut = try await CueCast.shared.cut(track, for: session.device.type)
                 } catch {
                     clearLoadingState()
                     throw error
@@ -2364,6 +2374,9 @@ class CastManager {
         // stale success can't write its position into it. CastSession is a class, so === is identity.
         let polledSession = activeSession
         Task {
+            // Captured before the two SOAP reads: a replacement cast that starts during them makes this result
+            // span a track change, so the stale STOPPED of the outgoing song is discarded, not read as a stop.
+            let polledGeneration = await MainActor.run { castTrackGeneration }
             guard let result = await upnpManager.pollSonosPlaybackState() else {
                 await MainActor.run {
                     // Ignore results from a poll that belonged to an already-replaced session.
@@ -2397,7 +2410,8 @@ class CastManager {
             await MainActor.run {
                 // Ignore results from a poll that belonged to an already-replaced session, so a stale
                 // success can't reset the new session's failure counter or overwrite its position.
-                guard self.activeSession === polledSession else {
+                guard self.activeSession === polledSession,
+                      self.castTrackGeneration == polledGeneration else {
                     NSLog("CastManager: Sonos poll result ignored — session changed since poll started")
                     return
                 }
@@ -2465,6 +2479,10 @@ class CastManager {
                         NSLog("CastManager: Sonos reported PAUSED (external pause detected)")
                     }
                 case "STOPPED", "NO_MEDIA_PRESENT":
+                    if self.castReplacementsPending > 0 {
+                        NSLog("CastManager: Sonos reported %@ while a replacement track is being cast — not a stop", result.state)
+                        return
+                    }
                     let locallyStopped = self.sonosLocalStopState.suppressesNaturalFinish
                     if !locallyStopped,
                        !self.sonosHasSeenActivePlayback,
@@ -2541,6 +2559,7 @@ class CastManager {
                     // Don't auto-disconnect, just update state so UI reflects reality
                     engine.pauseCastPlayback()
                     CastManager.postNotificationOnMain(name: Self.playbackStateDidChangeNotification)
+                    CastManager.postNotificationOnMain(name: Self.audioCastDidEndNotification)
                 case "TRANSITIONING":
                     // Sonos is loading/buffering - don't change state, just wait
                     break
@@ -2701,7 +2720,8 @@ class CastManager {
     /// ALAC: decoder absent on S1 devices. AIFF: not in Sonos's UPnP supported-format list.
     /// WavPack (.wv): unsupported codec on all Sonos hardware.
     /// Monkey's Audio (.ape): proprietary codec, not supported by Sonos.
-    static let sonosUnsupportedExtensions: Set<String> = ["alac", "aiff", "aif", "wv", "ape"]
+    /// Opus: not in the speaker's `GetProtocolInfo`; it answers 500. A local file is cast as FLAC (`sonosNeedsFLAC`).
+    static let sonosUnsupportedExtensions: Set<String> = ["alac", "aiff", "aif", "wv", "ape", "opus"]
 
     /// Sonos S1 fails above 48 kHz PCM; use as conservative safe limit.
     static let sonosMaxSampleRate: Int = 48000
@@ -2720,6 +2740,7 @@ class CastManager {
         case "audio/x-aiff", "audio/aiff":  return "aiff"
         case "audio/alac", "audio/x-alac":  return "alac"
         case "audio/flac", "audio/x-flac":  return "flac"
+        case "audio/opus":                  return "opus"
         case "audio/wav", "audio/x-wav":    return "wav"
         default:                            return ""
         }
@@ -2786,7 +2807,9 @@ class CastManager {
                                    allowUnknownSampleRate: Bool = false) -> Bool {
         let ext = sonosFormatExtension(for: track)
 
-        if sonosUnsupportedExtensions.contains(ext) { return false }
+        // The MIME type counts even when the URL has an extension: a server names the codec, not the container.
+        let codecExt = track.contentType.map(contentTypeToExtension) ?? ""
+        if sonosUnsupportedExtensions.contains(ext) || codecExt == "opus", !sonosNeedsFLAC(track) { return false }
 
         // The hardware limit applies regardless of which container or MIME type
         // identified the audio. Restricting this check to FLAC/WAV let high-rate
@@ -2834,6 +2857,8 @@ class CastManager {
     func postError(_ error: CastError) {
         let errorMessage = error.localizedDescription
         NSLog("CastManager: Error - %@", errorMessage)
+        // Read now: a test has put it back by the time the block runs, and the alert then waits for a click.
+        let isHeadless = AudioEngine.isHeadless
         
         DispatchQueue.main.async {
             NotificationCenter.default.post(
@@ -2842,7 +2867,7 @@ class CastManager {
                 userInfo: ["error": error]
             )
             // A modal alert would block the CLI's main thread; it reports errors itself.
-            guard !AudioEngine.isHeadless else { return }
+            guard !isHeadless else { return }
 
             // Show alert to user
             let alert = NSAlert()
