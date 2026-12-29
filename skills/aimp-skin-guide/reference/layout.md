@@ -49,8 +49,13 @@ the two pointer-revealed variants are for the release's frame, which `endResize`
 affordable because a new size no longer costs a fresh resampling: a nine-slice piece of one opaque
 colour (every panel middle A4 Negative slices) is filled, not stretched (`AIMPSkinCanvas
 .drawStretched`), pixel for pixel the same; slicing was 70% of a drag frame. A4 Negative at 2×,
-debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails the pointer
-less than cPro Bento does (48–96 ms median against 135).
+debug: 31 → 17.6 ms a drag frame, 6 at one size (`same-size`). On the same drag driver it now trails
+the pointer less than cPro Bento does (48–96 ms median against 135).
+
+A picture of over 4,096 px, sliced or stretched whole, is resampled once per size, scale and smoothing
+and kept (`AIMPSkinCanvas.resampled`): CYBERWAVE at 2×, playing, optimised: 15.2 → 8.6 ms a frame of 16.7,
+107 → 69% of a core (M5, #1295). A sizing drag, where each size is a new key, costs no
+more than before: CyberLink PowerPlayer, 777x764 at 2×, 10.8 ms a frame before and 9.9 after.
 
 `AIMPSkinDataflow` is what layout and painter both read of one frame: what bindings read, and
 what that makes of a control (`AIMPSkinDataflow+Controls.swift`: visibility, bound values,

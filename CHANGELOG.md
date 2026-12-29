@@ -37,6 +37,8 @@
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **AIMP skins:** skins with large stretched pictures draw their windows in less time. CYBERWAVE, whose spectrum
+  bars could move at a low frame rate, takes about half as long a frame (#1295).
 - **AIMP skins:** double-click a tempo, pitch, reverb or other effect slider to put it back to normal, on every
   skin (#1299).
 - **AIMP skins:** more windows can be made taller, and the edge to drag is easier to find (#1296):
