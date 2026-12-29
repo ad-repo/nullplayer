@@ -328,7 +328,7 @@ class SkinRenderer {
                 .foregroundColor: white ? NSColor.white : NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 6, weight: .regular)
             ]
-            text.draw(at: position, withAttributes: attrs)
+            drawFallbackText(text, at: position, withAttributes: attrs, in: context)
             return CGFloat(text.count) * 5
         }
         
@@ -358,7 +358,7 @@ class SkinRenderer {
                 .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
             ]
             let str = String(number)
-            str.draw(at: position, withAttributes: attrs)
+            drawFallbackText(str, at: position, withAttributes: attrs, in: context)
             return CGFloat(str.count) * 9
         }
         
@@ -391,7 +391,7 @@ class SkinRenderer {
                 .foregroundColor: NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
             ]
-            str.draw(at: position, withAttributes: attrs)
+            drawFallbackText(str, at: position, withAttributes: attrs, in: context)
             return CGFloat(str.count) * 9
         }
         
@@ -779,7 +779,7 @@ class SkinRenderer {
                 .foregroundColor: NSColor.green,
                 .font: NSFont.monospacedSystemFont(ofSize: 7, weight: .regular)
             ]
-            text.draw(at: NSPoint(x: rect.minX, y: rect.minY), withAttributes: attrs)
+            drawFallbackText(text, at: rect.origin, withAttributes: attrs, in: context)
         }
     }
     
@@ -824,7 +824,7 @@ class SkinRenderer {
             // Draw text twice for circular scroll
             for pass in 0..<2 {
                 let xPos = rect.minX - scrollOffset + (CGFloat(pass) * totalWidth)
-                text.draw(at: NSPoint(x: xPos, y: rect.minY), withAttributes: attrs)
+                drawFallbackText(text, at: NSPoint(x: xPos, y: rect.minY), withAttributes: attrs, in: context)
             }
         }
         
@@ -3069,8 +3069,7 @@ class SkinRenderer {
         context.fill(bounds)
         
         // Title bar
-        let titleRect = NSRect(x: 0, y: bounds.height - SkinElements.titleBarHeight,
-                               width: bounds.width, height: SkinElements.titleBarHeight)
+        let titleRect = NSRect(x: 0, y: 0, width: bounds.width, height: SkinElements.titleBarHeight)
         
         if isActive {
             NSColor.controlAccentColor.withAlphaComponent(0.8).setFill()
@@ -3168,12 +3167,12 @@ class SkinRenderer {
             path.appendRect(NSRect(x: cx + 4, y: cy - 5, width: 2, height: 10))
             
         case .eject:
-            // Triangle + line
-            path.move(to: NSPoint(x: cx - 5, y: cy - 2))
-            path.line(to: NSPoint(x: cx + 5, y: cy - 2))
-            path.line(to: NSPoint(x: cx, y: cy + 4))
+            // Triangle over a line, in the top-down context
+            path.move(to: NSPoint(x: cx - 5, y: cy + 2))
+            path.line(to: NSPoint(x: cx + 5, y: cy + 2))
+            path.line(to: NSPoint(x: cx, y: cy - 4))
             path.close()
-            path.appendRect(NSRect(x: cx - 5, y: cy - 5, width: 10, height: 2))
+            path.appendRect(NSRect(x: cx - 5, y: cy + 3, width: 10, height: 2))
         }
         
         path.fill()
@@ -3187,8 +3186,20 @@ class SkinRenderer {
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
         ]
         
-        let rect = NSRect(x: 48, y: 26, width: 63, height: 13)
-        timeString.draw(in: rect, withAttributes: attrs)
+        drawFallbackText(timeString, at: NSPoint(x: 48, y: 26), withAttributes: attrs, in: context)
+    }
+
+    /// Text in a system font, for a skin without the bitmap it would be cut from. `position` is the top left of
+    /// its line: the context is top-down, so the line is flipped back about its own middle to be upright.
+    private func drawFallbackText(_ text: String, at position: NSPoint,
+                                  withAttributes attrs: [NSAttributedString.Key: Any], in context: CGContext) {
+        let centerY = position.y + text.size(withAttributes: attrs).height / 2
+        context.saveGState()
+        context.translateBy(x: 0, y: centerY)
+        context.scaleBy(x: 1, y: -1)
+        context.translateBy(x: 0, y: -centerY)
+        text.draw(at: position, withAttributes: attrs)
+        context.restoreGState()
     }
     
     private func drawFallbackPlaybackStatus(
@@ -3239,7 +3250,7 @@ class SkinRenderer {
         context.fill(bounds)
         
         // Title bar
-        let titleRect = NSRect(x: 0, y: bounds.height - 14, width: bounds.width, height: 14)
+        let titleRect = NSRect(x: 0, y: 0, width: bounds.width, height: SkinElements.titleBarHeight)
         NSColor.controlAccentColor.withAlphaComponent(0.8).setFill()
         context.fill(titleRect)
         
@@ -3248,9 +3259,9 @@ class SkinRenderer {
             .foregroundColor: NSColor.white,
             .font: NSFont.boldSystemFont(ofSize: 9)
         ]
-        "EQUALIZER".draw(at: NSPoint(x: 6, y: bounds.height - 12), withAttributes: attrs)
+        drawFallbackText("EQUALIZER", at: NSPoint(x: 6, y: 1), withAttributes: attrs, in: context)
         
-        // Draw frequency labels
+        // Draw frequency labels, each centred under its slider
         let freqs = ["60", "170", "310", "600", "1K", "3K", "6K", "12K", "14K", "16K"]
         let smallAttrs: [NSAttributedString.Key: Any] = [
             .foregroundColor: NSColor.secondaryLabelColor,
@@ -3258,7 +3269,9 @@ class SkinRenderer {
         ]
         
         for (i, freq) in freqs.enumerated() {
-            freq.draw(at: NSPoint(x: SkinElements.Equalizer.Sliders.bandX(i), y: 20), withAttributes: smallAttrs)
+            let column = SkinElements.Equalizer.Sliders.column(atX: SkinElements.Equalizer.Sliders.bandX(i))
+            let x = column.midX - freq.size(withAttributes: smallAttrs).width / 2
+            drawFallbackText(freq, at: NSPoint(x: x, y: column.maxY + 2), withAttributes: smallAttrs, in: context)
         }
     }
 }
