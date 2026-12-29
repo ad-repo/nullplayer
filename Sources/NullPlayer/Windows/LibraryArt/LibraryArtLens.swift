@@ -66,9 +66,9 @@ struct LibraryArtItem {
     /// 400 px preview through `LibraryRowThumbnails`, which shares its loads with the list rows.
     let art: LibraryRowThumbnails.Source?
     var isBack = false
-    /// Set while the item's children or its file are being fetched: how far that has got, 0...1, or nil
-    /// when unknown. The views draw the spinner over the item, stepped by `stepSpinners`.
-    var busy: (() -> Double?)?
+    /// Set while the item's children or its file are being fetched. The views draw the spinner over
+    /// the item, stepped by `stepSpinners`.
+    var busy: LibraryArtBusy?
     var shownSubtitle: String { busy == nil ? subtitle : "Loading…" }
     /// The art's width over its height: 1 for covers, `posterAspect` for movies, shows and seasons,
     /// `videoAspect` for YouTube videos. Wide art is always shown whole, never cropped to a square.
@@ -91,6 +91,34 @@ struct LibraryArtItem {
         art.flatMap(LibraryRowThumbnails.shared.cachedPreview)
             ?? cachedArtwork()?.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
+}
+
+/// What an art item is busy with: a fetch with no progress to report, or a download with how far it
+/// has got (0...1, or nil while it reports nothing).
+enum LibraryArtBusy {
+    case indeterminate
+    case progress(() -> Double?)
+
+    var fraction: Double? {
+        switch self {
+        case .indeterminate: nil
+        case .progress(let fraction): fraction()
+        }
+    }
+}
+
+extension Array where Element == LibraryArtItem {
+    /// The one shape a Tiles grid gives every card: the level's shared aspect, or square when the
+    /// level mixes shapes, so wide art is fitted whole and never cropped. The ‹ Back item is no shape.
+    var sharedAspect: CGFloat {
+        let aspects = Set(filter { !$0.isBack }.map(\.artAspect))
+        guard aspects.count == 1, let only = aspects.first else { return 1 }
+        return only
+    }
+
+    /// The widest card's aspect, floored at square: Cover Flow spreads a level's covers by it, so a
+    /// wide cover beside square ones keeps its gap.
+    var widestAspect: CGFloat { reduce(1) { Swift.max($0, $1.artAspect) } }
 }
 
 /// Theming for the art views. Their background is always clear so the Cava backdrop shows
@@ -128,6 +156,11 @@ protocol LibraryArtView: NSView {
     func setCenterIndex(_ index: Int, animated: Bool)
     /// Turn the busy items' spinners to the browser's `step`.
     func stepSpinners(_ step: Int)
+}
+
+extension LibraryArtView {
+    /// Views that draw no cards have no spinners to turn.
+    func stepSpinners(_ step: Int) {}
 }
 
 /// A browser display row as the lens sees it.

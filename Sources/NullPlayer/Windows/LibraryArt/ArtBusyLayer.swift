@@ -3,13 +3,13 @@ import AppKit
 /// The library's spinner over a card in Flow or Tiles, on dimmed art, with how far a download has got
 /// under it. On ‹ Back it sits below the label and dims nothing.
 final class ArtBusyLayer: CALayer {
-    private let progress: () -> Double?
+    private let busy: LibraryArtBusy
     private let onBack: Bool
     private let color: NSColor
     private var step = 0
 
-    init(item: LibraryArtItem, progress: @escaping () -> Double?, style: LibraryArtStyle) {
-        self.progress = progress
+    init(item: LibraryArtItem, busy: LibraryArtBusy, style: LibraryArtStyle) {
+        self.busy = busy
         onBack = item.isBack
         color = item.isBack ? style.titleColor : .white
         super.init()
@@ -21,7 +21,7 @@ final class ArtBusyLayer: CALayer {
 
     override init(layer: Any) {
         let source = layer as? ArtBusyLayer
-        progress = source?.progress ?? { nil }
+        busy = source?.busy ?? .indeterminate
         onBack = source?.onBack ?? false
         color = source?.color ?? .white
         super.init(layer: layer)
@@ -45,7 +45,7 @@ final class ArtBusyLayer: CALayer {
             NSGraphicsContext.saveGraphicsState()
             defer { NSGraphicsContext.restoreGraphicsState() }
             NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-            let percent = progress().map(Self.percentText)
+            let percent = busy.fraction.map(Self.percentText)
             let radius = min(bounds.height * (onBack ? 0.12 : 0.22), 32)
             let centerY = bounds.height * (onBack ? 0.2 : percent == nil ? 0.5 : 0.6)
             LibraryBrowserListPainter.drawSpinner(in: context, center: CGPoint(x: bounds.midX, y: centerY),

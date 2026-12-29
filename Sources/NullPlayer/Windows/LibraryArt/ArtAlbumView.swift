@@ -113,9 +113,6 @@ final class ArtAlbumView: NSView, LibraryArtView {
         needsDisplay = true
     }
 
-    /// Its tracks are drawn as rows, which never carry a spinner.
-    func stepSpinners(_ step: Int) {}
-
     func setCenterIndex(_ index: Int, animated: Bool) {
         guard items.indices.contains(Self.firstTrack) else { return }
         centerIndex = min(max(index, Self.firstTrack), items.count - 1)

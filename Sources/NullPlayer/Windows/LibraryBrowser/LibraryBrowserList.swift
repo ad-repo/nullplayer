@@ -125,7 +125,7 @@ final class LibraryBrowserList {
             selectedIndex: { [unowned self] in model.selectedIndices.min() },
             isBlocked: { [unowned self] in model.listState != .rows },
             style: host.artStyle,
-            item: { [unowned self] in art.artItem(for: $0, busy: actions.busyProgress(of: $0)) },
+            item: { [unowned self] in art.artItem(for: $0, busy: actions.artBusy(of: $0)) },
             isExpanded: { [unowned self] in model.isExpanded($0) },
             toggleExpand: { [unowned self] in model.toggleExpand($0) },
             play: { [unowned self] in actions.activate($0) },
@@ -407,7 +407,7 @@ final class LibraryBrowserList {
             model.selectedIndices = [index]
         }
         let menu = actions.contextMenu(for: row) ?? NSMenu()
-        if onArt, let source = art.rowThumbnailSource(for: row, large: true) {
+        if onArt, let source = art.rowThumbnailSource(for: row) {
             if !menu.items.isEmpty { menu.addItem(.separator()) }
             menu.addItem(actions.menuItem("Open in Art Window") { ArtView.open(loading: source) })
         }

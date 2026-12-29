@@ -45,7 +45,7 @@ final class LibraryArtLensTests: XCTestCase {
             style: { .fallback },
             item: { [unowned self] in
                 LibraryArtItem(id: $0.id, title: $0.id, subtitle: "", cachedArtwork: { nil }, art: nil,
-                               busy: busy.contains($0.id) ? { 0.42 } : nil)
+                               busy: busy.contains($0.id) ? .progress { 0.42 } : nil)
             },
             isExpanded: { [unowned self] in expanded.contains($0.id) },
             toggleExpand: { [unowned self] row in
@@ -185,7 +185,7 @@ final class LibraryArtLensTests: XCTestCase {
     func testBusyLayerDrawsATurningSpinnerWithItsPercentage() throws {
         func pixels(step: Int, fraction: Double?) throws -> Data {
             let item = LibraryArtItem(id: "v", title: "", subtitle: "", cachedArtwork: { nil }, art: nil)
-            let layer = ArtBusyLayer(item: item, progress: { fraction }, style: .fallback)
+            let layer = ArtBusyLayer(item: item, busy: .progress { fraction }, style: .fallback)
             layer.bounds = CGRect(x: 0, y: 0, width: 160, height: 90)
             layer.show(step: step)
             let context = try XCTUnwrap(CGContext(data: nil, width: 160, height: 90, bitsPerComponent: 8, bytesPerRow: 640,

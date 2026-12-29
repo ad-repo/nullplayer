@@ -47,14 +47,15 @@ final class LibraryRowThumbnails {
             Source(key: server.map { "\($0)/\(key)" } ?? key, owner: owner, load: load)
         }
 
-        /// One fetch at preview size; the thumbnail is cut from it. `large` is for a cover.
-        static func channel(_ channel: YouTubeChannel, large: Bool = false) -> Source {
-            guard let url = channel.avatarURL(side: large ? 512 : 320) else { return Source(key: "channel:\(channel.id)", load: { nil }) }
+        /// One 512 px fetch, which the row thumbnail is cut from and a card fills.
+        static func channel(_ channel: YouTubeChannel) -> Source {
+            guard let url = channel.avatarURL(side: 512) else { return Source(key: "channel:\(channel.id)", load: { nil }) }
             return remote(url)
         }
 
-        static func video(_ video: YouTubeVideo, large: Bool = false) -> Source {
-            remote(large ? video.thumbnailURL ?? video.rowThumbnailURL : video.rowThumbnailURL)
+        /// The 16:9 `hq720` art when the video has it: a row cuts its square from it, a card fills with it.
+        static func video(_ video: YouTubeVideo) -> Source {
+            remote(video.thumbnailURL ?? video.rowThumbnailURL)
         }
 
         static func radio(_ station: RadioStation) -> Source {

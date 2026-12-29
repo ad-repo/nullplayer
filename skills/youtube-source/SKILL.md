@@ -250,15 +250,16 @@ start from.
 
 - **Never cropped** (user's rule, 2026-12-29): a video's card is 16:9 (`ItemType.artAspect`,
   `LibraryArtItem.videoAspect`), and is fitted whole where a level mixes videos with square cards.
-- Cards take larger images than rows: `rowThumbnailSource(for:large: true)` asks for the video's `hq720`
-  thumbnail and a 512 px avatar.
+- Rows and cards share the larger image: `rowThumbnailSource(for:)` asks for the video's `hq720`
+  thumbnail and a 512 px avatar, and a row cuts its square thumbnail from it.
 - The title carries the row's markers (`♫` / `▶` / `✓`).
-- **Loading**: `LibraryBrowserActions.busyProgress(of:)` gives a card whose uploads or download are being
-  fetched its `LibraryArtItem.busy`: "Loading…" as its subtitle and, over the dimmed art, `ArtBusyLayer`, which is
-  the list's own spinner (`LibraryBrowserListPainter.drawSpinner`) with the download's percentage
+- **Loading**: `LibraryBrowserActions.artBusy(of:)` gives a card whose uploads or download are being
+  fetched its `LibraryArtItem.busy` (`.indeterminate` for uploads, `.progress` for a download): "Loading…" as
+  its subtitle and, over the dimmed art, `ArtBusyLayer`, which is the list's own spinner
+  (`LibraryBrowserListPainter.drawSpinner`) with the download's percentage
   (`RipJobCenter.fraction(ofDownload:)`; uploads and conversion report none). ‹ Back inside a loading channel
-  carries it too. `LibraryBrowserCoordinator` steps it with the rows' spinners, and its `busyChanged` rebuilds the
-  cards when a fetch starts or ends.
+  carries it too. `LibraryBrowserCoordinator` steps it with the rows' spinners, and its `busyChanged` rebuilds
+  the cards when a fetch starts or ends.
 
 #### Column rendering (Channels tab)
 

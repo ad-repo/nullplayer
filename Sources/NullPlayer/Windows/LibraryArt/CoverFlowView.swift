@@ -137,7 +137,7 @@ final class CoverFlowView: NSView, LibraryArtView {
         let previousLastId = items.last?.id
         let previousCount = items.count
         items = newItems
-        widestAspect = newItems.map(\.artAspect).reduce(1, max)
+        widestAspect = newItems.widestAspect
 
         // A replaced/cleared dataset starts a new pagination sequence. An appended page changes the
         // item count, which is already enough to permit the next request when its end is approached.
@@ -339,8 +339,8 @@ final class CoverFlowView: NSView, LibraryArtView {
             // which is expensive and was a source of main-thread hangs.
             coverLayer.show(MissingArtPlaceholder.image, gravity: MissingArtPlaceholder.gravity)
         }
-        if let progress = items[index].busy {
-            coverLayer.showBusy(ArtBusyLayer(item: items[index], progress: progress, style: style))
+        if let busy = items[index].busy {
+            coverLayer.showBusy(ArtBusyLayer(item: items[index], busy: busy, style: style))
         }
         containerLayer.addSublayer(coverLayer)
         coverLayers[index] = coverLayer

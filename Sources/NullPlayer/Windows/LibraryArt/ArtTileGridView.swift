@@ -59,8 +59,7 @@ final class ArtTileGridView: NSView, LibraryArtView {
         if newItems.isEmpty || newItems.first?.id != items.first?.id { lastApproachingEndItemCount = nil }
         items = newItems
         topRowAnchor = nil
-        let aspects = Set(newItems.filter { !$0.isBack }.map(\.artAspect))
-        artAspect = aspects.count == 1 ? aspects.first! : 1
+        artAspect = newItems.sharedAspect
         removeAllTiles()
         if preservingCenter, let previousId, let kept = newItems.firstIndex(where: { $0.id == previousId }) {
             centerIndex = kept
@@ -312,8 +311,8 @@ private final class TileLayer: CALayer {
             art.addSublayer(label)
             backLabel = label
         }
-        if let progress = item.busy {
-            let busy = ArtBusyLayer(item: item, progress: progress, style: style)
+        if let itemBusy = item.busy {
+            let busy = ArtBusyLayer(item: item, busy: itemBusy, style: style)
             art.addSublayer(busy)
             self.busy = busy
         }
