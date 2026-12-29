@@ -123,6 +123,12 @@ final class ClassicShadeTests: XCTestCase {
 
             for kind in ClassicShadeWindow.allCases { wm.setRolledUp(false, kind) }
             assertStacked("down")
+            // Bottom up as well: a window two below the one that rolls down has to follow too.
+            for kind in ClassicShadeWindow.allCases { wm.setRolledUp(true, kind) }
+            for kind in ClassicShadeWindow.allCases.reversed() {
+                wm.setRolledUp(false, kind)
+                assertStacked("\(kind) down")
+            }
             for (window, frame) in zip([main, eq, playlist], full) {
                 XCTAssertEqual(window.frame.height, frame.height, accuracy: 1)
                 XCTAssertFalse(window.contentView is ClassicShadeView)

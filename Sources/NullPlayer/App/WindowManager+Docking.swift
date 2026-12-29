@@ -69,7 +69,7 @@ extension WindowManager {
 
     /// Moves each window by its offset as a programmatic move: under `isSnappingWindow`, so it never starts
     /// a group drag, then one layout notification.
-    private func moveSnapTargets(_ moves: [(window: NSWindow, dx: CGFloat, dy: CGFloat)]) {
+    func moveSnapTargets(_ moves: [(window: NSWindow, dx: CGFloat, dy: CGFloat)]) {
         guard !moves.isEmpty else { return }
         isSnappingWindow = true
         defer { isSnappingWindow = false }

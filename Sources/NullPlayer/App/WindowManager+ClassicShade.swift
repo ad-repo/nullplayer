@@ -58,7 +58,11 @@ extension WindowManager {
     func setRolledUp(_ rolledUp: Bool, _ kind: ClassicShadeWindow) {
         guard runningControllerFamily == .classic, rolledUp != isRolledUp(kind),
               let controller = classicShadeController(kind), let window = controller.window else { return }
-        let dockingFrame = dockingFrame(of: window)
+        // Where each window docked below is now: a docked child may be moved along by AppKit, so afterwards its
+        // place is the one it had plus the height gained, whoever moved it.
+        let below = Self.windowsDocked(below: window.frame, among: snapTargetWindows().filter { $0 !== window },
+                                       threshold: dockThreshold).map { (window: $0, y: $0.frame.minY) }
+        let bottom = window.frame.minY
         let scale = classicScaleMultiplier
         var frame = window.frame
         let height: CGFloat
@@ -75,7 +79,7 @@ extension WindowManager {
 
         controller.syncShade()
         withProgrammaticWindowFrameChange { window.setFrame(frame, display: true) }
-        carryWindowsDocked(window, fromDockingFrame: dockingFrame)
+        moveSnapTargets(below.map { (window: $0.window, dx: 0, dy: $0.y + window.frame.minY - bottom - $0.window.frame.minY) })
         updateDockedChildWindows()
         postLayoutChangeNotification()
     }
