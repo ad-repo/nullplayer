@@ -18,9 +18,9 @@ struct PlexampTranslatedShader {
     var textures: [String]
     var bufferSize: Int
 
-    /// The uniforms a skin sets, without those the translation adds (a texture's mapping and size).
+    /// The uniforms a skin sets, without those the translation adds (a texture's mapping, size and array flag).
     var skinUniforms: [Uniform] {
-        uniforms.filter { !$0.name.hasPrefix("_") && !$0.name.hasSuffix("_xf") && !$0.name.hasSuffix("_size") }
+        uniforms.filter { !$0.name.hasPrefix("_") && !$0.name.hasSuffix("_xf") && !$0.name.hasSuffix("_size") && !$0.name.hasSuffix("_arr") }
     }
 }
 
@@ -90,7 +90,7 @@ enum PlexampShaderTranslator {
             }
             // Per texture: its transform from the node's points (scale xy, offset zw) and size in pixels.
             for t in textures {
-                for (suffix, type) in [("_xf", "float4"), ("_size", "float2")] {
+                for (suffix, type) in [("_xf", "float4"), ("_size", "float2"), ("_arr", "float")] {
                     let (size, align) = PlexampShaderTranslator.layout(type)
                     offset = (offset + align - 1) / align * align
                     uniforms.append(.init(name: t + suffix, type: type, count: nil, offset: offset))
@@ -132,7 +132,7 @@ enum PlexampShaderTranslator {
             out += "#define _ARGS _u, _g, _smp" + textureArgs.map { ", " + $0 }.joined() + "\n"
             for t in textures {
                 let s = Self.safe(t)
-                out += "inline float4 _eval_\(s)(_CTX, float2 p) { if (_u.\(s)_xf.x == 0.0) return \(s).read(uint2(clamp(p, float2(0.0), float2(\(s).get_width() - 1, \(s).get_height() - 1)))); float2 uv = (p * _u.\(s)_xf.xy + _u.\(s)_xf.zw) / max(_u.\(s)_size, float2(1.0)); return \(s).sample(_smp, uv); }\n"
+                out += "inline float4 _eval_\(s)(_CTX, float2 p) { if (_u.\(s)_arr != 0.0) return \(s).read(uint2(clamp(p, float2(0.0), float2(\(s).get_width() - 1, \(s).get_height() - 1)))); float2 uv = (p * _u.\(s)_xf.xy + _u.\(s)_xf.zw) / max(_u.\(s)_size, float2(1.0)); return \(s).sample(_smp, uv); }\n"
             }
             var hasMain = false
             for item in items {

@@ -18,21 +18,45 @@ final class PlexampShaderRuntime {
     }
 
     /// A texture a shader samples: its picture and how the node's points map onto its pixels.
-    struct Input {
-        var image: CGImage?
-        /// Pixels per point and the offset in pixels (`uv_px = p * scale + offset`).
-        var scale = CGSize(width: 1, height: 1)
-        var offset = CGPoint.zero
+    enum Input {
+        /// A picture and how the node's points map onto its pixels (`uv_px = p * scale + offset`).
         /// A picture that lasts (a cover, a skin's picture) keeps its texture; one drawn each frame
         /// (a `post` node's children) is uploaded and let go.
-        var lasting = true
-        /// Numbers in place of a picture, a row an array (`data`): read a value at a time by place, never blended.
-        var rows: [[Double]]?
+        struct Picture {
+            var image: CGImage?
+            var scale = CGSize(width: 1, height: 1)
+            var offset = CGPoint.zero
+            var lasting = true
+        }
+
+        case picture(Picture)
+        /// Numbers, a row an array (`data`): read a value at a time by place, never blended. Build with `array(_:)`.
+        case rows([[Double]])
+
+        /// The rows as a shader's array, or nil past what one texture holds; the texture and `<name>Size` both come
+        /// from this, so a refused array is blank with no size.
+        static func array(_ rows: [[Double]]) -> Input? {
+            let width = rows.map(\.count).max() ?? 0
+            guard width <= 4_096, rows.count <= 4_096, width * rows.count <= 1 << 20 else { return nil }
+            return .rows(rows)
+        }
+
+        var image: CGImage? {
+            if case .picture(let p) = self { return p.image }
+            return nil
+        }
+
+        var rowValues: [[Double]]? {
+            if case .rows(let rows) = self { return rows }
+            return nil
+        }
 
         /// What `<name>Size` tells a shader: a picture's pixels, or the longest row and the number of rows.
         var size: (width: Int, height: Int) {
-            if let rows { return (rows.map(\.count).max() ?? 0, rows.count) }
-            return (image?.width ?? 0, image?.height ?? 0)
+            switch self {
+            case .picture(let p): return (p.image?.width ?? 0, p.image?.height ?? 0)
+            case .rows(let rows): return (rows.map(\.count).max() ?? 0, rows.count)
+            }
         }
     }
 
@@ -105,15 +129,17 @@ final class PlexampShaderRuntime {
     }
 
     private func texture(for input: Input) -> MTLTexture? {
-        if let rows = input.rows { return texture(rows: rows) }
-        return input.image.flatMap { texture(for: $0, lasting: input.lasting) }
+        switch input {
+        case .picture(let p): return p.image.flatMap { texture(for: $0, lasting: p.lasting) }
+        case .rows(let rows): return texture(rows: rows)
+        }
     }
 
     /// Arrays as a picture, a value a pixel in its red channel, a row an array, short ones padded with 0 (skins.md
     /// § *Arrays a shader reads by a worked-out index*); half floats, as the spec has them.
     private func texture(rows: [[Double]]) -> MTLTexture? {
         let width = rows.map(\.count).max() ?? 0, height = rows.count
-        guard width > 0, height > 0, width <= 4_096, height <= 4_096, width * height <= 1 << 20 else { return nil }
+        guard width > 0, height > 0 else { return nil }
         var values = [Float](repeating: 0, count: width * height)
         for (y, row) in rows.enumerated() {
             for (x, v) in row.enumerated() { values[y * width + x] = Float(PlexampValue.clean(v)) }
@@ -221,10 +247,15 @@ final class PlexampShaderRuntime {
             var v: PlexampValue
             if u.name == "_scale" {
                 v = .float(scale)
+            } else if u.name.hasSuffix("_arr"), let input = inputs[String(u.name.dropLast(4))] {
+                // `_eval` reads an array by place, a picture by its mapping.
+                v = .float(input.rowValues == nil ? 0 : 1)
             } else if u.name.hasSuffix("_xf"), let input = inputs[String(u.name.dropLast(3))] {
-                // No scale marks an array: `_eval` reads it by place.
-                v = input.rows != nil ? .vector(.zero, 4)
-                    : .vector(SIMD4(Double(input.scale.width), Double(input.scale.height), Double(input.offset.x), Double(input.offset.y)), 4)
+                var xf = SIMD4<Double>.zero
+                if case .picture(let p) = input {
+                    xf = SIMD4(Double(p.scale.width), Double(p.scale.height), Double(p.offset.x), Double(p.offset.y))
+                }
+                v = .vector(xf, 4)
             } else if u.name.hasSuffix("_size"), let input = inputs[String(u.name.dropLast(5))] {
                 v = .vector(SIMD4(Double(input.size.width), Double(input.size.height), 0, 0), 2)
             } else {

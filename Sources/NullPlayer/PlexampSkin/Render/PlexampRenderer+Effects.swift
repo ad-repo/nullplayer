@@ -36,7 +36,7 @@ extension PlexampRenderer {
         } else if n.node.properties["shader"] != nil {
             base = previous
             for _ in 0..<max(1, min(64, PlexampValue.whole(num(n, "iterations") ?? 1))) {
-                let input = PlexampShaderRuntime.Input(image: base, scale: CGSize(width: density, height: density), lasting: false)
+                let input = PlexampShaderRuntime.Input.picture(.init(image: base, scale: CGSize(width: density, height: density), lasting: false))
                 base = shaderImage(n, frame: frame, image: content.cover, dc, extra: ["previous": input], atDensity: true) ?? base
             }
         } else {
@@ -114,7 +114,7 @@ extension PlexampRenderer {
             case "cells": return .array(grid)
             default: return .float(0)
             }
-        }, inputs: ["previous": .init(image: previous, scale: CGSize(width: density, height: density), lasting: false)])
+        }, inputs: ["previous": .picture(.init(image: previous, scale: CGSize(width: density, height: density), lasting: false))])
     }
 
     /// The warp as a shader of the engine's own, in the skin language like every other: each pixel takes

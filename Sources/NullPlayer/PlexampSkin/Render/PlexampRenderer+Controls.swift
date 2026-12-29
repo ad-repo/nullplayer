@@ -145,8 +145,8 @@ extension PlexampRenderer {
         // see-through colour doesn't show twice (measured in Plexamp: `reference/harness.md` § *Measured from the oracle*).
         let knob = min(vertical ? frame.width : frame.height, 14)
         let at = vertical ? CGPoint(x: track.midX, y: played.minY) : CGPoint(x: played.maxX, y: track.midY)
-        let bar = CGPath(roundedRect: played, cornerWidth: min(thick, played.width, played.height) / 2,
-                         cornerHeight: min(thick, played.width, played.height) / 2, transform: nil)
+        let radius = min(thick, played.width, played.height) / 2
+        let bar = CGPath(roundedRect: played, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.addPath(bar.union(CGPath(ellipseIn: CGRect(x: at.x - knob / 2, y: at.y - knob / 2, width: knob, height: knob), transform: nil)))
         ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
     }

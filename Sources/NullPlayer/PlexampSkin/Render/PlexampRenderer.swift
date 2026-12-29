@@ -459,8 +459,8 @@ final class PlexampRenderer {
             dense.pixelScale = density(n, dc)
             let density = dense.pixelScale
             let children = offscreen(frame, dense) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } }
-            let extra = children.map { ["content": PlexampShaderRuntime.Input(image: $0, scale: CGSize(width: density, height: density),
-                                                                             lasting: false)] } ?? [:]
+            let extra = children.map { ["content": PlexampShaderRuntime.Input.picture(.init(image: $0, scale: CGSize(width: density, height: density),
+                                                                                    lasting: false))] } ?? [:]
             if let image = shaderImage(n, frame: frame, image: content.cover, dc, extra: extra) ?? children {
                 clipped(ctx, shape, radius) { ctx.draw(flipped: image, in: frame) }
             }
@@ -552,7 +552,8 @@ final class PlexampRenderer {
     }
 
     /// The arrays a node hands its shader as the picture `texture` (its `data`: one array's name, or a list, a row
-    /// each), each the program's or an input's; nil when it names none.
+    /// each), each the program's or an input's; nil when it names none. A name that isn't an array is an empty row
+    /// (zeros), so the rows after it keep their place.
     func arrays(_ n: PlexampSceneNode, _ texture: String) -> [[Double]]? {
         guard let raw = (n.node.properties["data"] as? [String: Any])?[texture] else { return nil }
         return ((raw as? [String]) ?? (raw as? String).map { [$0] } ?? []).map {
@@ -587,17 +588,15 @@ final class PlexampRenderer {
         let output = atDensity ? pixels : CGSize(width: (frame.width * dc.pixelScale).rounded(.up), height: (frame.height * dc.pixelScale).rounded(.up))
         var inputs: [String: PlexampShaderRuntime.Input] = [:]
         for texture in compiled.shader.textures {
-            switch texture {
-            case _ where extra[texture] != nil:
-                inputs[texture] = extra[texture]
-            default:
-                if let rows = arrays(n, texture) {
-                    inputs[texture] = .init(rows: rows)
-                    continue
-                }
+            if let given = extra[texture] {
+                inputs[texture] = given
+            } else if let rows = arrays(n, texture) {
+                // Past what a texture holds the array is refused: its texture is blank and it has no size either.
+                inputs[texture] = PlexampShaderRuntime.Input.array(rows)
+            } else {
                 let picture = texture == "image" ? image : (n.node.properties["images"] as? [String: String])?[texture].flatMap(picture)
                 if let picture {
-                    inputs[texture] = texture == "image" ? Self.coverMapping(picture, frame.size) : .init(image: picture)
+                    inputs[texture] = texture == "image" ? Self.coverMapping(picture, frame.size) : .picture(.init(image: picture))
                 }
             }
         }
@@ -617,7 +616,7 @@ final class PlexampRenderer {
             }
         }
         let tag = PlexampShaderRuntime.Tag(
-            values: compiled.shader.skinUniforms.map(value) + compiled.shader.textures.flatMap { (inputs[$0]?.rows ?? []).map(PlexampValue.array) },
+            values: compiled.shader.skinUniforms.map(value) + compiled.shader.textures.flatMap { (inputs[$0]?.rowValues ?? []).map(PlexampValue.array) },
             pictures: compiled.shader.textures.map { inputs[$0]?.image })
         let key = slot(n, dc)
         if let hit = shaderCache[key], hit.signature == tag, hit.image.width == PlexampValue.pixels(output.width), hit.image.height == PlexampValue.pixels(output.height),
@@ -655,7 +654,7 @@ final class PlexampRenderer {
         let iw = CGFloat(image.width), ih = CGFloat(image.height)
         let s = max(size.width / iw, size.height / ih)
         let offset = CGPoint(x: (size.width - iw * s) / 2, y: (size.height - ih * s) / 2)
-        return .init(image: image, scale: CGSize(width: 1 / s, height: 1 / s), offset: CGPoint(x: -offset.x / s, y: -offset.y / s))
+        return .picture(.init(image: image, scale: CGSize(width: 1 / s, height: 1 / s), offset: CGPoint(x: -offset.x / s, y: -offset.y / s)))
     }
 
     // MARK: - Art
