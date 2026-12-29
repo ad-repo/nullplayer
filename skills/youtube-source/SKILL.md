@@ -240,6 +240,32 @@ yt-dlp --flat-playlist -J --playlist-end 20 \
   `StreamRipper.downloadVideo(…, extraArgs:)`; the stream-ripper's own URL-rip path is unchanged.
   Files downloaded earlier keep 16:9 art.
 
+#### Cards (Flow and Tiles)
+
+Channels and videos are art rows (`ItemType.isArtItem`), so the browser's Flow and Tiles
+(`ui-guide` § *List, Flow and Tiles*) show them; a channel is an `isVideoContainer`, so it opens into its
+videos in a search too, where List's double-click would subscribe (**Subscribe** is on the card's menu).
+Channel search results sit at indent 1, under their header, because that is the level a search's cards
+start from.
+
+- **Never cropped** (user's rule, 2026-12-29): a video's card is 16:9 (`ItemType.artAspect`,
+  `LibraryArtItem.videoAspect`), and is fitted whole where a level mixes videos with square cards.
+- Rows and cards share the larger image: `rowThumbnailSource(for:)` asks for the video's `hq720`
+  thumbnail and a 512 px avatar, and a row cuts its square thumbnail from it. A video whose `hq720` fails to
+  load falls back to its `mqdefault` row thumbnail (`LibraryRowThumbnails.Source.video`).
+- The title carries the row's markers (`♫` / `▶` / `✓`).
+- **Loading**: `LibraryBrowserActions.artBusy(of:)` gives a card whose uploads or download are being
+  fetched its `LibraryArtItem.busy` (`.indeterminate` for uploads, `.progress` for a download): "Loading…" as
+  its subtitle and, over the dimmed art, `ArtBusyLayer`, which is the list's own spinner
+  (`LibraryBrowserListPainter.drawSpinner`) with the download's percentage
+  (`RipJobCenter.fraction(ofDownload:)`; uploads report none). Once yt-dlp starts a post-processor
+  (`[ExtractAudio]`, `[Merger]`, `[Metadata]`…, see `YtDlpProgressReader`), the job reports its
+  `.converting` phase, which clears the fraction: the card shows the spinner with no percentage, and the Rip
+  window and notification row say "Converting". ‹ Back inside a loading channel
+  carries it too. `LibraryBrowserCoordinator` steps it with the rows' spinners, and its `busyChanged` rebuilds
+  the cards when a fetch starts or ends; a rebuilt card keeps the art it has drawn for the same item and source
+  (`CoverFlowView.setItems`), so it does not load again.
+
 #### Column rendering (Channels tab)
 
 Video (leaf) rows render through the **established resizable-column path** (the list painter's `drawCells`), not the simple list path, so a long title truncates inside its column instead of printing over the time. The column set is:

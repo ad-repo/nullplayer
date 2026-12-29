@@ -38,12 +38,13 @@ final class LibraryBrowserArt: NSObject {
     // MARK: - Rows
 
     /// A row as the Flow / Tiles views show it.
-    func artItem(for item: LibraryBrowserItem) -> LibraryArtItem {
+    func artItem(for item: LibraryBrowserItem, busy: LibraryArtBusy?) -> LibraryArtItem {
         let cacheKey = itemArtwork(for: item).cacheKey
-        return LibraryArtItem(id: item.id, title: item.title, subtitle: item.info ?? "",
+        return LibraryArtItem(id: item.id, title: item.shownTitle, subtitle: item.info ?? "",
                               cachedArtwork: { cacheKey.flatMap { LibraryArtwork.cache.object(forKey: NSString(string: $0)) } },
                               art: rowThumbnailSource(for: item),
-                              artAspect: item.type.isPoster ? LibraryArtItem.posterAspect : 1)
+                              busy: busy,
+                              artAspect: item.type.artAspect)
     }
 
     /// The art for a row's round thumbnail, or nil for rows that never carry art. Cover Flow items
