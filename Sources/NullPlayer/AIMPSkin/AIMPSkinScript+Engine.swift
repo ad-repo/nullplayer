@@ -34,10 +34,11 @@ extension AIMPSkinScript {
         /// Whether the skin is loading (`loaded`): every script run on a moved input only sets the
         /// skin up, as a first run does (`runIfMoved`).
         private(set) var settingUp = false
-        /// Whether a script a key or a timer fires is running unfired (`settle`'s one run of a counter bound
-        /// to nothing, as the skin loads or on the later tick the load's budget put it off to): AIMP runs it only
-        /// as it is fired. M5's and Mareala4's `SizeAnim1`, stepped by a timer, turned their Mini Players to
-        /// another page than AIMP 5.40 opens them on.
+        /// Whether the counter script running is one bound to nothing and not fired by a key (`settle`'s run of
+        /// it as the skin loads, or on the later tick the load's budget put it off to; `commandCounters` are
+        /// left out). Set for every such run, whatever it drives: AIMP runs such a script only as it is fired,
+        /// so a page it shows does not turn its group (`showTurnsGroup`). M5's and Mareala4's `SizeAnim1`,
+        /// stepped by a timer, turned their Mini Players to another page than AIMP 5.40 opens them on.
         private(set) var runningKeysScriptAtLoad = false
         /// Scripted counters whose scripts are running: one that sets itself only moves.
         private var runningCounters: Set<String> = []

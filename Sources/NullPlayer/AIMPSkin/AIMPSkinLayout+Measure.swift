@@ -124,9 +124,10 @@ extension AIMPSkinLayout {
         // `AutoSize` `False` keeps the minimum as its size (Crysis 2 Nanosuite's `MainClient`).
         var size = layout.autoSize ? (layout.size ?? .zero) : layout.floored(layout.size ?? .zero)
         // A texture that is no picture (a nine-slice frame, a tile) around parts is only a floor: it
-        // stretches around them. Euphoria Lux Compact's 206-px shadow frame around its deck, which AIMP
-        // 5.40 opens at what the deck's parts add up to; GrooveM2's 26-px one around its Mini Player's
-        // 160-px cover and keys, which were cut to a strip (#1303).
+        // stretches around them, in every measure, `.frame` as well as `.opening`, for every AIMP skin
+        // (a deliberate change, #1303: GrooveM2's 26-px frame around its Mini Player's 160-px cover and keys
+        // was cut to a strip under `.frame`). Euphoria Lux Compact's 206-px shadow frame around its deck,
+        // which AIMP 5.40 opens at what the deck's parts add up to.
         var stretchesAround = false
         if size.width == 0 || size.height == 0, let picture = flow.image(item.texture), picture.hasPixels {
             stretchesAround = !AIMPSkinPolicy.isPicture(picture) && !heldItems(item).isEmpty

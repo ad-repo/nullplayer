@@ -354,8 +354,10 @@ extension AIMPSkinAIMP3.Shape {
         let form = AIMPFormRole.miniPlayerForm, stripForm = AIMPSkinAIMP3.miniPlayerStrip, gap = 2
         let window = self.form(player, sizingEdge: nil).root
         guard takesRoom(window) else { return [] }
-        var made = [(companion: AIMPSkin.Companion(name: form, title: AIMPFormRole.title(ofForm: form, role: .other), initiallyVisible: false,
-                                                   role: .other, master: nil), root: window)]
+        var player = AIMPSkin.Companion(name: form, title: AIMPFormRole.title(ofForm: form, role: .other), initiallyVisible: false,
+                                        role: .other, master: nil)
+        player.leastPages = .shown
+        var made = [(companion: player, root: window)]
         if let bar = strip.map({ self.form($0, sizingEdge: nil).root }), takesRoom(bar) {
             // Visible as a form, as an `.acs5` skin's children are.
             made.append((AIMPSkin.Companion(name: stripForm, title: stripForm, initiallyVisible: true, role: .other, master: form,

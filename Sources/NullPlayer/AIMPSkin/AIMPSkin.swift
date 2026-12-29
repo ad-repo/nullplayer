@@ -29,6 +29,9 @@ struct AIMPSkin: Sendable {
         var standsForEqualizer = false
         /// Where `Schema.xml` opens it beside its master (`Placement`), when it says.
         var declaredPlacement: DeclaredPlacement?
+        /// Which tabbed pages its window's least size counts (`AIMPSkinWindowMeasure`). `.shown`, set for the
+        /// Mini Player alone as its companion is built, also holds the window to the page it shows.
+        var leastPages: AIMPSkinLayout.LeastPages = .unlessOff
         /// The form it opens beside: the deck's, or the Mini Player's for its children
         /// (`TrayControlFlow`), which show with it (`AIMPSkinFormWindowMaterializer.update`). Nil for the
         /// Mini Player itself, which has no master: it opens in the deck's place.
@@ -516,6 +519,7 @@ enum AIMPSkinLoader {
                                                initiallyVisible: props["InitialVisible"] != "False" && !isMiniPlayer, role: role)
             companion.declaredPlacement = .init(entry.properties["Placement"])
             companion.master = isMiniPlayer ? nil : master
+            if isMiniPlayer { companion.leastPages = .shown }
             companions.append(companion)
             forms[name] = form
         }
