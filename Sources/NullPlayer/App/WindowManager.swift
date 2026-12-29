@@ -5940,7 +5940,8 @@ class WindowManager {
             mainFrame: mainWindow.frame,
             frames: windows.mapValues(\.frame),
             scale: scale,
-            floorsMainHeight: !runningControllerFamily.hostsForeignSkin && !isRolledUp(.main)
+            floorsMainHeight: !runningControllerFamily.hostsForeignSkin && !isRolledUp(.main),
+            stripHeight: stackedStripHeight
         )
 
         guard repaired.repaired else { return false }

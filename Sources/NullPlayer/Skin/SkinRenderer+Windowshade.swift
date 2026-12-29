@@ -63,10 +63,10 @@ extension SkinRenderer {
         drawWindowshadeSpectrum(state.levels, in: context)
 
         let pressed: NSRect? = switch state.pressed {
-        case .menu: SkinElements.TitleBar.Buttons.menuPressed
-        case .minimize: SkinElements.TitleBar.Buttons.minimizePressed
-        case .shade: Main.unrollPressed
-        case .close: SkinElements.TitleBar.Buttons.closePressed
+        case .button(.menu): SkinElements.TitleBar.Buttons.menuPressed
+        case .button(.minimize): SkinElements.TitleBar.Buttons.minimizePressed
+        case .button(.shade): Main.unrollPressed
+        case .button(.close): SkinElements.TitleBar.Buttons.closePressed
         default: nil
         }
         drawPressed(pressed, of: skin.titlebar, control: state.pressed, window: .main, width: strip.width, in: context)
@@ -110,8 +110,8 @@ extension SkinRenderer {
         }
 
         let pressed: NSRect? = switch state.pressed {
-        case .shade: EQ.unrollPressed
-        case .close: EQ.closePressed
+        case .button(.shade): EQ.unrollPressed
+        case .button(.close): EQ.closePressed
         default: nil
         }
         drawPressed(pressed, of: skin.eqEx, control: state.pressed, window: .equalizer, width: strip.width, in: context)
@@ -145,8 +145,8 @@ extension SkinRenderer {
         drawSkinText(Self.truncated(state.title, toFit: timeX - char - PL.text.x), at: PL.text, in: context)
 
         let pressed: NSRect? = switch state.pressed {
-        case .shade: PL.unrollPressed
-        case .close: PL.closePressed
+        case .button(.shade): PL.unrollPressed
+        case .button(.close): PL.closePressed
         default: nil
         }
         drawPressed(pressed, of: skin.pledit, control: state.pressed, window: .playlist, width: width, in: context)
@@ -168,7 +168,7 @@ extension SkinRenderer {
         case .equalizer: (skin.eqEx, Windowshade.Equalizer.rollUpPressed)
         case .playlist: (skin.pledit, Windowshade.Playlist.rollUpPressed)
         }
-        drawPressed(source, of: sheet, control: .shade, window: window, width: width, in: context)
+        drawPressed(source, of: sheet, control: .button(.shade), window: window, width: width, in: context)
     }
 
     // MARK: - Pieces
@@ -183,12 +183,30 @@ extension SkinRenderer {
             return (false, skin.playlistColors.normalText)
         }
         drawFrameSprite(from: sheet, sourceRect: source, to: dest, in: context)
-        let field = Self.field(of: sheet, in: controls.offsetBy(dx: source.minX - dest.minX, dy: source.minY - dest.minY))
+        let field = Self.stripField(of: sheet, strip: source,
+                                    controls: controls.offsetBy(dx: source.minX - dest.minX, dy: source.minY - dest.minY))
         return (field.hasDetail, NSColor(calibratedWhite: field.brightness > 0.5 ? 0.15 : 0.85, alpha: 1))
     }
 
+    typealias Field = (hasDetail: Bool, brightness: CGFloat)
+
+    /// The fields found in one sheet, by the top of the strip each is of: a window's active strip and its inactive one.
+    private final class StripFields { var byTop: [CGFloat: Field] = [:] }
+    private static var stripFieldsKey: UInt8 = 0
+
+    /// `field(of:in:)` for `strip`'s buttons, looked at once. Kept with the sheet, as `UnboxedTextSheets` is:
+    /// a strip makes a renderer per draw.
+    static func stripField(of sheet: NSImage, strip: NSRect, controls: NSRect) -> Field {
+        let known = objc_getAssociatedObject(sheet, &stripFieldsKey) as? StripFields ?? StripFields()
+        if let field = known.byTop[strip.minY] { return field }
+        let field = Self.field(of: sheet, in: controls)
+        known.byTop[strip.minY] = field
+        objc_setAssociatedObject(sheet, &stripFieldsKey, known, .OBJC_ASSOCIATION_RETAIN)
+        return field
+    }
+
     /// Whether any row of `rect` changes along its length, and how bright it is, 0 to 1.
-    static func field(of sheet: NSImage, in rect: NSRect) -> (hasDetail: Bool, brightness: CGFloat) {
+    static func field(of sheet: NSImage, in rect: NSRect) -> Field {
         guard let image = sheet.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let cropped = image.cropping(to: rect),
               let context = CGContext(data: nil, width: cropped.width, height: cropped.height, bitsPerComponent: 8,
@@ -239,10 +257,10 @@ extension SkinRenderer {
     private static func glyphRect(of control: Windowshade.Control, window: ClassicShadeWindow, width: CGFloat) -> NSRect {
         let right: CGFloat = window == .playlist ? width - Windowshade.width : 0
         switch control {
-        case .menu: return SkinElements.TitleBar.Positions.menuButton
-        case .minimize: return SkinElements.TitleBar.Positions.minimizeButton
-        case .shade: return NSRect(x: 254 + right, y: 3, width: 9, height: 9)
-        case .close: return SkinElements.TitleBar.Positions.closeButton.offsetBy(dx: right, dy: 0)
+        case .button(.menu): return SkinElements.TitleBar.Positions.menuButton
+        case .button(.minimize): return SkinElements.TitleBar.Positions.minimizeButton
+        case .button(.shade): return NSRect(x: 254 + right, y: 3, width: 9, height: 9)
+        case .button(.close): return SkinElements.TitleBar.Positions.closeButton.offsetBy(dx: right, dy: 0)
         default:
             let hit = Windowshade.controls(of: window, width: width).first { $0.control == control }?.rect ?? .zero
             return NSRect(x: hit.midX - 4.5, y: 3, width: 9, height: 9)
@@ -265,21 +283,21 @@ extension SkinRenderer {
                 context.fillPath()
             }
             switch control {
-            case .menu: context.fill([0, 3, 6].map { NSRect(x: r.minX, y: r.minY + $0, width: 7, height: 1) })
-            case .previous: bar(0, 1); triangle((7, 0), (7, 7), (1, 3.5))
-            case .play: triangle((1, 0), (1, 7), (7, 3.5))
-            case .pause: bar(1, 2); bar(5, 2)
-            case .stop: context.fill(NSRect(x: r.minX + 1, y: r.minY + 1, width: 5, height: 5))
-            case .next: triangle((0, 0), (0, 7), (6, 3.5)); bar(6, 1)
-            case .eject: triangle((0, 4), (7, 4), (3.5, 0)); context.fill(NSRect(x: r.minX, y: r.minY + 5, width: 7, height: 1))
-            case .minimize: context.fill(NSRect(x: r.minX, y: r.minY + 5, width: 6, height: 2))
-            case .shade: triangle((0, 1), (7, 1), (3.5, 6))
-            case .close:
+            case .button(.menu): context.fill([0, 3, 6].map { NSRect(x: r.minX, y: r.minY + $0, width: 7, height: 1) })
+            case .button(.previous): bar(0, 1); triangle((7, 0), (7, 7), (1, 3.5))
+            case .button(.play): triangle((1, 0), (1, 7), (7, 3.5))
+            case .button(.pause): bar(1, 2); bar(5, 2)
+            case .button(.stop): context.fill(NSRect(x: r.minX + 1, y: r.minY + 1, width: 5, height: 5))
+            case .button(.next): triangle((0, 0), (0, 7), (6, 3.5)); bar(6, 1)
+            case .button(.eject): triangle((0, 4), (7, 4), (3.5, 0)); context.fill(NSRect(x: r.minX, y: r.minY + 5, width: 7, height: 1))
+            case .button(.minimize): context.fill(NSRect(x: r.minX, y: r.minY + 5, width: 6, height: 2))
+            case .button(.shade): triangle((0, 1), (7, 1), (3.5, 6))
+            case .button(.close):
                 for i in 0..<7 {
                     context.fill([NSRect(x: r.minX + CGFloat(i), y: r.minY + CGFloat(i), width: 1, height: 1),
                                   NSRect(x: r.minX + CGFloat(6 - i), y: r.minY + CGFloat(i), width: 1, height: 1)])
                 }
-            case .position, .volume, .balance: break
+            default: break
             }
         }
         if window == .main {

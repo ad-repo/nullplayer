@@ -1425,15 +1425,20 @@ class AppStateManager {
     /// skin's player size is the skin's — iTunes Miniplayer's is 58pt — so those modes pass `false`: the
     /// skin snapped the window straight back, but its shadow was rebuilt at 145pt and drew a box
     /// under the player on every mouse-up, and docked windows were anchored 87pt too low.
+    ///
+    /// `stripHeight`, the lowest rolled-up window's in the stack, keeps the repair from reaching across it:
+    /// a strip is lower than the gap repaired otherwise, and the window docked under one was pulled over it.
     static func repairClassicCenterStackFrames(
         mainFrame: NSRect,
         frames: [WindowManager.CenterStackWindowKind: NSRect],
         scale: CGFloat,
-        floorsMainHeight: Bool = true
+        floorsMainHeight: Bool = true,
+        stripHeight: CGFloat? = nil
     ) -> ClassicCenterStackRepairResult {
         let widthEpsilon: CGFloat = 0.5
         let minMainHeight = Skin.mainWindowSize.height * scale
         let nearDockTolerance = max(20.0, 24.0 * scale)
+        let gapTolerance = stripHeight.map { min(nearDockTolerance, $0 / 2) } ?? nearDockTolerance
 
         var repaired = false
         var adjustedMain = mainFrame
@@ -1450,7 +1455,7 @@ class AppStateManager {
             let verticalGap = abs(candidate.maxY - anchor.minY)
             let horizontalOverlap = candidate.minX < anchor.maxX && candidate.maxX > anchor.minX
             let leftAligned = abs(candidate.minX - anchor.minX) <= nearDockTolerance
-            return verticalGap <= nearDockTolerance && horizontalOverlap && leftAligned
+            return verticalGap <= gapTolerance && horizontalOverlap && leftAligned
         }
 
         func normalizedFlushFrame(
@@ -1520,7 +1525,8 @@ class AppStateManager {
             mainFrame: mainWindow.frame,
             frames: windows.mapValues(\.frame),
             scale: wm.classicScaleMultiplier,
-            floorsMainHeight: !wm.runningControllerFamily.hostsForeignSkin && !wm.isRolledUp(.main)
+            floorsMainHeight: !wm.runningControllerFamily.hostsForeignSkin && !wm.isRolledUp(.main),
+            stripHeight: wm.stackedStripHeight
         )
 
         if repairedFrames.mainFrame != mainWindow.frame {

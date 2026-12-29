@@ -9,7 +9,9 @@ class PlaylistWindowController: NSWindowController, PlaylistWindowProviding, Cla
 
     let shadeKind = ClassicShadeWindow.playlist
     var fullView: NSView { playlistView }
-    private(set) lazy var shadeView = ClassicShadeView(kind: .playlist, fullView: playlistView)
+    private(set) lazy var shadeView = ClassicShadeView(kind: .playlist, fullView: playlistView) { [weak self] _ in
+        self?.window?.close()  // its one other button
+    }
 
     /// Guard to prevent recursive resize callbacks while applying width snapping.
     private var isApplyingWidthSnap = false

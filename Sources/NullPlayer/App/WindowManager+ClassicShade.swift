@@ -10,7 +10,17 @@ extension WindowManager {
 
     /// Whether a strip is on screen, which makes the stack too short to set a side window's height.
     var hasRolledUpWindow: Bool {
-        ClassicShadeWindow.allCases.contains { isRolledUp($0) && classicShadeController($0)?.window?.isVisible == true }
+        ClassicShadeWindow.allCases.contains { visibleStrip($0) != nil }
+    }
+
+    /// The height of the lower strip of those on screen under the main window, nil with none.
+    var stackedStripHeight: CGFloat? {
+        [.equalizer, .playlist].compactMap { visibleStrip($0)?.frame.height }.min()
+    }
+
+    private func visibleStrip(_ kind: ClassicShadeWindow) -> NSWindow? {
+        guard isRolledUp(kind), let window = classicShadeController(kind)?.window, window.isVisible else { return nil }
+        return window
     }
 
     /// `full`, a window's height at `scale`, or its strip's while it is rolled up.

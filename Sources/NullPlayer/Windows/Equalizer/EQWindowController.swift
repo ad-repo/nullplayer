@@ -11,7 +11,9 @@ class EQWindowController: NSWindowController, EQWindowProviding, ClassicShadeCon
 
     let shadeKind = ClassicShadeWindow.equalizer
     var fullView: NSView { eqView }
-    private(set) lazy var shadeView = ClassicShadeView(kind: .equalizer, fullView: eqView)
+    private(set) lazy var shadeView = ClassicShadeView(kind: .equalizer, fullView: eqView) { [weak self] _ in
+        self?.window?.close()  // its one other button
+    }
     
     // MARK: - Initialization
     

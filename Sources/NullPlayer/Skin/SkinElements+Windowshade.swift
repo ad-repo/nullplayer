@@ -15,12 +15,14 @@ extension SkinElements {
         static let width: CGFloat = 275
 
         enum Control: Equatable {
-            case menu, minimize, shade, close
-            case previous, play, pause, stop, next, eject
+            case button(ButtonType)
             case position, volume, balance
 
-            /// A slider follows the pointer; everything else is a button.
-            var isSlider: Bool { self == .position || self == .volume || self == .balance }
+            /// A slider follows the pointer.
+            var isSlider: Bool {
+                if case .button = self { return false }
+                return true
+            }
         }
 
         /// The roll-up button in a full-height title bar, whose glyph the title-bar art carries.
@@ -78,17 +80,17 @@ extension SkinElements {
             func full(_ x: CGFloat, _ width: CGFloat) -> NSRect { NSRect(x: x, y: 0, width: width, height: height) }
             switch window {
             case .main:
-                return [(.close, TitleBar.HitPositions.closeButton), (.shade, rollUpButton),
-                        (.minimize, TitleBar.HitPositions.minimizeButton), (.menu, TitleBar.HitPositions.menuButton),
-                        (.previous, full(166, 10)), (.play, full(176, 9)), (.pause, full(185, 11)),
-                        (.stop, full(196, 9)), (.next, full(205, 8)), (.eject, full(213, 11)),
+                return [(.button(.close), TitleBar.HitPositions.closeButton), (.button(.shade), rollUpButton),
+                        (.button(.minimize), TitleBar.HitPositions.minimizeButton), (.button(.menu), TitleBar.HitPositions.menuButton),
+                        (.button(.previous), full(166, 10)), (.button(.play), full(176, 9)), (.button(.pause), full(185, 11)),
+                        (.button(.stop), full(196, 9)), (.button(.next), full(205, 8)), (.button(.eject), full(213, 11)),
                         (.position, full(Main.position.minX, Main.position.width))]
             case .equalizer:
-                return [(.close, TitleBar.HitPositions.closeButton), (.shade, rollUpButton),
+                return [(.button(.close), TitleBar.HitPositions.closeButton), (.button(.shade), rollUpButton),
                         (.volume, full(Equalizer.volume.minX, Equalizer.volume.width)),
                         (.balance, full(Equalizer.balance.minX, Equalizer.balance.width))]
             case .playlist:
-                return [(.close, full(width - 12, 12)), (.shade, playlistRollUpButton(width: width))]
+                return [(.button(.close), full(width - 12, 12)), (.button(.shade), playlistRollUpButton(width: width))]
             }
         }
 

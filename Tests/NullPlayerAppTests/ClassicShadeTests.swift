@@ -11,16 +11,16 @@ final class ClassicShadeTests: XCTestCase {
 
     /// Every button answers on its own glyph, at the places skins' sheets draw them.
     func testButtonsAreWhereTheArtDrawsThem() {
-        let main: [(CGFloat, Shade.Control)] = [(10, .menu), (170, .previous), (180, .play), (189, .pause), (201, .stop),
-                                                (208, .next), (218, .eject), (234, .position), (248, .minimize), (258, .shade), (268, .close)]
+        let main: [(CGFloat, Shade.Control)] = [(10, .button(.menu)), (170, .button(.previous)), (180, .button(.play)), (189, .button(.pause)), (201, .button(.stop)),
+                                                (208, .button(.next)), (218, .button(.eject)), (234, .position), (248, .button(.minimize)), (258, .button(.shade)), (268, .button(.close))]
         for (x, control) in main {
             XCTAssertEqual(Shade.control(at: NSPoint(x: x, y: 7), of: .main, width: 275), control)
         }
         XCTAssertNil(Shade.control(at: NSPoint(x: 100, y: 7), of: .main, width: 275), "the rest drags the window")
         XCTAssertEqual(Shade.control(at: NSPoint(x: 110, y: 7), of: .equalizer, width: 275), .volume)
         XCTAssertEqual(Shade.control(at: NSPoint(x: 185, y: 7), of: .equalizer, width: 275), .balance)
-        XCTAssertEqual(Shade.control(at: NSPoint(x: 383, y: 7), of: .playlist, width: 400), .shade)
-        XCTAssertEqual(Shade.control(at: NSPoint(x: 393, y: 7), of: .playlist, width: 400), .close)
+        XCTAssertEqual(Shade.control(at: NSPoint(x: 383, y: 7), of: .playlist, width: 400), .button(.shade))
+        XCTAssertEqual(Shade.control(at: NSPoint(x: 393, y: 7), of: .playlist, width: 400), .button(.close))
     }
 
     func testAThumbStandsUnderThePointerThatPutItThere() {
@@ -154,6 +154,170 @@ final class ClassicShadeTests: XCTestCase {
             wm.setRolledUp(false, .main)
             XCTAssertEqual(after[0]?.frame.height ?? 0, Skin.mainWindowSize.height, accuracy: 1)
         }
+    }
+
+    /// The stack repair a drag ends with reaches further than a strip is high: it pulled the equalizer docked
+    /// under a rolled-up playlist over it, and swapped the two rolled up.
+    func testTheRepairLeavesWhatIsDockedUnderAStrip() throws {
+        try withClassicWindows {
+            let (main, eq, playlist) = try openStack()
+            wm.isSnappingWindow = true
+            playlist.setFrameTopLeftPoint(NSPoint(x: main.frame.minX, y: main.frame.minY))
+            eq.setFrameTopLeftPoint(NSPoint(x: main.frame.minX, y: playlist.frame.minY))
+            wm.isSnappingWindow = false
+            for kind in [ClassicShadeWindow.playlist, .equalizer] {
+                wm.setRolledUp(true, kind)
+                wm.windowWillStartDragging(main, fromTitleBar: true)
+                wm.windowDidFinishDragging(main)
+                XCTAssertEqual(playlist.frame.maxY, main.frame.minY, accuracy: 1, "\(kind) up")
+                XCTAssertEqual(eq.frame.maxY, playlist.frame.minY, accuracy: 1, "\(kind) up")
+            }
+        }
+        // A strip's own small gap is still closed.
+        let main = NSRect(x: 0, y: 500, width: 344, height: 145)
+        let strip = NSRect(x: 0, y: 500 - 5 - 17.5, width: 344, height: 17.5)
+        let repaired = AppStateManager.repairClassicCenterStackFrames(mainFrame: main, frames: [.playlist: strip], scale: 1, stripHeight: 17.5)
+        XCTAssertEqual(repaired.frames[.playlist]?.maxY, main.minY)
+    }
+
+    // MARK: - The strips' own behaviour
+
+    private func controller(_ kind: ClassicShadeWindow) throws -> ClassicShadeController {
+        let controller: Any? = switch kind {
+        case .main: wm.mainWindowController
+        case .equalizer: wm.equalizerWindowController
+        case .playlist: wm.playlistWindowController
+        }
+        return try XCTUnwrap(controller as? ClassicShadeController)
+    }
+
+    private func controls(_ strip: ClassicShadeView) throws -> [NSAccessibilityElement] {
+        try XCTUnwrap(strip.accessibilityChildren() as? [NSAccessibilityElement])
+    }
+
+    private func seekValue(_ strip: ClassicShadeView) throws -> Double {
+        let slider = try controls(strip).first { $0.accessibilityLabel() == "Seek" }
+        return try XCTUnwrap(slider?.accessibilityValue() as? NSNumber).doubleValue
+    }
+
+    private func mouse(_ type: NSEvent.EventType, at x: CGFloat, on strip: ClassicShadeView) throws -> NSEvent {
+        let window = try XCTUnwrap(strip.window)
+        return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: x * strip.bounds.width / Shade.width, y: 8), modifierFlags: [],
+                                                timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                clickCount: 1, pressure: 1))
+    }
+
+    /// The engine goes on reporting the time from before a seek for a moment, which threw the thumb back.
+    func testATimeFromBeforeASeekDoesNotMoveTheThumbBack() throws {
+        try withClassicWindows {
+            _ = try openStack()
+            wm.setRolledUp(true, .main)
+            let strip = try controller(.main).shadeView
+            strip.updateTime(current: 10, duration: 100)
+            XCTAssertEqual(try seekValue(strip), 0.1, accuracy: 0.001)
+
+            strip.mouseDown(with: try mouse(.leftMouseDown, at: 238, on: strip))
+            strip.mouseUp(with: try mouse(.leftMouseUp, at: 238, on: strip))
+            let sought = try seekValue(strip)
+            XCTAssertGreaterThan(sought, 0.5)
+            strip.updateTime(current: 11, duration: 100)
+            XCTAssertEqual(try seekValue(strip), sought, "a stale time")
+            Thread.sleep(forTimeInterval: 0.35)
+            strip.updateTime(current: 80, duration: 100)
+            XCTAssertEqual(try seekValue(strip), 0.8, accuracy: 0.001)
+
+            strip.mouseDown(with: try mouse(.leftMouseDown, at: 238, on: strip))
+            strip.mouseUp(with: try mouse(.leftMouseUp, at: 238, on: strip))
+            wm.mainWindowController?.clearVideoTrackInfo()
+            XCTAssertEqual(try seekValue(strip), 0, "a video that ends right after a seek is cleared")
+        }
+    }
+
+    /// The strip is told the time in Classic whether it shows or not, so a time that is no number must not trap.
+    func testATimeThatIsNoNumberIsIgnored() throws {
+        try withClassicWindows {
+            _ = try openStack()
+            wm.setRolledUp(true, .main)
+            let strip = try controller(.main).shadeView
+            strip.updateTime(current: 10, duration: 100)
+            for time in [TimeInterval.nan, .infinity, -.infinity] {
+                strip.updateTime(current: time, duration: 100)
+                XCTAssertEqual(try seekValue(strip), 0.1, accuracy: 0.001)
+            }
+            strip.updateTime(current: 10, duration: .infinity)
+            XCTAssertEqual(try seekValue(strip), 0, "nothing to seek in")
+        }
+    }
+
+    func testTheStripsControlsAreAccessible() throws {
+        try withClassicWindows {
+            _ = try openStack()
+            let labels = [
+                ["Close", "Roll Down", "Minimize", "Visualizations", "Previous", "Play", "Pause", "Stop", "Next", "Open File", "Seek"],
+                ["Close", "Roll Down", "Volume", "Balance"],
+                ["Close", "Roll Down"],
+            ]
+            for (kind, labels) in zip(ClassicShadeWindow.allCases, labels) {
+                wm.setRolledUp(true, kind)
+                let strip = try controller(kind).shadeView, window = try XCTUnwrap(strip.window)
+                let elements = try controls(strip)
+                XCTAssertEqual(elements.map { $0.accessibilityLabel() }, labels)
+                XCTAssertEqual(Set(elements.compactMap { $0.accessibilityIdentifier() }).count, elements.count)
+                for element in elements {
+                    XCTAssertTrue(window.frame.insetBy(dx: -1, dy: -1).contains(element.accessibilityFrame()), element.accessibilityLabel() ?? "")
+                }
+            }
+        }
+    }
+
+    /// Right-clicking a strip opens the menu its full window has.
+    func testAStripHasItsFullWindowsMenu() throws {
+        let shared = SourcePlaylistMenu.shared
+        SourcePlaylistMenu.shared = SourcePlaylistMenu(playlists: SourcePlaylists(engine: wm.audioEngine, list: { _ in [] }))
+        defer { SourcePlaylistMenu.shared = shared }
+        try withClassicWindows {
+            _ = try openStack()
+            ClassicShadeWindow.allCases.forEach { wm.setRolledUp(true, $0) }
+            for kind in ClassicShadeWindow.allCases {
+                let strip = try controller(kind).shadeView, full = try controller(kind).fullView
+                let event = try mouse(.rightMouseDown, at: 100, on: strip)
+                XCTAssertEqual(strip.menu(for: event)?.items.map(\.title), full.menu(for: event)?.items.map(\.title), "\(kind)")
+            }
+            let playlist = try controller(.playlist).shadeView
+            XCTAssertEqual(playlist.menu(for: try mouse(.rightMouseDown, at: 100, on: playlist))?.items.first?.title, "Play")
+        }
+    }
+
+    /// Each strip has art for a window in front and one behind.
+    func testTheMainStripIsRedrawnWhenItsWindowGainsOrLosesKey() throws {
+        try withClassicWindows {
+            let main = try openStack().main
+            wm.setRolledUp(true, .main)
+            let layer = try XCTUnwrap(controller(.main).shadeView.layer)
+            for name in [NSWindow.didResignKeyNotification, NSWindow.didBecomeKeyNotification] {
+                layer.displayIfNeeded()
+                XCTAssertFalse(layer.needsDisplay())
+                NotificationCenter.default.post(name: name, object: main)
+                XCTAssertTrue(layer.needsDisplay(), name.rawValue)
+            }
+        }
+    }
+
+    /// A strip's art is looked at once for each state, not at every draw.
+    func testAStripsArtIsLookedAtOnce() {
+        final class Sheet: NSImage {
+            var looks = 0
+            override func cgImage(forProposedRect rect: UnsafeMutablePointer<NSRect>?, context: NSGraphicsContext?,
+                                  hints: [NSImageRep.HintKey: Any]?) -> CGImage? {
+                looks += 1
+                return super.cgImage(forProposedRect: rect, context: context, hints: hints)
+            }
+        }
+        let sheet = Sheet(size: NSSize(width: 275, height: 60), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
+        for strip in [Shade.Equalizer.active, Shade.Equalizer.inactive, Shade.Equalizer.active, Shade.Equalizer.inactive] {
+            XCTAssertGreaterThan(SkinRenderer.stripField(of: sheet, strip: strip, controls: strip).brightness, 0.9)
+        }
+        XCTAssertEqual(sheet.looks, 2)
     }
 
     /// #1305: the tiles of the rolled-up playlist meet on whole device pixels, whatever the UI Size and the display.

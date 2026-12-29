@@ -927,10 +927,14 @@ the normal views' layout.
   the window strip-high or full-high at the wrong time.
 - **The strip's height** follows UI Size (`classicShadeHeight(scale:)`); the title bar stays where it is and docked
   windows are carried (`setRolledUp`).
+- **A strip is lower than the gap the stack repair closes** (`repairClassicCenterStackFrames`), so with one docked under
+  the main window the repair reaches half a strip only (`stackedStripHeight`). Any other near-dock tolerance has to stay
+  below a strip's height too.
 - **Leaving Classic** unrolls everything. `AppStateManager` saves `rolledUpWindows` and restores it before the frames.
 - **Geometry and sprites** are `SkinElements.Windowshade`, drawing is `SkinRenderer+Windowshade`. A skin whose strip has
   no buttons painted on (the bundled Silver) or no strip art gets plain glyphs. Strip pieces that touch are drawn with
-  `drawFrameSprite` (`non-retina-fixes` § 3).
+  `drawFrameSprite` (`non-retina-fixes` § 3). `Windowshade.controls` is the one list of a strip's controls: clicks, plain
+  glyphs and accessibility read it.
 
 Covered by `ClassicShadeTests`.
 

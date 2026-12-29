@@ -1658,9 +1658,13 @@ class PlaylistView: NSView {
     // MARK: - Context Menu
 
     override func menu(for event: NSEvent) -> NSMenu? {
+        menu(clickedRow: hitTestTrackList(at: convertToSkinCoordinates(convert(event.locationInWindow, from: nil))))
+    }
+
+    func menu(clickedRow: Int?) -> NSMenu {
         PlaylistMenuBuilder.menu(
             target: self,
-            clickedRow: hitTestTrackList(at: convertToSkinCoordinates(convert(event.locationInWindow, from: nil))),
+            clickedRow: clickedRow,
             state: .init(selectedRows: selectedIndices,
                          hasTracks: !WindowManager.shared.audioEngine.playlist.isEmpty,
                          playlistStyle: canChooseStyle ? ClassicPlaylistStyle.current : nil))

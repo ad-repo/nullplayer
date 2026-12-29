@@ -9,14 +9,15 @@ final class ClassicShadeView: NSView {
     let kind: ClassicShadeWindow
     /// The window's own view, which goes on answering its keys and dropped files.
     private let fullView: NSView
-    /// Acts for the main window's buttons.
-    var press: ((ButtonType) -> Void)?
+    /// What the window does for each button but the roll-up one.
+    private let press: (ButtonType) -> Void
 
     private var time: TimeInterval = 0
     private var duration: TimeInterval = 0
     private var levels: [Float] = []
     private var pressed: Shade.Control?
     private var draggedPosition: CGFloat?
+    private var lastSeekTime: Date?
     private var isDraggingWindow = false
     private var windowDragStartPoint: NSPoint = .zero
     private var isHighlighted = false
@@ -24,9 +25,10 @@ final class ClassicShadeView: NSView {
     private var volumeTimer: Timer?
     private var shownVolume: (Float, Float) = (-1, 0)
 
-    init(kind: ClassicShadeWindow, fullView: NSView) {
+    init(kind: ClassicShadeWindow, fullView: NSView, press: @escaping (ButtonType) -> Void) {
         self.kind = kind
         self.fullView = fullView
+        self.press = press
         super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .duringViewResize
@@ -60,16 +62,29 @@ final class ClassicShadeView: NSView {
     }
 
     func updateTime(current: TimeInterval, duration: TimeInterval) {
-        guard draggedPosition == nil, Int(current) != Int(time) || duration != self.duration
+        // As the full view does, wait out the times from before a seek, and ignore one that isn't a number.
+        guard draggedPosition == nil, current.isFinite,
+              lastSeekTime.map({ Date().timeIntervalSince($0) >= 0.3 }) ?? true else { return }
+        let duration = duration.isFinite ? duration : 0
+        guard current.rounded(.down) != time.rounded(.down) || duration != self.duration
                 || abs(current - time) >= 1 else { return }
         time = current
         self.duration = duration
         needsDisplay = true
     }
 
+    /// Nothing plays any more, whatever was sought or is being dragged.
+    func clearTime() {
+        time = 0
+        duration = 0
+        draggedPosition = nil
+        lastSeekTime = nil
+        needsDisplay = true
+    }
+
     func updateSpectrum(_ levels: [Float]) {
         self.levels = levels
-        if window != nil { setNeedsDisplay(viewRect(of: Shade.Main.visualization)) }
+        if window != nil { setNeedsDisplay(viewRect(of: Shade.Main.visualization).insetBy(dx: -1, dy: -1)) }
     }
 
     override func viewDidMoveToWindow() {
@@ -106,7 +121,7 @@ final class ClassicShadeView: NSView {
 
     private func viewRect(of rect: NSRect) -> NSRect {
         NSRect(x: rect.minX * scale.width, y: bounds.height - rect.maxY * scale.height,
-               width: rect.width * scale.width, height: rect.height * scale.height).insetBy(dx: -1, dy: -1)
+               width: rect.width * scale.width, height: rect.height * scale.height)
     }
 
     // MARK: - Drawing
@@ -195,8 +210,9 @@ final class ClassicShadeView: NSView {
         if let position = draggedPosition {
             draggedPosition = nil
             seek(to: position)
-        } else if !control.isSlider, Shade.control(at: skinPoint(event), of: kind, width: skinWidth) == control {
-            perform(control)
+        } else if case .button(let button) = control,
+                  Shade.control(at: skinPoint(event), of: kind, width: skinWidth) == control {
+            if button == .shade { WindowManager.shared.setRolledUp(false, kind) } else { press(button) }
         }
     }
 
@@ -216,26 +232,11 @@ final class ClassicShadeView: NSView {
     private func seek(to position: CGFloat) {
         let wm = WindowManager.shared
         time = duration * TimeInterval(position)
+        lastSeekTime = Date()
         if wm.isVideoActivePlayback {
             wm.seekVideo(to: time)
         } else {
             wm.audioEngine.seek(to: time)
-        }
-    }
-
-    private func perform(_ control: Shade.Control) {
-        switch control {
-        case .shade: WindowManager.shared.setRolledUp(false, kind)
-        case .close: if let press { press(.close) } else { window?.close() }
-        case .menu: press?(.menu)
-        case .minimize: press?(.minimize)
-        case .previous: press?(.previous)
-        case .play: press?(.play)
-        case .pause: press?(.pause)
-        case .stop: press?(.stop)
-        case .next: press?(.next)
-        case .eject: press?(.eject)
-        case .position, .volume, .balance: break
         }
     }
 
@@ -250,9 +251,52 @@ final class ClassicShadeView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
     override func keyDown(with event: NSEvent) { fullView.keyDown(with: event) }
-    override func menu(for event: NSEvent) -> NSMenu? { ContextMenuBuilder.buildMenu() }
+    override func menu(for event: NSEvent) -> NSMenu? {
+        // The playlist's looks up the row under the pointer, and the strip has none.
+        (fullView as? PlaylistView)?.menu(clickedRow: nil) ?? fullView.menu(for: event)
+    }
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { fullView.draggingEntered(sender) }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { fullView.performDragOperation(sender) }
+}
+
+// MARK: - Accessibility
+
+extension ClassicShadeView {
+    /// The strip's controls, which are drawn and not views, as the full main window's are.
+    override func accessibilityChildren() -> [Any]? {
+        guard let window else { return [] }
+        let state = state
+        return Shade.controls(of: kind, width: skinWidth).map { control, rect in
+            let element = NSAccessibilityElement()
+            element.setAccessibilityParent(self)
+            element.setAccessibilityFrame(window.convertToScreen(convert(viewRect(of: rect), to: nil)))
+            element.setAccessibilityLabel(Self.accessibilityLabel(of: control))
+            let name: String
+            if case .button(let button) = control {
+                name = "\(button)Button"
+                element.setAccessibilityRole(.button)
+            } else {
+                name = "\(control)Slider"
+                element.setAccessibilityRole(.slider)
+                let value = control == .volume ? state.volume : control == .balance ? state.balance : state.position ?? 0
+                element.setAccessibilityValue(NSNumber(value: Double(value)))
+            }
+            element.setAccessibilityIdentifier("\(kind.rawValue)Windowshade.\(name)")
+            return element
+        }
+    }
+
+    private static func accessibilityLabel(of control: Shade.Control) -> String {
+        switch control {
+        case .position: "Seek"
+        case .volume: "Volume"
+        case .balance: "Balance"
+        case .button(.shade): "Roll Down"
+        case .button(.menu): "Visualizations"
+        case .button(.eject): "Open File"
+        case .button(let button): "\(button)".capitalized
+        }
+    }
 }
 
 /// The controller of a Classic window that rolls up. `WindowManager` decides when

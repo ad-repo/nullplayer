@@ -9,11 +9,9 @@ class MainWindowController: NSWindowController, MainWindowProviding, ClassicShad
 
     let shadeKind = ClassicShadeWindow.main
     var fullView: NSView { mainView }
-    private(set) lazy var shadeView: ClassicShadeView = {
-        let view = ClassicShadeView(kind: .main, fullView: mainView)
-        view.press = { [weak self] in self?.mainView.performAction(for: $0) }
-        return view
-    }()
+    private(set) lazy var shadeView = ClassicShadeView(kind: .main, fullView: mainView) { [weak self] in
+        self?.mainView.performAction(for: $0)
+    }
     
     // MARK: - Initialization
     
@@ -97,7 +95,7 @@ class MainWindowController: NSWindowController, MainWindowProviding, ClassicShad
     
     func clearVideoTrackInfo() {
         mainView.clearVideoTrackInfo()
-        shadeView.updateTime(current: 0, duration: 0)
+        shadeView.clearTime()
     }
     
     func updateSpectrum(_ levels: [Float]) {
@@ -159,7 +157,12 @@ extension MainWindowController: NSWindowDelegate {
     }
     
     func windowDidBecomeKey(_ notification: Notification) {
+        shadeView.needsDisplay = true
         // Bring all app windows to front when main window gets focus
         WindowManager.shared.bringAllWindowsToFront(keepingWindowOnTop: window)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        shadeView.needsDisplay = true
     }
 }
