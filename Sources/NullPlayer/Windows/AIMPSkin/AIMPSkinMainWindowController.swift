@@ -244,10 +244,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // A window the Mini Player hid is open still: the deck's Mini Player ordered it out, not the user.
         // A handoff still pending (the lists just left the deck, NullPlayer's window not yet back: `moveLibrary`) is open too.
         let libraryOpenInDeck = libraryInDeck != nil && (isShowingSurface(.library) || libraryMove != nil)
-        let carried = List.allCases.filter {
-            let userOpenedInDeck = $0 == .library && libraryOpenInDeck
-            return ($0.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: $0.surface)) || userOpenedInDeck)
-                && (!deckOnly($0) || userOpenedInDeck)
+        let flow = runtime?.flow
+        let carried = List.allCases.filter { list in
+            let userOpenedInDeck = list == .library && libraryOpenInDeck
+            let deckOnly = flow.map { source(list.surface).isDeckOnly($0) } ?? false
+            return (list.isOpen || isHeldByMiniPlayer(WindowManager.shared.nativeWindow(for: list.surface)) || userOpenedInDeck)
+                && (!deckOnly || userOpenedInDeck)
         }
         // Taken before the swap closes the outgoing windows: the library's frame, for when it leaves the deck again.
         let libraryFrame = WindowManager.shared.nativeWindow(for: .library)?.frame ?? libraryInDeck?.frame
@@ -591,19 +593,12 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         }
     }
 
-    /// Whether the running skin shows `list` only in its deck: the deck's own list, or forms of its
-    /// own for it, every visible one docked (none in a window of its own).
-    private func deckOnly(_ list: List) -> Bool {
+    /// Whether a playlist manager key shows or hides the playlist: not one the skin's deck shows, which the key
+    /// leaves be (#1299). A playlist shown in its own window, or hidden, toggles.
+    var playlistManagerTogglesPlaylist: Bool {
         guard let flow = runtime?.flow else { return false }
-        switch source(list.surface) {
-        // The deck's own list (CyberLink PowerPlayer's, Crysis 2 Nanosuite's dock site) lives in it.
-        case .deck: return true
-        case .forms(let forms):
-            let shown = forms.filter { flow.isVisible($0.name) }
-            return !shown.isEmpty && shown.allSatisfy { flow.isDocked($0.name) }
-        // Never a list's source (`List` has no equalizer): the arm only completes the switch.
-        case .equalizer, .none: return false
-        }
+        let playlist = source(.playlist)
+        return !playlist.isDeckOnly(flow) || !playlist.isShown(flow)
     }
 
     /// Whether the skin's state shows `surface`: one of its forms, in its window or in its dock site

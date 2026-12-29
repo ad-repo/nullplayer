@@ -29,7 +29,8 @@ extension AIMPSkinDataflow {
         if let name = element.name, let set = state.script[name].visible { return set }
         // A mirrored page shows as its group's active one (the pages turn together), not as any page.
         if let name = element.name, skin.index.mirrors[name] != nil, !isOnActivePage(name) { return false }
-        return gatesOpen(element.gates, of: element.name) ?? AIMPSkinAlignment.startsShown(element, in: skin.index)
+        guard let open = gatesOpen(element.gates, of: element.name) else { return AIMPSkinAlignment.startsShown(element, in: skin.index) }
+        return open || isShownPage(element.name)
     }
 
     /// A binding's value for `pin` (`DisplayValue`), nil when nothing is bound to `pin`.

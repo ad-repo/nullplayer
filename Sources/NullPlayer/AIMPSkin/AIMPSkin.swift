@@ -29,6 +29,9 @@ struct AIMPSkin: Sendable {
         var standsForEqualizer = false
         /// Where `Schema.xml` opens it beside its master (`Placement`), when it says.
         var declaredPlacement: DeclaredPlacement?
+        /// Which tabbed pages its window's least size counts (`AIMPSkinWindowMeasure`). `.shown`, set for the
+        /// Mini Player alone as its companion is built, also holds the window to the page it shows.
+        var leastPages: AIMPSkinLayout.LeastPages = .unlessOff
         /// The form it opens beside: the deck's, or the Mini Player's for its children
         /// (`TrayControlFlow`), which show with it (`AIMPSkinFormWindowMaterializer.update`). Nil for the
         /// Mini Player itself, which has no master: it opens in the deck's place.
@@ -190,6 +193,11 @@ struct AIMPSkin: Sendable {
 
     /// The skin's Mini Player (`AIMPFormRole.miniPlayerForm`), in a window of its own, if it has one.
     var miniPlayer: Companion? { companions.first { $0.name == AIMPFormRole.miniPlayerForm && $0.ownWindow } }
+
+    /// The tabbed-page policy every layout of `formName` is measured and placed by: its companion's, else the default.
+    func leastPages(form formName: String?) -> AIMPSkinLayout.LeastPages {
+        companions.first { $0.name == formName }?.leastPages ?? .unlessOff
+    }
 
     /// Whether `name` is a child of the Mini Player (its `master` is `TrayControl`), shown with it.
     func isMiniPlayerChild(_ name: String) -> Bool {
@@ -461,10 +469,9 @@ enum AIMPSkinLoader {
         skin.naturalSizes = Dictionary(forms.compactMap { form in
             AIMPSkinRenderer.naturalSize(skin, form: form).map { (form ?? "", $0) }
         }, uniquingKeysWith: { first, _ in first })
-        let start = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
         skin.startStretching = Dictionary(forms.compactMap { form in
             guard skin.index.sizing[form ?? ""]?.edge != nil, let item = skin.index.form(form) else { return nil }
-            return (form ?? "", start.stretchesDown(item))
+            return (form ?? "", AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()), form: form).stretchesDown(item))
         }, uniquingKeysWith: { first, _ in first })
         return skin
     }
@@ -516,6 +523,7 @@ enum AIMPSkinLoader {
                                                initiallyVisible: props["InitialVisible"] != "False" && !isMiniPlayer, role: role)
             companion.declaredPlacement = .init(entry.properties["Placement"])
             companion.master = isMiniPlayer ? nil : master
+            if isMiniPlayer { companion.leastPages = .shown }
             companions.append(companion)
             forms[name] = form
         }
