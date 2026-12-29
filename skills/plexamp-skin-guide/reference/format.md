@@ -49,7 +49,7 @@ demos carry none.
   Evidence: `ipod-nano-4th-generation` `shaders.wheel` returns `half4(c*a, a)`.
 - **A colour uniform** (`float3`/`float4`) takes a program `color` as 0–1 channels: `metal` in
   `alloy` is `out color metal` (`#079de8`).
-- **`bass_att`, `mid_att`, `treb_att` ease from frame to frame** (`PlexampSkinAudio.easeAttack`): the tap delivers a
+- **`bass_att`, `mid_att`, `treb_att` and `vol_att` (their mean) ease from frame to frame** (`PlexampSkinAudio.easeAttack`): the tap delivers a
   buffer as seldom as every 100 ms, and read as they came they stood still five frames in six and then jumped. The raw
   `bass`, `mid`, `treb`, the wave and `fft` still change only with a buffer.
 - **`requires`** in `published` is the engine level; the nano needs 34 (`volumeControl`).

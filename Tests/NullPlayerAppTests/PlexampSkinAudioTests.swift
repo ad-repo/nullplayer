@@ -46,6 +46,7 @@ final class PlexampSkinAudioTests: XCTestCase {
         let quiet = audio.take(now: start).attack.x
         feed(0.8)
         let frames = (1...6).map { audio.take(now: start + Double($0) / 60).attack.x }
+        // fedAt is the real clock at the last feed, never before `start`, so 0.14 s after it is inside the 0.15 s hold.
         let target = audio.take(now: start + 0.14).attack.x
         XCTAssertGreaterThan(target, quiet + 0.5)
         for (a, b) in zip([quiet] + frames, frames) {
