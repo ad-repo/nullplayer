@@ -385,7 +385,7 @@ final class PlexampRenderer {
         // pixels leaves its last row half faded.
         let strip = Self.scrollWindow(CGRect(x: frame.minX, y: frame.maxY - fade - 1, width: frame.width, height: fade + 5))
         let toDevice = ctx.userSpaceToDeviceSpaceTransform
-        guard toDevice.b == 0, toDevice.c == 0 else {
+        guard toDevice.b == 0, toDevice.c == 0, !ctx.reversesAxes else {
             ctx.saveGState()
             ctx.setBlendMode(.destinationOut)
             Self.drawFade(to: frame.maxY, over: fade, in: ctx, strip)
@@ -395,7 +395,8 @@ final class PlexampRenderer {
         // Kept: a gradient is worked out for every pixel each time it is drawn. Over whole pixels and not under the box's
         // clip, which would halve that last row twice.
         let device = ctx.shownPixels(of: strip), shown = device.applying(toDevice.inverted())
-        let place = "\(device.size)/\(frame.maxY * dc.pixelScale - device.minY)/\(fade * dc.pixelScale)"
+        // The space's scale is in it too: `shown` is the device's pixels in that space, so the same pixels at another scale differ.
+        let place = "\(device.size)/\(frame.maxY * dc.pixelScale - device.minY)/\(fade * dc.pixelScale)/\(toDevice.a)/\(toDevice.d)"
         if effects.fade?.place != place {
             effects.fade = offscreen(shown, dc) { Self.drawFade(to: frame.maxY, over: fade, in: $0.cg, strip) }.map { (place, $0) }
         }

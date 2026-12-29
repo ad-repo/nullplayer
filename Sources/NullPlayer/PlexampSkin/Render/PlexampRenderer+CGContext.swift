@@ -95,10 +95,11 @@ extension CGContext {
 
     /// `image` blended onto the bitmap's own pixels, spread over the cores: 0.7 ms for a full 3600x2260 window where Core
     /// Graphics, on one, takes 2.2. Only for a context that draws straight onto its bitmap (`PlexampDrawContext.isPlain`).
-    /// False, having drawn nothing, for a small picture (handing it out costs more), one not on whole pixels, or one a clip cuts between two.
+    /// False, having drawn nothing, for a small picture (handing it out costs more), one not on whole pixels, one a clip cuts between two,
+    /// or any drawn in a space that reverses an axis.
     func blend(_ image: CGImage, in rect: CGRect, opacity: Double) -> Bool {
         let t = userSpaceToDeviceSpaceTransform
-        guard let base = data, bitsPerPixel == 32, alphaInfo == .premultipliedLast, image.isPremultipliedRGBA,
+        guard !reversesAxes, let base = data, bitsPerPixel == 32, alphaInfo == .premultipliedLast, image.isPremultipliedRGBA,
               let device = pixelAligned(rect, for: image)?.applying(t) else { return false }
         let whole = CGRect(x: device.minX.rounded(), y: device.minY.rounded(), width: CGFloat(image.width), height: CGFloat(image.height))
         let clip = boundingBoxOfClipPath.applying(t), near = Self.wholePixels(clip)
@@ -113,6 +114,13 @@ extension CGContext {
         var bottom = vImage_Buffer(data: base + Int(shown.minY) * bytesPerRow + Int(shown.minX) * 4, height: h, width: w, rowBytes: bytesPerRow)
         // Named for BGRA, but only alpha's place, last, matters to it.
         return vImagePremultipliedAlphaBlend_BGRA8888(&top, &bottom, &bottom, vImage_Flags(kvImageNoFlags)) == kvImageNoError
+    }
+
+    /// Whether the space reverses an axis (a scale of -1, a mirror). Pictures made in device pixels and copied back in
+    /// such a space come out turned, so they are drawn only through the space's own drawing.
+    var reversesAxes: Bool {
+        let t = userSpaceToDeviceSpaceTransform
+        return t.a < 0 || t.d < 0
     }
 
     /// `rect` moved to whole device pixels and sized to `image`'s own, in an unturned space where the
@@ -134,10 +142,10 @@ extension CGContext {
     }
 
     /// A bitmap over the whole device pixels `area` covers inside the clip, in this context's user space, and where
-    /// those pixels are; nil in a turned space or where nothing of it shows.
+    /// those pixels are; nil in a turned or reversed space, or where nothing of it shows.
     func layer(over area: CGRect) -> (context: CGContext, device: CGRect)? {
         let t = userSpaceToDeviceSpaceTransform
-        guard t.b == 0, t.c == 0 else { return nil }
+        guard t.b == 0, t.c == 0, !reversesAxes else { return nil }
         let clip = boundingBoxOfClipPath, device = shownPixels(of: area)
         guard !device.isEmpty, let c = CGContext.premultipliedSRGB(width: Int(device.width), height: Int(device.height)) else { return nil }
         // These device pixels, moved to the layer's corner, in the layer's user space (y up over its own device's y down).

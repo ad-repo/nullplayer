@@ -103,8 +103,11 @@ each frame on its own thread (`PlexampSkinMainView`) and shows it at the next di
    A window at least as wide as tall has the queue beside the player, as live. Measure with nothing else running.
 
 ```bash
-PLEXAMP_FRAME_SIZE=960x640 PLEXAMP_FRAME_SKINS=glass,flow swift test --filter PlexampFrameCostTests 2>&1 | grep PLEXAMP_FRAME
+PLEXAMP_FRAME_SIZE=960x640 PLEXAMP_FRAME_SKINS=glass,flow swift test --scratch-path <folder> --skip-build --filter PlexampFrameCostTests 2>&1 | grep PLEXAMP_FRAME
 ```
+
+Use the same `<folder>` as the optimised build above, with `--skip-build` so it runs those artifacts. Without
+`--scratch-path` it runs the unoptimised debug build in `.build`, which is slower.
 
 Confirm it took: a `PLEXAMP_FRAME <skin> ms=… draw=… sh.gpu=…` line a skin.
 

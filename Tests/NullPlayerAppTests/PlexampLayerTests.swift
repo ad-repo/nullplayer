@@ -224,4 +224,70 @@ final class PlexampLayerTests: XCTestCase {
         let alone = Array(pixels(control)[(row + 30 * 4)..<(row + 30 * 4 + 4)])
         XCTAssertEqual(fill, alone, "a fill after the fallback is as opaque as one alone")
     }
+
+    /// A window with its user space reversed about its centre (a scale of -1), as a node turned 180 degrees is drawn in.
+    private func reversed() -> CGContext {
+        let c = window()
+        c.translateBy(x: 100, y: 60)
+        c.scaleBy(x: -1, y: -1)
+        c.translateBy(x: -100, y: -60)
+        return c
+    }
+
+    /// Reversed, a picture is drawn turned, so it is not copied onto the bitmap as it is: `blend` leaves that to the
+    /// fallback, which draws it turned as Core Graphics does.
+    func testAReversedPictureIsNotBlendedOntoTheBitmap() {
+        let picture = noise(512, 512), rect = CGRect(x: 100, y: 50, width: 256, height: 256)
+        XCTAssertTrue(large().blend(picture, in: rect, opacity: 1), "the same picture blends unreversed")
+        let turned = large()
+        turned.translateBy(x: 225, y: 175)
+        turned.scaleBy(x: -1, y: -1)
+        turned.translateBy(x: -225, y: -175)
+        XCTAssertFalse(turned.blend(picture, in: rect, opacity: 1))
+    }
+
+    /// Reversed, a group's layer is drawn back through the same reversed space, so it would come out turned twice:
+    /// the caller's transparency layer draws it once.
+    func testAGroupInAReversedSpaceIsDrawnOnce() {
+        let renderer = PlexampRenderer(skin: try! PlexampSkinDefault.skin(), shaders: nil)
+        let group = CGRect(x: 20, y: 10, width: 60, height: 40)
+        func paint(_ c: CGContext) { c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 20, y: 10, width: 20, height: 10)) }
+        let direct = reversed()
+        paint(direct)
+        let layered = reversed(), dc = PlexampDrawContext(cg: layered, pixelScale: 1).covered
+        if !renderer.drawLayered(area: group, opacity: 1, dc, { paint($0.cg) }) {
+            layered.beginTransparencyLayer(in: group, auxiliaryInfo: nil)
+            paint(layered)
+            layered.endTransparencyLayer()
+        }
+        XCTAssertLessThanOrEqual(worst(direct, layered), 1)
+    }
+
+    /// A scrolling box's fade is kept for the places it was drawn at; a box scaled about its centre comes out at its
+    /// own scale, not the kept one (a 100x100 box clipped to its viewport: both scales fill the same device pixels).
+    func testAScrolledBoxFadesAtItsOwnScale() throws {
+        let skin = try PlexampSkinDefault.skin()
+        let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let row = node(["fill": "#FF0000"], CGRect(x: 0, y: 0, width: 100, height: 100))
+        let box = node([:], frame, children: [row])
+        func drawn(_ renderer: PlexampRenderer, scale: CGFloat) -> CGContext {
+            let c = CGContext.premultipliedSRGB(width: 100, height: 100)!
+            c.clip(to: CGRect(x: 0, y: 0, width: 100, height: 100))
+            c.setFillColor(CGColor(gray: 0.3, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            c.translateBy(x: 0, y: 100)
+            c.scaleBy(x: 1, y: -1)
+            c.translateBy(x: 50, y: 50)
+            c.scaleBy(x: scale, y: scale)
+            c.translateBy(x: -50, y: -50)
+            var dc = PlexampDrawContext(cg: c, pixelScale: 1)
+            dc.scrollBox = (node: ObjectIdentifier(box.node), frame: frame, offset: 0, fade: 100)
+            renderer.draw(box, in: dc)
+            return c
+        }
+        let kept = PlexampRenderer(skin: skin, shaders: nil)
+        _ = drawn(kept, scale: 1)
+        let again = drawn(kept, scale: 2), fresh = drawn(PlexampRenderer(skin: skin, shaders: nil), scale: 2)
+        XCTAssertLessThanOrEqual(worst(again, fresh), 2)
+    }
 }

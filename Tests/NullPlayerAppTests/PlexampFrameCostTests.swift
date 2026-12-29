@@ -28,23 +28,23 @@ final class PlexampFrameCostTests: XCTestCase {
             let stage = PlexampSkinStage(skin: skin, shaders: shaders)
             PlexampFixture.apply(to: stage)
             let m = stage.machine
-            // As the window grants it: the queue beside the player in a window at least as wide as tall.
-            m.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: window))
-            func step(_ k: Int) {
+            // As the window grants it, for the size of each frame: the queue beside the player in a window at least as wide as tall.
+            func step(_ k: Int, _ window: CGSize) {
                 let t = 12 + Double(k) / 30
                 m.inputs["time"] = .float(t); m.inputs["realTime"] = .float(t)
                 m.inputs["dt"] = .float(1.0 / 30); m.inputs["realDt"] = .float(1.0 / 30)
                 m.inputs["position"] = .float(48 + Double(k) / 30)
                 m.inputs["progress"] = .float((48 + Double(k) / 30) / 214)
+                m.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: window))
             }
-            for k in 0..<3 { step(k); _ = stage.frame(window: size(k), pixelRatio: ratio) }
+            for k in 0..<3 { step(k, size(k)); _ = stage.frame(window: size(k), pixelRatio: ratio) }
             // The best of three rounds: other work on the machine only ever adds time.
             var ms = Double.infinity
             var best: [String: Double] = [:]
             for round in 0..<3 {
                 PlexampFrameClock.reset()
                 let start = CFAbsoluteTimeGetCurrent()
-                for k in 0..<frames { step(3 + round * frames + k); _ = stage.frame(window: size(round * frames + k), pixelRatio: ratio) }
+                for k in 0..<frames { step(3 + round * frames + k, size(round * frames + k)); _ = stage.frame(window: size(round * frames + k), pixelRatio: ratio) }
                 let mean = (CFAbsoluteTimeGetCurrent() - start) * 1000 / Double(frames)
                 if mean < ms { ms = mean; best = PlexampFrameClock.totals }
             }

@@ -218,6 +218,9 @@ final class PlexampShaderRuntime {
         if running[key] == nil {
             if running.count > 512 || finished.count > 512 { running.removeAll(); finished.removeAll() }
             if let (commands, image) = encode() {
+                // A picture let go gives its memory to the next one: a job dropped here, or with its runtime when the skin
+                // changes, keeps its own until the GPU has written it.
+                commands.addCompletedHandler { _ in withExtendedLifetime(image) {} }
                 commands.commit()
                 running[key] = (commands, image, tag)
             }
