@@ -111,7 +111,7 @@ Tests/
 | Casting models | 13 | CastDevice, CastMetadata, errors |
 | Skin/SkinElements | 45 | Sprites, dimensions, fonts |
 | PlayerAction/Region | 20 | Actions, clickable regions |
-| BMPParser | 4 | Parsing, validation |
+| BMPParser | 8 | Parsing, validation |
 | NSColor extension | 9 | Hex conversion |
 | Audio models | 6 | AudioOutputDevice |
 | Other | 17 | Various utility tests |
