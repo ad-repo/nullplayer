@@ -80,8 +80,10 @@ extension SkinElements {
             func full(_ x: CGFloat, _ width: CGFloat) -> NSRect { NSRect(x: x, y: 0, width: width, height: height) }
             switch window {
             case .main:
+                // The full title bar's Minimize reaches a pixel into the seek track.
+                let minimizeX = Main.position.maxX
                 return [(.button(.close), TitleBar.HitPositions.closeButton), (.button(.shade), rollUpButton),
-                        (.button(.minimize), TitleBar.HitPositions.minimizeButton), (.button(.menu), TitleBar.HitPositions.menuButton),
+                        (.button(.minimize), full(minimizeX, rollUpButton.minX - minimizeX)), (.button(.menu), TitleBar.HitPositions.menuButton),
                         (.button(.previous), full(166, 10)), (.button(.play), full(176, 9)), (.button(.pause), full(185, 11)),
                         (.button(.stop), full(196, 9)), (.button(.next), full(205, 8)), (.button(.eject), full(213, 11)),
                         (.position, full(Main.position.minX, Main.position.width))]

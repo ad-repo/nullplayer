@@ -99,9 +99,9 @@ class MainWindowController: NSWindowController, MainWindowProviding, ClassicShad
     }
     
     func updateSpectrum(_ levels: [Float]) {
-        // Only the view on screen: the other may be a Metal visualization.
         if WindowManager.shared.isRolledUp(.main) {
             shadeView.updateSpectrum(levels)
+            mainView.holdSpectrum(levels)
         } else {
             mainView.updateSpectrum(levels)
         }

@@ -939,6 +939,8 @@ the normal views' layout.
 - **A strip is lower than the gap the stack repair closes** (`repairClassicCenterStackFrames`), so with one docked under
   the main window the repair reaches half a strip only (`stackedStripHeight`). Any other near-dock tolerance has to stay
   below a strip's height too.
+- **`contentView` is the strip** while a window is rolled up. Code that pictures or reads the main window through it asks
+  `isRolledUp` first, as `SkinPreviewStore.saveShownSkin` does.
 - **Leaving Classic** unrolls everything. `AppStateManager` saves `rolledUpWindows` and restores it before the frames.
 - **Geometry and sprites** are `SkinElements.Windowshade`, drawing is `SkinRenderer+Windowshade`. A skin whose strip has
   no buttons painted on (the bundled Silver) or no strip art gets plain glyphs. Strip pieces that touch are drawn with

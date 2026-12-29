@@ -236,7 +236,11 @@ final class ClassicShadeView: NSView {
         let wm = WindowManager.shared
         // The length now: the song may have changed since the drag began.
         let length = wm.isVideoActivePlayback ? wm.videoDuration : wm.audioEngine.duration
-        if length > 0, length.isFinite { duration = length }
+        guard length > 0, length.isFinite else {
+            duration = 0
+            return
+        }
+        duration = length
         time = duration * TimeInterval(position)
         lastSeekTime = Date()
         if wm.isVideoActivePlayback {

@@ -152,8 +152,10 @@ extension SkinRenderer {
         drawPressed(pressed, of: skin.pledit, control: state.pressed, window: .playlist, width: width, in: context)
     }
 
-    /// `text` cut to `width` in TEXT.BMP's fixed-width font, ending in "...".
+    /// `text` in the capitals TEXT.BMP's fixed-width font draws, cut to `width` and ending in "...". Capitals
+    /// first: they can be longer ("ß" is "SS").
     static func truncated(_ text: String, toFit width: CGFloat) -> String {
+        let text = text.uppercased()
         let room = max(0, Int(width / SkinElements.TextFont.charWidth))
         guard text.count > room else { return text }
         return room <= 3 ? String(text.prefix(room)) : text.prefix(room - 3) + "..."

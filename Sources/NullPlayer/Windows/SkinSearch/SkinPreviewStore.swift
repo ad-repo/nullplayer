@@ -99,11 +99,13 @@ enum SkinPreviewStore {
     }
 
     /// Saves the main window as the preview of `skin`, at most 480 px wide. AppKit draws the window
-    /// here on the main thread; the scale, encode and write happen off it.
+    /// here on the main thread; the scale, encode and write happen off it. Rolled up, it shows a strip and not
+    /// the skin, so the picture there is stays.
     /// ponytail: `cacheDisplay` sees what AppKit draws; a family drawn through Metal can come out
     /// blank. An offscreen render per family is the fix if one does.
     static func saveShownSkin(of skin: SkinCatalog.LocalSkin?) async {
-        guard let skin, let view = WindowManager.shared.mainWindowController?.window?.contentView,
+        guard let skin, !WindowManager.shared.isRolledUp(.main),
+              let view = WindowManager.shared.mainWindowController?.window?.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let source = rep.cgImage else { return }

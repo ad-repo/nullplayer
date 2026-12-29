@@ -112,7 +112,7 @@ class MainWindowView: NSView {
     private var loadingAnimationPhase: CGFloat = 0
     
     /// Spectrum analyzer levels
-    private var spectrumLevels: [Float] = []
+    private(set) var spectrumLevels: [Float] = []
     
     /// Main window visualization mode (spectrum bars vs GPU-rendered modes)
     private var mainVisMode: MainWindowVisMode = .spectrum {
@@ -201,6 +201,8 @@ class MainWindowView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         updateCavaRuntime()
+        // Back from the windowshade strip, perhaps paused: the bars of now, not those from before it.
+        if window != nil, mainVisMode.usesMetal, !spectrumLevels.isEmpty { metalOverlay?.updateSpectrum(spectrumLevels) }
     }
     
     private func setupView() {
@@ -1350,6 +1352,9 @@ class MainWindowView: NSView {
         needsDisplay = true
     }
     
+    /// Keeps the newest levels for when the window rolls down, drawing nothing: a Metal visualization may be the one hidden.
+    func holdSpectrum(_ levels: [Float]) { spectrumLevels = levels }
+
     func updateSpectrum(_ levels: [Float]) {
         self.spectrumLevels = levels
         

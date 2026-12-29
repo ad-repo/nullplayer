@@ -12,7 +12,7 @@ final class ClassicShadeTests: XCTestCase {
     /// Every button answers on its own glyph, at the places skins' sheets draw them.
     func testButtonsAreWhereTheArtDrawsThem() {
         let main: [(CGFloat, Shade.Control)] = [(10, .button(.menu)), (170, .button(.previous)), (180, .button(.play)), (189, .button(.pause)), (201, .button(.stop)),
-                                                (208, .button(.next)), (218, .button(.eject)), (234, .position), (248, .button(.minimize)), (258, .button(.shade)), (268, .button(.close))]
+                                                (208, .button(.next)), (218, .button(.eject)), (234, .position), (242.5, .position), (248, .button(.minimize)), (258, .button(.shade)), (268, .button(.close))]
         for (x, control) in main {
             XCTAssertEqual(Shade.control(at: NSPoint(x: x, y: 7), of: .main, width: 275), control)
         }
@@ -34,9 +34,11 @@ final class ClassicShadeTests: XCTestCase {
     }
 
     func testALongTitleIsCutToTheStrip() {
-        XCTAssertEqual(SkinRenderer.truncated("1. Song", toFit: 100), "1. Song")
-        XCTAssertEqual(SkinRenderer.truncated("1. A Longer Song", toFit: 50), "1. A Lo...")
+        XCTAssertEqual(SkinRenderer.truncated("1. Song", toFit: 100), "1. SONG")
+        XCTAssertEqual(SkinRenderer.truncated("1. A Longer Song", toFit: 50), "1. A LO...")
         XCTAssertEqual(SkinRenderer.truncated("1. Song", toFit: -5), "")
+        XCTAssertEqual(SkinRenderer.truncated("1. Straße", toFit: 50), "1. STRASSE")
+        XCTAssertEqual(SkinRenderer.truncated("1. Straßen", toFit: 50), "1. STRA...", "drawn in capitals, where it is longer")
     }
 
     /// The bundled Silver skin leaves its strip blank, a gradient from top to bottom, and is given plain buttons.
@@ -84,6 +86,7 @@ final class ClassicShadeTests: XCTestCase {
         wm.uiMode = .classic
         wm.uiScaleLevel = .p100
         defer {
+            wm.audioEngine.currentTrackStorage = nil
             wm.classicFullHeights = [:]
             wm.uiScaleLevel = level
             wm.teardownModeDependentWindows()
@@ -239,6 +242,12 @@ final class ClassicShadeTests: XCTestCase {
         try XCTUnwrap(strip.accessibilityChildren() as? [NSAccessibilityElement])
     }
 
+    /// Gives the engine a song with a length and nothing to play.
+    private func playASong(lasting seconds: TimeInterval) {
+        wm.audioEngine.currentTrackStorage = Track(url: URL(fileURLWithPath: "/nonexistent.wav"), title: "Song", duration: seconds,
+                                            cueStartOffset: 0, cueEndOffset: seconds)
+    }
+
     private func seekValue(_ strip: ClassicShadeView) throws -> Double {
         let slider = try controls(strip).first { $0.accessibilityLabel() == "Seek" }
         return try XCTUnwrap(slider?.accessibilityValue() as? NSNumber).doubleValue
@@ -257,6 +266,7 @@ final class ClassicShadeTests: XCTestCase {
             _ = try openStack()
             wm.setRolledUp(true, .main)
             let strip = try controller(.main).shadeView
+            playASong(lasting: 100)
             strip.updateTime(current: 10, duration: 100)
             XCTAssertEqual(try seekValue(strip), 0.1, accuracy: 0.001)
 
@@ -275,6 +285,62 @@ final class ClassicShadeTests: XCTestCase {
             wm.mainWindowController?.clearVideoTrackInfo()
             XCTAssertEqual(try seekValue(strip), 0, "a video that ends right after a seek is cleared")
         }
+    }
+
+    /// A song that starts during the drag and has no known length can't be sought in: no time is made up from the old one.
+    func testADragOverASongOfUnknownLengthSeeksNothing() throws {
+        try withClassicWindows {
+            _ = try openStack()
+            wm.setRolledUp(true, .main)
+            let strip = try controller(.main).shadeView
+            strip.updateTime(current: 10, duration: 100)
+            strip.mouseDown(with: try mouse(.leftMouseDown, at: 238, on: strip))
+            XCTAssertGreaterThan(try seekValue(strip), 0.5)
+            XCTAssertEqual(wm.audioEngine.duration, 0, "nothing with a length plays")
+            strip.mouseUp(with: try mouse(.leftMouseUp, at: 238, on: strip))
+            XCTAssertEqual(try seekValue(strip), 0)
+            strip.updateTime(current: 1, duration: 200)
+            XCTAssertEqual(try seekValue(strip), 0.005, accuracy: 0.0001, "the next time is not held back as after a seek")
+        }
+    }
+
+    /// Paused, no more levels come, so the bars that show again are the last ones the strip had.
+    func testTheFullWindowComesBackWithTheStripsBars() throws {
+        try withClassicWindows {
+            _ = try openStack()
+            let main = try XCTUnwrap(wm.mainWindowController), view = try XCTUnwrap(controller(.main).fullView as? MainWindowView)
+            main.updateSpectrum(Array(repeating: 0.9, count: 75))
+            wm.setRolledUp(true, .main)
+            main.updateSpectrum(Array(repeating: 0.2, count: 75))
+            wm.setRolledUp(false, .main)
+            XCTAssertEqual(view.spectrumLevels, Array(repeating: 0.2, count: 75))
+        }
+    }
+
+    /// Search Skins pictures the main window as the shown skin's preview; a strip is no picture of a skin.
+    func testAStripIsNotSavedAsTheSkinsPreview() async throws {
+        try XCTSkipIf(wm.mainWindowController != nil, "another test left its windows open")
+        let mode = wm.uiMode
+        wm.uiMode = .classic
+        wm.showMainWindow()
+        let skin = SkinCatalog.LocalSkin(mode: .classic, row: NSMenuItem(title: "Windowshade test \(UUID().uuidString)", action: nil, keyEquivalent: ""),
+                                         classicFile: nil)
+        let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NullPlayer/SkinPreviews/\(skin.previewKey).png")
+        defer {
+            try? FileManager.default.removeItem(at: file)
+            wm.classicFullHeights = [:]
+            wm.teardownModeDependentWindows()
+            wm.uiMode = mode
+        }
+        wm.setRolledUp(true, .main)
+        await SkinPreviewStore.saveShownSkin(of: skin)
+        XCTAssertNil(SkinPreviewStore.cached(key: skin.previewKey))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        wm.setRolledUp(false, .main)
+        await SkinPreviewStore.saveShownSkin(of: skin)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "at full height it is")
     }
 
     /// The strip is told the time in Classic whether it shows or not, so a time that is no number must not trap.
