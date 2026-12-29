@@ -254,9 +254,10 @@ extension AIMPSkinAIMP3 {
                     framesReading.remove(file.lowercased())
                 } else if name == "TabCtrl" {
                     controls += tabs()
-                    // With no bar of its own, the row is as tall as its tab; on a row's picture, as tall as that:
+                    // With no bar of its own, the row is as tall as its tab; on a row's picture it takes that
+                    // picture's height, unless docked to its top or bottom, where only the tab gives it one:
                     // AIMP 5.40 keeps Millenium v.2.0's at 30 px under its 31-px tab.
-                    if !onPicture, picture(name) == nil, let tab = picture("TabCtrlTab") {
+                    if !onPicture || dock == .top || dock == .bottom, picture(name) == nil, let tab = picture("TabCtrlTab") {
                         siteMinimum = CGSize(width: 0, height: Int(tab.frameSize.height))
                     }
                 } else if name == "Container" {

@@ -70,6 +70,34 @@ final class AIMPSkinShownItemFitTests: XCTestCase {
         XCTAssertEqual(skin.naturalSize(form: "Other"), CGSize(width: 512, height: 170))
     }
 
+    /// A Mini Player's page is the one its group shows, though the page's own skin-state gate is
+    /// closed: the page is drawn then, so it is the one measured.
+    @MainActor func testAMiniPlayerOpensAtAPageTheGroupShowsThroughAClosedGate() throws {
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
+        let page = { (name: String, size: String, gate: Bool) in
+            let bindings = gate ? #"<property name="Bindings"><link Source="Gate" SourcePin="Visibility" TargetPin="Visibility"/></property>"# : ""
+            return #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="\#(size)"/>\#(bindings)</properties></item>"#
+        }
+        let form = #"<layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Bindings"><link Source="Gate" SourcePin="Visibility" TargetPin="ActivePage"/></property></properties><items>\#(page("Player", "450,170", true) + page("Bar", "512,60", false))</items></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"/></forms><providers><provider name="Gate" class="LogicalOperatorCounter"/></providers></schema>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("TrayControl.xml", form)]))
+        XCTAssertEqual(skin.naturalSize(form: "TrayControl"), CGSize(width: 450, height: 170))
+    }
+
+    /// A Mini Player's key that hangs under its shown page's bottom edge gets the room it needs, though the page is
+    /// clipped to its least size: a key wholly under the edge is no less cut than one half under it.
+    @MainActor func testAMiniPlayerOpensTallEnoughForAKeyWhollyUnderItsPage() throws {
+        let main = #"<layout><items><item name="Deck"><properties><property name="Size" value="100,40"/></properties></item></items></layout>"#
+        let page = { (name: String, size: String, top: Int) in
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="\#(size)"/></properties>"#
+                + #"<controls><control class="Button" name="\#(name)Key"><properties><property name="Bindings"><link Source="acPlayerPlay" TargetPin="Action"/></property><property name="PlaceInfo" anchors="1,1,0,0" margins="10,\#(top),0,13" Size="50,30"/></properties></control></controls></item>"#
+        }
+        let form = #"<layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties><items>\#(page("Player", "200,100", 110) + page("Tall", "200,200", 0))</items></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"/></forms></schema>"#
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("TrayControl.xml", form)]))
+        XCTAssertEqual(skin.naturalSize(form: "TrayControl"), CGSize(width: 200, height: 153), "the key ends at 140, 13 px under it")
+    }
+
     /// A window that keeps its size opens tall enough for the keys on its page, with the room saved under them: GrooveM2's
     /// settings lost its last check box (#1303). One the user can size opens as the skin says.
     @MainActor func testAFixedWindowOpensWithRoomForTheKeysOnItsPage() throws {

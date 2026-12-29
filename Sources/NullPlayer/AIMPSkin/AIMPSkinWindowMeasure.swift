@@ -95,7 +95,9 @@ extension AIMPSkinRenderer {
         // where the page takes the room, and so shows them.
         func keysCut(_ size: CGSize) -> CGFloat {
             guard Int(size.width) > 0, Int(size.height) > 0 else { return 0 }
-            return AIMPSkinLayout(flow: docking.flow).tree(size: size, form: formName).map { keyShortfall($0.root) } ?? 0
+            let measuring = AIMPSkinLayout(flow: docking.flow)
+            measuring.keysOutlive = true
+            return measuring.tree(size: size, form: formName).map { keyShortfall($0.root) } ?? 0
         }
         if skin.index.sizing[formName] == nil {
             let cut = keysCut(natural)

@@ -75,8 +75,8 @@ extension AIMPSkinLayout {
         let holds = layout.sizesToContent(least: true)
         let tabbed = item.isTabbedGroup
         let shown = AIMPSkinAlignment.participants(item.items, of: item, pages: .everyElseFirst, index: skin.index) {
-            holds && $0.savedShown && !self.hiddenWithPage($0) && !self.hiddenBySkinState($0) && self.siteHolds($0)
-                && !self.yieldsWhenSmall($0)
+            holds && $0.savedShown && !self.hiddenWithPage($0) && (!self.hiddenBySkinState($0) || self.drawsAsShownPage($0))
+                && self.siteHolds($0) && !self.yieldsWhenSmall($0)
         }
         // A tabbed group showing an empty page, an "off" page beside a panel, takes no room, as
         // AIMP sizes the window to what it shows: Kantaris-Teyp's track-info and wave-bar panels
@@ -201,6 +201,12 @@ extension AIMPSkinLayout {
             if case .item(let other)? = skin.index.byName[source], hiddenAtLeastWindow(other) { return gate.shaped(0) == 0 }
             return flow.value(of: gate, gating: item.name) == 0
         }
+    }
+
+    /// Whether `item` is the page its group shows, which a Mini Player measures though its skin-state gate is closed
+    /// (`LeastPages.shown`): the page is drawn then, as `flow.isShownPage` reads it.
+    func drawsAsShownPage(_ item: AIMPSkinItem) -> Bool {
+        leastPages == .shown && flow.isShownPage(item.name)
     }
 
     /// Whether `item` is hidden by where a form docks: a `Visibility` binding to a form's `Docked` pin

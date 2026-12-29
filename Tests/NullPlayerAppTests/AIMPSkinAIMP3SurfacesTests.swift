@@ -76,15 +76,17 @@ final class AIMPSkinAIMP3SurfacesTests: XCTestCase {
     /// A tab row with no bar of its own is as tall as its tab, but on a row's picture as tall as that: AIMP 5.40 keeps
     /// Millenium v.2.0's at its picture's 30 px under a 31-px tab.
     func testATabRowOnAPictureKeepsThePicturesHeight() throws {
-        let playlist = #"<?xml version="1.0" ?><layout><item Class="TAIMPLayoutTextureItem" Name="Row" Align="top"><item Class="TAIMPLayoutDockSiteItem" Name="TabCtrl" Align="client"/></item></layout>"#
-        func siteHeight(picture: Bool) throws -> CGFloat {
+        func siteHeight(picture: Bool, align: String) throws -> CGFloat {
+            let playlist = #"<?xml version="1.0" ?><layout><item Class="TAIMPLayoutTextureItem" Name="Row" Align="top"><item Class="TAIMPLayoutDockSiteItem" Name="TabCtrl" Align="\#(align)"/></item></layout>"#
             let skin = try AIMPSkinTestFixtures.skin(pictureSizes: ["TabCtrlTab": (20, 24)].merging(picture ? ["Row": (40, 11)] : [:]) { $1 },
                                                      documents: ["PlaylistFrame": playlist])
             guard case .item(let site)? = skin.index.byName["TabCtrl"] else { return -1 }
             return site.layout.sizeMinimal?.height ?? 0
         }
-        XCTAssertEqual(try siteHeight(picture: true), 0)
-        XCTAssertGreaterThan(try siteHeight(picture: false), 0)
+        XCTAssertEqual(try siteHeight(picture: true, align: "client"), 0, "the row's picture gives a client its height")
+        XCTAssertEqual(try siteHeight(picture: true, align: "left"), 0, "so it does one docked left")
+        XCTAssertGreaterThan(try siteHeight(picture: false, align: "client"), 0)
+        XCTAssertEqual(try siteHeight(picture: true, align: "top"), 24, "docked top, the tab keeps the row's height")
     }
 
     func testDockedEqFrameStaysInTheDeck() throws {

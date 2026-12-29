@@ -245,6 +245,10 @@ final class AIMPSkinLayout {
     /// layout's life, as the sizes it keeps are measured by it.
     let leastPages: LeastPages
 
+    /// Whether every control shows whole, clipped by no item (`controls(of:in:)`): the key measure reads what
+    /// hangs under a clipping item's edge, which the clip would otherwise leave out of the placed controls.
+    var keysOutlive = false
+
     /// Which of a tabbed group's pages its least size counts.
     enum LeastPages {
         /// Every page, unless it shows an "off" one or was turned to the one it shows.
