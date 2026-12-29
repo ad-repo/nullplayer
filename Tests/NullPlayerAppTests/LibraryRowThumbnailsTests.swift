@@ -13,6 +13,27 @@ final class LibraryRowThumbnailsTests: XCTestCase {
         return NSImage(cgImage: context.makeImage()!, size: NSSize(width: width, height: height))
     }
 
+    /// A larger image that fails (404 or bad data) falls back to the next URL, and the first that loads wins.
+    func testFirstImageFallsBackToTheNextURL() async {
+        let large = URL(string: "https://example.test/hq720.jpg")!
+        let small = URL(string: "https://example.test/mqdefault.jpg")!
+        let loaded = image(width: 4, height: 4)
+        var asked: [URL] = []
+        let fallback = await LibraryRowThumbnails.Source.firstImage(in: [large, small]) { url in
+            asked.append(url)
+            return url == small ? loaded : nil
+        }
+        XCTAssertNotNil(fallback)
+        XCTAssertEqual(asked, [large, small])
+
+        asked = []
+        _ = await LibraryRowThumbnails.Source.firstImage(in: [large, small]) { url in
+            asked.append(url)
+            return loaded
+        }
+        XCTAssertEqual(asked, [large], "the smaller image is not fetched when the larger loads")
+    }
+
     // MARK: - Preload order
 
     func testPreloadOrderAlternatesNearestFirst() {

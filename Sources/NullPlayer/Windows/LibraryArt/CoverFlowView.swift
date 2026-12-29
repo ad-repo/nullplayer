@@ -44,6 +44,12 @@ final class CoverFlowView: NSView, LibraryArtView {
     private let maxAngle: CGFloat = 65 * .pi / 180
     /// Upper bound on covers laid out / loaded per side (keeps a very wide window's work bounded).
     private let maxRadius = 12
+    /// Share of the view's width a square cover may take, and the share a level with wide covers
+    /// gives its widest one (the others scale down by it).
+    private static let squareWidthShare: CGFloat = 0.5
+    private static let wideWidthShare: CGFloat = 0.65
+    /// How many times wider than square the level's widest cover is: 16:9 YouTube videos, else 1.
+    private var widestAspect: CGFloat = 1
     /// Covers per side to lay out — enough to fill the window's width so a stretched window shows
     /// more of the fan (classic Cover Flow) rather than empty side margins. Cover size stays keyed
     /// to height, so wider means *more* covers, not bigger ones.
@@ -130,7 +136,14 @@ final class CoverFlowView: NSView, LibraryArtView {
         let previousFirstId = items.first?.id
         let previousLastId = items.last?.id
         let previousCount = items.count
+        // Art already drawn is kept for an item that stays with the same source, so a rebuild that
+        // only changes busy state (a download starting or ending) does not load the covers again.
+        var shownArt: [String: (key: String?, image: NSImage)] = [:]
+        for (index, image) in loadedImages where items.indices.contains(index) {
+            shownArt[items[index].id] = (items[index].art?.key, image)
+        }
         items = newItems
+        widestAspect = newItems.widestAspect
 
         // A replaced/cleared dataset starts a new pagination sequence. An appended page changes the
         // item count, which is already enough to permit the next request when its end is approached.
@@ -139,7 +152,10 @@ final class CoverFlowView: NSView, LibraryArtView {
             lastApproachingEndItemCount = nil
         }
 
-        loadedImages.removeAll()
+        loadedImages = [:]
+        for (index, item) in newItems.enumerated() {
+            if let shown = shownArt[item.id], shown.key == item.art?.key { loadedImages[index] = shown.image }
+        }
         loadingIndices.removeAll()
         attemptedIndices.removeAll()
 
@@ -166,7 +182,7 @@ final class CoverFlowView: NSView, LibraryArtView {
         }
         let item = items[centerIndex]
         titleLayer.string = item.isBack ? nil : item.title
-        subtitleLayer.string = item.subtitle.isEmpty ? nil : item.subtitle
+        subtitleLayer.string = item.shownSubtitle.isEmpty ? nil : item.shownSubtitle
         titleLayer.foregroundColor = style.titleColor.cgColor
         subtitleLayer.foregroundColor = style.subtitleColor.cgColor
     }
@@ -235,11 +251,17 @@ final class CoverFlowView: NSView, LibraryArtView {
         CATransaction.commit()
     }
 
+    /// A cover's width: wide art gets a cover of its own shape, all other art the square.
+    private func coverWidth(for index: Int) -> CGFloat { coverSize * max(1, items[index].artAspect) }
+
+    /// A cover's height.
     private var coverSize: CGFloat {
         // Square album covers sized off the view (minus the reserved label band) so cover flow
         // scales with the window / UI size. Wider means more covers, not bigger ones.
         let usableHeight = max(0, bounds.height - labelAreaHeight)
-        return max(80, min(usableHeight * 0.62, bounds.width * 0.5))
+        // A level with wide covers may give them a little more of the width, or they would come out much smaller.
+        let widthShare = widestAspect > 1 ? Self.wideWidthShare / widestAspect : Self.squareWidthShare
+        return max(80, min(usableHeight * 0.62, bounds.width * widthShare))
     }
 
     private var coverCenterY: CGFloat {
@@ -257,7 +279,9 @@ final class CoverFlowView: NSView, LibraryArtView {
         let focusGap = cover * 0.30           // spread of the two covers flanking center
         let stackGap = cover * 0.16           // tight spacing of stacked side covers
 
-        let x = side * (cover * 0.5 * near + focusGap * near + far * stackGap)
+        // Every cover's offset is multiplied by the level's widest aspect, so the covers of a mixed level
+        // spread out too: square covers beside a wide one keep the same gaps, not squeezed ones.
+        let x = side * (cover * 0.5 * near + focusGap * near + far * stackGap) * widestAspect
         let z = -near * cover * 0.65 - far * cover * 0.04
         let angle = -side * maxAngle * near
         return (x, z, angle)
@@ -289,7 +313,7 @@ final class CoverFlowView: NSView, LibraryArtView {
             let p = CGFloat(index) - selectedOffset
             let g = geometry(for: p)
 
-            coverLayer.bounds = CGRect(x: 0, y: 0, width: cover, height: cover)
+            coverLayer.bounds = CGRect(x: 0, y: 0, width: coverWidth(for: index), height: cover)
             coverLayer.position = CGPoint(x: centerX + g.x, y: centerY)
             // Painter ordering: nearer covers (smaller |p|) draw on top.
             coverLayer.zPosition = g.z
@@ -318,16 +342,21 @@ final class CoverFlowView: NSView, LibraryArtView {
             coverLayer.backgroundColor = style.placeholderFill.cgColor
             coverLayer.setLabel(items[index].title, color: style.titleColor)
         } else if let image = loadedImages[index] {
-            coverLayer.setImage(image)
+            coverLayer.setImage(image, gravity: items[index].artGravity)
         } else {
             // One shared bitmap until artwork resolves — never an NSImage.lockFocus bitmap per cover,
             // which is expensive and was a source of main-thread hangs.
             coverLayer.show(MissingArtPlaceholder.image, gravity: MissingArtPlaceholder.gravity)
         }
+        if let busy = items[index].busy {
+            coverLayer.showBusy(ArtBusyLayer(item: items[index], busy: busy, style: style))
+        }
         containerLayer.addSublayer(coverLayer)
         coverLayers[index] = coverLayer
         return coverLayer
     }
+
+    func stepSpinners(_ step: Int) { coverLayers.values.forEach { $0.busy?.show(step: step) } }
 
     private func rebuildLayers() {
         for (_, layer) in coverLayers { layer.removeFromSuperlayer() }
@@ -372,11 +401,11 @@ final class CoverFlowView: NSView, LibraryArtView {
             transition.type = .fade
             transition.duration = 0.25
             coverLayer.add(transition, forKey: "contents")
-            coverLayer.setImage(image)
+            coverLayer.setImage(image, gravity: items[index].artGravity)
         } else {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            coverLayer.setImage(image)
+            coverLayer.setImage(image, gravity: items[index].artGravity)
             CATransaction.commit()
         }
     }
@@ -480,7 +509,7 @@ final class CoverFlowView: NSView, LibraryArtView {
             let p = CGFloat(index) - selectedOffset
             let g = geometry(for: p)
             // Approximate the on-screen footprint; foreshorten side covers by their turn.
-            let width = cover * (0.35 + 0.65 * (1 - min(abs(p), 1)))
+            let width = coverWidth(for: index) * (0.35 + 0.65 * (1 - min(abs(p), 1)))
             let rect = NSRect(x: centerX + g.x - width / 2, y: centerY - cover / 2,
                               width: width, height: cover)
             if rect.contains(point) { return index }
@@ -525,11 +554,17 @@ private final class CoverLayer: CALayer {
     }
 
     private var textLayer: CATextLayer?
+    private(set) var busy: ArtBusyLayer?
 
-    func setImage(_ image: NSImage) {
+    func showBusy(_ layer: ArtBusyLayer) {
+        addSublayer(layer)
+        busy = layer
+    }
+
+    func setImage(_ image: NSImage, gravity: CALayerContentsGravity) {
         // An image that will not decode leaves the placeholder up.
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-        show(cgImage, gravity: .resizeAspectFill)
+        show(cgImage, gravity: gravity)
     }
 
     /// `image` on the cover and its reflection: the art, or the placeholder while there is none.
@@ -558,6 +593,7 @@ private final class CoverLayer: CALayer {
     }
 
     func updateReflection(strength: CGFloat) {
+        busy?.frame = bounds
         let reflectionHeight = bounds.height * 0.5
         // Reflection sits directly below the cover; the flip transform mirrors it downward.
         reflectionLayer.frame = CGRect(x: 0, y: -reflectionHeight, width: bounds.width, height: reflectionHeight)

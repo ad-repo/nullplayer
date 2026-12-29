@@ -22,6 +22,10 @@ final class YtDlpProgressReader: @unchecked Sendable {
     static let marker = "NPPROG|"
     static let args = ["--newline", "--progress-template",
                        "download:\(marker)%(progress._percent_str)s|%(progress.eta)s|%(info.title)s"]
+    /// yt-dlp's post-processors run after the last stream and report no progress: audio
+    /// extraction, a video's merge, and the tagging steps.
+    private static let postProcessors = ["[ExtractAudio]", "[Merger]", "[VideoConvertor]", "[VideoRemuxer]",
+                                         "[Metadata]", "[EmbedThumbnail]", "[FixupM4a]"]
 
     private let handle: RipJobHandle
     /// The share of the whole download each stream carries, in download order.
@@ -43,6 +47,11 @@ final class YtDlpProgressReader: @unchecked Sendable {
             if line.hasPrefix("[download] Destination:") {
                 stream = min(stream + 1, streamWeights.count - 1)
                 streamStarted = false
+                continue
+            }
+            // A phase update clears the fraction, so the job shows "Converting" rather than a stuck 100 %.
+            if Self.postProcessors.contains(where: { line.hasPrefix($0) }) {
+                handle.report(.phase(.converting))
                 continue
             }
             guard let start = line.range(of: Self.marker) else { continue }
