@@ -199,17 +199,18 @@ final class WinampModernPhase5Tests: XCTestCase {
         XCTAssertEqual(bridge.playlistSnapshot().rows.count, 3)
     }
 
-    /// The status line is asked for on every clock tick, so it must not cost a row for every track.
-    func testThePlaylistStatusLineReadsOnlyTheSelectedRows() {
-        var read: [Int] = []
-        let rows = WinampModernPlaylistRows(count: 20_000) {
-            read.append($0)
+    /// The status line is asked for on every clock tick, so it must not make rows, even with all selected.
+    func testThePlaylistStatusLineMakesNoRows() {
+        var made = 0
+        let rows = WinampModernPlaylistRows(count: 20_000, duration: { $0 == 0 ? 0 : 60 }) { _ in
+            made += 1
             return WinampModernPlaylistRow(title: "", duration: 60, isCurrent: false)
         }
-        let snapshot = WinampModernPlaylistSnapshot(rows: rows, currentIndex: 0, selectedIndex: 7, selectedRows: [7],
-                                                    totalDuration: 1_200, hasUnknownLength: true)
-        XCTAssertEqual(snapshot.infoLine, "1:00/20:00+")
-        XCTAssertEqual(read, [7])
+        var snapshot = WinampModernPlaylistSnapshot(rows: rows, currentIndex: 0, selectedIndex: 7, selectedRows: [7])
+        XCTAssertEqual(snapshot.infoLine, "1:00/333:19:00+")
+        snapshot.selectedRows = Set(rows.indices)
+        XCTAssertEqual(snapshot.infoLine, "333:19:00/333:19:00+")
+        XCTAssertEqual(made, 0)
     }
 
     func testThePlaylistBridgeSumsTheQueuesLengths() {
@@ -218,9 +219,15 @@ final class WinampModernPhase5Tests: XCTestCase {
         engine.setPlaylistTracks([track(60), track(30)])
         bridge.playlistSelect(row: 1)
         XCTAssertEqual(bridge.playlistSnapshot().infoLine, "0:30/1:30")
-        engine.setPlaylistTracks([track(60), track(nil)])
-        bridge.playlistSelect(row: 0)
-        XCTAssertEqual(bridge.playlistSnapshot().infoLine, "1:00/1:00+")
+        let held = bridge.playlistSnapshot()
+        for unknown in [nil, 0] as [TimeInterval?] {
+            engine.setPlaylistTracks([track(60), track(unknown)])
+            bridge.playlistSelect(row: 0)
+            XCTAssertEqual(bridge.playlistSnapshot().infoLine, "1:00/1:00+")
+        }
+        engine.setPlaylistTracks([])
+        XCTAssertEqual(held.infoLine, "0:30/1:30", "a snapshot keeps the queue it was taken from")
+        XCTAssertEqual(held.rows[1].duration, 30)
     }
 
     /// The selection bar is the "now playing" marker in every skin whose palette names no distinct

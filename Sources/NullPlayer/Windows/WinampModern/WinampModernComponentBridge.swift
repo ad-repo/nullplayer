@@ -50,19 +50,12 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
 
     func playlistSnapshot() -> WinampModernPlaylistSnapshot {
         let playlist = engine.playlist, currentIndex = engine.currentIndex
-        // By index: iterating copies each whole track, most of the cost with a long queue.
-        var totalDuration: TimeInterval = 0, hasUnknownLength = false
-        for index in playlist.indices {
-            let duration = playlist[index].duration ?? 0
-            totalDuration += duration
-            if duration <= 0 { hasUnknownLength = true }
-        }
         return WinampModernPlaylistSnapshot(
-            rows: .init(count: playlist.count) { Self.playlistRow(playlist[$0], isCurrent: $0 == currentIndex) },
+            rows: .init(count: playlist.count, duration: { playlist[$0].duration ?? 0 },
+                        row: { Self.playlistRow(playlist[$0], isCurrent: $0 == currentIndex) }),
             currentIndex: currentIndex,
             selectedIndex: selectedRow < playlist.count ? selectedRow : -1,
-            selectedRows: selectedRows.filter { $0 < playlist.count },
-            totalDuration: totalDuration, hasUnknownLength: hasUnknownLength)
+            selectedRows: selectedRows.filter { $0 < playlist.count })
     }
 
     func playlistRow(at index: Int) -> WinampModernPlaylistRow? {

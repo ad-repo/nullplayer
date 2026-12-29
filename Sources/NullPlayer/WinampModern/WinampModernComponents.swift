@@ -204,24 +204,23 @@ struct WinampModernPlaylistRow: Equatable {
 
 /// The queue's rows, each made when it is read: a skin asks for the snapshot several times a second and
 /// on every repaint, and a queue can hold many thousands of tracks of which a window shows a few dozen.
-struct WinampModernPlaylistRows: RandomAccessCollection, Equatable {
+struct WinampModernPlaylistRows: RandomAccessCollection {
     let startIndex = 0
     let endIndex: Int
+    /// One row's length without making the row, for the sums over the whole queue. 0 is unknown.
+    let duration: (Int) -> TimeInterval
     private let row: (Int) -> WinampModernPlaylistRow
 
-    init(count: Int, row: @escaping (Int) -> WinampModernPlaylistRow) {
+    init(count: Int, duration: @escaping (Int) -> TimeInterval, row: @escaping (Int) -> WinampModernPlaylistRow) {
         endIndex = count
+        self.duration = duration
         self.row = row
     }
 
-    init(_ rows: [WinampModernPlaylistRow]) { self.init(count: rows.count) { rows[$0] } }
-
     subscript(index: Int) -> WinampModernPlaylistRow { row(index) }
-
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.elementsEqual(rhs) }
 }
 
-struct WinampModernPlaylistSnapshot: Equatable {
+struct WinampModernPlaylistSnapshot {
     var rows: WinampModernPlaylistRows
     var currentIndex: Int
     var selectedIndex: Int
@@ -231,31 +230,21 @@ struct WinampModernPlaylistSnapshot: Equatable {
     var selectedRows: Set<Int>
     /// Total queue length, which is `rows.count` today but is the number `PE_Info` shows and must
     /// stay meaningful if the row list is ever windowed.
-    var trackCount: Int
+    var trackCount: Int { rows.count }
     /// Summed duration of the whole queue, in seconds.
-    var totalDuration: TimeInterval
-    /// Whether a row's length is unknown, which leaves it out of `totalDuration`.
-    var hasUnknownLength: Bool
+    var totalDuration: TimeInterval { rows.indices.reduce(0) { $0 + rows.duration($1) } }
 
-    init(rows: [WinampModernPlaylistRow], currentIndex: Int, selectedIndex: Int,
-         selectedRows: Set<Int>? = nil,
-         trackCount: Int? = nil, totalDuration: TimeInterval? = nil) {
-        self.init(rows: WinampModernPlaylistRows(rows), currentIndex: currentIndex, selectedIndex: selectedIndex,
-                  selectedRows: selectedRows ?? (selectedIndex >= 0 ? [selectedIndex] : []),
-                  trackCount: trackCount,
-                  totalDuration: totalDuration ?? rows.reduce(0) { $0 + $1.duration },
-                  hasUnknownLength: rows.contains { $0.duration <= 0 })
+    init(rows: [WinampModernPlaylistRow], currentIndex: Int, selectedIndex: Int, selectedRows: Set<Int>? = nil) {
+        self.init(rows: .init(count: rows.count, duration: { rows[$0].duration }, row: { rows[$0] }),
+                  currentIndex: currentIndex, selectedIndex: selectedIndex,
+                  selectedRows: selectedRows ?? (selectedIndex >= 0 ? [selectedIndex] : []))
     }
 
-    init(rows: WinampModernPlaylistRows, currentIndex: Int, selectedIndex: Int, selectedRows: Set<Int>,
-         trackCount: Int? = nil, totalDuration: TimeInterval, hasUnknownLength: Bool) {
+    init(rows: WinampModernPlaylistRows, currentIndex: Int, selectedIndex: Int, selectedRows: Set<Int>) {
         self.rows = rows
         self.currentIndex = currentIndex
         self.selectedIndex = selectedIndex
         self.selectedRows = selectedRows
-        self.trackCount = trackCount ?? rows.count
-        self.totalDuration = totalDuration
-        self.hasUnknownLength = hasUnknownLength
     }
 
     /// The row at `index`, or nil off either end.
@@ -272,8 +261,9 @@ struct WinampModernPlaylistSnapshot: Equatable {
     /// selected — the sum of no rows, `0:00`, here.
     var infoLine: String {
         let selected = selectedRows.union(selectedIndex >= 0 ? [selectedIndex] : [])
-            .reduce(0.0) { $0 + (rows.indices.contains($1) ? rows[$1].duration : 0) }
-        return "\(Self.clock(selected))/\(Self.clock(totalDuration))\(hasUnknownLength ? "+" : "")"
+            .reduce(0.0) { $0 + (rows.indices.contains($1) ? rows.duration($1) : 0) }
+        let partial = rows.indices.contains { rows.duration($0) <= 0 } ? "+" : ""
+        return "\(Self.clock(selected))/\(Self.clock(totalDuration))\(partial)"
     }
 
     private static func clock(_ duration: TimeInterval) -> String {
