@@ -75,15 +75,15 @@ final class WinampModernMainView: NSView {
     private var playlistRowGrab: (holder: WasabiObject, drag: PlaylistRowDrag)?
     /// The playlist row under an open ⌘-press: the release toggles it, unless the press became a
     /// window drag.
-    private var commandPressedPlaylistRow: Int?
+    var commandPressedPlaylistRow: Int?
     private var draggedDivider: WasabiObject?
     private(set) var hoveredObject: WasabiObject?
     private var isDraggingWindow = false
-    private var windowDragStartPoint: NSPoint = .zero
+    var windowDragStartPoint: NSPoint = .zero
     /// A press on a layer that acts on the button *up* and has nothing to do on the down: the drag is
     /// primed here and only becomes real once the pointer has travelled, so the layer keeps its click
     /// (B59). Nil whenever no such press is open.
-    private var primedDragWindow: NSWindow?
+    var primedDragWindow: NSWindow?
     /// Whether the open press has already moved the window, so the release drops the click it would
     /// otherwise have performed.
     private var pressMovedWindow = false
@@ -1927,9 +1927,7 @@ final class WinampModernMainView: NSView {
         // toggles the row, as in every other family's playlist (#1290).
         if event.modifierFlags.contains(.command), let window {
             if let row = playlistRow(at: point) {
-                commandPressedPlaylistRow = row
-                primedDragWindow = window
-                windowDragStartPoint = event.locationInWindow
+                beginCommandPlaylistPress(row: row, window: window, event: event)
                 focusPlaylist()
             } else {
                 beginWindowDrag(window, from: event)
@@ -1991,7 +1989,7 @@ final class WinampModernMainView: NSView {
         if let holder = renderer.componentHolder(at: point) {
             switch holder.kind {
             case .playlist:
-                let rowCount = componentHost?.playlistSnapshot().rows.count ?? 0
+                let rowCount = componentHost?.playlistTrackCount ?? 0
                 if let bar = renderer.playlistScrollbar(in: holder.frame, rowCount: rowCount, holder: holder.object),
                    bar.track.contains(point) {
                     // On the thumb, drag from where it was grabbed; on the bare track, centre it there.
@@ -2002,6 +2000,8 @@ final class WinampModernMainView: NSView {
                     needsDisplay = true
                     return
                 }
+                // Not `playlistRow(at:)`: a plain press below the last track is a row too, one that
+                // selects nothing, so it clears the selection.
                 if let row = renderer.playlistRow(at: point, in: holder.frame, holder: holder.object) {
                     if event.clickCount >= 2 {
                         componentHost?.playlistPlay(row: row)
@@ -2286,6 +2286,9 @@ final class WinampModernMainView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         let point = skinPoint(convert(event.locationInWindow, from: nil))
+        // Taken before any early return below, so a ⌘-press never outlives its release.
+        let commandRow = commandPressedPlaylistRow
+        commandPressedPlaylistRow = nil
         if activeResizeEdges != nil {
             activeResizeEdges = nil
             return
@@ -2302,7 +2305,7 @@ final class WinampModernMainView: NSView {
         if pressedEQHolder != nil { pressedEQHolder = nil; needsDisplay = true; return }
         if playlistScrollbarGrab != nil { playlistScrollbarGrab = nil; return }
         if let grab = playlistRowGrab {
-            componentHost?.playlistSetSelection(grab.drag.releasedSelection)
+            componentHost?.playlistSetSelection(grab.drag.releasedSelection, anchor: -1)
             playlistRowGrab = nil
             needsDisplay = true
         }
@@ -2322,10 +2325,7 @@ final class WinampModernMainView: NSView {
         // handler the layer carries, or every drag of cPro's toolbar ends in its double-click trap.
         let moved = pressMovedWindow
         pressMovedWindow = false
-        if let row = commandPressedPlaylistRow {
-            commandPressedPlaylistRow = nil
-            if !moved { togglePlaylistRow(row) }
-        }
+        if let row = commandRow, !moved { togglePlaylistRow(row) }
         // **A slider drag ends with `onSetFinalPosition`, and a skin can hang real cleanup off it.**
         // Wasabi raises it once, on release, after the last `onSetPosition` — cPro2's seek bar draws
         // a "finder" overlay that follows the pointer from `onSetPosition` and clears it *only*

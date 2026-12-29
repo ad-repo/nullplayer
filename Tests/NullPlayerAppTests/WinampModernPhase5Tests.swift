@@ -255,13 +255,13 @@ final class WinampModernPhase5Tests: XCTestCase {
         engine.setPlaylistTracks((0..<4).map { Track(url: placeholder, title: "Song \($0)") })
         let bridge = WinampModernComponentBridge(engine: engine)
 
-        bridge.playlistSetSelection([0, 1, 2])
+        bridge.playlistSetSelection([0, 1, 2], anchor: -1)
         bridge.playlistQueueDidChange()
         XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [])
         XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, -1)
 
         engine.playTrack(at: 3)
-        bridge.playlistSetSelection([0, 1, 2])
+        bridge.playlistSetSelection([0, 1, 2], anchor: -1)
         bridge.playlistQueueDidChange()
         XCTAssertEqual(bridge.playlistSnapshot().selectedRows, [3])
         XCTAssertEqual(bridge.playlistSnapshot().selectedIndex, 3)

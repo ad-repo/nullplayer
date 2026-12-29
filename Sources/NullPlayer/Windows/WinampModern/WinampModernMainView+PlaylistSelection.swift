@@ -13,6 +13,14 @@ extension WinampModernMainView {
             .flatMap { $0 < rowCount ? $0 : nil }
     }
 
+    /// A ⌘-press on a playlist row: the window drag is only primed, so the release can toggle the row
+    /// unless the press became a drag.
+    func beginCommandPlaylistPress(row: Int, window: NSWindow, event: NSEvent) {
+        commandPressedPlaylistRow = row
+        primedDragWindow = window
+        windowDragStartPoint = event.locationInWindow
+    }
+
     func extendPlaylistSelection(to row: Int) {
         guard let componentHost, row < componentHost.playlistTrackCount else { return }
         let anchor = componentHost.playlistSnapshot().selectedIndex

@@ -286,9 +286,9 @@ protocol WinampModernComponentHost: AnyObject {
     func playlistSelect(row: Int)
     func playlistPlay(row: Int)
     func playlistRemove(row: Int)
-    /// Replace the whole selection, with `anchor` as the row a Shift-click extends from. An anchor
-    /// outside `rows`, or none, is their first row.
-    func playlistSetSelection(_ rows: Set<Int>, anchor: Int?)
+    /// Replace the whole selection, with `anchor` as the row a Shift-click extends from. `-1`, or an
+    /// anchor outside `rows`, leaves the selection's first row as the anchor.
+    func playlistSetSelection(_ rows: Set<Int>, anchor: Int)
     /// Remove a whole selection at once — `PE_REM`'s Remove Selected and Crop Selection.
     func playlistRemoveRows(_ rows: Set<Int>)
     /// `PlEdit.moveTo(from, to)` — the playlist context menu's Move selected to top / to bottom /
@@ -376,9 +376,7 @@ extension WinampModernComponentHost {
     func makeVisualizationSurface() -> WinampModernVisualizationSurface? { nil }
     func makeHostedWindowSurface(id: WinampModernHostedWindowID) -> WinampModernHostedSurface? { nil }
     /// A host with no selection model of its own keeps the single anchor it already had.
-    func playlistSetSelection(_ rows: Set<Int>, anchor: Int?) { playlistSelect(row: rows.min() ?? -1) }
-    /// `PE_SEL`'s Select All / Select None / Invert Selection, which click no row.
-    func playlistSetSelection(_ rows: Set<Int>) { playlistSetSelection(rows, anchor: nil) }
+    func playlistSetSelection(_ rows: Set<Int>, anchor: Int) { playlistSelect(row: rows.min() ?? -1) }
     /// Highest row first, so each removal cannot shift the rows still to come.
     func playlistRemoveRows(_ rows: Set<Int>) {
         for row in WinampModernPlaylistSelection.removalOrder(rows) { playlistRemove(row: row) }
