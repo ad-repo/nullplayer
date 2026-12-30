@@ -220,6 +220,66 @@ final class WinampModernPhase15Tests: XCTestCase {
         XCTAssertNil(renderer.objectOverridingDivider(at: seam))
     }
 
+    /// Big Bento's window background lies under both of its player's splitters, and took every press on them.
+    func testAPictureUnderTheSplitterDoesNotOverrideItAndOneOverItDoes() throws {
+        let picture = #"<layer id="picture" x="0" y="0" w="500" h="300" rectrgn="1" move="0"/>"#
+        let seam = CGPoint(x: 300, y: 150)
+        let under = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: #"  <Wasabi:Frame id="split""#, with: picture + #"  <Wasabi:Frame id="split""#))
+        XCTAssertEqual(under.object(at: seam)?.xmlID, "picture")
+        XCTAssertNil(under.objectOverridingDivider(at: seam))
+        let over = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(of: "</layout>", with: picture + "</layout>"))
+        XCTAssertEqual(over.objectOverridingDivider(at: seam)?.xmlID, "picture")
+    }
+
+    /// A button is no exception: what lies under the frame is covered by it.
+    func testAButtonUnderTheSplitterDoesNotOverrideItAndOneOverItDoes() throws {
+        let button = #"<button id="button" x="290" y="140" w="20" h="20" rectrgn="1" action="PLAY"/>"#
+        let seam = CGPoint(x: 300, y: 150)
+        let under = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: #"  <Wasabi:Frame id="split""#, with: button + #"  <Wasabi:Frame id="split""#))
+        XCTAssertEqual(under.object(at: seam)?.xmlID, "button")
+        XCTAssertNil(under.objectOverridingDivider(at: seam))
+        let over = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(of: "</layout>", with: button + "</layout>"))
+        XCTAssertEqual(over.objectOverridingDivider(at: seam)?.xmlID, "button")
+    }
+
+    /// A divider its own limits hold in one place takes neither the resize cursor (`frameDividers()`) nor
+    /// the press (`frameDivider(at:)`), so a click there cannot store a position nobody chose.
+    func testADividerWithNoRoomOffersNothingToGrab() throws {
+        let held = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: #"maxwidth="-224""#, with: #"maxwidth="-400""#))
+        XCTAssertTrue(held.frameDividers().isEmpty)
+        XCTAssertNil(held.frameDivider(at: CGPoint(x: 300, y: 150)))
+    }
+
+    /// The part of a divider its group cuts off is not there to grab: what is drawn there keeps the press.
+    func testADividerIsGrabbedOnlyWhereItsGroupShowsIt() throws {
+        func frame(groupWidth: Int) throws -> WasabiSceneRenderer {
+            try makeRenderer(layout: """
+            <groupdef id="pane.top"><text id="top.label" text="T" x="0" y="0" w="10" h="10"/></groupdef>
+            <groupdef id="pane.bottom"><text id="bottom.label" text="B" x="0" y="0" w="10" h="10"/></groupdef>
+            <groupdef id="holder">
+              <Wasabi:Frame id="split" x="0" y="0" w="400" h="200" top="pane.top" bottom="pane.bottom"
+                            orientation="h" from="top" height="60" minwidth="20" maxwidth="-50"/>
+            </groupdef>
+            <layout id="normal" w="400" h="200" default_w="400" default_h="200">
+              <layer id="picture" x="0" y="0" w="400" h="200" rectrgn="1" move="0"/>
+              <group id="holder" x="0" y="0" w="\(groupWidth)" h="200"/>
+            </layout>
+            """)
+        }
+        let cut = CGPoint(x: 300, y: 60), shown = CGPoint(x: 50, y: 60)
+        XCTAssertNotNil(try frame(groupWidth: 400).frameDivider(at: cut))
+        let renderer = try frame(groupWidth: 100)
+        XCTAssertNotNil(renderer.frameDivider(at: shown))
+        XCTAssertNil(renderer.frameDivider(at: cut))
+        XCTAssertEqual(renderer.objectOverridingDivider(at: cut)?.xmlID, "picture")
+        // The resize cursor's strip ends there too, and a strip cut shorter than it is deep keeps its direction.
+        XCTAssertEqual(renderer.frameDividers().first?.rect, CGRect(x: 0, y: 56, width: 100, height: 8))
+        XCTAssertEqual(try frame(groupWidth: 5).frameDividers().first?.isVertical, false)
+    }
+
     /// Only the splitter's own frame is excluded: a pane-less frame with a command of its own that
     /// lies over the seam is a control, and it keeps the press.
     func testAPaneLessFrameWithItsOwnCommandOverridesTheSplitterUnderIt() throws {

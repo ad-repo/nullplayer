@@ -927,9 +927,15 @@ final class WasabiTextMetrics {
     }
 
     /// A text's `leftpadding`/`rightpadding`, 0 where absent or unreadable.
+    ///
+    /// **A negative `rightpadding` moves the right edge in**, by its size. Big Bento lays its song title
+    /// (`rightpadding="-3"`) over a text that says `offsetx="-3"`, and a Winamp screenshot ends the title
+    /// inside the display. Winamp Modern pairs `leftpadding="5" rightpadding="-5"`: its bundled screenshot
+    /// has the title centred in the display, not 5 px to the right. That its left-aligned shade titles
+    /// lose the same 10 px of width is inferred.
     static func padding(of object: WasabiObject) -> (left: CGFloat, right: CGFloat) {
         let value = { (name: String) in CGFloat(Double(object.attributes[name] ?? "0") ?? 0) }
-        return (value("leftpadding"), value("rightpadding"))
+        return (value("leftpadding"), abs(value("rightpadding")))
     }
 
     /// The string itself, without the box margin `width(of:text:)` adds.
