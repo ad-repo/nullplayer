@@ -24,7 +24,12 @@ final class PlexampFrameCostTests: XCTestCase {
         }
         // `PLEXAMP_FRAME_PLANES=1` draws each frame in planes, as a shape has it, instead of as one picture.
         let inPlanes = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_PLANES"] != nil
+        // `PLEXAMP_FRAME_SCROLL=1` moves the page up into the queue and back, as a swipe does.
+        let scrolls = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_SCROLL"] != nil
+        var drawn = 0
         func draw(_ stage: PlexampSkinStage, _ size: CGSize) {
+            drawn += 1
+            if scrolls { stage.scroll = size.height * (0.5 - 0.5 * cos(CGFloat(drawn) / 10)) }
             if inPlanes { _ = stage.planes(window: size, pixelRatio: ratio) } else { _ = stage.frame(window: size, pixelRatio: ratio) }
         }
         for name in names {

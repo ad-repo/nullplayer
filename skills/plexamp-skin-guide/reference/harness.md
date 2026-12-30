@@ -100,6 +100,9 @@ each frame on its own thread (`PlexampSkinMainView`) and shows it at the next di
    of a second a frame. `PLEXAMP_FRAME_SIZE=960x640` measures the desktop window's size instead, and
    `PLEXAMP_FRAME_COUNT=300` draws that many frames a round, long enough to `sample` (step 3).
    `PLEXAMP_FRAME_PLANES=1` draws each frame in planes, as a shape has it (`shapes.md`).
+   `PLEXAMP_FRAME_SCROLL=1` measures a swipe into the queue and back. A swipe should cost what a still page does:
+   Bleeding Edge took 247 ms a frame against 24 until layers were bounded on a scrolled page too (`layerArea`).
+   `PLEXAMP_RENDER_SCROLL=400` has the render sweep's queue picture stop partway, where that bound can go wrong.
    `PLEXAMP_FRAME_RESIZE=1` measures a live resize: a size of its own every frame, at a resize's density.
    A window at least as wide as tall has the queue beside the player, as live. Measure with nothing else running.
 

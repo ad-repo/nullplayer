@@ -185,7 +185,8 @@ final class PlexampRenderer {
         let layered = composited && !apart
         if apart { dc.opacity = opacity }
         let reach = shadow == nil ? 0 : CGFloat((num(n, "shadowBlur") ?? 0) * 2 + abs(num(n, "shadowX") ?? 0) + abs(num(n, "shadowY") ?? 0))
-        let area = layered ? layerArea(n, reach: reach + CGFloat((num(n, "blur") ?? 0) * 3), dc) : nil
+        // What reads the drawing under it needs the window's own pixels: a bounded layer's start at its own corner.
+        let area = layered && !n.readsBackdrop ? layerArea(n, reach: reach + CGFloat((num(n, "blur") ?? 0) * 3), dc) : nil
         let radius = min(num(n, "radius") ?? 0, Double(min(frame.width, frame.height)) / 2)
         // The backdrop alone is the root's own paint and its layers, each drawn whole.
         let layersOnly = dc.pass.isBackdrop && n === dc.root
@@ -229,8 +230,9 @@ final class PlexampRenderer {
                 body(dc)
             }
         }
-        // A shadowed group that reads nothing under it is drawn apart and its shadow kept while it looks the same.
-        if let shadow, blend == nil, let area, !n.readsBackdrop,
+        // A shadowed group that reads nothing under it is drawn apart and its shadow kept while it looks the same. Not one
+        // the scrolled page cuts off: the part past the window's edge casts onto it too.
+        if let shadow, blend == nil, let area, dc.scroll == 0 || ctx.boundingBoxOfClipPath.contains(area),
            drawShadowed(key: slot(n, dc), area: area, shadow: shadow, opacity: opacity, dc, content) {
             return
         }
@@ -238,7 +240,7 @@ final class PlexampRenderer {
         if let shadow { ctx.setShadow(offset: shadow.offset, blur: shadow.blur, color: shadow.color) }
         if blend != nil || shadow != nil { dc = dc.covered }
         guard layered else { content(dc); return }
-        if shadow == nil, let area, !n.readsBackdrop, drawLayered(area: area, opacity: opacity, dc, content) { return }
+        if shadow == nil, let area, drawLayered(area: area, opacity: opacity, dc, content) { return }
         dc.transparencyLayer(opacity: opacity, in: area, content)
     }
 
@@ -246,9 +248,9 @@ final class PlexampRenderer {
     /// layer: Core Graphics makes a layer as large as the clip, most often the whole window, and composites
     /// all of it when the layer ends (the most of a heavy skin's frame, `PlexampFrameCostTests`). Nil, for
     /// an unbounded layer, when something under it can paint outside its frames (`movers`, particles, the
-    /// scrolling queue, a scrolled page).
+    /// scrolling queue, what stays put on a scrolled page or grows on a pulled one).
     func layerArea(_ n: PlexampSceneNode, reach: CGFloat, _ dc: PlexampDrawContext) -> CGRect? {
-        guard dc.scroll == 0, n.type != "particles" else { return nil }
+        guard n.type != "particles" else { return nil }
         func moves(_ node: PlexampNode) -> Bool {
             node.properties.keys.contains(where: Self.movers.contains)
                 || node.blocks.values.contains { $0.keys.contains(where: Self.movers.contains) }
@@ -266,7 +268,8 @@ final class PlexampRenderer {
         /// that shifts and scales (a key pressed in, an icon nudged) paints its own area moved and grown
         /// about its centre by today's values, never shrunk; one that turns, blurs or casts a shadow, `spread`'s.
         func extent(_ m: PlexampSceneNode) -> CGRect? {
-            guard m.type != "particles" else { return nil }
+            guard m.type != "particles", dc.scroll == 0 || m.node.properties["fixed"] as? Bool != true,
+                  dc.pull == 0 || m.node.properties["bleed"] as? Bool != true else { return nil }
             var area = painted(m)
             if let box = dc.scrollBox, box.node == ObjectIdentifier(m.node) {
                 // Its rows show only between its top and its foot, however far they are scrolled (`drawScrolled`).

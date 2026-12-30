@@ -43,7 +43,8 @@ final class PlexampRenderSweepTests: XCTestCase {
                 }
                 // The skin's own queue: scrolled into under the player, and in its column beside a wide one.
                 if skin.json["below"] != nil {
-                    stage.scroll = 10_000
+                    // `PLEXAMP_RENDER_SCROLL=400` stops the page partway instead of at its end.
+                    stage.scroll = ProcessInfo.processInfo.environment["PLEXAMP_RENDER_SCROLL"].flatMap(Double.init).map { CGFloat($0) } ?? 10_000
                     _ = stage.frame(window: CGSize(width: 390, height: 844), pixelRatio: 2)
                     if let image = stage.frame(window: CGSize(width: 390, height: 844), pixelRatio: 2) {
                         try PlexampFixture.writePNG(image, to: out.appendingPathComponent("\(name)-queue.png"))
