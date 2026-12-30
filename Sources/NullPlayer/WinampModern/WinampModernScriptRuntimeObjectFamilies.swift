@@ -397,6 +397,7 @@ extension WinampModernScriptRuntime {
             _ = try runtime.dispatch(object: call.object, event: "onleftclick")
             // Read after the handler, as the mouse does: one that `setXmlParam`s its own action
             // sends the new one.
+            runtime.deliverActionToTarget(of: call.object)
             runtime.hooks.actionRequested?(call.object.attributes["action"] ?? "", call.object.attributes["param"])
             return .null
         }

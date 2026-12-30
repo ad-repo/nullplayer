@@ -743,7 +743,7 @@ final class WasabiSkinInitializer {
         // Buckets are filled *before* scripts are bound, so a `<groupdef>` a bucket brings in has its
         // own `<script>` collected into the same `pendingScripts` batch as the rest of the skin and
         // comes up at load, not later. Anything else would leave a widget's script unbound.
-        try populateComponentBuckets(graph: graph, types: types,
+        try populateComponentBuckets(beneath: graph.roots, graph: graph, types: types,
                                      pendingScripts: &pendingScripts,
                                      pendingMetaCommands: &pendingMetaCommands,
                                      createdCount: &createdCount, documentOrder: documentOrder)
@@ -836,21 +836,16 @@ final class WasabiSkinInitializer {
     /// common one — ClassicPro's drawer bucket is `wndtype="centro.widgets.drawer"` and the engine
     /// ships no widget for that place at all, which is why its menu reads *"No widgets found for
     /// this view!"*.
-    private func populateComponentBuckets(graph: WasabiObjectGraph, types: WasabiTypeRegistry,
+    ///
+    /// Runs on every subtree built after load too: Winamp Modern's frame makes its config drawer, bucket
+    /// and all, from a script.
+    private func populateComponentBuckets(beneath roots: [WasabiObject],
+                                          graph: WasabiObjectGraph, types: WasabiTypeRegistry,
                                           pendingScripts: inout [PendingScript],
                                           pendingMetaCommands: inout [PendingMetaCommand],
                                           createdCount: inout Int,
                                           documentOrder: [ObjectIdentifier: Int]) throws {
-        var buckets: [WasabiObject] = []
-        func collect(_ object: WasabiObject) {
-            if object.tag.is(.componentBucket),
-               let type = object.attributes["wndtype"], !type.isEmpty {
-                buckets.append(object)
-            }
-            for child in object.children { collect(child) }
-        }
-        for root in graph.roots { collect(root) }
-        for bucket in buckets {
+        for bucket in roots.flatMap(WasabiGroupBucket.buckets(beneath:)) {
             guard let type = bucket.attributes["wndtype"] else { continue }
             for identifier in types.identifiers(windowType: type) {
                 let node = WalXMLNode(name: "group", attributes: ["id": identifier],
@@ -861,6 +856,7 @@ final class WasabiSkinInitializer {
                                   definitionStack: [], createdCount: &createdCount,
                                   documentOrder: documentOrder, enclosingOrder: nil)
             }
+            WasabiGroupBucket.layOut(bucket)
         }
     }
 
@@ -935,6 +931,10 @@ final class WasabiSkinInitializer {
             try addPlaylistCommandBars(beneath: [root], graph: graph, types: types,
                                        pendingScripts: &pendingScripts,
                                        pendingMetaCommands: &pendingMetaCommands, createdCount: &createdCount)
+            try populateComponentBuckets(beneath: [root], graph: graph, types: types,
+                                         pendingScripts: &pendingScripts,
+                                         pendingMetaCommands: &pendingMetaCommands,
+                                         createdCount: &createdCount, documentOrder: documentOrder)
             try bindScripts(pendingScripts)
             return root
         } catch {
@@ -1041,6 +1041,10 @@ final class WasabiSkinInitializer {
                           definitionStack: [], createdCount: &createdCount,
                           documentOrder: [:], enclosingOrder: nil)
         applyMetaCommands(pendingMetaCommands)
+        try populateComponentBuckets(beneath: Array(parent.children[existingChildren...]),
+                                     graph: graph, types: types, pendingScripts: &pendingScripts,
+                                     pendingMetaCommands: &pendingMetaCommands,
+                                     createdCount: &createdCount, documentOrder: [:])
         try bindScripts(pendingScripts)
         guard parent.children.count > existingChildren else {
             throw WalFailure(WalDiagnostic(.missingGroupDefinition,

@@ -62,6 +62,7 @@ wrong-answer risk a script removes, not skins. Filed 2026-09-24 from the token-r
 
 | ID | Item | Reach | Notes |
 |---|---|---|---|
+| W328 | `WheelVolumeTests.testAStoppedWMPSkinsControlFollows` is flaky: `XCTUnwrap failed: expected non-nil value of type "WMPMainView"` at line 90 | **Measured 2026-12-29:** 7 of 40 single runs failed on `90dbc7d6d`, 6 of 40 on the #1345 branch, which touches no WMP code | Read from code, not confirmed: the test waits for the skin's saved preference, which the load can write before the window's `contentView` is the skin's view. Done when 40 runs in a row pass |
 
 ## Found during `.wmz` work, owned elsewhere
 

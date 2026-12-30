@@ -188,7 +188,11 @@ extension WinampModernScriptRuntime {
             applySize()
         case nil:
             applySize()
-            guard let x = Double(object.attributes["x"] ?? ""),
+            // From `Layout.onStartup` a skin restores the position it stored for a closed window: Winamp
+            // Modern's Album Art, 0,0 until it has one. The host places a skin's windows itself, so
+            // taking it opened Album Art in the corner of the screen instead of beside the player.
+            guard !isDispatchingStartup,
+                  let x = Double(object.attributes["x"] ?? ""),
                   let y = Double(object.attributes["y"] ?? "") else { return }
             // **Writing back the position that was just read is not a move.** `resize(getLeft(),
             // getTop(), w, h)` is how a skin resizes a window while leaving it where it is, and the
