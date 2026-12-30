@@ -165,12 +165,13 @@ extension WasabiSceneRenderer {
 
     /// Every draggable `<Wasabi:Frame>` divider in the active scene, with its grab strip in skin
     /// coordinates. Innermost last, so a hit test walking backwards finds the nested splitter first
-    /// (cPro-Bento's playlist frame lives inside its main frame).
+    /// (cPro-Bento's playlist frame lives inside its main frame). Only as much of a strip as its group shows.
     func frameDividers() -> [(object: WasabiObject, rect: CGRect, isVertical: Bool)] {
         sceneNodes().compactMap { node in
             guard WasabiFrame.isFrame(node.object.tag), isVisible(node.object),
                   let rect = WasabiFrame.dividerRect(of: node.object, in: node.frame) else { return nil }
-            return (node.object, rect, rect.height >= rect.width)
+            let shown = rect.intersection(node.clipping.rect)
+            return shown.isEmpty ? nil : (node.object, shown, rect.height >= rect.width)
         }
     }
 
