@@ -133,6 +133,28 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         XCTAssertGreaterThan(view.sizing.canvas.width, hidden)
     }
 
+    /// Maximized, the window still fills the screen as its docked playlist goes and comes; the size it restores to
+    /// gives the site's room back and takes it again.
+    func testAMaximizedWindowStaysMaximizedAsItsPlaylistIsHidden() throws {
+        let skin = try skin(sizable: true), area = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        func restored(_ shown: [Bool]) throws -> CGSize {
+            var sizing = AIMPSkinSizing()
+            sizing.load(skin, form: nil)
+            _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+            for playlist in shown {
+                let refit = try XCTUnwrap(sizing.refit(skin, form: nil, state: state(playlist: playlist), pages: true, shown: true))
+                _ = sizing.apply(AIMPSkinSizing.measure(refit))
+                XCTAssertTrue(sizing.isMaximized)
+                XCTAssertEqual(sizing.canvas, area.size)
+            }
+            _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+            return sizing.canvas
+        }
+        let hidden = try restored([false]), shown = try restored([false, true])
+        XCTAssertLessThan(hidden.width, shown.width)
+        XCTAssertLessThan(shown.width, 400, "not the screen's")
+    }
+
     /// A playlist that starts hidden leaves the site out of the opening width, and takes its room
     /// when shown.
     func testAPlaylistThatStartsHiddenTakesItsRoomWhenShown() throws {

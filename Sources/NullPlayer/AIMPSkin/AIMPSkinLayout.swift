@@ -382,9 +382,9 @@ final class AIMPSkinLayout {
         // Clients share along the item's direction, which it need not write: a caption bar's icon,
         // title and keys sit across it, a side pane's parts down it.
         let horizontal = item.layout.isRow
-        items = items.filter { item in
-            guard autoHides(item, in: rect, row: horizontal) else { return true }
-            if let name = item.name { autoHidden.insert(name) }
+        items = items.filter { child in
+            guard autoHides(child, in: rect, row: horizontal) || neverShows(child, in: item) else { return true }
+            if let name = child.name { autoHidden.insert(name) }
             return false
         }
         // What the docked items leave, as its four edges, not a `CGRect`: once bars overflow the item
@@ -502,7 +502,8 @@ final class AIMPSkinLayout {
             // spectrum. Groover's sidebar keeps its 320 px beside its page, unlike AIMP 5.40: that shares
             // by their minimums, and its Now playing page, with none, gets no room at all.
             let usable = fixed ? [] : clients.map { usableRoom(items[$0], horizontal: horizontal) }
-            let limits = usable.contains(nil) ? usable : []
+            let takesRest = zip(clients, usable).contains { $1 == nil && isUnbounded(items[$0], horizontal: horizontal) }
+            let limits = takesRest ? usable : []
             let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal, limits: limits,
                                             minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item))
             for (i, rect) in zip(clients, shares) { shared[i] = rect }

@@ -293,34 +293,28 @@ extension AIMPSkinLayout {
 
     /// The most room along a row (down it when not `horizontal`) that what `item` holds can fill, nil
     /// where nothing bounds it: a tabbed group's page docked along it (Groover's sidebar), or parts that
-    /// all stop at a `SizeMaximal`, their own or one inside them (Red Bias's cover and track info). An
-    /// item that shows a picture, colour or control of its own fills any.
+    /// all stop at a `SizeMaximal`, their own or one inside them (Red Bias's cover and track info), added
+    /// up as they are docked. An item that shows a picture, colour or control of its own fills any. Not
+    /// the most a window takes (`AIMPSkinRenderer.mostSize`): there a docked key or the narrowest bar bounds it.
     func usableRoom(_ item: AIMPSkinItem, horizontal: Bool) -> CGFloat? {
+        // Entered as it is measured, so an item that holds itself (`MeasureCache.laying`) is asked once.
+        let entered = measures.enter(ObjectIdentifier(item))
+        defer { if entered { measures.leave(ObjectIdentifier(item)) } }
         guard !item.declaresColor, flow.image(item.texture)?.hasPixels != true,
               !heldControls(item, own: item.controls).contains(where: flow.isShown) else { return nil }
         let shown = shownItems(of: item).filter { !isHollow($0, horizontal: horizontal) }
         guard !shown.isEmpty else { return nil }
-        func runsAlong(_ part: AIMPSkinItem) -> Bool {
-            switch layout(of: part).dock {
-            case .left?, .right?: horizontal
-            case .top?, .bottom?: !horizontal
-            default: false
-            }
+        func along(_ size: CGSize) -> CGFloat { horizontal ? size.width : size.height }
+        // A page with no size of its own fills its group, however it docks (`layout`).
+        if item.isTabbedGroup, let page = shown.first, hasOwnSize(page), layout(of: page).room == (horizontal ? .across : .down) {
+            return along(leastSize(item))
         }
-        if item.isTabbedGroup, let page = shown.first, runsAlong(page) {
-            let least = leastSize(item)
-            return horizontal ? least.width : least.height
-        }
-        // Parts beside each other add up; those stacked the other way take the widest one's.
-        var beside: CGFloat = 0, stacked: CGFloat = 0
-        for part in shown {
-            let laid = layout(of: part)
-            guard let most = AIMPSkinItem.Layout.extent(laid.sizeMaximal, vertical: !horizontal) ?? usableRoom(part, horizontal: horizontal)
-            else { return nil }
-            let room = most + (laid.margins.map { CGFloat(horizontal ? $0.left + $0.right : $0.top + $0.bottom) } ?? 0)
-            if runsAlong(part) || laid.dock == .client { beside += room } else { stacked = max(stacked, room) }
-        }
-        return max(beside, stacked)
+        let room = along(AIMPSkinAlignment.content(item, children: shown, gap: flow.splitterGap(item), layoutOf: layout(of:)) { part in
+            let most = AIMPSkinItem.Layout.extent(layout(of: part).sizeMaximal, vertical: !horizontal)
+                ?? usableRoom(part, horizontal: horizontal) ?? .infinity
+            return CGSize(width: horizontal ? most : 0, height: horizontal ? 0 : most)
+        })
+        return room.isFinite ? room : nil
     }
 
     /// Whether an item declares a size (or a script gave it a minimum) or shows a picture with one.

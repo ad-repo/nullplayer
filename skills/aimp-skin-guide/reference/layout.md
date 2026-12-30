@@ -117,14 +117,16 @@ cursor rect, which stayed an arrow at times after the window moved.
    M5's fallback title panel, 100 px tall at least and its one panel shown only while the full title
    is not, takes none of its top row in AIMP 5.40.
    In a form the user sizes, a client that can fill only so much leaves the rest to one that can
-   fill any (`AIMPSkinLayout.usableRoom`): one whose parts all stop at a `SizeMaximal`, with nothing of its own
+   fill any and stops at no size of its own (`AIMPSkinLayout.usableRoom`; with none such, they share as
+   above): one whose parts all stop at a `SizeMaximal`, with nothing of its own
    around them (Red Bias's cover and track info, at the right of its spectrum in AIMP 5.40 at 920 and
    1,700 px), and a tabbed group whose page docks along the row (Groover v3.2's 320-px sidebar). The
    second is not AIMP's: 5.40 shares Groover's row by its clients' `SizeMinimal`s (320 to 850: its
    equalizer page starts at 323, 376 and 492 in windows 1,182, 1,375 and 1,800 px wide), so its Now
    playing page, which has none, gets no room and its playlist about 50 px.
-   An `AutoHide` side panel whose threshold its parent's `SizeMaximal` never reaches takes no height
-   (`AIMPSkinLayout.neverShows`: Red House's, from 460 px in a deck capped at 400).
+   An `AutoHide` side panel whose threshold its parent's `SizeMaximal` never reaches takes no height and
+   is not drawn (`AIMPSkinLayout.neverShows`: Red House's, from 460 px in a deck capped at 400; no other
+   of 646 installed skins has one).
    In a form the user cannot size (none in `sizing`, the dock site's item holding one included:
    `AIMPSkinIndex.fixedItems`), where the room holds every client at its frame size (its picture's,
    `AIMPSkinLayout.size`), each starts there and the rest is shared as above: AIMP 5.40 draws
@@ -309,10 +311,20 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   pages' least, held to a width they fix, else as the user left it. AIMP 5.40: Groover sized to 1200x900 or
   1300x700 is that on every page, at 1172 wide grows to its equalizer page's 1182 and stays there on the
   next, and maximized stays maximized and restores to the size it had; Bento goes from 800 px to its basic
-  view's fixed 346 and grows from there to its other views' least, 483 and 701. A skin that wants a page's
+  view's fixed 346 and grows from there to its other views' least, 483 and 701. In a form with nothing to
+  take its height as it starts (`AIMPSkin.startStretching` false), a page moves the height by its own: AIMP
+  5.40 opens Kantaris-Teyp 2.1.2.1 at 461x383, 561 tall with its track-info bar, 596 with its wave bar too,
+  and gives each back; it lets no one size that window, where NullPlayer does. Its 1.9.7.5, whose
+  playlist takes the height, goes from 423 to 601 with its info bar and stays there, as here. NullPlayer's own cap, four
+  times the least, bounds only what a drag asks for and the opening size, never a size the window had. A
+  page that fixes its width takes a maximized form out of it, at the size it had; not checked in AIMP, nor
+  is a maximized form staying so as a docked form is shown or hidden. A skin that wants a page's
   own size sets it: A4's layout keys put the deck back to its least from any size. A docked form shown or
   hidden, or a layout counter moved, takes the new natural width and its height by the room it moved; the
   width is not checked in AIMP for a form the user has widened.
+- A label keeps the box its skin gave it and ends a longer text in "...", a fixed one too: AIMP 5.40 cuts
+  Red Bias's " Layout:" to "L..." in its 39 px, and Groover's row of frequencies. Only `AutoSize`
+  (`csWidth`, `csHeight`) sizes one to its text (`AIMPSkinLayout.autoSized`).
 - A control's `BlendingModeOpacity` (0–255) is its opacity until a script fades it (75 corpus
   skins; Soot's 0 over its swipe surfaces); `BlendingMode` `bmAddition` adds.
 - A `Bindings/link` with `TargetPin="Visibility"` hides when its value is 0. The value is its
