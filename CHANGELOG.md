@@ -7,6 +7,8 @@
 - **Classic skins that leave out some of their pictures:** the balance slider is drawn like the skin's volume slider, where
   it was a plain blue bar, and the equalizer is the built-in Silver skin's, where it was a plain window whose buttons
   had no names (#1351).
+- **Winamp Modern skins:** the player keeps its size across a restart at any UI Size. Above 100% it opened larger each
+  time. A library page left closed stays closed, so Big Bento no longer expands at launch (#1350).
 
 ## 1.2.0
 
