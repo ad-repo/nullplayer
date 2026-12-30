@@ -154,9 +154,10 @@ void E_ColorMap::bake_full_map(size_t map_index) {
             int lerp = NUM_COLOR_VALUES * (float)rel_i / (float)w;
             uint32_t from_color = (uint32_t)(from.color & AVS_PIXEL_COLOR_MASK_RGB0_8);
             uint32_t to_color = (uint32_t)(to.color & AVS_PIXEL_COLOR_MASK_RGB0_8);
+            // NullPlayer: the weight is the first colour's, so `to` goes first.
             blend_adjustable_1px(
-                &from_color,
                 &to_color,
+                &from_color,
                 (uint32_t*)&this->config.maps[map_index].baked_map[cache_index],
                 lerp);
         }
@@ -221,9 +222,10 @@ std::vector<uint64_t>& E_ColorMap::animate_map_frame(int is_beat) {
 
 inline void E_ColorMap::animation_step() {
     for (unsigned int i = 0; i < NUM_COLOR_VALUES; i++) {
+        // NullPlayer: the weight is the first colour's, so the next map goes first.
         blend_adjustable_1px(
-            (uint32_t*)&this->config.maps[this->config.current_map].baked_map[i],
             (uint32_t*)&this->config.maps[this->config.next_map].baked_map[i],
+            (uint32_t*)&this->config.maps[this->config.current_map].baked_map[i],
             (uint32_t*)&this->tween_map[i],
             this->change_animation_step);
     }

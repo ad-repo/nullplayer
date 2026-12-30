@@ -1712,8 +1712,8 @@ void GenerateChunkOfNewMap(bool bLoadPreset, int iPresetNum) {
 //
 // GetWaveData is the audio-analysis pipeline — level trigger, FFT-based
 // fourier analysis, smoothing, centroid normalisation. Its upstream PLUGIN
-// branch reads from `g_this_mod->waveformData[ch][i]` (8-bit, biased by
-// 128) and `g_this_mod->spectrumData[ch][i]` (8-bit). The port fills those
+// branch reads from `g_this_mod->waveformData[ch][i]` (signed 8-bit in
+// unsigned bytes) and `g_this_mod->spectrumData[ch][i]` (8-bit). The port fills those
 // arrays from `GeissAudioState` via `geiss_port_set_pcm` /
 // `geiss_port_set_spectrum` (called by `GeissCore_addPCM` /
 // `GeissCore_setSpectrum`); the PLUGIN branch is then preserved verbatim.
@@ -1724,34 +1724,24 @@ void GenerateChunkOfNewMap(bool bLoadPreset, int iPresetNum) {
 // line-for-line.
 // ---------------------------------------------------------------------------
 
-extern "C" void geiss_port_set_pcm(const float *samples, int count) {
-    if (!samples || count <= 0) return;
+extern "C" void geiss_port_set_pcm(const unsigned char *left, const unsigned char *right, int count) {
+    if (!left || !right || count <= 0) return;
     const int n = (count > 576) ? 576 : count;
-    float absSum = 0.0f;
-    float peak = 0.0f;
-    // Geiss expects 8-bit samples biased by +128 (Winamp vis convention):
-    // a value of 128 == silence, 0 / 255 == extreme negative / positive.
+    // Winamp hands a plugin *signed* samples in these bytes (silence is 0), which GetWaveData
+    // sign-extends with `(b ^ 128) - 128`. The feed is centred on 128, so the sign bit flips here:
+    // stored as it came, every trace jumped a full scale at each zero crossing (issue #1345).
+    memset(s_geiss_stub_module.waveformData, 0, sizeof(s_geiss_stub_module.waveformData));
+    int peak = 0;
     for (int i = 0; i < n; ++i) {
-        float s = samples[i];
-        if (s >  1.0f) s =  1.0f;
-        if (s < -1.0f) s = -1.0f;
-        float a = fabsf(s);
-        absSum += a;
-        peak = max(peak, a);
-        unsigned char b = (unsigned char)(int)(128.0f + s * 127.0f);
-        s_geiss_stub_module.waveformData[0][i] = b;
-        s_geiss_stub_module.waveformData[1][i] = b;
+        s_geiss_stub_module.waveformData[0][i] = left[i] ^ 128;
+        s_geiss_stub_module.waveformData[1][i] = right[i] ^ 128;
+        peak = max(peak, max(abs((int)left[i] - 128), abs((int)right[i] - 128)));
     }
-    for (int i = n; i < 576; ++i) {
-        s_geiss_stub_module.waveformData[0][i] = 128;
-        s_geiss_stub_module.waveformData[1][i] = 128;
-    }
-
-    const float avgAbs = absSum / (float)n;
     SoundEnabled = TRUE;
     SoundReady = TRUE;
     SoundActive = TRUE;
-    SoundEmpty = (avgAbs < 0.0015f && peak < 0.010f) ? TRUE : FALSE;
+    // One step off centre is still silence: the feed truncates, so dither reads as 127.
+    SoundEmpty = (peak <= 1) ? TRUE : FALSE;
 }
 
 extern "C" void geiss_port_set_spectrum(const float *mags, int count) {
@@ -1784,8 +1774,8 @@ extern "C" void geiss_port_init_module(void) {
     s_geiss_stub_module.spectrumNch    = 2;
     s_geiss_stub_module.waveformNch    = 2;
     for (int i = 0; i < 576; ++i) {
-        s_geiss_stub_module.waveformData[0][i] = 128;
-        s_geiss_stub_module.waveformData[1][i] = 128;
+        s_geiss_stub_module.waveformData[0][i] = 0;
+        s_geiss_stub_module.waveformData[1][i] = 0;
         s_geiss_stub_module.spectrumData[0][i] = 0;
         s_geiss_stub_module.spectrumData[1][i] = 0;
     }

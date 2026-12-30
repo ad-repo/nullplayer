@@ -49,6 +49,10 @@ protocol VisualizationEngine: AnyObject {
     ///   should minimize processing time.
     func addPCMMono(_ samples: [Float])
 
+    /// The host's audio sensitivity, for an engine that takes its own audio feed. The host has
+    /// already applied it to what `addPCMMono` and `setSpectrum` carry. Default: ignored.
+    func setPCMGain(_ gain: Float)
+
     /// Add a normalized magnitude spectrum for engines that consume host FFT data.
     ///
     /// ProjectM computes its own analysis from PCM, but Geiss mirrors Winamp's
@@ -104,6 +108,8 @@ protocol VisualizationEngine: AnyObject {
 
 /// Default implementations for optional protocol methods
 extension VisualizationEngine {
+    func setPCMGain(_ gain: Float) {}
+
     func setSpectrum(_ mags: [Float]) {
         // Default: engine does not consume host-provided spectrum data.
     }
