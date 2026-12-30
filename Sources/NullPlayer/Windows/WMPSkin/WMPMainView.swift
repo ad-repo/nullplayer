@@ -84,7 +84,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     /// keyboard is built on, and the whole of W53's design.
     ///
     /// The engine has its own keyboard behaviour for a focused control (the arrows step a slider,
-    /// space and Return activate a button), and it exists because nothing used to raise the skin's
+    /// space and Return activate a button Tab reached), and it exists because nothing used to raise the skin's
     /// own handlers. Now that they are raised, running both is one keypress acting twice — and
     /// worse than twice: `Age_of_Mythology_MP7` deliberately maps right/down to *quieter* on its
     /// volume slider, where the built-in step has right/up hardcoded to *louder*, so the two pull
@@ -196,7 +196,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
     private var resizeStartMouse = NSPoint.zero
     private var widgetViews: [Int: NSView] = [:]
     private var widgetValues: [Int: Double] = [:]
-    private var currentSnapshot = WMPHostSnapshot()
+    private(set) var currentSnapshot = WMPHostSnapshot()
     private var wheelStepper = ScrollWheelStepper()
     /// Colours for native WMP-owned surfaces, derived from the active skin's own declarations.
     /// This is WMP-only state: no other skin mode reaches these overlays.
@@ -890,20 +890,18 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
         // Return activation below exist because nothing used to raise the skin's own handlers, and
         // running both is one keypress acting twice.
         if skinHandled(event, named: "keydown", focused: focused) { return }
-        guard let target = focused else {
-            if arrowHandled(event) || hostedSurfaceHandled(event)
-                || playerKeyHandled(event, isPlaying: currentSnapshot.state == .playing) { return }
-            return super.keyDown(with: event)
-        }
-        if event.keyCode == 49 || event.keyCode == 36 {
+        // Space and Return press a button Tab reached. One only clicked leaves them to the player, or
+        // Space after Next skipped again; a slider has no use for them.
+        if let target = focused, event.keyCode == 49 || event.keyCode == 36,
+           interaction.focusIsFromKeyboard, !isSlider(target) {
             // Same rule as `mouseUp`: where the element's own handler issues its command, the
             // handler is the click and the action must not be posted alongside it.
             if let action = target.action, !target.handlerOwnsAction { onAction?(action, nil) }
             else { onScriptEvent?("click", target.nodeID, target.stableID) }
             return
         }
-        if [123, 124, 125, 126].contains(event.keyCode), !event.modifierFlags.contains(.command),
-           target.kind.lowercased().contains("slider") {
+        if let target = focused, [123, 124, 125, 126].contains(event.keyCode),
+           !event.modifierFlags.contains(.command), target.kind.lowercased().contains("slider") {
             let widget = scene.widgets.first { $0.stableID == target.stableID }
             let minimum = widget?.minimumValue ?? 0, maximum = widget?.maximumValue ?? 100
             let old = widgetValues[target.stableID] ?? minimum
@@ -912,8 +910,7 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
             widgetValues[target.stableID] = value
             onElementValueChanged?(target.stableID, target.nodeID, value); return
         }
-        if arrowHandled(event) || hostedSurfaceHandled(event)
-            || playerKeyHandled(event, isPlaying: currentSnapshot.state == .playing) { return }
+        if arrowHandled(event) || hostedSurfaceHandled(event) || playerKeyHandled(event) { return }
         super.keyDown(with: event)
     }
 

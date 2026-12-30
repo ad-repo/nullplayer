@@ -251,10 +251,12 @@ a dispatch defect — it is a control the pointer never reached at all.
   — so on those skins every arrow was claimed and the visualization keys did nothing (`Halloween`,
   2026-09-24). `WMPKeyHandlerScan` reads the handler and the bare functions it calls for a literal
   comparison of the arrow's VK. **The main window's other keys (`MainWindowKeys`: Space, Return and
-  z x c v b s r l e p) are scanned too** (2026-12-30), by VK or lowercase character: 68 of 175 archives
+  z x c v b s r l e p) are scanned too** (2026-12-30), by VK alone, which is all the
+  script is handed (a lowercase character's number is another key's: 115 is F4, not S): 68 of 175 archives
   hang a handler for z x c v b, l and f on a view, and it used to swallow Space, S, R and E. A handler
   that never reads `keyCode` (digitaldj's edit boxes) keeps them, and every other key a handler is
-  authored for stays the skin's. The arrow handlers the corpus does write are on sliders (`volKey(event)`)
+  authored for stays the skin's. Each handler is read once per loaded skin (`WMPLoadedSkin.keyHandlers`).
+  The arrow handlers the corpus does write are on sliders (`volKey(event)`)
   and on views with no `<EFFECTS>` (`viewResizer(event)`), and they keep their keys. **Comments are
   stripped before the scan** (`withoutComments`; string literals kept, so a URL's `//` survives): a
   function it cannot find claims the key, and `Age_of_Mythology_MPXP`'s `viewHotKeys` carries a
@@ -262,6 +264,10 @@ a dispatch defect — it is a control the pointer never reached at all.
   claimed through dead code (2026-09-26). **Live check:**
   `WMP_CLICK_TRACE=1` prints `offer keydown keyCode=38 targetID=view … authored=0` on such a skin,
   and a `[wmp/pref] … currenteffecttype_onchange` line follows each up/down press.
+- **Space and Return press a control only where Tab put the focus there** (2026-12-30). A click focuses
+  a control too, for its own key handler and a slider's arrows, but `WMPInteractionState.focusIsFromKeyboard`
+  is false then and the two keys are the player's: Space after a click on Next skipped again, and after
+  the volume slider did nothing. A slider never takes them.
 - **`<EFFECTS>` and `<VIDEO>` are fallbacks, never blockers.** Both are click-through by design —
   `SkinEffectsSurfaceView.hitTest` returns `nil` — but 51 skins wire an `onClick` on the effects node,
   so they rank last rather than not at all. Both are routinely the largest node in their view and

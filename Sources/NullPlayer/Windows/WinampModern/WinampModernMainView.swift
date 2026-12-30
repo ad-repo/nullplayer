@@ -868,7 +868,7 @@ final class WinampModernMainView: NSView {
     /// when the view refused focus. Delete stays gated on `playlistHasFocus` — the queue must not be
     /// edited from the player chrome.
     override var acceptsFirstResponder: Bool { true }
-    private var playlistHasFocus = false
+    private(set) var playlistHasFocus = false
 
     /// Clicking a row is what gives this window the keyboard, and with it Delete.
     private func focusPlaylist() {
@@ -991,8 +991,9 @@ final class WinampModernMainView: NSView {
         // Every other window's plain arrows are the main window's, as in every other mode: ←/→ seek
         // 5 s (a parked film's too, through the window manager, rather than the film's own 10 s
         // skip), ↑/↓ step the volume. Only those yet: some of that table's letters are the
-        // visualization's keys here, so they come last (`playerKeyHandled`). The engine announces no volume change, so the skin's own
-        // readout is told here, the way `updatePlaybackState` tells it of any other.
+        // visualization's keys here, so they come last (`playerKeyHandled`). The engine announces no
+        // volume change, so the skin's own readout is told here, the way `updatePlaybackState` tells
+        // it of any other.
         if MainWindowKeys.performArrow(event) {
             updatePlaybackState()
             return
@@ -1003,7 +1004,7 @@ final class WinampModernMainView: NSView {
         // screen, and the visualization shares its keys while the engine feeding it is paused.
         if hostedVideoSurface?.handleKeyDown(event) == true { return }
         if let surface = hostedVisualizationSurface, surface.handleKeyDown(event) { return }
-        if playerKeyHandled(event, playlistHasFocus: playlistHasFocus) { return }
+        if playerKeyHandled(event) { return }
         super.keyDown(with: event)
     }
 

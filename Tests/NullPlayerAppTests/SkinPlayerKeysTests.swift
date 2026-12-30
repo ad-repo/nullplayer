@@ -14,11 +14,12 @@ final class SkinPlayerKeysTests: XCTestCase {
 
     func testEveryKeyHasItsCommand() {
         let commands: [(String, MainWindowKeys.Command)] = [
-            ("z", .previous), ("x", .play), ("c", .pause), ("v", .stop), ("b", .next), ("s", .shuffle),
-            ("r", .repeat), ("l", .library), ("e", .equalizer), ("p", .playlist)]
+            ("z", .transport(.previous)), ("x", .transport(.play)), ("c", .transport(.pause)),
+            ("v", .transport(.stop)), ("b", .transport(.next)), ("s", .transport(.shuffle)),
+            ("r", .transport(.repeat)), ("l", .library), ("e", .equalizer), ("p", .playlist)]
         for (letter, command) in commands { XCTAssertEqual(MainWindowKeys.command(for: key(letter)), command, letter) }
-        XCTAssertEqual(MainWindowKeys.command(for: key(" ", 49)), .playPause)
-        XCTAssertEqual(MainWindowKeys.command(for: key("\r", 36)), .stop)
+        XCTAssertEqual(MainWindowKeys.command(for: key(" ", 49)), .transport(.playPause))
+        XCTAssertEqual(MainWindowKeys.command(for: key("\r", 36)), .transport(.stopPlaying), "a film too, where V is the song's")
         XCTAssertNil(MainWindowKeys.command(for: key("b", 11, .command)))
         XCTAssertNil(MainWindowKeys.command(for: key("q")))
     }
@@ -54,13 +55,37 @@ final class SkinPlayerKeysTests: XCTestCase {
         XCTAssertEqual(edit.attributes["text"], "b")
     }
 
-    /// Return in a playlist plays the selection in every other family, so it never stops the song here.
-    func testReturnAfterAClickInAWalPlaylistIsNotStop() throws {
+    /// Return in a playlist plays the selection in every other family, so it never stops the song in a
+    /// skin's playlist window, one just opened with P included: no row has been clicked in it yet.
+    func testReturnInAWalPlaylistWindowIsNotStop() throws {
         let host = WinampModernStubHost()
-        let view = try walView(host: host)
-        XCTAssertFalse(view.playerKeyHandled(key("\r", 36), playlistHasFocus: true))
-        XCTAssertTrue(view.playerKeyHandled(key("b"), playlistHasFocus: true))
-        XCTAssertEqual(host.transport, ["next"])
+        let view = try walView(host: host, playlist: true)
+        let window = self.window(showing: view)
+        XCTAssertTrue(window.firstResponder === view)
+        view.keyDown(with: key("\r", 36))
+        XCTAssertEqual(host.transport, [])
+        view.keyDown(with: key("b"))
+        view.keyDown(with: key("v"))
+        XCTAssertEqual(host.transport, ["next", "stop"], "every other key is the player's")
+    }
+
+    /// A player window with the playlist in it stops with Return until a row there is clicked.
+    func testReturnAfterAClickOnAWalPlaylistRowIsNotStop() throws {
+        let host = WinampModernStubHost(), queue = OneSongQueue()
+        let view = try walView(host: host, playlist: true, componentHost: queue)
+        view.isPlayerView = true
+        let window = self.window(showing: view)
+        view.keyDown(with: key("\r", 36))
+        XCTAssertEqual(host.transport, ["stop"])
+        let row = try XCTUnwrap((20..<40).map { CGPoint(x: 10, y: CGFloat($0)) }.first { view.playlistRow(at: $0) == 0 })
+        // The view's y runs up from the bottom.
+        let point = NSPoint(x: row.x, y: view.bounds.height - row.y)
+        view.mouseDown(with: try mouse(.leftMouseDown, point, in: window))
+        view.mouseUp(with: try mouse(.leftMouseUp, point, in: window))
+        view.keyDown(with: key("\r", 36))
+        XCTAssertEqual(host.transport, ["stop"], "the row's now")
+        view.keyDown(with: key(" ", 49))
+        XCTAssertEqual(host.transport, ["stop", "play"])
     }
 
     /// One `.wal` skin replaced by another in the same window: no click is needed before a key works.
@@ -81,11 +106,7 @@ final class SkinPlayerKeysTests: XCTestCase {
         let view = WMPMainView(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
         var asked: [WMPTransportAction] = []
         view.onAction = { action, _ in asked.append(action) }
-        let size = WMPSize(width: 20, height: 20)
-        view.present(try image(), scene: WMPScene(
-            viewID: "main", canvasSize: size, resizeLimits: .init(minimum: size, maximum: size), commands: [], hits: [],
-            geometries: [:], unresolved: [], diagnostics: [], dirtyBounds: nil,
-            metrics: .init(resolvedNodeCount: 0, unresolvedNodeCount: 0, visibleBounds: nil), wasBuiltOnMainThread: true))
+        try present(in: view)
         // The skin's own handler goes first, and keeps B only.
         view.onKeyEvent = { _, _, _, code in code == 66 }
         for letter in ["b", "z", "s", "r"] { view.keyDown(with: key(letter)) }
@@ -98,37 +119,78 @@ final class SkinPlayerKeysTests: XCTestCase {
         XCTAssertEqual(asked, [.previous, .toggleShuffle, .toggleRepeat, .play, .pause, .stop])
     }
 
+    /// A click leaves the focus on a control, but Space and Return after it are still the player's: Space
+    /// after Next skipped again, and after the volume did nothing. A button Tab reached takes them, until
+    /// the next click; a slider never does.
+    func testAWMPControlTakesSpaceOnlyWhereTabReachedIt() throws {
+        let view = WMPMainView(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
+        var asked: [WMPTransportAction] = []
+        let window = self.window(showing: view)
+        try present(in: view, hits: [hit(1, "button", .next, x: 0), hit(2, "slider", .volume, x: 10)])
+        var playable = WMPHostSnapshot()
+        playable.state = .playing
+        playable.playlistCount = 3
+        view.refreshHostState(playable)
+        view.onAction = { action, _ in asked.append(action) }
+        func click(x: CGFloat) throws {
+            view.mouseDown(with: try mouse(.leftMouseDown, NSPoint(x: x, y: 10), in: window))
+            view.mouseUp(with: try mouse(.leftMouseUp, NSPoint(x: x, y: 10), in: window))
+        }
+        func press(_ character: String, _ code: UInt16) -> [WMPTransportAction] {
+            asked = []
+            view.keyDown(with: key(character, code))
+            return asked
+        }
+        try click(x: 5)
+        XCTAssertEqual(asked, [.next])
+        XCTAssertEqual(press(" ", 49), [.pause])
+        XCTAssertEqual(press("\r", 36), [.stop])
+        try click(x: 15)
+        XCTAssertEqual(press(" ", 49), [.pause], "after the volume slider")
+
+        XCTAssertEqual(press("\t", 48), [], "Tab, from the slider round to the button")
+        XCTAssertEqual(press(" ", 49), [.next])
+        XCTAssertEqual(press("\t", 48), [])
+        XCTAssertEqual(press(" ", 49), [.pause], "a slider Tab reached")
+        XCTAssertEqual(press("\t", 48), [])
+        XCTAssertEqual(press("\r", 36), [.next])
+        try click(x: 5)
+        XCTAssertEqual(press(" ", 49), [.pause], "a click on the button Tab had reached")
+    }
+
     /// The hotkey handler most `.wmz` skins hang on their view compares z x c v b, l and f: those stay the
     /// skin's, and the keys it ignores are the player's.
     func testAWMPKeyHandlerKeepsOnlyThePlayerKeysItCompares() {
         let script = """
         function viewHotKeys() { switch(event.keyCode) {
-            case 98: player.controls.next(); break;
+            case 66: case 98: player.controls.next(); break;
+            case 115: openFile(); break;
             case 90: player.controls.previous(); break; } }
+        function openFile() {}
+        function characterKeys() { if (event.keyCode == 98) player.controls.next(); }
         function volKey(event) { if (event.keyCode == 38) vol.value += 5; }
         """
+        let scan = WMPKeyHandlerScan(sources: [script])
         func keeps(_ code: Int, _ handler: String = "viewHotKeys();", event: String = "keydown") -> Bool {
-            WMPKeyHandlerScan.handlers([handler], claim: code, event: event, in: [script])
+            scan.claims(code, event: event, handlers: [handler])
         }
-        XCTAssertTrue(keeps(66), "B, compared as its character")
-        XCTAssertTrue(keeps(90), "Z, compared as its virtual key")
-        for code in [13, 32, 83, 82, 69] { XCTAssertFalse(keeps(code), "\(code) is ignored by the skin") }
+        XCTAssertTrue(keeps(66) && keeps(90), "B and Z")
+        XCTAssertFalse(keeps(66, "characterKeys();"), "98 is never what the script is handed")
+        for code in [13, 32, 83, 82, 69] { XCTAssertFalse(keeps(code), "\(code) is ignored by the skin; 115 is F4, not S") }
         XCTAssertFalse(keeps(66, "volKey(event)"), "a slider's arrow handler")
         XCTAssertTrue(keeps(38, "volKey(event)"))
         XCTAssertTrue(keeps(71), "G is no player key, so any handler keeps it")
         XCTAssertTrue(keeps(13, event: "keyup"), "only a press is the player's")
         XCTAssertTrue(keeps(66, "ED_value.onEditBoxKeyDownED();"), "code the scan cannot follow")
         XCTAssertTrue(keeps(66, "notDefinedAnywhere();"))
+        // A press carries two events' handlers: one that never reads the key keeps it from the pair.
+        XCTAssertFalse(scan.claims(83, event: "keydown", handlers: ["viewHotKeys();", "volKey(event)"]))
+        XCTAssertTrue(scan.claims(83, event: "keydown", handlers: ["viewHotKeys();", "openFile();"]))
     }
 
-    /// A `.wmz` or AIMP skin reopens the library once it has loaded; the player keeps the keyboard.
+    /// A `.wmz` skin opens a held playlist or equalizer once it has loaded; the player keeps the keyboard.
     func testWindowsOpenedAfterASkinLoadsLeaveThePlayerTheKeyboard() {
-        final class Player: NSWindow {
-            var asked = 0
-            override var isVisible: Bool { true }
-            override func makeKey() { asked += 1 }
-        }
-        let player = Player(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        let player = KeyCountingWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
         player.isReleasedWhenClosed = false
         var opened = 0
         SkinSurfaceOpens.perform([], beside: player)
@@ -139,17 +201,48 @@ final class SkinPlayerKeysTests: XCTestCase {
 
     // MARK: - Fixtures
 
-    private func walView(host: WinampModernStubHost) throws -> WinampModernMainView {
+    /// A `.wal` window with a search box, and a playlist under it where `playlist` asks.
+    private func walView(host: WinampModernStubHost, playlist: Bool = false,
+                         componentHost: WinampModernComponentHost? = nil) throws -> WinampModernMainView {
+        let list = playlist ? #"<component id="list" param="guid:pl" x="0" y="20" w="100" h="80"/>"# : ""
         let loaded = try makeWinampModernSkin(xml: """
-        <WasabiXML><container id="main"><layout id="normal" w="100" h="40">
-          <edit id="search" x="0" y="0" w="50" h="20"/>
+        <WasabiXML><container id="main"><layout id="normal" w="100" h="100">
+          <edit id="search" x="0" y="0" w="50" h="20"/>\(list)
         </layout></container></WasabiXML>
         """)
         let renderer = try WasabiSceneRenderer(loadedSkin: loaded, host: host)
+        renderer.componentHost = componentHost
         let scripts = try WinampModernScriptRuntime(loadedSkin: loaded, host: host)
-        let view = WinampModernMainView(renderer: renderer, scripts: scripts, host: host, componentHost: nil)
+        let view = WinampModernMainView(renderer: renderer, scripts: scripts, host: host, componentHost: componentHost)
         addTeardownBlock { @MainActor in view.teardown(); scripts.teardown(); renderer.teardown() }
         return view
+    }
+
+    private func window(showing view: NSView) -> NSWindow {
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        return window
+    }
+
+    private func mouse(_ type: NSEvent.EventType, _ point: NSPoint, in window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                         clickCount: 1, pressure: 1))
+    }
+
+    private func hit(_ id: Int, _ kind: String, _ action: WMPTransportAction, x: Double) -> WMPHitMetadata {
+        WMPHitMetadata(stableID: id, nodeID: "node\(id)", kind: kind, frame: WMPRect(x: x, y: 0, width: 10, height: 20),
+                       clipRect: nil, zIndex: 0, documentOrder: id, action: action, sticky: false, enabled: true,
+                       mappingImage: nil, mappingTargets: [])
+    }
+
+    private func present(in view: WMPMainView, hits: [WMPHitMetadata] = []) throws {
+        let size = WMPSize(width: 20, height: 20)
+        view.present(try image(), scene: WMPScene(
+            viewID: "main", canvasSize: size, resizeLimits: .init(minimum: size, maximum: size), commands: [], hits: hits,
+            geometries: [:], unresolved: [], diagnostics: [], dirtyBounds: nil,
+            metrics: .init(resolvedNodeCount: 0, unresolvedNodeCount: 0, visibleBounds: nil), wasBuiltOnMainThread: true))
     }
 
     private func image() throws -> CGImage {
@@ -158,4 +251,29 @@ final class SkinPlayerKeysTests: XCTestCase {
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         return try XCTUnwrap(context.makeImage())
     }
+}
+
+/// A player window on screen, as the code under test sees it, that counts how often it is handed the keyboard.
+final class KeyCountingWindow: NSWindow {
+    var asked = 0
+    override var isVisible: Bool { true }
+    override func makeKey() { asked += 1 }
+}
+
+/// A queue of one song, for the skin's own playlist to draw.
+private final class OneSongQueue: WinampModernComponentHost {
+    func playlistSnapshot() -> WinampModernPlaylistSnapshot {
+        WinampModernPlaylistSnapshot(rows: [WinampModernPlaylistRow(title: "Song", duration: 100, isCurrent: false)],
+                                     currentIndex: -1, selectedIndex: -1)
+    }
+    func playlistSelect(row: Int) {}
+    func playlistPlay(row: Int) {}
+    func playlistRemove(row: Int) {}
+    func equalizerSnapshot() -> WinampModernEQSnapshot { .flat }
+    func equalizerSetBandGainDB(_ band: Int, gainDB: Float) {}
+    func equalizerSetPreampDB(_ gainDB: Float) {}
+    func equalizerSetEnabled(_ enabled: Bool) {}
+    func equalizerSetAuto(_ enabled: Bool) {}
+    func equalizerApplyPreset(named name: String) {}
+    func toggleClassicWindow(for kind: WinampModernComponentKind) {}
 }

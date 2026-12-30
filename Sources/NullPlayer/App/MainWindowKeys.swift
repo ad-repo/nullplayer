@@ -6,52 +6,54 @@ import AppKit
 /// While a video plays, its own player takes play, stop and seek.
 @MainActor
 enum MainWindowKeys {
+    /// What a key does to the playback. A `.wal` or `.wmz` skin sends it through its own host, as its
+    /// buttons do.
+    enum Transport: Equatable {
+        case playPause, previous, play, pause, stop, next, shuffle, `repeat`
+        /// Return: the playing video, else the song. `stop`, V's, is the song alone.
+        case stopPlaying
+    }
+
     /// What a key other than an arrow does.
     enum Command: Equatable {
-        case playPause, previous, play, pause, stop, next, shuffle, `repeat`, library, equalizer, playlist
+        case transport(Transport), library, equalizer, playlist
     }
 
     /// Performs the key's action, or answers false for a key that has none. A chord with ⌘, ⌥ or ⌃
     /// is none of these keys: ⌘Z, ⌘C and ⌘V are Undo, Copy and Paste, never previous, pause and stop.
     static func perform(_ event: NSEvent) -> Bool {
         guard !isChord(event) else { return false }
-        if performArrow(event) { return true }
-        guard let command = command(for: event) else { return false }
-        if performWindowToggle(command) { return true }
-        let audioEngine = WindowManager.shared.audioEngine
-        switch command {
-        case .playPause: togglePlayPause()
-        case .previous: audioEngine.previous()
-        case .play: audioEngine.play()
-        case .pause: audioEngine.pause()
-        case .stop where event.keyCode == 36 && WindowManager.shared.isVideoActivePlayback:
-            WindowManager.shared.stopVideo()
-        case .stop: audioEngine.stop()
-        case .next: audioEngine.next()
-        case .shuffle: audioEngine.shuffleEnabled.toggle()
-        case .repeat: audioEngine.repeatEnabled.toggle()
-        case .library, .equalizer, .playlist: break  // `performWindowToggle` took them.
+        return performArrow(event) || performCommand(event, transport: performTransport)
+    }
+
+    /// Performs the action of a key other than an arrow, its playback half through `transport`; false
+    /// for an arrow (`performArrow`), a chord, or any other key.
+    static func performCommand(_ event: NSEvent, transport: (Transport) -> Void) -> Bool {
+        switch command(for: event) {
+        case .transport(let action): transport(action)
+        case .library: WindowManager.shared.togglePlexBrowser()
+        case .equalizer: WindowManager.shared.toggleEqualizer()
+        case .playlist: WindowManager.shared.togglePlaylist()
+        case nil: return false
         }
         return true
     }
 
-    /// The command the key stands for: nil for an arrow (`performArrow`), a chord, or any other key.
-    /// A `.wal` or `.wmz` skin sends the transport ones through its own host, as its buttons do.
     static func command(for event: NSEvent) -> Command? {
         guard !isChord(event) else { return nil }
         switch event.keyCode {
-        case 49: return .playPause  // Space
-        case 36: return .stop       // Return
+        case 49: return .transport(.playPause)    // Space
+        case 36: return .transport(.stopPlaying)  // Return
         default: break
         }
         switch event.characters {
-        case "z": return .previous
-        case "x": return .play
-        case "c": return .pause
-        case "v": return .stop
-        case "b": return .next
-        case "s": return .shuffle
-        case "r": return .repeat
+        case "z": return .transport(.previous)
+        case "x": return .transport(.play)
+        case "c": return .transport(.pause)
+        case "v": return .transport(.stop)
+        case "b": return .transport(.next)
+        case "s": return .transport(.shuffle)
+        case "r": return .transport(.repeat)
         case "l": return .library
         case "e": return .equalizer
         case "p": return .playlist
@@ -59,15 +61,19 @@ enum MainWindowKeys {
         }
     }
 
-    /// Shows or hides the window an l, e or p names; false for any other command.
-    static func performWindowToggle(_ command: Command) -> Bool {
-        switch command {
-        case .library: WindowManager.shared.togglePlexBrowser()
-        case .equalizer: WindowManager.shared.toggleEqualizer()
-        case .playlist: WindowManager.shared.togglePlaylist()
-        default: return false
+    private static func performTransport(_ action: Transport) {
+        let audioEngine = WindowManager.shared.audioEngine
+        switch action {
+        case .playPause: togglePlayPause()
+        case .previous: audioEngine.previous()
+        case .play: audioEngine.play()
+        case .pause: audioEngine.pause()
+        case .stopPlaying where WindowManager.shared.isVideoActivePlayback: WindowManager.shared.stopVideo()
+        case .stop, .stopPlaying: audioEngine.stop()
+        case .next: audioEngine.next()
+        case .shuffle: audioEngine.shuffleEnabled.toggle()
+        case .repeat: audioEngine.repeatEnabled.toggle()
         }
-        return true
     }
 
     /// The arrows: ← and → seek 5 s (the playing video's player while one plays), ↓ and ↑ step the

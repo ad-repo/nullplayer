@@ -1151,8 +1151,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             // **An arrow or a player key is the skin's only where its handler compares that key.**
             // Everything else a handler is authored for stays the skin's: see `WMPKeyHandlerScan`.
             let authored = !handlers.isEmpty
-                && WMPKeyHandlerScan.handlers(handlers, claim: keyCode, event: name,
-                                              in: [skin.definitionSource] + Array(skin.scriptSources.values))
+                && skin.keyHandlers.claims(keyCode, event: name, handlers: handlers)
             #if DEBUG
             if ProcessInfo.processInfo.environment["WMP_CLICK_TRACE"] == "1" {
                 NSLog("[wmp/key] offer %@ keyCode=%d targetID=%@ stable=%@ authored=%d",

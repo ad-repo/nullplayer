@@ -6,9 +6,11 @@
 
 - **Player keys in Winamp Modern and Windows Media Player skins.** **B** and **Z** skip to the next and previous
   song there as in every other skin, and **Space**, **X**, **C**, **V**, **Return**, **S**, **R**, **L**, **E** and **P** work
-  too. A skin's own keys, and a visualization's **R**, **F**, **P** and **C**, still come first (#1360).
-- **The keys work right after changing skins.** Changing to a Winamp Modern skin from another one, or to a Windows
-  Media Player or AIMP skin with the library open, left the player's keys dead until you clicked the player (#1360).
+  too. A skin's own keys, and those of a film or visualization it shows, still come first. In a Windows Media Player
+  skin **Space** and **Return** no longer press the control you clicked last, only one you reached with **Tab** (#1360).
+- **The keys work right after changing skins.** Changing to a Winamp Modern skin from another one, to an AIMP skin with
+  the playlist, library or equalizer open, or to a Windows Media Player skin with the playlist or equalizer open, left
+  the player's keys dead until you clicked the player (#1360).
 
 ## 1.2.0
 

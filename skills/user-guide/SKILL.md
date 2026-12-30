@@ -1028,7 +1028,7 @@ visual mode.
 ### Playback (main window)
 - **Space**: Play/Pause
 - **X / C / V**: Play / Pause / Stop
-- **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
+- **Z / B**: Previous / Next track (a playing video: skip 10s, in Classic and `.wal` skins)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **⇧⌘M**: Drop the marbles, or bring the windows back ([Marble Mode](#marble-mode); in every skin and window)
 - **←/→**: Seek backward/forward 5s
@@ -1043,11 +1043,15 @@ visual mode.
 - A key held with **Cmd**, **Option** or **Control** is none of these: Cmd+Z, Cmd+C and Cmd+V
   never skip, pause or stop.
 - **Winamp Modern `.wal` and `.wmz`** skins take the Original keys above too, once the skin has had
-  its say: the skin's own key handlers run first, then a film or visualization the window shows (its
-  **R**, **F**, **P** and **C**). In a `.wmz` skin a focused control goes first as well: a slider takes
-  the arrows, a button **Space** and **Return**. A key a `.wmz` skin's handler reads but does not compare is
-  NullPlayer's (`WMPKeyHandlerScan`). **Return** does nothing after a click in a `.wal` skin's
-  playlist, and a `.wal` skin's search box takes every letter.
+  its say: the skin's own key handlers run first, then a film the window shows (**Space**, **F**
+  fullscreen, **S** subtitles, **A** audio track), then a `.wal` skin's visualization (**R**, **F**,
+  **P** and **C**; a `.wmz` skin's takes only the ⌘-arrows). In a `.wmz` skin a control goes before
+  those: a slider clicked or reached with **Tab** takes the arrows, a button reached with **Tab**
+  takes **Space** and **Return** (one only clicked does not). An arrow or one of these keys that a
+  `.wmz` skin's handler reads but does not compare is NullPlayer's (`WMPKeyHandlerScan`). **Return**
+  does nothing in a `.wal` skin's playlist window, or after a click on a playlist row in its player,
+  and a `.wal` skin's search box takes every letter. While a film plays in a `.wmz` skin, **Z** and
+  **B** move the queue behind it (W328).
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine

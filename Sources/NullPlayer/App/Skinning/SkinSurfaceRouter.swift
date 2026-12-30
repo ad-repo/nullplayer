@@ -47,11 +47,12 @@ protocol SkinLibraryBrowseProviding: AnyObject {
     var libraryBrowseMode: Int? { get set }
 }
 
-/// The opens a skin held back while it loaded (`deferUntilSkinLoads`).
+/// Opens of NullPlayer's own windows that a skin brings about, not the user: those held while it loaded
+/// (`deferUntilSkinLoads`), and those a switch to a skin that draws no such window carries over.
 @MainActor
 enum SkinSurfaceOpens {
-    /// Opens them, and leaves the keyboard on the player where a skin switch or a launch had put it: each
-    /// open takes it, so the last window opened, often the library, swallowed the player's keys.
+    /// Opens them, and leaves the keyboard on the player where it was there: each open takes it, so the
+    /// last window opened swallowed the player's keys.
     static func perform(_ opens: [() -> Void], beside player: NSWindow?) {
         let playerHasKeyboard = NSApp.keyWindow == nil || NSApp.keyWindow === player
         opens.forEach { $0() }
