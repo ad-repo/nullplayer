@@ -323,6 +323,24 @@ final class GeissEngineSmokeTests: XCTestCase {
         XCTAssertGreaterThan(diag.current_vol, 0)
     }
 
+    /// A right-only signal puts light on the picture. Its volume is `testGeissCoreKeepsTheChannelsApart`.
+    func testGeissCoreDrawsARightOnlyWave() throws {
+        let core = try XCTUnwrap(GeissCore_create(400, 300))
+        defer { GeissCore_destroy(core) }
+        let silence = [Float](repeating: 0, count: 576)
+        let tone = (0..<576).map { sinf(Float($0) * 0.08) * 0.8 }
+        var indexBuf = [UInt8](repeating: 0, count: 400 * 300)
+        func light(right: [Float]) -> Int {
+            for _ in 0..<30 {
+                addPCM(core, left: silence, right: right)
+                GeissCore_render(core, &indexBuf)
+            }
+            return indexBuf.reduce(0) { $0 + Int($1) }
+        }
+        let dark = light(right: silence), lit = light(right: tone)
+        XCTAssertGreaterThan(lit, dark + 10_000)
+    }
+
     /// A quiet tone draws a small wave and measures a low volume. Geiss reads signed samples; fed
     /// ones centred on 128, any zero crossing was a full-scale jump, so every trace tore in two
     /// and the volume read near its maximum whatever played (issue #1345).

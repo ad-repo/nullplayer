@@ -857,10 +857,11 @@ final class WasabiSkinInitializer {
                                   definitionStack: [], createdCount: &createdCount,
                                   documentOrder: documentOrder, enclosingOrder: nil)
             }
-            WasabiGroupBucket.layOut(bucket)
             // The members' own `sendparams`/`hideobject`/`showobject` run now, after the caller's
-            // meta commands were applied; only the ones this bucket collected.
+            // meta commands were applied; only the ones this bucket collected. They run before the
+            // layout, so a `sendparams` that resizes the first member sets the pitch the strip uses.
             applyMetaCommands(Array(pendingMetaCommands[commandsBefore...]))
+            WasabiGroupBucket.layOut(bucket)
         }
     }
 

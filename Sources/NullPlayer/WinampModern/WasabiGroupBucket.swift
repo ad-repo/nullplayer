@@ -35,7 +35,9 @@ enum WasabiGroupBucket {
         guard let pitch = pitch(of: bucket, in: strip) else { return }
         // Rounded, not floored: Winamp Modern's 55-tall box is four 14-tall entries less one pixel.
         guard let fitting = Int(exactly: ((strip.axisLength + strip.spacing) / pitch).rounded()) else { return }
-        let visible = max(1, fitting)
+        // Capped at the member count first: a margin the parser accepts can make `fitting` near Int.max,
+        // and the page advance's `offset + visible` would then trap.
+        let visible = max(1, min(fitting, bucket.children.count))
         let offset = bucket.bucketScrollOffset
         bucket.bucketScrollOffset = max(0, min(bucket.children.count - visible, offset + (page ? delta * visible : delta)))
         layOut(bucket)

@@ -195,6 +195,8 @@ extension WinampModernScriptRuntime {
             // Modern's Album Art, 0,0 until it has one. The host places a skin's windows itself, so
             // taking it opened Album Art in the corner of the screen instead of beside the player.
             // The object still answers it, so a later size-only write must not send it either.
+            // A target animation started there still moves its window: that is a move the skin shows, not
+            // a position it restores.
             if isDispatchingStartup { refusedStartupOrigins[object.stableID] = CGPoint(x: x, y: y) }
             guard refusedStartupOrigins[object.stableID] != CGPoint(x: x, y: y) else { return }
             // **Writing back the position that was just read is not a move.** `resize(getLeft(),

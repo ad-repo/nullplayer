@@ -139,10 +139,21 @@ final class WinampModernGroupBucketTests: XCTestCase {
         XCTAssertEqual(try (1...4).map { try object("entry.\($0)", loaded).attributes["y"] }, before)
     }
 
+    /// A page of nearly `Int.max` entries overflowed when added to the scroll offset.
+    func testAPageLongerThanTheMenuDoesNotOverflow() throws {
+        let (loaded, _, _) = try makeSkin()
+        let bucket = try object("my.bucket", loaded)
+        _ = bucket.setAttribute("leftmargin", value: "-129127208515966832640")
+        bucket.bucketScrollOffset = 3000
+        WasabiGroupBucket.scroll(bucket, frame: CGRect(x: 0, y: 10, width: 40, height: 42), by: 1, page: true)
+        XCTAssertEqual(bucket.bucketScrollOffset, 0)
+    }
+
     /// A member's own `sendparams` is applied as the bucket fills, not left queued behind the load.
     func testAMembersSendParamsRunWhenTheBucketIsFilled() throws {
         let (loaded, _, _) = try makeSkin()
         XCTAssertEqual(try object("label.text", loaded).attributes["text"], "after")
+        XCTAssertEqual(try object("label.second", loaded).attributes["y"], "20", "stacked at the height the command set")
     }
 
     // MARK: - Fixture
@@ -161,7 +172,9 @@ final class WinampModernGroupBucketTests: XCTestCase {
           <groupdef id="label.entry" windowtype="skin.label" w="40" h="14">
             <text id="label.text" x="0" y="0" w="40" h="14" text="before"/>
             <sendparams target="label.text" text="after"/>
+            <sendparams target="label.entry" h="20"/>
           </groupdef>
+          <groupdef id="label.second" windowtype="skin.label" w="40" h="14"/>
           <groupdef id="page.one"><layer id="one" x="0" y="0" w="10" h="10"/></groupdef>
           <groupdef id="page.two"><layer id="two" x="0" y="0" w="10" h="10"/></groupdef>
           <groupdef id="listener"><script id="listener.script" file="scripts/listener.maki"/></groupdef>
