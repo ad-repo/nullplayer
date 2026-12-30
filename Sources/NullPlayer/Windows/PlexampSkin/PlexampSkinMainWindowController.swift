@@ -35,7 +35,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     init() {
         PlexampSkinHost.registerDefaults()
         // One that takes keys without a title bar too, as a shape leaves it (`wearShape`).
-        let window = SkinnedBorderlessWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize), styleMask: Self.boxedStyle,
+        let window = PlexampSkinWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize), styleMask: Self.boxedStyle,
                                              backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -319,4 +319,16 @@ extension PlexampSkinMainWindowController {
     static let mode = PlayerUIMode.plexamp
     static let feature = AppFeature.plexampSkinMode
     static func importer() -> PlexampSkinImporter { PlexampSkinImporter() }
+}
+
+/// Kept under the menu bar by the player, not by the clear room a shape has round it.
+private final class PlexampSkinWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        guard let insets = (contentView as? PlexampSkinMainView)?.dockingInsets, insets.top > 0 else { return super.constrainFrameRect(frameRect, to: screen) }
+        let player = DockingGeometry.dockingFrame(frameRect, insets: insets)
+        return frameRect.offsetBy(dx: 0, dy: min(0, super.constrainFrameRect(player, to: screen).maxY - player.maxY))
+    }
 }
