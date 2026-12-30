@@ -157,7 +157,8 @@ a strip draws. Covered by `ClassicTooltipsTests`.
 
 A skin can leave files out. `Skin.balanceSheet` draws the balance slider from `VOLUME.BMP` where there is no
 `BALANCE.BMP`, and `Skin.equalizerSheet` draws the equalizer from NullPlayer-Silver's `EQMAIN.BMP` where there is
-none, with the name and buttons Silver's blank title bar lacks. Draw from those two; `skin.eqmain` stays nil, as other windows take their title colours from it.
+none, with the name and buttons Silver's blank title bar lacks. Draw from those two; `skin.eqmain` stays nil, as
+other windows take their title colours from it.
 
 ### BMP Parsing
 

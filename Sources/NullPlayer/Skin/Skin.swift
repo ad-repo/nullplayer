@@ -126,7 +126,7 @@ struct Skin {
     /// Returns nil if not present in the skin package
     var nullPlayerLogoImage: NSImage? { nullPlayerLogo }
 
-    /// The sprite sheets above that the skin has: what `SkinRenderer` cuts sprites from.
+    /// The sprite sheets above that the skin has or is lent: what `SkinRenderer` cuts sprites from.
     var spriteSheets: [NSImage] {
         [main, cbuttons, monoster, numbers, numsEx, playpaus, posbar, shufrep, text, titlebar,
          volume, balance, eqmain, borrowedEqmain, eqEx, pledit, gen].compactMap { $0 }
