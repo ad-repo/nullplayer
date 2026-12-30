@@ -19,6 +19,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 |---|---|
 | the format, what the corpus uses, what was decoded | `reference/format.md` |
 | corpus, census, probe flags, frame cost, the oracle | `reference/harness.md` |
+| shapes: a skin out of its box, planes, meshes, clicks through a clear window | `reference/shapes.md` |
 | engine: reaches no player and no window | `Sources/NullPlayer/PlexampSkin/` |
 | window, player inputs, pointer, accessibility | `Sources/NullPlayer/Windows/PlexampSkin/` |
 
@@ -98,6 +99,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 | a track change animates when it shouldn't, or over black | `PlexampSkinHost`: `artId` (another picture, not another file), `artCurrent`, `queueMoves`, `queueStep` |
 | the window stutters | harness § *Frame cost* |
 | VoiceOver misses a control | `PlexampSkinMainView+Access` |
+| in a shape only: a click lands beside its control or doesn't go through, or a menu opens in the wrong place | `reference/shapes.md` § *Rules* |
 
 ## Debugging a live defect
 
