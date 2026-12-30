@@ -111,7 +111,8 @@ struct PlexampSkinSetting: Equatable {
     }
 }
 
-/// Where a skin's chosen settings are kept: one dictionary per skin name.
+/// Where a skin's chosen settings and the variables its keys set (`PlexampMachine.kept`) are kept: one dictionary
+/// per skin name.
 struct PlexampSkinSettingsStore {
     var defaults: UserDefaults = .standard
 
@@ -121,17 +122,18 @@ struct PlexampSkinSettingsStore {
         (defaults.dictionary(forKey: Self.key(skin)) as? [String: Double]) ?? [:]
     }
 
-    func set(_ value: Double, for key: String, skin: String) {
-        var all = values(for: skin)
-        all[key] = value
-        defaults.set(all, forKey: Self.key(skin))
+    func set(_ new: [String: Double], skin: String) {
+        defaults.set(values(for: skin).merging(new) { $1 }, forKey: Self.key(skin))
     }
 
-    func reset(skin: String) { defaults.removeObject(forKey: Self.key(skin)) }
+    /// Forgets the settings' choices. The skin's other variables stay as its keys left them.
+    func reset(_ settings: [PlexampSkinSetting], skin: String) {
+        defaults.set(values(for: skin).filter { kept in !settings.contains { $0.key == kept.key } }, forKey: Self.key(skin))
+    }
 
-    /// Puts the kept choices into a machine just loaded (each a `state float` the skin needn't declare).
+    /// Puts the kept values into a machine just loaded (a setting is a `state float` the skin needn't declare).
     func apply(to skin: PlexampSkin) {
-        let kept = values(for: skin.name)
-        for s in skin.settings { skin.machine[s.key] = .float(kept[s.key] ?? s.initial) }
+        for s in skin.settings { skin.machine[s.key] = .float(s.initial) }
+        for (name, value) in values(for: skin.name) { skin.machine.keep(name, value) }
     }
 }

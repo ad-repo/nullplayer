@@ -4,6 +4,9 @@
 
 ### Fixes and improvements
 
+- **Plexamp skins remember what you switch with their buttons.** In many skins, buttons that change the skin itself, such
+  as one that shows the cover in place of the plots or picks a colour scheme, now stay as you left them after a restart
+  or after wearing another skin (#1357).
 - **Classic skins that leave out some of their pictures:** the balance slider is drawn like the skin's volume slider, where
   it was a plain blue bar, and the equalizer is the built-in Silver skin's, where it was a plain window whose buttons
   had no names (#1351).
