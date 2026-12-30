@@ -129,6 +129,50 @@ final class PlexampShapeTests: XCTestCase {
         }
     }
 
+    /// A piece is found where it was dragged, in a window grown for it; the places are kept for the skin, whatever the size,
+    /// and put back together it is whole.
+    func testThePiecesOfTheScatterStayWhereTheyAreLeft() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampScatterTests"))
+        defer { defaults.removePersistentDomain(forName: "PlexampScatterTests") }
+        let moment = PlexampShapeMoment(elapsed: 0.05), areas = [CGRect(x: 20, y: 20, width: 200, height: 150), CGRect(x: 20, y: 200, width: 360, height: 40)]
+        let scatter = PlexampScatter()
+        scatter.cut(areas, skin: "a", size: size, left: [])
+        _ = scatter.makeRoom()
+        let small = scatter.margins
+        scatter.move(0, to: SIMD2(300, -100))
+        XCTAssertTrue(scatter.makeRoom(spare: 120))
+        XCTAssertGreaterThan(scatter.margins.right, small.right)
+        XCTAssertFalse(scatter.makeRoom(spare: 120), "there is room to spare")
+        XCTAssertTrue(scatter.makeRoom())
+        var meshes = scatter.meshes(player: size, moment)
+        XCTAssertEqual(scatter.meshes(player: size, moment), meshes)
+        try assertFound(CGPoint(x: 100, y: 60), in: meshes)
+        try assertFound(CGPoint(x: 300, y: 220), in: meshes)
+        XCTAssertNil(meshes.shown(CGPoint(x: 300, y: 100)), "on no piece")
+        let shown = try XCTUnwrap(meshes.shown(CGPoint(x: 120, y: 95)))
+        XCTAssertEqual(shown.x, scatter.margins.left + 420, accuracy: 0.1)
+        XCTAssertEqual(meshes.flat(at: shown).flatMap { scatter.piece(ofMesh: $0.grip.mesh) }, 0)
+        for v in meshes.flatMap(\.vertices) {
+            XCTAssertTrue(CGRect(x: 0, y: 0, width: size.width + scatter.margins.left + scatter.margins.right, height: size.height + scatter.margins.top + scatter.margins.bottom)
+                .contains(CGPoint(x: CGFloat(v.shown.x), y: CGFloat(v.shown.y))))
+        }
+
+        scatter.keep(in: defaults)
+        let next = PlexampScatter(), twice = CGAffineTransform(scaleX: 2, y: 2)
+        next.cut(areas.map { $0.applying(twice) } + [CGRect(x: 700, y: 20, width: 80, height: 60)], skin: "a", size: size.applying(twice),
+                 left: PlexampScatter.places(for: "a", in: defaults))
+        XCTAssertEqual(next.pieces[0].place.by, SIMD2(300, -100))
+        XCTAssertEqual(PlexampScatter.places(for: "b", in: defaults), [])
+
+        scatter.turnOver()
+        for _ in 0..<12 { meshes = scatter.meshes(player: size, moment) }
+        XCTAssertEqual(meshes.count, 1)
+        try assertFound(CGPoint(x: 300, y: 100), in: meshes)
+        // Out of reach it isn't let go.
+        scatter.move(0, to: SIMD2(9000, 9000))
+        XCTAssertLessThan(scatter.pieces[0].place.by.x, 1000)
+    }
+
     private func assertFound(_ point: CGPoint, in meshes: [PlexampShapeMesh], line: UInt = #line) throws {
         let back = try XCTUnwrap(meshes.flat(at: try XCTUnwrap(meshes.shown(point), line: line)), line: line).point
         XCTAssertEqual(back.x, point.x, accuracy: 0.1, line: line)

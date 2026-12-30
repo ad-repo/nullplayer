@@ -56,12 +56,14 @@ final class PlexampSkinMainView: NSView {
         case turn(pointer: NSPoint, at: TimeInterval)
         /// The Gatefold pressed: let go there it opens or shuts, dragged it moves the window.
         case fold(pointer: NSPoint)
+        /// A piece of the Scatter dragged: which, and where the pointer and the piece were at the press.
+        case piece(Int, pointer: NSPoint, from: SIMD2<Double>)
 
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
-            case .idle, .swipe, .hold, .outline, .pull, .turn, .fold: return nil
+            case .idle, .swipe, .hold, .outline, .pull, .turn, .fold, .piece: return nil
             }
         }
     }
@@ -134,6 +136,10 @@ final class PlexampSkinMainView: NSView {
     /// What moves the worn shape by itself, if anything does, and when it last did.
     private(set) var motion: PlexampShapeMotion?
     private var movedAt = 0.0
+    /// When the Scatter's pieces were last looked over (`cutScatter`).
+    var cutAt = 0.0
+    /// Changes the room round the player, where the body says it did, with the window following round a player that stays put.
+    var changeRoom: (() -> Bool) -> Void = { _ = $0() }
     /// The bar and the resize corner a shaped window has in place of a title bar.
     let shapeControls = PlexampShapeControls()
     let shapeShadow = SkinWindowShadow()
@@ -143,7 +149,13 @@ final class PlexampSkinMainView: NSView {
     /// The part of the shape the button went down on, for the drag that follows (`viewPoint`).
     var grip: [PlexampShapeMesh].Grip?
     /// The resize corner is being dragged: a live resize AppKit doesn't know of.
-    var isDraggingCorner = false { didSet { if !isDraggingCorner { drawFrame() } } }
+    var isDraggingCorner = false {
+        didSet {
+            guard !isDraggingCorner else { return }
+            if let scatter = motion as? PlexampScatter { changeRoom { scatter.makeRoom() } }
+            drawFrame()
+        }
+    }
     override var inLiveResize: Bool { super.inLiveResize || isDraggingCorner }
 
     private var needsFrame = true
@@ -232,6 +244,7 @@ final class PlexampSkinMainView: NSView {
         let asked = actions
         actions = []
         for action in asked { perform(action) }
+        cutScatter()
         // Let go, a rubber-banded player springs back.
         if let stage, stage.pull != 0, ProcessInfo.processInfo.systemUptime - pulledAt > 0.08 {
             stage.pull = abs(stage.pull) < 0.5 ? 0 : stage.pull * 0.8

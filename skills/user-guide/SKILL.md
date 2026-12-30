@@ -82,7 +82,8 @@ sheet: pull it anywhere that isn't a control and it stretches, then the window f
 Reduce Motion on it doesn't stretch. **Solid** makes the player a thick slab with the queue on its back: drag it to turn it,
 double-click it (or **Shape ▸ Turn Over**, or a skin's own queue key) to flip it. **Gatefold** makes it a record's sleeve, the
 player on the left half and the queue on the right: click it anywhere that isn't a control to shut it to the album's cover,
-and again to open it. A skin with no queue of its own shows the cover in its place. **Spill** lets the skin's background
+and again to open it. A skin with no queue of its own shows the cover in its place. **Scatter** cuts the player into pieces: drag each
+anywhere, and it stays there for that skin (**Shape ▸ Put It Back Together** closes them up). **Spill** lets the skin's background
 run on past the window's edges and fade out there. **Diorama** sets the background, the queue and the player at
 depths of their own, and shows them from where the pointer is. The small bar at the top moves any shape.
 NullPlayer's own windows take their colours from the skin.

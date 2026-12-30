@@ -57,11 +57,12 @@ final class PlexampShapeRenderer {
                   let vertices = device.makeBuffer(bytes: mesh.vertices, length: MemoryLayout<PlexampShapeMesh.Vertex>.stride * mesh.vertices.count),
                   let indices = device.makeBuffer(bytes: mesh.indices, length: MemoryLayout<UInt32>.stride * mesh.indices.count) else { continue }
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
-            func use(_ fragment: PlexampShaderPipelines.ShapeFragment, _ textures: [MTLTexture], _ value: SIMD4<Float>) {
-                var value = value
+            func use(_ fragment: PlexampShaderPipelines.ShapeFragment, _ textures: [MTLTexture], _ value: SIMD4<Float>, radius: Float = 0) {
+                var value = value, radius = radius
                 encoder.setRenderPipelineState(pipelines[fragment]!)
                 for (i, texture) in textures.enumerated() { encoder.setFragmentTexture(texture, index: i) }
                 encoder.setFragmentBytes(&value, length: MemoryLayout.size(ofValue: value), index: 0)
+                encoder.setFragmentBytes(&radius, length: MemoryLayout.size(ofValue: radius), index: 1)
             }
             switch mesh.paint {
             case .halo, .shadow:
@@ -74,9 +75,9 @@ final class PlexampShapeRenderer {
             case .sheet(let radius):
                 guard let plane else { continue }
                 use(.sheet, [plane.texture], SIMD4(Float(player.width), Float(player.height), radius, 0))
-            case .panel(let x, let width, let radius):
+            case .panel(let area, let radius):
                 guard let plane else { continue }
-                use(.panel, [plane.texture], SIMD4(x, width, Float(player.height), radius))
+                use(.panel, [plane.texture], SIMD4(Float(area.midX), Float(area.midY), Float(area.width / 2), Float(area.height / 2)), radius: radius)
             case .spill(let reach):
                 guard let plane else { continue }
                 use(.spill, [plane.texture], SIMD4(Float(player.width), Float(player.height), reach, 0))

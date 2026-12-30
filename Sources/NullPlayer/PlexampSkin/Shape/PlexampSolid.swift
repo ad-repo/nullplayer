@@ -78,7 +78,7 @@ final class PlexampSolid: PlexampShapeMotion {
                 let p = SIMD3((at.x - 0.5) * (w - 2 * bevel) * side, (at.y - 0.5) * (h - 2 * bevel), side * thick / 2)
                 return .init(place: eye.place(turn * p), flat: SIMD2(from + at.x * w, at.y * h), light: light)
             }
-            meshes.append(PlexampShapeMesh(.whole, .panel(x: from, width: w, radius: radius - bevel), vertices, PlexampShapeMesh.grid(columns: 1, rows: 1)))
+            meshes.append(PlexampShapeMesh(.whole, .panel(CGRect(x: CGFloat(from), y: 0, width: body.width, height: body.height), radius: radius - bevel), vertices, PlexampShapeMesh.grid(columns: 1, rows: 1)))
         }
         return meshes
     }

@@ -74,7 +74,7 @@ turned from the eye and orders the rest itself, so a press can't find the hidden
 Solid's side takes the colours at the edges of the pictures it joins (`Paint.edge`). It is 3 by 4, or a device's own
 proportions where the skin gives them (`scale.fit`: Wheel, GBA SP, Nintendo DS, Silverline; `faceAspect`). It starts still,
 where the mockup spins and bobs, and stays as it is left. Gatefold's outer side is the `cover` plane, which hides the player
-from the pointer. All 101 skins were looked at in both on 2026-12-30.
+from the pointer. All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
 ## Diorama
 
@@ -82,7 +82,7 @@ The backdrop as a panel behind, the queue a little and the player well in front 
 flat, turned at most 15 and 10 degrees towards the pointer (`look(from:)`) and back to its resting place when it leaves.
 Beside each other the player's mesh and the queue's are cut at the column (`PlexampShapeMoment.column`), so a press on the one
 in front needn't go on to one behind. It doesn't turn while a button is held, so a seek stays under the pointer. The
-mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were looked at on 2026-12-30.
+mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
 ## Spill
 
@@ -90,7 +90,22 @@ The backdrop laid out for 100 points more on every side (`PlexampSkinStage.bleed
 Haight's rays go on, faded out by `Paint.spill`; no box. As in Boxed the player's part and the queue's column are laid out
 apart: laid out once for the whole window, whatever a skin centres (the rays, Ferro's ball) moved towards the queue. The
 published nodes are offset by the bleed, as backdrop shaders count from their own corner. The mockup's snow settling on the
-window is left out. All 101 skins were looked at on 2026-12-30.
+window is left out. All 101 skins were rendered on 2026-12-30 and a sample looked at.
+
+## Scatter
+
+`PlexampScatter` cuts the whole player (`.whole`, backdrop and all) into rectangles, each a `.panel` with its own offset, turn
+and place in the stack. Pressing one on no control lifts it to the top and drags it; the bar moves them all.
+
+- **The cut** (`areas(of:)`) is read off the last frame's scene: a box over a third of the player is opened for what is in it,
+  parts that overlap are joined, and more than eight are joined, the smallest first. The queue's column is one more. What a layer
+  over nearly the whole player shows between them (Baize's table, Amrta's cover) becomes a piece where the gap is large.
+  `PlexampPlanesTests` fails if any skin has a control on no piece.
+- **One window** holds them all, not one each: `margins` is the room it has on each side, growing while a piece is dragged and
+  fitted when it is let go, with the player's own frame (and so docking) staying put. A piece goes 480 points out at most.
+- **Where they were left** is kept for each skin (`plexampScatter.<skin>`) by a piece's middle as a share of the player, so it
+  holds at another size. The cut is looked over once a second and redone only when the layout changed.
+- Shape ▸ Put It Back Together closes them up into the whole player, and Scatter Again sends them back.
 
 Under Reduce Motion no shape moves by itself: the outline changes at once with the track, the sheet lies flat and a press
 drags the window, the slab and the sleeve turn at once.

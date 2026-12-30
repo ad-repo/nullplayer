@@ -37,7 +37,7 @@ final class PlexampDiorama: PlexampShapeMotion {
         var player = whole
         if let column = moment.column { player = CGRect(x: column.minX > 0 ? 0 : column.maxX, y: 0, width: size.width - column.width, height: size.height) }
         let queue = moment.column ?? whole, ahead = moment.column == nil ? deep * 0.7 : deep * 0.2
-        return [layer(.backdrop, .panel(x: 0, width: Float(size.width), radius: 14), whole, depth: -deep),
+        return [layer(.backdrop, .panel(whole, radius: 14), whole, depth: -deep),
                 layer(.queue, .shadow, queue, depth: -deep * 0.5, down: 10), layer(.player, .shadow, player, depth: -deep * 0.5, down: 14),
                 layer(.queue, .plane, queue, depth: ahead), layer(.player, .plane, player, depth: deep * 0.7)]
     }

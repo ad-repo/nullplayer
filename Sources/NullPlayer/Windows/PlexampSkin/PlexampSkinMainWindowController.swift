@@ -51,6 +51,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         window.contentView = skinView
         skinView.uiScale = WindowManager.shared.playerScale
         skinView.onKept = { [settingsStore] skin, values in settingsStore.set(values, skin: skin) }
+        skinView.changeRoom = { [weak self] in self?.changeRoom($0) }
         skinView.onMenu = { [weak self] point in self?.showMenu(at: point) }
         reloadSelectedSkin()
     }
@@ -182,12 +183,26 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         window.isOpaque = isBoxed
         window.backgroundColor = isBoxed ? .black : .clear
         window.hasShadow = isBoxed
-        window.minSize = NSSize(width: Self.minimumSize.width + shape.room * 2, height: Self.minimumSize.height + shape.room * 2)
-        playerFrame = player
+        setPlayerFrame(player)
         window.makeFirstResponder(skinView)
         isReshaping = false
         lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
         skinView.drawFrame(waiting: true)
+    }
+
+    /// Puts the player at `frame` with the room its shape needs now.
+    private func setPlayerFrame(_ frame: NSRect) {
+        let room = skinView.dockingInsets
+        window?.minSize = NSSize(width: Self.minimumSize.width + room.left + room.right, height: Self.minimumSize.height + room.top + room.bottom)
+        playerFrame = frame
+    }
+
+    private func changeRoom(_ change: () -> Bool) {
+        let player = playerFrame
+        guard change() else { return }
+        isReshaping = true
+        setPlayerFrame(player)
+        isReshaping = false
     }
 
     func windowDidExitFullScreen(_ notification: Notification) { wearShape() }

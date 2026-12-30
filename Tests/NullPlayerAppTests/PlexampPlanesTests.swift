@@ -44,6 +44,16 @@ final class PlexampPlanesTests: XCTestCase {
             if clear[1] > 0.05 { split += 1 }
             XCTAssertEqual(PlexampSkinShape.unboxed.suits(shaped.skin.name), clear[1] > 0.05, name)
             print("PLEXAMP_PLANES \(name) off=\(String(format: "%.2f", off)) clear=" + clear.map { String(format: "%.2f", $0) }.joined(separator: "/"))
+            // Each piece of the Scatter, and every control on one.
+            let snapshot = try XCTUnwrap(PlexampFrameSnapshot(shaped)), areas = PlexampScatter.areas(of: snapshot), at = snapshot.layout.player.origin
+            var lost: [String] = []
+            snapshot.scene.visit { n in
+                let middle = CGPoint(x: at.x + n.frame.midX * snapshot.layout.scale, y: at.y + n.frame.midY * snapshot.layout.scale)
+                guard n.isControl, n.frame.width > 2, n.frame.height > 2, n.frame.width * n.frame.height < snapshot.scene.size.width * snapshot.scene.size.height * 0.6, snapshot.layout.player.contains(middle), !areas.contains(where: { $0.contains(middle) }) else { return }
+                lost.append("\(n.type) \(n.node.properties["action"] ?? "")")
+            }
+            XCTAssertEqual(lost, [], "\(name): controls on no piece")
+            print("PLEXAMP_SCATTER \(name) pieces=\(areas.count)")
             if let out {
                 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
                 for (kind, picture) in zip(parts, pictures) {
@@ -53,7 +63,7 @@ final class PlexampPlanesTests: XCTestCase {
                 let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
                 let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, column: shaped.layout?.column, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
                 let shapes = env["PLEXAMP_RENDER_SHAPES"].map { Set($0.split(separator: ",").map(String.init)) }
-                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.membrane, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.diorama, ""), (.spill, "")]
+                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.membrane, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.diorama, ""), (.spill, ""), (.scatter, "")]
                     where shapes?.contains(shape.rawValue) ?? true {
                     let motion = shape.motion()
                     if let sheet = motion as? PlexampMembrane {
@@ -62,9 +72,13 @@ final class PlexampPlanesTests: XCTestCase {
                     }
                     if pose == "Back" { (motion as? PlexampSolid)?.turnOver() }
                     if pose == "Shut" { (motion as? PlexampGatefold)?.turnOver() }
+                    let scatter = motion as? PlexampScatter
+                    scatter?.cut(areas, skin: name, size: Self.size, left: [])
+                    _ = scatter?.makeRoom()
                     for _ in 0..<60 { _ = motion?.meshes(player: Self.size, moment) }
                     let meshes = motion?.meshes(player: Self.size, moment) ?? shape.meshes(player: Self.size)
-                    let window = CGSize(width: Self.size.width + shape.room * 2, height: Self.size.height + shape.room * 2)
+                    let room = scatter?.margins ?? .init(shape.room)
+                    let window = CGSize(width: Self.size.width + room.left + room.right, height: Self.size.height + room.top + room.bottom)
                     let own = try stage(), flat = shape.flat(player: Self.size, aspect: shaped.skin.faceAspect), isSplit = !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }
                     own.isHalved = shape.isHalved
                     own.bleed = shape.bleed

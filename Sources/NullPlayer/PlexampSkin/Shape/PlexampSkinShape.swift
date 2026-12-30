@@ -19,6 +19,8 @@ enum PlexampSkinShape: String, CaseIterable {
     case diorama
     /// Its backdrop run on past the window's edges, and fading out there.
     case spill
+    /// Cut into pieces, each left where it is dragged (`PlexampScatter`).
+    case scatter
     #if DEBUG
     /// The player as Boxed shows it, but through a shape's planes, meshes and clear window: what the machinery is tested with.
     case flat
@@ -34,6 +36,7 @@ enum PlexampSkinShape: String, CaseIterable {
         case .gatefold: return "Gatefold"
         case .diorama: return "Diorama"
         case .spill: return "Spill"
+        case .scatter: return "Scatter"
         #if DEBUG
         case .flat: return "Flat (test)"
         #endif
@@ -41,6 +44,7 @@ enum PlexampSkinShape: String, CaseIterable {
     }
 
     /// Clear room the window leaves on each side of the player, in window points, for what a shape puts past its edges.
+    /// Scatter's is only its least (`PlexampScatter.margins`).
     var room: CGFloat {
         switch self {
         case .boxed: return 0
@@ -51,6 +55,7 @@ enum PlexampSkinShape: String, CaseIterable {
         case .gatefold: return PlexampGatefold.room
         case .diorama: return PlexampDiorama.room
         case .spill: return 100
+        case .scatter: return PlexampScatter.room
         #if DEBUG
         case .flat: return 40
         #endif
@@ -84,7 +89,7 @@ enum PlexampSkinShape: String, CaseIterable {
         switch self {
         case .boxed: return []
         case .unboxed: return [flat(.player, size, .halo), flat(.queue, size, .halo), flat(.player, size), flat(.queue, size)]
-        case .songShaped, .membrane, .solid, .gatefold, .diorama: return motion()?.meshes(player: size, .init()) ?? []
+        case .songShaped, .membrane, .solid, .gatefold, .diorama, .scatter: return motion()?.meshes(player: size, .init()) ?? []
         case .spill:
             let area = CGRect(origin: .zero, size: size).insetBy(dx: -bleed, dy: -bleed)
             let backdrop = PlexampShapeMesh(.backdrop, .spill(Float(bleed)), area: area) { SIMD4(Float($0.x + room), Float($0.y + room), 0, 1) }
@@ -103,6 +108,7 @@ enum PlexampSkinShape: String, CaseIterable {
         case .solid: return PlexampSolid()
         case .gatefold: return PlexampGatefold()
         case .diorama: return PlexampDiorama()
+        case .scatter: return PlexampScatter()
         default: return nil
         }
     }
@@ -111,7 +117,7 @@ enum PlexampSkinShape: String, CaseIterable {
     var outlineInterval: TimeInterval? {
         switch self {
         case .unboxed, .songShaped, .spill: return 1
-        case .membrane, .solid, .gatefold, .diorama: return 0.2
+        case .membrane, .solid, .gatefold, .diorama, .scatter: return 0.2
         default: return nil
         }
     }

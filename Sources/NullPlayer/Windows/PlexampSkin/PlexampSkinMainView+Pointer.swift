@@ -42,7 +42,7 @@ extension PlexampSkinMainView {
         switch gesture {
         case .idle:
             break
-        case .outline, .pull, .turn, .fold:
+        case .outline, .pull, .turn, .fold, .piece:
             dragShape(event)
         case .seek(let h):
             host.scrubPosition = share(h.local(v), in: h.node)
@@ -121,7 +121,7 @@ extension PlexampSkinMainView {
             drawFrame()
         }
         switch gesture {
-        case .outline, .pull, .turn, .fold:
+        case .outline, .pull, .turn, .fold, .piece:
             releaseShape(event)
         case .hold(let index, let y):
             // Its new place: as many rows on as the drag went, by the row's own height.

@@ -38,7 +38,7 @@ final class PlexampGatefold: PlexampShapeMotion {
                     return .init(place: eye.place(turn * p + aside), flat: SIMD2(from + stop.at * width, v * h), light: stop.light)
                 }
             }
-            return PlexampShapeMesh(plane, .panel(x: from, width: width, radius: 3), vertices, PlexampShapeMesh.grid(columns: stops.count - 1, rows: 1))
+            return PlexampShapeMesh(plane, .panel(CGRect(x: CGFloat(from), y: 0, width: CGFloat(width), height: CGFloat(h)), radius: 3), vertices, PlexampShapeMesh.grid(columns: stops.count - 1, rows: 1))
         }
         let left = side(.whole, 0, half, [(0, 0), (0.82, 0), (1, -0.5)]) { SIMD3(($0 - 1) * half, 0, 0) }
         let normal = turn * hinge * SIMD3(0, 0, 1), middle = turn * (hinge * SIMD3(half / 2, 0, 0)) + aside

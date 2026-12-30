@@ -45,7 +45,6 @@ its mockup before the next one starts.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P53 | **Scatter.** Pieces in windows of their own, places kept for each skin, and Put It Back Together | 99 | pieces moved, kept through a restart and put back |
 | P54 | **GBA SP folds in Unboxed.** The mockup's handheld closes and opens on a click, its lid turning on the hinge; the player's only stands on the desktop. Needs the skin's lid and base told apart (a cut at the hinge, for this skin alone) and a place to click that is no control | 1 | the mockup's fold, every key reached when open |
 
 ## Phase 3 — the rest

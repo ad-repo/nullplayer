@@ -109,14 +109,15 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             c = saturate(c + in.light + rim * ((0.13 + 0.5 * c) * (1 - bright) - 0.14 * bright));
             return float4(c * a, a);
         }
-        // `value`: where the panel starts, its width and height and its corners' radius, in points; no width, no edge.
-        fragment float4 plexamp_panel_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]]) {
+        // `value`: the panel's middle and half its size, in points; no size, no edge.
+        fragment float4 plexamp_panel_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]],
+                                               constant float &radius [[buffer(1)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             float3 c = plane.sample(s, in.flat).rgb;
             c = saturate(c * (1 + min(in.light, 0.0)) + max(in.light, 0.0) * (0.25 + 0.75 * c));
-            if (value.y <= 0) return float4(c, 1);
-            float2 half_size = value.yz / 2, q = abs(in.at - float2(value.x, 0) - half_size) - (half_size - value.w);
-            float a = smoothstep(0.5, -0.5, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - value.w);
+            if (value.z <= 0) return float4(c, 1);
+            float2 q = abs(in.at - value.xy) - (value.zw - radius);
+            float a = smoothstep(0.5, -0.5, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius);
             return float4(c * a, a);
         }
         // `value`: the player's size and how far its backdrop goes past it, in points.

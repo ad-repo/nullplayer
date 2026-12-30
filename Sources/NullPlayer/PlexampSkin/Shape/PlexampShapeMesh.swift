@@ -38,8 +38,8 @@ struct PlexampShapeMesh: Equatable {
         case shadow
         /// The plane on a soft sheet: its corners rounded by `radius` window points, its rim and its stretches lit.
         case sheet(radius: Float)
-        /// `width` points of the flat player from `x` on, as one face of a solid: its corners rounded by `radius`, and lit.
-        case panel(x: Float, width: Float, radius: Float)
+        /// An area of the flat player, as a face of a solid or a piece: its corners rounded by `radius`, and lit.
+        case panel(CGRect, radius: Float)
         /// The plane's colours along a solid's side, lit.
         case edge
         /// One colour. `isGlow`: fading out to where `flat.y` is 1 or -1.
@@ -122,7 +122,7 @@ struct PlexampShapeMesh: Equatable {
 extension [PlexampShapeMesh] {
     /// The triangle of a mesh a press is on.
     struct Grip {
-        fileprivate let mesh: Int
+        let mesh: Int
         fileprivate let triangle: Int
     }
 
