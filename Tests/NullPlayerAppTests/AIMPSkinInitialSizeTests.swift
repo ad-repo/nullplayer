@@ -163,6 +163,9 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         let two = capped("One", 200) + capped("Two", 150)
         XCTAssertEqual(try side(item("Side", ["Alignment": "laClient", "LayoutDirection": "ldVertical"], two)), 200)
         XCTAssertEqual(try side(item("Side", ["Alignment": "laClient", "LayoutDirection": "ldHorizontal"], two)), 350)
+        // A client's own `Size` stops it as its `SizeMaximal` does.
+        let sized = item("One", ["Alignment": "laClient", "Size": "200,0"])
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], sized)), 200)
         // A docked page with no size of its own fills its group, so it bounds nothing.
         let filling = item("Menu", ["Alignment": "laLeft"], item("Key", ["Alignment": "laClient", "SizeMinimal": "320,0"]))
         XCTAssertGreaterThan(try side(item("Side", ["Alignment": "laClient"], class: "LayoutTabbedGroup", filling)), 320)

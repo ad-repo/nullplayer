@@ -310,7 +310,10 @@ extension AIMPSkinLayout {
             return along(leastSize(item))
         }
         let room = along(AIMPSkinAlignment.content(item, children: shown, gap: flow.splitterGap(item), layoutOf: layout(of:)) { part in
-            let most = AIMPSkinItem.Layout.extent(layout(of: part).sizeMaximal, vertical: !horizontal)
+            // A client takes its `Size` before its `SizeMaximal`, as `share` lays it.
+            let laid = layout(of: part)
+            let most = (laid.room == .shares ? AIMPSkinItem.Layout.extent(laid.size, vertical: !horizontal) : nil)
+                ?? AIMPSkinItem.Layout.extent(laid.sizeMaximal, vertical: !horizontal)
                 ?? usableRoom(part, horizontal: horizontal) ?? .infinity
             return CGSize(width: horizontal ? most : 0, height: horizontal ? 0 : most)
         })

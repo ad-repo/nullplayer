@@ -464,8 +464,16 @@ struct AIMPSkinSizing {
         guard let restored = unmaximized else { return nil }
         unmaximized = nil
         maximizedSize = nil
+        unmaximizedTopLeft = nil
         if heldHeight != nil { heldHeight = restored.height }
         return restored
+    }
+
+    /// A sizing drag's step: the window takes the size the user gives it, and is not maximized any more. A page
+    /// turned after it keeps that size, and maximizing fills the screen again.
+    mutating func resized(to size: CGSize) {
+        _ = endMaximized()
+        canvas = size
     }
 
     /// The largest the form grows: the skin's `SizeMaximal` where it gives one (Gilly's `VIS`,
@@ -547,10 +555,10 @@ struct AIMPSkinSizing {
     /// the size and place before, as a window maximized and restored does. `topLeft` is where the
     /// window's top-left corner is now; returns where it goes.
     mutating func toggleMaximized(screen: CGRect, scale: CGFloat, from topLeft: NSPoint) -> NSPoint {
+        let before = unmaximizedTopLeft ?? topLeft
         if let restored = endMaximized() {
             canvas = reclamped(restored)
-            defer { unmaximizedTopLeft = nil }
-            return unmaximizedTopLeft ?? topLeft
+            return before
         }
         // Held as it is maximized: restored, the user's height, which the hold keeps until let go.
         unmaximized = CGSize(width: canvas.width, height: heldHeight ?? canvas.height)

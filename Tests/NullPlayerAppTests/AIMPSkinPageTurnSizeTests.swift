@@ -265,6 +265,28 @@ final class AIMPSkinPageTurnSizeTests: XCTestCase {
         XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 180))
     }
 
+    /// A maximized window sized by its edge is no longer maximized: the pages turned after it keep the size it was
+    /// dragged to, not the screen's nor the one from before, and maximizing it fills the screen again.
+    func testAMaximizedFormTheUserSizesKeepsThatSizeOnEveryPage() throws {
+        let skin = try sizableDeck(), area = CGRect(origin: .zero, size: screen)
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        sizing.canvas = sizing.clamped(CGSize(width: 500, height: 180))
+        _ = sizing.toggleMaximized(screen: area, scale: 1, from: NSPoint(x: 40, y: 900))
+        sizing.resized(to: CGSize(width: 900, height: 700))
+        XCTAssertFalse(sizing.isMaximized)
+        refit(&sizing, skin, page(1, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 900, height: 700))
+        refit(&sizing, skin, page(2, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 150, height: 700), "a page that fixes its width")
+        refit(&sizing, skin, page(1, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 700))
+        _ = sizing.toggleMaximized(screen: area, scale: 1, from: NSPoint(x: 7, y: 800))
+        XCTAssertEqual(sizing.canvas, screen)
+        XCTAssertEqual(sizing.toggleMaximized(screen: area, scale: 1, from: .zero), NSPoint(x: 7, y: 800), "where it was dragged")
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 700))
+    }
+
     /// Maximized, held to a height, then turned: it stays held on the next page, and out of maximized on one that
     /// fixes its width it lets go to the user's height, not the screen's.
     func testAMaximizedFormHeldKeepsItsHoldThroughATurn() throws {
