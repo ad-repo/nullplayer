@@ -127,8 +127,14 @@ extension [PlexampShapeMesh] {
     }
 
     /// The point of the flat player under a window point, on the mesh drawn last there, and the triangle it is on. Off
-    /// the shape, the one `held` goes on to, so a seek dragged past the edge stays at its end; nil without one.
+    /// the shape, the one `held` goes on to, so a seek dragged past the edge stays at its end; nil without one, and on the
+    /// cover, which hides what is under it.
     func flat(at point: CGPoint, held: Grip? = nil) -> (point: CGPoint, grip: Grip)? {
+        top(at: point, held: held).flatMap { self[$0.grip.mesh].plane == .cover ? nil : $0 }
+    }
+
+    /// The same, on the cover too: a point of its picture there.
+    func top(at point: CGPoint, held: Grip? = nil) -> (point: CGPoint, grip: Grip)? {
         let p = SIMD2(Float(point.x), Float(point.y))
         func find(_ grip: Grip, inside: Bool) -> CGPoint? {
             let (a, b, c) = self[grip.mesh].corners(grip.triangle)
@@ -146,10 +152,7 @@ extension [PlexampShapeMesh] {
         for mesh in indices.reversed() where self[mesh].paint.isPlayer {
             for triangle in (0..<self[mesh].triangles).reversed() {
                 let grip = Grip(mesh: mesh, triangle: triangle)
-                guard let found = find(grip, inside: true) else { continue }
-                // The cover hides what is under it.
-                if self[mesh].plane == .cover { return nil }
-                return (found, grip)
+                if let found = find(grip, inside: true) { return (found, grip) }
             }
         }
         guard let held, held.mesh < count, held.triangle < self[held.mesh].triangles else { return nil }

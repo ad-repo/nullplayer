@@ -10,7 +10,7 @@ opaque window and the only thing the oracle can judge; everything here leaves it
 | the shapes: name, room round the player, where their meshes go, the listener's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
 | a frame in planes: backdrop, player, queue | `PlexampSkinStage.planes`, `PlexampSkin/Shape/PlexampPlanes.swift`, `PlexampPass` |
 | meshes, and the way through them and back | `PlexampSkin/Shape/PlexampShapeMesh.swift` |
-| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift`, `PlexampDiorama.swift` |
+| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift`, `PlexampTurning.swift`, `PlexampDiorama.swift` |
 | the planes drawn on the meshes | `PlexampSkin/Shape/PlexampShapeRenderer.swift` |
 | the window, its docking, full screen and saved frame | `PlexampSkinMainWindowController.wearShape`, `playerFrame` |
 | pointer, menus, VoiceOver, shadow | `Windows/PlexampSkin/Shape/PlexampSkinMainView+Shape.swift` |
@@ -74,7 +74,13 @@ turned from the eye and orders the rest itself, so a press can't find the hidden
 Solid's side takes the colours at the edges of the pictures it joins (`Paint.edge`). It is 3 by 4, or a device's own
 proportions where the skin gives them (`scale.fit`: Wheel, GBA SP, Nintendo DS, Silverline; `faceAspect`). It starts still,
 where the mockup spins and bobs, and stays as it is left. Gatefold's outer side is the `cover` plane, which hides the player
-from the pointer. All 101 skins were rendered on 2026-12-30 and a sample looked at.
+from the pointer.
+
+Both are turned by dragging any part that is no control (`PlexampTurning`), all the way round, and moved by the bar. Gatefold's
+right page also folds on its hinge, from over the player to behind it (`fold`, -179.5 to 179.5 degrees), by its free edge:
+the outer quarter of the page where there is no control, and a strip of 6% over the controls too, as queue rows reach the edge
+(`isOnPageEdge`). A click opens or shuts it, facing the eye. The page nearer the eye is drawn last, told by which side of the
+other page's plane it is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
 ## Diorama
 

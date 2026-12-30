@@ -1,0 +1,68 @@
+import CoreGraphics
+import Foundation
+
+/// A solid shape turned by hand (Solid, Gatefold): how far, and how it runs on once let go. Still until then, and it stays
+/// as it is left.
+struct PlexampTurning {
+    /// In degrees, as `PlexampEye.turn`.
+    private(set) var x: Double
+    private(set) var y: Double
+    /// The most it leans towards the eye or away.
+    let steepest: Double
+    /// Degrees a second, once let go.
+    private var speed = 0.0
+    /// The pose it is on its way to.
+    private(set) var goal: (x: Double, y: Double)?
+    private var isHeld = false
+
+    init(x: Double, y: Double, steepest: Double) {
+        (self.x, self.y, self.steepest) = (x, y, steepest)
+    }
+
+    /// Turns it by a drag of `by` window points, that took `seconds`.
+    mutating func turn(_ by: CGVector, in seconds: Double) {
+        isHeld = true
+        goal = nil
+        let turned = Double(by.dx) * 0.45
+        y += turned
+        x = max(-steepest, min(steepest, x - Double(by.dy) * 0.3))
+        speed = speed * 0.5 + turned / max(seconds, 0.004) * 0.5
+    }
+
+    /// Lets it go, to run on if it was still moving.
+    mutating func letGo(after seconds: Double) {
+        isHeld = false
+        if seconds > 0.1 { speed = 0 }
+        speed = max(-900, min(900, speed))
+    }
+
+    /// Turns it to a pose by itself.
+    mutating func go(toX x: Double, y: Double) {
+        isHeld = false
+        speed = 0
+        goal = (x, y)
+    }
+
+    mutating func step(_ moment: PlexampShapeMoment) {
+        let time = min(0.05, max(0, moment.elapsed))
+        if let goal {
+            let share = moment.isStill ? 1 : 1 - exp(-7 * time)
+            y += (goal.y - y) * share
+            x += (goal.x - x) * share
+            if max(abs(goal.y - y), abs(goal.x - x)) < 0.05 {
+                // Whole turns are dropped, or a pose come back to would differ in its last digits.
+                (x, y) = (goal.x, goal.y - 360 * ((goal.y + 180) / 360).rounded(.down))
+                self.goal = nil
+            }
+        } else if !isHeld, speed != 0 {
+            y += speed * time
+            speed *= exp(-4 * time)
+            if moment.isStill || abs(speed) < 2 { speed = 0 }
+        }
+    }
+}
+
+/// A shape turned by dragging it.
+protocol PlexampTurnedMotion: PlexampShapeMotion {
+    var turning: PlexampTurning { get set }
+}

@@ -52,10 +52,12 @@ final class PlexampSkinMainView: NSView {
         case outline
         /// The Membrane held, to stretch it and then move the window: both as they were at the press, on the screen.
         case pull(pointer: NSPoint, origin: NSPoint)
-        /// The Solid held, to turn it: where the pointer was last, on the screen, and when.
+        /// The Solid or the Gatefold held, to turn it: where the pointer was last, on the screen, and when.
         case turn(pointer: NSPoint, at: TimeInterval)
-        /// The Gatefold pressed: let go there it opens or shuts, dragged it moves the window.
-        case fold(pointer: NSPoint)
+        /// The Gatefold pressed: let go there it opens or shuts, dragged it is turned, or folded by its page's edge.
+        case sleeve(pointer: NSPoint, isEdge: Bool)
+        /// The Gatefold's page held, to fold it: where the pointer and the page were at the press.
+        case fold(pointer: NSPoint, from: Double)
         /// A piece of the Scatter dragged: which, and where the pointer and the piece were at the press.
         case piece(Int, pointer: NSPoint, from: SIMD2<Double>)
 
@@ -63,7 +65,7 @@ final class PlexampSkinMainView: NSView {
         var pressedNode: PlexampSceneNode? {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
-            case .idle, .swipe, .hold, .outline, .pull, .turn, .fold, .piece: return nil
+            case .idle, .swipe, .hold, .outline, .pull, .turn, .sleeve, .fold, .piece: return nil
             }
         }
     }
@@ -308,8 +310,8 @@ final class PlexampSkinMainView: NSView {
         let player = playerSize, flat = flatSize
         var content = host.update(stage.machine, window: flat)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
-        // The whole player in one picture, or parted.
-        let isSplit = !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }, hasCover = meshes.contains { $0.plane == .cover }
+        // The whole player in one picture, or parted. In halves it is one, though a sleeve's outside shows neither.
+        let isSplit = !shape.isHalved && !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }, hasCover = meshes.contains { $0.plane == .cover }
         content.swipe = swipe
         content.held = held
         stage.content = content

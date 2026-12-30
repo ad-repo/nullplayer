@@ -91,12 +91,12 @@ final class PlexampShapeTests: XCTestCase {
         solid.turnOver()
         XCTAssertEqual(after(60), rest)
         // Let go on the move it runs on, then stops; held still first it stops at once.
-        solid.turn(CGVector(dx: 40, dy: 0), in: 0.02); solid.letGo(after: 0.01)
+        solid.turning.turn(CGVector(dx: 40, dy: 0), in: 0.02); solid.turning.letGo(after: 0.01)
         let thrown = after(1)
         XCTAssertNotEqual(after(1), thrown)
         _ = after(100)
         XCTAssertEqual(after(1), after(1))
-        solid.turn(CGVector(dx: 40, dy: 0), in: 0.02); solid.letGo(after: 0.5)
+        solid.turning.turn(CGVector(dx: 40, dy: 0), in: 0.02); solid.turning.letGo(after: 0.5)
         XCTAssertEqual(after(1), after(1))
     }
 
@@ -114,6 +114,41 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertNil(shut.flat(at: under))
         sleeve.turnOver()
         XCTAssertEqual(after(30), open)
+    }
+
+    /// Its page folds over the player and behind it, by its free edge; turned round it shows the cover, and it opens facing the eye.
+    func testTheGatefoldFoldsBothWaysAndTurns() throws {
+        let sleeve = PlexampGatefold(), moment = PlexampShapeMoment(elapsed: 0.05), flat = PlexampSkinShape.gatefold.flat(player: size)
+        func after(_ frames: Int) -> [PlexampShapeMesh] { (0..<frames).map { _ in sleeve.meshes(player: size, moment) }.last! }
+        let player = CGPoint(x: flat.width * 0.25, y: 100), queue = CGPoint(x: flat.width * 0.75, y: 100)
+        func isEdge(_ p: CGPoint, _ meshes: [PlexampShapeMesh]) throws -> Bool {
+            let on = try XCTUnwrap(meshes.top(at: p))
+            return sleeve.isEdge(mesh: on.grip.mesh, flat: on.point, player: size, within: 0.25)
+        }
+        let open = after(1)
+        XCTAssertTrue(try isEdge(XCTUnwrap(open.shown(CGPoint(x: flat.width * 0.98, y: 100))), open))
+        XCTAssertFalse(try isEdge(XCTUnwrap(open.shown(queue)), open))
+        XCTAssertFalse(try isEdge(XCTUnwrap(open.shown(player)), open))
+
+        // Dragged right it goes behind, and the player is on top, all of it.
+        sleeve.bend(from: sleeve.fold, by: 1000, player: size)
+        let behind = after(1)
+        try assertFound(player, in: behind)
+        try assertFound(CGPoint(x: flat.width * 0.02, y: 100), in: behind)
+        XCTAssertNil(behind.shown(queue))
+        XCTAssertEqual(after(1), behind, "it stays as it is left")
+        // Turned round, the cover on the other page is out.
+        sleeve.turning.turn(CGVector(dx: 400, dy: 0), in: 0.02); sleeve.turning.letGo(after: 1)
+        XCTAssertNil(after(1).shown(player))
+
+        // Dragged left it goes over the player: the cover is on top, and its free edge is at the left.
+        sleeve.turnOver()
+        XCTAssertEqual(after(60), open)
+        sleeve.bend(from: sleeve.fold, by: -1000, player: size)
+        let shut = after(1), under = try XCTUnwrap(shut.shown(player))
+        XCTAssertNil(shut.flat(at: under))
+        XCTAssertTrue(try isEdge(XCTUnwrap(shut.shown(CGPoint(x: flat.width * 0.02, y: 100))), shut))
+        XCTAssertFalse(try isEdge(under, shut))
     }
 
     /// From wherever the pointer looks, the player and the queue are found, each where it is drawn, and it comes to rest.
@@ -185,10 +220,11 @@ final class PlexampShapeTests: XCTestCase {
             for (shape, motion) in [(PlexampSkinShape.solid, PlexampSolid() as PlexampShapeMotion), (.gatefold, PlexampGatefold()), (.diorama, PlexampDiorama())] {
                 let window = CGRect(x: 0, y: 0, width: size.width + shape.room * 2, height: size.height + shape.room * 2)
                 var past: CGFloat = 0
-                for frame in 0..<200 {
-                    if let solid = motion as? PlexampSolid { solid.turn(CGVector(dx: 9, dy: frame < 100 ? 9 : -9), in: 0.02) }
+                for frame in 0..<800 {
+                    if let turned = motion as? PlexampTurnedMotion { turned.turning.turn(CGVector(dx: 9, dy: frame % 200 < 100 ? 9 : -9), in: 0.02) }
+                    // Through each fold, turned right round twice at it.
+                    if let sleeve = motion as? PlexampGatefold { sleeve.bend(from: Double(frame) * 0.45 - 180, by: 0, player: size) }
                     (motion as? PlexampDiorama)?.look(from: SIMD2(frame % 100 < 50 ? 1 : -1, frame < 100 ? 1 : -1))
-                    if frame == 50 { (motion as? PlexampGatefold)?.turnOver() }
                     for v in motion.meshes(player: size, .init(elapsed: 0.02)).flatMap(\.vertices) {
                         past = max(past, -CGFloat(v.shown.x), -CGFloat(v.shown.y), CGFloat(v.shown.x) - window.maxX, CGFloat(v.shown.y) - window.maxY)
                     }

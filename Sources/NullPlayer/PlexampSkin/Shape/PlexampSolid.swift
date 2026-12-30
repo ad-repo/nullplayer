@@ -4,71 +4,28 @@ import simd
 
 /// The Solid shape: a thick slab with the player on its front and the queue on its back. It is still until it is turned
 /// by hand or flipped over, and stays as it is left.
-final class PlexampSolid: PlexampShapeMotion {
+final class PlexampSolid: PlexampTurnedMotion {
     static let room: CGFloat = 72
     /// The pose it starts in and flips back to, in degrees: turned enough for its side to show.
     private static let rest = (x: 7.0, y: -26.0)
-    private static let steepest = 40.0
 
-    private var x = rest.x, y = rest.y
-    /// Degrees a second, once let go.
-    private var speed = 0.0
-    /// The angle a flip is on its way to.
-    private var goal: Double?
-    private var isHeld = false
+    var turning = PlexampTurning(x: rest.x, y: rest.y, steepest: 40)
 
     /// The slab's size for a player of `size`: `aspect` times as wide as tall, or narrower with its window.
     static func body(_ size: CGSize, aspect: Double) -> CGSize { CGSize(width: min(size.width, (size.height * aspect).rounded()), height: size.height) }
 
-    /// Turns it by a drag of `by` window points, that took `seconds`.
-    func turn(_ by: CGVector, in seconds: Double) {
-        isHeld = true
-        goal = nil
-        let turned = Double(by.dx) * 0.45
-        y += turned
-        x = max(-Self.steepest, min(Self.steepest, x - Double(by.dy) * 0.3))
-        speed = speed * 0.5 + turned / max(seconds, 0.004) * 0.5
-    }
-
-    /// Lets it go, to run on if it was still moving.
-    func letGo(after seconds: Double) {
-        isHeld = false
-        if seconds > 0.1 { speed = 0 }
-        speed = max(-900, min(900, speed))
-    }
-
     var turnTitle: String? { "Turn Over" }
 
     func turnOver() {
-        isHeld = false
-        speed = 0
-        goal = (((goal ?? y) - Self.rest.y) / 180).rounded() * 180 + 180 + Self.rest.y
-    }
-
-    private func step(_ moment: PlexampShapeMoment) {
-        let time = min(0.05, max(0, moment.elapsed))
-        if let goal {
-            let share = moment.isStill ? 1 : 1 - exp(-7 * time)
-            y += (goal - y) * share
-            x += (Self.rest.x - x) * share
-            if abs(goal - y) < 0.05 {
-                // Whole turns are dropped, or a pose come back to would differ in its last digits.
-                (x, y) = (Self.rest.x, goal - 360 * ((goal + 180) / 360).rounded(.down))
-                self.goal = nil
-            }
-        } else if !isHeld, speed != 0 {
-            y += speed * time
-            speed *= exp(-4 * time)
-            if moment.isStill || abs(speed) < 2 { speed = 0 }
-        }
+        turning.go(toX: Self.rest.x, y: (((turning.goal?.y ?? turning.y) - Self.rest.y) / 180).rounded() * 180 + 180 + Self.rest.y)
     }
 
     func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
-        step(moment)
+        turning.step(moment)
         let body = Self.body(size, aspect: moment.aspect), w = Float(body.width), h = Float(body.height)
         let thick = min(w, h) * 0.12, bevel = thick * 0.22, radius = min(w, h) * 0.09
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: max(w, h) * 3)
-        let turn = PlexampEye.turn(x: x, y: y)
+        let turn = PlexampEye.turn(x: turning.x, y: turning.y)
         var meshes = [rim(w, h, thick: thick, bevel: bevel, radius: radius, eye, turn)]
         for isBack in [false, true] {
             let side: Float = isBack ? -1 : 1, normal = turn * SIMD3(0, 0, side)
