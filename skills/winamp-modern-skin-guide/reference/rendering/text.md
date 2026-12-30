@@ -8,6 +8,12 @@ clamp, content resolution, width incl. `leftpadding`/`rightpadding`); it hangs o
 because the runtime must be able to measure before any renderer exists — the dump harness runs the
 scripts first.
 
+A negative `rightpadding` moves the text's right edge in by its size, drawn and measured alike
+(`WasabiTextMetrics.padding(of:)`). Big Bento's title is settled on a Winamp screenshot. Winamp Modern's
+`leftpadding="5" rightpadding="-5"` title is centred in its display on the skin's bundled screenshot (taken in WACUP; the
+title font fitted to it at a 386 px window: the string starts at x=15, where centring gives 16 and a 5 px
+shift 21). The 10 px its left-aligned shade titles lose is inferred.
+
 Two auto-sizing rules in the renderer, both only when the object declares no `w`: a group with
 `autowidthsource="<id>"` takes the width of the descendant it names, and a `<text>` takes its own
 content's width. A source that is not text answers its declared `w`, else the bitmap it draws at
@@ -212,7 +218,10 @@ render is the ground truth for this kind of thing):
   9 of the 17 skins, 54 of them `top`: Defix's songticker and Infoticker, every readout in Nokia
   5220's screen, multipass's whole display. A **named** alignment keeps the clamp at zero, so an
   oversized `valign="bottom"` readout starts at its box's top rather than above it — a skin that
-  names an edge is asking for the string to sit against it, not to leave the box. **Centring is not
+  names an edge is asking for the string to sit against it, not to leave the box. **A single TrueType
+  line at `bottom` is drawn at the top**, as a Winamp screenshot shows Big Bento's song info; a wrapped
+  paragraph keeps the bottom edge. A bitmap font keeps it too, untested rather than on evidence: no
+  screenshot shows one at `bottom` (Winamp3 Default's `PLTime`). **Centring is not
   clamped** (B144): a line taller than its box is centred in it, half the overflow above and half
   below. See *A line is centred in the cell the skin declared* below.
   **The bitmap-font sheet path shares this**, and used to be pinned to `frame.minY` — that is
