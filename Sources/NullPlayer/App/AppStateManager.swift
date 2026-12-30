@@ -249,6 +249,12 @@ class AppStateManager {
         /// ends of an empty window. Only the size is skin-specific; the position is the user's and
         /// restores either way.
         var winampModernSkinName: String?
+        /// The skin's canvas behind `mainWindowFrame` in `winampModern` mode, in skin pixels: the frame
+        /// is this at the UI Size in force, rounded, which below 100% does not divide back. nil with no
+        /// skin loaded, and in a state from before it was recorded. Read through `winampModernCanvas`.
+        /// Whole pixels, since a fractional canvas costs a frame script a pixel per read
+        /// (`hostWindowDidResize`): a size dragged above 100% can come back a point off, once.
+        var winampModernMainCanvas: String?
         var playlistWindowFrame: String?
         var equalizerWindowFrame: String?
         var plexBrowserWindowFrame: String?
@@ -364,7 +370,7 @@ class AppStateManager {
             // v2 fields
             case uiScaleLevel, uiFreeScale, rolledUpWindows, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
             case browserBrowseMode, uiMode, savedInModernMode
-            case winampModernSkinName
+            case winampModernSkinName, winampModernMainCanvas
             case stateVersion
         }
 
@@ -402,6 +408,7 @@ class AppStateManager {
             // which skin that frame came from" — the safe answer, since it makes the size fall back
             // to the skin's own.
             winampModernSkinName = try container.decodeIfPresent(String.self, forKey: .winampModernSkinName)
+            winampModernMainCanvas = try container.decodeIfPresent(String.self, forKey: .winampModernMainCanvas)
             playlistWindowFrame = try container.decodeIfPresent(String.self, forKey: .playlistWindowFrame)
             equalizerWindowFrame = try container.decodeIfPresent(String.self, forKey: .equalizerWindowFrame)
             plexBrowserWindowFrame = try container.decodeIfPresent(String.self, forKey: .plexBrowserWindowFrame)
@@ -493,6 +500,15 @@ class AppStateManager {
             stateVersion = try container.decodeIfPresent(Int.self, forKey: .stateVersion) ?? 1
         }
         
+        /// The canvas a `.wal` main window of `frameSize` showed. A state that recorded none has only
+        /// the frame, at the user's UI Size. One the skin had raised (`setUIScaleLevelForSkin`) went
+        /// unrecorded, so such a state can open too large once.
+        func winampModernCanvas(frameSize: NSSize) -> NSSize {
+            if let winampModernMainCanvas { return NSSizeFromString(winampModernMainCanvas) }
+            let scale = uiScaleLevel.scaleFactor
+            return NSSize(width: (frameSize.width / scale).rounded(), height: (frameSize.height / scale).rounded())
+        }
+
         // Standard memberwise initializer for saving state
         init(
             isPlaylistVisible: Bool,
@@ -748,6 +764,8 @@ class AppStateManager {
             // another skin entirely.
             winampModernSkinName: (wm.mainWindowController as? WinampModernMainWindowController)?.loadedSkinName
         )
+        state.winampModernMainCanvas = (wm.mainWindowController as? WinampModernMainWindowController)?
+            .mainWindowSize(atScale: 1).map(NSStringFromSize)
         for feature in WindowManager.CenterStackFeature.allCases {
             state[keyPath: feature.savedVisibility] =
                 wm.visibilityForStateSaving(feature, current: wm.isCenterStackWindowVisible(feature))
@@ -1262,11 +1280,24 @@ class AppStateManager {
     ///
     /// A state written before the skin name was recorded decodes as `nil`, which never matches a
     /// loaded skin, so old saved states fall back to the skin's own size — the safe direction.
+    ///
+    /// With no skin loaded the window is the error placeholder, whose size is its own at any UI Size.
+    ///
+    /// This runs before UI Size is restored, which then multiplies the canvas. So `savedCanvas` is what
+    /// comes back, at the scale in force now: with the saved size taken verbatim, a window at 150%
+    /// opened 1.5× larger at every launch.
     static func mainFrameForRestore(saved: NSRect, ownSize: NSSize, savedUnderSkin: String?,
-                                    loadedSkin: String?, isWinampModern: Bool) -> NSRect {
-        guard isWinampModern, savedUnderSkin != loadedSkin else { return saved }
-        return NSRect(x: saved.minX, y: saved.maxY - ownSize.height,
-                      width: ownSize.width, height: ownSize.height)
+                                    loadedSkin: String?, isWinampModern: Bool,
+                                    savedCanvas: NSSize, currentScale: CGFloat) -> NSRect {
+        guard isWinampModern else { return saved }
+        let size: NSSize
+        if let loadedSkin, savedUnderSkin == loadedSkin {
+            size = NSSize(width: (savedCanvas.width * currentScale).rounded(),
+                          height: (savedCanvas.height * currentScale).rounded())
+        } else {
+            size = ownSize
+        }
+        return NSRect(x: saved.minX, y: saved.maxY - size.height, width: size.width, height: size.height)
     }
 
     /// Every attached screen's visible frame, in the coordinate space saved frames are in.
@@ -1353,18 +1384,21 @@ class AppStateManager {
             let stored = correctedMainFrame ?? NSRectFromString(frameString)
             if stored != .zero {
                 let isWinampModern = wm.uiMode == .winampModern
-                let loadedSkin = (controller as? WinampModernMainWindowController)?.loadedSkinName
+                let walController = controller as? WinampModernMainWindowController
+                let loadedSkin = walController?.loadedSkinName
                 // The skin has already sized this window to its own layout by now, so its current
                 // size is the one to keep when the saved frame belongs to a different skin.
                 let saved = Self.mainFrameForRestore(saved: stored,
                                                      ownSize: window.frame.size,
                                                      savedUnderSkin: state.winampModernSkinName,
                                                      loadedSkin: loadedSkin,
-                                                     isWinampModern: isWinampModern)
+                                                     isWinampModern: isWinampModern,
+                                                     savedCanvas: state.winampModernCanvas(frameSize: stored.size),
+                                                     currentScale: walController?.skinScale ?? 1)
                 if saved != stored {
-                    NSLog("AppStateManager: main frame %@ was saved under skin %@ — keeping %@'s own %@",
+                    NSLog("AppStateManager: main frame %@ saved under skin %@ restores as %@ under %@",
                           NSStringFromRect(stored), state.winampModernSkinName ?? "(unknown)",
-                          loadedSkin ?? "(none)", NSStringFromSize(window.frame.size))
+                          NSStringFromRect(saved), loadedSkin ?? "(none)")
                 }
                 // Restoring verbatim is what brought a 500×500 `.wal` window back as 376×182 (R1):
                 // the saved frame is honoured for position, but the window that owns it decides which

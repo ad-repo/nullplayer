@@ -69,9 +69,6 @@ extension AIMPSkinControl.Text {
         display = .resolve(caption: props["Caption"]?.reference, template: template, bindings: bindings, index: index)
         running = Self.running(template: template, bindings: bindings, index: index)
         alignment = AIMPSkinTextAlign(props["Alignment"]?.reference ?? props["TextAlign"]?.reference)
-        // `.acs3`'s `TextAlign` other than left counts too: such a label is not the left-aligned
-        // one AIMP sized to its text (`AIMPSkinLayout.autoSized`).
-        declaresAlignment = props["Alignment"] != nil || AIMPSkinTextAlign(props["TextAlign"]?.reference).map { $0 != .left } == true
         isLeftJustified = AIMPSkinTextAlign(props["Alignment"]?.reference) == .left
         wraps = props["WordWrap"]?.reference == "True" || props["Layout"]?.reference == "MultiLine"
         centresLines = props["AlignmentVertical"]?.reference == "taVerticalCenter"
@@ -79,7 +76,6 @@ extension AIMPSkinControl.Text {
         let autoSize = Set((props["AutoSize"]?.reference ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
         sizesHeight = autoSize.contains("csHeight")
         sizesWidth = autoSize.contains("csWidth")
-        declaresAutoSize = props["AutoSize"] != nil
     }
 }
 

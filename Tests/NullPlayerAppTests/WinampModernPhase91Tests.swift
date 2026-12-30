@@ -188,7 +188,8 @@ final class WinampModernPhase91Tests: XCTestCase {
         let kept = AppStateManager.mainFrameForRestore(saved: saved, ownSize: NSSize(width: 800, height: 600),
                                                        savedUnderSkin: "some-other-skin",
                                                        loadedSkin: "cpro2_dark_aluminum",
-                                                       isWinampModern: true)
+                                                       isWinampModern: true,
+                                                       savedCanvas: saved.size, currentScale: 1)
         XCTAssertEqual(kept.size, NSSize(width: 800, height: 600))
         XCTAssertEqual(kept.minX, saved.minX, "position is still the user's")
     }
@@ -199,7 +200,8 @@ final class WinampModernPhase91Tests: XCTestCase {
         let saved = NSRect(x: 241, y: 614, width: 275, height: 116)
         XCTAssertEqual(AppStateManager.mainFrameForRestore(saved: saved, ownSize: NSSize(width: 800, height: 600),
                                                            savedUnderSkin: "a", loadedSkin: "b",
-                                                           isWinampModern: false),
+                                                           isWinampModern: false,
+                                                           savedCanvas: saved.size, currentScale: 1),
                        saved)
     }
 

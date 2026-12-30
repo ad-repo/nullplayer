@@ -204,6 +204,35 @@ final class WinampModernB144Tests: XCTestCase {
         XCTAssertEqual(try bottom(font: "no.such.font", valign: "top"), 12)
         XCTAssertEqual(try bottom(font: "no.such.font", valign: "center"), try bottom(font: "Arial", valign: "center"),
                        "a centred line is not moved")
+        XCTAssertEqual(try bottom(font: "Arial", valign: "bottom"), try bottom(font: "Arial", valign: "top"),
+                       "Big Bento's song info, on Winamp's screenshot")
+    }
+
+    // MARK: - A negative right padding
+
+    /// Big Bento's title says `rightpadding="-3"` where the text it swaps with says `offsetx="-3"`.
+    func testANegativeRightPaddingMovesTheTextIn() throws {
+        func ink(_ attributes: String) throws -> ClosedRange<CGFloat> {
+            let scene = try makeScene(canvas: CGSize(width: 100, height: 20), markup: """
+                  <text x="0" y="0" w="100" h="20" font="Arial" fontsize="14" text="HHH" \(attributes)/>
+            """)
+            return try XCTUnwrap(scene.inkColumns())
+        }
+        XCTAssertEqual(try ink(#"align="right" rightpadding="-3""#), try ink(#"align="right" offsetx="-3""#))
+        XCTAssertEqual(try ink(#"align="center" leftpadding="5" rightpadding="-5""#), try ink(#"align="center""#),
+                       "Winamp Modern's title is centred in its display, on the skin's own screenshot")
+    }
+
+    /// Drawn and measured alike, so a box sized from the measurement fits its string.
+    func testANegativeRightPaddingMeasuresAsItDraws() throws {
+        func width(_ padding: String) throws -> CGFloat {
+            let scene = try makeScene(canvas: CGSize(width: 100, height: 20), markup: """
+                  <text id="label" x="0" y="0" h="20" fontsize="14" text="HHH" rightpadding="\(padding)"/>
+            """)
+            return try XCTUnwrap(scene.renderer.sceneNodes().first { $0.object.xmlID == "label" }).frame.width
+        }
+        XCTAssertEqual(try width("-3"), try width("3"))
+        XCTAssertEqual(try width("-3"), try width("0") + 3)
     }
 
     // MARK: - The frame round the embedded playlist (#1260)

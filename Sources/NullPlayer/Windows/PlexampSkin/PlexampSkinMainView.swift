@@ -32,6 +32,9 @@ final class PlexampSkinMainView: NSView {
     private var hovered: PlexampRenderer.ControlKey?
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
+    /// Told the skin's name and its kept variables (`PlexampMachine.kept`) whenever one of them changes.
+    var onKept: ((_ skin: String, _ values: [String: Double]) -> Void)?
+    private var lastKept: [String: Double] = [:]
 
     /// What a press is doing. Each case is one transition's result; `mouseDragged` and `mouseUp` switch on it.
     enum Gesture {
@@ -98,6 +101,7 @@ final class PlexampSkinMainView: NSView {
             // other skin's results are ever in it (pipelines are shared, `PlexampShaderPipelines`).
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             frameState.stage = stage
+            lastKept = stage?.machine.kept ?? [:]
             shown = nil
             actions = []
             gesture = .idle
@@ -345,11 +349,19 @@ final class PlexampSkinMainView: NSView {
 
     /// Changes something of the skin's, for the next frame: now, or once the frame being drawn is in.
     func change(_ body: @escaping (PlexampSkinStage) -> Void) {
-        if inFlight { changes.append(body) } else if let stage { body(stage) }
+        if inFlight { changes.append(body) } else if let stage { body(stage); noteKept(stage) }
+    }
+
+    /// With no frame in flight: a key, or the program in the frame just in, may have changed a kept variable.
+    private func noteKept(_ stage: PlexampSkinStage) {
+        let kept = stage.machine.kept
+        guard kept != lastKept else { return }
+        lastKept = kept
+        onKept?(stage.skin.name, kept)
     }
 
     /// Waits for the frame being drawn, if any, and shows it: its picture, its snapshot, whether the skin rests.
-    private func settle() {
+    func settle() {
         guard inFlight else { return }
         frames.sync {}
         let done = frameState.take()
@@ -357,7 +369,10 @@ final class PlexampSkinMainView: NSView {
         defer {
             let waited = changes
             changes = []
-            if let stage { waited.forEach { $0(stage) } }
+            if let stage {
+                waited.forEach { $0(stage) }
+                noteKept(stage)
+            }
         }
         guard let done else { return }
         if let snapshot = done.shown { shown = snapshot }

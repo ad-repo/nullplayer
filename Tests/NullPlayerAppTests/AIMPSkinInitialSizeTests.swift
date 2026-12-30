@@ -132,6 +132,100 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         XCTAssertEqual(try top(of: "Version", [:]), 0, "the last one can grow")
     }
 
+    /// In a form the user sizes, a client that can fill only so much leaves the rest to one that can
+    /// fill any: a tabbed group whose page docks at the left (Groover's sidebar), and one whose parts are all
+    /// capped (Red Bias's track info, at the right in AIMP 5.40). One that only holds a docked key
+    /// still shares (Unfavourable's title bar), as every client does in a form of one size.
+    func testAClientGrowsNoFurtherThanWhatItHoldsCanFill() throws {
+        func side(_ side: String, sizable: Bool = true, page: [String: String] = [:]) throws -> CGFloat {
+            let row = item("Root", ["Alignment": "laClient"].merging(sizable ? ["SizingHitTestAreaWidth": "5"] : [:]) { $1 },
+                           side + item("Page", ["Alignment": "laClient", "AlignmentLevel": "1", "SizeMinimal": "100,0"].merging(page) { $1 }))
+            let loaded = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", "<layout><items>\(row)</items></layout>")]))
+            let rects = try XCTUnwrap(AIMPSkinRenderer.frame(loaded, size: CGSize(width: 1000, height: 400),
+                                                             host: AIMPSkinHostState(), state: AIMPSkinState())).namedRects
+            let width = try XCTUnwrap(rects["Side"]).width
+            XCTAssertEqual(try XCTUnwrap(rects["Page"]).width, 1000 - width, "the page fills the rest")
+            return width
+        }
+        let docked = item("Menu", ["Alignment": "laLeft", "SizeMinimal": "320,0"])
+        let group = item("Side", ["Alignment": "laClient"], class: "LayoutTabbedGroup", docked)
+        XCTAssertEqual(try side(group), 320)
+        XCTAssertGreaterThan(try side(group, sizable: false), 320)
+        // Sized by its `Size` alone, which its least leaves out, the page keeps its slot, margins and all.
+        let own = item("Menu", ["Alignment": "laLeft", "Size": "320,0", "AlignmentMargins": "10,0,5,0"])
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], class: "LayoutTabbedGroup", own)), 335)
+        let info = item("Info", ["Alignment": "laClient", "SizeMinimal": "200,0", "SizeMaximal": "200,0"])
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], info)), 200)
+        let uncapped = item("Info", ["Alignment": "laClient", "SizeMaximal": "200,0"]) + docked.replacingOccurrences(of: "Menu", with: "Key")
+        XCTAssertGreaterThan(try side(item("Side", ["Alignment": "laClient"], uncapped)), 320, "one part has no cap")
+        let growing = item("Info", ["Alignment": "laClient", "SizeMinimal": "50,0", "SizeMaximal": "200,0"])
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], growing)), 200, "it grows to its cap")
+        XCTAssertGreaterThan(try side(item("Side", ["Alignment": "laClient"], docked)), 320)
+        // A panel docked along the row takes the room it is laid in, whatever the parts in it stop at.
+        let key = item("Key", ["Alignment": "laLeft", "Size": "320,0", "AlignmentMargins": "10,0,5,0"],
+                       item("Ink", ["Alignment": "laRight", "SizeMinimal": "100,20", "SizeMaximal": "100,0", "Color": "-1"]))
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], key)), 335)
+        // What it holds counts as it is docked: down a column, clients take the widest one's; along a row, they add up.
+        func capped(_ name: String, _ width: Int) -> String { item(name, ["Alignment": "laClient", "SizeMinimal": "50,20", "SizeMaximal": "\(width),0"]) }
+        let two = capped("One", 200) + capped("Two", 150)
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient", "LayoutDirection": "ldVertical"], two)), 200)
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient", "LayoutDirection": "ldHorizontal"], two)), 350)
+        // A client's own `Size` stops it as its `SizeMaximal` does.
+        let sized = item("One", ["Alignment": "laClient", "Size": "200,0"])
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], sized)), 200)
+        // A docked page with no size of its own fills its group, so it bounds nothing.
+        let filling = item("Menu", ["Alignment": "laLeft"], item("Key", ["Alignment": "laClient", "SizeMinimal": "320,0"]))
+        XCTAssertGreaterThan(try side(item("Side", ["Alignment": "laClient"], class: "LayoutTabbedGroup", filling)), 320)
+        // With no client left to fill any room, each grows as before: beside a page that stops at 500, none is left blank.
+        XCTAssertEqual(try side(group, page: ["Color": "-1", "SizeMaximal": "500,0"]), 610)
+    }
+
+    /// A client whose docked form holds an item named like the site that holds it is asked once how much it can fill.
+    func testAClientThatHoldsItselfIsMeasuredOnce() throws {
+        let site = item("Site", ["Alignment": "laClient", "ControlName": "PlaylistFrame", "SizeMinimal": "50,0"], class: "LayoutDockSite")
+        let row = item("Root", ["Alignment": "laClient", "SizingHitTestAreaWidth": "5"], site + item("Page", ["Alignment": "laClient", "SizeMinimal": "100,0"]))
+        let docked = item("Site", ["Alignment": "laClient", "SizeMinimal": "50,0"], class: "LayoutDockSite")
+        let loaded = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", "<layout><items>\(row)</items></layout>"), ("PlaylistFrame.xml", "<layout><items>\(docked)</items></layout>"),
+        ]))
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: loaded, host: AIMPSkinHostState(), state: AIMPSkinState()))
+        XCTAssertNotNil(layout.tree(size: CGSize(width: 1000, height: 400)))
+        let holder = try XCTUnwrap(loaded.index.form(nil)?.item(named: "Site"))
+        XCTAssertNil(layout.usableRoom(holder, horizontal: true))
+    }
+
+    /// A side panel `AutoHide` shows only in a wider deck than its `SizeMaximal` allows takes no height:
+    /// Red House's cover had 240 blank px under it for two of them (AIMP 5.40: none, at 1000 and 1700 px).
+    func testAPanelTooWideADeckEverShowsTakesNoHeight() throws {
+        func height(_ most: String) throws -> CGFloat {
+            let side = item("Info", ["Alignment": "laLeft", "AutoHide": "True", "AutoHideParentSizeThreshold": "460", "SizeMinimal": "230,240"])
+            let deck = item("Deck", ["SizeMaximal": most, "SizeMinimal": "200,230"], item("Cover", ["SizeMinimal": "200,230"]) + side)
+            let loaded = try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", "<layout><items>\(deck)</items></layout>")]))
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: loaded, host: AIMPSkinHostState(), state: AIMPSkinState()))
+            let made = try XCTUnwrap(loaded.index.byName["Deck"].flatMap { if case .item(let item) = $0 { item } else { nil } })
+            // Drawn in a wider window by the same rule as it is measured.
+            let shown = layout.layout(made, in: CGRect(x: 0, y: 0, width: 1000, height: 500)).contains { $0.0.name == "Info" }
+            XCTAssertEqual(shown, most == "500,0")
+            return layout.size(made).height
+        }
+        XCTAssertEqual(try height("400,0"), 230)
+        XCTAssertEqual(try height("500,0"), 470, "a deck that can reach it keeps their room")
+    }
+
+    /// AIMP 5.40 ends a fixed label's long text in "..." in the box the skin gave it (Groover's row of
+    /// frequencies, which ran over the preamp's); only one with `AutoSize` is as wide as its text.
+    func testAFixedLabelKeepsItsBox() throws {
+        func width(_ properties: String) throws -> CGFloat {
+            let label = #"<controls><control class="TextDisplay" name="Text"><properties><property name="Template" value="31   63   87   128   175   250"/>\#(properties)</properties></control></controls>"#
+            let loaded = try skin(item("Pane", ["Alignment": "laClient"]).replacingOccurrences(of: "<items></items></item>", with: "<items></items>\(label)</item>"))
+            let control = try XCTUnwrap(loaded.index.byName["Text"].flatMap { if case .control(let control) = $0 { control } else { nil } })
+            let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: loaded, host: AIMPSkinHostState(), state: AIMPSkinState()))
+            return layout.autoSized(CGRect(x: 0, y: 0, width: 40, height: 20), control).width
+        }
+        XCTAssertEqual(try width(""), 40)
+        XCTAssertGreaterThan(try width(#"<property name="AutoSize" value="csWidth"/>"#), 40)
+    }
+
     /// A wrapping text sized to its lines is measured in the box it is painted in: its picture's
     /// content margins narrow it, and their top and bottom add to its height.
     func testWrappedTextIsMeasuredInsideItsContentMargins() throws {
