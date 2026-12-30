@@ -38,6 +38,18 @@ final class WinampModernB138Tests: XCTestCase {
 
     // MARK: - The defect
 
+    /// The library page is recorded as the player leaves a layout, so the hook has to run while the
+    /// outgoing layout is still the active one: a shade has no library holder to read.
+    func testALayoutSwitchIsAnnouncedWhileTheOutgoingLayoutIsStillUp() throws {
+        let scene = try makeTwoLayoutScene()
+        scene.view.activateLayout(id: "normal")
+        var outgoing: String?
+        scene.view.willSwitchLayout = { [weak view = scene.view] in outgoing = view?.renderer.layout.xmlID }
+        scene.view.activateLayout(id: "shade")
+        XCTAssertEqual(outgoing, "normal")
+        XCTAssertEqual(scene.view.renderer.layout.xmlID, "shade")
+    }
+
     /// The whole bug in one assertion. Part-way through a layout switch the baseline must already be
     /// empty, because that is the instant a skin's own geometry settle runs a diffing pass — and with
     /// the outgoing layout still in the baseline, every object of it is declared vanished.

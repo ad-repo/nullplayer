@@ -809,6 +809,7 @@ Two things about the embedded case that are easy to get wrong:
   with its own library window opens nothing at launch. Not on a skin with a ClassicPro tab strip
   (`ClassicProTabStrip`): the strip restores its own tabs, and the reveal would pull a Media Library
   tab the user closed back in (B350). Nor when the library page was closed as the skin last went away
+  or the player last left a layout that holds it, such as for its shade
   (`WinampModernSkinState.libraryPageWasShown`): Big Bento remembers its own collapsed player, and
   the reveal opened the library in it at every launch.
 

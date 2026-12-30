@@ -332,6 +332,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             view.isPlayerView = true
             view.willReconcileSurfaces = { [weak self] in self?.enforceEmbeddedPageExclusivity() }
             view.didClickInWindow = { [weak self] id in self?.dismissTransientContainers(except: id) }
+            view.willSwitchLayout = { [weak self] in self?.recordEmbeddedLibraryPage() }
             view.canvasSizeDidChange = { [weak self] size in
                 // A layout switch swaps the active layout, and with it the limits this window obeys.
                 self?.resizeWindow(to: size, reason: "canvasSizeDidChange")
@@ -2799,13 +2800,11 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
 
     /// The app is quitting, and no `.wal` script hears `onScriptUnloading` then.
     func prepareForTermination() {
-        classicProTabs?.recordClosedTabs()
-        recordEmbeddedLibraryPage()
+        recordPagesForNextLaunch()
     }
 
     private func tearDownSkin() {
-        recordEmbeddedLibraryPage()
-        classicProTabs?.recordClosedTabs()
+        recordPagesForNextLaunch()
         classicProTabs = nil
         // A scale the outgoing skin asked for is not owed to the incoming one.
         pendingUIScaleRequest = nil

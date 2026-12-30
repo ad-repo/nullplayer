@@ -352,7 +352,8 @@ final class WindowRestoreGeometryTests: XCTestCase {
             ownSize: NSSize(width: 354, height: 280),
             savedUnderSkin: "Big Bento Modern",
             loadedSkin: "winampmodern566",
-            isWinampModern: true
+            isWinampModern: true,
+            savedCanvas: bentoFrame.size, currentScale: 1
         )
 
         XCTAssertEqual(restored.size, NSSize(width: 354, height: 280))
@@ -372,31 +373,54 @@ final class WindowRestoreGeometryTests: XCTestCase {
                 ownSize: NSSize(width: 354, height: 280),
                 savedUnderSkin: "winampmodern566",
                 loadedSkin: "winampmodern566",
-                isWinampModern: true
+                isWinampModern: true,
+                savedCanvas: dragged.size, currentScale: 1
             ),
             dragged
         )
     }
 
     /// Big Bento at 150%: the frame goes back on before UI Size does, which then multiplies it. Taken
-    /// verbatim, 862×592 reopened at 1940×1332, and its collapsed 166 high at 374.
-    func testAWalFrameSavedAtAnotherUISizeRestoresTheSkinsCanvas() {
-        func restore(_ saved: NSRect, savedScale: CGFloat, currentScale: CGFloat) -> NSRect {
+    /// verbatim, 862×592 reopened at 1940×1332. The canvas comes back whole at every UI Size: worked out
+    /// from the rounded frame, a fixed 115 high came back from 90% as 116, which the skin rejects.
+    func testAWalFrameRestoresTheSkinsCanvasAtTheScaleInForce() {
+        func restore(_ saved: NSRect, canvas: NSSize, currentScale: CGFloat) -> NSRect {
             AppStateManager.mainFrameForRestore(
                 saved: saved, ownSize: NSSize(width: 800, height: 600), savedUnderSkin: "Big Bento",
-                loadedSkin: "Big Bento", isWinampModern: true, savedScale: savedScale, currentScale: currentScale)
+                loadedSkin: "Big Bento", isWinampModern: true, savedCanvas: canvas, currentScale: currentScale)
         }
         let open = NSRect(x: 100, y: 200, width: 1293, height: 888)
-        XCTAssertEqual(restore(open, savedScale: 1.5, currentScale: 1),
+        XCTAssertEqual(restore(open, canvas: NSSize(width: 862, height: 592), currentScale: 1),
                        NSRect(x: 100, y: 496, width: 862, height: 592), "the top-left stays")
-        XCTAssertEqual(restore(open, savedScale: 1.5, currentScale: 1.5), open, "already at that UI Size")
-        XCTAssertEqual(restore(NSRect(x: 0, y: 0, width: 1293, height: 249), savedScale: 1.5, currentScale: 1).height, 166)
-        // A canvas comes back whole from a frame that was rounded to points.
-        for level in UIScaleLevel.allCases where level.scaleFactor >= 1 {
+        let canvas = NSSize(width: 633, height: 115)
+        for level in UIScaleLevel.levels(for: .winampModern) {
             let scale = level.scaleFactor
-            let saved = NSRect(x: 0, y: 0, width: (633 * scale).rounded(), height: (493 * scale).rounded())
-            XCTAssertEqual(restore(saved, savedScale: scale, currentScale: 1).size, NSSize(width: 633, height: 493))
+            let saved = NSRect(x: 0, y: 0, width: (canvas.width * scale).rounded(), height: (canvas.height * scale).rounded())
+            XCTAssertEqual(restore(saved, canvas: canvas, currentScale: 1).size, canvas, level.menuTitle)
+            XCTAssertEqual(restore(saved, canvas: canvas, currentScale: scale), saved, "already at \(level.menuTitle)")
         }
+    }
+
+    /// A state from before the canvas was recorded has only the frame, at the user's UI Size.
+    func testAStateWithoutACanvasWorksItOutFromTheUISize() {
+        var state = AppStateManager.AppState.fixture()
+        state.uiScaleLevel = .p150
+        let frameSize = NSSize(width: 1293, height: 249)
+        XCTAssertEqual(state.winampModernCanvas(frameSize: frameSize), NSSize(width: 862, height: 166))
+        state.winampModernMainCanvas = NSStringFromSize(NSSize(width: 861, height: 165))
+        XCTAssertEqual(state.winampModernCanvas(frameSize: frameSize), NSSize(width: 861, height: 165))
+    }
+
+    /// A skin that failed to load last time and fails again: no name on either side is not "the same
+    /// skin". Scaled as a canvas, the 275×116 error placeholder shrank at every launch at 150%.
+    func testTheErrorPlaceholderKeepsItsOwnSize() {
+        let placeholder = NSRect(x: 100, y: 200, width: 275, height: 116)
+        XCTAssertEqual(
+            AppStateManager.mainFrameForRestore(
+                saved: placeholder, ownSize: placeholder.size, savedUnderSkin: nil, loadedSkin: nil,
+                isWinampModern: true, savedCanvas: NSSize(width: 183, height: 77), currentScale: 1),
+            placeholder
+        )
     }
 
     /// Every state written before the skin name was recorded decodes as `nil`. That never matches a
@@ -408,7 +432,8 @@ final class WindowRestoreGeometryTests: XCTestCase {
             ownSize: NSSize(width: 354, height: 280),
             savedUnderSkin: nil,
             loadedSkin: "winampmodern566",
-            isWinampModern: true
+            isWinampModern: true,
+            savedCanvas: NSSize(width: 1536, height: 878), currentScale: 1
         )
 
         XCTAssertEqual(restored.size, NSSize(width: 354, height: 280))
@@ -501,7 +526,8 @@ final class WindowRestoreGeometryTests: XCTestCase {
                 ownSize: ownSize,
                 savedUnderSkin: "Big Bento Modern",
                 loadedSkin: "winampmodern566",
-                isWinampModern: true
+                isWinampModern: true,
+                savedCanvas: bentoFrame.size, currentScale: 1
             )
         )
     }
@@ -517,7 +543,8 @@ final class WindowRestoreGeometryTests: XCTestCase {
                 ownSize: NSSize(width: 275, height: 116),
                 savedUnderSkin: nil,
                 loadedSkin: "winampmodern566",
-                isWinampModern: false
+                isWinampModern: false,
+                savedCanvas: saved.size, currentScale: 1
             ),
             saved
         )

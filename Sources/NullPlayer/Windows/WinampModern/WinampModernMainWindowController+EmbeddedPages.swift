@@ -100,9 +100,16 @@ extension WinampModernMainWindowController {
         skinView?.needsDisplay = true
     }
 
-    /// Store whether the library page is on screen as the skin goes away, for the next launch's
-    /// `revealEmbeddedLibraryAtStartup`. A ClassicPro strip records its own tabs, and a skin put away
-    /// before its load settled is still restoring its page.
+    /// The skin is going away: store which pages the next launch should find open.
+    func recordPagesForNextLaunch() {
+        classicProTabs?.recordClosedTabs()
+        recordEmbeddedLibraryPage()
+    }
+
+    /// Store whether the library page is on screen, for the next launch's
+    /// `revealEmbeddedLibraryAtStartup`: as the skin goes away, and as the player leaves a layout, since
+    /// a shade it is then quit from has no library to read. A ClassicPro strip records its own tabs, and
+    /// a skin put away before its load settled is still restoring its page.
     func recordEmbeddedLibraryPage() {
         guard classicProTabs == nil, surfaceCoordinator?.isEmbedded(.library) == true,
               let view = skinView, view.scripts.loadHasSettled, let loadedSkin,
