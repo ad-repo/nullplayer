@@ -12,6 +12,14 @@
 - **Bento and Big Bento:** the dividers between the player, the song info and the playlist can be dragged, and
   Big Bento's song info is no longer cut off at the bottom. The song title no longer runs past its display's edge (#1349).
 - **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
+- **AIMP skins:** labels and pages stay in their places (#1352):
+  - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
+    last frequencies of Groover's equalizer.
+  - Groover's pages fill the window beside its sidebar. Now playing and the playlist were pushed to the right,
+    behind a wide blank strip. In Red Bias the cover sits beside the track info, as in AIMP.
+  - A window keeps the size you gave it when you turn to another page, and stays maximized. Groover's window
+    jumped to a different size on each page.
+  - Red House's playlist sits right under the deck. A blank strip as tall as the cover split them while a cover showed.
 
 ## 1.2.0
 

@@ -35,7 +35,7 @@ extension AIMPSkinMainView {
         guard let size = sizing.dragged(to: NSEvent.mouseLocation, scale: uiScale) else { return }
         search.end()
         guard size != sizing.canvas else { return }
-        sizing.canvas = size
+        sizing.resized(to: size)
         invalidateContent()
         renderNow(inPlace: true)
     }
