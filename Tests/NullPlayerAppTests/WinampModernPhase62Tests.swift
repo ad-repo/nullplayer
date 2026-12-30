@@ -335,8 +335,6 @@ final class WinampModernPhase62Tests: XCTestCase {
         XCTAssertEqual(WasabiFrame.position(of: divider.object), 260)
     }
 
-    // MARK: - Fixtures
-
     // MARK: - The library page
 
     /// Never recorded is not "closed": a skin's first launch announces the library as it always has.
@@ -369,6 +367,35 @@ final class WinampModernPhase62Tests: XCTestCase {
         _ = try renderer.activateLayout(id: "shade")
         XCTAssertNil(Controller.showsPage(.library, in: renderer))
     }
+
+    /// Until the load settles the skin is still restoring its page, so a quit then records nothing.
+    @MainActor
+    func testTheLibraryPageIsRecordedOnlyOnceTheLoadHasSettled() throws {
+        let skin = try makeSkin(layout: """
+        <groupdef id="page"><windowholder id="holder" hold="guid:{6B0EDF80-C9A5-11D3-9F26-00C04F39FFC6}"
+                                          x="0" y="0" w="100" h="100"/></groupdef>
+        <layout id="normal" w="200" h="200"><group id="page" x="0" y="0" w="100" h="100" visible="0"/></layout>
+        """)
+        let window = WinampModernSkinWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
+                                            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let controller = WinampModernMainWindowController(window: window)
+        addTeardownBlock { @MainActor in
+            controller.prepareForUITeardown()
+            window.contentView = nil
+        }
+        controller.loadSkin(at: skin.archive.sourceURL)
+        XCTAssertNil(controller.loadFailure)
+        let configuration = try XCTUnwrap(controller.loadedSkin).configuration
+
+        controller.prepareForTermination()
+        XCTAssertNil(WinampModernSkinState.libraryPageWasShown(in: configuration))
+        try XCTUnwrap(controller.skinView).scripts.loadHasSettled = true
+        controller.prepareForTermination()
+        XCTAssertEqual(WinampModernSkinState.libraryPageWasShown(in: configuration), false)
+    }
+
+    // MARK: - Fixtures
 
     private func makeConfiguration() throws -> WinampModernConfiguration {
         let suiteName = "WinampModernPhase62Tests.\(UUID().uuidString)"

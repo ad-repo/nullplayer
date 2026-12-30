@@ -252,6 +252,8 @@ class AppStateManager {
         /// The skin's canvas behind `mainWindowFrame` in `winampModern` mode, in skin pixels: the frame
         /// is this at the UI Size in force, rounded, which below 100% does not divide back. nil with no
         /// skin loaded, and in a state from before it was recorded. Read through `winampModernCanvas`.
+        /// Whole pixels, since a fractional canvas costs a frame script a pixel per read
+        /// (`hostWindowDidResize`): a size dragged above 100% can come back a point off, once.
         var winampModernMainCanvas: String?
         var playlistWindowFrame: String?
         var equalizerWindowFrame: String?
@@ -499,7 +501,8 @@ class AppStateManager {
         }
         
         /// The canvas a `.wal` main window of `frameSize` showed. A state that recorded none has only
-        /// the frame, at the user's UI Size.
+        /// the frame, at the user's UI Size. One the skin had raised (`setUIScaleLevelForSkin`) went
+        /// unrecorded, so such a state can open too large once.
         func winampModernCanvas(frameSize: NSSize) -> NSSize {
             if let winampModernMainCanvas { return NSSizeFromString(winampModernMainCanvas) }
             let scale = uiScaleLevel.scaleFactor
