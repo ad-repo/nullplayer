@@ -11,7 +11,7 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 | File (`Windows/Marble/`) | What it owns |
 |---|---|
 | `MarbleMode.swift` | Settings (`marbleIdleMinutes`, `marbleStyle`, `marbleSize`, `marbleFollowsTilt`), `MarbleSize`, the idle watch, dropping |
-| `../WindowStandIn.swift` | Hiding and restoring the windows, `StandInBlockers` (what blocks a drop); shared with `tamagotchi-mode` |
+| `../WindowStandIn.swift` | Hiding and restoring the windows, `StandInBlockers` (what blocks a drop); shared with `tamagotchi-mode`, the blockers also with `App/Skinning/SkinPerSong.swift` |
 | `MarbleMode+Menu.swift` | The one submenu both menus show |
 | `MarbleFeed.swift` | The live pictures: which window is photographed when |
 | `MarbleFeed+Trace.swift` | The `MARBLE_FEED_TRACE` log (debug builds only) |

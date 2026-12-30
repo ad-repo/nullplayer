@@ -12,8 +12,18 @@ final class SkinPerSongTests: XCTestCase {
         UserDefaults.standard.removePersistentDomain(forName: suite)
     }
 
+    private func song() -> Track { Track(url: URL(fileURLWithPath: "/song.mp3"), title: "Song") }
+
+    private func rows(_ names: [String], shown: String?) -> [SkinCatalog.LocalSkin] {
+        names.map { name in
+            let row = NSMenuItem(title: name, action: nil, keyEquivalent: "")
+            row.state = name == shown ? .on : .off
+            return SkinCatalog.LocalSkin(mode: WindowManager.shared.uiMode, row: row, classicFile: nil)
+        }
+    }
+
     func testOnlyASongAfterAnotherChangesTheSkin() {
-        let first = UUID(), second = UUID()
+        let first = song(), second = song()
         perSong.order = .inOrder
         perSong.songChanged(to: first)
         XCTAssertFalse(perSong.isPending, "the first song of the session")
@@ -23,15 +33,28 @@ final class SkinPerSongTests: XCTestCase {
         XCTAssertFalse(perSong.isPending, "stopped")
         perSong.songChanged(to: second)
         XCTAssertTrue(perSong.isPending)
+        perSong.songChanged(to: nil)
+        XCTAssertFalse(perSong.isPending, "the queue cleared before the change")
+    }
+
+    func testAStationThatReconnectsIsTheSameSong() {
+        func station(_ name: String) -> RadioStation { RadioStation(name: name, url: URL(string: "https://example.com/\(name)")!) }
+        let one = station("one"), two = station("two")
+        perSong.order = .inOrder
+        perSong.songChanged(to: one.toTrack())
+        perSong.songChanged(to: one.toTrack())
+        XCTAssertFalse(perSong.isPending, "one station, two tracks")
+        perSong.songChanged(to: two.toTrack())
+        XCTAssertTrue(perSong.isPending)
     }
 
     func testOffChangesNothingAndTurningItOffDropsAPendingChange() {
-        perSong.songChanged(to: UUID())
-        perSong.songChanged(to: UUID())
+        perSong.songChanged(to: song())
+        perSong.songChanged(to: song())
         XCTAssertFalse(perSong.isPending, "off by default")
         perSong.order = .random
         XCTAssertFalse(perSong.isPending, "turning it on waits for the next song")
-        perSong.songChanged(to: UUID())
+        perSong.songChanged(to: song())
         XCTAssertTrue(perSong.isPending)
         perSong.order = .off
         XCTAssertFalse(perSong.isPending)
@@ -46,13 +69,25 @@ final class SkinPerSongTests: XCTestCase {
         }
     }
 
+    func testEachMenuRowSetsItsOrder() throws {
+        let kept = UserDefaults.standard.object(forKey: SkinPerSong.defaultsKey)
+        defer { UserDefaults.standard.set(kept, forKey: SkinPerSong.defaultsKey) }
+        let rows = try XCTUnwrap(ContextMenuBuilder.skinPerSongMenuItem(order: .off).submenu).items
+        for (row, order) in zip(rows, SkinPerSong.Order.allCases).reversed() {
+            _ = row.target?.perform(row.action, with: row)
+            XCTAssertEqual(SkinPerSong.shared.order, order)
+        }
+    }
+
     func testWhatAChangeWaitsForAndWhatItSkips() {
-        func decide(_ blockers: StandInBlockers = [], standsIn: Bool = false, main: Bool = true, busy: Bool = false) -> SkinPerSong.Decision {
-            SkinPerSong.decision(blockers: blockers, standsIn: standsIn, mainIsShown: main, isBusy: busy)
+        func decide(_ blockers: StandInBlockers = [], standsIn: Bool = false, main: Bool = true, space: Bool = true,
+                    busy: Bool = false) -> SkinPerSong.Decision {
+            SkinPerSong.decision(blockers: blockers, standsIn: standsIn, mainIsShown: main, isOnActiveSpace: space, isBusy: busy)
         }
         XCTAssertEqual(decide(), .change)
         XCTAssertEqual([decide(busy: true), decide(.modal)], [.wait, .wait])
         XCTAssertEqual([decide(standsIn: true), decide(main: false)], [.skip, .skip])
+        XCTAssertEqual([decide(space: false), decide(space: false, busy: true)], [.skip, .skip], "on another Space")
         for blocker in [.noWindows, .compact, .fullScreen, .hidden, .videoPlaying] as [StandInBlockers] {
             XCTAssertEqual(decide(blocker), .skip, "\(blocker)")
             XCTAssertEqual(decide([blocker, .modal], busy: true), .skip, "\(blocker), whatever else goes on")
@@ -79,17 +114,55 @@ final class SkinPerSongTests: XCTestCase {
         XCTAssertEqual((1...5).map { _ in perSong.next(.inOrder, among: [shown, other, third])?.name }, Array(repeating: "Other", count: 5))
     }
 
+    /// The skins shown over `songs` songs in order; one that is `broken` leaves the old one on screen.
+    private func play(_ songs: Int, _ names: [String], broken: Set<String>, shown: inout String?) -> [String] {
+        (0..<songs).map { _ in
+            guard let skin = perSong.next(.inOrder, among: rows(names, shown: shown)) else { return "-" }
+            if !broken.contains(skin.name) { shown = skin.name }
+            perSong.changed(to: skin, among: rows(names, shown: shown))
+            return skin.name
+        }
+    }
+
+    func testInOrderStepsPastAFavoriteThatDoesNotLoad() {
+        var shown: String? = "A"
+        XCTAssertEqual(play(5, ["A", "B", "C"], broken: ["B"], shown: &shown), ["B", "C", "A", "B", "C"])
+        shown = "A"
+        XCTAssertEqual(play(6, ["A", "B", "C", "D"], broken: ["B", "C"], shown: &shown), ["B", "C", "D", "A", "B", "C"], "two in a row")
+        shown = "A"
+        XCTAssertEqual(play(4, ["A", "B", "C"], broken: ["B", "C"], shown: &shown), ["B", "C", "B", "C"], "nothing else loads")
+        shown = nil
+        XCTAssertEqual(play(3, ["A", "B", "C"], broken: ["A"], shown: &shown), ["A", "B", "C"], "from a skin without a star")
+    }
+
+    func testInOrderStepsFromTheSkinTheUserPickedMeanwhile() {
+        let names = ["A", "B", "C", "D"]
+        var shown: String? = "A"
+        XCTAssertEqual(play(1, names, broken: ["B"], shown: &shown), ["B"])
+        shown = "D"
+        XCTAssertEqual(play(3, names, broken: ["B"], shown: &shown), ["A", "B", "C"], "after one that did not load")
+        shown = "A"
+        XCTAssertEqual(play(1, names, broken: [], shown: &shown), ["B"])
+        shown = "A"
+        XCTAssertEqual(play(1, names, broken: [], shown: &shown), ["B"], "back to the skin before the change")
+    }
+
+    func testTwoFavoritesOfOneNameAreOneStep() {
+        var shown: String? = "A"
+        XCTAssertEqual(play(4, ["A", "A", "B", "B"], broken: [], shown: &shown), ["B", "A", "B", "A"])
+        shown = "A"
+        XCTAssertEqual(play(3, ["A", "B", "B", "C"], broken: ["B"], shown: &shown), ["B", "C", "A"], "nor does one that does not load hold it")
+        for order in [.inOrder, .random] as [SkinPerSong.Order] {
+            XCTAssertNil(perSong.next(order, among: rows(["A", "A"], shown: "A")), order.title)
+        }
+    }
+
     /// Every favorite once, in any order, before one comes again, and never the one on screen.
     func testRandomGoesThroughEveryFavoriteBeforeARepeat() {
         let names = ["A", "B", "C", "D", "E", "F"]
         var shown = "A", played = ["A"]
         for _ in 1..<60 {
-            let starred = names.map { name in
-                let row = NSMenuItem(title: name, action: nil, keyEquivalent: "")
-                row.state = name == shown ? .on : .off
-                return SkinCatalog.LocalSkin(mode: WindowManager.shared.uiMode, row: row, classicFile: nil)
-            }
-            guard let next = perSong.next(.random, among: starred)?.name else { return XCTFail("none") }
+            guard let next = perSong.next(.random, among: rows(names, shown: shown))?.name else { return XCTFail("none") }
             XCTAssertNotEqual(next, shown)
             shown = next
             played.append(next)

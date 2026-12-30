@@ -27,6 +27,7 @@ final class SkinLoadingOverlay {
     }
 
     /// Runs `work` with no loader on screen, nor for a load it starts, for a switch the user did not ask for just now.
+    /// While such a load still holds the loader, a skin the user picks shows none either.
     func withoutPanel(_ work: () -> Void) {
         hidesPanel = true
         defer { hidesPanel = false }

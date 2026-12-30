@@ -8,8 +8,8 @@ final class SkinPerSong {
     static let defaultsKey = "changeSkinWithEachSong"
     /// Long enough that skipping through songs changes the skin once, for the song that stays.
     static let delay: TimeInterval = 1.5
-    /// How long after a key press in the app the windows are left alone, so a search is not cut off.
-    static let typingPause: TimeInterval = 4
+    /// How long after a key press or scrolling in the app the windows are left alone, so a search is not cut off.
+    static let inputPause: TimeInterval = 4
 
     enum Decision { case change, wait, skip }
 
@@ -27,10 +27,12 @@ final class SkinPerSong {
     }
 
     private let defaults: UserDefaults
-    private var song: UUID?
+    private var song: String?
     private var pending: Timer?
     /// The favorites the random order has been through (`SkinFavorites.id`), until it has been through all.
     private var seen: Set<String> = []
+    /// The favorite last changed to, and the one on screen right after (nil: none): another one if it did not load.
+    private var last: (pick: String, shown: String?)?
     private var observer: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
@@ -47,17 +49,22 @@ final class SkinPerSong {
 
     /// Once, at launch. The song restored from the last session changes nothing.
     func start(engine: AudioEngine) {
-        song = engine.currentTrack?.id
+        song = engine.currentTrack.map(Self.song)
         observer = NotificationCenter.default.addObserver(forName: .audioTrackDidChange, object: engine, queue: .main) { [weak self] note in
             let track = note.userInfo?["track"] as? Track
-            MainActor.assumeIsolated { self?.songChanged(to: track?.id) }
+            MainActor.assumeIsolated { self?.songChanged(to: track) }
         }
     }
 
+    /// A radio station by its stream: each reconnect makes a new track.
+    private static func song(_ track: Track) -> String { track.isRadioOrigin ? track.url.absoluteString : track.id.uuidString }
+
     /// A song following another. Not the first one, nor the same one again (repeat, a stream that reconnects).
-    func songChanged(to id: UUID?) {
-        guard let id, id != song else { return }
-        defer { song = id }
+    /// Nil when the queue is cleared.
+    func songChanged(to track: Track?) {
+        guard let new = track.map(Self.song) else { return cancel() }
+        guard new != song else { return }
+        defer { song = new }
         guard song != nil, order != .off else { return }
         cancel()
         // The default mode only: an open menu or a drag holds the clock.
@@ -72,8 +79,9 @@ final class SkinPerSong {
     }
 
     private func tick() {
+        let main = WindowManager.shared.mainWindowController?.window
         switch Self.decision(blockers: WindowStandIn.blockers, standsIn: WindowStandIn.current != nil,
-                             mainIsShown: WindowManager.shared.mainWindowController?.window?.isVisible == true,
+                             mainIsShown: main?.isVisible == true, isOnActiveSpace: main?.isOnActiveSpace == true,
                              isBusy: Self.isBusy) {
         case .wait: return
         case .skip: cancel()
@@ -83,35 +91,57 @@ final class SkinPerSong {
         }
     }
 
-    /// `wait` for what is over in a moment; `skip` this song where a change would bring windows back or interrupt.
-    static func decision(blockers: StandInBlockers, standsIn: Bool, mainIsShown: Bool, isBusy: Bool) -> Decision {
-        if standsIn || !mainIsShown || !blockers.subtracting(.modal).isEmpty { return .skip }
+    /// `wait` for what is over in a moment; `skip` this song where a change would bring windows back, or to the
+    /// Space in use, or interrupt.
+    static func decision(blockers: StandInBlockers, standsIn: Bool, mainIsShown: Bool, isOnActiveSpace: Bool, isBusy: Bool) -> Decision {
+        if standsIn || !mainIsShown || !isOnActiveSpace || !blockers.subtracting(.modal).isEmpty { return .skip }
         return isBusy || blockers.contains(.modal) ? .wait : .change
     }
 
-    /// A button held down, a skin still loading, or typing in the app.
+    /// A button held down, a skin still loading, or typing or scrolling in the app. Not a click: the player's
+    /// own Next button is one.
     private static var isBusy: Bool {
         NSEvent.pressedMouseButtons != 0 || SkinLoadingOverlay.shared.isShowing
-            || (NSApp.isActive && CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < typingPause)
+            || (NSApp.isActive && [.keyDown, .scrollWheel].contains {
+                CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < inputPause
+            })
     }
 
     /// Without the loader: it would come up over whatever app is in front.
     private func change() {
-        guard let skin = next(order, among: SkinFavorites().among(SkinCatalog.localSkins())) else { return }
+        func starred() -> [SkinCatalog.LocalSkin] { SkinFavorites().among(SkinCatalog.localSkins()) }
+        guard let skin = next(order, among: starred()) else { return }
         NSLog("SkinPerSong: changing to %@", skin.name)
-        SkinLoadingOverlay.shared.withoutPanel { MenuActions.pick(skin.row) }
+        SkinLoadingOverlay.shared.withoutPanel { skin.apply() }
+        changed(to: skin, among: starred())
     }
 
+    /// After a change, with the rows as they are then.
+    func changed(to skin: SkinCatalog.LocalSkin, among starred: [SkinCatalog.LocalSkin]) {
+        last = (SkinFavorites.id(skin), Self.shown(among: starred))
+    }
+
+    private static func shown(among starred: [SkinCatalog.LocalSkin]) -> String? { starred.first(where: \.isShown).map(SkinFavorites.id) }
+
     /// Nil when the only favorite is on screen already. By `isShown`, not the row's tick: each family
-    /// ticks its own last skin, on screen or not. Random goes through every favorite before one comes again.
+    /// ticks its own last skin, on screen or not. In order steps on from the skin on screen, or from the last
+    /// pick if that did not load. Random goes through every favorite before one comes again.
     func next(_ order: Order, among starred: [SkinCatalog.LocalSkin]) -> SkinCatalog.LocalSkin? {
+        let shown = Self.shown(among: starred)
+        // One row per id: two Original skins of one name are both ticked, and picking either loads the first.
+        var ids: Set<String> = []
+        let skins = starred.filter { ids.insert(SkinFavorites.id($0)).inserted }
+        let others = skins.filter { SkinFavorites.id($0) != shown }
         switch order {
         case .off: return nil
-        case .inOrder: return MenuActions.favoriteSkin(steppingBy: 1, among: starred).flatMap { $0.isShown ? nil : $0 }
+        case .inOrder:
+            let from = last.flatMap { $0.shown == shown ? $0.pick : nil } ?? shown
+            let after = skins.drop { SkinFavorites.id($0) != from }.dropFirst()
+            return after.first { SkinFavorites.id($0) != shown } ?? others.first
         case .random:
-            seen.formUnion(starred.filter(\.isShown).map(SkinFavorites.id))
-            var unseen = starred.filter { !seen.contains(SkinFavorites.id($0)) }
-            if unseen.isEmpty { (seen, unseen) = ([], starred.filter { !$0.isShown }) }
+            if let shown { seen.insert(shown) }
+            var unseen = others.filter { !seen.contains(SkinFavorites.id($0)) }
+            if unseen.isEmpty { (seen, unseen) = ([], others) }
             guard let skin = unseen.randomElement() else { return nil }
             seen.insert(SkinFavorites.id(skin))
             return skin
@@ -124,7 +154,7 @@ extension ContextMenuBuilder {
     static func skinPerSongMenuItem(order: SkinPerSong.Order) -> NSMenuItem {
         let menu = NSMenu()
         for choice in SkinPerSong.Order.allCases {
-            menu.addItem(skinMenuItem(choice.title, #selector(MenuActions.setSkinPerSong(_:)), representedObject: choice.rawValue,
+            menu.addItem(skinMenuItem(choice.title, #selector(MenuActions.setSkinPerSong(_:)), representedObject: choice,
                                       isOn: choice == order))
         }
         let item = NSMenuItem(title: "Change Skin with Each Song", action: nil, keyEquivalent: "")
@@ -135,7 +165,7 @@ extension ContextMenuBuilder {
 
 extension MenuActions {
     @MainActor @objc func setSkinPerSong(_ sender: NSMenuItem) {
-        guard let order = (sender.representedObject as? Int).flatMap(SkinPerSong.Order.init) else { return }
+        guard let order = sender.representedObject as? SkinPerSong.Order else { return }
         SkinPerSong.shared.order = order
     }
 }
