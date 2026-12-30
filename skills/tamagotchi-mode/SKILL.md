@@ -5,7 +5,7 @@ description: Tamagotchi mode — every NullPlayer window gives way to one egg on
 
 # Tamagotchi mode
 
-**Windows ▸ Tamagotchi Mode ▸ Turn Into Tamagotchi**, and the player's right-click menu, in every skin family. It knows
+**Windows ▸ Window Toys ▸ Tamagotchi Mode ▸ Turn Into Tamagotchi** (⇧⌘T), and the player's right-click menu, in every skin family. It knows
 no family; keep it so. Tamagotchi is Bandai's trademark: every user-facing use of the name is `TamagotchiMode.title` or the
 menu item beside it, so it can be changed in one go.
 

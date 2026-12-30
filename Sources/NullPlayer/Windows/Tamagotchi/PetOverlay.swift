@@ -124,7 +124,7 @@ fileprivate final class PetEggView: NSView {
         window?.performDrag(with: event)
     }
 
-    override func menu(for event: NSEvent) -> NSMenu? { ContextMenuBuilder.buildMenu() }
+    override func menu(for event: NSEvent) -> NSMenu? { WindowToys.contextMenu(for: TamagotchiMode.menuItem()) }
 
     /// Rounder below than above.
     private var shell: NSBezierPath {

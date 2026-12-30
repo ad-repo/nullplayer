@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- **Balloon Mode.** **Windows ▸ Window Toys ▸ Balloon Mode** (⇧⌘B) turns every open window into a balloon with the window live on its
+  front, which floats to the top of the screen. Toss them around; double-click one and the windows come back. **Balloon
+  Style** picks Latex, Foil or Hot Air, **Helium Lift** how fast they rise, and **Inflation** how high they
+  float, or a different height for each. On Apple silicon MacBooks moving the Mac makes a
+  breeze that blows them about in three dimensions, stronger the faster it moves.
+
+### Fixes and improvements
+
+- **Window Toys.** Marble Mode, Balloon Mode and Tamagotchi Mode are together under **Windows ▸ Window Toys**, and in the player's
+  right-click menu, with the one that is on ticked. ⇧⌘T now turns the player into the Tamagotchi. Right-click a marble, a balloon
+  or the egg for its own menu; the player's menu is under **NullPlayer** there.
+
 ## 1.2.0
 
 ### New features

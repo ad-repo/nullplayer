@@ -3,6 +3,14 @@ import SceneKit
 
 enum MarbleStyle: String, CaseIterable {
     case glass, fullFace, catsEye, steel
+    case latex, foil, hotAir
+
+    var kind: MarbleKind {
+        switch self {
+        case .glass, .fullFace, .catsEye, .steel: .marble
+        case .latex, .foil, .hotAir: .balloon
+        }
+    }
 
     var title: String {
         switch self {
@@ -10,6 +18,9 @@ enum MarbleStyle: String, CaseIterable {
         case .fullFace: "Full Face"
         case .catsEye: "Cat's-Eye"
         case .steel: "Steel"
+        case .latex: "Latex"
+        case .foil: "Foil"
+        case .hotAir: "Hot Air"
         }
     }
 
@@ -56,8 +67,34 @@ enum MarbleStyle: String, CaseIterable {
             // Metal reflects the room more than glass does.
             _output.color.rgb *= 1.7;
             """
+        // The picture printed on coloured rubber, which lets a little of the desktop through.
+        case .latex: Self.print + """
+            // The dim studio alone leaves the rubber muddy: it glows a little, as a balloon with light through it does.
+            _output.color.rgb = (_output.color.rgb + _surface.diffuse.rgb * (0.3 + 0.35 * max(n.z, 0.0))) * (1.0 - 0.8 * print.a);
+            inner = float4(print.rgb * 0.9, 0.93);
+            """
+        // Printed on the metal, which shines through it. Metal reflects the room more than rubber does.
+        case .foil: Self.print + """
+            _output.color.rgb = (_output.color.rgb * 1.9 + _surface.diffuse.rgb * 0.12) * (1.0 - 0.65 * print.a);
+            inner = float4(print.rgb * 0.85, 1.0);
+            """
+        // A banner on the cloth, which the sun is on.
+        case .hotAir: Self.print + """
+            _output.color.rgb = (_output.color.rgb + _surface.diffuse.rgb * (0.25 + 0.4 * max(n.z, 0.0))) * (1.0 - print.a);
+            inner = float4(print.rgb * 0.95, 1.0);
+            """
         }
     }
+
+    /// The window's picture as `print`, on the side of a balloon that faces the viewer; clear around it.
+    private static let print = """
+        constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+        float3 b = normalize(in.ball);
+        float2 p = b.xy / sqrt(1.0 + max(b.z, 0.0)) * 1.15;
+        float4 print = b.z < 0.0 ? float4(0.0) : art.sample(s, float2(0.5 + p.x * 0.5, 0.5 - p.y * 0.5), level(0.7));
+        print *= step(max(abs(p.x), abs(p.y)), 1.0);
+
+        """
 }
 
 /// A marble's surface: SceneKit's physically based reflections, over an inside the shader looks up
@@ -71,7 +108,8 @@ enum MarbleMaterial {
         return property
     }
 
-    static func make(_ style: MarbleStyle, art picture: SCNMaterialProperty) -> SCNMaterial {
+    static func make(_ style: MarbleStyle, art picture: SCNMaterialProperty, index: Int = 0) -> SCNMaterial {
+        if style.kind == .balloon { return makeBalloon(style, art: picture, index: index) }
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
         let isSteel = style == .steel
@@ -84,7 +122,7 @@ enum MarbleMaterial {
         return material
     }
 
-    private static func shader(_ style: MarbleStyle) -> String {
+    static func shader(_ style: MarbleStyle) -> String {
         """
         #pragma transparent
         #pragma arguments
@@ -135,8 +173,6 @@ enum MarbleMaterial {
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return picture }
         let whole = CGRect(x: 0, y: 0, width: side, height: side)
-        context.setFillColor(CGColor(gray: 0.12, alpha: 1))
-        context.fill(whole)
         // Up to 30 a second for each marble: `.high` took most of the feed's queue, and looks the same on a ball.
         context.interpolationQuality = .medium
         func draw(scale: CGFloat) {
@@ -145,6 +181,13 @@ enum MarbleMaterial {
                                              width: size.width, height: size.height))
         }
         let across = CGFloat(side) / CGFloat(max(picture.width, 1)), up = CGFloat(side) / CGFloat(max(picture.height, 1))
+        // A print has nothing around it: the balloon's colour shows there.
+        if style.kind == .balloon {
+            draw(scale: min(across, up) * 0.94)
+            return context.makeImage() ?? picture
+        }
+        context.setFillColor(CGColor(gray: 0.12, alpha: 1))
+        context.fill(whole)
         draw(scale: max(across, up))
         if style.fillsWithPicture { return context.makeImage() ?? picture }
         context.setFillColor(CGColor(gray: 0, alpha: 0.45))

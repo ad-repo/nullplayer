@@ -1,18 +1,20 @@
 ---
 name: marble-mode
-description: Marble mode — after a while untouched, or from the menu, every NullPlayer window turns into a 3D marble that drops to the bottom of the screen, can be tossed, and brings the windows back on a double-click. Covers how the windows are hidden and keep drawing, the live pictures, the SceneKit physics and its traps, the hand, the four styles and their shader, the MacBook motion sensor, the idle rules, and how to test it offscreen. Use when changing anything in `Windows/Marble/`, or when windows stay invisible or a new window kind does not turn into a marble.
+description: Marble mode — after a while untouched, or from the menu, every NullPlayer window turns into a 3D marble that drops to the bottom of the screen, can be tossed, and brings the windows back on a double-click. Covers how the windows are hidden and keep drawing, the live pictures, the SceneKit physics and its traps, the hand, the four styles and their shader, the MacBook motion sensor, the idle rules, and how to test it offscreen. Use when changing anything in `Windows/Marble/`, or when windows stay invisible or a new window kind does not turn into a marble. Also Balloon mode, the same engine with balloons that rise.
 ---
 
 # Marble mode
 
-**Windows ▸ Marble Mode ▸**, and the player's right-click menu, in every skin family: one marble per open
+**Windows ▸ Window Toys ▸ Marble Mode ▸**, and the player's right-click menu, in every skin family: one marble per open
 window, showing that window live. Off by default (When Idle ▸ Off). It knows no family; keep it so.
 
 | File (`Windows/Marble/`) | What it owns |
 |---|---|
 | `MarbleMode.swift` | Settings (`marbleIdleMinutes`, `marbleStyle`, `marbleSize`, `marbleFollowsTilt`), `MarbleSize`, the idle watch, dropping |
 | `../WindowStandIn.swift` | Hiding and restoring the windows, `StandInBlockers` (what blocks a drop); shared with `tamagotchi-mode` |
-| `MarbleMode+Menu.swift` | The one submenu both menus show |
+| `MarbleMode+Menu.swift` | The one submenu both menus show, and a right-click on a marble |
+| `../WindowToys.swift` | **Window Toys ▸**, its ticks, and the toys' right-click menu |
+| `MarbleKind.swift` | Marbles or balloons: names, key, styles, `BallPhysics`, and how a balloon hangs (`BalloonGeometry`) |
 | `MarbleFeed.swift` | The live pictures: which window is photographed when |
 | `MarbleFeed+Trace.swift` | The `MARBLE_FEED_TRACE` log (debug builds only) |
 | `../NSWindow+KeptDrawing.swift` | Keeps the hidden windows drawing |
@@ -21,7 +23,35 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 | `MarbleGeometry.swift` | Radii, start places, the hand's pull, screen gravity, the Dock's block |
 | `MarbleMaterial.swift` | The four styles, the studio they reflect, the shadow |
 | `MarbleTilt.swift` | The accelerometer and lid sensor in Apple silicon MacBooks |
+| `Breeze.swift` | The wind a moving Mac makes for the balloons, from the accelerometer and gyroscope |
+| `BalloonMaterial.swift` | The balloons' styles: colours, shapes, strings and basket |
+| `MarbleLens.swift` | From the world to the screen and back: flat, or with depth for the balloons |
 | `DockShape.swift` | Where the Dock is: `poll()`, called once a frame |
+
+## Balloon mode
+
+**Windows ▸ Window Toys ▸ Balloon Mode ▸** (⇧⌘B) is a second `MarbleMode` (`MarbleMode.balloons`) with its own settings (`balloonIdleMinutes`,
+`balloonStyle`, `balloonSize`, `balloonLift`, `balloonInflation`, `balloonFollowsTilt`). `WindowStandIn` lets only one of them up at a time, and the idle clock is shared.
+
+- What differs is in `MarbleKind`, and in the looks of its styles (`BalloonMaterial.swift`: latex, foil, hot air). The world asks `BallPhysics`, never the kind.
+- Gravity's sign is turned (`weight` below 0), so a tilted Mac sends balloons to the highest side.
+- The body is a plain ball. Each style's shape is a geometry shader, which hands the point on the ball on as the varying `ball`. SceneKit puts the surface and
+  fragment stages in one function: a local of the same name in both draws magenta, with nothing logged. So the surface stage is in braces; look at the renders. The string or basket is a child of the ball, sized by its
+  scale, with no physics and no hit area. `MarbleWorld` turns the ball upright by itself (`BalloonGeometry.lean`), whatever the body's tumble.
+- The print's art is clear around the picture, so the rubber's colour shows there; the marbles' art has a backdrop.
+
+- **Inflation** takes off part of the lift near a balloon's height (`BalloonGeometry.buoyancy`), along whichever way is up. Below Full the air drifts, so **the drawing
+  never pauses** while such balloons are up; Reduce Motion stops the drift, and then they rest.
+- The hand turns them as it does marbles (a trackball; a flick leaves them spinning). Righting is off until the spin is spent, or it fights the hand.
+- **They have a room with depth** (`MarbleLens`; flat for marbles): the walls lean along the lines of sight, so a balloon against one is seen at the
+  screen's edge at any depth, and a weak pull (`homing`) brings each back to the glass. `MarbleWorld.places` is where each is *seen*; the hand works
+  there and is put back into the world by `lens.placed`.
+- **The breeze** (`Breeze.swift`, on the user's word 2026-12-30): moving the Mac blows the balloons the other way, in all three directions, at a speed in
+  proportion to the Mac's. The accelerometer gives no speed, so its readings less gravity are added up with a leak: a push counts, a steady ride does
+  not. The gyroscope (page 0xFF00 usage 9, same driver keys and report layout, in degrees a second; its sign against the accelerometer's axes measured on a
+  Mac17,2) keeps gravity right through a turn, which would else pass for a push. `Breeze.strength` is the knob. `MarbleWorld.setWind` pushes through
+  the balloon's own `damping`, so it ends at the wind's speed. Marbles get no `onWind`, and the gyroscope stays off for them.
+- `BREEZE_TRACE=1` (debug builds) logs both sensors and the wind at each reading.
 
 ## The live pictures
 
@@ -105,6 +135,7 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
   ever and the ball inside it is turned against that, but for the roll in the plane of the screen. Mapped onto a tumbling
   marble it showed a seam and a bullseye at the pole. A change of style has to run the scene for resting marbles to turn.
 
+- **A right press let go within 4 points is a click**, and opens the menu; beyond that it is a turn.
 - **Turning** (right-drag, ⌥-drag) is the hold with its target left alone, plus the spin the pointer made since the last frame.
   A drag or release belongs to the button that began it: another button's events do not end or move the gesture.
   Movement no frame has seen by the release counts as one more frame, so a quick flick still spins the marble; a release slower

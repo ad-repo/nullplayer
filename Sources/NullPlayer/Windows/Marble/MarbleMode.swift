@@ -15,17 +15,22 @@ enum MarbleSize: String, CaseIterable {
     }
 }
 
-/// Marble mode: after a while untouched, or from the menu, every NullPlayer window turns into a marble
+/// Marble mode, and Balloon mode, which is the same with balloons that rise (`MarbleKind`): after a while untouched, or from the menu, every NullPlayer window turns into a marble
 /// that drops to the bottom of the player's screen. A double-click on any marble brings them all back.
 /// `WindowStandIn` hides the windows and brings them back.
 final class MarbleMode {
-    static let shared = MarbleMode()
+    static let shared = MarbleMode(.marble)
+    static let balloons = MarbleMode(.balloon)
 
     static let idleChoices = [1, 5, 10, 30]
-    private static let idleKey = "marbleIdleMinutes"
-    private static let styleKey = "marbleStyle"
-    private static let sizeKey = "marbleSize"
-    private static let tiltKey = "marbleFollowsTilt"
+
+    let kind: MarbleKind
+    private var idleKey: String { kind.rawValue + "IdleMinutes" }
+    private var styleKey: String { kind.rawValue + "Style" }
+    private var sizeKey: String { kind.rawValue + "Size" }
+    private var liftKey: String { kind.rawValue + "Lift" }
+    private var inflationKey: String { kind.rawValue + "Inflation" }
+    private var tiltKey: String { kind.rawValue + "FollowsTilt" }
 
     private var overlay: MarbleOverlay?
     private var feed: MarbleFeed?
@@ -33,40 +38,61 @@ final class MarbleMode {
     private var tilt: MarbleTilt?
     private var watch: Timer?
     private var inputMonitor: Any?
-    private var lastInput = ProcessInfo.processInfo.systemUptime
+    /// One clock for both kinds: the windows one has just given back are not idle to the other.
+    private static var lastInput = ProcessInfo.processInfo.systemUptime
+
+    private init(_ kind: MarbleKind) { self.kind = kind }
 
     var isActive: Bool { overlay != nil }
 
     /// Minutes NullPlayer must be left alone before its windows drop; 0 is off.
     var idleMinutes: Int {
-        get { UserDefaults.standard.integer(forKey: Self.idleKey) }
+        get { UserDefaults.standard.integer(forKey: idleKey) }
         set {
-            UserDefaults.standard.set(newValue, forKey: Self.idleKey)
+            UserDefaults.standard.set(newValue, forKey: idleKey)
             updateWatch()
         }
     }
 
     var style: MarbleStyle {
-        get { UserDefaults.standard.string(forKey: Self.styleKey).flatMap(MarbleStyle.init) ?? .glass }
+        get { UserDefaults.standard.string(forKey: styleKey).flatMap(MarbleStyle.init).flatMap { $0.kind == kind ? $0 : nil } ?? kind.styles[0] }
         set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: Self.styleKey)
+            UserDefaults.standard.set(newValue.rawValue, forKey: styleKey)
             overlay?.setStyle(newValue)
         }
     }
 
     var size: MarbleSize {
-        get { UserDefaults.standard.string(forKey: Self.sizeKey).flatMap(MarbleSize.init) ?? .medium }
+        get { UserDefaults.standard.string(forKey: sizeKey).flatMap(MarbleSize.init) ?? .medium }
         set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: Self.sizeKey)
+            UserDefaults.standard.set(newValue.rawValue, forKey: sizeKey)
             overlay?.setMarbleSize(newValue)
         }
     }
 
-    /// Tilting a MacBook tilts the marbles' gravity. On by default.
-    var followsTilt: Bool {
-        get { UserDefaults.standard.object(forKey: Self.tiltKey) as? Bool ?? true }
+    /// Only balloons have it.
+    var lift: BalloonLift {
+        get { UserDefaults.standard.string(forKey: liftKey).flatMap(BalloonLift.init) ?? .medium }
         set {
-            UserDefaults.standard.set(newValue, forKey: Self.tiltKey)
+            UserDefaults.standard.set(newValue.rawValue, forKey: liftKey)
+            overlay?.setLift(newValue.scale)
+        }
+    }
+
+    /// Only balloons have it.
+    var inflation: BalloonInflation {
+        get { UserDefaults.standard.string(forKey: inflationKey).flatMap(BalloonInflation.init) ?? .full }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: inflationKey)
+            overlay?.setInflation(newValue)
+        }
+    }
+
+    /// Tilting a MacBook tilts the marbles' gravity, and moving it blows balloons about. On by default.
+    var followsTilt: Bool {
+        get { UserDefaults.standard.object(forKey: tiltKey) as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: tiltKey)
             updateTilt()
         }
     }
@@ -76,16 +102,17 @@ final class MarbleMode {
         let wanted = isActive && followsTilt
         if wanted, tilt == nil {
             tilt = MarbleTilt()
-            tilt?.start { [weak self] gravity in
+            tilt?.start(onChange: { [weak self] gravity in
                 #if DEBUG
                 NSLog("Marble: gravity %.2f, %.2f, %.2f", gravity.x, gravity.y, gravity.z)
                 #endif
-                self?.overlay?.setGravity(gravity)
-            }
+                self?.overlay?.setGravity(gravity, seat: self?.tilt?.seat ?? 0)
+            }, onWind: kind.physics.floats ? { [weak self] in self?.overlay?.setWind($0) } : nil)
         } else if !wanted, let sensor = tilt {
             sensor.stop()
             tilt = nil
             overlay?.setGravity([0, -1, 0])
+            overlay?.setWind(.zero)
         }
     }
 
@@ -97,7 +124,7 @@ final class MarbleMode {
         updateWatch()
     }
 
-    private func noteInput() { lastInput = ProcessInfo.processInfo.systemUptime }
+    private func noteInput() { Self.lastInput = ProcessInfo.processInfo.systemUptime }
 
     private func updateWatch() {
         noteInput()
@@ -123,7 +150,7 @@ final class MarbleMode {
 
     private func tick() {
         guard WindowStandIn.current == nil else { return }
-        if WindowStandIn.blockers.allowsIdleDrop(idle: ProcessInfo.processInfo.systemUptime - lastInput, minutes: idleMinutes) { drop() }
+        if WindowStandIn.blockers.allowsIdleDrop(idle: ProcessInfo.processInfo.systemUptime - Self.lastInput, minutes: idleMinutes) { drop() }
     }
 
     // MARK: - Dropping and restoring
@@ -140,8 +167,13 @@ final class MarbleMode {
         }
         guard !shown.isEmpty else { return standIn.abandon() }
         let sources = shown.map(\.window), pictures = shown.map(\.marble)
-        let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size) { standIn.restore() }
+        let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size,
+                                    menu: { [unowned self] in WindowToys.contextMenu(for: menuItem()) }) { standIn.restore() }
         self.overlay = overlay
+        if kind.physics.floats {
+            overlay.setLift(lift.scale)
+            overlay.setInflation(inflation)
+        }
         if isLive {
             feed = MarbleFeed(windows: sources, style: { [unowned self] in style }, onPicture: { [weak overlay] index, picture in
                 overlay?.setPicture(picture, of: index)
@@ -152,7 +184,7 @@ final class MarbleMode {
             self?.feed?.start()
         }
         updateTilt()
-        NSLog("Marble: dropped %d windows, style %@", pictures.count, style.rawValue)
+        NSLog("%@: dropped %d windows, style %@", kind.title, pictures.count, style.rawValue)
     }
 
     private func takeMarblesAway() {
@@ -163,6 +195,6 @@ final class MarbleMode {
         overlay.dismiss()
         updateWatch()
         updateTilt()
-        NSLog("Marble: windows restored")
+        NSLog("%@: windows restored", kind.title)
     }
 }
