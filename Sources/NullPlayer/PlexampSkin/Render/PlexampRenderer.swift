@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import simd
 
 /// Draws a laid-out scene into a Core Graphics context whose user space is the skin's points, y down
 /// (`docs/plexamp/phase-0-decision-record.md` § *Shaders run on Metal; the compositor is Core Graphics*).
@@ -177,13 +178,19 @@ final class PlexampRenderer {
             PlexampShadow(offset: CGSize(width: (num(n, "shadowX") ?? 0) * dc.pixelScale, height: -(num(n, "shadowY") ?? 0) * dc.pixelScale),
                    blur: CGFloat((num(n, "shadowBlur") ?? 0) * dc.pixelScale), color: Self.cg(ink))
         }
-        let layered = opacity < 0.998 || blend != nil || shadow != nil
+        let composited = opacity < 0.998 || blend != nil || shadow != nil
+        // One drawing takes the opacity and the blend itself, and particles are layered only where they overlap: Core
+        // Graphics composites every pixel of a layer, painted or not.
+        let apart = composited && shadow == nil && (n.type == "particles" ? Self.onlyParticles(n.node) : Self.paintsOnce(n.node))
+        let layered = composited && !apart
+        if apart { dc.opacity = opacity }
         let reach = shadow == nil ? 0 : CGFloat((num(n, "shadowBlur") ?? 0) * 2 + abs(num(n, "shadowX") ?? 0) + abs(num(n, "shadowY") ?? 0))
         let area = layered ? layerArea(n, reach: reach + CGFloat((num(n, "blur") ?? 0) * 3), dc) : nil
         let radius = min(num(n, "radius") ?? 0, Double(min(frame.width, frame.height)) / 2)
         // The backdrop alone is the root's own paint and its layers, each drawn whole.
         let layersOnly = dc.backdropOnly && n === dc.root
         let body = { (dc: PlexampDrawContext) in
+            var dc = dc
             let c = dc.cg
             self.paint(n, frame: frame, radius: CGFloat(radius), dc)
             // A child that just left, animated, is drawn on its way out even when none is left.
@@ -196,6 +203,7 @@ final class PlexampRenderer {
             if n.node.properties["clip"] as? Bool == true {
                 c.addPath(CGPath(roundedRect: frame, cornerWidth: CGFloat(radius), cornerHeight: CGFloat(radius), transform: nil))
                 c.clip()
+                if radius > 0 { dc = dc.covered }
             }
             if let box = dc.scrollBox, box.node == ObjectIdentifier(n.node) {
                 self.drawScrolled(n, in: box.frame, offset: box.offset, fade: box.fade, dc)
@@ -211,7 +219,7 @@ final class PlexampRenderer {
         }
         let content = { (dc: PlexampDrawContext) in
             if let amount = self.num(n, "backdropBlur"), amount > 0.01 {
-                self.drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, key: self.slot(n, dc), dc.cg)
+                self.drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, key: self.slot(n, dc), dc)
             }
             if let amount = self.num(n, "blur"), amount > 0.01 {
                 self.drawBlurred(frame: PlexampSliderHandle.subtreeReach(of: n), amount: amount, key: self.slot(n, dc), dc, body)
@@ -221,26 +229,16 @@ final class PlexampRenderer {
         }
         // A shadowed group that reads nothing under it is drawn apart and its shadow kept while it looks the same.
         if let shadow, blend == nil, let area, !n.readsBackdrop,
-           drawShadowed(key: slot(n, dc), area: area, shadow: shadow, opacity: opacity, ctx, { content(dc.onto($0)) }) {
+           drawShadowed(key: slot(n, dc), area: area, shadow: shadow, opacity: opacity, dc, content) {
             return
         }
         if let blend, let mode = Self.blendModes[blend] { ctx.setBlendMode(mode) }
         if let shadow { ctx.setShadow(offset: shadow.offset, blur: shadow.blur, color: shadow.color) }
-        if layered {
-            ctx.setAlpha(opacity)
-            if let area { ctx.beginTransparencyLayer(in: area, auxiliaryInfo: nil) } else { ctx.beginTransparencyLayer(auxiliaryInfo: nil) }
-        }
-        content(dc)
-        if layered { ctx.endTransparencyLayer() }
+        if blend != nil || shadow != nil { dc = dc.covered }
+        guard layered else { content(dc); return }
+        if shadow == nil, let area, !n.readsBackdrop, drawLayered(area: area, opacity: opacity, dc, content) { return }
+        dc.transparencyLayer(opacity: opacity, in: area, content)
     }
-
-    /// Whether a node is only moved by `translateX`, `translateY` and `scale`, in its properties and its state blocks.
-    private static func onlyShifts(_ node: PlexampNode) -> Bool {
-        let keys = node.properties.keys.filter(movers.contains) + node.blocks.values.flatMap { $0.keys.filter(movers.contains) }
-        return keys.allSatisfy { ["scale", "translateX", "translateY"].contains($0) }
-    }
-
-    private static let movers: Set<String> = ["translateX", "translateY", "rotate", "scale", "rotateX", "rotateY", "animate", "shadow", "blur"]
 
     /// The area a layered node and everything in it paints, `reach` points wider, to bound its transparency
     /// layer: Core Graphics makes a layer as large as the clip, most often the whole window, and composites
@@ -263,17 +261,26 @@ final class PlexampRenderer {
             return f.insetBy(dx: -max(0, text.size.width - f.width) - em, dy: -max(0, text.size.height - f.height) - max(em, text.lineHeight))
         }
         /// Where a node and everything in it paint, or nil when that can't be known before drawing. A node
-        /// that only shifts and scales (a key pressed in, an icon nudged) paints its own area moved and grown
-        /// about its centre by today's values, never shrunk.
+        /// that shifts and scales (a key pressed in, an icon nudged) paints its own area moved and grown
+        /// about its centre by today's values, never shrunk; one that turns, blurs or casts a shadow, `spread`'s.
         func extent(_ m: PlexampSceneNode) -> CGRect? {
-            guard m.type != "particles", dc.scrollBox?.node != ObjectIdentifier(m.node) else { return nil }
+            guard m.type != "particles" else { return nil }
             var area = painted(m)
+            if let box = dc.scrollBox, box.node == ObjectIdentifier(m.node) {
+                // Its rows show only between its top and its foot, however far they are scrolled (`drawScrolled`).
+                let window = Self.scrollWindow(box.frame)
+                var rows = CGRect.null
+                for k in m.children { rows = extent(k).map { rows.union($0) } ?? window }
+                rows = rows.isNull ? .null : CGRect(x: rows.minX, y: window.minY, width: rows.width, height: window.height).intersection(window)
+                return moves(m.node) ? nil : area.union(rows)
+            }
             for k in m.children {
                 guard let e = extent(k) else { return nil }
                 area = area.union(e)
             }
             guard moves(m.node) else { return area }
-            guard Self.onlyShifts(m.node) else { return nil }
+            guard let turned = Self.spread(area, m) else { return nil }
+            area = turned
             // As `applyTransform` draws it: scaled about the node's centre, then moved by its translate.
             let s = CGFloat(max(1, abs(num(m, "scale") ?? 1)))
             let c = CGPoint(x: m.frame.midX, y: m.frame.midY)
@@ -301,7 +308,7 @@ final class PlexampRenderer {
             ctx.saveGState()
             ctx.translateBy(x: 0, y: CGFloat(held.y))
             ctx.setShadow(offset: CGSize(width: 0, height: -4 * dc.pixelScale), blur: 12 * dc.pixelScale, color: CGColor(gray: 0, alpha: 0.35))
-            draw(item, in: dc)
+            draw(item, in: dc.covered)
             ctx.restoreGState()
             return
         }
@@ -351,24 +358,62 @@ final class PlexampRenderer {
         return x * x * (3 - 2 * x)
     }
 
+    /// What of a scrolling box's rows shows: all between its top and its foot, and to either side of it.
+    private static func scrollWindow(_ frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX - 1_000, y: frame.minY, width: frame.width + 2_000, height: frame.height)
+    }
+
     /// The scrolling box's rows: clipped to it, moved up by the scroll, and faded out at its foot.
     private func drawScrolled(_ box: PlexampSceneNode, in frame: CGRect, offset: CGFloat, fade: CGFloat, _ dc: PlexampDrawContext) {
-        let kids = box.children, ctx = dc.cg
+        let ctx = dc.cg, window = Self.scrollWindow(frame)
+        let rows = { self.drawRows(box, in: frame, offset: offset, fade: fade, $0) }
         ctx.saveGState()
-        ctx.clip(to: CGRect(x: frame.minX - 1_000, y: frame.minY, width: frame.width + 2_000, height: frame.height))
-        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        ctx.clip(to: window)
+        if !drawLayered(area: window, opacity: 1, dc, rows) { dc.transparencyLayer(rows) }
+        ctx.restoreGState()
+    }
+
+    /// The rows `drawScrolled` clips, and the fade over their foot, into a layer of their own.
+    private func drawRows(_ box: PlexampSceneNode, in frame: CGRect, offset: CGFloat, fade: CGFloat, _ dc: PlexampDrawContext) {
+        let kids = box.children, ctx = dc.cg
         ctx.saveGState()
         ctx.translateBy(x: 0, y: -offset)
         if box.type == "repeat" { drawRepeat(box, ordered(kids), in: dc) } else { for child in ordered(kids) { draw(child, in: dc) } }
         ctx.restoreGState()
-        if fade > 0, let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
-                                               colors: [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)] as CFArray,
-                                               locations: [0, 1]) {
+        guard fade > 0 else { return }
+        // The strip it fades and no more, and past the foot, where the box's own clip ends it, or a foot between two
+        // pixels leaves its last row half faded.
+        let strip = Self.scrollWindow(CGRect(x: frame.minX, y: frame.maxY - fade - 1, width: frame.width, height: fade + 5))
+        let toDevice = ctx.userSpaceToDeviceSpaceTransform
+        guard toDevice.b == 0, toDevice.c == 0, !ctx.reversesAxes else {
+            ctx.saveGState()
             ctx.setBlendMode(.destinationOut)
-            ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: frame.maxY - fade), end: CGPoint(x: 0, y: frame.maxY),
-                                   options: [.drawsAfterEndLocation])
+            Self.drawFade(to: frame.maxY, over: fade, in: ctx, strip)
+            ctx.restoreGState()
+            return
         }
-        ctx.endTransparencyLayer()
+        // Kept: a gradient is worked out for every pixel each time it is drawn. Over whole pixels and not under the box's
+        // clip, which would halve that last row twice.
+        let device = ctx.shownPixels(of: strip), shown = device.applying(toDevice.inverted())
+        // The space's scale is in it too: `shown` is the device's pixels in that space, so the same pixels at another scale differ.
+        let place = "\(device.size)/\((frame.maxY - shown.minY) * dc.pixelScale)/\(fade * dc.pixelScale)/\(toDevice.a)/\(toDevice.d)"
+        if effects.fade?.place != place {
+            effects.fade = offscreen(shown, dc) { Self.drawFade(to: frame.maxY, over: fade, in: $0.cg, strip) }.map { (place, $0) }
+        }
+        guard let kept = effects.fade?.picture else { return }
+        ctx.saveGState()
+        ctx.setBlendMode(.destinationOut)
+        ctx.draw(flipped: kept, in: shown)
+        ctx.restoreGState()
+    }
+
+    /// Clear to opaque black down to `foot` over `length` points, and on below it, in `strip`.
+    private static func drawFade(to foot: CGFloat, over length: CGFloat, in ctx: CGContext, _ strip: CGRect) {
+        guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+                                        colors: [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)] as CFArray, locations: [0, 1]) else { return }
+        ctx.saveGState()
+        ctx.clip(to: strip)
+        ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: foot - length), end: CGPoint(x: 0, y: foot), options: [.drawsAfterEndLocation])
         ctx.restoreGState()
     }
 
@@ -409,7 +454,7 @@ final class PlexampRenderer {
                        CGPoint(x: bounds.maxX, y: bounds.maxY), CGPoint(x: bounds.minX, y: bounds.maxY)]
         let turned = PlexampPerspective.project(corners, centre: CGPoint(x: frame.midX, y: frame.midY),
                                                 rotateX: num(n, "rotateX") ?? 0, rotateY: num(n, "rotateY") ?? 0,
-                                                perspective: num(n, "perspective") ?? 800)
+                                                perspective: num(n, "perspective") ?? PlexampPerspective.defaultEye)
         ctx.saveGState()
         defer { ctx.restoreGState() }
         if dc.scroll != 0, n.node.properties["fixed"] as? Bool == true { ctx.translateBy(x: 0, y: dc.scroll) }
@@ -421,7 +466,7 @@ final class PlexampRenderer {
         let xs = device.map(\.x), ys = device.map(\.y)
         let box = CGRect(x: xs.min()!.rounded(.down), y: ys.min()!.rounded(.down),
                          width: xs.max()!.rounded(.up) - xs.min()!.rounded(.down), height: ys.max()!.rounded(.up) - ys.min()!.rounded(.down))
-            .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
+            .intersection(ctx.boundingBoxOfClipPath.applying(toDevice).integral)
         let s = CGFloat(dc.pixelScale)
         // A bitmap's device space runs down from its top left, as a picture's rows do: an output pixel is the
         // device's (box.minX + x, box.minY + y), and the flat picture's corners are its pixels'.
@@ -429,10 +474,22 @@ final class PlexampRenderer {
         let flatCorners = [CGPoint(x: 0, y: 0), CGPoint(x: bounds.width * s, y: 0),
                            CGPoint(x: bounds.width * s, y: bounds.height * s), CGPoint(x: 0, y: bounds.height * s)]
         guard !box.isEmpty, let map = PlexampPerspective.homography(from: out, to: flatCorners),
-              let picture = shaders?.warp(flat, width: Int(box.width), height: Int(box.height), map: map) else { return }
-        // Placed from user space, where `draw(flipped:)` puts it on whole pixels: concatenating the inverse
-        // instead leaves the space a rounding error off the device's, and Core Graphics resamples it all.
-        ctx.draw(flipped: picture, in: box.applying(toDevice.inverted()))
+              let picture = turn(flat, key: slot(n, dc), width: Int(box.width), height: Int(box.height), map: map) else { return }
+        // Placed in device pixels: from user space in a plain space, where `draw(flipped:)` puts it on whole pixels (concatenating
+        // the inverse instead leaves the space a rounding error off the device's, and Core Graphics resamples it all).
+        dc.drawDevice(picture, at: box)
+    }
+
+    /// `flat` turned on the GPU, or the last picture made of it while it looks the same and is turned alike: a key
+    /// that only stands at an angle isn't uploaded and waited for every frame.
+    private func turn(_ flat: CGImage, key: String, width: Int, height: Int, map: simd_float3x3) -> CGImage? {
+        if let kept = effects.turns[key], kept.map == map, kept.picture.width == width, kept.picture.height == height, kept.flat.looksLike(flat) {
+            return kept.picture
+        }
+        guard let picture = shaders?.warp(flat, width: width, height: height, map: map) else { return nil }
+        if effects.turns.count > 32 { effects.turns.removeAll() }
+        effects.turns[key] = (flat, map, picture)
+        return picture
     }
 
     // MARK: - Paint
@@ -441,14 +498,17 @@ final class PlexampRenderer {
         let ctx = dc.cg
         let shape = CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil)
         if n.type != "text", n.type != "path", n.type != "icon", let fill = color(n, "fill"), fill >> 24 > 0 {
-            ctx.addPath(shape)
+            ctx.saveGState()
+            ctx.setAlpha(dc.opacity)
             ctx.setFillColor(Self.cg(fill))
-            ctx.fillPath()
+            // A path is filled through a mask, even a plain rectangle's: three times a fill's cost for a whole window.
+            if radius > 0 { ctx.addPath(shape); ctx.fillPath() } else { ctx.fill(frame) }
+            ctx.restoreGState()
         }
         switch n.type {
         case "shader":
             if let image = shaderImage(n, frame: frame, image: content.cover, dc) {
-                clipped(ctx, shape, radius) { ctx.draw(flipped: image, in: frame) }
+                clipped(dc, shape, radius) { $0.draw(image, in: frame, opacity: dc.opacity) }
             }
         case "feedback":
             drawFeedback(n, frame: frame, shape: shape, radius: radius, dc)
@@ -461,7 +521,7 @@ final class PlexampRenderer {
             let extra = children.map { ["content": PlexampShaderRuntime.Input.picture(.init(image: $0, scale: CGSize(width: density, height: density),
                                                                                     lasting: false))] } ?? [:]
             if let image = shaderImage(n, frame: frame, image: content.cover, dc, extra: extra) ?? children {
-                clipped(ctx, shape, radius) { ctx.draw(flipped: image, in: frame) }
+                clipped(dc, shape, radius) { $0.draw(image, in: frame) }
             }
         case "art":
             drawArt(n, frame: frame, shape: shape, radius: radius, dc)
@@ -484,8 +544,10 @@ final class PlexampRenderer {
         case "widget" where PlexampRatingWidget.isOne(n):
             drawRatingWidget(in: frame, ctx)
         case "particles":
+            ctx.setAlpha(dc.opacity)
             PlexampParticles.draw(n, frame: frame, machine: machine, ink: color(n, "color") ?? 0xFFFF_FFFF,
-                                  paint: n.node.properties["shader"] == nil ? nil : shaderImage(n, frame: frame, image: content.cover, dc), in: ctx)
+                                  paint: n.node.properties["shader"] == nil ? nil : shaderImage(n, frame: frame, image: content.cover, dc),
+                                  apart: dc.opacity < 0.998 || n.node.properties["blend"] != nil, in: ctx)
         default:
             break
         }
@@ -499,12 +561,13 @@ final class PlexampRenderer {
         }
     }
 
-    func clipped(_ ctx: CGContext, _ shape: CGPath, _ radius: CGFloat, _ body: () -> Void) {
-        guard radius > 0 else { body(); return }
+    func clipped(_ dc: PlexampDrawContext, _ shape: CGPath, _ radius: CGFloat, _ body: (PlexampDrawContext) -> Void) {
+        guard radius > 0 else { body(dc); return }
+        let ctx = dc.cg
         ctx.saveGState()
         ctx.addPath(shape)
         ctx.clip()
-        body()
+        body(dc.covered)
         ctx.restoreGState()
     }
 
@@ -518,7 +581,7 @@ final class PlexampRenderer {
         c.scaleBy(x: scale, y: -scale)
         c.translateBy(x: -frame.minX, y: -frame.minY)
         body(dc.onto(c))
-        return c.makeImage()
+        return c.picture()
     }
 
     /// The pixels a point a node's shader is run at: its `density`, never more than the device's.
@@ -685,7 +748,7 @@ final class PlexampRenderer {
         guard let image = artImage(n) else { return }
         if n.node.properties["shader"] != nil {
             if let shaded = shaderImage(n, frame: frame, image: image, dc) {
-                clipped(ctx, shape, radius) { ctx.draw(flipped: shaded, in: frame) }
+                clipped(dc, shape, radius) { $0.draw(shaded, in: frame, opacity: dc.opacity) }
             }
             return
         }
@@ -696,7 +759,7 @@ final class PlexampRenderer {
         ctx.saveGState()
         ctx.addPath(contain ? CGPath(roundedRect: drawn, cornerWidth: radius, cornerHeight: radius, transform: nil) : shape)
         ctx.clip()
-        ctx.draw(flipped: resampled(image, covering: drawn, in: ctx), in: drawn)
+        ctx.draw(flipped: resampled(image, covering: drawn, in: ctx), in: drawn, opacity: dc.opacity)
         ctx.restoreGState()
     }
 
@@ -718,7 +781,7 @@ final class PlexampRenderer {
         guard let c = CGContext.premultipliedSRGB(width: w, height: h) else { return image }
         c.interpolationQuality = .high
         c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        guard let scaled = c.makeImage() else { return image }
+        guard let scaled = c.picture() else { return image }
         if resampledPictures.count >= 64 { resampledPictures.removeAll() }
         resampledPictures[key] = (image, scaled)
         return scaled

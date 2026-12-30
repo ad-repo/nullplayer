@@ -3100,6 +3100,7 @@ final class WinampModernMainView: NSView {
         if cycleVisualizationMode(of: object) { return }
         let action = object.attributes["action"]
         let parameter = object.attributes["param"]
+        scripts.deliverActionToTarget(of: object)
         // The object comes with the action now: `action_target=` is an attribute of the *button*, and
         // it is the only thing that says which list a colour-theme switch acts on.
         performAction(action: action, parameter: parameter, object: object)

@@ -51,5 +51,7 @@ class Handles {
 
 extern Handles h_instances;
 extern Handles h_components;
-extern std::map<AVS_Parameter_Handle, std::vector<AVS_Parameter_Handle>>
+// NullPlayer: keyed by the Parameter's address. A handle is a hash of the parameter's name, so
+// two effects' lists of one name (Color Map's and SuperScope's "Colors") shared an entry.
+extern std::map<const void*, std::vector<AVS_Parameter_Handle>>
     h_parameter_children;

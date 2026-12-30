@@ -118,6 +118,10 @@ extension WinampModernScriptRuntime {
     /// fitparent="1"/>` sits in the SUI's widget tab, and choosing a widget is one line —
     /// `widgetHolder.setXmlParam("groupid", ids)` — after which the pane *is* that widget.
     ///
+    /// `<GroupXFade>` is the same holder, for a config window's pages: the page's script answers a menu
+    /// button by writing `groupid`. The new page fades in over `speed=` seconds, and then hears
+    /// `onTargetReached`. The event is not decoration: Bento's `colorthemes.maki` shows its list from it.
+    ///
     /// No skin in the corpus declares `groupid` in markup, so this runtime write is the whole path.
     ///
     /// The old content is discarded rather than hidden: a custom object holds one thing at a time,
@@ -125,7 +129,7 @@ extension WinampModernScriptRuntime {
     /// one on screen.
     func applyCustomObjectGroup(_ key: String, value: String, to object: WasabiObject) {
         guard key.caseInsensitiveCompare("groupid") == .orderedSame,
-              object.tag.is(.customObject)
+              object.tag.is(anyOf: [.customObject, .groupXFade])
         else { return }
         // `children` is a value-typed array, so the loop iterates the snapshot it took even though
         // `discardSubtree` empties the property underneath it.
@@ -160,8 +164,29 @@ extension WinampModernScriptRuntime {
         if effectiveVisibility(of: object) {
             _ = try? dispatch(object: child, event: "onsetvisible", arguments: [.boolean(true)])
         }
+        if object.tag.is(.groupXFade) {
+            _ = child.setAttribute("alpha", value: "0")
+            _ = child.setAttribute("targeta", value: "255")
+            _ = child.setAttribute("targetspeed", value: object.attributes["speed"] ?? "0.5")
+            // A page the timer budget refuses has no fade to finish it: show it and say so now.
+            if !startTargetAnimation(object: child) {
+                _ = child.setAttribute("alpha", value: "255")
+                _ = try? dispatch(object: child, event: "ontargetreached")
+            }
+        }
         noteGeometryChange()
         notifyGraphDidMutate()
+    }
+
+    /// A press on a button that names an `action_target` tells that object, as its `onAction`, with the
+    /// `action=` string whole. This is all a config menu's `action="switchto;<group>"` is: the skin's
+    /// `configtarget.maki` hears it on the `<GroupXFade>` and picks the page itself.
+    func deliverActionToTarget(of button: WasabiObject) {
+        guard let action = button.attributes["action"], !action.isEmpty,
+              let target = loadedSkin.runtime.graph.actionTarget(of: button) else { return }
+        _ = try? dispatch(object: target, event: "onaction",
+                          arguments: [.string(action), .string(button.attributes["param"] ?? ""),
+                                      .integer(0), .integer(0), .integer(0), .integer(0), objectValue(button)])
     }
 
     /// A runtime `setXmlParam(key, value)` is also an `onSetXuiParam(key, value)` to the scripts the

@@ -177,7 +177,7 @@ final class PlexampSkinStage {
             paintBelow(scene, tree, size: layout.metrics.layoutSize, on: surface)
         }
         drawHostClose(scene, window: window, ctx)
-        return PlexampFrameClock.measure("image") { ctx.makeImage() }
+        return PlexampFrameClock.measure("image") { ctx.picture() }
     }
 
     /// What a frame is painted on: the window's context in window points, and the skin's scale on it.
@@ -227,9 +227,7 @@ final class PlexampSkinStage {
     /// The window's picture, black, its user space the window's points, y down.
     private static func canvas(_ window: CGSize, pixelRatio: Double) -> CGContext? {
         let w = PlexampValue.pixels((window.width * pixelRatio).rounded()), h = PlexampValue.pixels((window.height * pixelRatio).rounded())
-        guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        guard w > 0, h > 0, let ctx = CGContext.premultipliedSRGB(width: w, height: h, cleared: false) else { return nil }
         ctx.setFillColor(CGColor(gray: 0, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.translateBy(x: 0, y: CGFloat(h))
@@ -275,7 +273,7 @@ final class PlexampSkinStage {
         let below = tree.below?.properties
         guard backdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil else { return }
         let blur = (json["queueScrimBlur"] as? NSNumber)?.doubleValue ?? 20
-        if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, key: "queue scrim", ctx) }
+        if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, key: "queue scrim", PlexampDrawContext(cg: ctx, pixelScale: surface.pixelScale)) }
         ctx.setFillColor(PlexampRenderer.cg((json["queueScrim"] as? String).flatMap(PlexampColorLiteral.parseString) ?? 0x8000_0000))
         ctx.fill(column)
     }

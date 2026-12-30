@@ -41,7 +41,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 
 - While a frame is drawn, the stage and its machine belong to the frame thread (`NullPlayer.PlexampFrames`). On the
   main thread, read `shown` (the last snapshot) and write through `change { stage in … }`. Never reach into the stage.
-- Only a resize and a skin switch wait for a frame. Two identical frames put the skin at rest, about 4 fps; whatever
+- Only a skin switch and a change of size wait for a frame, and a live resize's steps mostly don't (harness § *Frame cost*). Two identical frames put the skin at rest, about 4 fps; whatever
   changes outside the skin must call `onContentChange` or `drawFrame` to be seen at once.
 - That thread's stack is 512 KB and a skin's code is untrusted. Any new recursion or loop driven by a skin goes
   through `PlexampLimits`.
@@ -94,7 +94,8 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 | a click, drag or scroll does nothing | `PlexampSkinMainView.hit` and `+Pointer`; the table above |
 | the queue is empty, stuck, or scrolls to the wrong row | `PlexampSkinStage.scrollColumn`, `PlexampSkinHost.loadedPositions` |
 | a shader shows an earlier track's cover, or stale arrays | `PlexampShaderRuntime.Tag`: everything a run is made from has to be in it |
-| a rating or cover is missing or late | `PlexampSkinHost.readRating`, `loadCover` |
+| a rating or cover is missing or late | `PlexampSkinHost.readRating`, `loadCover`; only the playing track's cover is looked up online |
+| a track change animates when it shouldn't, or over black | `PlexampSkinHost`: `artId` (another picture, not another file), `artCurrent`, `queueMoves`, `queueStep` |
 | the window stutters | harness § *Frame cost* |
 | VoiceOver misses a control | `PlexampSkinMainView+Access` |
 

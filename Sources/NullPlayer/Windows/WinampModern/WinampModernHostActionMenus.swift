@@ -34,7 +34,13 @@ extension WinampModernMainView {
         case .componentBucketScroll(let delta, let page):
             // The strip is skin-wide, so an arrow in one window moves the bucket in all of them —
             // repaint whichever one this button lives in either way.
-            renderer.scrollComponentBucket(by: delta, page: page)
+            // Arrows beside a menu of the skin's own groups turn that instead.
+            if let bucket = object.flatMap(WasabiGroupBucket.beside) {
+                guard let frame = renderer.frame(of: bucket) else { break }
+                WasabiGroupBucket.scroll(bucket, frame: frame, by: delta, page: page)
+            } else {
+                renderer.scrollComponentBucket(by: delta, page: page)
+            }
             needsDisplay = true
         case .seek(let seconds):
             host.seek(by: seconds)

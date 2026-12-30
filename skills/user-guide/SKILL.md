@@ -175,6 +175,8 @@ version, **Download** saves its `NullPlayer.dmg` to Downloads (progress in the a
 opens it, ready to drag into Applications (Homebrew users can `brew upgrade nullplayer` instead).
 Nothing installs itself, and the item is absent from the Mac App Store build.
 
+The updater chooses the DMG by build architecture, not by the Mac's hardware: an Intel build, including one running under Rosetta on Apple Silicon, is offered `NullPlayer-Intel.dmg`, which is experimental; an Apple Silicon build is offered `NullPlayer.dmg`. It never switches a user to the other build, and an Intel build never falls back to the Apple Silicon DMG. Its label in the app is not shown; the download pages and release notes carry it.
+
 `Output > Sonos` supports persistent-open room checkbox selection (same behavior as the context menu Sonos submenu).
 
 `Libraries > YouTube > Rip URL…` opens the Stream Ripper window (paste a URL → audio or MP4 video); see Output Devices & Casting below.

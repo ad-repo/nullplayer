@@ -257,7 +257,7 @@ final class SkinEffectsSurfaceView: NSView, @preconcurrency VisualizationMenuTar
 
     private func pullOffscreenFrame() {
         guard !isTornDown, isActive, let engineView, effect.engine != nil else { return }
-        let scale = window?.backingScaleFactor ?? 2
+        let scale = engineView.offscreenScale(in: window)
         let width = max(1, Int((bounds.width * scale).rounded()))
         let height = max(1, Int((bounds.height * scale).rounded()))
         // `initializeEngineOnRenderThread` sizes the engine from `convertToBacking(bounds)`, so the

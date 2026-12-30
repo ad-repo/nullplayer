@@ -180,11 +180,17 @@ Download the latest DMG:
 
 https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer.dmg
 
-Requires macOS 14 Sonoma or newer.
+Requires macOS 14 Sonoma or newer. This DMG is for Apple Silicon Macs.
+
+**Intel Mac (experimental):** `NullPlayer-Intel.dmg` is built for Intel Macs:
+
+https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer-Intel.dmg
+
+If anything goes wrong, please report it at https://github.com/ad-repo/nullplayer/issues (related request: #463).
 
 NullPlayer is signed with an Apple Developer ID and notarized by Apple, so it passes Gatekeeper's developer and notarization checks. macOS may still ask you to confirm the first launch.
 
-1. Open `NullPlayer.dmg`.
+1. Open the DMG you downloaded (`NullPlayer.dmg`, or `NullPlayer-Intel.dmg` on Intel).
 2. Drag `NullPlayer.app` to Applications.
 3. Open NullPlayer from Applications.
 
@@ -261,6 +267,8 @@ Install flow:
 bash "/Volumes/NullPlayer/Install NullPlayer CLI.command"
 nullplayer --cli --help
 ```
+
+If you installed from the Intel DMG, the volume is `/Volumes/NullPlayer-Intel` instead, so use that path in the first command.
 
 The launcher looks for:
 

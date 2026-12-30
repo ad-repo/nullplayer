@@ -1198,6 +1198,8 @@ final class WinampModernRenderDumpTests: XCTestCase {
                         // instead of the toggle (B14 live QA, 2026-08-29); a togglebutton's
                         // `onToggle` can carry a whole drawer.
                         var flipped = false
+                        // A left-button press reached the button: only that runs its own `action=` below.
+                        var pressedLeft = false
                         func flip() {
                             flipped = true
                             guard let target else { return }
@@ -1253,6 +1255,7 @@ final class WinampModernRenderDumpTests: XCTestCase {
                             let known = allEvents + hoverEvents
                             for event in (requested.isEmpty ? allEvents
                                           : requested.filter { known.contains($0) }) {
+                                if event.hasPrefix("onleftbutton") || event == "onleftclick" { pressedLeft = true }
                                 if event == "onleftbuttonup", !flipped { flip() }
                                 // The button events carry the click's x/y, exactly as the view sends
                                 // them: a handler that pops two arguments off an empty stack fails
@@ -1303,6 +1306,8 @@ final class WinampModernRenderDumpTests: XCTestCase {
                         // the action falls into, which is what makes "is this button answered?"
                         // (Phase 39's question, across 108 declarations) a one-run check.
                         if let target, let raw = target.attributes["action"], !raw.isEmpty {
+                            // A hover-only or right-button-only probe does not press the button.
+                            if pressedLeft { runtime.deliverActionToTarget(of: target) }
                             let resolved = WasabiClickAction.split(action: raw,
                                                                    parameter: target.attributes["param"])
                             let family = WinampModernHostAction(action: resolved.action)
@@ -1508,7 +1513,7 @@ final class WinampModernRenderDumpTests: XCTestCase {
                     for node in renderer.sceneNodes() {
                         let action = (node.object.attributes["action"] ?? "").lowercased()
                         guard action.hasPrefix("colorthemes_") else { continue }
-                        let target = renderer.actionTarget(of: node.object)
+                        let target = loaded.runtime.graph.actionTarget(of: node.object)
                         let list = renderer.colorThemeList(forAction: node.object)
                         print("THEMES action \(info.id)/\(layoutID) \(action) "
                               + "on=\(node.object.typeName)#\(node.object.xmlID ?? "-") "

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Metal
 import XCTest
 @testable import NullPlayer
 
@@ -225,5 +226,26 @@ final class PlexampShaderTests: XCTestCase {
                        "uniform shader level;\nhalf4 main(float2 p) { return level.eval(p); }"] {
             XCTAssertNoThrow(try shaders.compile("clash", source: source, library: nil), source)
         }
+    }
+
+    /// A runtime let go with a job on the GPU, as when the skin changes: the job's picture, whose memory goes back to the
+    /// pool with it, stays until the job is done.
+    func testAJobsPictureOutlivesItsRuntime() throws {
+        var runtime = PlexampShaderRuntime(live: true)
+        guard runtime != nil else { throw XCTSkip("no Metal device") }
+        let picture = try XCTUnwrap(CGContext.premultipliedSRGB(width: 3000, height: 3000)?.makeImage())
+        weak var written: CGImage?
+        var commands: MTLCommandBuffer?
+        autoreleasepool {
+            // The first is waited for, the second left running.
+            for _ in 0..<2 { _ = runtime?.blur(picture, sigma: 60, key: "k") }
+            written = runtime?.running["blur/k"]?.image
+            commands = runtime?.running["blur/k"]?.commands
+            runtime = nil
+        }
+        let kept = written != nil, status = try XCTUnwrap(commands).status
+        try XCTSkipIf(status == .completed, "the GPU was done first")
+        XCTAssertTrue(kept)
+        commands?.waitUntilCompleted()
     }
 }
