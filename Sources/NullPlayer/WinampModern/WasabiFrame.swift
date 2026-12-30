@@ -117,13 +117,16 @@ enum WasabiFrame {
     /// The grab strip between the two panes, in the same space as `frame` (the splitter's own
     /// resolved rect). `nil` when the object is not actually a splitter, or when the divider has been
     /// pushed off the end of the axis — ClassicPro closes its side view with `setPosition(0)`, and a
-    /// closed split offers nothing to grab.
+    /// closed split offers nothing to grab. Nor does one its own limits hold in one place (ClassicPro One
+    /// at its minimum width): a press there would only snap the divider to that place and store it.
     static func dividerRect(of object: WasabiObject, in frame: CGRect) -> CGRect? {
         guard paneIdentifiers(of: object).count == 2 else { return nil }
         let vertical = isVerticalDivider(object)
-        let extent = vertical ? frame.width : frame.height
+        let extent = Double(vertical ? frame.width : frame.height)
         let thickness = dividerHalfThickness * 2
-        guard extent > thickness else { return nil }
+        guard extent > thickness,
+              clampedPosition(0, extent: extent, object: object)
+                < clampedPosition(extent, extent: extent, object: object) else { return nil }
         let offset = position(of: object)
         let distance = fromEdge(of: object) == .start ? offset : extent - offset
         let start = distance - dividerHalfThickness

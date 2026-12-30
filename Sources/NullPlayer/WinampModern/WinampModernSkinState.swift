@@ -16,6 +16,7 @@ import Foundation
 /// | Whether one of the skin's windows is open | `@nullplayer.windows` | `container-id` |
 /// | How large the host draws its own text (Text Size) | `@nullplayer.text` | `size` |
 /// | Whether the host fills a claimable holder (Waveform Seeker) | `@nullplayer.components` | `waveseeker` |
+/// | Whether the library page was showing when the skin went away | `@nullplayer.components` | `library` |
 /// | A colour the user set by hand (Skin Colors) | `@nullplayer.colors` | `role/theme` |
 ///
 /// The colour overrides are the clearest case of the rule below: they exist **only** because a user
@@ -63,6 +64,7 @@ enum WinampModernSkinState {
     /// Host components the user can decline. See `waveformSeekerEnabled`.
     static let componentsSection = "@nullplayer.components"
     static let waveformSeekerKey = "waveseeker"
+    static let libraryPageKey = "library"
     /// Colours the user set by hand, per role **and per colour theme**. See `paletteOverride`.
     static let colorsSection = "@nullplayer.colors"
 
@@ -171,6 +173,19 @@ enum WinampModernSkinState {
     static func setWaveformSeekerEnabled(_ enabled: Bool,
                                          in configuration: WinampModernConfiguration) {
         configuration.setInteger(enabled ? 1 : 0, section: componentsSection, key: waveformSeekerKey)
+    }
+
+    // MARK: - The library page inside the player
+
+    /// Whether the player's own library page was on screen when the skin last went away, or nil when
+    /// that was never recorded. Written once the load has settled, so the answer is the user's:
+    /// the page they were looking at, not what a script did while loading.
+    static func libraryPageWasShown(in configuration: WinampModernConfiguration) -> Bool? {
+        storedInteger(section: componentsSection, key: libraryPageKey, in: configuration).map { $0 != 0 }
+    }
+
+    static func setLibraryPageWasShown(_ shown: Bool, in configuration: WinampModernConfiguration) {
+        configuration.setInteger(shown ? 1 : 0, section: componentsSection, key: libraryPageKey)
     }
 
     // MARK: - What paints a visualization box

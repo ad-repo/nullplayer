@@ -44,4 +44,14 @@ extension AIMPSkinLayout {
         guard let name = item.name, let parent = flow.parent(of: name), case .item(let holder)? = skin.index.byName[parent] else { return true }
         return holder.layout.isRow
     }
+
+    /// Whether `AutoHide` never lets the side panel `item` show in `parent`: it needs a wider one than
+    /// the parent's `SizeMaximal` allows. Red House's 240-px panels show from 460 px in a deck capped at
+    /// 400, and left that much blank under its cover, where AIMP 5.40 draws none.
+    func neverShows(_ item: AIMPSkinItem, in parent: AIMPSkinItem) -> Bool {
+        let laid = layout(of: item)
+        guard laid.autoHide, laid.room == .across, let threshold = laid.autoHideThreshold,
+              let most = AIMPSkinItem.Layout.extent(layout(of: parent).sizeMaximal, vertical: false) else { return false }
+        return Double(most) < threshold
+    }
 }

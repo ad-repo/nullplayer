@@ -12,20 +12,16 @@ extension AIMPSkinControl {
         /// A `RunningLine` with nothing bound to it scrolls the playing track, by its `Template`;
         /// nil when a `DisplayValue` binding says what it shows.
         let running: String?
-        /// `Alignment`, else `TextAlign`; whether `Alignment` (or a `TextAlign` not left) is there at
-        /// all, and whether `Alignment` says `taLeftJustify`.
+        /// `Alignment`, else `TextAlign`, and whether `Alignment` says `taLeftJustify`.
         let alignment: AIMPSkinTextAlign?
-        let declaresAlignment: Bool
         let isLeftJustified: Bool
         /// `WordWrap`, or a `MultiLine` layout: it breaks into lines down from its top.
         let wraps: Bool
         /// `AlignmentVertical` `taVerticalCenter`: its lines sit about the middle of its box.
         var centresLines = false
-        /// `AutoSize` `csHeight`: as tall as its lines; `csWidth`: as wide as its text; and whether
-        /// `AutoSize` is there at all.
+        /// `AutoSize` `csHeight`: as tall as its lines; `csWidth`: as wide as its text.
         let sizesHeight: Bool
         var sizesWidth = false
-        let declaresAutoSize: Bool
 
         /// Which of a key's looks shows: at rest, under the pointer, held, or turned off by its
         /// `Accessibility`.

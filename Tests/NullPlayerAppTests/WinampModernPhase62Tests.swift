@@ -335,7 +335,95 @@ final class WinampModernPhase62Tests: XCTestCase {
         XCTAssertEqual(WasabiFrame.position(of: divider.object), 260)
     }
 
+    // MARK: - The library page
+
+    /// Never recorded is not "closed": a skin's first launch announces the library as it always has.
+    func testALibraryPageNeverRecordedIsNotAClosedOne() throws {
+        let configuration = try makeConfiguration()
+        XCTAssertNil(WinampModernSkinState.libraryPageWasShown(in: configuration))
+        WinampModernSkinState.setLibraryPageWasShown(false, in: configuration)
+        XCTAssertEqual(WinampModernSkinState.libraryPageWasShown(in: configuration), false)
+        WinampModernSkinState.setLibraryPageWasShown(true, in: configuration)
+        XCTAssertEqual(WinampModernSkinState.libraryPageWasShown(in: configuration), true)
+    }
+
+    /// Big Bento collapses its player by hiding the group around the holder, not the holder itself.
+    /// Its shade layout has no library holder, so a quit from the shade has nothing to say about the page.
+    func testThePageIsReadFromItsHolderAndALayoutWithoutOneSaysNothing() throws {
+        let renderer = try makeRenderer(layout: """
+        <groupdef id="page"><windowholder id="holder" hold="guid:{6B0EDF80-C9A5-11D3-9F26-00C04F39FFC6}"
+                                          x="0" y="0" w="100" h="100"/></groupdef>
+        <layout id="normal" w="200" h="200"><group id="page" x="0" y="0" w="100" h="100"/></layout>
+        <layout id="shade" w="200" h="20"><text id="title" text="T" x="0" y="0" w="50" h="10"/></layout>
+        """)
+        typealias Controller = WinampModernMainWindowController
+        XCTAssertEqual(Controller.showsPage(.library, in: renderer), true)
+        XCTAssertNil(Controller.showsPage(.playlist, in: renderer), "the skin has no playlist page")
+
+        let page = try XCTUnwrap(renderer.layout.children.first { $0.xmlID == "page" })
+        XCTAssertTrue(page.setAttribute("visible", value: "0"))
+        XCTAssertEqual(Controller.showsPage(.library, in: renderer), false)
+
+        _ = try renderer.activateLayout(id: "shade")
+        XCTAssertNil(Controller.showsPage(.library, in: renderer))
+    }
+
+    /// Until the load settles the skin is still restoring its page, so a quit then records nothing.
+    @MainActor
+    func testTheLibraryPageIsRecordedOnlyOnceTheLoadHasSettled() throws {
+        let skin = try makeSkin(layout: """
+        <groupdef id="page"><windowholder id="holder" hold="guid:{6B0EDF80-C9A5-11D3-9F26-00C04F39FFC6}"
+                                          x="0" y="0" w="100" h="100"/></groupdef>
+        <layout id="normal" w="200" h="200"><group id="page" x="0" y="0" w="100" h="100" visible="0"/></layout>
+        """)
+        let controller = makeController(skin)
+        let configuration = try XCTUnwrap(controller.loadedSkin).configuration
+
+        controller.prepareForTermination()
+        XCTAssertNil(WinampModernSkinState.libraryPageWasShown(in: configuration))
+        try XCTUnwrap(controller.skinView).scripts.loadHasSettled = true
+        controller.prepareForTermination()
+        XCTAssertEqual(WinampModernSkinState.libraryPageWasShown(in: configuration), false)
+    }
+
+    /// Looking for a page in the skin's other layouts leaves the user's layout as the one recorded.
+    @MainActor
+    func testTryingLayoutsKeepsTheLibraryPageOfTheUsersLayout() throws {
+        let skin = try makeSkin(layout: """
+        <layout id="normal" w="200" h="200">
+          <windowholder hold="guid:{6B0EDF80-C9A5-11D3-9F26-00C04F39FFC6}" x="0" y="0" w="100" h="100"/>
+        </layout>
+        <layout id="other" w="200" h="200">
+          <windowholder hold="guid:{6B0EDF80-C9A5-11D3-9F26-00C04F39FFC6}" x="0" y="0" w="50" h="50" visible="0"/>
+          <windowholder hold="guid:{F0816D7B-FFFC-4343-80F2-E8199AA15CC3}" x="0" y="0" w="50" h="50" visible="0"/>
+        </layout>
+        """)
+        let controller = makeController(skin)
+        let view = try XCTUnwrap(controller.skinView)
+        view.scripts.loadHasSettled = true
+        XCTAssertFalse(controller.revealBySwitchingLayout(.video))
+        XCTAssertEqual(view.renderer.layout.xmlID, "normal")
+        XCTAssertEqual(WinampModernSkinState.libraryPageWasShown(in: try XCTUnwrap(controller.loadedSkin).configuration), true)
+        XCTAssertNotNil(view.willSwitchLayout)
+    }
+
     // MARK: - Fixtures
+
+    /// A player running `skin`, as the app loads it.
+    @MainActor
+    private func makeController(_ skin: WinampModernLoadedSkin) -> WinampModernMainWindowController {
+        let window = WinampModernSkinWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
+                                            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let controller = WinampModernMainWindowController(window: window)
+        addTeardownBlock { @MainActor in
+            controller.prepareForUITeardown()
+            window.contentView = nil
+        }
+        controller.loadSkin(at: skin.archive.sourceURL)
+        XCTAssertNil(controller.loadFailure)
+        return controller
+    }
 
     private func makeConfiguration() throws -> WinampModernConfiguration {
         let suiteName = "WinampModernPhase62Tests.\(UUID().uuidString)"
