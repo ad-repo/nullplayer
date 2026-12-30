@@ -148,8 +148,8 @@ enum AIMPSkinAlignment {
     /// in the order given. Each takes its `Size`, else the larger of its `SizeMinimal` and `minimums`
     /// (what it holds needs) along the axis, with its `AlignmentMargins`; those whose `SizeMaximal` lets
     /// them grow split what is left evenly, a capped one's surplus going to the rest (Office 2016's
-    /// ribbon groups, Play Music AIO's header areas). The slots, in `items` order.
-    static func share(_ rect: CGRect, among items: [AIMPSkinItem.Layout], vertical: Bool, minimums: [CGFloat]? = nil,
+    /// ribbon groups, Play Music AIO's header areas). One grows no further than its `limits`, where it has one. The slots, in `items` order.
+    static func share(_ rect: CGRect, among items: [AIMPSkinItem.Layout], vertical: Bool, limits: [CGFloat?] = [], minimums: [CGFloat]? = nil,
                       gap: CGFloat) -> [CGRect] {
         let gaps = gap * CGFloat(max(0, items.count - 1))
         func extent(_ size: CGSize?) -> CGFloat? { AIMPSkinItem.Layout.extent(size, vertical: vertical) }
@@ -159,7 +159,9 @@ enum AIMPSkinAlignment {
         var lengths = items.indices.map { i in
             max(extent(items[i].size) ?? extent(items[i].sizeMinimal) ?? 0, minimums?[i] ?? 0) + margins(items[i])
         }
-        let caps = items.map { item in extent(item.size).map { $0 + margins(item) } ?? extent(item.sizeMaximal).map { $0 + margins(item) } }
+        let caps = items.indices.map { i in
+            (extent(items[i].size) ?? extent(items[i].sizeMaximal) ?? (limits.indices.contains(i) ? limits[i] : nil)).map { $0 + margins(items[i]) }
+        }
         func grows(_ i: Int) -> Bool { caps[i].map { cap in lengths[i] < cap } ?? true }
         var growing = items.indices.filter(grows)
         var left = (vertical ? rect.height : rect.width) - gaps - lengths.reduce(0, +)

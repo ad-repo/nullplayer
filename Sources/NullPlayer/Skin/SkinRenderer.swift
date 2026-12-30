@@ -107,7 +107,7 @@ class SkinRenderer {
         case .shuffle, .repeatTrack, .eqToggle, .playlistToggle:
             spriteSheet = skin.shufrep
         case .eqOnOff, .eqAuto, .eqPresets:
-            spriteSheet = skin.eqmain
+            spriteSheet = skin.equalizerSheet
         default:
             spriteSheet = nil
         }
@@ -886,7 +886,7 @@ class SkinRenderer {
     func drawBalanceSlider(value: CGFloat, isPressed: Bool, in context: CGContext) {
         let sliderRect = SkinElements.Balance.Positions.slider
         
-        if let balanceImage = skin.balance {
+        if let balanceImage = skin.balanceSheet {
             // Balance ranges from -1 (left) to +1 (right), center is 0
             let normalizedValue = (value + 1) / 2  // Convert to 0-1 range
             let fillLevel = Int(abs(value) * 27)
@@ -913,7 +913,7 @@ class SkinRenderer {
     
     /// Draw equalizer window background
     func drawEqualizerBackground(in context: CGContext, bounds: NSRect, isActive: Bool) {
-        if let eqImage = skin.eqmain {
+        if let eqImage = skin.equalizerSheet {
             // Draw EQ background (first 116 rows of eqmain.bmp)
             let sourceRect = NSRect(x: 0, y: 0, width: 275, height: 116)
             drawSprite(from: eqImage, sourceRect: sourceRect, to: bounds, in: context)
@@ -926,6 +926,7 @@ class SkinRenderer {
                 to: NSRect(x: 0, y: 0, width: bounds.width, height: titleSourceRect.height),
                 in: context
             )
+            if skin.eqmain == nil { drawBorrowedEqualizerTitle(width: bounds.width, in: context) }
         } else {
             // Fallback EQ background
             drawFallbackEQBackground(in: context, bounds: bounds)
@@ -949,7 +950,7 @@ class SkinRenderer {
         let thumbRect = NSRect(origin: NSPoint(x: thumbX, y: thumbY), size: thumbSource.size)
         let fallbackKnobOrigin = NSPoint(x: column.minX, y: thumbY)
 
-        if let eqImage = skin.eqmain {
+        if let eqImage = skin.equalizerSheet {
             let sliderState = Int(round(normalizedValue * CGFloat(SkinElements.Equalizer.sliderBarStateCount - 1)))
             let trackSource = SkinElements.Equalizer.sliderBarSource(state: sliderState)
 
@@ -1025,7 +1026,7 @@ class SkinRenderer {
             return cached
         }
 
-        if let eqImage = skin.eqmain,
+        if let eqImage = skin.equalizerSheet,
            let sampled = sampleEQGraphGradient(from: eqImage) {
             _eqGraphGradientColors = sampled
             return sampled
@@ -3147,8 +3148,8 @@ class SkinRenderer {
 
     /// Text in a system font, for a skin without the bitmap it would be cut from. `position` is the top left of
     /// its line: the context is top-down, so the line is flipped back about its own middle to be upright.
-    private func drawFallbackText(_ text: String, at position: NSPoint,
-                                  withAttributes attrs: [NSAttributedString.Key: Any], in context: CGContext) {
+    func drawFallbackText(_ text: String, at position: NSPoint,
+                          withAttributes attrs: [NSAttributedString.Key: Any], in context: CGContext) {
         let centerY = position.y + text.size(withAttributes: attrs).height / 2
         context.saveGState()
         context.translateBy(x: 0, y: centerY)

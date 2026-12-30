@@ -40,7 +40,7 @@ extension AIMPSkinAIMP3 {
             var made = Made(index: index)
             func window(_ root: Shaped) -> AIMPSkinItem {
                 AIMPSkinItem(name: nil, className: nil, isItem: false, layout: Shape.layout(dock: nil),
-                             bindings: AIMPSkinBindings(links: [], declared: false), items: [made.item(root)])
+                             bindings: AIMPSkinBindings(links: []), items: [made.item(root)])
             }
             let main = window(form.root)
             let windows = companions.map { (name: $0.companion.name, form: window($0.root)) }
@@ -63,7 +63,7 @@ extension AIMPSkinAIMP3 {
                 [AIMPSkinLink(source: $0, pin: "Visibility", target: "State", expression: nil, names: index.names)]
             } ?? []
             return AIMPSkinItem(name: shaped.name, className: links.isEmpty ? "LayoutContainer" : "LayoutTexture", layout: shaped.layout,
-                                bindings: AIMPSkinBindings(links: links, declared: !links.isEmpty), texture: shaped.texture,
+                                bindings: AIMPSkinBindings(links: links), texture: shaped.texture,
                                 items: items, controls: controls)
         }
 
@@ -73,7 +73,7 @@ extension AIMPSkinAIMP3 {
             let names = index.names
             let bindings = AIMPSkinBindings(links: spec.links.map {
                 AIMPSkinLink(source: $0.source, pin: $0.pin, target: $0.target, expression: $0.expression, names: names)
-            }, declared: !spec.links.isEmpty)
+            })
             return AIMPSkinControl(id: id, name: spec.name, className: spec.type.rawValue, styleKey: spec.name,
                                    kind: kind(spec, bindings: bindings), bindings: bindings, placement: spec.placement,
                                    picture: spec.picture, text: text(spec, bindings: bindings),
@@ -133,8 +133,8 @@ extension AIMPSkinAIMP3 {
             return AIMPSkinControl.Text(font: font,
                                         display: .resolve(caption: spec.caption, template: spec.template, bindings: bindings, index: index),
                                         running: AIMPSkinControl.Text.running(template: spec.template, bindings: bindings, index: index),
-                                        alignment: alignment, declaresAlignment: spec.alignment != nil, isLeftJustified: alignment == .left,
-                                        wraps: false, sizesHeight: false, declaresAutoSize: false)
+                                        alignment: alignment, isLeftJustified: alignment == .left,
+                                        wraps: false, sizesHeight: false)
         }
 
         /// The playlist's flat `Resources` (`Shape.playlistControls`): fonts as `name,BGR,height,style`,

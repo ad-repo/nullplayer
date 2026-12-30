@@ -65,14 +65,13 @@ enum PlexampAction: Equatable {
 }
 
 extension PlexampMachine {
-    /// Does an action on one of the program's own variables; false for any other.
+    /// Does an action on one of the skin's own variables, which is kept from then on; false for any other.
     func change(_ action: PlexampAction) -> Bool {
         switch action {
-        case .flip(let name): self[name] = .float(self[name].truth ? 0 : 1)
-        case .set(let name, let value): self[name] = .float(value)
-        case .cycle(let name, let count): self[name] = .float((self[name].number + 1).truncatingRemainder(dividingBy: max(count, 1)))
+        case .flip(let name): return keep(name, self[name].truth ? 0 : 1)
+        case .set(let name, let value): return keep(name, value)
+        case .cycle(let name, let count): return keep(name, (self[name].number + 1).truncatingRemainder(dividingBy: max(count, 1)))
         default: return false
         }
-        return true
     }
 }

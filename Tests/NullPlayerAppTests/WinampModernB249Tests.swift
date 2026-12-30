@@ -27,6 +27,32 @@ final class WinampModernB249Tests: XCTestCase {
         XCTAssertEqual(renderer.object(at: CGPoint(x: 15, y: 5))?.xmlID, "under", "masked off")
     }
 
+    /// A splitter's divider too: masked off, it leaves the press to what is drawn there.
+    func testADividerInARegionGroupsMaskedOffAreaIsNotGrabbed() throws {
+        let loaded = try makeWinampModernSkin(xml: """
+        <WasabiXML>
+          <elements><bitmap id="region" file="region.png"/></elements>
+          <groupdef id="pane.top"><text id="top.label" text="T" x="0" y="0" w="10" h="10"/></groupdef>
+          <groupdef id="pane.bottom"><text id="bottom.label" text="B" x="0" y="0" w="10" h="10"/></groupdef>
+          <groupdef id="holder">
+            <Wasabi:Frame id="split" x="0" y="0" w="400" h="200" top="pane.top" bottom="pane.bottom"
+                          orientation="h" from="top" height="60" minwidth="20" maxwidth="-50"/>
+          </groupdef>
+          <container id="main"><layout id="normal" w="400" h="200" default_w="400" default_h="200">
+            <button id="under" x="0" y="0" w="400" h="200" action="PLAY" rectrgn="1"/>
+            <group id="holder" x="0" y="0" w="400" h="200" background="region" drawbackground="0"/>
+          </layout></container>
+        </WasabiXML>
+        """, files: ["region.png": try png(width: 400, height: 200, opaque: CGRect(x: 0, y: 0, width: 200, height: 200))])
+        let renderer = try WasabiSceneRenderer(loadedSkin: loaded, host: WinampModernStubHost())
+        addTeardownBlock { renderer.teardown() }
+        let shown = CGPoint(x: 50, y: 60), masked = CGPoint(x: 300, y: 60)
+        XCTAssertEqual(renderer.frameDivider(at: shown)?.xmlID, "split")
+        XCTAssertNil(renderer.objectOverridingDivider(at: shown))
+        XCTAssertNil(renderer.frameDivider(at: masked))
+        XCTAssertEqual(renderer.objectOverridingDivider(at: masked)?.xmlID, "under")
+    }
+
     /// The mask is stored bottom-up for the flipped scene context; the hit test reads it top-down.
     func testTheMaskIsReadTheRightWayUp() throws {
         let loaded = try makeWinampModernSkin(xml: """

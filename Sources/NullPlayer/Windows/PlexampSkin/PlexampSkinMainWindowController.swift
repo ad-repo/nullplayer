@@ -46,6 +46,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         window.delegate = self
         window.contentView = skinView
         skinView.uiScale = WindowManager.shared.playerScale
+        skinView.onKept = { [settingsStore] skin, values in settingsStore.set(values, skin: skin) }
         skinView.onMenu = { [weak self] point in self?.showMenu(at: point) }
         reloadSelectedSkin()
     }
@@ -101,6 +102,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         }
         if let skin = presented?.skin {
+            // The same skin again reads what the old one's last frame and clicks leave in the store.
+            skinView.settle()
             settingsStore.apply(to: skin)
         }
         skinView.skin = presented?.skin
@@ -151,15 +154,18 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         guard let skin = skinView.skin else { return }
         skinView.change { $0.machine[key] = .float(value) }
         skinView.drawFrame()
-        settingsStore.set(value, for: key, skin: skin.name)
+        settingsStore.set([key: value], skin: skin.name)
     }
 
     /// Reset to Defaults: every setting back to the skin's own default, the kept choices forgotten.
     func resetSkinSettings() {
         guard let skin = skinView.skin else { return }
-        settingsStore.reset(skin: skin.name)
+        settingsStore.reset(skin.settings, skin: skin.name)
         skinView.change { stage in
-            for s in stage.skin.settings { stage.machine[s.key] = .float(s.initial) }
+            for s in stage.skin.settings {
+                stage.machine[s.key] = .float(s.initial)
+                stage.machine.forget(s.key)
+            }
         }
         skinView.drawFrame()
     }
@@ -209,8 +215,12 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     func skinDidChange() {}
     func windowVisibilityDidChange() {}
 
+    /// Both settle: a key pressed while a frame is being drawn is kept only once the frame is in.
+    func prepareForTermination() { skinView.settle() }
+
     func prepareForUITeardown() {
         skinLoad.cancel()
+        skinView.settle()
     }
 
     // MARK: - Window delegate

@@ -37,15 +37,10 @@ struct AIMPSkinLink: Sendable {
 
 /// An element's `Bindings`: its links in document order, and by the pin they feed.
 struct AIMPSkinBindings: Sendable {
-    /// Whether the node has a `Bindings` property at all, even an empty one (a label with none is
-    /// as wide as its text: `AIMPSkinLayout.autoSized`).
-    let declared: Bool
     let links: [AIMPSkinLink]
     private let byTarget: [String: [AIMPSkinLink]]
 
-    /// `declared`: whether the skin gave a `Bindings` property at all.
-    init(links: [AIMPSkinLink], declared: Bool = true) {
-        self.declared = declared
+    init(links: [AIMPSkinLink]) {
         self.links = links
         byTarget = Dictionary(grouping: links.filter { $0.target != nil }, by: { $0.target! })
     }

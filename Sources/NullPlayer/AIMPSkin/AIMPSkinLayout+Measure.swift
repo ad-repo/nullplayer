@@ -152,7 +152,7 @@ extension AIMPSkinLayout {
         // Telos's hidden equalizer site left a 110-px gap over its playlist, which AIMP 5.40
         // draws straight under the top panel.
         let shown = AIMPSkinAlignment.participants(heldItems(item), of: item, pages: .active { self.flow.activePage($0) },
-                                                   index: skin.index) { siteHolds($0) && flow.isShown($0) }
+                                                   index: skin.index) { siteHolds($0) && flow.isShown($0) && !neverShows($0, in: item) }
         // Opening, a `laNone` tile and an `AutoHide` client take no room, margins and all; an
         // `AutoHide` bar none across its dock, its margins there given back (`slot` adds them).
         // A tabbed group's page is the group's whole room, whatever its own `Alignment`.
@@ -289,6 +289,38 @@ extension AIMPSkinLayout {
             && heldItems(item).allSatisfy { self.isHollow($0, horizontal: horizontal) }
         measures.setHollow(isHollow, for: key)
         return isHollow
+    }
+
+    /// The most room along a row (down it when not `horizontal`) that what `item` holds can fill, nil
+    /// where nothing bounds it: a tabbed group's page docked along it (Groover's sidebar), or parts that
+    /// all stop at a `SizeMaximal`, their own or one inside them (Red Bias's cover and track info), added
+    /// up as they are docked. An item that shows a picture, colour or control of its own fills any. Not
+    /// the most a window takes (`AIMPSkinRenderer.mostSize`): there a docked key or the narrowest bar bounds it.
+    func usableRoom(_ item: AIMPSkinItem, horizontal: Bool) -> CGFloat? {
+        // Entered as it is measured, so an item that holds itself (`MeasureCache.laying`) is asked once.
+        let entered = measures.enter(ObjectIdentifier(item))
+        defer { if entered { measures.leave(ObjectIdentifier(item)) } }
+        guard !item.declaresColor, flow.image(item.texture)?.hasPixels != true,
+              !heldControls(item, own: item.controls).contains(where: flow.isShown) else { return nil }
+        let shown = shownItems(of: item).filter { !isHollow($0, horizontal: horizontal) }
+        guard !shown.isEmpty else { return nil }
+        func along(_ size: CGSize) -> CGFloat { horizontal ? size.width : size.height }
+        // A page with no size of its own fills its group, however it docks (`layout`). One sized by its `Size`
+        // or picture, which the least leaves out, takes the slot it is laid in.
+        if item.isTabbedGroup, let page = shown.first, hasOwnSize(page), layout(of: page).room == (horizontal ? .across : .down) {
+            return max(along(leastSize(item)), along(AIMPSkinAlignment.content(item, children: [page], gap: 0, layoutOf: layout(of:)) { size($0) }))
+        }
+        let room = along(AIMPSkinAlignment.content(item, children: shown, gap: flow.splitterGap(item), layoutOf: layout(of:)) { part in
+            // A client takes its `Size` before its `SizeMaximal`, as `share` lays it.
+            let laid = layout(of: part)
+            let most = (laid.room == .shares ? AIMPSkinItem.Layout.extent(laid.size, vertical: !horizontal) : nil)
+                ?? AIMPSkinItem.Layout.extent(laid.sizeMaximal, vertical: !horizontal)
+                ?? usableRoom(part, horizontal: horizontal) ?? .infinity
+            // One docked along the row is laid at its own size, however little the parts in it take.
+            let taken = laid.room == (horizontal ? .across : .down) ? max(most, along(size(part))) : most
+            return CGSize(width: horizontal ? taken : 0, height: horizontal ? 0 : taken)
+        })
+        return room.isFinite ? room : nil
     }
 
     /// Whether an item declares a size (or a script gave it a minimum) or shows a picture with one.
