@@ -35,7 +35,9 @@ work is `tasks/PLEXAMP_TASKS.md`.
   nothing else: low-density shader output and wide blurs are stretched onto the device's pixels there,
   the 3D turn is warped there, and a shadowed group's shadow is cast once and kept while the group looks
   the same. A layer list composited in one Metal pass was not needed: Glass and Flow draw in 13 and
-  15 ms a frame in a live 960×640 Retina window. The window draws its frames on a thread of its own and
+  15 ms a frame in a live 960×640 Retina window. At full screen
+  (2026-12-29, issue 1342) the compositor stayed Core Graphics too: pooled memory and blends spread over the cores
+  brought the heaviest skin, Crossbar, to 60 fps on an M5. The window draws its frames on a thread of its own and
   shows them as sRGB-tagged IOSurfaces, so the main thread only sets inputs and shows pictures
   (`PlexampSkinMainView`). While a frame is drawn the stage and the skin's variables are that thread's: the main
   thread reads the last frame's snapshot (`PlexampFrameSnapshot`) and leaves its changes for the frame to be in.

@@ -95,14 +95,14 @@ final class WinampModernPhase32Tests: XCTestCase {
         defer { renderer.teardown(); loaded.teardown() }
 
         let near = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "switch.near").first)
-        XCTAssertEqual(renderer.actionTarget(of: near)?.xmlID, "near.list")
+        XCTAssertEqual(loaded.runtime.graph.actionTarget(of: near)?.xmlID, "near.list")
         // The wide half: the button is a sibling of `far`'s subtree, not inside it.
         let far = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "switch.far").first)
-        XCTAssertEqual(renderer.actionTarget(of: far)?.xmlID, "far.list")
+        XCTAssertEqual(loaded.runtime.graph.actionTarget(of: far)?.xmlID, "far.list")
         // An unresolvable target answers nothing, and with two lists in the scene there is no
         // unambiguous one to fall back to — which is what sends the view to its popup menu.
         let nowhere = try XCTUnwrap(loaded.runtime.graph.objects(xmlID: "switch.nowhere").first)
-        XCTAssertNil(renderer.actionTarget(of: nowhere))
+        XCTAssertNil(loaded.runtime.graph.actionTarget(of: nowhere))
         XCTAssertNil(renderer.colorThemeList(forAction: nowhere))
     }
 

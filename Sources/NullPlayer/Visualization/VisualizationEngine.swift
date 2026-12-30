@@ -49,6 +49,14 @@ protocol VisualizationEngine: AnyObject {
     ///   should minimize processing time.
     func addPCMMono(_ samples: [Float])
 
+    /// True for an engine that reads Winamp's stereo waveform feed itself (Geiss). The host then
+    /// skips the mono copy it would otherwise make for `addPCMMono`, and passes the gain through
+    /// `setPCMGain`, which such an engine applies to its own feed.
+    var readsOwnWaveform: Bool { get }
+
+    /// The host's audio sensitivity, for an engine with `readsOwnWaveform`. Default: ignored.
+    func setPCMGain(_ gain: Float)
+
     /// Add a normalized magnitude spectrum for engines that consume host FFT data.
     ///
     /// ProjectM computes its own analysis from PCM, but Geiss mirrors Winamp's
@@ -104,6 +112,10 @@ protocol VisualizationEngine: AnyObject {
 
 /// Default implementations for optional protocol methods
 extension VisualizationEngine {
+    var readsOwnWaveform: Bool { false }
+
+    func setPCMGain(_ gain: Float) {}
+
     func setSpectrum(_ mags: [Float]) {
         // Default: engine does not consume host-provided spectrum data.
     }
@@ -168,6 +180,14 @@ enum VisualizationType: String, CaseIterable, Codable {
     /// Engines fed the host spectrum (`VisualizationEngine.setSpectrum`) from the audio thread.
     private static let hostSpectrumTypes: Set<VisualizationType> = [.geiss, .corona, .smear, .fractal, .fluid]
     var consumesHostSpectrum: Bool { Self.hostSpectrumTypes.contains(self) }
+
+    /// Too slow for the software renderer: at 640x360 on an M5, Fluid took 0.4 s a frame and Fractal
+    /// 12 s, holding the engine lock throughout (`SoftwareGLBenchmarkTests`).
+    var needsGPU: Bool { self == .fractal || self == .fluid }
+
+    /// Software frames of these engines may step down to the 320x180 floor (`SoftwareFramePacer`);
+    /// the others keep the 400-wide floor of the CPU engines.
+    var drawsWithGL: Bool { self == .projectM || self == .tripex }
 
     /// Human-readable display name
     var displayName: String {
