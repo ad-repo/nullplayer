@@ -11,7 +11,7 @@ extension PlexampSkinMainView {
             return
         }
         guard let h = hit(viewPoint(event)) else {
-            window?.performDrag(with: event)
+            pressShape(event)
             return
         }
         // A double click's second press on a list row that plays on press. Only a queue's rows carry an entry
@@ -42,6 +42,8 @@ extension PlexampSkinMainView {
         switch gesture {
         case .idle:
             break
+        case .outline, .pull:
+            dragShape(event)
         case .seek(let h):
             host.scrubPosition = share(h.local(v), in: h.node)
         case .volume(let h):
@@ -119,6 +121,8 @@ extension PlexampSkinMainView {
             drawFrame()
         }
         switch gesture {
+        case .outline, .pull:
+            releaseShape(event)
         case .hold(let index, let y):
             // Its new place: as many rows on as the drag went, by the row's own height.
             let rowHeight = rowFrame(index)?.height ?? 1

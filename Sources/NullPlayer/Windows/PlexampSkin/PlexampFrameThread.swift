@@ -11,6 +11,7 @@ final class PlexampFrameState: @unchecked Sendable {
     typealias Finished = (image: IOSurface?, same: Bool, shown: PlexampFrameSnapshot?, actions: [PlexampAction])
     var stage: PlexampSkinStage?
     var lastPixels: [CFData?] = []
+    var lastMeshes: [PlexampShapeMesh] = []
     /// Made with the first frame a shape is worn for.
     private lazy var shapes = PlexampShapeRenderer()
     let log = PlexampFrameLog()

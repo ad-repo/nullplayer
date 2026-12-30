@@ -7,6 +7,10 @@ enum PlexampSkinShape: String, CaseIterable {
     case boxed
     /// The skin's objects alone on the desktop: no backdrop, and a halo of it round them.
     case unboxed
+    /// Inside an outline that is the track's loudness (`PlexampSongRing`).
+    case songShaped
+    /// On a sheet of springs (`PlexampMembrane`).
+    case membrane
     #if DEBUG
     /// The player as Boxed shows it, but through a shape's planes, meshes and clear window: what the machinery is tested with.
     case flat
@@ -16,6 +20,8 @@ enum PlexampSkinShape: String, CaseIterable {
         switch self {
         case .boxed: return "Boxed"
         case .unboxed: return "Unboxed"
+        case .songShaped: return "Song-shaped"
+        case .membrane: return "Membrane"
         #if DEBUG
         case .flat: return "Flat (test)"
         #endif
@@ -27,6 +33,8 @@ enum PlexampSkinShape: String, CaseIterable {
         switch self {
         case .boxed: return 0
         case .unboxed: return 32
+        case .songShaped: return PlexampSongRing.room
+        case .membrane: return PlexampMembrane.room
         #if DEBUG
         case .flat: return 40
         #endif
@@ -34,20 +42,39 @@ enum PlexampSkinShape: String, CaseIterable {
     }
 
     /// Where the shape puts a player of `size`, back to front, in the points of its window (the player and its `room`).
-    /// None for Boxed, whose picture is the window's.
+    /// None for Boxed, whose picture is the window's. A shape that moves (`motion`) as it is at rest.
     func meshes(player size: CGSize) -> [PlexampShapeMesh] {
         switch self {
         case .boxed: return []
-        case .unboxed: return [flat(.player, isHalo: true, size), flat(.queue, isHalo: true, size), flat(.player, size), flat(.queue, size)]
+        case .unboxed: return [flat(.player, size, .halo), flat(.queue, size, .halo), flat(.player, size), flat(.queue, size)]
+        case .songShaped, .membrane: return motion()?.meshes(player: size, .init()) ?? []
         #if DEBUG
-        case .flat: return PlexampPlane.Kind.allCases.map { flat($0, size) }
+        case .flat: return [PlexampPlane.Kind.backdrop, .player, .queue].map { flat($0, size) }
         #endif
         }
     }
 
+    /// What moves the shape's meshes from frame to frame, one for each window that wears it; nil for one that stands still.
+    func motion() -> PlexampShapeMotion? {
+        switch self {
+        case .songShaped: return PlexampSongRing()
+        case .membrane: return PlexampMembrane()
+        default: return nil
+        }
+    }
+
+    /// How often the outline is to be taken again for the shadow; nil for one that changes only with the window's size.
+    var outlineInterval: TimeInterval? {
+        switch self {
+        case .unboxed, .songShaped: return 1
+        case .membrane: return 0.2
+        default: return nil
+        }
+    }
+
     /// A plane where Boxed has it, inside the room.
-    private func flat(_ plane: PlexampPlane.Kind, isHalo: Bool = false, _ size: CGSize) -> PlexampShapeMesh {
-        PlexampShapeMesh(plane, isHalo: isHalo, player: size) { SIMD4(Float($0.x + room), Float($0.y + room), 0, 1) }
+    private func flat(_ plane: PlexampPlane.Kind, _ size: CGSize, _ paint: PlexampShapeMesh.Paint = .plane) -> PlexampShapeMesh {
+        PlexampShapeMesh(plane, paint, player: size) { SIMD4(Float($0.x + room), Float($0.y + room), 0, 1) }
     }
 
     /// The skins that are one picture from edge to edge, by name: with no backdrop to part from they have no objects.

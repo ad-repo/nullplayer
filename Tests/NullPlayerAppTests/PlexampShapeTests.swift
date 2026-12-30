@@ -31,6 +31,53 @@ final class PlexampShapeTests: XCTestCase {
         }
     }
 
+    /// The outline is the track: found where it is drawn, from the top round to it, and nowhere else.
+    func testTheSongRingIsSoughtByItsEdge() throws {
+        let ring = PlexampSongRing()
+        // A quiet first half and a loud second, a quarter played.
+        let loud = (0..<PlexampSongRing.count).map { $0 < PlexampSongRing.count / 2 ? 0.2 : 1.0 }
+        var moment = PlexampShapeMoment(elapsed: 1, isPlaying: true, progress: 0.25, loudness: loud)
+        _ = ring.meshes(player: size, moment)
+        let meshes = ring.meshes(player: size, moment)
+        XCTAssertEqual(ring.meshes(player: size, moment), meshes, "at rest once the track is in")
+        let room = PlexampSongRing.room, middle = CGPoint(x: room + size.width / 2, y: room + size.height / 2)
+        XCTAssertEqual(try XCTUnwrap(ring.share(at: CGPoint(x: room + size.width, y: middle.y), isHeld: false)), 0.25, accuracy: 0.01)
+        // The loud side stands out, the quiet one hardly.
+        XCTAssertEqual(try XCTUnwrap(ring.share(at: CGPoint(x: room - 40, y: middle.y), isHeld: false)), 0.75, accuracy: 0.01)
+        XCTAssertNil(ring.share(at: CGPoint(x: room + size.width + 40, y: middle.y), isHeld: false))
+        XCTAssertNil(ring.share(at: middle, isHeld: false))
+        XCTAssertNotNil(ring.share(at: middle, isHeld: true))
+        // Another track grows out of this one; under Reduce Motion it is there at once.
+        moment.loudness = []; moment.elapsed = 0.1
+        XCTAssertNotEqual(ring.meshes(player: size, moment), ring.meshes(player: size, moment))
+        moment.loudness = loud; moment.isStill = true
+        XCTAssertEqual(ring.meshes(player: size, moment), ring.meshes(player: size, moment))
+    }
+
+    /// The sheet gives where it is pulled, a press still finds the player under it, and let go it comes to rest where it was.
+    func testTheMembraneStretchesAndComesToRest() throws {
+        let membrane = PlexampMembrane(), moment = PlexampShapeMoment(elapsed: 0.1), at = CGPoint(x: 200, y: 150)
+        let rest = membrane.meshes(player: size, moment)
+        XCTAssertEqual(rest, PlexampSkinShape.membrane.meshes(player: size))
+        membrane.grab(at)
+        membrane.pull(CGVector(dx: 40, dy: 0))
+        var pulled = rest
+        for _ in 0..<20 { pulled = membrane.meshes(player: size, moment) }
+        let shown = try XCTUnwrap(pulled.shown(at))
+        XCTAssertGreaterThan(shown.x, PlexampMembrane.room + at.x + 20)
+        let back = try XCTUnwrap(pulled.flat(at: shown)).point
+        XCTAssertEqual(back.x, at.x, accuracy: 0.05)
+        XCTAssertEqual(back.y, at.y, accuracy: 0.05)
+        membrane.letGo()
+        for _ in 0..<150 { pulled = membrane.meshes(player: size, moment) }
+        XCTAssertEqual(pulled, rest)
+        // Music moves it, but not under Reduce Motion.
+        var loud = PlexampShapeMoment(elapsed: 0.1, isPlaying: true, bass: 2)
+        XCTAssertNotEqual(membrane.meshes(player: size, loud), rest)
+        loud.isStill = true
+        XCTAssertEqual(membrane.meshes(player: size, loud), rest)
+    }
+
     /// Off the shape there is nothing, but for a drag that began on it, which goes on past the edge.
     func testADragGoesOnPastTheEdge() throws {
         let meshes = PlexampSkinShape.flat.meshes(player: size), room = PlexampSkinShape.flat.room

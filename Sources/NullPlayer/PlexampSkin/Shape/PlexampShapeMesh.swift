@@ -3,26 +3,51 @@ import simd
 
 /// One plane of the player bent into a shape: triangles whose corners each know their place on the flat player and
 /// in the window. The GPU draws it, and the pointer and VoiceOver find their way through it.
-struct PlexampShapeMesh {
-    struct Vertex {
+struct PlexampShapeMesh: Equatable {
+    struct Vertex: Equatable {
         /// In window points, y down, homogeneous: shown at `x/w`, `y/w`, so a turned plane keeps its perspective.
         var place: SIMD4<Float>
         /// The point of the flat player there, in its window points.
         var flat: SIMD2<Float>
-        private var padding = SIMD2<Float>()
+        /// How much a `sheet` is lit there, in x; y pads it to the shader's layout.
+        private var light = SIMD2<Float>()
 
-        init(place: SIMD4<Float>, flat: SIMD2<Float>) {
+        init(place: SIMD4<Float>, flat: SIMD2<Float>, light: Float = 0) {
             self.place = place
             self.flat = flat
+            self.light.x = light
         }
+
+        init(_ x: Float, _ y: Float, flat: SIMD2<Float>) { self.init(place: SIMD4(x, y, 0, 1), flat: flat) }
 
         var shown: SIMD2<Float> { SIMD2(place.x, place.y) / place.w }
     }
 
+    /// What is drawn on it.
+    enum Paint: Equatable {
+        /// The plane, which the pointer finds the player through.
+        case plane
+        /// The plane as mere ground under the others, spread wider than it is.
+        case ground
+        /// Not the plane but a soft edge round what is on it, in the backdrop's own colours: what keeps a skin's words and
+        /// keys readable with no backdrop under them, dark round light ones and light round dark ones.
+        case halo
+        /// The plane on a soft sheet: its corners rounded by `radius` window points, its rim and its stretches lit.
+        case sheet(radius: Float)
+        /// One colour. `isGlow`: fading out to where `flat.y` is 1 or -1.
+        case colour(SIMD3<Float>, isGlow: Bool)
+
+        /// Whether a point on it is a point of the flat player.
+        var isPlayer: Bool {
+            switch self {
+            case .plane, .sheet: return true
+            case .ground, .halo, .colour: return false
+            }
+        }
+    }
+
     let plane: PlexampPlane.Kind
-    /// Not the plane but a soft edge round what is on it, in the backdrop's own colours: what keeps a skin's words and
-    /// keys readable with no backdrop under them, dark round light ones and light round dark ones.
-    let isHalo: Bool
+    let paint: Paint
     /// How far a halo goes past the player's edges, in window points.
     static let haloReach: CGFloat = 16
     let vertices: [Vertex]
@@ -30,18 +55,29 @@ struct PlexampShapeMesh {
 
     /// A player of `size` (a halo, with `haloReach` round it) cut into `columns` by `rows` cells, each corner put where
     /// `place` says.
-    init(_ plane: PlexampPlane.Kind, isHalo: Bool = false, player size: CGSize, columns: Int = 1, rows: Int = 1, place: (CGPoint) -> SIMD4<Float>) {
-        self.plane = plane
-        self.isHalo = isHalo
+    init(_ plane: PlexampPlane.Kind, _ paint: Paint = .plane, player size: CGSize, columns: Int = 1, rows: Int = 1, place: (CGPoint) -> SIMD4<Float>) {
+        let isHalo = paint == .halo
         let area = CGRect(origin: .zero, size: size).insetBy(dx: isHalo ? -Self.haloReach : 0, dy: isHalo ? -Self.haloReach : 0)
-        vertices = (0...rows).flatMap { row in
+        let vertices = (0...rows).flatMap { row in
             (0...columns).map { column in
                 let p = CGPoint(x: area.minX + area.width * CGFloat(column) / CGFloat(columns), y: area.minY + area.height * CGFloat(row) / CGFloat(rows))
                 return Vertex(place: place(p), flat: SIMD2(Float(p.x), Float(p.y)))
             }
         }
+        self.init(plane, paint, vertices, Self.grid(columns: columns, rows: rows))
+    }
+
+    init(_ plane: PlexampPlane.Kind, _ paint: Paint, _ vertices: [Vertex], _ indices: [UInt32]) {
+        self.plane = plane
+        self.paint = paint
+        self.vertices = vertices
+        self.indices = indices
+    }
+
+    /// The triangles of `columns` by `rows` cells whose corners are listed row by row.
+    static func grid(columns: Int, rows: Int) -> [UInt32] {
         let across = UInt32(columns + 1)
-        indices = (0..<UInt32(rows)).flatMap { row in
+        return (0..<UInt32(rows)).flatMap { row in
             (0..<UInt32(columns)).flatMap { column -> [UInt32] in
                 let a = row * across + column
                 return [a, a + 1, a + across, a + 1, a + across + 1, a + across]
@@ -93,7 +129,7 @@ extension [PlexampShapeMesh] {
             let flat = (a.flat * near.x + b.flat * near.y + c.flat * near.z) / sum
             return CGPoint(x: CGFloat(flat.x), y: CGFloat(flat.y))
         }
-        for mesh in indices.reversed() {
+        for mesh in indices.reversed() where self[mesh].paint.isPlayer {
             for triangle in (0..<self[mesh].triangles).reversed() {
                 let grip = Grip(mesh: mesh, triangle: triangle)
                 if let found = find(grip, inside: true) { return (found, grip) }
@@ -106,7 +142,7 @@ extension [PlexampShapeMesh] {
     /// Where the window shows a point of the flat player: `flat(at:)` the other way.
     func shown(_ point: CGPoint) -> CGPoint? {
         let p = SIMD2(Float(point.x), Float(point.y))
-        for mesh in reversed() {
+        for mesh in reversed() where mesh.paint.isPlayer {
             for triangle in 0..<mesh.triangles {
                 let (a, b, c) = mesh.corners(triangle)
                 guard let on = PlexampShapeMesh.weights(p, a.flat, b.flat, c.flat), on.min() >= -PlexampShapeMesh.slack else { continue }

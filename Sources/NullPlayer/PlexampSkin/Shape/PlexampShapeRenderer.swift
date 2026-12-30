@@ -10,8 +10,7 @@ import MetalPerformanceShaders
 final class PlexampShapeRenderer {
     private let device: MTLDevice
     private let queue: MTLCommandQueue
-    private let pipeline: MTLRenderPipelineState
-    private let haloPipeline: MTLRenderPipelineState
+    private let pipelines: [PlexampShaderPipelines.ShapeFragment: MTLRenderPipelineState]
     private static let samples = 4
     /// The multisampled picture the edges are smoothed in, kept while the window keeps its size.
     private var smooth: MTLTexture?
@@ -21,13 +20,15 @@ final class PlexampShapeRenderer {
     private static let haloBlur: CGFloat = 4
 
     init?() {
-        guard let device = PlexampBufferPool.device, let queue = device.makeCommandQueue(),
-              let pipeline = PlexampShaderPipelines.shared.shapePipeline(device, samples: Self.samples),
-              let haloPipeline = PlexampShaderPipelines.shared.shapePipeline(device, samples: Self.samples, isHalo: true) else { return nil }
+        guard let device = PlexampBufferPool.device, let queue = device.makeCommandQueue() else { return nil }
         self.device = device
         self.queue = queue
-        self.pipeline = pipeline
-        self.haloPipeline = haloPipeline
+        var pipelines: [PlexampShaderPipelines.ShapeFragment: MTLRenderPipelineState] = [:]
+        for fragment in PlexampShaderPipelines.ShapeFragment.allCases {
+            guard let made = PlexampShaderPipelines.shared.shapePipeline(device, samples: Self.samples, fragment) else { return nil }
+            pipelines[fragment] = made
+        }
+        self.pipelines = pipelines
     }
 
     /// Draws `planes` over a clear `surface` standing for a window of `window` points, and waits for it: on the frame
@@ -37,7 +38,7 @@ final class PlexampShapeRenderer {
         format.usage = .renderTarget
         guard let target = device.makeTexture(descriptor: format, iosurface: surface, plane: 0), let smooth = smoothTexture(like: format),
               let commands = queue.makeCommandBuffer() else { return false }
-        let halos = Set(meshes.filter(\.isHalo).map(\.plane))
+        let halos = Set(meshes.filter { $0.paint == .halo }.map(\.plane))
         for kind in halos { planes[kind].map { blur($0, kind, pixelRatio: CGFloat($0.texture.width) / player.width, commands) } }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = smooth
@@ -49,20 +50,30 @@ final class PlexampShapeRenderer {
         var sizes = SIMD4(Float(window.width), Float(window.height), Float(player.width), Float(player.height))
         encoder.setVertexBytes(&sizes, length: MemoryLayout.size(ofValue: sizes), index: 1)
         for mesh in meshes {
-            guard let plane = planes[mesh.plane], !mesh.indices.isEmpty,
+            let plane = planes[mesh.plane]
+            guard !mesh.indices.isEmpty,
                   let vertices = device.makeBuffer(bytes: mesh.vertices, length: MemoryLayout<PlexampShapeMesh.Vertex>.stride * mesh.vertices.count),
                   let indices = device.makeBuffer(bytes: mesh.indices, length: MemoryLayout<UInt32>.stride * mesh.indices.count) else { continue }
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
-            if mesh.isHalo {
-                guard let backdrop = planes[.backdrop], let blur = blurs[mesh.plane] else { continue }
-                var margin = SIMD2(Float(blur.width) / Float(plane.texture.width), Float(blur.height) / Float(plane.texture.height)) / 2 - 0.5
-                encoder.setRenderPipelineState(haloPipeline)
-                encoder.setFragmentTexture(backdrop.texture, index: 0)
-                encoder.setFragmentTexture(blur, index: 1)
-                encoder.setFragmentBytes(&margin, length: MemoryLayout.size(ofValue: margin), index: 0)
-            } else {
-                encoder.setRenderPipelineState(pipeline)
-                encoder.setFragmentTexture(plane.texture, index: 0)
+            func use(_ fragment: PlexampShaderPipelines.ShapeFragment, _ textures: [MTLTexture], _ value: SIMD4<Float>) {
+                var value = value
+                encoder.setRenderPipelineState(pipelines[fragment]!)
+                for (i, texture) in textures.enumerated() { encoder.setFragmentTexture(texture, index: i) }
+                encoder.setFragmentBytes(&value, length: MemoryLayout.size(ofValue: value), index: 0)
+            }
+            switch mesh.paint {
+            case .halo:
+                guard let plane, let backdrop = planes[.backdrop], let blur = blurs[mesh.plane] else { continue }
+                let margin = SIMD2(Float(blur.width) / Float(plane.texture.width), Float(blur.height) / Float(plane.texture.height)) / 2 - 0.5
+                use(.halo, [backdrop.texture, blur], SIMD4(margin.x, margin.y, 0, 0))
+            case .plane, .ground:
+                guard let plane else { continue }
+                use(.plane, [plane.texture], .zero)
+            case .sheet(let radius):
+                guard let plane else { continue }
+                use(.sheet, [plane.texture], SIMD4(Float(player.width), Float(player.height), radius, 0))
+            case .colour(let colour, let isGlow):
+                use(.colour, [], SIMD4(colour, isGlow ? 1 : 0))
             }
             encoder.drawIndexedPrimitives(type: .triangle, indexCount: mesh.indices.count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0)
         }

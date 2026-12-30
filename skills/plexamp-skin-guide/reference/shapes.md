@@ -9,6 +9,7 @@ opaque window and the only thing the oracle can judge; everything here leaves it
 | the shapes: name, room round the player, where their meshes go, the listener's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
 | a frame in planes: backdrop, player, queue | `PlexampSkinStage.planes`, `PlexampSkin/Shape/PlexampPlanes.swift`, `PlexampPass` |
 | meshes, and the way through them and back | `PlexampSkin/Shape/PlexampShapeMesh.swift` |
+| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift` |
 | the planes drawn on the meshes | `PlexampSkin/Shape/PlexampShapeRenderer.swift` |
 | the window, its docking, full screen and saved frame | `PlexampSkinMainWindowController.wearShape`, `playerFrame` |
 | pointer, menus, VoiceOver, shadow | `Windows/PlexampSkin/Shape/PlexampSkinMainView+Shape.swift` |
@@ -22,12 +23,14 @@ shape's meshes into the `IOSurface` the window shows. All of it is on the frame 
 
 The backdrop is the root's own paint and its children that cover it with nothing in them to read or touch
 (`isBackdropLayer`, the split `queueBackdrop` already makes). Such a layer drawn over the objects (a grain, a vignette)
-goes under them in planes. The backdrop starts out black, as Boxed's window is where a skin paints nothing: Glass's
+goes under them in planes. The backdrop runs on behind a queue with a ground of its own too, which Boxed leaves black: a
+shape can show it past the column. It starts out black, as Boxed's window is where a skin paints nothing: Glass's
 queue column was see-through without it.
 
 Measured 2026-12-30 over the 101 corpus skins at 960×640 (`PlexampPlanesTests`): 99 split into a backdrop and objects with
-clear room round them. Put back together, 97 are within 0.2 of Boxed's frame (mean, 0 to 255); Liquid 4.7,
-Morphogen 4.3, Kaleido 1.6 and Contact 1.4 have blurs, blends or overlays that need the backdrop under them.
+clear room round them. Put back together, all but four are within 0.7 of Boxed's frame (mean, 0 to 255): Glass 6.3, whose
+queue is see-through over what Boxed leaves black, and Liquid 5.0, Morphogen 4.3 and Kaleido 1.6, which have blurs or
+blends that need the backdrop under them.
 Planes cost 0.3 ms a frame more than one picture (debug build, 960×640 at 2x: Glass 8.4 to 8.6, Lava 9.6 to 10.3).
 
 ## Unboxed
@@ -40,6 +43,27 @@ Blurred alpha under 0.03 gets none, or a shade over the whole player (AmpBoy's, 
 All 101 skins were looked at on 2026-12-30 (`PlexampPlanesTests` with `PLEXAMP_RENDER_OUT` writes `<skin>-unboxed.png`). None
 needs a layer kept: Cassette stands without its deck. A queue column that paints its own ground (9x, Swiss) stays a panel.
 Bleeding Edge and Splat don't split and are greyed out (`suits`); the test fails if the list and the corpus disagree.
+
+## Song-shaped
+
+The player at 0.8 of its size inside an outline of 400 points, spaced evenly round a superellipse from the top clockwise and
+pushed out by the track's loudness (`PlexampSkinTrackDetails.loudness`). The outline is filled with the backdrop spread
+wider (`Paint.ground`), so any skin fits, where the mockup rearranged Bloom's parts by hand. Loudness is spread over its own
+range, or a loud record is a plain ring; a stream, or a track not analysed yet, is one. The played part sinks to a third
+and is lit in the cover's accent (`artAccent`).
+
+A press on the outline where the skin has no control seeks (`share(at:)`, `Gesture.outline`), a drag goes on round it from
+anywhere, and one inside it drags the window.
+
+## Membrane
+
+The whole player in one picture (`PlexampPlane.Kind.whole`, as nothing is parted) on 32 by 32 corners joined by springs,
+stepped 240 times a second of real time. It swells by up to a twentieth with `bass_att`, sways while music plays, and comes
+to rest exactly, so a paused skin rests too. A press on no control pulls it: it gives 48 points, then the window comes along
+and it trails behind (`Gesture.pull`). Its rim is lit on a dark skin and shaded on a light one.
+
+Under Reduce Motion neither moves by itself: the outline changes at once with the track, the sheet lies flat and a press
+drags the window. All 101 skins were looked at in both on 2026-12-30.
 
 ## Clicks through the clear parts
 
@@ -68,9 +92,11 @@ row would be missed between its words and the click go to the app behind. Not un
   `shownPoint` and `shownRect` go out, for a menu's place or an accessibility frame. A `convert(event…)` anywhere else is
   a bug in a shape.
 - A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end.
-- A shape's frame is shown when its planes change. One that moves by itself has to say so, or a skin at rest stops it.
-- The shadow's outline is taken again when the picture's size changes, and once a second for Unboxed, whose outline moves
-  with the skin (`settle`). Another shape whose outline moves has to ask as well, or an old one shows through.
+- A frame is shown when its planes or its meshes differ from the last's. A shape that moves by itself (`motion`) has to give
+  the same meshes twice running once it is still, or the skin never rests.
+- Only `Paint.plane` and `.sheet` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
+- The shadow's outline is taken again when the picture's size changes, and every `outlineInterval` for a shape whose outline
+  moves, or an old one shows through.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps and no docked window follows.

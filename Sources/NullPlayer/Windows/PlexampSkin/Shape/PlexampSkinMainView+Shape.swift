@@ -24,6 +24,38 @@ extension PlexampSkinMainView: DockingInsetProviding {
         return found?.point ?? Self.nowhere
     }
 
+    /// A press on no control: on a shape's own part, or it drags the window.
+    func pressShape(_ event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if let ring = motion as? PlexampSongRing, host.canSeek, let share = ring.share(at: point, isHeld: false) {
+            gesture = .outline
+            host.scrubPosition = share
+        } else if let membrane = motion as? PlexampMembrane, let window, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            membrane.grab(viewPoint(event))
+            gesture = .pull(pointer: NSEvent.mouseLocation, origin: window.frame.origin)
+        } else {
+            window?.performDrag(with: event)
+        }
+    }
+
+    func dragShape(_ event: NSEvent) {
+        if case .pull(let pointer, let origin) = gesture {
+            // The sheet gives as far as it reaches, then the window comes along.
+            let now = NSEvent.mouseLocation, by = CGVector(dx: now.x - pointer.x, dy: now.y - pointer.y)
+            let share = min(1, PlexampMembrane.reach / max(hypot(by.dx, by.dy), 1))
+            (motion as? PlexampMembrane)?.pull(CGVector(dx: by.dx * share, dy: -by.dy * share))
+            window?.setFrameOrigin(NSPoint(x: origin.x + by.dx * (1 - share), y: origin.y + by.dy * (1 - share)))
+        } else {
+            host.scrubPosition = (motion as? PlexampSongRing)?.share(at: convert(event.locationInWindow, from: nil), isHeld: true)
+        }
+    }
+
+    func releaseShape(_ event: NSEvent) {
+        if let share = host.scrubPosition { host.seek(toShare: share) }
+        host.scrubPosition = nil
+        (motion as? PlexampMembrane)?.letGo()
+    }
+
     /// Where the view shows a point of the flat player.
     func shownPoint(_ flat: NSPoint) -> NSPoint {
         guard let meshes = shown?.meshes, !meshes.isEmpty else { return flat }

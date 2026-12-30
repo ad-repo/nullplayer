@@ -75,6 +75,10 @@ drops the window and the skin's background: its record, keys and words sit on th
 what is behind. Drag any part of the skin that isn't a control to move it; with the pointer over it, a small bar at the top
 has minimize and Shape, and the bottom right corner resizes. Unboxed is greyed out for a skin that is one picture from
 edge to edge (Bleeding Edge, Splat).
+**Song-shaped** puts the player inside an outline made of the playing track's loudness, clockwise from the top; the played
+part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Membrane** makes the player a soft
+sheet that swells with the bass: pull it anywhere that isn't a control and it stretches, then the window follows. With macOS's
+Reduce Motion on, both keep still.
 NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.
 

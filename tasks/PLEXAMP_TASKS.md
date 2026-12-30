@@ -45,7 +45,6 @@ its mockup before the next one starts.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P49 | **Song-shaped and Membrane.** An outline from the track's loudness (`WaveformCacheService`), sought by its edge, a plain ring while there is none; a sheet of springs that swells with the bass (`PlexampSkinAudio`). Both move by themselves, so a frame has to be shown when only its mesh changed | 101 | 60 fps at 960x640, still under Reduce Motion |
 | P50 | **Solid and Gatefold.** Front, back (the queue) and thickness, turned by dragging the body; two hinged panels that close to the cover. The renderer has no depth buffer or face culling yet | 101 | the queue used on the back and on the second panel |
 | P51 | **Diorama.** Planes at depths following the pointer, optionally the Mac's tilt (`MarbleTilt`). A press has to go on to the plane behind where the front one is clear there | 99 | every control reached at the pointer's extremes |
 | P52 | **Spill.** The backdrop drawn past the window and feathered out, by `paintColumnBackdrop`'s wider pass | 99 | the mockup's look on Haight and Flurry (without its settling snow) |

@@ -63,6 +63,8 @@ final class PlexampSkinHost {
     /// How fast each peak is falling, in heights a second.
     private var peakFalls = [Double](repeating: 0, count: 64)
     private let details = PlexampSkinTrackDetails()
+    /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
+    var loudness: [Double] { details.loudness }
     /// The volume `mute` put aside, given back by the next `mute`.
     private var mutedVolume: Float?
     /// Each track's rating as last read or written.
@@ -515,10 +517,12 @@ final class PlexampSkinHost {
         return true
     }
 
+    /// Whether the playing track has a length to seek along: a stream has none.
+    var canSeek: Bool { engine.currentTrack != nil && engine.duration.isFinite && engine.duration > 0 }
+
     func seek(toShare share: Double) {
-        let duration = engine.duration
-        guard engine.currentTrack != nil, duration.isFinite, duration > 0 else { return }
-        engine.seek(to: share * duration)
+        guard canSeek else { return }
+        engine.seek(to: share * engine.duration)
     }
 
     func setVolume(_ share: Double) { engine.volume = Float(min(1, max(0, share))) }

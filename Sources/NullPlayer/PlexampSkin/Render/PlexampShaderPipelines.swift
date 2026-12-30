@@ -22,6 +22,10 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     private var states: [String: State] = [:]
     private var builtins: [String: MTLComputePipelineState] = [:]
     private var shapes: [String: MTLRenderPipelineState] = [:]
+    /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
+    enum ShapeFragment: String, CaseIterable {
+        case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", sheet = "plexamp_sheet_fragment", colour = "plexamp_colour_fragment"
+    }
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
     /// background queue and `pending` until then. Otherwise it is built now, and a shader still compiling aside
@@ -57,21 +61,22 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     }
 
     /// What a shape's meshes are drawn with (`PlexampShapeRenderer`): a plane's premultiplied picture over what is there.
-    /// `isHalo`: the backdrop's colours round what is on the plane, from its blurred alpha.
-    func shapePipeline(_ device: MTLDevice, samples: Int, isHalo: Bool = false) -> MTLRenderPipelineState? {
-        let fragment = isHalo ? "plexamp_halo_fragment" : "plexamp_shape_fragment", key = "\(device.registryID)/" + fragment
+    func shapePipeline(_ device: MTLDevice, samples: Int, _ fragment: ShapeFragment) -> MTLRenderPipelineState? {
+        let key = "\(device.registryID)/" + fragment.rawValue
         if let made = lock.withLock({ shapes[key] }) { return made }
         let source = """
         #include <metal_stdlib>
         using namespace metal;
-        struct Vertex { float4 place; float2 flat; float2 padding; };
-        struct Corner { float4 position [[position]]; float2 flat; };
+        struct Vertex { float4 place; float2 flat; float2 light; };
+        struct Corner { float4 position [[position]]; float2 flat; float across; float light; };
         // `sizes`: the window's, then the player's, in points.
         vertex Corner plexamp_shape_vertex(const device Vertex *vertices [[buffer(0)]], constant float4 &sizes [[buffer(1)]], uint i [[vertex_id]]) {
             float4 p = vertices[i].place;
             Corner out;
             out.position = float4(p.x * 2 / sizes.x - p.w, p.w - p.y * 2 / sizes.y, 0, p.w);
             out.flat = vertices[i].flat / sizes.zw;
+            out.across = vertices[i].flat.y;
+            out.light = vertices[i].light.x;
             return out;
         }
         fragment float4 plexamp_shape_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]]) {
@@ -80,19 +85,38 @@ final class PlexampShaderPipelines: @unchecked Sendable {
         }
         // `margin`: how far the blur goes past the plane, in planes.
         fragment float4 plexamp_halo_fragment(Corner in [[stage_in]], texture2d<float> backdrop [[texture(0)]],
-                                              texture2d<float> blur [[texture(1)]], constant float2 &margin [[buffer(0)]]) {
+                                              texture2d<float> blur [[texture(1)]], constant float4 &value [[buffer(0)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
+            float2 margin = value.xy;
             float near = blur.sample(s, (in.flat + margin) / (1 + 2 * margin)).a;
             // Thin strokes leave little in the blur, so it rises fast, but from nothing: a hard edge makes a plate of it.
             // Under 0.03 there is none, as a faint shading over the whole player would get a veil, and any alpha takes clicks.
             float a = 0.8 * (1 - exp(-4 * near)) * smoothstep(0.03, 0.25, near);
             return float4(backdrop.sample(s, in.flat).rgb * a, a);
         }
+        // `value`: the player's size and its corners' radius, in points. The backdrop's own colours light the rim.
+        fragment float4 plexamp_sheet_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]]) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            float2 half_size = value.xy / 2, q = abs(in.flat - 0.5) * value.xy - (half_size - value.z);
+            float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - value.z;
+            float a = smoothstep(0.8, -0.8, d);
+            float3 c = plane.sample(s, in.flat).rgb;
+            float rim = smoothstep(-15.0, -1.0, d) * (1 - 0.6 * in.flat.y);
+            // Lit on a dark skin; on a light one, where more light is a white border, shaded.
+            float bright = dot(c, float3(0.3, 0.6, 0.1));
+            c = saturate(c + in.light + rim * ((0.13 + 0.5 * c) * (1 - bright) - 0.14 * bright));
+            return float4(c * a, a);
+        }
+        // `value`: a colour, and 1 for a glow.
+        fragment float4 plexamp_colour_fragment(Corner in [[stage_in]], constant float4 &value [[buffer(0)]]) {
+            float near = 1 - min(abs(in.across), 1.0), a = value.w > 0 ? 0.55 * near * near : 1;
+            return float4(value.rgb * a, a);
+        }
         """
         guard let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = library.makeFunction(name: "plexamp_shape_vertex")
-        d.fragmentFunction = library.makeFunction(name: fragment)
+        d.fragmentFunction = library.makeFunction(name: fragment.rawValue)
         d.rasterSampleCount = samples
         guard let color = d.colorAttachments[0] else { return nil }
         color.pixelFormat = .bgra8Unorm

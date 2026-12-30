@@ -45,12 +45,16 @@ final class PlexampSkinMainView: NSView {
         case seek(Hit)
         case volume(Hit)
         case dial(Hit, lastAngle: Double, turned: Double)
+        /// The Song-shaped outline held, to seek by.
+        case outline
+        /// The Membrane held, to stretch it and then move the window: both as they were at the press, on the screen.
+        case pull(pointer: NSPoint, origin: NSPoint)
 
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
-            case .idle, .swipe, .hold: return nil
+            case .idle, .swipe, .hold, .outline, .pull: return nil
             }
         }
     }
@@ -111,11 +115,16 @@ final class PlexampSkinMainView: NSView {
         didSet {
             guard shape != oldValue else { return }
             settle()
+            motion = shape.motion()
+            gesture = .idle
             // The next frame is another picture, even of a skin at rest.
             frameState.lastPixels = []
             shapeDidChange()
         }
     }
+    /// What moves the worn shape by itself, if anything does, and when it last did.
+    private(set) var motion: PlexampShapeMotion?
+    private var movedAt = 0.0
     /// The bar and the resize corner a shaped window has in place of a title bar.
     let shapeControls = PlexampShapeControls()
     let shapeShadow = SkinWindowShadow()
@@ -272,8 +281,11 @@ final class PlexampSkinMainView: NSView {
         guard waiting || !inFlight else { needsFrame = true; return }
         settle()
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
-        let player = playerSize, meshes = shape.meshes(player: player)
+        let player = playerSize
         var content = host.update(stage.machine, window: player)
+        let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
+        // The whole player in one picture, or parted.
+        let isSplit = !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }
         content.swipe = swipe
         content.held = held
         stage.content = content
@@ -299,11 +311,12 @@ final class PlexampSkinMainView: NSView {
             guard let stage = state.stage else { return }
             let started = CFAbsoluteTimeGetCurrent()
             let image = meshes.isEmpty ? stage.frame(window: size, pixelRatio: pixelRatio) : nil
-            let planes = meshes.isEmpty ? nil : stage.planes(window: player, pixelRatio: pixelRatio)
+            let planes = meshes.isEmpty ? nil : stage.planes(window: player, pixelRatio: pixelRatio, isSplit: isSplit)
             let isDrawn = image != nil || planes != nil
             let pixels = (planes?.pictures ?? [image]).map { $0?.dataProvider?.data }
             let same = isDrawn && pixels.count == state.lastPixels.count && zip(pixels, state.lastPixels).allSatisfy(PlexampRenderer.samePixels)
-            if isDrawn { state.lastPixels = pixels }
+                && meshes == state.lastMeshes
+            if isDrawn { (state.lastPixels, state.lastMeshes) = (pixels, meshes) }
             // One-frame inputs: lit for the frame after their event, then off.
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
@@ -316,6 +329,18 @@ final class PlexampSkinMainView: NSView {
             if spent > Self.tickInterval { DispatchQueue.main.async { self?.showLateFrame() } }
         }
         if waiting { settle() }
+    }
+
+    /// What a moving shape is told for the frame about to be drawn, from the inputs just set.
+    private func moment(_ machine: PlexampMachine) -> PlexampShapeMoment {
+        let now = ProcessInfo.processInfo.systemUptime
+        defer { movedAt = now }
+        var accent = SIMD4<Double>(repeating: 0.8)
+        if case .color(let c) = machine.inputs["artAccent"] { accent = PlexampColor.channels(c) }
+        return PlexampShapeMoment(elapsed: now - movedAt, isPlaying: machine.inputs["playing"].truth, bass: machine.inputs["bass_att"].number,
+                                  progress: machine.inputs["progress"].number, loudness: host.loudness,
+                                  accent: SIMD3(Float(accent.x), Float(accent.y), Float(accent.z)),
+                                  isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
     /// Changes something of the skin's, for the next frame: now, or once the frame being drawn is in.
@@ -348,8 +373,8 @@ final class PlexampSkinMainView: NSView {
             pictureSize = drawnSize
             shownSurface = image
             CATransaction.commit()
-            // An outline that moves with the skin is taken again once a second: each is a copy of the picture.
-            if isNewSize || (shape == .unboxed && Date().timeIntervalSince(shadowTaken) > 1) {
+            // An outline that moves is taken again now and then, not every frame: each is a copy of the picture.
+            if isNewSize || shape.outlineInterval.map({ Date().timeIntervalSince(shadowTaken) > $0 }) == true {
                 shadowTaken = Date()
                 shapeShadow.invalidateShape(isNewSize ? "size" : "outline")
             }

@@ -32,7 +32,7 @@ final class PlexampPlanesTests: XCTestCase {
             PlexampFixture.advance(boxed, frame: 1); PlexampFixture.advance(shaped, frame: 1)
             let frame = try XCTUnwrap(boxed.frame(window: Self.size, pixelRatio: 1), name)
             let planes = try XCTUnwrap(shaped.planes(window: Self.size, pixelRatio: 1), name)
-            let pictures = PlexampPlane.Kind.allCases.map { planes[$0]?.context.picture() }
+            let parts: [PlexampPlane.Kind] = [.backdrop, .player, .queue], pictures = parts.map { planes[$0]?.context.picture() }
             let whole = try XCTUnwrap(CGContext.premultipliedSRGB(width: frame.width, height: frame.height))
             let rect = CGRect(x: 0, y: 0, width: frame.width, height: frame.height)
             for case let picture? in pictures { whole.draw(picture, in: rect) }
@@ -46,13 +46,21 @@ final class PlexampPlanesTests: XCTestCase {
             print("PLEXAMP_PLANES \(name) off=\(String(format: "%.2f", off)) clear=" + clear.map { String(format: "%.2f", $0) }.joined(separator: "/"))
             if let out {
                 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-                for (kind, picture) in zip(PlexampPlane.Kind.allCases, pictures) {
+                for (kind, picture) in zip(parts, pictures) {
                     if let picture { try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(kind).png")) }
                 }
-                let shape = PlexampSkinShape.unboxed, window = CGSize(width: Self.size.width + shape.room * 2, height: Self.size.height + shape.room * 2)
-                if let surface = state.surface(planes, on: shape.meshes(player: Self.size), player: Self.size, window: window, pixelRatio: 1),
-                   let picture = PlexampSkinMainView.picture(surface) {
-                    try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-unboxed.png"))
+                // Each shape a second into its motion, a third of the way through a track that swells three times.
+                let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
+                let moment = PlexampShapeMoment(elapsed: 1, isPlaying: true, bass: 1.4, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
+                for shape in [PlexampSkinShape.unboxed, .songShaped, .membrane] {
+                    let motion = shape.motion()
+                    _ = motion?.meshes(player: Self.size, moment)
+                    let meshes = motion?.meshes(player: Self.size, moment) ?? shape.meshes(player: Self.size)
+                    let window = CGSize(width: Self.size.width + shape.room * 2, height: Self.size.height + shape.room * 2)
+                    guard let planes = shape == .membrane ? try stage().planes(window: Self.size, pixelRatio: 1, isSplit: false) : planes,
+                          let surface = state.surface(planes, on: meshes, player: Self.size, window: window, pixelRatio: 1),
+                          let picture = PlexampSkinMainView.picture(surface) else { continue }
+                    try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(shape).png"))
                 }
             }
         }

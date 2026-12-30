@@ -157,16 +157,18 @@ final class PlexampSkinStage {
         return PlexampFrameClock.measure("image") { ctx.picture() }
     }
 
-    /// The same frame in planes, for a shape: its backdrop, its player and its queue, each on a clear picture of its own.
-    func planes(window: CGSize, pixelRatio: Double) -> PlexampPlanes? {
+    /// The same frame in planes, for a shape: its backdrop, its player and its queue, each on a clear picture of its own, or
+    /// (`isSplit` false) all on the `whole` one.
+    func planes(window: CGSize, pixelRatio: Double, isSplit: Bool = true) -> PlexampPlanes? {
         var planes = PlexampPlanes()
         let (w, h) = Self.pixels(window, pixelRatio)
         var made: Set<PlexampPlane.Kind> = []
-        let drawn = paint(window, pixelRatio: pixelRatio, isSplit: true) { kind in
+        let drawn = paint(window, pixelRatio: pixelRatio, isSplit: isSplit) { part in
+            let kind = isSplit ? part : .whole
             guard let ctx = planes.add(kind, width: w, height: h) else { return nil }
             guard made.insert(kind).inserted else { return ctx }
             // The black Boxed's window has where a skin paints nothing (Glass's queue column) is the backdrop's.
-            if kind == .backdrop {
+            if kind == .backdrop || kind == .whole {
                 ctx.setFillColor(CGColor(gray: 0, alpha: 1))
                 ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
             }
@@ -233,7 +235,7 @@ final class PlexampSkinStage {
         }
         guard let backdrop = surface(.backdrop), let player = surface(.player) else { return false }
         if let column = layout.column {
-            paintColumnBackdrop(tree, column: column, on: backdrop)
+            paintColumnBackdrop(tree, column: column, isSplit: isSplit, on: backdrop)
             paintPlayer(scene, at: layout.player.origin, backdrop: isSplit ? backdrop : nil, on: player)
             guard let queue = surface(.queue) else { return false }
             paintColumn(tree, column: column, on: queue)
@@ -335,11 +337,12 @@ final class PlexampSkinStage {
         }
     }
 
-    /// The player's backdrop run on behind the queue's column, and the scrim over it (skins.md § `queueBackdrop`).
-    private func paintColumnBackdrop(_ tree: PlexampSkin.Tree, column: CGRect, on surface: Surface) {
+    /// The player's backdrop run on behind the queue's column, and the scrim over it (skins.md § `queueBackdrop`). In planes
+    /// (`isSplit`) behind a queue with a ground of its own too: a shape can show the backdrop past the column.
+    private func paintColumnBackdrop(_ tree: PlexampSkin.Tree, column: CGRect, isSplit: Bool, on surface: Surface) {
         let json = skin.package.json, ctx = surface.cg, s = surface.scale
         let backdrop = (json["queueBackdrop"] as? String) ?? "continue"
-        guard backdrop != "own" else { return }
+        guard isSplit || backdrop != "own" else { return }
         let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: surface.window.width / s, height: surface.window.height / s),
                                  content: content, pixelRatio: surface.pixelScale, backdropOnly: true)
         // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),

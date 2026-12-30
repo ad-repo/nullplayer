@@ -18,7 +18,11 @@ enum PlexampPass {
 
 /// One part of the player on a clear picture of the window's size, which the GPU reads where Core Graphics drew it.
 struct PlexampPlane {
-    enum Kind: CaseIterable { case backdrop, player, queue }
+    enum Kind: CaseIterable {
+        case backdrop, player, queue
+        /// All three in one, as Boxed shows them: for a shape that keeps the player in one piece.
+        case whole
+    }
 
     let context: CGContext
     let texture: MTLTexture
@@ -40,7 +44,7 @@ struct PlexampPlane {
 
 /// A frame of the player in planes, back to front: what a shape puts on its meshes (`PlexampSkinStage.planes`).
 struct PlexampPlanes {
-    /// The planes with something on them; the queue has one only while it shows.
+    /// The planes with something on them: `whole` alone, or the others, the queue's only while it shows.
     fileprivate(set) var planes: [PlexampPlane.Kind: PlexampPlane] = [:]
 
     subscript(kind: PlexampPlane.Kind) -> PlexampPlane? { planes[kind] }
