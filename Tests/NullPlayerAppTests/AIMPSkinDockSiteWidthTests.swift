@@ -117,6 +117,44 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         XCTAssertEqual(view.sizing.canvas, CGSize(width: 206, height: 100), "undocked, the room given back")
     }
 
+    /// A window the user sizes follows its docked playlist too: a page turned keeps the user's size
+    /// (`AIMPSkinPageTurnSizeTests`), a docked form hidden gives its room back.
+    @MainActor func testAWindowTheUserSizesGivesBackTheSitesRoom() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 400, height: 100))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try skin(sizable: true), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        let opened = view.sizing.canvas.width
+        runtime.setVisible("PL", false)
+        let hidden = view.sizing.canvas.width
+        XCTAssertLessThan(hidden, opened)
+        runtime.setVisible("PL", true)
+        XCTAssertGreaterThan(view.sizing.canvas.width, hidden)
+    }
+
+    /// Maximized, the window still fills the screen as its docked playlist goes and comes; the size it restores to
+    /// gives the site's room back and takes it again.
+    func testAMaximizedWindowStaysMaximizedAsItsPlaylistIsHidden() throws {
+        let skin = try skin(sizable: true), area = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        func restored(_ shown: [Bool]) throws -> CGSize {
+            var sizing = AIMPSkinSizing()
+            sizing.load(skin, form: nil)
+            _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+            for playlist in shown {
+                let refit = try XCTUnwrap(sizing.refit(skin, form: nil, state: state(playlist: playlist), pages: true, shown: true))
+                _ = sizing.apply(AIMPSkinSizing.measure(refit))
+                XCTAssertTrue(sizing.isMaximized)
+                XCTAssertEqual(sizing.canvas, area.size)
+            }
+            _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+            return sizing.canvas
+        }
+        let hidden = try restored([false]), shown = try restored([false, true])
+        XCTAssertLessThan(hidden.width, shown.width)
+        XCTAssertLessThan(shown.width, 400, "not the screen's")
+    }
+
     /// A playlist that starts hidden leaves the site out of the opening width, and takes its room
     /// when shown.
     func testAPlaylistThatStartsHiddenTakesItsRoomWhenShown() throws {

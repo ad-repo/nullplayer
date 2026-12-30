@@ -151,6 +151,8 @@ final class WinampModernMainView: NSView {
     var pendingGraphSettle: WinampModernGraphSettle = []
     private var sceneIsVisible = false
     var canvasSizeDidChange: ((CGSize) -> Void)?
+    /// The active layout is about to be left, with its pages still as the user had them.
+    var willSwitchLayout: (() -> Void)?
     /// A click landed in this window: dismiss any `autoclose="1"` popup that is not this one. The
     /// controller owns the windows, so it does the closing.
     var didClickInWindow: ((WasabiObjectID) -> Void)?
@@ -394,7 +396,9 @@ final class WinampModernMainView: NSView {
     /// than a resize of the wrong window.
     @discardableResult
     func activateLayout(id: String) -> Bool {
-        guard allowsLayout(id), (try? renderer.activateLayout(id: id)) != nil else { return false }
+        guard allowsLayout(id) else { return false }
+        willSwitchLayout?()
+        guard (try? renderer.activateLayout(id: id)) != nil else { return false }
         // **Forget the layout we came from before anything can diff against it** (B138).
         //
         // `lastResizeFrames` is the previous *scene*, and `dispatchResize` reads an id that is in it
@@ -1961,8 +1965,8 @@ final class WinampModernMainView: NSView {
         }
         // A splitter's grab strip spans the full height of its frame, which means it crosses whatever
         // the skin has laid over that column — cPro's tab strip runs straight through the 8px seam.
-        // So the divider only claims the click when nothing that outranks it is under it: a control
-        // the user can actually see always wins. An invisible mousetrap and a bare window-drag surface
+        // So the divider only claims the click when nothing that outranks it is over it: a control
+        // the user can actually see there always wins. An invisible mousetrap and a bare window-drag surface
         // do not, or Big Bento's full-window `player.resizer.disable` layer makes its splitter
         // undraggable while the cursor promises otherwise — see `objectOverridingDivider` (BB21).
         if renderer.objectOverridingDivider(at: point) == nil,
@@ -2718,6 +2722,7 @@ final class WinampModernMainView: NSView {
         if drivesScripts { scripts.teardown() } else { scripts.removeAuxiliaryChangeSink(owner: self) }
         renderer.teardown()
         canvasSizeDidChange = nil
+        willSwitchLayout = nil
         componentWindowToggleRequested = nil
         surfaceVisibilityQuery = nil
         containerWindowVisibilityQuery = nil
