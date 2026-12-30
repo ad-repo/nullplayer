@@ -34,12 +34,13 @@ final class PlexampPlanesTests: XCTestCase {
             let pictures = PlexampPlane.Kind.allCases.map { planes[$0]?.context.picture() }
             let whole = try XCTUnwrap(CGContext.premultipliedSRGB(width: frame.width, height: frame.height))
             let rect = CGRect(x: 0, y: 0, width: frame.width, height: frame.height)
-            whole.setFillColor(CGColor(gray: 0, alpha: 1)); whole.fill(rect)
             for case let picture? in pictures { whole.draw(picture, in: rect) }
             let off = Self.difference(try XCTUnwrap(whole.picture()), frame)
             let clear = pictures.map { $0.map(Self.clearShare) ?? 1 }
-            // Split in two: a player with room round its objects, over a backdrop that fills the window.
-            if clear[1] > 0.05, clear[0] < 0.5 { split += 1 }
+            // Where a skin paints nothing (Glass's queue column) the backdrop is Boxed's black, or the desktop shows through.
+            XCTAssertEqual(clear[0], 0, "\(name)'s backdrop has holes")
+            // Split in two: a player with room round its objects.
+            if clear[1] > 0.05 { split += 1 }
             print("PLEXAMP_PLANES \(name) off=\(String(format: "%.2f", off)) clear=" + clear.map { String(format: "%.2f", $0) }.joined(separator: "/"))
             if let out {
                 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)

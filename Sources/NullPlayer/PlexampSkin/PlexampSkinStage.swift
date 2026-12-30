@@ -164,7 +164,13 @@ final class PlexampSkinStage {
         var made: Set<PlexampPlane.Kind> = []
         let drawn = paint(window, pixelRatio: pixelRatio, isSplit: true) { kind in
             guard let ctx = planes.add(kind, width: w, height: h) else { return nil }
-            if made.insert(kind).inserted { Self.useWindowPoints(ctx, pixelRatio) }
+            guard made.insert(kind).inserted else { return ctx }
+            // The black Boxed's window has where a skin paints nothing (Glass's queue column) is the backdrop's.
+            if kind == .backdrop {
+                ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+                ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            }
+            Self.useWindowPoints(ctx, pixelRatio)
             return ctx
         }
         return drawn ? planes : nil

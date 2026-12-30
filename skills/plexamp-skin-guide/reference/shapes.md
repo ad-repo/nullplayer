@@ -21,10 +21,11 @@ shape's meshes into the `IOSurface` the window shows. All of it is on the frame 
 
 The backdrop is the root's own paint and its children that cover it with nothing in them to read or touch
 (`isBackdropLayer`, the split `queueBackdrop` already makes). Such a layer drawn over the objects (a grain, a vignette)
-goes under them in planes.
+goes under them in planes. The backdrop starts out black, as Boxed's window is where a skin paints nothing: Glass's
+queue column was see-through without it.
 
 Measured 2026-12-30 over the 101 corpus skins at 960×640 (`PlexampPlanesTests`): 99 split into a backdrop and objects with
-clear room round them. Put back together over black, 97 are within 0.2 of Boxed's frame (mean, 0 to 255); Liquid 4.7,
+clear room round them. Put back together, 97 are within 0.2 of Boxed's frame (mean, 0 to 255); Liquid 4.7,
 Morphogen 4.3, Kaleido 1.6 and Contact 1.4 have blurs, blends or overlays that need the backdrop under them.
 Planes cost 0.3 ms a frame more than one picture (debug build, 960×640 at 2x: Glass 8.4 to 8.6, Lava 9.6 to 10.3).
 
@@ -54,6 +55,8 @@ the window's: a soft edge or a halo takes clicks, and a shadow has to be `SkinWi
   a bug in a shape.
 - A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end.
 - A shape's frame is shown when its planes change. One that moves by itself has to say so, or a skin at rest stops it.
+- The shadow's outline is taken again only when the picture's size changes. A shape whose outline moves, or that shows no
+  backdrop, has to ask for it (`shapeShadow.invalidateShape`), or an old outline shows through its translucent parts.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps and no docked window follows.

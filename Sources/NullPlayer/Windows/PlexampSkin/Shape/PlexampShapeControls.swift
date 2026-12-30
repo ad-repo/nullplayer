@@ -21,7 +21,8 @@ final class PlexampShapeControls {
         bar.spacing = 10
         bar.edgeInsets = NSEdgeInsets(top: 4, left: 12, bottom: 4, right: 12)
         for (symbol, label, action) in [("minus", "Minimize", #selector(minimize)), ("square.on.circle", "Shape", #selector(chooseShape(_:)))] {
-            guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label) else { continue }
+            guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
+                .withSymbolConfiguration(.init(pointSize: 13, weight: .bold)) else { continue }
             let button = NSButton(image: image, target: self, action: action)
             button.isBordered = false
             button.contentTintColor = .white
