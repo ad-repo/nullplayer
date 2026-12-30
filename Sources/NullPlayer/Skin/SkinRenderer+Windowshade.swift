@@ -170,7 +170,7 @@ extension SkinRenderer {
         let size = title.size(withAttributes: attributes)
         drawFallbackText(title, at: NSPoint(x: ((width - size.width) / 2).rounded(), y: (SkinElements.titleBarHeight - size.height) / 2),
                          withAttributes: attributes, in: context)
-        drawGlyphs(of: .equalizer, width: width, ink: ink, tracks: false, in: context)
+        drawButtonGlyphs(of: .equalizer, width: width, ink: ink, in: context)
     }
 
     /// The full title bar's roll-up button held down; its art carries the button as it rests.
@@ -279,15 +279,22 @@ extension SkinRenderer {
         }
     }
 
-    /// Plain buttons, and the grooves and colon, for a strip whose art has none. Without `tracks`, for a full title bar.
-    private func drawGlyphs(of window: ClassicShadeWindow, width: CGFloat, ink: NSColor, tracks: Bool = true,
-                            in context: CGContext) {
+    /// Plain buttons, and the grooves and colon, for a strip whose art has none.
+    private func drawGlyphs(of window: ClassicShadeWindow, width: CGFloat, ink: NSColor, in context: CGContext) {
+        drawButtonGlyphs(of: window, width: width, ink: ink, in: context)
+        ink.setFill()
+        for track in Windowshade.controls(of: window, width: width).compactMap({ Windowshade.track(of: $0.control) }) {
+            context.fill(NSRect(x: track.minX, y: track.midY - 0.5, width: track.width, height: 1))
+        }
+        if window == .main {
+            context.fill([4, 8].map { NSRect(x: 144, y: 1 + $0, width: 2, height: 1) })
+        }
+    }
+
+    /// The plain buttons alone, which a full title bar has too.
+    private func drawButtonGlyphs(of window: ClassicShadeWindow, width: CGFloat, ink: NSColor, in context: CGContext) {
         ink.setFill()
         for (control, _) in Windowshade.controls(of: window, width: width) {
-            if let track = Windowshade.track(of: control) {
-                if tracks { context.fill(NSRect(x: track.minX, y: track.midY - 0.5, width: track.width, height: 1)) }
-                continue
-            }
             let r = Self.glyphRect(of: control, window: window, width: width).insetBy(dx: 1, dy: 1)
             func bar(_ x: CGFloat, _ width: CGFloat) { context.fill(NSRect(x: r.minX + x, y: r.minY, width: width, height: 7)) }
             func triangle(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ c: (CGFloat, CGFloat)) {
@@ -312,9 +319,6 @@ extension SkinRenderer {
                 }
             default: break
             }
-        }
-        if window == .main {
-            context.fill([4, 8].map { NSRect(x: 144, y: 1 + $0, width: 2, height: 1) })
         }
     }
 }

@@ -3149,7 +3149,7 @@ class SkinRenderer {
     /// Text in a system font, for a skin without the bitmap it would be cut from. `position` is the top left of
     /// its line: the context is top-down, so the line is flipped back about its own middle to be upright.
     func drawFallbackText(_ text: String, at position: NSPoint,
-                                  withAttributes attrs: [NSAttributedString.Key: Any], in context: CGContext) {
+                          withAttributes attrs: [NSAttributedString.Key: Any], in context: CGContext) {
         let centerY = position.y + text.size(withAttributes: attrs).height / 2
         context.saveGState()
         context.translateBy(x: 0, y: centerY)

@@ -16,6 +16,13 @@ class SkinLoader {
     /// Load a skin from a .wsz file. `withCursors: false` skips the NSCursors, which only the live window uses,
     /// so the load can run off the main thread.
     func load(from url: URL, withCursors: Bool = true) throws -> Skin {
+        var skin = try read(from: url, withCursors: withCursors)
+        if skin.eqmain == nil { skin.borrowedEqmain = Self.builtInEqmain }
+        return skin
+    }
+
+    /// The skin as its file has it, nothing lent.
+    private func read(from url: URL, withCursors: Bool) throws -> Skin {
         // Create temporary directory for extraction
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(Self.temporaryDirectoryPrefix)\(UUID().uuidString)")
@@ -31,15 +38,14 @@ class SkinLoader {
         try FileManager.default.unzipItem(at: url, to: tempDir)
         
         // Load all skin assets
-        var skin = try loadSkin(from: tempDir, withCursors: withCursors)
-        if skin.eqmain == nil { skin.borrowedEqmain = Self.builtInEqmain }
-        return skin
+        return try loadSkin(from: tempDir, withCursors: withCursors)
     }
 
-    /// NullPlayer-Silver's eqmain.bmp, read the first time a skin without one is loaded.
+    /// NullPlayer-Silver's eqmain.bmp, read the first time a skin without one is loaded. With `read`, not `load`,
+    /// which would come back here, and trap, if Silver's could not be read.
     private static let builtInEqmain: NSImage? = BundleHelper
         .url(forResource: "NullPlayer-Silver", withExtension: "wsz", subdirectory: "Skins")
-        .flatMap { try? shared.load(from: $0, withCursors: false).eqmain }
+        .flatMap { try? shared.read(from: $0, withCursors: false).eqmain }
     
     /// Load the default skin -- returns an unskinned fallback with nil images.
     /// Users must load a .wsz skin file to get a skinned appearance.
