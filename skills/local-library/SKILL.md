@@ -323,7 +323,7 @@ they read.
   has no tracks.
 - `imageOrWeb(for: track)` — `image(for:)`, else a video's film poster, else `LibraryArtwork.web`
   (iTunes Search). Only the library background and Now Playing (so the Art window, Control Center
-  and `.wal` `<AlbumArt>`) use it; every other view stays offline. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
+  and `.wal` `<AlbumArt>`) and a Plexamp skin's playing track use it; every other view stays offline. `image(forArtist:)` walks `albumsForArtist` — never a text search, which
   matched "Yes" to "Yesterday".
 - **Picture overrides** cover artists (local and every server's), YouTube channels and radio
   stations. The row menu's **Set … Image...** / **Find … Image Online** (not for a station: the

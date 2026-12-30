@@ -19,7 +19,7 @@ final class PlexampSkinHostTests: XCTestCase {
         engine.playlist = kept.playlist; engine.currentIndex = kept.index; engine.currentTrack = kept.track
     }
 
-    /// A track of a server nothing answers at; its cover is served when `cover` starts with `good`.
+    /// A track of a server nothing answers at; its cover is served when `cover` starts with `good`: blue for `goodblue`, else red.
     private func track(_ title: String, cover: String? = nil, artist: String? = nil) -> Track {
         Track(url: URL(string: "http://plexamp-test.invalid/\(title).mp3")!, title: title, artist: artist,
               artworkThumb: cover.map { "http://plexamp-test.invalid/\($0)" })
@@ -63,6 +63,79 @@ final class PlexampSkinHostTests: XCTestCase {
         play(tracks, at: 2)
         try await run(host, machine, frames: 3)
         XCTAssertEqual(id(), 2)
+    }
+
+    /// The last cover stays up, and `artCurrent` is off, until the playing track's own has come: `artId` goes up once
+    /// for the change, not again for a blank between the two.
+    func testTheLastCoverStaysUpUntilTheNextComes() async throws {
+        let tracks = [track("a", cover: "good1.png"), track("b", cover: "goodblue-late.png")]
+        play([tracks[0]])
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        let window = CGSize(width: 960, height: 640)
+        try await run(host, machine, frames: 120) { machine.inputs["artCurrent"].truth }
+        let first = try XCTUnwrap(host.update(machine, window: window).cover)
+        let id = machine.inputs["artId"].whole
+        play(tracks, at: 1)
+        XCTAssertTrue(host.update(machine, window: window).cover === first)
+        XCTAssertFalse(machine.inputs["artCurrent"].truth)
+        XCTAssertEqual(machine.inputs["artId"].whole, id)
+        try await run(host, machine, frames: 240) { machine.inputs["artCurrent"].truth }
+        let second = try XCTUnwrap(host.update(machine, window: window).cover)
+        XCTAssertFalse(second === first)
+        XCTAssertEqual(machine.inputs["artId"].whole, id + 1)
+    }
+
+    /// An album's files each hold a copy of its cover: the same picture under another key is not another cover.
+    func testArtIdStaysForACopyOfTheSamePicture() async throws {
+        let tracks = [track("a", cover: "good1.png"), track("b", cover: "good2.png"), track("c", cover: "goodblue.png")]
+        play(tracks)
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        var ids: [Int] = []
+        for i in tracks.indices {
+            play(tracks, at: i)
+            _ = host.update(machine, window: CGSize(width: 960, height: 640))
+            try await run(host, machine, frames: 120) { machine.inputs["artCurrent"].truth }
+            ids.append(machine.inputs["artId"].whole)
+        }
+        XCTAssertEqual(ids, [1, 1, 2])
+    }
+
+    /// `queueMoves` counts the playing track's moves and `queueStep` says which way: nothing for the first track, 0 for
+    /// a jump, whose last track is no neighbour.
+    func testTheQueuesMovesAreCounted() throws {
+        let tracks = (0..<9).map { track("t\($0)") }
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        func move(to i: Int) -> [Double] {
+            play(tracks, at: i)
+            _ = host.update(machine, window: CGSize(width: 960, height: 640))
+            return [machine.inputs["queueMoves"].number, machine.inputs["queueStep"].number]
+        }
+        XCTAssertEqual(move(to: 3), [0, 0])
+        XCTAssertEqual(move(to: 4), [1, 1])
+        XCTAssertEqual(move(to: 4), [1, 1])
+        XCTAssertEqual(move(to: 3), [2, -1])
+        XCTAssertEqual(move(to: 8), [3, 0])
+    }
+
+    /// The playing track's cover is looked up online when its file has none, its neighbours' never: one that failed as a
+    /// neighbour is asked for again as it plays.
+    func testOnlyThePlayingTracksCoverIsLookedUpOnline() async throws {
+        var asked: [String] = []
+        let tracks = ["a", "b"].map { Track(url: URL(fileURLWithPath: "/plexamp-test-missing/\($0).mp3"), title: $0) }
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        let picture = try XCTUnwrap(CGContext.premultipliedSRGB(width: 8, height: 8)?.makeImage())
+        host.fetchCover = { track, online in
+            asked.append("\(track.title) \(online)")
+            return online ? picture : nil
+        }
+        play(tracks)
+        try await run(host, machine, frames: 20)
+        XCTAssertEqual(asked.sorted(), ["a true", "b false"])
+        XCTAssertTrue(machine.inputs["artCurrent"].truth)
+        play(tracks, at: 1)
+        try await run(host, machine, frames: 20)
+        XCTAssertEqual(asked.sorted(), ["a true", "b false", "b true"])
+        XCTAssertTrue(machine.inputs["artCurrent"].truth)
     }
 
     /// A rating is not stepped while its read is out: the step would start from nothing, and the read would take it back.
@@ -259,16 +332,19 @@ private final class StubCovers: URLProtocol {
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.picture)
+        client?.urlProtocol(self, didLoad: url.lastPathComponent.hasPrefix("goodblue") ? Self.blue : Self.red)
         client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}
 
-    private static let picture: Data = {
+    private static let red = picture(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+    private static let blue = picture(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+
+    private static func picture(_ color: CGColor) -> Data {
         let c = CGContext.premultipliedSRGB(width: 8, height: 8)!
-        c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        c.setFillColor(color)
         c.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         return NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!
-    }()
+    }
 }
