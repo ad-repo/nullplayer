@@ -219,7 +219,7 @@ final class PlexampRenderer {
         }
         let content = { (dc: PlexampDrawContext) in
             if let amount = self.num(n, "backdropBlur"), amount > 0.01 {
-                self.drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, key: self.slot(n, dc), dc.cg)
+                self.drawBackdropBlur(frame: frame, radius: CGFloat(radius), amount: amount, key: self.slot(n, dc), dc)
             }
             if let amount = self.num(n, "blur"), amount > 0.01 {
                 self.drawBlurred(frame: PlexampSliderHandle.subtreeReach(of: n), amount: amount, key: self.slot(n, dc), dc, body)
