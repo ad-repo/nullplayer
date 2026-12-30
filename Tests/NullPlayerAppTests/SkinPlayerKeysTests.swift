@@ -232,6 +232,20 @@ final class SkinPlayerKeysTests: XCTestCase {
         XCTAssertEqual([opened, player.asked], [2, 1])
     }
 
+    /// A library being typed in keeps the keyboard when a skin switch opens other windows; one the switch
+    /// closed leaves it to the player.
+    func testWindowsASkinSwitchOpensGiveTheKeyboardBackToTheWindowThatHadIt() {
+        let windows = (0..<2).map { _ in
+            KeyCountingWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        }
+        windows.forEach { $0.isReleasedWhenClosed = false }
+        let (player, library) = (windows[0], windows[1])
+        SkinSurfaceOpens.perform([{}], beside: player, keyboardFrom: library)
+        XCTAssertEqual([player.asked, library.asked], [0, 1])
+        SkinSurfaceOpens.perform([{ library.shown = false }], beside: player, keyboardFrom: library)
+        XCTAssertEqual([player.asked, library.asked], [1, 1], "the switch closed it")
+    }
+
     // MARK: - Fixtures
 
     /// The `.wal` file of a skin with these containers.
@@ -294,7 +308,8 @@ final class SkinPlayerKeysTests: XCTestCase {
 /// A player window on screen, as the code under test sees it, that counts how often it is handed the keyboard.
 final class KeyCountingWindow: NSWindow {
     var asked = 0
-    override var isVisible: Bool { true }
+    var shown = true
+    override var isVisible: Bool { shown }
     override func makeKey() { asked += 1 }
 }
 

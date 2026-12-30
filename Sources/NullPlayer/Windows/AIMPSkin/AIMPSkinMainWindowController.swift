@@ -263,6 +263,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         let equalizerOpen = equalizerForms.contains { runtime?.flow.isVisible($0.name) == true && runtime?.flow.isDocked($0.name) == false }
             || (toggleClosesSurface(.equalizer) && isShowingSurface(.equalizer))
             || equalizerWindow?.isVisible == true || isHeldByMiniPlayer(equalizerWindow)
+        let keyboardHolder = NSApp.keyWindow
         swapRuntime(to: shown)
         // No skin draws no frame: the style is the neutral one now.
         if shown == nil { updateSurfaceStyle() } else { requestSurfaceStyleRead() }
@@ -289,7 +290,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         if shown == nil { revealWindow() }
         // The main window may come on screen after the skin does.
         DispatchQueue.main.async { [weak self] in self?.updateCompanionVisibility() }
-        SkinSurfaceOpens.perform(nativeOpens.map { list in { list.show() } }, beside: window)
+        SkinSurfaceOpens.perform(nativeOpens.map { list in { list.show() } }, beside: window, keyboardFrom: keyboardHolder)
         if nativeOpens.contains(.library), let libraryMode { WindowManager.shared.plexBrowserBrowseMode = libraryMode }
         // Its load scripts say where the skin's lists are (Soot's put the library's in the deck): asked
         // before them, a restored library opened in NullPlayer's window first.
@@ -301,7 +302,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         // The outgoing skin's equalizer was open and the incoming one draws none: NullPlayer's opens.
         // Held behind the Mini Player, it stays so: `syncDeckWithMiniPlayer` brings it back with the deck.
         if equalizerOpen, !equalizer.drawsSurface, !WindowManager.shared.isEqualizerVisible, !isHeldByMiniPlayer(equalizerWindow) {
-            SkinSurfaceOpens.perform([{ WindowManager.shared.showEqualizer() }], beside: window)
+            SkinSurfaceOpens.perform([{ WindowManager.shared.showEqualizer() }], beside: window, keyboardFrom: keyboardHolder)
         }
     }
 

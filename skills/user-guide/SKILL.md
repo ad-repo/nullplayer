@@ -1028,7 +1028,7 @@ visual mode.
 ### Playback (main window)
 - **Space**: Play/Pause
 - **X / C / V**: Play / Pause / Stop
-- **Z / B**: Previous / Next track (a playing video: skip 10s, in Classic, `.wal` and `.wmz` skins)
+- **Z / B**: Previous / Next track (a playing video: skip 10s, in Classic, `.wal` and `.wmz` skins; in `.wmz` a video being cast ignores them)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **⇧⌘M**: Drop the marbles, or bring the windows back ([Marble Mode](#marble-mode); in every skin and window)
 - **←/→**: Seek backward/forward 5s

@@ -51,11 +51,13 @@ protocol SkinLibraryBrowseProviding: AnyObject {
 /// (`deferUntilSkinLoads`), and those a switch to a skin that draws no such window carries over.
 @MainActor
 enum SkinSurfaceOpens {
-    /// Opens them, and leaves the keyboard on the player where it was there: each open takes it, so the
-    /// last window opened swallowed the player's keys.
-    static func perform(_ opens: [() -> Void], beside player: NSWindow?) {
-        let playerHasKeyboard = NSApp.keyWindow == nil || NSApp.keyWindow === player
+    /// Opens them, and gives the keyboard back to the window that had it (the library being searched stays
+    /// the one typed in), or to the player if that one is gone: each open takes it, so the last window opened
+    /// swallowed the player's keys. A caller that closes windows first passes the `holder` from before it
+    /// did, since AppKit hands a closing window's keyboard to whichever is next.
+    static func perform(_ opens: [() -> Void], beside player: NSWindow?, keyboardFrom holder: NSWindow? = NSApp.keyWindow) {
         opens.forEach { $0() }
-        if !opens.isEmpty, playerHasKeyboard, player?.isVisible == true { player?.makeKey() }
+        guard !opens.isEmpty else { return }
+        [holder, player].compactMap { $0 }.first(where: \.isVisible)?.makeKey()
     }
 }
