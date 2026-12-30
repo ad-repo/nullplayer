@@ -290,4 +290,119 @@ final class PlexampLayerTests: XCTestCase {
         let again = drawn(kept, scale: 2), fresh = drawn(PlexampRenderer(skin: skin, shaders: nil), scale: 2)
         XCTAssertLessThanOrEqual(worst(again, fresh), 2)
     }
+
+    /// A `w`x`h` window at 1x, y down, grey, reversed about its centre when `reversed` (a node turned 180 degrees).
+    private func canvas(_ w: Int, _ h: Int, reversed: Bool) -> CGContext {
+        let c = CGContext.premultipliedSRGB(width: w, height: h)!
+        c.setFillColor(CGColor(gray: 0.3, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        c.translateBy(x: 0, y: CGFloat(h))
+        c.scaleBy(x: 1, y: -1)
+        if reversed {
+            c.translateBy(x: CGFloat(w) / 2, y: CGFloat(h) / 2)
+            c.scaleBy(x: -1, y: -1)
+            c.translateBy(x: -CGFloat(w) / 2, y: -CGFloat(h) / 2)
+        }
+        return c
+    }
+
+    /// An opaque picture with no symmetry, so a turned copy of it differs from it.
+    private func opaquePattern(_ w: Int, _ h: Int) -> CGContext {
+        let c = CGContext.premultipliedSRGB(width: w, height: h)!
+        for y in 0..<h {
+            for x in 0..<w {
+                let q = c.data!.advanced(by: y * c.bytesPerRow + x * 4).assumingMemoryBound(to: UInt8.self)
+                q[0] = UInt8((x * 7 + y * 3) & 255); q[1] = UInt8((x * 5 ^ y * 11) & 255); q[2] = UInt8((x + y) & 255); q[3] = 255
+            }
+        }
+        return c
+    }
+
+    /// A device-mapped picture (a GPU result, made in device pixels) lands on the device pixels it was made for at any
+    /// size, reversed or not: `drawDevice` is the way to draw one, `draw(_:in:)` takes a source picture.
+    func testADevicePictureLandsOnItsPixelsInAReversedSpace() {
+        for (w, h, box) in [(700, 600, CGRect(x: 40, y: 30, width: 560, height: 480)), (200, 120, CGRect(x: 20, y: 10, width: 60, height: 40))] {
+            let pattern = opaquePattern(Int(box.width), Int(box.height)), image = pattern.picture()!
+            // Opaque, so the picture is the box's pixels as they are: copied row by row into a plain window's bitmap.
+            let expected = canvas(w, h, reversed: false)
+            for row in 0..<Int(box.height) {
+                memcpy(expected.data! + (Int(box.minY) + row) * expected.bytesPerRow + Int(box.minX) * 4,
+                       pattern.data! + row * pattern.bytesPerRow, Int(box.width) * 4)
+            }
+            for reversed in [false, true] {
+                let drawn = canvas(w, h, reversed: reversed)
+                PlexampDrawContext(cg: drawn, pixelScale: 1).drawDevice(image, at: box)
+                XCTAssertEqual(worst(drawn, expected), 0, "\(w)x\(h) reversed \(reversed)")
+            }
+        }
+    }
+
+    /// A source picture (a node's own drawing, in its own space) is drawn turned in a reversed space, as Core Graphics
+    /// draws the node there directly: `draw(_:in:)` keeps that for both sizes.
+    func testASourcePictureIsTurnedWithItsSpace() {
+        for (w, h) in [(700, 600), (200, 120)] {
+            let frame = CGRect(x: 40, y: 30, width: CGFloat(w) * 0.8, height: CGFloat(h) * 0.7)
+            let content = CGContext.premultipliedSRGB(width: Int(frame.width), height: Int(frame.height))!
+            content.translateBy(x: 0, y: frame.height)
+            content.scaleBy(x: 1, y: -1)
+            content.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+            content.fill(CGRect(x: 2, y: 3, width: 10, height: 6))
+            content.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            content.fill(CGRect(x: frame.width - 30, y: frame.height - 20, width: 12, height: 9))
+            for reversed in [false, true] {
+                let direct = canvas(w, h, reversed: reversed), via = canvas(w, h, reversed: reversed)
+                direct.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+                direct.fill(CGRect(x: frame.minX + 2, y: frame.minY + 3, width: 10, height: 6))
+                direct.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+                direct.fill(CGRect(x: frame.minX + frame.width - 30, y: frame.minY + frame.height - 20, width: 12, height: 9))
+                PlexampDrawContext(cg: via, pixelScale: 1).draw(content.picture()!, in: frame)
+                XCTAssertLessThanOrEqual(worst(via, direct), 2, "\(w)x\(h) reversed \(reversed)")
+            }
+        }
+    }
+
+    /// The foot fade kept for a scrolling box is the same while the box scrolls: its placing doesn't move with the offset.
+    func testAScrolledBoxKeepsItsFootFadeWhileItScrolls() throws {
+        let renderer = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+        let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let box = node([:], frame, children: [node(["fill": "#FF0000"], frame)])
+        func drawn(shift: CGFloat, offset: CGFloat) -> CGContext {
+            let c = CGContext.premultipliedSRGB(width: 100, height: 100)!
+            c.setFillColor(CGColor(gray: 0.3, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            c.translateBy(x: 0, y: 100 + shift)
+            c.scaleBy(x: 1, y: -1)
+            var dc = PlexampDrawContext(cg: c, pixelScale: 1)
+            dc.scrollBox = (node: ObjectIdentifier(box.node), frame: frame, offset: offset, fade: 40)
+            renderer.draw(box, in: dc)
+            return c
+        }
+        _ = drawn(shift: 0.4, offset: 0)
+        let first = renderer.effects.fade?.picture
+        _ = drawn(shift: 0.4, offset: 13.5)
+        XCTAssertTrue(renderer.effects.fade?.picture === first, "scrolling keeps the foot's fade")
+    }
+
+    /// A foot fade kept at one fraction of a pixel is not drawn at another: the same whole pixel, moved by 0.3 px more,
+    /// draws the foot 0.3 px lower, and a fresh render of that is what the kept one must match.
+    func testAFootFadeKeptAtOneFractionIsNotReusedAtAnother() throws {
+        let skin = try PlexampSkinDefault.skin()
+        let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let box = node([:], frame, children: [node(["fill": "#FF0000"], frame)])
+        func drawn(_ renderer: PlexampRenderer, shift: CGFloat) -> CGContext {
+            let c = CGContext.premultipliedSRGB(width: 100, height: 100)!
+            c.setFillColor(CGColor(gray: 0.3, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            c.translateBy(x: 0, y: 100 + shift)
+            c.scaleBy(x: 1, y: -1)
+            var dc = PlexampDrawContext(cg: c, pixelScale: 1)
+            dc.scrollBox = (node: ObjectIdentifier(box.node), frame: frame, offset: 0, fade: 40)
+            renderer.draw(box, in: dc)
+            return c
+        }
+        let kept = PlexampRenderer(skin: skin, shaders: nil)
+        _ = drawn(kept, shift: 0.4)
+        let again = drawn(kept, shift: 0.7), fresh = drawn(PlexampRenderer(skin: skin, shaders: nil), shift: 0.7)
+        XCTAssertEqual(worst(again, fresh), 0)
+    }
 }

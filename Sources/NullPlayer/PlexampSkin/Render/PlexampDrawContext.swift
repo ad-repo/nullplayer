@@ -55,6 +55,18 @@ struct PlexampDrawContext {
         cg.draw(flipped: image, in: rect, opacity: opacity)
     }
 
+    /// Draws a picture made in device pixels (a GPU result, a device-pixel layer) onto the device pixels `device`, as it
+    /// is. `draw(_:in:)` takes a source picture, which a reversed space turns: here the space is set aside first.
+    func drawDevice(_ image: CGImage, at device: CGRect, opacity: Double = 1) {
+        let rect = device.applying(cg.userSpaceToDeviceSpaceTransform.inverted())
+        if isPlain, cg.blend(image, in: rect, opacity: opacity) { return }
+        guard cg.reversesAxes else { cg.draw(flipped: image, in: rect, opacity: opacity); return }
+        cg.saveGState()
+        cg.concatenate(cg.userSpaceToDeviceSpaceTransform.inverted())
+        cg.draw(flipped: image, in: device, opacity: opacity)
+        cg.restoreGState()
+    }
+
     /// The same, drawn into another surface, which is itself drawn at the opacity.
     func onto(_ cg: CGContext) -> PlexampDrawContext {
         var other = self
