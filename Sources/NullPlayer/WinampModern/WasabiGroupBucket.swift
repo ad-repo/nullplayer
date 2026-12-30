@@ -12,17 +12,15 @@ enum WasabiGroupBucket {
     }
 
     static func buckets(beneath object: WasabiObject) -> [WasabiObject] {
-        (isGroupBucket(object) ? [object] : []) + object.children.flatMap(buckets(beneath:))
+        object.preorder.filter(isGroupBucket)
     }
-
-    private static let offsetKey = "nullplayer.bucketoffset"
 
     /// Place the members from the scrolled-to one on. A bucket whose members state no size
     /// (ClassicPro's hidden widget loaders) is only a list for a script to walk, and is left alone.
     static func layOut(_ bucket: WasabiObject) {
         let strip = WinampModernComponentBucketLayout(object: bucket, frame: .zero)
         guard let pitch = pitch(of: bucket, in: strip) else { return }
-        let offset = Int(bucket.attributes[offsetKey] ?? "") ?? 0
+        let offset = bucket.bucketScrollOffset
         for (index, member) in bucket.children.enumerated() {
             let position = strip.leadingMargin + CGFloat(index - offset) * pitch
             _ = member.setAttribute(strip.isVertical ? "y" : "x", value: String(Int(position.rounded())))
@@ -35,30 +33,33 @@ enum WasabiGroupBucket {
         guard let pitch = pitch(of: bucket, in: strip) else { return }
         // Rounded, not floored: Winamp Modern's 55-tall box is four 14-tall entries less one pixel.
         let visible = max(1, Int(((strip.axisLength + strip.spacing) / pitch).rounded()))
-        let offset = Int(bucket.attributes[offsetKey] ?? "") ?? 0
-        let next = max(0, min(bucket.children.count - visible, offset + (page ? delta * visible : delta)))
-        _ = bucket.setAttribute(offsetKey, value: String(next))
+        let offset = bucket.bucketScrollOffset
+        bucket.bucketScrollOffset = max(0, min(bucket.children.count - visible, offset + (page ? delta * visible : delta)))
         layOut(bucket)
     }
 
     /// The bucket a `CB_*` button sits beside, when that is one of these. `cbtarget` cannot say:
-    /// Winamp Modern's arrows write `cbtarget="bucket"` beside `id="my.bucket"`. The nearest bucket of
-    /// either kind decides, so a thinger's arrows never turn a config menu elsewhere in the window.
+    /// Winamp Modern's arrows write `cbtarget="bucket"` beside `id="my.bucket"`. In the nearest scope
+    /// that holds any bucket, the bucket nearest the button in document order decides, of either
+    /// kind, so a thinger's arrows never turn a config menu beside them, nor a menu's arrows a thinger.
     static func beside(_ button: WasabiObject) -> WasabiObject? {
         var scope = button.parent
         while let current = scope {
-            if let bucket = firstBucket(beneath: current) { return isGroupBucket(bucket) ? bucket : nil }
+            let order = layoutOrder(of: current)
+            let bucketIndices = order.indices.filter { order[$0].tag.is(.componentBucket) }
+            if !bucketIndices.isEmpty {
+                guard let here = order.firstIndex(where: { $0 === button }),
+                      let nearest = bucketIndices.min(by: { abs($0 - here) < abs($1 - here) }) else { return nil }
+                return isGroupBucket(order[nearest]) ? order[nearest] : nil
+            }
             scope = current.parent
         }
         return nil
     }
 
-    private static func firstBucket(beneath object: WasabiObject) -> WasabiObject? {
-        for child in object.children {
-            if child.tag.is(.componentBucket) { return child }
-            if let found = firstBucket(beneath: child) { return found }
-        }
-        return nil
+    /// The scope's objects in document order, a bucket's members left out: the bucket is one entry.
+    private static func layoutOrder(of object: WasabiObject) -> [WasabiObject] {
+        [object] + (object.tag.is(.componentBucket) ? [] : object.children.flatMap(layoutOrder(of:)))
     }
 
     private static func pitch(of bucket: WasabiObject, in strip: WinampModernComponentBucketLayout) -> CGFloat? {

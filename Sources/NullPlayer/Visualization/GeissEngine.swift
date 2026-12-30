@@ -27,6 +27,7 @@ final class GeissEngine: NSObject, VisualizationEngine {
 
     private(set) var isAvailable: Bool = false
     let displayName: String = "Geiss"
+    let readsOwnWaveform = true
 
     /// The core is one per process; while another engine holds it, a new one cannot start.
     static var isCoreInUse: Bool { GeissCore_inUse() != 0 }
@@ -40,11 +41,9 @@ final class GeissEngine: NSObject, VisualizationEngine {
 
     private var core: OpaquePointer?
 
-    private static let audioConsumerID = "geissEngine"
     /// Geiss draws Winamp's stereo vis block, so it takes the 576-sample feed itself: the host's
     /// mono buffer drew both channels alike and only changed once per tap buffer (#1345).
-    private let audio = WaveformPlayout()
-    private var waveformObserver: NSObjectProtocol?
+    private let waveformTap = WinampModernWaveformTap(consumerId: "geissEngine")
     private var pcmGain: Float = 1
     /// The canvas Geiss renders (`SoftwareCanvas`); the shader shrinks it to the viewport.
     private var width: Int = 0
@@ -89,18 +88,8 @@ final class GeissEngine: NSObject, VisualizationEngine {
             return
         }
 
-        waveformObserver = NotificationCenter.default.addObserver(
-            forName: .audioWaveform576DataUpdated, object: nil, queue: nil
-        ) { [audio] note in
-            guard let left = note.userInfo?["left"] as? [UInt8],
-                  let right = note.userInfo?["right"] as? [UInt8] else { return }
-            audio.receive(left: left, right: right, sampleRate: note.userInfo?["sampleRate"] as? Double,
-                          at: ProcessInfo.processInfo.systemUptime)
-        }
         // Engines are built on the render thread; the consumer table is main's.
-        DispatchQueue.main.async {
-            WindowManager.shared.audioEngine.addWaveformConsumer(Self.audioConsumerID)
-        }
+        DispatchQueue.main.async { [waveformTap] in waveformTap.start() }
 
         self.isAvailable = true
         NSLog("GeissEngine: initialized %dx%d (stub core)", self.width, self.height)
@@ -113,13 +102,7 @@ final class GeissEngine: NSObject, VisualizationEngine {
     func cleanup() {
         coreLock.lock()
         defer { coreLock.unlock() }
-        if let waveformObserver {
-            NotificationCenter.default.removeObserver(waveformObserver)
-            self.waveformObserver = nil
-            DispatchQueue.main.async {
-                WindowManager.shared.audioEngine.removeWaveformConsumer(Self.audioConsumerID)
-            }
-        }
+        DispatchQueue.main.async { [waveformTap] in waveformTap.stop() }
         destroyGLResources()
         if let core {
             GeissCore_destroy(core)
@@ -152,7 +135,7 @@ final class GeissEngine: NSObject, VisualizationEngine {
         }
     }
 
-    /// Geiss reads the stereo waveform feed directly (see `audio`).
+    /// Geiss reads the stereo waveform feed directly (see `waveformTap`).
     func addPCMMono(_ samples: [Float]) {}
 
     func setPCMGain(_ gain: Float) {
@@ -276,7 +259,7 @@ final class GeissEngine: NSObject, VisualizationEngine {
         defer { coreLock.unlock() }
         guard isAvailable, let core else { return }
 
-        let (left, right) = audio.samples
+        let (left, right) = waveformTap.samples
         GeissCore_addPCM(core, Self.amplified(left, by: pcmGain), Self.amplified(right, by: pcmGain),
                          Int32(min(left.count, right.count)))
 

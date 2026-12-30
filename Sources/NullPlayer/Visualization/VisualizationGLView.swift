@@ -1021,7 +1021,10 @@ class VisualizationGLView: NSOpenGLView {
     }
 
     private func addPCM(to engine: VisualizationEngine, pcm: [Float]) {
-        engine.setPCMGain(pcmGain)
+        if engine.readsOwnWaveform {
+            engine.setPCMGain(pcmGain)
+            return
+        }
         // Apply PCM gain multiplier for audio sensitivity control
         if pcmGain != 1.0 {
             var amplified = pcm

@@ -49,8 +49,12 @@ protocol VisualizationEngine: AnyObject {
     ///   should minimize processing time.
     func addPCMMono(_ samples: [Float])
 
-    /// The host's audio sensitivity, for an engine that takes its own audio feed. The host has
-    /// already applied it to what `addPCMMono` and `setSpectrum` carry. Default: ignored.
+    /// True for an engine that reads Winamp's stereo waveform feed itself (Geiss). The host then
+    /// skips the mono copy it would otherwise make for `addPCMMono`, and passes the gain through
+    /// `setPCMGain`, which such an engine applies to its own feed.
+    var readsOwnWaveform: Bool { get }
+
+    /// The host's audio sensitivity, for an engine with `readsOwnWaveform`. Default: ignored.
     func setPCMGain(_ gain: Float)
 
     /// Add a normalized magnitude spectrum for engines that consume host FFT data.
@@ -108,6 +112,8 @@ protocol VisualizationEngine: AnyObject {
 
 /// Default implementations for optional protocol methods
 extension VisualizationEngine {
+    var readsOwnWaveform: Bool { false }
+
     func setPCMGain(_ gain: Float) {}
 
     func setSpectrum(_ mags: [Float]) {

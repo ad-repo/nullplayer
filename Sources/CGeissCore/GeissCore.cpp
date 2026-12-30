@@ -409,8 +409,10 @@ void GeissCore_diag(GeissCore *core, GeissCoreDiag *out) {
     out->sound_active = SoundActive;
     out->sound_empty  = SoundEmpty;
     out->current_vol  = current_vol;
+    // Test-only readout of the waveform the core last drew (interleaved L/R in g_fSoundBuffer).
     out->wave_peak[0] = out->wave_peak[1] = 0;
-    for (long i = 0; i < BUFSIZE && i < 16384; ++i) {
+    const long soundBufferLength = (long)(sizeof g_fSoundBuffer / sizeof g_fSoundBuffer[0]);
+    for (long i = 0; i < BUFSIZE && i < soundBufferLength; ++i) {
         float a = fabsf(g_fSoundBuffer[i]);
         if (a > out->wave_peak[i & 1]) out->wave_peak[i & 1] = a;
     }

@@ -454,8 +454,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
 
     /// The two classes with an `onStartup` of their own, `Layout` and `ComponentBucket`, in tree order.
     static func startupObjects(beneath object: WasabiObject) -> [WasabiObject] {
-        (object.tag.is(.layout) || WasabiGroupBucket.isGroupBucket(object) ? [object] : [])
-            + object.children.flatMap(startupObjects(beneath:))
+        object.preorder.filter { $0.tag.is(.layout) || WasabiGroupBucket.isGroupBucket($0) }
     }
 
     /// `onStartup`, once an object's contents and the scripts around it are up. `configtarget.maki`
@@ -463,8 +462,11 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// opens on an empty page. From a layout's, `volumebyframe.maki` finds the song ticker it writes
     /// the volume in, and `showeq.maki` the button that opens the equalizer drawer (B495).
     func dispatchStartup(to objects: [WasabiObject]) {
+        // Restored, not cleared: an `onstartup` can build a group, which runs this again while the
+        // outer loop is still going.
+        let wasDispatching = isDispatchingStartup
         isDispatchingStartup = true
-        defer { isDispatchingStartup = false }
+        defer { isDispatchingStartup = wasDispatching }
         for object in objects { _ = try? dispatch(object: object, event: "onstartup") }
     }
 

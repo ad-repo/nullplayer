@@ -27,6 +27,8 @@ final class WinampModernGroupBucketTests: XCTestCase {
         let bucket = try XCTUnwrap(WasabiGroupBucket.beside(object("menu.next", loaded)))
         XCTAssertEqual(bucket.xmlID, "my.bucket")
         XCTAssertNil(WasabiGroupBucket.beside(try object("thinger.next", loaded)), "a thinger's arrow is not the menu's")
+        XCTAssertNil(WasabiGroupBucket.beside(try object("config.thinger.next", loaded)),
+                     "the nearest bucket decides: a thinger beside the menu takes its arrows")
         let box = try XCTUnwrap(renderer.frame(of: bucket))
         WasabiGroupBucket.scroll(bucket, frame: box, by: 1, page: true)
         XCTAssertEqual(try frame("entry.4", loaded, renderer).minY, 38, "the last entry sits at the bottom, no further")
@@ -53,6 +55,33 @@ final class WinampModernGroupBucketTests: XCTestCase {
         runtime.applyCustomObjectGroup("groupid", value: "config", to: try object("target", loaded))
         let buckets = WasabiGroupBucket.buckets(beneath: try object("target", loaded))
         XCTAssertEqual(buckets.first?.children.map { $0.attributes["y"] }, ["0", "14", "28", "42"])
+    }
+
+    /// A layout switch's press reaches its target as the mouse's does: the action before `onleftclick`.
+    func testAScriptPressOnALayoutSwitchHearsItsTarget() throws {
+        let (loaded, _, runtime) = try makeSkin()
+        try runtime.start()
+        let program = try XCTUnwrap(runtime.programs.first)
+        program.variables[5].value = runtime.objectValue(try object("listener", loaded))
+        let button = try object("btn.switch", loaded)
+        _ = try runtime.invoke(method: "leftclick", on: MakiObjectReference(.gui(button.stableID)),
+                               arguments: [], program: program)
+        XCTAssertEqual(program.variables[1].value.stringValue, "SWITCH")
+    }
+
+    /// Winamp's startup can build a group, which starts a nested startup pass; the outer pass goes on
+    /// suppressing the window moves a layout's `onstartup` makes.
+    func testANestedStartupPassKeepsTheOuterOneSuppressed() throws {
+        let (loaded, _, runtime) = try makeSkin()
+        try XCTUnwrap(runtime.programs.first).variables[5].value = runtime.objectValue(try object("normal", loaded))
+        var suppressedAfterNesting: Bool?
+        runtime.dispatchObserver = { event, _, _ in
+            guard event == "onstartup", suppressedAfterNesting == nil else { return }
+            runtime.dispatchStartup(to: [])
+            suppressedAfterNesting = runtime.isDispatchingStartup
+        }
+        try runtime.start()
+        XCTAssertEqual(suppressedAfterNesting, true)
     }
 
     func testAPressIsHeardWholeByTheActionTarget() throws {
@@ -114,6 +143,8 @@ final class WinampModernGroupBucketTests: XCTestCase {
           <groupdef id="config">
             <componentbucket id="my.bucket" x="0" y="10" w="40" h="42" vertical="1" wndtype="skin.config"/>
             <button id="menu.next" x="50" y="0" w="5" h="5" cbtarget="bucket" action="cb_nextpage"/>
+            <componentbucket id="config.thinger" x="60" y="60" w="20" h="20"/>
+            <button id="config.thinger.next" x="60" y="0" w="5" h="5" action="cb_next"/>
           </groupdef>
           <groupdef id="strip">
             <componentbucket id="thinger" x="0" y="80" w="64" h="16"/>
@@ -127,6 +158,7 @@ final class WinampModernGroupBucketTests: XCTestCase {
               <GroupXFade id="target" x="100" y="0" w="80" h="60" speed="0.5"/>
               <button id="btn.page" x="190" y="0" w="5" h="5"
                       action="switchto;page.one;subpage" action_target="listener"/>
+              <button id="btn.switch" x="190" y="10" w="5" h="5" action="SWITCH" action_target="listener"/>
             </layout>
           </container>
         </WasabiXML>

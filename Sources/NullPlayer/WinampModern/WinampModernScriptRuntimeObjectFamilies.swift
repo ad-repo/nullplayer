@@ -390,13 +390,14 @@ extension WinampModernScriptRuntime {
             }
             // A layout switch lands first, as the mouse's does (`switchesLayoutOnClick`).
             if call.object.switchesLayoutOnClick {
+                runtime.deliverActionToTarget(of: call.object)
                 runtime.hooks.actionRequested?(call.object.attributes["action"] ?? "", call.object.attributes["param"])
                 _ = try runtime.dispatch(object: call.object, event: "onleftclick")
                 return .null
             }
             _ = try runtime.dispatch(object: call.object, event: "onleftclick")
             // Read after the handler, as the mouse does: one that `setXmlParam`s its own action
-            // sends the new one.
+            // sends the new one. (A layout switch delivers before its handler, as the mouse does.)
             runtime.deliverActionToTarget(of: call.object)
             runtime.hooks.actionRequested?(call.object.attributes["action"] ?? "", call.object.attributes["param"])
             return .null
