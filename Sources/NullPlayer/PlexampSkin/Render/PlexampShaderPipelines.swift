@@ -24,7 +24,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     private var shapes: [String: MTLRenderPipelineState] = [:]
     /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
     enum ShapeFragment: String, CaseIterable {
-        case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", sheet = "plexamp_sheet_fragment", colour = "plexamp_colour_fragment"
+        case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", sheet = "plexamp_sheet_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
     }
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
@@ -68,13 +68,14 @@ final class PlexampShaderPipelines: @unchecked Sendable {
         #include <metal_stdlib>
         using namespace metal;
         struct Vertex { float4 place; float2 flat; float2 light; };
-        struct Corner { float4 position [[position]]; float2 flat; float across; float light; };
+        struct Corner { float4 position [[position]]; float2 flat; float2 at; float across; float light; };
         // `sizes`: the window's, then the player's, in points.
         vertex Corner plexamp_shape_vertex(const device Vertex *vertices [[buffer(0)]], constant float4 &sizes [[buffer(1)]], uint i [[vertex_id]]) {
             float4 p = vertices[i].place;
             Corner out;
             out.position = float4(p.x * 2 / sizes.x - p.w, p.w - p.y * 2 / sizes.y, 0, p.w);
             out.flat = vertices[i].flat / sizes.zw;
+            out.at = vertices[i].flat;
             out.across = vertices[i].flat.y;
             out.light = vertices[i].light.x;
             return out;
@@ -105,6 +106,16 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             // Lit on a dark skin; on a light one, where more light is a white border, shaded.
             float bright = dot(c, float3(0.3, 0.6, 0.1));
             c = saturate(c + in.light + rim * ((0.13 + 0.5 * c) * (1 - bright) - 0.14 * bright));
+            return float4(c * a, a);
+        }
+        // `value`: where the panel starts, its width and height and its corners' radius, in points; no width, no edge.
+        fragment float4 plexamp_panel_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]]) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            float3 c = plane.sample(s, in.flat).rgb;
+            c = saturate(c * (1 + min(in.light, 0.0)) + max(in.light, 0.0) * (0.25 + 0.75 * c));
+            if (value.y <= 0) return float4(c, 1);
+            float2 half_size = value.yz / 2, q = abs(in.at - float2(value.x, 0) - half_size) - (half_size - value.w);
+            float a = smoothstep(0.5, -0.5, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - value.w);
             return float4(c * a, a);
         }
         // `value`: a colour, and 1 for a glow.

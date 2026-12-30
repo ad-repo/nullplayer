@@ -19,7 +19,7 @@ final class PlexampShapeTests: XCTestCase {
     }
 
     func testAPointGoesThroughAShapeAndBack() throws {
-        for meshes in PlexampSkinShape.allCases.map({ $0.meshes(player: size) }) + [[turned]] where !meshes.isEmpty {
+        for meshes in PlexampSkinShape.allCases.filter({ !$0.isHalved }).map({ $0.meshes(player: size) }) + [[turned]] where !meshes.isEmpty {
             for x in stride(from: 1.0, to: 400, by: 21) {
                 for y in stride(from: 1.0, to: 300, by: 17) {
                     let shown = try XCTUnwrap(meshes.shown(CGPoint(x: x, y: y)))
@@ -71,6 +71,73 @@ final class PlexampShapeTests: XCTestCase {
         membrane.letGo()
         for _ in 0..<150 { pulled = membrane.meshes(player: size, moment) }
         XCTAssertEqual(pulled, rest)
+    }
+
+    /// A press finds the player on the slab's front and the queue on its back, never the one it doesn't show; a flip comes
+    /// to rest, and two come back to where it was.
+    func testTheSolidShowsTheQueueOnItsBack() throws {
+        let solid = PlexampSolid(), moment = PlexampShapeMoment(elapsed: 0.05), flat = PlexampSkinShape.solid.flat(player: size)
+        let front = CGPoint(x: flat.width * 0.2, y: 100), back = CGPoint(x: flat.width * 0.7, y: 100)
+        func after(_ frames: Int) -> [PlexampShapeMesh] { (0..<frames).map { _ in solid.meshes(player: size, moment) }.last! }
+        let rest = after(1)
+        XCTAssertEqual(after(1), rest, "still by itself")
+        try assertFound(front, in: rest)
+        XCTAssertNil(rest.shown(back))
+        solid.turnOver()
+        let flipped = after(60)
+        XCTAssertEqual(after(1), flipped)
+        try assertFound(back, in: flipped)
+        XCTAssertNil(flipped.shown(front))
+        solid.turnOver()
+        XCTAssertEqual(after(60), rest)
+        // Let go on the move it runs on, then stops; held still first it stops at once.
+        solid.turn(CGVector(dx: 40, dy: 0), in: 0.02); solid.letGo(after: 0.01)
+        let thrown = after(1)
+        XCTAssertNotEqual(after(1), thrown)
+        _ = after(100)
+        XCTAssertEqual(after(1), after(1))
+        solid.turn(CGVector(dx: 40, dy: 0), in: 0.02); solid.letGo(after: 0.5)
+        XCTAssertEqual(after(1), after(1))
+    }
+
+    /// Open, both halves of the sleeve can be used; shut, its cover hides them.
+    func testTheGatefoldShutsToItsCover() throws {
+        let sleeve = PlexampGatefold(), moment = PlexampShapeMoment(elapsed: 0.05), flat = PlexampSkinShape.gatefold.flat(player: size)
+        func after(_ frames: Int) -> [PlexampShapeMesh] { (0..<frames).map { _ in sleeve.meshes(player: size, moment) }.last! }
+        let open = after(1)
+        for x in [0.1, 0.4, 0.6, 0.9] { try assertFound(CGPoint(x: flat.width * x, y: 60), in: open) }
+        sleeve.turnOver()
+        let shut = after(30)
+        XCTAssertEqual(after(1), shut)
+        XCTAssertEqual(shut.last?.plane, .cover)
+        let under = try XCTUnwrap(shut.shown(CGPoint(x: flat.width * 0.25, y: 100)))
+        XCTAssertNil(shut.flat(at: under))
+        sleeve.turnOver()
+        XCTAssertEqual(after(30), open)
+    }
+
+    private func assertFound(_ point: CGPoint, in meshes: [PlexampShapeMesh], line: UInt = #line) throws {
+        let back = try XCTUnwrap(meshes.flat(at: try XCTUnwrap(meshes.shown(point), line: line)), line: line).point
+        XCTAssertEqual(back.x, point.x, accuracy: 0.1, line: line)
+        XCTAssertEqual(back.y, point.y, accuracy: 0.1, line: line)
+    }
+
+    /// The corners and sides stay in the window however it is turned.
+    func testTheSolidShapesStayInTheirWindow() {
+        for size in [CGSize(width: 960, height: 640), CGSize(width: 402, height: 874), CGSize(width: 640, height: 640), CGSize(width: 240, height: 240)] {
+            for (shape, motion) in [(PlexampSkinShape.solid, PlexampSolid() as PlexampShapeMotion), (.gatefold, PlexampGatefold())] {
+                let window = CGRect(x: 0, y: 0, width: size.width + shape.room * 2, height: size.height + shape.room * 2)
+                var past: CGFloat = 0
+                for frame in 0..<200 {
+                    if let solid = motion as? PlexampSolid { solid.turn(CGVector(dx: 9, dy: frame < 100 ? 9 : -9), in: 0.02) }
+                    if frame == 50 { (motion as? PlexampGatefold)?.turnOver() }
+                    for v in motion.meshes(player: size, .init(elapsed: 0.02)).flatMap(\.vertices) {
+                        past = max(past, -CGFloat(v.shown.x), -CGFloat(v.shown.y), CGFloat(v.shown.x) - window.maxX, CGFloat(v.shown.y) - window.maxY)
+                    }
+                }
+                XCTAssertLessThanOrEqual(past, 0, "\(shape) at \(size)")
+            }
+        }
     }
 
     /// Off the shape there is nothing, but for a drag that began on it, which goes on past the edge.
@@ -171,9 +238,9 @@ final class PlexampShapeTests: XCTestCase {
     /// Next Shape goes round those a skin can wear, and never to the test's own.
     func testStepsRoundTheShapesThatSuit() {
         var seen = [PlexampSkinShape.boxed]
-        for _ in 0..<4 { seen.append(seen.last!.neighbour(1, for: "a")) }
-        XCTAssertEqual(seen, [.boxed, .unboxed, .songShaped, .membrane, .boxed])
-        XCTAssertEqual(PlexampSkinShape.boxed.neighbour(-1, for: "a"), .membrane)
+        while seen.count < 2 || seen.last != .boxed { seen.append(seen.last!.neighbour(1, for: "a")) }
+        XCTAssertEqual(seen, PlexampSkinShape.allCases.filter { $0 != .flat } + [.boxed])
+        XCTAssertEqual(PlexampSkinShape.boxed.neighbour(-1, for: "a"), seen[seen.count - 2])
         XCTAssertEqual(PlexampSkinShape.boxed.neighbour(1, for: "Splat"), .songShaped)
     }
 

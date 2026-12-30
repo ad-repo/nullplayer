@@ -10,7 +10,7 @@ opaque window and the only thing the oracle can judge; everything here leaves it
 | the shapes: name, room round the player, where their meshes go, the listener's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
 | a frame in planes: backdrop, player, queue | `PlexampSkinStage.planes`, `PlexampSkin/Shape/PlexampPlanes.swift`, `PlexampPass` |
 | meshes, and the way through them and back | `PlexampSkin/Shape/PlexampShapeMesh.swift` |
-| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift` |
+| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift` |
 | the planes drawn on the meshes | `PlexampSkin/Shape/PlexampShapeRenderer.swift` |
 | the window, its docking, full screen and saved frame | `PlexampSkinMainWindowController.wearShape`, `playerFrame` |
 | pointer, menus, VoiceOver, shadow | `Windows/PlexampSkin/Shape/PlexampSkinMainView+Shape.swift` |
@@ -64,8 +64,20 @@ bass and swayed at first, as in the mockup: the user disliked a window that shak
 moves with the beat. A press on no control pulls it: it gives 48 points, then the window comes along
 and it trails behind (`Gesture.pull`). Its rim is lit on a dark skin and shaded on a light one.
 
-Under Reduce Motion neither moves by itself: the outline changes at once with the track, the sheet lies flat and a press
-drags the window. All 101 skins were looked at in both on 2026-12-30.
+## Solid and Gatefold
+
+Both put the player on one face and the queue on another, so the skin is laid out at `flatSize`, two equal halves
+(`isHalved`, `PlexampWindowLayout`), the queue's the right one whatever `queueAt` says. A skin with no queue gets the cover
+there. `PlexampEye` is the perspective, in CSS's angles. There is no depth buffer: each motion leaves out the faces
+turned from the eye and orders the rest itself, so a press can't find the hidden queue either.
+
+Solid's side takes the colours at the edges of the pictures it joins (`Paint.edge`). It is 3 by 4, or a device's own
+proportions where the skin gives them (`scale.fit`: Wheel, GBA SP, Nintendo DS, Silverline; `faceAspect`). It starts still,
+where the mockup spins and bobs, and stays as it is left. Gatefold's outer side is the `cover` plane, which hides the player
+from the pointer. All 101 skins were looked at in both on 2026-12-30.
+
+Under Reduce Motion no shape moves by itself: the outline changes at once with the track, the sheet lies flat and a press
+drags the window, the slab and the sleeve turn at once.
 
 ## Clicks through the clear parts
 
@@ -96,7 +108,7 @@ row would be missed between its words and the click go to the app behind. Not un
 - A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end.
 - A frame is shown when its planes or its meshes differ from the last's. A shape that moves by itself (`motion`) has to give
   the same meshes twice running once it is still, or the skin never rests.
-- Only `Paint.plane` and `.sheet` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
+- Only `Paint.plane`, `.sheet` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
 - The shadow's outline is taken again when the picture's size changes, and every `outlineInterval` for a shape whose outline
   moves, or an old one shows through.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and

@@ -166,6 +166,9 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         if shape != .boxed, window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) } else { wearShape() }
     }
 
+    var shapeTurnTitle: String? { skinView.motion?.turnTitle }
+    func turnShape() { _ = skinView.turnShape() }
+
     /// Makes the window what the worn skin's shape needs, round a player that keeps its place and size.
     private func wearShape() {
         guard let window, !window.styleMask.contains(.fullScreen) else { return }

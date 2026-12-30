@@ -50,7 +50,7 @@ extension PlexampSkinMainView {
                     ?? (rates ? "Rating" : nil) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
                 let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
                 let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
-                guard view.intersects(CGRect(origin: .zero, size: playerSize)) else { return }
+                guard view.intersects(CGRect(origin: .zero, size: flatSize)) else { return }
                 let key = PlexampRenderer.key(n)
                 let element = accessibilityElements[key] ?? PlexampSkinAccessibilityElement(parent: self)
                 accessibilityElements[key] = element

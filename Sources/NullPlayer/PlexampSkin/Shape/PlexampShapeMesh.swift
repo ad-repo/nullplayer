@@ -9,7 +9,7 @@ struct PlexampShapeMesh: Equatable {
         var place: SIMD4<Float>
         /// The point of the flat player there, in its window points.
         var flat: SIMD2<Float>
-        /// How much a `sheet` is lit there, in x; y pads it to the shader's layout.
+        /// How much a `sheet`, a `panel` or an `edge` is lit there, in x; y pads it to the shader's layout.
         private var light = SIMD2<Float>()
 
         init(place: SIMD4<Float>, flat: SIMD2<Float>, light: Float = 0) {
@@ -34,14 +34,18 @@ struct PlexampShapeMesh: Equatable {
         case halo
         /// The plane on a soft sheet: its corners rounded by `radius` window points, its rim and its stretches lit.
         case sheet(radius: Float)
+        /// `width` points of the flat player from `x` on, as one face of a solid: its corners rounded by `radius`, and lit.
+        case panel(x: Float, width: Float, radius: Float)
+        /// The plane's colours along a solid's side, lit.
+        case edge
         /// One colour. `isGlow`: fading out to where `flat.y` is 1 or -1.
         case colour(SIMD3<Float>, isGlow: Bool)
 
         /// Whether a point on it is a point of the flat player.
         var isPlayer: Bool {
             switch self {
-            case .plane, .sheet: return true
-            case .ground, .halo, .colour: return false
+            case .plane, .sheet, .panel: return true
+            case .ground, .halo, .edge, .colour: return false
             }
         }
     }
@@ -132,7 +136,10 @@ extension [PlexampShapeMesh] {
         for mesh in indices.reversed() where self[mesh].paint.isPlayer {
             for triangle in (0..<self[mesh].triangles).reversed() {
                 let grip = Grip(mesh: mesh, triangle: triangle)
-                if let found = find(grip, inside: true) { return (found, grip) }
+                guard let found = find(grip, inside: true) else { continue }
+                // The cover hides what is under it.
+                if self[mesh].plane == .cover { return nil }
+                return (found, grip)
             }
         }
         guard let held, held.mesh < count, held.triangle < self[held.mesh].triangles else { return nil }
@@ -142,7 +149,7 @@ extension [PlexampShapeMesh] {
     /// Where the window shows a point of the flat player: `flat(at:)` the other way.
     func shown(_ point: CGPoint) -> CGPoint? {
         let p = SIMD2(Float(point.x), Float(point.y))
-        for mesh in reversed() where mesh.paint.isPlayer {
+        for mesh in reversed() where mesh.paint.isPlayer && mesh.plane != .cover {
             for triangle in 0..<mesh.triangles {
                 let (a, b, c) = mesh.corners(triangle)
                 guard let on = PlexampShapeMesh.weights(p, a.flat, b.flat, c.flat), on.min() >= -PlexampShapeMesh.slack else { continue }

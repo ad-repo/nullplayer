@@ -7,7 +7,10 @@ extension PlexampSkinMainView: DockingInsetProviding {
     /// The room round the player, which docking leaves out.
     var dockingInsets: NSEdgeInsets { NSEdgeInsets(top: shape.room, left: shape.room, bottom: shape.room, right: shape.room) }
 
-    /// The flat player's size, in window points.
+    /// The size the skin is laid out at, which a shape's halves make another than the player's in the window.
+    var flatSize: CGSize { shape.flat(player: playerSize, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect) }
+
+    /// The player's part of the window, less the room round it.
     var playerSize: CGSize { CGSize(width: max(1, bounds.width - shape.room * 2), height: max(1, bounds.height - shape.room * 2)) }
 
     /// A point on no part of the player, where nothing is.
@@ -33,19 +36,40 @@ extension PlexampSkinMainView: DockingInsetProviding {
         } else if let membrane = motion as? PlexampMembrane, let window, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             membrane.grab(viewPoint(event))
             gesture = .pull(pointer: NSEvent.mouseLocation, origin: window.frame.origin)
+        } else if let solid = motion as? PlexampSolid {
+            if event.clickCount == 2 { solid.turnOver() } else { gesture = .turn(pointer: NSEvent.mouseLocation, at: event.timestamp) }
+        } else if motion is PlexampGatefold {
+            gesture = .fold(pointer: NSEvent.mouseLocation)
         } else {
             window?.performDrag(with: event)
         }
     }
 
+    /// Turns a shape that has another side to it, or back; false where the shape has none.
+    func turnShape() -> Bool {
+        guard let motion, motion.turnTitle != nil else { return false }
+        motion.turnOver()
+        drawFrame()
+        return true
+    }
+
     func dragShape(_ event: NSEvent) {
-        if case .pull(let pointer, let origin) = gesture {
+        switch gesture {
+        case .turn(let pointer, let at):
+            let now = NSEvent.mouseLocation
+            (motion as? PlexampSolid)?.turn(CGVector(dx: now.x - pointer.x, dy: pointer.y - now.y), in: event.timestamp - at)
+            gesture = .turn(pointer: now, at: event.timestamp)
+        case .fold(let pointer):
+            guard hypot(NSEvent.mouseLocation.x - pointer.x, NSEvent.mouseLocation.y - pointer.y) > 4 else { return }
+            gesture = .idle
+            window?.performDrag(with: event)
+        case .pull(let pointer, let origin):
             // The sheet gives as far as it reaches, then the window comes along.
             let now = NSEvent.mouseLocation, by = CGVector(dx: now.x - pointer.x, dy: now.y - pointer.y)
             let share = min(1, PlexampMembrane.reach / max(hypot(by.dx, by.dy), 1))
             (motion as? PlexampMembrane)?.pull(CGVector(dx: by.dx * share, dy: -by.dy * share))
             window?.setFrameOrigin(NSPoint(x: origin.x + by.dx * (1 - share), y: origin.y + by.dy * (1 - share)))
-        } else {
+        default:
             host.scrubPosition = (motion as? PlexampSongRing)?.share(at: convert(event.locationInWindow, from: nil), isHeld: true)
         }
     }
@@ -54,6 +78,8 @@ extension PlexampSkinMainView: DockingInsetProviding {
         if let share = host.scrubPosition { host.seek(toShare: share) }
         host.scrubPosition = nil
         (motion as? PlexampMembrane)?.letGo()
+        if case .turn(_, let at) = gesture { (motion as? PlexampSolid)?.letGo(after: event.timestamp - at) }
+        if case .fold = gesture { _ = turnShape() }
     }
 
     /// Where the view shows a point of the flat player.
@@ -86,7 +112,8 @@ extension PlexampSkinMainView: DockingInsetProviding {
     }
 
     func placeShapeControls() {
-        shapeControls.place(round: NSRect(origin: NSPoint(x: shape.room, y: shape.room), size: playerSize))
+        let body = shape.body(player: playerSize, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect)
+        shapeControls.place(round: NSRect(x: (bounds.width - body.width) / 2, y: (bounds.height - body.height) / 2, width: body.width, height: body.height))
     }
 
     /// A copy of a surface's pixels, for the shadow's outline.

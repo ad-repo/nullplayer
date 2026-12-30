@@ -51,20 +51,26 @@ final class PlexampPlanesTests: XCTestCase {
                 }
                 // Each shape a second into its motion, a third of the way through a track that swells three times.
                 let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
-                let moment = PlexampShapeMoment(elapsed: 1, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
-                for shape in [PlexampSkinShape.unboxed, .songShaped, .membrane] {
+                let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
+                let shapes = env["PLEXAMP_RENDER_SHAPES"].map { Set($0.split(separator: ",").map(String.init)) }
+                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.membrane, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut")]
+                    where shapes?.contains(shape.rawValue) ?? true {
                     let motion = shape.motion()
                     if let sheet = motion as? PlexampMembrane {
                         sheet.grab(CGPoint(x: Self.size.width, y: Self.size.height / 2))
                         sheet.pull(CGVector(dx: 40, dy: -20))
                     }
-                    _ = motion?.meshes(player: Self.size, moment)
+                    if pose == "Back" { (motion as? PlexampSolid)?.turnOver() }
+                    if pose == "Shut" { (motion as? PlexampGatefold)?.turnOver() }
+                    for _ in 0..<60 { _ = motion?.meshes(player: Self.size, moment) }
                     let meshes = motion?.meshes(player: Self.size, moment) ?? shape.meshes(player: Self.size)
                     let window = CGSize(width: Self.size.width + shape.room * 2, height: Self.size.height + shape.room * 2)
-                    guard let planes = shape == .membrane ? try stage().planes(window: Self.size, pixelRatio: 1, isSplit: false) : planes,
-                          let surface = state.surface(planes, on: meshes, player: Self.size, window: window, pixelRatio: 1),
+                    let own = try stage(), flat = shape.flat(player: Self.size, aspect: shaped.skin.faceAspect), isSplit = !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }
+                    own.isHalved = shape.isHalved
+                    guard let planes = isSplit ? planes : own.planes(window: flat, pixelRatio: 1, isSplit: false, hasCover: meshes.contains { $0.plane == .cover }),
+                          let surface = state.surface(planes, on: meshes, player: flat, window: window, pixelRatio: 1),
                           let picture = PlexampSkinMainView.picture(surface) else { continue }
-                    try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(shape).png"))
+                    try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(shape)\(pose).png"))
                 }
             }
         }

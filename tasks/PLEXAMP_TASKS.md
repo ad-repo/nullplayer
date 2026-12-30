@@ -45,7 +45,6 @@ its mockup before the next one starts.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P50 | **Solid and Gatefold.** Front, back (the queue) and thickness, turned by dragging the body; two hinged panels that close to the cover. The renderer has no depth buffer or face culling yet | 101 | the queue used on the back and on the second panel |
 | P51 | **Diorama.** Planes at depths following the pointer, optionally the Mac's tilt (`MarbleTilt`). A press has to go on to the plane behind where the front one is clear there | 99 | every control reached at the pointer's extremes |
 | P52 | **Spill.** The backdrop drawn past the window and feathered out, by `paintColumnBackdrop`'s wider pass | 99 | the mockup's look on Haight and Flurry (without its settling snow) |
 | P53 | **Scatter.** Pieces in windows of their own, places kept for each skin, and Put It Back Together | 99 | pieces moved, kept through a restart and put back |

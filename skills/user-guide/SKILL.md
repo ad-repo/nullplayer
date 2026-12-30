@@ -79,7 +79,10 @@ edge to edge (Bleeding Edge, Splat).
 **Song-shaped** puts the player inside an outline made of the playing track's loudness, clockwise from the top; the played
 part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Membrane** makes the player a soft
 sheet: pull it anywhere that isn't a control and it stretches, then the window follows. With macOS's
-Reduce Motion on it doesn't stretch.
+Reduce Motion on it doesn't stretch. **Solid** makes the player a thick slab with the queue on its back: drag it to turn it,
+double-click it (or **Shape ▸ Turn Over**, or a skin's own queue key) to flip it. **Gatefold** makes it a record's sleeve, the
+player on the left half and the queue on the right: click it anywhere that isn't a control to shut it to the album's cover,
+and again to open it. A skin with no queue of its own shows the cover in its place. The small bar at the top moves any shape.
 NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.
 

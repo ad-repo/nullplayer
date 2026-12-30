@@ -22,6 +22,8 @@ struct PlexampPlane {
         case backdrop, player, queue
         /// All three in one, as Boxed shows them: for a shape that keeps the player in one piece.
         case whole
+        /// The track's cover alone, filling it: the back of a sleeve.
+        case cover
     }
 
     let context: CGContext
@@ -44,13 +46,16 @@ struct PlexampPlane {
 
 /// A frame of the player in planes, back to front: what a shape puts on its meshes (`PlexampSkinStage.planes`).
 struct PlexampPlanes {
-    /// The planes with something on them: `whole` alone, or the others, the queue's only while it shows.
-    fileprivate(set) var planes: [PlexampPlane.Kind: PlexampPlane] = [:]
+    /// The planes with something on them: `whole` alone, or the others, the queue's only while it shows; and the cover's where asked for.
+    private(set) var planes: [PlexampPlane.Kind: PlexampPlane] = [:]
 
     subscript(kind: PlexampPlane.Kind) -> PlexampPlane? { planes[kind] }
 
     /// What is on each plane there is, back to front.
     var pictures: [CGImage?] { PlexampPlane.Kind.allCases.compactMap { planes[$0] }.map { $0.context.picture() } }
+
+    /// A plane kept from an earlier frame.
+    mutating func add(_ kept: PlexampPlane?, as kind: PlexampPlane.Kind) { planes[kind] = kept }
 
     mutating func add(_ kind: PlexampPlane.Kind, width: Int, height: Int) -> CGContext? {
         if let made = planes[kind] { return made.context }

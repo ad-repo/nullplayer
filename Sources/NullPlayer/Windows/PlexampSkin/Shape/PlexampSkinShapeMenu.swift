@@ -21,6 +21,10 @@ enum PlexampSkinShapeMenu {
                                                          representedObject: shape.rawValue, isOn: shape == chosen))
         }
         menu.addItem(.separator())
+        if let title = controller.shapeTurnTitle {
+            menu.addItem(ContextMenuBuilder.skinMenuItem(title, #selector(MenuActions.turnPlexampSkinShape)))
+            menu.addItem(.separator())
+        }
         // Next Skin's keys with ⌥.
         for (title, step, key) in [("Next Shape", 1, "]"), ("Previous Shape", -1, "[")] {
             let item = ContextMenuBuilder.skinMenuItem(title, #selector(MenuActions.stepPlexampSkinShape(_:)), representedObject: step)

@@ -52,12 +52,16 @@ final class PlexampSkinMainView: NSView {
         case outline
         /// The Membrane held, to stretch it and then move the window: both as they were at the press, on the screen.
         case pull(pointer: NSPoint, origin: NSPoint)
+        /// The Solid held, to turn it: where the pointer was last, on the screen, and when.
+        case turn(pointer: NSPoint, at: TimeInterval)
+        /// The Gatefold pressed: let go there it opens or shuts, dragged it moves the window.
+        case fold(pointer: NSPoint)
 
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
-            case .idle, .swipe, .hold, .outline, .pull: return nil
+            case .idle, .swipe, .hold, .outline, .pull, .turn, .fold: return nil
             }
         }
     }
@@ -107,6 +111,7 @@ final class PlexampSkinMainView: NSView {
             gesture = .idle
             hovered = nil
             accessibilityElements = [:]
+            placeShapeControls()
             // Waited for: whether the skin draws a queue is asked as soon as it is worn (`SkinSurfaceRouter`).
             drawFrame(waiting: true)
             // A screen reader keeps the last skin's elements until told the layout changed.
@@ -285,15 +290,16 @@ final class PlexampSkinMainView: NSView {
         guard waiting || !inFlight else { needsFrame = true; return }
         settle()
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
-        let player = playerSize
-        var content = host.update(stage.machine, window: player)
+        let player = playerSize, flat = flatSize
+        var content = host.update(stage.machine, window: flat)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
         // The whole player in one picture, or parted.
-        let isSplit = !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }
+        let isSplit = !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }, hasCover = meshes.contains { $0.plane == .cover }
         content.swipe = swipe
         content.held = held
         stage.content = content
         stage.zoom = Self.zoom(uiScale)
+        stage.isHalved = shape.isHalved
         stage.renderer.hoveredControl = hovered
         stage.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key)
         if case .dial(_, let angle, _) = gesture {
@@ -315,7 +321,7 @@ final class PlexampSkinMainView: NSView {
             guard let stage = state.stage else { return }
             let started = CFAbsoluteTimeGetCurrent()
             let image = meshes.isEmpty ? stage.frame(window: size, pixelRatio: pixelRatio) : nil
-            let planes = meshes.isEmpty ? nil : stage.planes(window: player, pixelRatio: pixelRatio, isSplit: isSplit)
+            let planes = meshes.isEmpty ? nil : stage.planes(window: flat, pixelRatio: pixelRatio, isSplit: isSplit, hasCover: hasCover)
             let isDrawn = image != nil || planes != nil
             let pixels = (planes?.pictures ?? [image]).map { $0?.dataProvider?.data }
             let same = isDrawn && pixels.count == state.lastPixels.count && zip(pixels, state.lastPixels).allSatisfy(PlexampRenderer.samePixels)
@@ -325,7 +331,7 @@ final class PlexampSkinMainView: NSView {
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
             let surface = same ? nil : image.flatMap(state.surface)
-                ?? planes.flatMap { state.surface($0, on: meshes, player: player, window: size, pixelRatio: pixelRatio) }
+                ?? planes.flatMap { state.surface($0, on: meshes, player: flat, window: size, pixelRatio: pixelRatio) }
             state.finish((surface, same, PlexampFrameSnapshot(stage, meshes: meshes), stage.machine.takeActions()))
             let spent = CFAbsoluteTimeGetCurrent() - started
             state.log.note(spent, dropped: !same && isDrawn && surface == nil)
@@ -341,7 +347,7 @@ final class PlexampSkinMainView: NSView {
         defer { movedAt = now }
         var accent = SIMD4<Double>(repeating: 0.8)
         if case .color(let c) = machine.inputs["artAccent"] { accent = PlexampColor.channels(c) }
-        return PlexampShapeMoment(elapsed: now - movedAt, progress: machine.inputs["progress"].number, loudness: host.loudness,
+        return PlexampShapeMoment(elapsed: now - movedAt, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect, progress: machine.inputs["progress"].number, loudness: host.loudness,
                                   accent: SIMD3(Float(accent.x), Float(accent.y), Float(accent.z)),
                                   isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
@@ -378,6 +384,8 @@ final class PlexampSkinMainView: NSView {
         // A frame the same as the last is not shown again.
         if done.same {
             restingFrames += 1
+            // An outline that has just come to rest: the last one taken was of it moving.
+            if restingFrames == 1, shape.outlineInterval != nil { shapeShadow.invalidateShape("rest") }
         } else if let image = done.image {
             restingFrames = 0
             CATransaction.begin()
@@ -438,6 +446,7 @@ final class PlexampSkinMainView: NSView {
     /// Scrolls the page up into the queue, or back to the player (the `queue` key, skins.md § Actions);
     /// beside the player the queue already shows; NullPlayer's playlist where the skin draws none.
     func toggleQueue() {
+        if turnShape() { return }
         guard shown?.hasQueue == true else {
             WindowManager.shared.togglePlaylist()
             return

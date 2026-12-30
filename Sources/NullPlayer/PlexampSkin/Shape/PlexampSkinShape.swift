@@ -11,6 +11,10 @@ enum PlexampSkinShape: String, CaseIterable {
     case songShaped
     /// On a sheet that stretches where it is pulled (`PlexampMembrane`).
     case membrane
+    /// A slab with the queue on its back (`PlexampSolid`).
+    case solid
+    /// A record's sleeve that opens and shuts (`PlexampGatefold`).
+    case gatefold
     #if DEBUG
     /// The player as Boxed shows it, but through a shape's planes, meshes and clear window: what the machinery is tested with.
     case flat
@@ -22,6 +26,8 @@ enum PlexampSkinShape: String, CaseIterable {
         case .unboxed: return "Unboxed"
         case .songShaped: return "Song-shaped"
         case .membrane: return "Membrane"
+        case .solid: return "Solid"
+        case .gatefold: return "Gatefold"
         #if DEBUG
         case .flat: return "Flat (test)"
         #endif
@@ -35,10 +41,30 @@ enum PlexampSkinShape: String, CaseIterable {
         case .unboxed: return 32
         case .songShaped: return PlexampSongRing.room
         case .membrane: return PlexampMembrane.room
+        case .solid: return PlexampSolid.room
+        case .gatefold: return PlexampGatefold.room
         #if DEBUG
         case .flat: return 40
         #endif
         }
+    }
+
+    /// Whether the flat player is two halves side by side, the player and its queue, each to go on a face of its own.
+    var isHalved: Bool { self == .solid || self == .gatefold }
+
+    /// The part of a player of `size` the shape's body is in the middle of: what the window's controls go round.
+    func body(player size: CGSize, aspect: Double = PlexampSkin.plainAspect) -> CGSize {
+        switch self {
+        case .solid: return PlexampSolid.body(size, aspect: aspect)
+        case .gatefold: return PlexampGatefold.body(size)
+        default: return size
+        }
+    }
+
+    /// The size the skin is laid out at, for a player of `size` in the window.
+    func flat(player size: CGSize, aspect: Double = PlexampSkin.plainAspect) -> CGSize {
+        let body = body(player: size, aspect: aspect)
+        return self == .solid ? CGSize(width: body.width * 2, height: body.height) : body
     }
 
     /// Where the shape puts a player of `size`, back to front, in the points of its window (the player and its `room`).
@@ -47,7 +73,7 @@ enum PlexampSkinShape: String, CaseIterable {
         switch self {
         case .boxed: return []
         case .unboxed: return [flat(.player, size, .halo), flat(.queue, size, .halo), flat(.player, size), flat(.queue, size)]
-        case .songShaped, .membrane: return motion()?.meshes(player: size, .init()) ?? []
+        case .songShaped, .membrane, .solid, .gatefold: return motion()?.meshes(player: size, .init()) ?? []
         #if DEBUG
         case .flat: return [PlexampPlane.Kind.backdrop, .player, .queue].map { flat($0, size) }
         #endif
@@ -59,6 +85,8 @@ enum PlexampSkinShape: String, CaseIterable {
         switch self {
         case .songShaped: return PlexampSongRing()
         case .membrane: return PlexampMembrane()
+        case .solid: return PlexampSolid()
+        case .gatefold: return PlexampGatefold()
         default: return nil
         }
     }
@@ -67,7 +95,7 @@ enum PlexampSkinShape: String, CaseIterable {
     var outlineInterval: TimeInterval? {
         switch self {
         case .unboxed, .songShaped: return 1
-        case .membrane: return 0.2
+        case .membrane, .solid, .gatefold: return 0.2
         default: return nil
         }
     }

@@ -1,12 +1,12 @@
 import AppKit
 
 /// What a shaped window has in place of a title bar, while the pointer is over it: a bar on the player's top edge that
-/// minimizes it and changes its shape, and a corner that resizes it. Hidden, they let clicks through as the rest of
+/// moves it, minimizes it and changes its shape, and a corner that resizes it. Hidden, they let clicks through as the rest of
 /// the window's clear parts do. Boxed has its title bar for the rest, and the Shape button alone beside the traffic lights.
 @MainActor
 final class PlexampShapeControls {
     private(set) weak var owner: PlexampSkinMainView?
-    private let bar = NSStackView()
+    private let bar = PlexampShapeBar()
     private weak var minimizeButton: NSButton?
     private let corner = PlexampShapeCorner(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
     private var hiding: DispatchWorkItem?
@@ -81,6 +81,12 @@ final class PlexampShapeControls {
     @objc private func chooseShape(_ sender: NSButton) {
         PlexampSkinShapeMenu.menu()?.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY + 6), in: sender)
     }
+}
+
+/// The bar moves the window by its ends and the gaps between its buttons: some shapes answer a drag themselves.
+private final class PlexampShapeBar: NSStackView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
 }
 
 /// The corner a shaped window is resized by: its own edges are clear, and clicks go through them.

@@ -37,6 +37,11 @@ extension MenuActions {
         controller.chooseShape(shape)
     }
 
+    /// Turn Over, Close the Sleeve: the worn shape's other side.
+    @objc func turnPlexampSkinShape() {
+        (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.turnShape()
+    }
+
     /// Next Shape and Previous Shape: its `representedObject` is 1 or -1.
     @objc func stepPlexampSkinShape(_ sender: NSMenuItem) {
         guard let step = sender.representedObject as? Int,

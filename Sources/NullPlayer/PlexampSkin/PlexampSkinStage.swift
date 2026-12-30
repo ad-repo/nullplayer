@@ -19,6 +19,8 @@ final class PlexampSkinStage {
     /// The traffic lights' band in Plexamp's window, measured with a probe skin: 28 points, whatever height the
     /// system's own title bar is (32 points on current macOS).
     static let desktopTopInset: CGFloat = 28
+    /// The window is two halves, the player's and the queue's, each one of a shape's faces.
+    var isHalved = false
     /// How far the page is pulled past its end, in skin points (a trackpad's rubber-band; 0 at rest): down past
     /// the player's top above 0, up past the below tree's end below 0.
     var pull: CGFloat = 0
@@ -158,8 +160,8 @@ final class PlexampSkinStage {
     }
 
     /// The same frame in planes, for a shape: its backdrop, its player and its queue, each on a clear picture of its own, or
-    /// (`isSplit` false) all on the `whole` one.
-    func planes(window: CGSize, pixelRatio: Double, isSplit: Bool = true) -> PlexampPlanes? {
+    /// (`isSplit` false) all on the `whole` one. `hasCover`: and the cover, as big as a half.
+    func planes(window: CGSize, pixelRatio: Double, isSplit: Bool = true, hasCover: Bool = false) -> PlexampPlanes? {
         var planes = PlexampPlanes()
         let (w, h) = Self.pixels(window, pixelRatio)
         var made: Set<PlexampPlane.Kind> = []
@@ -175,8 +177,42 @@ final class PlexampSkinStage {
             Self.useWindowPoints(ctx, pixelRatio)
             return ctx
         }
-        if drawn { padControls(planes) }
-        return drawn ? planes : nil
+        guard drawn else { return nil }
+        padControls(planes)
+        if isHalved, layout?.column == nil, let whole = planes[.whole] {
+            // No queue to show: the cover is on its face.
+            drawCover(in: CGRect(x: window.width / 2, y: 0, width: window.width / 2, height: window.height), whole.context)
+        }
+        if hasCover { planes.add(coverPlane(width: w / 2, height: h), as: .cover) }
+        return planes
+    }
+
+    /// The cover's plane, kept while the cover and its size stay.
+    private var keptCover: (plane: PlexampPlane, cover: CGImage?)?
+    private func coverPlane(width: Int, height: Int) -> PlexampPlane? {
+        if let kept = keptCover, kept.cover === content.cover, kept.plane.texture.width == width, kept.plane.texture.height == height { return kept.plane }
+        guard let plane = PlexampPlane(width: width, height: height) else { return nil }
+        Self.useWindowPoints(plane.context, 1)
+        drawCover(in: CGRect(x: 0, y: 0, width: width, height: height), plane.context)
+        keptCover = (plane, content.cover)
+        return plane
+    }
+
+    /// Fills `rect` with the cover, its middle where the shapes differ; dark with none.
+    private func drawCover(in rect: CGRect, _ ctx: CGContext) {
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.clip(to: rect)
+        ctx.setFillColor(CGColor(gray: 0.12, alpha: 1))
+        ctx.fill(rect)
+        guard let cover = content.cover, cover.width > 0, cover.height > 0 else { return }
+        let scale = max(rect.width / CGFloat(cover.width), rect.height / CGFloat(cover.height))
+        let size = CGSize(width: CGFloat(cover.width) * scale, height: CGFloat(cover.height) * scale)
+        ctx.interpolationQuality = .high
+        // Core Graphics draws a picture upright only with y up.
+        ctx.translateBy(x: rect.midX, y: rect.midY)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.draw(cover, in: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
     }
 
     /// Lays the faintest black there is under every control, all over it: macOS gives a click on a clear pixel to the
@@ -281,7 +317,11 @@ final class PlexampSkinStage {
         let whole = PlexampSkinMetrics.compute(skin.json, window: window, zoom: zoom)
         machine.inputs["width"] = .float(Double(whole.layoutSize.width))
         machine.inputs["height"] = .float(Double(whole.layoutSize.height))
-        return PlexampWindowLayout(skin: skin, window: window, zoom: zoom, whole: whole, queueAt: resolveQueueAt())
+        if isHalved { machine.inputs["beside"] = .bool(true) }
+        var queueAt = resolveQueueAt()
+        // Its face is its own whatever the skin would do with one window.
+        if isHalved, queueAt == .below { queueAt = .right }
+        return PlexampWindowLayout(skin: skin, window: window, zoom: zoom, whole: whole, queueAt: queueAt, isHalved: isHalved)
     }
 
     /// The inputs that say what window the player has, and the tree it wears for it.
