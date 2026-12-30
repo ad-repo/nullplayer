@@ -144,6 +144,12 @@ extension WinampModernMainWindowController {
         let candidates = view.renderer.container.children.filter {
             $0.tag.is(.layout) && $0.stableID != active.stableID && Self.holds(kind, in: $0)
         }
+        guard !candidates.isEmpty else { return false }
+        // The library page is the user's in the layout they leave, not in the ones tried here.
+        recordEmbeddedLibraryPage()
+        let recordOnSwitch = view.willSwitchLayout
+        view.willSwitchLayout = nil
+        defer { view.willSwitchLayout = recordOnSwitch }
         for target in candidates {
             if let id = target.xmlID, view.activateLayout(id: id), hasVisibleHolder(kind) { return true }
         }
