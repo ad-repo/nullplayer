@@ -10,7 +10,9 @@ import IOSurface
 final class PlexampFrameState: @unchecked Sendable {
     typealias Finished = (image: IOSurface?, same: Bool, shown: PlexampFrameSnapshot?, actions: [PlexampAction])
     var stage: PlexampSkinStage?
-    var lastPixels: CFData?
+    var lastPixels: [CFData?] = []
+    /// Made with the first frame a shape is worn for.
+    private lazy var shapes = PlexampShapeRenderer()
     let log = PlexampFrameLog()
     /// The surfaces frames are shown in, reused once the window server is done with one, and the two handed
     /// out last, which may not be on screen yet.
@@ -32,18 +34,29 @@ final class PlexampFrameState: @unchecked Sendable {
     /// sRGB, so the window server matches its colours to the screen's on the GPU. Given a picture, Core
     /// Animation converts and colour-matches it on the main thread as the layer commits (6 ms of a Glass frame).
     func surface(_ image: CGImage) -> IOSurface? {
-        guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return nil }
-        surfaces.removeAll { $0.width != image.width || $0.height != image.height }
-        let surface = surfaces.first { s in !s.isInUse && !handedOut.contains { $0 === s } }
-            ?? makeSurface(width: image.width, height: image.height)
-        guard let surface else { return nil }
-        handedOut = [surface] + handedOut.prefix(1)
+        guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data),
+              let surface = freeSurface(width: image.width, height: image.height) else { return nil }
         surface.lock(options: [], seed: nil)
         defer { surface.unlock(options: [], seed: nil) }
         var source = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: bytes), height: vImagePixelCount(image.height),
                                    width: vImagePixelCount(image.width), rowBytes: image.bytesPerRow)
         var target = vImage_Buffer(data: surface.baseAddress, height: source.height, width: source.width, rowBytes: surface.bytesPerRow)
         guard vImagePermuteChannels_ARGB8888(&source, &target, [2, 1, 0, 3], vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return nil }
+        return surface
+    }
+
+    /// A frame in planes drawn on a shape's meshes, for a window of `window` points round a player of `player`.
+    func surface(_ planes: PlexampPlanes, on meshes: [PlexampShapeMesh], player: CGSize, window: CGSize, pixelRatio: Double) -> IOSurface? {
+        guard let shapes, let surface = freeSurface(width: Int((window.width * pixelRatio).rounded()), height: Int((window.height * pixelRatio).rounded())),
+              shapes.draw(planes, on: meshes, player: player, window: window, into: surface) else { return nil }
+        return surface
+    }
+
+    private func freeSurface(width: Int, height: Int) -> IOSurface? {
+        surfaces.removeAll { $0.width != width || $0.height != height }
+        guard let surface = surfaces.first(where: { s in !s.isInUse && !handedOut.contains { $0 === s } }) ?? makeSurface(width: width, height: height)
+        else { return nil }
+        handedOut = [surface] + handedOut.prefix(1)
         return surface
     }
 

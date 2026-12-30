@@ -22,6 +22,11 @@ final class PlexampFrameCostTests: XCTestCase {
         func size(_ k: Int) -> CGSize {
             resizing ? CGSize(width: window.width + CGFloat(k % 40) * 4, height: window.height + CGFloat(k % 40) * 2) : window
         }
+        // `PLEXAMP_FRAME_PLANES=1` draws each frame in planes, as a shape has it, instead of as one picture.
+        let inPlanes = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_PLANES"] != nil
+        func draw(_ stage: PlexampSkinStage, _ size: CGSize) {
+            if inPlanes { _ = stage.planes(window: size, pixelRatio: ratio) } else { _ = stage.frame(window: size, pixelRatio: ratio) }
+        }
         for name in names {
             guard let url = urls.first(where: { $0.deletingPathExtension().lastPathComponent == name }) else { continue }
             let skin = try PlexampSkin(url: url)
@@ -37,14 +42,14 @@ final class PlexampFrameCostTests: XCTestCase {
                 m.inputs["progress"] = .float((48 + Double(k) / 30) / 214)
                 m.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: window))
             }
-            for k in 0..<3 { step(k, size(k)); _ = stage.frame(window: size(k), pixelRatio: ratio) }
+            for k in 0..<3 { step(k, size(k)); draw(stage, size(k)) }
             // The best of three rounds: other work on the machine only ever adds time.
             var ms = Double.infinity
             var best: [String: Double] = [:]
             for round in 0..<3 {
                 PlexampFrameClock.reset()
                 let start = CFAbsoluteTimeGetCurrent()
-                for k in 0..<frames { step(3 + round * frames + k, size(round * frames + k)); _ = stage.frame(window: size(round * frames + k), pixelRatio: ratio) }
+                for k in 0..<frames { step(3 + round * frames + k, size(round * frames + k)); draw(stage, size(round * frames + k)) }
                 let mean = (CFAbsoluteTimeGetCurrent() - start) * 1000 / Double(frames)
                 if mean < ms { ms = mean; best = PlexampFrameClock.totals }
             }

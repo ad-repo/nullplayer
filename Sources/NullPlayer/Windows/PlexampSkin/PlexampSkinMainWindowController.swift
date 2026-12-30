@@ -15,6 +15,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// A phone's shape, what a portrait-only skin is made for (skins.md § `/debug/window/size`).
     static let tallSize = NSSize(width: 402, height: 874)
 
+    private static let boxedStyle: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+
     private let importer = PlexampSkinImporter()
     private let skinView = PlexampSkinMainView()
     let skinLoad = SkinLoadTask()
@@ -25,14 +27,16 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// with a landscape gets the first back, unless the user has sized the window since.
     private var madeTall: (from: NSSize, to: NSSize)?
     private(set) var surfaceStyle = unskinnedSurfaceStyle
+    /// The window is being changed round a player that stays where it is: not moved or resized by the user.
+    private var isReshaping = false
     private let settingsStore = PlexampSkinSettingsStore()
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
     init() {
         PlexampSkinHost.registerDefaults()
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+        // One that takes keys without a title bar too, as a shape leaves it (`wearShape`).
+        let window = SkinnedBorderlessWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize), styleMask: Self.boxedStyle,
+                                             backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.backgroundColor = .black
@@ -104,6 +108,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
             settingsStore.apply(to: skin)
         }
         skinView.skin = presented?.skin
+        wearShape()
         if isAnother, let skin = presented?.skin { fitWindow(toPortraitOnly: skin.isPortraitOnly) }
     }
 
@@ -112,14 +117,14 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         guard let window, !window.styleMask.contains(.fullScreen) else { return }
         let screen = window.screen?.visibleFrame ?? NSRect(origin: .zero, size: Self.tallSize)
         if portraitOnly {
-            guard let tall = Self.tallFrame(for: window.frame, on: screen) else { return }
-            let from = window.frame.size
-            window.setFrame(tall, display: true)
-            madeTall = (from, window.frame.size)
+            guard let tall = Self.tallFrame(for: playerFrame, on: screen) else { return }
+            let from = playerFrame.size
+            playerFrame = tall
+            madeTall = (from, playerFrame.size)
         } else if let made = madeTall {
             madeTall = nil
-            guard window.frame.size == made.to else { return }
-            window.setFrame(Self.frame(of: made.from, atTopLeftOf: window.frame, on: screen), display: true)
+            guard playerFrame.size == made.to else { return }
+            playerFrame = Self.frame(of: made.from, atTopLeftOf: playerFrame, on: screen)
         }
     }
 
@@ -136,6 +141,47 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         NSRect(x: max(screen.minX, min(frame.minX, screen.maxX - size.width)),
                y: max(screen.minY, min(frame.maxY - size.height, screen.maxY - size.height)), width: size.width, height: size.height)
     }
+
+    // MARK: - Shape
+
+    /// The player's part of the window: all of it in Boxed, less the room round it in a shape.
+    private var playerFrame: NSRect {
+        get { DockingGeometry.dockingFrame(window?.frame ?? .zero, insets: skinView.dockingInsets) }
+        set { window?.setFrame(DockingGeometry.windowFrame(forDockingFrame: newValue, insets: skinView.dockingInsets), display: true) }
+    }
+
+    /// The worn skin's shape; nil with no skin.
+    var chosenShape: PlexampSkinShape? { skinView.skin.map { PlexampSkinShape.chosen(for: $0.name) } }
+
+    func chooseShape(_ shape: PlexampSkinShape) {
+        guard let window, let skin = skinView.skin else { return }
+        shape.choose(for: skin.name)
+        // A full-screen player is Boxed: it takes its shape as it leaves (`windowDidExitFullScreen`).
+        if shape != .boxed, window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) } else { wearShape() }
+    }
+
+    /// Makes the window what the worn skin's shape needs, round a player that keeps its place and size.
+    private func wearShape() {
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        let shape = chosenShape ?? .boxed
+        guard shape != skinView.shape else { return }
+        let player = playerFrame, isBoxed = shape == .boxed
+        isReshaping = true
+        skinView.shape = shape
+        // Borderless, as macOS gives every click on a titled window to it, its clear parts too.
+        window.styleMask = isBoxed ? Self.boxedStyle : [.borderless, .miniaturizable]
+        window.isOpaque = isBoxed
+        window.backgroundColor = isBoxed ? .black : .clear
+        window.hasShadow = isBoxed
+        window.minSize = NSSize(width: Self.minimumSize.width + shape.room * 2, height: Self.minimumSize.height + shape.room * 2)
+        playerFrame = player
+        window.makeFirstResponder(skinView)
+        isReshaping = false
+        lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
+        skinView.drawFrame(waiting: true)
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) { wearShape() }
 
     // MARK: - Skin settings (skins.md § `settings`)
 
@@ -180,9 +226,12 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     func mainWindowSize(atScale scale: CGFloat) -> NSSize? { window?.frame.size ?? Self.defaultSize }
 
     func restoreFrame(_ frame: NSRect) {
-        guard frame != .zero, let window else { return }
-        window.setFrame(clampRestoredFrame(frame), display: true)
+        guard frame != .zero else { return }
+        playerFrame = clampRestoredFrame(frame)
     }
+
+    /// The player's, whatever its shape: the next launch may load the skin, and its shape, after the frame.
+    var frameForPersistence: NSRect? { playerFrame }
 
     func clampRestoredFrame(_ frame: NSRect) -> NSRect {
         NSRect(origin: frame.origin, size: NSSize(width: max(frame.width, Self.minimumSize.width),
@@ -216,7 +265,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     // MARK: - Window delegate
 
     func windowDidMove(_ notification: Notification) {
-        guard let window else { return }
+        guard let window, !isReshaping else { return }
         WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
         lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
     }
@@ -224,7 +273,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// The user sizes the player: the windows docked to its bottom and right edges follow them, as
     /// they follow an AIMP deck that grows (`WindowManager.carryWindowsDocked`).
     func windowDidResize(_ notification: Notification) {
-        guard let window else { return }
+        guard let window, !isReshaping else { return }
         let now = WindowManager.shared.dockingFrame(of: window)
         if let lastDockingFrame, lastDockingFrame != now {
             WindowManager.shared.carryWindowsDocked(window, fromDockingFrame: lastDockingFrame)

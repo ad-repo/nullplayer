@@ -1,0 +1,23 @@
+import AppKit
+
+/// Skins › Plexamp › Shape: how the worn skin's window is shaped, kept for each skin.
+enum PlexampSkinShapeMenu {
+    static func item() -> NSMenuItem? {
+        guard let menu = menu() else { return nil }
+        let item = NSMenuItem(title: "Shape", action: nil, keyEquivalent: "")
+        item.submenu = menu
+        return item
+    }
+
+    /// Nil while no skin is worn, and where Boxed is the only shape there is.
+    static func menu() -> NSMenu? {
+        guard PlexampSkinShape.allCases.count > 1,
+              let chosen = (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.chosenShape else { return nil }
+        let menu = NSMenu()
+        for shape in PlexampSkinShape.allCases {
+            menu.addItem(ContextMenuBuilder.skinMenuItem(shape.title, #selector(MenuActions.setPlexampSkinShape(_:)),
+                                                         representedObject: shape.rawValue, isOn: shape == chosen))
+        }
+        return menu
+    }
+}

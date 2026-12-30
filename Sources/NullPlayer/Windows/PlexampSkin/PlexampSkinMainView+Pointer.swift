@@ -164,14 +164,14 @@ extension PlexampSkinMainView {
     /// Does one of the player's actions, a menu it opens at `point`.
     func perform(_ action: PlexampAction, menuAt point: NSPoint = .zero) {
         host.perform(action, menuAt: { menu in
-            if let menu { menu.popUp(positioning: nil, at: point, in: self) } else { onMenu?(point) }
+            if let menu { menu.popUp(positioning: nil, at: shownPoint(point), in: self) } else { onMenu?(shownPoint(point)) }
         }, queue: toggleQueue)
     }
 
     /// A right-click on a queue row opens NullPlayer's playlist menu for it; anywhere else the skin's menu.
     override func rightMouseDown(with event: NSEvent) {
         let at = convert(event.locationInWindow, from: nil)
-        if let row = hit(at)?.node.queueIndex, WindowManager.shared.audioEngine.playlist.indices.contains(row) {
+        if let row = hit(viewPoint(event))?.node.queueIndex, WindowManager.shared.audioEngine.playlist.indices.contains(row) {
             queueMenu.menu(row: row).popUp(positioning: nil, at: at, in: self)
             return
         }

@@ -1,0 +1,121 @@
+import AppKit
+import IOSurface
+import simd
+import XCTest
+@testable import NullPlayer
+
+/// A Plexamp skin's shapes: the way through their meshes and back, the picture they make, the window round it, and the
+/// choice kept for each skin.
+@MainActor
+final class PlexampShapeTests: XCTestCase {
+    private let size = CGSize(width: 400, height: 300)
+
+    /// A panel turned about its left edge and seen in perspective, bent a little: what the harder shapes are made of.
+    private var turned: PlexampShapeMesh {
+        PlexampShapeMesh(.player, player: size, columns: 8, rows: 6) { p in
+            let x = Float(p.x) * cos(0.7), z = Float(p.x) * sin(0.7) + 6 * sin(Float(p.y) / 40), w = 1 + z / 900
+            return SIMD4(60 + x, 50 + Float(p.y), 0, 1) * SIMD4(1, 1, 1, w)
+        }
+    }
+
+    func testAPointGoesThroughAShapeAndBack() throws {
+        for meshes in PlexampSkinShape.allCases.map({ $0.meshes(player: size) }) + [[turned]] where !meshes.isEmpty {
+            for x in stride(from: 1.0, to: 400, by: 21) {
+                for y in stride(from: 1.0, to: 300, by: 17) {
+                    let shown = try XCTUnwrap(meshes.shown(CGPoint(x: x, y: y)))
+                    let back = try XCTUnwrap(meshes.flat(at: shown)).point
+                    XCTAssertEqual(back.x, x, accuracy: 0.05)
+                    XCTAssertEqual(back.y, y, accuracy: 0.05)
+                }
+            }
+        }
+    }
+
+    /// Off the shape there is nothing, but for a drag that began on it, which goes on past the edge.
+    func testADragGoesOnPastTheEdge() throws {
+        let meshes = PlexampSkinShape.flat.meshes(player: size), room = PlexampSkinShape.flat.room
+        XCTAssertNil(meshes.flat(at: CGPoint(x: room - 5, y: 100)))
+        let grip = try XCTUnwrap(meshes.flat(at: CGPoint(x: room + 5, y: 100))).grip
+        let past = try XCTUnwrap(meshes.flat(at: CGPoint(x: room - 25, y: 100), held: grip)).point
+        XCTAssertEqual(past.x, -25, accuracy: 0.05)
+        XCTAssertEqual(past.y, 100 - room, accuracy: 0.05)
+    }
+
+    /// The flat shape shows the skin as Boxed does, to a rounding step, with clear room round it.
+    func testTheFlatShapeShowsTheSkinAsBoxedDoes() throws {
+        try XCTSkipIf(PlexampBufferPool.device == nil, "needs a GPU")
+        func stage() throws -> PlexampSkinStage {
+            PlexampSkinStage(skin: try skin("a", root: ["type": "box", "style": ["flex": 1, "padding": 40], "fill": "#204060", "children": [
+                ["type": "box", "style": ["width": 90, "height": 60], "fill": "#ff8000", "radius": 12],
+            ]]))
+        }
+        let frame = try XCTUnwrap(try stage().frame(window: size, pixelRatio: 2))
+        let planes = try XCTUnwrap(try stage().planes(window: size, pixelRatio: 2))
+        XCTAssertNil(planes[.queue])
+        let room = PlexampSkinShape.flat.room, window = CGSize(width: size.width + room * 2, height: size.height + room * 2)
+        let surface = try XCTUnwrap(PlexampFrameState().surface(planes, on: PlexampSkinShape.flat.meshes(player: size), player: size, window: window, pixelRatio: 2))
+        XCTAssertEqual(surface.width, Int(window.width * 2))
+        let data = try XCTUnwrap(frame.dataProvider?.data as Data?), edge = Int(room * 2)
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self)
+        XCTAssertEqual(bytes[surface.bytesPerRow * 10 + 10 * 4 + 3], 0, "the room is clear")
+        var most = 0
+        for y in stride(from: 1, to: frame.height - 1, by: 3) {
+            for x in stride(from: 1, to: frame.width - 1, by: 3) {
+                let a = y * frame.bytesPerRow + x * 4, b = (y + edge) * surface.bytesPerRow + (x + edge) * 4
+                for (c, d) in [(0, 2), (1, 1), (2, 0)] { most = max(most, abs(Int(data[a + c]) - Int(bytes[b + d]))) }
+            }
+        }
+        XCTAssertLessThanOrEqual(most, 2)
+    }
+
+    func testEachSkinKeepsItsOwnShape() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampShapeTests"))
+        defer { defaults.removePersistentDomain(forName: "PlexampShapeTests") }
+        PlexampSkinShape.flat.choose(for: "a", in: defaults)
+        XCTAssertEqual(PlexampSkinShape.chosen(for: "a", in: defaults), .flat)
+        XCTAssertEqual(PlexampSkinShape.chosen(for: "b", in: defaults), .boxed)
+        PlexampSkinShape.boxed.choose(for: "a", in: defaults)
+        XCTAssertEqual(PlexampSkinShape.chosen(for: "a", in: defaults), .boxed)
+        // One a later version knows and this one doesn't.
+        defaults.set("moebius", forKey: "plexampSkinShape.a")
+        XCTAssertEqual(PlexampSkinShape.chosen(for: "a", in: defaults), .boxed)
+    }
+
+    /// The player stays where it is as its window takes a shape and gives it up, and is what is saved.
+    func testThePlayerStaysPutAsItsWindowChangesShape() throws {
+        let name = "PlexampShapeTests skin"
+        defer { PlexampSkinShape.boxed.choose(for: name) }
+        PlexampSkinShape.boxed.choose(for: name)
+        let controller = PlexampSkinMainWindowController()
+        controller.prepareForUITeardown()
+        let window = try XCTUnwrap(controller.window)
+        controller.present((PlexampPresentedSkin(skin: try skin(name)), URL(fileURLWithPath: "/a.json")), error: nil)
+        let player = NSRect(x: 200, y: 200, width: 500, height: 400), room = PlexampSkinShape.flat.room
+        controller.restoreFrame(player)
+        XCTAssertEqual(window.frame, player)
+        XCTAssertTrue(window.isOpaque)
+
+        controller.chooseShape(.flat)
+        XCTAssertEqual(window.frame, player.insetBy(dx: -room, dy: -room))
+        XCTAssertEqual(controller.frameForPersistence, player)
+        XCTAssertFalse(window.styleMask.contains(.titled), "a titled window takes the clicks on its clear parts")
+        XCTAssertFalse(window.isOpaque)
+        XCTAssertTrue(window.canBecomeKey)
+        controller.restoreFrame(player)
+        XCTAssertEqual(window.frame, player.insetBy(dx: -room, dy: -room), "a relaunch does not grow it")
+
+        // Worn by this skin alone.
+        controller.present((PlexampPresentedSkin(skin: try skin("PlexampShapeTests other")), URL(fileURLWithPath: "/b.json")), error: nil)
+        XCTAssertEqual(window.frame, player)
+        XCTAssertTrue(window.styleMask.contains([.titled, .resizable]))
+        XCTAssertTrue(window.isOpaque)
+        XCTAssertTrue(window.hasShadow)
+    }
+
+    private func skin(_ name: String, root: [String: Any] = ["type": "box", "style": ["flex": 1]]) throws -> PlexampSkin {
+        let json: [String: Any] = ["format": 0, "name": name, "landscape": "root", "root": root]
+        return try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/\(name).json"), name: name, json: json, root: nil))
+    }
+}

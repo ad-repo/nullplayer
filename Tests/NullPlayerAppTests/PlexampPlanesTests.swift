@@ -1,0 +1,76 @@
+import CoreGraphics
+import XCTest
+@testable import NullPlayer
+
+/// The player drawn in planes for a shape (`PlexampSkinStage.planes`), over the corpus: put back together they are the
+/// frame Boxed shows, but for what reads or covers the layers under it. Prints `PLEXAMP_PLANES <skin> …` a skin.
+final class PlexampPlanesTests: XCTestCase {
+    private static let size = CGSize(width: 960, height: 640)
+
+    func testThePlanesPutTogetherAreTheFrame() throws {
+        // `PLEXAMP_RENDER_SKINS` limits it, as the sweep; `PLEXAMP_RENDER_OUT` gets the planes as pictures.
+        let env = ProcessInfo.processInfo.environment
+        let only = env["PLEXAMP_RENDER_SKINS"].map { Set($0.split(separator: ",").map(String.init)) }
+        let out = env["PLEXAMP_RENDER_OUT"].map { URL(fileURLWithPath: $0) }
+        let urls = try PlexampCorpus.skinURLs().filter { only?.contains($0.deletingPathExtension().lastPathComponent) ?? true }
+        try PlexampFixture.ensureIcons()
+        let shaders = PlexampShaderRuntime()
+        var split = 0
+        for url in urls {
+            let name = url.deletingPathExtension().lastPathComponent
+            // A stage each, as a frame moves what the next one draws.
+            func stage() throws -> PlexampSkinStage {
+                let stage = PlexampSkinStage(skin: try PlexampSkin(url: url), shaders: shaders)
+                PlexampFixture.apply(to: stage)
+                stage.machine.inputs["beside"] = .bool(true)
+                return stage
+            }
+            let boxed = try stage(), shaped = try stage()
+            PlexampFixture.advance(boxed, frame: 0); PlexampFixture.advance(shaped, frame: 0)
+            _ = boxed.frame(window: Self.size, pixelRatio: 1); _ = shaped.planes(window: Self.size, pixelRatio: 1)
+            PlexampFixture.advance(boxed, frame: 1); PlexampFixture.advance(shaped, frame: 1)
+            let frame = try XCTUnwrap(boxed.frame(window: Self.size, pixelRatio: 1), name)
+            let planes = try XCTUnwrap(shaped.planes(window: Self.size, pixelRatio: 1), name)
+            let pictures = PlexampPlane.Kind.allCases.map { planes[$0]?.context.picture() }
+            let whole = try XCTUnwrap(CGContext.premultipliedSRGB(width: frame.width, height: frame.height))
+            let rect = CGRect(x: 0, y: 0, width: frame.width, height: frame.height)
+            whole.setFillColor(CGColor(gray: 0, alpha: 1)); whole.fill(rect)
+            for case let picture? in pictures { whole.draw(picture, in: rect) }
+            let off = Self.difference(try XCTUnwrap(whole.picture()), frame)
+            let clear = pictures.map { $0.map(Self.clearShare) ?? 1 }
+            // Split in two: a player with room round its objects, over a backdrop that fills the window.
+            if clear[1] > 0.05, clear[0] < 0.5 { split += 1 }
+            print("PLEXAMP_PLANES \(name) off=\(String(format: "%.2f", off)) clear=" + clear.map { String(format: "%.2f", $0) }.joined(separator: "/"))
+            if let out {
+                try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+                for (kind, picture) in zip(PlexampPlane.Kind.allCases, pictures) {
+                    if let picture { try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(kind).png")) }
+                }
+            }
+        }
+        print("PLEXAMP_PLANES_TOTAL skins=\(urls.count) split=\(split)")
+    }
+
+    /// The mean difference of two pictures' colours, 0 to 255.
+    private static func difference(_ a: CGImage, _ b: CGImage) -> Double {
+        guard let p = a.dataProvider?.data as Data?, let q = b.dataProvider?.data as Data?, a.bytesPerRow == b.bytesPerRow else { return 255 }
+        var sum = 0, count = 0
+        p.withUnsafeBytes { p in q.withUnsafeBytes { q in
+            for y in 0..<a.height { for x in 0..<a.width { for c in 0..<3 {
+                let i = y * a.bytesPerRow + x * 4 + c
+                sum += abs(Int(p[i]) - Int(q[i])); count += 1
+            } } }
+        } }
+        return Double(sum) / Double(max(count, 1))
+    }
+
+    /// How much of a picture is clear.
+    private static func clearShare(_ image: CGImage) -> Double {
+        guard let data = image.dataProvider?.data as Data? else { return 1 }
+        var clear = 0
+        data.withUnsafeBytes { p in
+            for y in 0..<image.height { for x in 0..<image.width where p[y * image.bytesPerRow + x * 4 + 3] == 0 { clear += 1 } }
+        }
+        return Double(clear) / Double(image.width * image.height)
+    }
+}

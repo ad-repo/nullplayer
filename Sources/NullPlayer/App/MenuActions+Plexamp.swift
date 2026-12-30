@@ -30,6 +30,13 @@ extension MenuActions {
         defaults.set(!defaults.bool(forKey: PlexampSkinHost.besideKey), forKey: PlexampSkinHost.besideKey)
     }
 
+    /// A Shape row: its `representedObject` is the shape's raw value.
+    @objc func setPlexampSkinShape(_ sender: NSMenuItem) {
+        guard let shape = (sender.representedObject as? String).flatMap(PlexampSkinShape.init),
+              let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController else { return }
+        controller.chooseShape(shape)
+    }
+
     /// A Skin Settings row: its `representedObject` is the setting's key and the value it sets.
     @objc func setPlexampSkinSetting(_ sender: NSMenuItem) {
         guard let pick = sender.representedObject as? [String: Double], let (key, value) = pick.first,

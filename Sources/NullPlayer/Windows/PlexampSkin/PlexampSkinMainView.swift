@@ -106,6 +106,27 @@ final class PlexampSkinMainView: NSView {
         }
     }
 
+    /// What the window is shaped like. The window's own part is its controller's (`wearShape`), which sizes it after this.
+    var shape = PlexampSkinShape.boxed {
+        didSet {
+            guard shape != oldValue else { return }
+            settle()
+            // The next frame is another picture, even of a skin at rest.
+            frameState.lastPixels = []
+            shapeDidChange()
+        }
+    }
+    /// The bar and the resize corner a shaped window has in place of a title bar.
+    let shapeControls = PlexampShapeControls()
+    let shapeShadow = SkinWindowShadow()
+    /// The picture on screen, which a shaped window's shadow takes its outline from.
+    private(set) var shownSurface: IOSurface?
+    /// The part of the shape the button went down on, for the drag that follows (`viewPoint`).
+    var grip: [PlexampShapeMesh].Grip?
+    /// The resize corner is being dragged: a live resize AppKit doesn't know of.
+    var isDraggingCorner = false { didSet { if !isDraggingCorner { drawFrame() } } }
+    override var inLiveResize: Bool { super.inLiveResize || isDraggingCorner }
+
     private var needsFrame = true
     /// Kept across `accessibilityChildren()` calls, by control, so VoiceOver's focus survives a frame;
     /// a new skin drops them.
@@ -113,6 +134,7 @@ final class PlexampSkinMainView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        shapeDidChange()
         // The link holds the view until it is invalidated here, as the view leaves its window.
         displayLink?.invalidate()
         displayLink = nil
@@ -135,6 +157,7 @@ final class PlexampSkinMainView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        shapeControls.pointerIsOver(true)
         let key = hit(viewPoint(event)).map { PlexampRenderer.key($0.node) }
         guard key != hovered else { return }
         hovered = key
@@ -143,6 +166,7 @@ final class PlexampSkinMainView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        shapeControls.pointerIsOver(false)
         hovered = nil
         NSCursor.arrow.set()
         drawFrame()
@@ -150,6 +174,7 @@ final class PlexampSkinMainView: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        placeShapeControls()
         // A resize's steps don't wait for a frame while the last picture is near enough their size, stretched until the
         // next is in; the one being drawn may be. Any other change of size is drawn before it shows.
         // Here `settle` blocks the main thread on the frame thread: when the frame in flight has finished or the picture is
@@ -246,7 +271,8 @@ final class PlexampSkinMainView: NSView {
         guard waiting || !inFlight else { needsFrame = true; return }
         settle()
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
-        var content = host.update(stage.machine, window: bounds.size)
+        let player = playerSize, meshes = shape.meshes(player: player)
+        var content = host.update(stage.machine, window: player)
         content.swipe = swipe
         content.held = held
         stage.content = content
@@ -271,17 +297,20 @@ final class PlexampSkinMainView: NSView {
         frames.async { [weak self] in
             guard let stage = state.stage else { return }
             let started = CFAbsoluteTimeGetCurrent()
-            let image = stage.frame(window: size, pixelRatio: pixelRatio)
-            let pixels = image?.dataProvider?.data
-            let same = image != nil && PlexampRenderer.samePixels(pixels, state.lastPixels)
-            if image != nil { state.lastPixels = pixels }
+            let image = meshes.isEmpty ? stage.frame(window: size, pixelRatio: pixelRatio) : nil
+            let planes = meshes.isEmpty ? nil : stage.planes(window: player, pixelRatio: pixelRatio)
+            let isDrawn = image != nil || planes != nil
+            let pixels = (planes?.pictures ?? [image]).map { $0?.dataProvider?.data }
+            let same = isDrawn && pixels.count == state.lastPixels.count && zip(pixels, state.lastPixels).allSatisfy(PlexampRenderer.samePixels)
+            if isDrawn { state.lastPixels = pixels }
             // One-frame inputs: lit for the frame after their event, then off.
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
             let surface = same ? nil : image.flatMap(state.surface)
-            state.finish((surface, same, PlexampFrameSnapshot(stage), stage.machine.takeActions()))
+                ?? planes.flatMap { state.surface($0, on: meshes, player: player, window: size, pixelRatio: pixelRatio) }
+            state.finish((surface, same, PlexampFrameSnapshot(stage, meshes: meshes), stage.machine.takeActions()))
             let spent = CFAbsoluteTimeGetCurrent() - started
-            state.log.note(spent, dropped: !same && image != nil && surface == nil)
+            state.log.note(spent, dropped: !same && isDrawn && surface == nil)
             // One that missed its tick isn't left to wait for the one after, or a frame a hair over a tick runs at half the rate.
             if spent > Self.tickInterval { DispatchQueue.main.async { self?.showLateFrame() } }
         }
@@ -314,16 +343,17 @@ final class PlexampSkinMainView: NSView {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer?.contents = image
+            let isNewSize = pictureSize != drawnSize
             pictureSize = drawnSize
+            shownSurface = image
             CATransaction.commit()
+            if isNewSize { shapeShadow.invalidateShape("size") }
         }
         lastDrawn = Date()
         actions += done.actions
     }
 
     // MARK: - Hit testing
-
-    func viewPoint(_ event: NSEvent) -> NSPoint { convert(event.locationInWindow, from: nil) }
 
     /// What a tap on a text does: its `action`, `""` for nothing; without one, a text showing `{end}`
     /// switches it and one showing the track's words opens the menu (skins.md § `text`: `action`).

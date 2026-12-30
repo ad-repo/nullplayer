@@ -150,9 +150,29 @@ final class PlexampSkinStage {
         ctx.restoreGState()
     }
 
-    /// One frame of the player for a window of `window` points at `pixelRatio` device pixels a point: the window shared
-    /// out, the program run, the player laid out, then painted with its queue beside or under it.
+    /// One frame of the player for a window of `window` points at `pixelRatio` device pixels a point.
     func frame(window: CGSize, pixelRatio: Double) -> CGImage? {
+        guard let ctx = Self.canvas(window, pixelRatio: pixelRatio),
+              paint(window, pixelRatio: pixelRatio, isSplit: false, canvas: { _ in ctx }) else { return nil }
+        return PlexampFrameClock.measure("image") { ctx.picture() }
+    }
+
+    /// The same frame in planes, for a shape: its backdrop, its player and its queue, each on a clear picture of its own.
+    func planes(window: CGSize, pixelRatio: Double) -> PlexampPlanes? {
+        var planes = PlexampPlanes()
+        let (w, h) = Self.pixels(window, pixelRatio)
+        var made: Set<PlexampPlane.Kind> = []
+        let drawn = paint(window, pixelRatio: pixelRatio, isSplit: true) { kind in
+            guard let ctx = planes.add(kind, width: w, height: h) else { return nil }
+            if made.insert(kind).inserted { Self.useWindowPoints(ctx, pixelRatio) }
+            return ctx
+        }
+        return drawn ? planes : nil
+    }
+
+    /// Runs the program, lays the player out and paints it with its queue beside or under it, each part on the canvas it
+    /// is given; false where nothing could be drawn. `isSplit`: the backdrop has a canvas of its own.
+    private func paint(_ window: CGSize, pixelRatio: Double, isSplit: Bool, canvas: (PlexampPlane.Kind) -> CGContext?) -> Bool {
         let layout = share(window)
         self.layout = layout
         if layout.column != nil { scroll = 0 }
@@ -161,7 +181,7 @@ final class PlexampSkinStage {
             machine.beginFrame()
             machine.runMain()
         }
-        guard let tree = try? skin.tree(variant) else { return nil }
+        guard let tree = try? skin.tree(variant) else { return false }
         let pixelScale = pixelRatio * layout.metrics.scale
         let scene = PlexampFrameClock.measure("scene") {
             PlexampScene(skin: skin, tree: tree.root, size: layout.metrics.layoutSize, content: content, pixelRatio: pixelScale,
@@ -169,15 +189,30 @@ final class PlexampSkinStage {
         }
         lastScene = scene
         publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
-        guard let ctx = Self.canvas(window, pixelRatio: pixelRatio) else { return nil }
-        let surface = Surface(cg: ctx, window: window, scale: layout.scale, pixelScale: pixelScale)
-        if let column = layout.column {
-            paintBeside(scene, tree, player: layout.player, column: column, on: surface)
-        } else {
-            paintBelow(scene, tree, size: layout.metrics.layoutSize, on: surface)
+        func surface(_ kind: PlexampPlane.Kind) -> Surface? {
+            canvas(kind).map { Surface(cg: $0, window: window, scale: layout.scale, pixelScale: pixelScale) }
         }
-        drawHostClose(scene, window: window, ctx)
-        return PlexampFrameClock.measure("image") { ctx.picture() }
+        guard let backdrop = surface(.backdrop), let player = surface(.player) else { return false }
+        if let column = layout.column {
+            paintColumnBackdrop(tree, column: column, on: backdrop)
+            paintPlayer(scene, at: layout.player.origin, backdrop: isSplit ? backdrop : nil, on: player)
+            guard let queue = surface(.queue) else { return false }
+            paintColumn(tree, column: column, on: queue)
+        } else {
+            guard paintBelow(scene, tree, size: layout.metrics.layoutSize, backdrop: isSplit ? backdrop : nil, on: player,
+                             queue: { surface(.queue) }) else { return false }
+        }
+        drawHostClose(scene, window: window, player.cg)
+        return true
+    }
+
+    /// The player at `origin`; with a `backdrop` surface, that part of it there.
+    private func paintPlayer(_ scene: PlexampScene, at origin: CGPoint, backdrop: Surface?, on surface: Surface, scroll: CGFloat = 0) {
+        for (surface, pass) in backdrop.map({ [($0, PlexampPass.backdrop), (surface, .objects)] }) ?? [(surface, .whole)] {
+            surface.region(at: origin) {
+                renderer.draw(scene, content: content, in: surface.cg, pixelScale: surface.pixelScale, scroll: scroll, pull: pull, pass: pass)
+            }
+        }
     }
 
     /// What a frame is painted on: the window's context in window points, and the skin's scale on it.
@@ -226,20 +261,27 @@ final class PlexampSkinStage {
 
     /// The window's picture, black, its user space the window's points, y down.
     private static func canvas(_ window: CGSize, pixelRatio: Double) -> CGContext? {
-        let w = PlexampValue.pixels((window.width * pixelRatio).rounded()), h = PlexampValue.pixels((window.height * pixelRatio).rounded())
+        let (w, h) = pixels(window, pixelRatio)
         guard w > 0, h > 0, let ctx = CGContext.premultipliedSRGB(width: w, height: h, cleared: false) else { return nil }
         ctx.setFillColor(CGColor(gray: 0, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        ctx.translateBy(x: 0, y: CGFloat(h))
-        ctx.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
+        useWindowPoints(ctx, pixelRatio)
         return ctx
     }
 
-    /// The player with the queue in its column.
-    private func paintBeside(_ scene: PlexampScene, _ tree: PlexampSkin.Tree, player: CGRect, column: CGRect, on surface: Surface) {
+    private static func pixels(_ window: CGSize, _ pixelRatio: Double) -> (Int, Int) {
+        (PlexampValue.pixels((window.width * pixelRatio).rounded()), PlexampValue.pixels((window.height * pixelRatio).rounded()))
+    }
+
+    /// Makes a new bitmap's user space the window's points, y down.
+    private static func useWindowPoints(_ ctx: CGContext, _ pixelRatio: Double) {
+        ctx.translateBy(x: 0, y: CGFloat(ctx.height))
+        ctx.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
+    }
+
+    /// The queue in its column.
+    private func paintColumn(_ tree: PlexampSkin.Tree, column: CGRect, on surface: Surface) {
         let s = surface.scale
-        paintColumnBackdrop(tree, column: column, on: surface)
-        surface.region(at: player.origin) { renderer.draw(scene, content: content, in: surface.cg, pixelScale: surface.pixelScale, pull: pull) }
         lastBelow = tree.below.map {
             PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s), content: content,
                          pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)
@@ -267,7 +309,7 @@ final class PlexampSkinStage {
         // and a wider blur's reach is kept whole.
         ctx.saveGState()
         ctx.clip(to: column.insetBy(dx: -max(120, renderer.blurReach(whole)), dy: 0))
-        surface.region(at: .zero) { renderer.draw(whole, content: content, in: ctx, pixelScale: surface.pixelScale, backdropOnly: true) }
+        surface.region(at: .zero) { renderer.draw(whole, content: content, in: ctx, pixelScale: surface.pixelScale, pass: .columnBackdrop) }
         ctx.restoreGState()
         // The scrim is the below tree's own fill and backdropBlur while it's beside, unless that tree has its own.
         let below = tree.below?.properties
@@ -278,8 +320,10 @@ final class PlexampSkinStage {
         ctx.fill(column)
     }
 
-    /// The player with the queue under it, laid out while it shows, and once to learn how far the page scrolls.
-    private func paintBelow(_ scene: PlexampScene, _ tree: PlexampSkin.Tree, size: CGSize, on surface: Surface) {
+    /// The player with the queue under it, laid out while it shows, and once to learn how far the page scrolls. False
+    /// where the queue shows and there is nothing to draw it on.
+    private func paintBelow(_ scene: PlexampScene, _ tree: PlexampSkin.Tree, size: CGSize, backdrop: Surface?, on surface: Surface,
+                            queue: () -> Surface?) -> Bool {
         let needsBelow = hasBelow && (scroll > 0 || belowHeight == 0)
         let below = PlexampFrameClock.measure("below") {
             needsBelow ? tree.below.map { PlexampScene(skin: skin, tree: $0, size: CGSize(width: size.width, height: .nan),
@@ -288,15 +332,16 @@ final class PlexampSkinStage {
         if let below { belowHeight = below.contentHeight } else if !hasBelow { belowHeight = 0 }
         scroll = min(max(0, scroll), belowHeight)
         scrollsBox = nil
-        PlexampFrameClock.measure("draw") {
-            surface.region(at: .zero) {
-                renderer.draw(scene, content: content, in: surface.cg, pixelScale: surface.pixelScale, scroll: scroll, pull: pull)
-                if let below, scroll > 0 {
-                    renderer.draw(below, content: content, in: surface.cg, pixelScale: surface.pixelScale, scroll: scroll - size.height, pull: pull)
-                }
-            }
-        }
         lastBelow = below
+        return PlexampFrameClock.measure("draw") {
+            paintPlayer(scene, at: .zero, backdrop: backdrop, on: surface, scroll: scroll)
+            guard let below, scroll > 0 else { return true }
+            guard let queue = queue() else { return false }
+            queue.region(at: .zero) {
+                renderer.draw(below, content: content, in: queue.cg, pixelScale: queue.pixelScale, scroll: scroll - size.height, pull: pull)
+            }
+            return true
+        }
     }
 
     private static func fade(_ json: [String: Any]) -> CGFloat { CGFloat((json["queueFade"] as? NSNumber)?.doubleValue ?? 0) }

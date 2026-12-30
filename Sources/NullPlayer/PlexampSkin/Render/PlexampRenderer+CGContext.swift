@@ -22,16 +22,22 @@ extension CGContext {
     /// all of it is about to be painted. A large one's memory is `PlexampBufferPool`'s, back there once the context and
     /// its `picture()` are let go.
     static func premultipliedSRGB(width: Int, height: Int, cleared: Bool = true) -> CGContext? {
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.premultipliedLast.rawValue
         let rowBytes = (width * 4 + 63) / 64 * 64
         guard width > 0, height > 0, rowBytes * height >= Self.pooledMinimumBytes, let device = PlexampBufferPool.device,
               let buffer = PlexampBufferPool.shared.take(rowBytes * height, device) else {
-            return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info)
+            return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         }
+        return premultipliedSRGB(over: buffer, width: width, height: height, rowBytes: rowBytes, cleared: cleared)
+    }
+
+    /// The same over a pooled buffer, which goes back to `PlexampBufferPool` once the context and its `picture()` are let go.
+    static func premultipliedSRGB(over buffer: MTLBuffer, width: Int, height: Int, rowBytes: Int, cleared: Bool) -> CGContext? {
         if cleared { memset(buffer.contents(), 0, buffer.length) }
         let held = Unmanaged.passRetained(buffer as AnyObject)
-        guard let c = CGContext(data: buffer.contents(), width: width, height: height, bitsPerComponent: 8, bytesPerRow: rowBytes, space: space,
-                                bitmapInfo: info, releaseCallback: { held, _ in
+        guard let c = CGContext(data: buffer.contents(), width: width, height: height, bitsPerComponent: 8, bytesPerRow: rowBytes,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+                                releaseCallback: { held, _ in
             if let held, let buffer = Unmanaged<AnyObject>.fromOpaque(held).takeRetainedValue() as? MTLBuffer { PlexampBufferPool.shared.give(buffer) }
         }, releaseInfo: held.toOpaque()) else { held.release(); return nil }
         return c

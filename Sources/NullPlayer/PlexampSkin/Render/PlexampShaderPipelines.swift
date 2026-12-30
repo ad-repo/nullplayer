@@ -21,6 +21,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     private let lock = NSLock()
     private var states: [String: State] = [:]
     private var builtins: [String: MTLComputePipelineState] = [:]
+    private var shapes: [UInt64: MTLRenderPipelineState] = [:]
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
     /// background queue and `pending` until then. Otherwise it is built now, and a shader still compiling aside
@@ -53,6 +54,42 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             guard case .failed(let why) = lookup(source: source, library: library, device: device, background: false) else { return nil }
             return "shader '\(name)' doesn't compile: \(why)"
         }
+    }
+
+    /// What a shape's meshes are drawn with (`PlexampShapeRenderer`): a plane's premultiplied picture over what is there.
+    func shapePipeline(_ device: MTLDevice, samples: Int) -> MTLRenderPipelineState? {
+        if let made = lock.withLock({ shapes[device.registryID] }) { return made }
+        let source = """
+        #include <metal_stdlib>
+        using namespace metal;
+        struct Vertex { float4 place; float2 flat; float2 padding; };
+        struct Corner { float4 position [[position]]; float2 flat; };
+        // `sizes`: the window's, then the player's, in points.
+        vertex Corner plexamp_shape_vertex(const device Vertex *vertices [[buffer(0)]], constant float4 &sizes [[buffer(1)]], uint i [[vertex_id]]) {
+            float4 p = vertices[i].place;
+            Corner out;
+            out.position = float4(p.x * 2 / sizes.x - p.w, p.w - p.y * 2 / sizes.y, 0, p.w);
+            out.flat = vertices[i].flat / sizes.zw;
+            return out;
+        }
+        fragment float4 plexamp_shape_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]]) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            return plane.sample(s, in.flat);
+        }
+        """
+        guard let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
+        let d = MTLRenderPipelineDescriptor()
+        d.vertexFunction = library.makeFunction(name: "plexamp_shape_vertex")
+        d.fragmentFunction = library.makeFunction(name: "plexamp_shape_fragment")
+        d.rasterSampleCount = samples
+        guard let color = d.colorAttachments[0] else { return nil }
+        color.pixelFormat = .bgra8Unorm
+        color.isBlendingEnabled = true
+        (color.sourceRGBBlendFactor, color.sourceAlphaBlendFactor) = (.one, .one)
+        (color.destinationRGBBlendFactor, color.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, .oneMinusSourceAlpha)
+        guard let pipeline = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
+        lock.withLock { shapes[device.registryID] = pipeline }
+        return pipeline
     }
 
     /// The compositor's warp kernel: `out` samples `flat` through a 3x3 map from output pixels to its pixels.

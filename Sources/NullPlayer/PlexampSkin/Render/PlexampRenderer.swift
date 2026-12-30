@@ -46,14 +46,14 @@ final class PlexampRenderer {
     var machine: PlexampMachine { skin.machine }
 
     func draw(_ scene: PlexampScene, content: PlexampSkinContent, in ctx: CGContext, pixelScale: Double, scroll: CGFloat = 0,
-              pull: CGFloat = 0, backdropOnly: Bool = false,
+              pull: CGFloat = 0, pass: PlexampPass = .whole,
               scrollBox: (node: ObjectIdentifier, frame: CGRect, offset: CGFloat, fade: CGFloat)? = nil) {
         self.content = content
         motion.beginFrame(now: machine.inputs["realTime"].number)
         ctx.saveGState()
         ctx.translateBy(x: 0, y: -scroll + pull)
         draw(scene.root, in: PlexampDrawContext(cg: ctx, pixelScale: pixelScale, root: scene.root, scroll: scroll, pull: pull,
-                                                backdropOnly: backdropOnly, scrollBox: scrollBox))
+                                                pass: pass, scrollBox: scrollBox))
         ctx.restoreGState()
     }
 
@@ -188,11 +188,12 @@ final class PlexampRenderer {
         let area = layered ? layerArea(n, reach: reach + CGFloat((num(n, "blur") ?? 0) * 3), dc) : nil
         let radius = min(num(n, "radius") ?? 0, Double(min(frame.width, frame.height)) / 2)
         // The backdrop alone is the root's own paint and its layers, each drawn whole.
-        let layersOnly = dc.backdropOnly && n === dc.root
+        let layersOnly = dc.pass.isBackdrop && n === dc.root
+        let objectsOnly = dc.pass == .objects && n === dc.root
         let body = { (dc: PlexampDrawContext) in
             var dc = dc
             let c = dc.cg
-            self.paint(n, frame: frame, radius: CGFloat(radius), dc)
+            if !objectsOnly { self.paint(n, frame: frame, radius: CGFloat(radius), dc) }
             // A child that just left, animated, is drawn on its way out even when none is left.
             if !layersOnly, n.type != "post", n.type != "feedback", n.type != "repeat" {
                 self.drawExits(of: n, n.children, in: dc)
@@ -212,6 +213,7 @@ final class PlexampRenderer {
             } else {
                 var children = self.ordered(n.children)
                 if layersOnly { children = children.filter(Self.isBackdropLayer) }
+                if objectsOnly { children.removeAll(where: Self.isBackdropLayer) }
                 if n === dc.root { children.removeFirst(self.drawBackdropGroup(children, in: dc)) }
                 for child in children { self.draw(child, in: dc) }
             }
@@ -708,7 +710,7 @@ final class PlexampRenderer {
     /// draws a backdrop's nodes twice, behind the queue's column at the window's size and in the player at its own.
     func slot(_ n: PlexampSceneNode, _ dc: PlexampDrawContext) -> String {
         let key = Self.key(n)
-        return "\(key.node)/\(key.entry)\(dc.backdropOnly ? "/backdrop" : "")"
+        return "\(key.node)/\(key.entry)\(dc.pass == .columnBackdrop ? "/backdrop" : "")"
     }
 
     /// The cover cropped to fill a node of `size` points, as a shader's `image` sees it.
