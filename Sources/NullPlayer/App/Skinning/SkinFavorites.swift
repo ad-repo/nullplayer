@@ -53,6 +53,9 @@ extension ContextMenuBuilder {
             item.keyEquivalentModifierMask = [.command, .shift]
             menu.addItem(item)
         }
+        let perSong = skinMenuItem("Change Skin with Each Song", #selector(MenuActions.toggleSkinPerSong))
+        perSong.state = SkinPerSong.shared.isOn ? .on : .off
+        menu.addItem(perSong)
         if !starred.isEmpty { menu.addItem(.separator()) }
         for skin in starred {
             let row = skin.row.copy() as! NSMenuItem

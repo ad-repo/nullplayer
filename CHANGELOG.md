@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### New features
+
+- **A new skin with each song.** **Skins ▸ Favorites ▸ Change Skin with Each Song** goes to your next favorite skin, of any
+  family, when a new song starts. Off by default.
+
 ## 1.2.0
 
 ### New features

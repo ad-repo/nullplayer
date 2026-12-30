@@ -158,6 +158,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
             }
             MarbleMode.shared.start()
+            SkinPerSong.shared.start(engine: WindowManager.shared.audioEngine)
             PetKeeper.shared.start()
         }
         

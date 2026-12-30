@@ -916,6 +916,10 @@ visual mode.
   **Add/Remove "<skin>"** for the one on screen and **Next / Previous Favorite**. A star is kept by family and
   name: a deleted skin leaves the list and is starred again when a skin of that name, in any letter case, is installed. A look
   without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube; **Cmd+D** beeps there.
+- **Skins > Favorites > Change Skin with Each Song** (off by default) goes to the next favorite, as **Next Favorite**
+  does, about a second and a half after a new song starts, so skipping through songs changes the skin once. It waits
+  while a menu or dialog is open, a mouse button is down or you are typing in the app. It leaves that song alone when the player
+  is hidden, minimized, full screen or in Compact, Marble or Tamagotchi Mode, or a video plays.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
   searches every family's installed skins by name; the family menu beside the field narrows every tab but
   Webamp Classic to one family (Original includes Metal). Clicking a card applies that skin exactly as its

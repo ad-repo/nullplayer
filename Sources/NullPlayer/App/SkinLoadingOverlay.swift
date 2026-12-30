@@ -14,6 +14,7 @@ final class SkinLoadingOverlay {
 
     private var panel: NSPanel?
     private var depth = 0
+    private var hidesPanel = false
 
     private init() {}
 
@@ -23,6 +24,13 @@ final class SkinLoadingOverlay {
         show()
         defer { hide() }
         return try work()
+    }
+
+    /// Runs `work` with no loader on screen, nor for a load it starts, for a switch the user did not ask for just now.
+    func withoutPanel(_ work: () -> Void) {
+        hidesPanel = true
+        defer { hidesPanel = false }
+        work()
     }
 
     /// A claim that keeps the loader up until `release()`, for a wait with no synchronous `run` around it.
@@ -54,7 +62,7 @@ final class SkinLoadingOverlay {
 
     func show() {
         depth += 1
-        guard depth == 1 else { return }
+        guard depth == 1, !hidesPanel else { return }
 
         let size = NSSize(width: 88, height: 88)
         let (panel, backdrop) = HUDPanel.make(size: size, cornerRadius: 16)
