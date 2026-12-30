@@ -1042,9 +1042,12 @@ visual mode.
   selected rows from any of its windows; ↑/↓ move the selection in the window that shows it.
 - A key held with **Cmd**, **Option** or **Control** is none of these: Cmd+Z, Cmd+C and Cmd+V
   never skip, pause or stop.
-- **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
-  (seek / volume) and the hosted visualization's keys. A focused slider in a `.wmz` skin takes the
-  arrows.
+- **Winamp Modern `.wal` and `.wmz`** skins take the Original keys above too, once the skin has had
+  its say: the skin's own key handlers run first, then a film or visualization the window shows (its
+  **R**, **F**, **P** and **C**). In a `.wmz` skin a focused control goes first as well: a slider takes
+  the arrows, a button **Space** and **Return**. A key a `.wmz` skin's handler reads but does not compare is
+  NullPlayer's (`WMPKeyHandlerScan`). **Return** does nothing after a click in a `.wal` skin's
+  playlist, and a `.wal` skin's search box takes every letter.
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine

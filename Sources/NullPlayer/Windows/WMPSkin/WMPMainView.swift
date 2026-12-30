@@ -891,7 +891,8 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
         // running both is one keypress acting twice.
         if skinHandled(event, named: "keydown", focused: focused) { return }
         guard let target = focused else {
-            if arrowHandled(event) || hostedSurfaceHandled(event) { return }
+            if arrowHandled(event) || hostedSurfaceHandled(event)
+                || playerKeyHandled(event, isPlaying: currentSnapshot.state == .playing) { return }
             return super.keyDown(with: event)
         }
         if event.keyCode == 49 || event.keyCode == 36 {
@@ -911,7 +912,8 @@ final class WMPMainView: NSView, NSViewToolTipOwner {
             widgetValues[target.stableID] = value
             onElementValueChanged?(target.stableID, target.nodeID, value); return
         }
-        if arrowHandled(event) || hostedSurfaceHandled(event) { return }
+        if arrowHandled(event) || hostedSurfaceHandled(event)
+            || playerKeyHandled(event, isPlaying: currentSnapshot.state == .playing) { return }
         super.keyDown(with: event)
     }
 

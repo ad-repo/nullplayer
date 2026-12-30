@@ -24,6 +24,25 @@ import Foundation
 /// the hosted visualizer's keys never fired. Handler text and sources are read without comments.
 enum WMPKeyHandlerScan {
 
+    /// The virtual keys of `MainWindowKeys`' commands: Return, Space and the letters.
+    private static let playerKeys: Set<Int> = Set([13, 32] + "ZXCVBSRLEP".unicodeScalars.map { Int($0.value) })
+
+    /// Whether the skin keeps `virtualKey`, so NullPlayer's own use of it stands back.
+    ///
+    /// An arrow is the skin's where a handler compares it. So is a player key going down, by its
+    /// virtual key or its lowercase character: the hotkey handler 68 of 175 archives hang on a view
+    /// (measured 2026-12-30) switches over z x c v b, l and f and so used to claim Space, S, R and E
+    /// too and do nothing with them. A handler that never reads `keyCode` acts on every key or hands it
+    /// to code this cannot follow (digitaldj's edit boxes), and keeps it. Every other key is the skin's.
+    static func handlers(_ handlers: [String], claim virtualKey: Int, event: String, in sources: [String]) -> Bool {
+        if (37...40).contains(virtualKey) { return self.handlers(handlers, compare: virtualKey, in: sources) }
+        guard event == "keydown", playerKeys.contains(virtualKey) else { return true }
+        let character = (65...90).contains(virtualKey) ? virtualKey + 32 : virtualKey
+        return self.handlers(handlers, compare: virtualKey, in: sources)
+            || self.handlers(handlers, compare: character, in: sources)
+            || !handlers.allSatisfy { reads("keycode", in: $0, sources: sources) }
+    }
+
     static func handlers(_ handlers: [String], compare virtualKey: Int, in sources: [String]) -> Bool {
         let number = "(?:\(virtualKey)|0x\(String(virtualKey, radix: 16)))"
         let literal = "case\\s+\(number)\\s*:"
@@ -33,14 +52,27 @@ enum WMPKeyHandlerScan {
             assertionFailure("WMPKeyHandlerScan: invalid pattern \(literal)")
             return true
         }
+        return walk(handlers, in: sources, unknownFunction: true) { text in
+            compares.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        }
+    }
+
+    private static func reads(_ word: String, in handler: String, sources: [String]) -> Bool {
+        walk([handler], in: sources, unknownFunction: false) { $0.range(of: word, options: .caseInsensitive) != nil }
+    }
+
+    /// Whether any handler, or any function it calls in turn, `matches`; `unknownFunction` where a
+    /// called function cannot be found.
+    private static func walk(_ handlers: [String], in sources: [String], unknownFunction: Bool,
+                             matches: (String) -> Bool) -> Bool {
         let sources = sources.map(withoutComments)
         var pending = handlers.map(withoutComments), visited = Set<String>()
         while let text = pending.popLast() {
-            if compares.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil { return true }
+            if matches(text) { return true }
             for name in calledFunctions(in: text) where visited.insert(name.lowercased()).inserted {
                 guard let body = functionBody(named: name, in: sources) else {
                     if builtins.contains(name.lowercased()) { continue }
-                    return true
+                    return unknownFunction
                 }
                 pending.append(body)
             }

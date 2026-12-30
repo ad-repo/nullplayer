@@ -46,3 +46,15 @@ extension SkinSurfaceRouter {
 protocol SkinLibraryBrowseProviding: AnyObject {
     var libraryBrowseMode: Int? { get set }
 }
+
+/// The opens a skin held back while it loaded (`deferUntilSkinLoads`).
+@MainActor
+enum SkinSurfaceOpens {
+    /// Opens them, and leaves the keyboard on the player where a skin switch or a launch had put it: each
+    /// open takes it, so the last window opened, often the library, swallowed the player's keys.
+    static func perform(_ opens: [() -> Void], beside player: NSWindow?) {
+        let playerHasKeyboard = NSApp.keyWindow == nil || NSApp.keyWindow === player
+        opens.forEach { $0() }
+        if !opens.isEmpty, playerHasKeyboard, player?.isVisible == true { player?.makeKey() }
+    }
+}

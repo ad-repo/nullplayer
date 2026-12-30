@@ -407,7 +407,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         skinPresented = true
         let opens = opensAwaitingSkin
         opensAwaitingSkin = []
-        opens.forEach { $0() }
+        SkinSurfaceOpens.perform(opens, beside: window)
     }
 
     // MARK: - Form windows

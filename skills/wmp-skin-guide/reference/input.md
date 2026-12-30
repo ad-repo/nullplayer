@@ -242,7 +242,7 @@ a dispatch defect — it is a control the pointer never reached at all.
   loses the first — put both handler sets in one event. And it only *creates* a task, so anything
   that must outlive the transaction (releasing a hold, clearing a gate) has to `await
   presentation.scriptTask?.value`, not simply follow the call.
-- **A key handler owns an arrow only where it compares that arrow.** `WMPMainView.keyDown` offers
+- **A key handler owns an arrow or a player key only where it compares that key.** `WMPMainView.keyDown` offers
   every key to the skin before its built-in arrows (plain arrows seek and step the volume; ⌘↓/⌘↑
   pick the hosted `<EFFECTS>` surface's effect and ⌘→/⌘← step inside it), and the offer must be
   answered synchronously, from the markup.
@@ -250,8 +250,11 @@ a dispatch defect — it is a control the pointer never reached at all.
   letter-hotkey handler on its view** (`onKeyPress="viewHotKeys();"`) that never compares `37`…`40`
   — so on those skins every arrow was claimed and the visualization keys did nothing (`Halloween`,
   2026-09-24). `WMPKeyHandlerScan` reads the handler and the bare functions it calls for a literal
-  comparison of the arrow's VK; only arrows are scanned, and every other key a handler is authored
-  for stays the skin's. The arrow handlers the corpus does write are on sliders (`volKey(event)`)
+  comparison of the arrow's VK. **The main window's other keys (`MainWindowKeys`: Space, Return and
+  z x c v b s r l e p) are scanned too** (2026-12-30), by VK or lowercase character: 68 of 175 archives
+  hang a handler for z x c v b, l and f on a view, and it used to swallow Space, S, R and E. A handler
+  that never reads `keyCode` (digitaldj's edit boxes) keeps them, and every other key a handler is
+  authored for stays the skin's. The arrow handlers the corpus does write are on sliders (`volKey(event)`)
   and on views with no `<EFFECTS>` (`viewResizer(event)`), and they keep their keys. **Comments are
   stripped before the scan** (`withoutComments`; string literals kept, so a URL's `//` survives): a
   function it cannot find claims the key, and `Age_of_Mythology_MPXP`'s `viewHotKeys` carries a
