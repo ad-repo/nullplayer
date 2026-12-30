@@ -23,18 +23,19 @@ final class PlexampSkinHost {
     }
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
-    private var covers: [String: Cover] = [:]
+    private var covers: [String: PlexampCover] = [:]
     private var pendingCovers: Set<String> = []
     /// When each cover that didn't come was asked for, by its key: it is asked for again after `coverRetry`, not
-    /// every frame (a server that is down, a track with no picture).
-    private var failedCovers: [String: Date] = [:]
-    /// The covers that didn't come and were not looked up online, as only the playing track's is: asked for again when
-    /// their track plays.
-    private var offlineMisses: Set<String> = []
+    /// every frame (a server that is down, a track with no picture). Only the playing track's is looked up `online`: one
+    /// missed without is asked for again as its track plays.
+    private var failedCovers: [String: (at: Date, online: Bool)] = [:]
     /// Fetches a track's cover, looked up online too when asked to. A skin draws its cover up to the window's size, a
     /// backdrop at full screen: ask the server for enough pixels (a local file's art is as large as the file holds).
-    var fetchCover: (_ track: Track, _ online: Bool) async -> CGImage? = {
-        await TrackArtworkLoader.loadArtwork(for: $0, size: 1200, online: $1)
+    var fetchCover: (_ track: Track, _ online: Bool) async -> CGImage? = { track, online in
+        if online, track.url.isFileURL {
+            return await LocalArtwork.imageOrWeb(for: track)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        return await TrackArtworkLoader.loadArtwork(for: track, size: 1200)
     }
     private static let coverRetry: TimeInterval = 60, ratingRetry: TimeInterval = 60
     private var lastTrackID: UUID?
@@ -251,7 +252,7 @@ final class PlexampSkinHost {
         machine.inputs["channels"] = .int(track?.channels ?? 0)
         // The last cover stays up until the playing track's own has come, or is known not to (skins.md § Inputs: `artCurrent`).
         let key = track.map(Self.coverKey), own = key.flatMap { covers[$0]?.image }
-        let missing = key.map { failedCovers[$0] != nil && !offlineMisses.contains($0) } ?? true
+        let missing = key.map { failedCovers[$0]?.online == true } ?? true
         if own != nil || missing, own !== shownCover { shownCover = own; artID += 1 }
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
@@ -393,23 +394,22 @@ final class PlexampSkinHost {
     private func loadCover(_ track: Track, online: Bool) {
         let key = Self.coverKey(track)
         guard covers[key] == nil, !pendingCovers.contains(key) else { return }
-        if let failed = failedCovers[key], Date().timeIntervalSince(failed) < Self.coverRetry,
-           !(online && offlineMisses.contains(key)) { return }
+        if let failed = failedCovers[key], failed.online || !online, Date().timeIntervalSince(failed.at) < Self.coverRetry { return }
         pendingCovers.insert(key)
         Task { [weak self] in
             guard let fetch = self?.fetchCover else { return }
             let image = await fetch(track, online)
-            let cover = await Cover(image)
+            let cover: PlexampCover?
+            if let image { cover = await PlexampCover.decode(image) } else { cover = nil }
             guard let self else { return }
             self.pendingCovers.remove(key)
-            self.failedCovers[key] = cover == nil ? Date() : nil
-            if cover == nil, !online { self.offlineMisses.insert(key) } else { self.offlineMisses.remove(key) }
-            if let image, let cover {
+            self.failedCovers[key] = cover == nil ? (Date(), online) : nil
+            if let cover {
                 #if DEBUG
                 // The oracle comparison's fixture takes the very cover the window shows (harness.md § The oracle).
                 if let path = ProcessInfo.processInfo.environment["PLEXAMP_DUMP_COVER"], track.id == WindowManager.shared.audioEngine.currentTrack?.id,
                    let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
-                    CGImageDestinationAddImage(dest, image, nil)
+                    CGImageDestinationAddImage(dest, cover.image, nil)
                     CGImageDestinationFinalize(dest)
                 }
                 #endif
@@ -522,23 +522,4 @@ final class PlexampSkinHost {
 
     func setVolume(_ share: Double) { engine.volume = Float(min(1, max(0, share))) }
     var volume: Double { Double(engine.volume) }
-}
-
-/// A fetched cover, with a small drawing of it that tells a copy of a picture from another.
-private struct Cover {
-    let image: CGImage
-    private let small: Data
-
-    /// Off the main thread: the picture is decoded to draw it.
-    init?(_ image: CGImage?) async {
-        guard let image, let c = CGContext.premultipliedSRGB(width: 32, height: 32) else { return nil }
-        c.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
-        guard let pixels = c.data else { return nil }
-        self.image = image
-        small = Data(bytes: pixels, count: c.bytesPerRow * 32)
-    }
-
-    func isCopy(of other: Cover) -> Bool {
-        image.width == other.image.width && image.height == other.image.height && small == other.small
-    }
 }

@@ -100,6 +100,31 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(ids, [1, 1, 2])
     }
 
+    /// Two pictures of one size that differ in a few pixels are two covers, though a small drawing of each is the same.
+    func testACoverIsACopyOnlyOfTheSamePixels() async throws {
+        func picture(dot: Bool) throws -> CGImage {
+            let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 1200, height: 1200))
+            c.setFillColor(CGColor(srgbRed: 0.5, green: 0.2, blue: 0.1, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 1200, height: 1200))
+            if dot {
+                c.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+                c.fill(CGRect(x: 601, y: 601, width: 1, height: 1))
+            }
+            return try XCTUnwrap(c.makeImage())
+        }
+        func thumbnail(_ image: CGImage) throws -> Data {
+            let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 32, height: 32))
+            c.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+            return Data(bytes: try XCTUnwrap(c.data), count: c.bytesPerRow * 32)
+        }
+        let plain = try picture(dot: false), dotted = try picture(dot: true)
+        XCTAssertEqual(try thumbnail(plain), try thumbnail(dotted))
+        let decoded = await [PlexampCover.decode(plain), PlexampCover.decode(dotted), PlexampCover.decode(plain)]
+        let (a, b, again) = (try XCTUnwrap(decoded[0]), try XCTUnwrap(decoded[1]), try XCTUnwrap(decoded[2]))
+        XCTAssertFalse(a.isCopy(of: b))
+        XCTAssertTrue(a.isCopy(of: again))
+    }
+
     /// `queueMoves` counts the playing track's moves and `queueStep` says which way: nothing for the first track, 0 for
     /// a jump, whose last track is no neighbour.
     func testTheQueuesMovesAreCounted() throws {
