@@ -41,7 +41,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 
 - While a frame is drawn, the stage and its machine belong to the frame thread (`NullPlayer.PlexampFrames`). On the
   main thread, read `shown` (the last snapshot) and write through `change { stage in … }`. Never reach into the stage.
-- Only a resize and a skin switch wait for a frame. Two identical frames put the skin at rest, about 4 fps; whatever
+- Only a skin switch and a change of size wait for a frame, and a live resize's steps mostly don't (harness § *Frame cost*). Two identical frames put the skin at rest, about 4 fps; whatever
   changes outside the skin must call `onContentChange` or `drawFrame` to be seen at once.
 - That thread's stack is 512 KB and a skin's code is untrusted. Any new recursion or loop driven by a skin goes
   through `PlexampLimits`.

@@ -43,6 +43,10 @@
   - The cover follows the track in skins that draw it with an effect. It could stay on an earlier track's (#1311).
   - The seek bar and volume have their round handle, as in Plexamp (#1307).
   - Blades 360 has its silver buttons and bright green rows (#1307).
+  - Zooming, going full screen and resizing are smooth, and heavy skins such as Crossbar run about twice as
+    fast in a large window (#1342).
+  - Glows, reflections and queue covers that were missing or cut off now show, as in Synthwave, LP, Cutout and
+    Shelf (#1342).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
