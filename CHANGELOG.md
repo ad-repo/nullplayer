@@ -94,7 +94,7 @@
     fonts such as Trebuchet MS takes AIMP's size, so Desktop Player's display no longer runs off its edge (#1301).
   - GrooveM2's Mini Player shows its cover and keys, and its settings window opens tall enough for its last
     check boxes (#1303).
-- **AIMP skins:** labels and pages stay in their places (#ISSUE):
+- **AIMP skins:** labels and pages stay in their places (#1352):
   - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
     last frequencies of Groover's equalizer.
   - Groover's pages fill the window beside its sidebar. Now playing and the playlist were pushed to the right,
