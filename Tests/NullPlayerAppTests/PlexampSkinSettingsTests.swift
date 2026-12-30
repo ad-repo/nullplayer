@@ -80,14 +80,21 @@ final class PlexampSkinSettingsTests: XCTestCase {
         XCTAssertEqual(keys.count, 6)
         keys.forEach { XCTAssertTrue($0.accessibilityPerformPress()) }
         XCTAssertEqual(store.values(for: "Keys")["panel"], 1)
+        // Pressed while a frame is being drawn, a key's change waits for it; `present` settles before it reads the store.
+        first.drawFrame()
+        XCTAssertTrue(keys[1].accessibilityPerformPress())
+        first.settle()
+        XCTAssertEqual(store.values(for: "Keys")["view"], 0)
+        XCTAssertTrue(keys[1].accessibilityPerformPress())
+        first.settle()
         for _ in 0..<4 { first.drawFrame(waiting: true) }
-        let changed = ["open": 0.0, "view": 2, "finish": 1, "untouched": 4, "panel": 0, "fixed": 5]
+        let changed = ["open": 0.0, "view": 1, "finish": 1, "untouched": 4, "panel": 0, "fixed": 5]
         XCTAssertEqual(values(first), changed)
         XCTAssertEqual(values(try worn()), changed, "as the keys left them")
-        XCTAssertEqual(store.values(for: "Keys"), ["open": 0, "view": 2, "finish": 1, "panel": 0], "none the skin hasn't, nor a const")
+        XCTAssertEqual(store.values(for: "Keys"), ["open": 0, "view": 1, "finish": 1, "panel": 0], "none the skin hasn't, nor a const")
 
         store.reset(PlexampSkinSetting.parse(json), skin: "Keys")
-        XCTAssertEqual(values(try worn()), ["open": 0, "view": 2, "finish": 0, "untouched": 4, "panel": 0, "fixed": 5], "Reset to Defaults is the settings' alone")
+        XCTAssertEqual(values(try worn()), ["open": 0, "view": 1, "finish": 0, "untouched": 4, "panel": 0, "fixed": 5], "Reset to Defaults is the settings' alone")
     }
 
     func testSeekprintIsTheLoudestOfEachShareOverTheTracksLoudest() {

@@ -33,5 +33,7 @@ final class PlexampSkinRatingTests: XCTestCase {
         XCTAssertFalse(m.change(.next), "the player's")
         XCTAssertFalse(m.change(.flip("absent")), "no such variable")
         XCTAssertEqual(m.kept, ["mode": 0, "on": 1])
+        XCTAssertTrue(m.change(.set("mode", .nan)))
+        XCTAssertEqual(m.kept["mode"], 0, "never a NaN")
     }
 }

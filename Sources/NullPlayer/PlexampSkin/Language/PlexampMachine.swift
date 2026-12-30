@@ -73,16 +73,16 @@ final class PlexampMachine {
         set { if let slot = globalSlots[name] { storage[slot] = PlexampCoercion.coerce(newValue, to: globals[slot].type) } }
     }
 
-    /// The variables to keep through a restart: those a key or a setting has set (skins.md § *Actions*).
+    /// The variables to keep through a restart: those a key has set (skins.md § *Actions*), or that were kept before.
     private var keptNames: Set<String> = []
     /// Each kept variable's value now, which the program may have changed since.
     var kept: [String: Double] { Dictionary(uniqueKeysWithValues: keptNames.map { ($0, self[$0].number) }) }
 
-    /// Sets a variable and keeps it; false for one that isn't the skin's to keep, a `state` or a setting.
+    /// Sets a variable and keeps it. Only a `state` or a setting can be kept: false for any other, which stays as it is.
     @discardableResult
     func keep(_ name: String, _ value: Double) -> Bool {
         guard let slot = globalSlots[name], ["state", "setting"].contains(globals[slot].qualifier) else { return false }
-        self[name] = .float(value)
+        self[name] = .float(PlexampValue.clean(value))
         keptNames.insert(name)
         return true
     }

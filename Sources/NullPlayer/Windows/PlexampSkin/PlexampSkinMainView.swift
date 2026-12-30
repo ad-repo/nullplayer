@@ -306,7 +306,7 @@ final class PlexampSkinMainView: NSView {
     }
 
     /// Waits for the frame being drawn, if any, and shows it: its picture, its snapshot, whether the skin rests.
-    private func settle() {
+    func settle() {
         guard inFlight else { return }
         frames.sync {}
         let done = frameState.take()

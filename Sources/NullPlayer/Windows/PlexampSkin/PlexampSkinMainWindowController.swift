@@ -102,6 +102,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         }
         if let skin = presented?.skin {
+            // The same skin again reads what the old one's last frame and clicks leave in the store.
+            skinView.settle()
             settingsStore.apply(to: skin)
         }
         skinView.skin = presented?.skin
