@@ -4,6 +4,11 @@
 
 ### Fixes and improvements
 
+- **Classic skins that leave out some of their pictures:** the balance slider is drawn like the skin's volume slider, where
+  it was a plain blue bar, and the equalizer is the built-in Silver skin's, where it was a plain window whose buttons
+  had no names (#1351).
+- **Winamp Modern skins:** the player keeps its size across a restart at any UI Size. Above 100% it opened larger each
+  time. A library page left closed stays closed, so Big Bento no longer expands at launch (#1350).
 - **Bento and Big Bento:** the dividers between the player, the song info and the playlist can be dragged, and
   Big Bento's song info is no longer cut off at the bottom. The song title no longer runs past its display's edge (#1349).
 - **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
