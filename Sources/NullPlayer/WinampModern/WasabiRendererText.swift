@@ -26,12 +26,7 @@ extension WasabiSceneRenderer {
         // `leftpadding`/`rightpadding` inset the text inside its own rect. They are part of the width
         // a script measures with `getAutoWidth()`, so honouring them here is what makes a box sized
         // from that measurement fit the string it was sized for (ClassicPro's menu bar and SUI tabs).
-        //
-        // **A negative `rightpadding` moves the right edge in**, by its size. Big Bento lays its song title
-        // (`rightpadding="-3"`) over a text that says `offsetx="-3"`, and a Winamp screenshot ends the
-        // title inside the display; Winamp Modern pairs `leftpadding="5" rightpadding="-5"`.
-        let (left, declaredRight) = WasabiTextMetrics.padding(of: object)
-        let right = abs(declaredRight)
+        let (left, right) = WasabiTextMetrics.padding(of: object)
         let frame = CGRect(x: rawFrame.minX + left, y: rawFrame.minY,
                            width: max(0, rawFrame.width - left - right), height: rawFrame.height)
         if let definition = resources.metrics.bitmapFont(of: object) {
@@ -361,6 +356,7 @@ extension WasabiSceneRenderer {
         // A **line** that asks for `bottom` is drawn at the top: Big Bento's song info is `fontsize="16"
         // valign="bottom"` in an `h="20"` box at `y="-2"` of a 15px row, which cuts the feet off a line on
         // the box's bottom edge. A Winamp screenshot shows the rows whole, on the baseline of a top line.
+        // TrueType only: no screenshot shows a bitmap font at `bottom` (Winamp3 Default's `PLTime`).
         let declared = WasabiTextMetrics.verticalAlignment(of: object)
         let alignedVertically = declared == .bottom && !wraps ? .top : declared
         let shippedFace = CTFontCopyAttribute(font, kCTFontURLAttribute) == nil

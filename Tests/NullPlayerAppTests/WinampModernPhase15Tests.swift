@@ -232,11 +232,25 @@ final class WinampModernPhase15Tests: XCTestCase {
         XCTAssertEqual(over.objectOverridingDivider(at: seam)?.xmlID, "picture")
     }
 
-    /// No resize cursor over a divider its own limits hold in one place.
-    func testADividerKnowsWhetherItHasRoom() throws {
-        XCTAssertEqual(try makeRenderer(layout: Self.classicProSplitter).frameDividers().first?.hasRoom, true)
-        let held = Self.classicProSplitter.replacingOccurrences(of: #"maxwidth="-224""#, with: #"maxwidth="-400""#)
-        XCTAssertEqual(try makeRenderer(layout: held).frameDividers().first?.hasRoom, false)
+    /// A button is no exception: what lies under the frame is covered by it.
+    func testAButtonUnderTheSplitterDoesNotOverrideItAndOneOverItDoes() throws {
+        let button = #"<button id="button" x="290" y="140" w="20" h="20" rectrgn="1" action="PLAY"/>"#
+        let seam = CGPoint(x: 300, y: 150)
+        let under = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: #"  <Wasabi:Frame id="split""#, with: button + #"  <Wasabi:Frame id="split""#))
+        XCTAssertEqual(under.object(at: seam)?.xmlID, "button")
+        XCTAssertNil(under.objectOverridingDivider(at: seam))
+        let over = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(of: "</layout>", with: button + "</layout>"))
+        XCTAssertEqual(over.objectOverridingDivider(at: seam)?.xmlID, "button")
+    }
+
+    /// A divider its own limits hold in one place takes neither the resize cursor (`frameDividers()`) nor
+    /// the press (`frameDivider(at:)`), so a click there cannot store a position nobody chose.
+    func testADividerWithNoRoomOffersNothingToGrab() throws {
+        let held = try makeRenderer(layout: Self.classicProSplitter.replacingOccurrences(
+            of: #"maxwidth="-224""#, with: #"maxwidth="-400""#))
+        XCTAssertTrue(held.frameDividers().isEmpty)
+        XCTAssertNil(held.frameDivider(at: CGPoint(x: 300, y: 150)))
     }
 
     /// Only the splitter's own frame is excluded: a pane-less frame with a command of its own that

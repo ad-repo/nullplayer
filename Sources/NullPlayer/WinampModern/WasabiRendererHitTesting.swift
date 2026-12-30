@@ -166,15 +166,11 @@ extension WasabiSceneRenderer {
     /// Every draggable `<Wasabi:Frame>` divider in the active scene, with its grab strip in skin
     /// coordinates. Innermost last, so a hit test walking backwards finds the nested splitter first
     /// (cPro-Bento's playlist frame lives inside its main frame).
-    /// `hasRoom` is false where the frame's own limits leave the divider one place to be.
-    func frameDividers() -> [(object: WasabiObject, rect: CGRect, isVertical: Bool, hasRoom: Bool)] {
+    func frameDividers() -> [(object: WasabiObject, rect: CGRect, isVertical: Bool)] {
         sceneNodes().compactMap { node in
             guard WasabiFrame.isFrame(node.object.tag), isVisible(node.object),
                   let rect = WasabiFrame.dividerRect(of: node.object, in: node.frame) else { return nil }
-            let extent = Double(WasabiFrame.isVerticalDivider(node.object) ? node.frame.width : node.frame.height)
-            let hasRoom = WasabiFrame.clampedPosition(0, extent: extent, object: node.object)
-                < WasabiFrame.clampedPosition(extent, extent: extent, object: node.object)
-            return (node.object, rect, rect.height >= rect.width, hasRoom)
+            return (node.object, rect, rect.height >= rect.width)
         }
     }
 
@@ -183,7 +179,7 @@ extension WasabiSceneRenderer {
     /// `object(at:)` answers "is anything interactive here", and for a splitter that question is too
     /// generous. A grab strip spans the full height of its frame, so it crosses whatever the skin has
     /// laid over that column — cPro's tab strip runs straight through the 8px seam, and a control the
-    /// user can see must always win. But Big Bento Modern covers **every pixel of its window** with
+    /// user can see over it must always win. But Big Bento Modern covers **every pixel of its window** with
     /// `<layer id="player.resizer.disable" move="1" alpha="0">`, plus four alpha-0
     /// `player.mainframe.grabber.mousetrap*` layers laid directly on the seam. Against the plain rule
     /// the splitter therefore never claimed a single press: every drag on it moved the window, while
@@ -199,7 +195,8 @@ extension WasabiSceneRenderer {
     /// ClassicPro's does (`mainFrame.onLeftButtonDown`), and no cPro divider moved for it (#1264).
     ///
     /// Nor does **anything drawn under the splitter**: Big Bento's `window.background.center` is a picture
-    /// behind the whole window, and it took every press on both of the player's dividers.
+    /// behind the whole window, and it took every press on both of the player's dividers. That goes for a
+    /// button under it too, since the frame lies over it; none was found in the Bentos or ClassicPro.
     func objectOverridingDivider(at point: CGPoint) -> WasabiObject? {
         let scene = sceneNodes(), divider = frameDivider(at: point)
         let above = scene.firstIndex { $0.object === divider }.map { Array(scene[$0...]) } ?? scene

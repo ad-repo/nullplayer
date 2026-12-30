@@ -220,7 +220,19 @@ final class WinampModernB144Tests: XCTestCase {
         }
         XCTAssertEqual(try ink(#"align="right" rightpadding="-3""#), try ink(#"align="right" offsetx="-3""#))
         XCTAssertEqual(try ink(#"align="center" leftpadding="5" rightpadding="-5""#), try ink(#"align="center""#),
-                       "Winamp Modern's pair is a margin on each side")
+                       "Winamp Modern's title is centred in its display, on the skin's own screenshot")
+    }
+
+    /// Drawn and measured alike, so a box sized from the measurement fits its string.
+    func testANegativeRightPaddingMeasuresAsItDraws() throws {
+        func width(_ padding: String) throws -> CGFloat {
+            let scene = try makeScene(canvas: CGSize(width: 100, height: 20), markup: """
+                  <text id="label" x="0" y="0" h="20" fontsize="14" text="HHH" rightpadding="\(padding)"/>
+            """)
+            return try XCTUnwrap(scene.renderer.sceneNodes().first { $0.object.xmlID == "label" }).frame.width
+        }
+        XCTAssertEqual(try width("-3"), try width("3"))
+        XCTAssertEqual(try width("-3"), try width("0") + 3)
     }
 
     // MARK: - The frame round the embedded playlist (#1260)

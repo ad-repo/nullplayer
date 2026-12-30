@@ -1741,7 +1741,7 @@ final class WinampModernMainView: NSView {
     override func resetCursorRects() {
         super.resetCursorRects()
         guard !isTornDown else { return }
-        for divider in renderer.frameDividers() where divider.hasRoom {
+        for divider in renderer.frameDividers() {
             addCursorRect(viewRect(fromSkin: divider.rect),
                           cursor: divider.isVertical ? .resizeLeftRight : .resizeUpDown)
         }
@@ -1956,8 +1956,8 @@ final class WinampModernMainView: NSView {
         }
         // A splitter's grab strip spans the full height of its frame, which means it crosses whatever
         // the skin has laid over that column — cPro's tab strip runs straight through the 8px seam.
-        // So the divider only claims the click when nothing that outranks it is under it: a control
-        // the user can actually see always wins. An invisible mousetrap and a bare window-drag surface
+        // So the divider only claims the click when nothing that outranks it is over it: a control
+        // the user can actually see there always wins. An invisible mousetrap and a bare window-drag surface
         // do not, or Big Bento's full-window `player.resizer.disable` layer makes its splitter
         // undraggable while the cursor promises otherwise — see `objectOverridingDivider` (BB21).
         if renderer.objectOverridingDivider(at: point) == nil,
