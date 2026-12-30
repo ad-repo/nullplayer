@@ -36,8 +36,9 @@ final class MarbleMode {
     private var feed: MarbleFeed?
     /// The MacBook's motion sensor, on only while there are marbles to feel it.
     private var tilt: MarbleTilt?
-    private var watch: Timer?
-    private var inputMonitor: Any?
+    /// One idle watch for both kinds: one clock, one input monitor, one timer (`startIdleWatch`).
+    private static var watch: Timer?
+    private static var inputMonitor: Any?
     /// One clock for both kinds: the windows one has just given back are not idle to the other.
     private static var lastInput = ProcessInfo.processInfo.systemUptime
 
@@ -50,7 +51,7 @@ final class MarbleMode {
         get { UserDefaults.standard.integer(forKey: idleKey) }
         set {
             UserDefaults.standard.set(newValue, forKey: idleKey)
-            updateWatch()
+            Self.updateWatch()
         }
     }
 
@@ -107,7 +108,7 @@ final class MarbleMode {
                 NSLog("Marble: gravity %.2f, %.2f, %.2f", gravity.x, gravity.y, gravity.z)
                 #endif
                 self?.overlay?.setGravity(gravity, seat: self?.tilt?.seat ?? 0)
-            }, onWind: kind.physics.floats ? { [weak self] in self?.overlay?.setWind($0) } : nil)
+            }, onWind: kind.physics.rises ? { [weak self] in self?.overlay?.setWind($0) } : nil)
         } else if !wanted, let sensor = tilt {
             sensor.stop()
             tilt = nil
@@ -116,41 +117,46 @@ final class MarbleMode {
         }
     }
 
-    /// Once, when the launch has put its windows up.
-    func start() {
-        let center = NotificationCenter.default
+    /// Once, at launch, when the windows are up.
+    static func startIdleWatch() {
         // A menu's events reach no monitor.
-        center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in self?.noteInput() }
-        updateWatch()
+        NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { _ in noteInput() }
+        Self.updateWatch()
     }
 
-    private func noteInput() { Self.lastInput = ProcessInfo.processInfo.systemUptime }
+    private static func noteInput() { lastInput = ProcessInfo.processInfo.systemUptime }
 
-    private func updateWatch() {
+    private static func updateWatch() {
         noteInput()
-        if idleMinutes > 0, inputMonitor == nil {
+        let watching = shared.idleMinutes > 0 || balloons.idleMinutes > 0
+        if watching, inputMonitor == nil {
             inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown, .otherMouseDown,
-                                                                      .mouseMoved, .leftMouseDragged, .scrollWheel, .keyDown]) { [weak self] event in
-                self?.noteInput()
+                                                                      .mouseMoved, .leftMouseDragged, .scrollWheel, .keyDown]) { event in
+                noteInput()
                 return event
             }
-        } else if idleMinutes == 0, let monitor = inputMonitor {
+        } else if !watching, let monitor = inputMonitor {
             NSEvent.removeMonitor(monitor)
             inputMonitor = nil
         }
-        guard idleMinutes > 0 else {
+        guard watching else {
             watch?.invalidate()
             watch = nil
             return
         }
         guard watch == nil else { return }
-        // The default mode only: an open menu or a drag holds the clock.
-        watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        // In the default run loop mode only: an open menu or a drag holds the clock.
+        watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in tick() }
     }
 
-    private func tick() {
+    /// The first kind whose idle minutes have passed drops its windows. The second then finds the windows already away.
+    private static func tick() {
         guard WindowStandIn.current == nil else { return }
-        if WindowStandIn.blockers.allowsIdleDrop(idle: ProcessInfo.processInfo.systemUptime - Self.lastInput, minutes: idleMinutes) { drop() }
+        let idle = ProcessInfo.processInfo.systemUptime - lastInput
+        for mode in [shared, balloons] where WindowStandIn.blockers.allowsIdleDrop(idle: idle, minutes: mode.idleMinutes) {
+            mode.drop()
+            return
+        }
     }
 
     // MARK: - Dropping and restoring
@@ -168,9 +174,9 @@ final class MarbleMode {
         guard !shown.isEmpty else { return standIn.abandon() }
         let sources = shown.map(\.window), pictures = shown.map(\.marble)
         let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size,
-                                    menu: { [unowned self] in WindowToys.contextMenu(for: menuItem()) }) { standIn.restore() }
+                                    menu: { [unowned self] in WindowToys.contextMenu(for: rowsMenu()) }) { standIn.restore() }
         self.overlay = overlay
-        if kind.physics.floats {
+        if kind.physics.rises {
             overlay.setLift(lift.scale)
             overlay.setInflation(inflation)
         }
@@ -193,7 +199,7 @@ final class MarbleMode {
         feed?.stop()
         feed = nil
         overlay.dismiss()
-        updateWatch()
+        Self.updateWatch()
         updateTilt()
         NSLog("%@: windows restored", kind.title)
     }

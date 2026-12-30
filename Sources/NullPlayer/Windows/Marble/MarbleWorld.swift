@@ -21,8 +21,6 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     private static let dockSpeed: CGFloat = 380
     /// How far a balloon goes in front of the glass and behind it, as shares of the eye's distance: a third bigger, half as big.
     private static let nearest: CGFloat = 0.25, farthest: CGFloat = 1
-    /// What draws a balloon back to the glass, in units a second squared for each unit it is away.
-    private static let homing: CGFloat = 3
 
     private struct Marble {
         let title: String
@@ -64,6 +62,20 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             spin += (new - spin) * 0.35
             return new
         }
+    }
+
+    /// What one physics frame takes from the main thread, all read together under the lock.
+    private struct FrameInput {
+        let hold: (index: Int, target: CGPoint)?
+        let marbles: [Marble]
+        let glassPull: Double
+        let wind: SIMD3<Double>
+        let inflation: BalloonInflation
+        let drifts: Bool
+        let dock: CGRect?
+        let style: MarbleStyle
+        /// The spin the hand's turn added this frame, if a turn is live.
+        let turnedSpin: SIMD3<Double>?
     }
 
     let scene = SCNScene()
@@ -111,7 +123,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         self.windows = windows
         self.style = style
         physics = style.kind.physics
-        lens = MarbleLens(size: size, hasDepth: physics.floats)
+        lens = MarbleLens(size: size, hasDepth: physics.rises)
         super.init()
         scene.background.contents = NSColor.clear
         scene.lightingEnvironment.contents = MarbleMaterial.studio
@@ -125,7 +137,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         let eye = SCNCamera()
         eye.projectionDirection = .vertical
         eye.zFar = 100
-        if physics.floats {
+        if physics.rises {
             // A point at the glass is a point of the screen, as it is without depth.
             eye.fieldOfView = 2 * atan(size.height / 2 / lens.distance) * 180 / .pi
         } else {
@@ -133,7 +145,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             eye.orthographicScale = Double(size.height / 2 / Self.scale)
         }
         camera.camera = eye
-        camera.position = SCNVector3(size.width / 2 / Self.scale, size.height / 2 / Self.scale, physics.floats ? lens.distance / Self.scale : 20)
+        camera.position = SCNVector3(size.width / 2 / Self.scale, size.height / 2 / Self.scale, physics.rises ? lens.distance / Self.scale : 20)
         scene.rootNode.addChildNode(camera)
 
         addWalls()
@@ -158,7 +170,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         let width = size.width / Self.scale, height = size.height / Self.scale, floor = Self.floor / Self.scale
         let thick: CGFloat = 6, eye = lens.distance / Self.scale
         // The room widens away from the eye.
-        let long = physics.floats ? eye * 3 : 8, wider = physics.floats ? max(width, height) * 2 : 0
+        let long = physics.rises ? eye * 3 : 8, wider = physics.rises ? max(width, height) * 2 : 0
         /// `edge` is where the wall's inside meets the glass, and `out` the way out through it.
         func wall(_ w: CGFloat, _ h: CGFloat, _ length: CGFloat, edge: SIMD3<Double>, out: SIMD3<Double>, turn: simd_quatd = simd_quatd(ix: 0, iy: 0, iz: 0, r: 1)) {
             let node = SCNNode()
@@ -178,7 +190,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         wall(across, thick, long, edge: [width / 2, height, 0], out: [0, 1, 0], turn: simd_quatd(angle: y, axis: [1, 0, 0]))
         wall(thick, up, long, edge: [0, height / 2, 0], out: [-1, 0, 0], turn: simd_quatd(angle: x, axis: [0, 1, 0]))
         wall(thick, up, long, edge: [width, height / 2, 0], out: [1, 0, 0], turn: simd_quatd(angle: -x, axis: [0, 1, 0]))
-        guard physics.floats else { return }
+        guard physics.rises else { return }
         wall(across, up, thick, edge: [width / 2, height / 2, eye * Self.nearest], out: [0, 0, 1])
         wall(across, up, thick, edge: [width / 2, height / 2, -eye * Self.farthest], out: [0, 0, -1])
     }
@@ -186,7 +198,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     /// Where the Dock is now, nil for none on this screen.
     func setDock(_ block: CGRect?) {
         lock.withLock { dockTarget = block }
-        edit {}
+        wake()
     }
 
     /// Moves the Dock's block towards the Dock. True while it still has some way to go. (Render thread.)
@@ -228,7 +240,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         body.damping = physics.damping
         body.angularDamping = physics.angularDamping
         // Marbles roll in one plane, so none is ever hidden behind another.
-        body.velocityFactor = SCNVector3(1, 1, physics.floats ? 1 : 0)
+        body.velocityFactor = SCNVector3(1, 1, physics.rises ? 1 : 0)
         return body
     }
 
@@ -245,7 +257,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         let art = MarbleMaterial.picture(MarbleMaterial.squareArt(window.picture, for: style))
         sphere.materials = [MarbleMaterial.make(style, art: art, index: marbles.count)]
         let ball = SCNNode(geometry: sphere)
-        if physics.floats {
+        if physics.rises {
             let tail = MarbleMaterial.balloonTail(style, index: marbles.count)
             tail.scale = SCNVector3(r, r, r)
             ball.addChildNode(tail)
@@ -268,16 +280,20 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
 
     func setStyle(_ style: MarbleStyle) {
         lock.withLock { self.style = style }
-        // Resting marbles have to turn to the viewer, or back.
-        edit {}
-        for (index, marble) in marbles.enumerated() {
-            marble.art.contents = MarbleMaterial.squareArt(marble.picture, for: style)
-            marble.ball.geometry?.materials = [MarbleMaterial.make(style, art: marble.art, index: index)]
-            guard physics.floats else { continue }
-            let tail = MarbleMaterial.balloonTail(style, index: index), r = marble.radius / Self.scale
-            tail.scale = SCNVector3(r, r, r)
-            marble.ball.childNodes.forEach { $0.removeFromParentNode() }
-            marble.ball.addChildNode(tail)
+        // The pictures here, as `setPicture` does: in the edit, one that has come since would be painted over by the older.
+        for marble in marbles { marble.art.contents = MarbleMaterial.squareArt(marble.picture, for: style) }
+        // The materials in the edit: a new one takes `art` from the one on the ball. It wakes resting marbles too, which have to
+        // turn to the viewer, or back.
+        edit { [marbles, physics] in
+            for (index, marble) in marbles.enumerated() {
+                marble.ball.geometry?.materials = [MarbleMaterial.make(style, art: marble.art, index: index)]
+                guard physics.rises else { continue }
+                let tail = MarbleMaterial.balloonTail(style, index: index)
+                // The ball's own size, which an earlier edit may just have changed.
+                if let r = (marble.ball.geometry as? SCNSphere)?.radius { tail.scale = SCNVector3(r, r, r) }
+                marble.ball.childNodes.forEach { $0.removeFromParentNode() }
+                marble.ball.addChildNode(tail)
+            }
         }
     }
 
@@ -296,6 +312,9 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         }
     }
 
+    /// Wakes the physics for a frame with nothing to change, which still counts as a change for the rest report.
+    private func wake() { edit {} }
+
     /// Changes made so far, for telling a rest report from a change that came after it.
     var changeCount: Int { lock.withLock { editCount } }
 
@@ -305,7 +324,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             let marble = marbles[index]
             let radius = radius(for: windows[index], marbleSize)
             let r = radius / Self.scale, ratio = radius / marble.radius
-            edit { [self] in
+            let body = makeBody(r), side: CGFloat = physics.rises ? -1 : 1
+            edit {
                 let sphere = marble.ball.geometry as? SCNSphere, patch = marble.shadow.geometry as? SCNPlane
                 sphere?.radius = r
                 for tail in marble.ball.childNodes { tail.scale = SCNVector3(r, r, r) }
@@ -313,9 +333,9 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
                 patch?.height *= ratio
                 var place = marble.body.presentation.position
                 // From the floor up, or for balloons from the ceiling down.
-                place.y += (r - marble.radius / Self.scale) * (physics.floats ? -1 : 1)
+                place.y += (r - marble.radius / Self.scale) * side
                 marble.body.position = place
-                marble.body.physicsBody = makeBody(r)
+                marble.body.physicsBody = body
             }
             lock.withLock { marbles[index].radius = radius }
         }
@@ -323,9 +343,9 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
 
     /// `seat` is the z that counts as upright for what has depth to fall in.
     func setGravity(_ gravity: SIMD3<Double>, seat: Double = 0) {
-        pull = physics.floats ? [gravity.x, gravity.y, gravity.z - seat] : [gravity.x, gravity.y, 0]
+        pull = physics.rises ? [gravity.x, gravity.y, gravity.z - seat] : [gravity.x, gravity.y, 0]
         applyPull()
-        lock.withLock { glassPull = physics.floats ? 0 : max(0, -gravity.z) }
+        lock.withLock { glassPull = physics.rises ? 0 : max(0, -gravity.z) }
     }
 
     func setLift(_ lift: CGFloat) {
@@ -351,7 +371,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     /// Moves the air: every ball that is not held drifts up to the wind's speed, by its own `damping`.
     func setWind(_ wind: SIMD3<Double>) {
         lock.withLock { self.wind = wind }
-        edit {}
+        wake()
     }
 
     /// Lets go. With `shrinking`, each window's picture first shrinks into its marble.
@@ -366,7 +386,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             plane.materials = [sheet]
             let node = SCNNode(geometry: plane)
             // Over the marbles, by its order alone where nearer is bigger.
-            let depth: CGFloat = physics.floats ? 0 : 5
+            let depth: CGFloat = physics.rises ? 0 : 5
             node.renderingOrder = 1
             node.position = SCNVector3(window.frame.midX / Self.scale, window.frame.midY / Self.scale, depth)
             let small = marble.radius * 1.2 / max(window.frame.width, window.frame.height)
@@ -447,11 +467,10 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     /// The marble keeps the speed it has, which is the throw, and tumbles with it; one that was turned keeps its spin.
     func release() {
         let (held, v, turned) = lock.withLock { () -> (Int?, SCNVector3, Turn?) in
-            defer {
-                hold = nil
-                turning = nil
-            }
-            return (hold?.index, heldVelocity, turning)
+            let result = (hold?.index, heldVelocity, turning)
+            hold = nil
+            turning = nil
+            return result
         }
         guard let index = held else { return }
         let node = marbles[index].body, speed = hypot(v.x, v.y), r = marbles[index].radius / Self.scale
@@ -467,7 +486,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
                 // Slower than that it was let go of still, not flicked.
                 return Self.setSpin(simd_length(last.spin) < Self.leastSpin ? .zero : last.spin, of: body)
             }
-            guard speed > 1, !self.physics.floats else { return }
+            guard speed > 1, !self.physics.rises else { return }
             body.angularVelocity = SCNVector4(-v.y / speed, v.x / speed, -0.4, min(speed / r, 14))
         }
     }
@@ -489,21 +508,23 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
         let elapsed = min(max(time - (lastFrame ?? time), 0), 1.0 / 20)
         // One section, so the turn is the held marble's even if the main thread grabs another in between. The movement
         // drained here is counted into the spin here too: a release after this section already has it.
-        let (held, marbles, glassPull, wind, inflation, drifts, dock, style, turnedSpin) = lock.withLock { () -> ((index: Int, target: CGPoint)?, [Marble], Double, SIMD3<Double>, BalloonInflation, Bool, CGRect?, MarbleStyle, SIMD3<Double>?) in
+        let input = lock.withLock { () -> FrameInput in
             var spin: SIMD3<Double>?
             if let pending = turning?.pending {
                 spin = turning?.add(pending, elapsed: elapsed)
                 turning?.pending = .zero
             }
-            return (hold, self.marbles, self.glassPull, self.wind, self.inflation, self.drifts, dockTarget, self.style, spin)
+            return FrameInput(hold: hold, marbles: self.marbles, glassPull: self.glassPull, wind: self.wind, inflation: self.inflation,
+                              drifts: self.drifts, dock: dockTarget, style: self.style, turnedSpin: spin)
         }
-        let dockMoves = moveDock(to: dock, elapsed: elapsed)
+        let held = input.hold, glassPull = input.glassPull, style = input.style, turnedSpin = input.turnedSpin
+        let dockMoves = moveDock(to: input.dock, elapsed: elapsed)
         lastFrame = time
         let gravity = scene.physicsWorld.gravity
-        // The damping takes `drag` times its speed off a ball each second; pushed by as much of the wind's, it ends at the wind's.
+        // What the damping takes off a ball's speed each second, as a share of it.
         let drag = -log(1 - physics.damping)
-        var places: [(centre: CGPoint, scale: CGFloat)] = [], moving = held != nil || dockMoves || wind != .zero || scene.physicsWorld.speed == 0
-        for (index, marble) in marbles.enumerated() {
+        var places: [(centre: CGPoint, scale: CGFloat)] = [], moving = held != nil || dockMoves || input.wind != .zero || scene.physicsWorld.speed == 0
+        for (index, marble) in input.marbles.enumerated() {
             guard let body = marble.body.physicsBody else { continue }
             // One asleep on the Dock would hang in the air as it goes.
             if dockMoves { body.setResting(false) }
@@ -535,23 +556,19 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
                 body.applyForce(SCNVector3(body.velocity.x > 0 ? -drag * body.mass : drag * body.mass, 0, 0), asImpulse: false)
             }
             let isHeld = held?.index == index
-            let height = physics.floats ? inflation.height(of: index) : nil
-            var air = wind
-            if height != nil, drifts {
-                air += BalloonGeometry.drift(of: index, at: time)
-                moving = true
+            if physics.rises {
+                let height = input.inflation.height(of: index)
+                var air = input.wind
+                if height != nil, input.drifts {
+                    air += BalloonGeometry.drift(of: index, at: time)
+                    moving = true
+                }
+                if !isHeld {
+                    BalloonFlight.fly(body, at: place, radius: marble.radius / Self.scale, height: height, wind: air, drag: drag, gravity: gravity,
+                                      size: [size.width / Self.scale, size.height / Self.scale])
+                }
+                BalloonFlight.home(body, at: place)
             }
-            if let height, !isHeld {
-                let left = BalloonGeometry.buoyancy(lift: [gravity.x, gravity.y], place: [place.x, place.y], height: height,
-                                                    radius: marble.radius / Self.scale, size: [size.width / Self.scale, size.height / Self.scale])
-                body.applyForce(SCNVector3(gravity.x * (left - 1) * body.mass, gravity.y * (left - 1) * body.mass, 0), asImpulse: false)
-            }
-            if air != .zero, !isHeld {
-                let push = air * drag
-                body.setResting(false)
-                body.applyForce(SCNVector3(push.x * body.mass, push.y * body.mass, push.z * body.mass), asImpulse: false)
-            }
-            if physics.floats { body.applyForce(SCNVector3(0, 0, -Self.homing * place.z * body.mass), asImpulse: false) }
             // Nil when no turn was live at the drain: a release that came since sets the spin, and it comes after this frame.
             if isHeld, let turnedSpin { Self.setSpin(turnedSpin, of: body) }
             let isSpun = lock.withLock { () -> Bool in
@@ -565,18 +582,11 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             if glassPull > 0, floorFriction > 0 { roll(body, radius: marble.radius / Self.scale, grip: min(1, glassPull / 4)) }
             if hypot(hypot(body.velocity.x, body.velocity.y), body.velocity.z) > 0.06 || abs(body.angularVelocity.w) > 0.1 { moving = true }
             castShadow(of: marble, at: place)
-            let spin = body.angularVelocity
-            if physics.floats {
-                // The hand's turn, and the spin it leaves, are a marble's: it rights itself after.
-                let air = isTurned ? MarbleKind.marble.physics.angularDamping : physics.angularDamping
-                if body.angularDamping != air { body.angularDamping = air }
-                let upright = isTurned ? nil : BalloonGeometry.upright(lift: [gravity.x, gravity.y, gravity.z], velocity: [body.velocity.x, body.velocity.y, body.velocity.z])
-                marble.motion.hang = BalloonGeometry.righted(marble.motion.hang, spin: SIMD3(spin.x, spin.y, spin.z) * Double(spin.w),
-                                                             towards: upright, elapsed: elapsed)
-                // |dot| is the cosine of half the angle still to go: about a degree.
-                if let upright, abs(simd_dot(marble.motion.hang.vector, upright.vector)) < 0.99996 { moving = true }
+            if physics.rises {
+                if BalloonFlight.hang(&marble.motion.hang, of: body, isTurned: isTurned, gravity: gravity, elapsed: elapsed) { moving = true }
                 Self.orient(marble.ball, in: marble.body, to: simd_quatf(vector: SIMD4<Float>(marble.motion.hang.vector)))
             } else {
+                let spin = body.angularVelocity
                 marble.motion.roll += Float(spin.z * spin.w * elapsed)
                 Self.orient(marble.ball, in: marble.body, to: style.facesViewer ? simd_quatf(angle: marble.motion.roll, axis: [0, 0, 1]) : nil)
             }
@@ -614,7 +624,7 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     /// Wider and fainter the higher the marble is.
     private func castShadow(of marble: Marble, at place: SCNVector3) {
         // The balloons' floor is far below them.
-        guard !physics.floats else { return }
+        guard !physics.rises else { return }
         let r = marble.radius / Self.scale
         let centre = CGPoint(x: place.x * Self.scale, y: place.y * Self.scale)
         let ground = MarbleGeometry.shadowGround(floor: Self.floor, dock: dockPlace, centre: centre) / Self.scale

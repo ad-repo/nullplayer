@@ -157,8 +157,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.windowManager.enterCompactWindow(treatMainAsVisible: true)
                 if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
             }
-            MarbleMode.shared.start()
-            MarbleMode.balloons.start()
+            MarbleMode.startIdleWatch()
             PetKeeper.shared.start()
         }
         

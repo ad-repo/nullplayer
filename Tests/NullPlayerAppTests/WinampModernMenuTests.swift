@@ -54,11 +54,11 @@ final class WinampModernMenuTests: XCTestCase {
     /// A toy's right-click menu starts with its own rows, and keeps the player's menu one level down.
     func testAToysContextMenuIsItsOwn() throws {
         for mode in [MarbleMode.shared, .balloons] {
-            let titles = WindowToys.contextMenu(for: mode.menuItem()).items.map(\.title)
+            let titles = WindowToys.contextMenu(for: mode.rowsMenu()).items.map(\.title)
             XCTAssertEqual(titles.first, mode.kind.dropTitle)
             XCTAssertEqual(titles.last, "NullPlayer")
         }
-        let pet = WindowToys.contextMenu(for: TamagotchiMode.menuItem())
+        let pet = WindowToys.contextMenu(for: TamagotchiMode.rowsMenu())
         XCTAssertEqual(pet.items.first?.title, "Turn Into Tamagotchi")
         XCTAssertFalse(try XCTUnwrap(pet.items.last?.submenu).items.isEmpty)
     }

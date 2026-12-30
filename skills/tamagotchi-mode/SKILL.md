@@ -16,7 +16,7 @@ menu item beside it, so it can be changed in one go.
 | `PetPack.swift` | Pets as folders: reading, checking and adding them |
 | `PetScreen.swift` | The LCD: what the pet is seen doing (`PetActivity`), meters, stats. Its VoiceOver label is the activity, or the stats page's lines |
 | `PetOverlay.swift` | The panel, the shell, the buttons |
-| `TamagotchiMode.swift`, `+Menu` | Entering and leaving, settings (`tamagotchiPet`, `tamagotchiLCDLook`, `tamagotchiSize`, `tamagotchiOrigin`), the menu |
+| `TamagotchiMode.swift`, `+Menu` | Entering and leaving, settings (`tamagotchiPet`, `tamagotchiLCDLook`, `tamagotchiSize`, `tamagotchiOrigin`), the menu; `rowsMenu()` is the rows the pet's right-click menu shows too |
 
 The windows are hidden and brought back by `Windows/WindowStandIn.swift`, shared with `marble-mode`, whose skill has its traps.
 

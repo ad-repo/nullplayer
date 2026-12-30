@@ -14,7 +14,9 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 | `../WindowStandIn.swift` | Hiding and restoring the windows, `StandInBlockers` (what blocks a drop); shared with `tamagotchi-mode` |
 | `MarbleMode+Menu.swift` | The one submenu both menus show, and a right-click on a marble |
 | `../WindowToys.swift` | **Window Toys ▸**, its ticks, and the toys' right-click menu |
-| `MarbleKind.swift` | Marbles or balloons: names, key, styles, `BallPhysics`, and how a balloon hangs (`BalloonGeometry`) |
+| `MarbleKind.swift` | Marbles or balloons: names, key, styles, `BallPhysics` (`rises` is the one switch between them) |
+| `BalloonGeometry.swift` | How a balloon hangs, floats and rights itself: `upright`, `buoyancy`, `drift`, `righted` |
+| `BalloonFlight.swift` | What a balloon's body does each frame that a marble's does not: lift, wind, the pull to the glass, hanging |
 | `MarbleFeed.swift` | The live pictures: which window is photographed when |
 | `MarbleFeed+Trace.swift` | The `MARBLE_FEED_TRACE` log (debug builds only) |
 | `../NSWindow+KeptDrawing.swift` | Keeps the hidden windows drawing |
@@ -31,9 +33,10 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 ## Balloon mode
 
 **Windows ▸ Window Toys ▸ Balloon Mode ▸** (⇧⌘B) is a second `MarbleMode` (`MarbleMode.balloons`) with its own settings (`balloonIdleMinutes`,
-`balloonStyle`, `balloonSize`, `balloonLift`, `balloonInflation`, `balloonFollowsTilt`). `WindowStandIn` lets only one of them up at a time, and the idle clock is shared.
+`balloonStyle`, `balloonSize`, `balloonLift`, `balloonInflation`, `balloonFollowsTilt`). `WindowStandIn` lets only one of them up at a time. The idle watch is one for both kinds (`MarbleMode.startIdleWatch`: one clock, one input monitor, one timer; the first kind whose minutes have passed drops).
 
-- What differs is in `MarbleKind`, and in the looks of its styles (`BalloonMaterial.swift`: latex, foil, hot air). The world asks `BallPhysics`, never the kind.
+- What differs is in `MarbleKind`, and in the looks of its styles (`BalloonMaterial.swift`: latex, foil, hot air). The world asks `BallPhysics` (`rises`),
+  never the kind.
 - Gravity's sign is turned (`weight` below 0), so a tilted Mac sends balloons to the highest side.
 - The body is a plain ball. Each style's shape is a geometry shader, which hands the point on the ball on as the varying `ball`. SceneKit puts the surface and
   fragment stages in one function: a local of the same name in both draws magenta, with nothing logged. So the surface stage is in braces; look at the renders. The string or basket is a child of the ball, sized by its
@@ -44,7 +47,7 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
   never pauses** while such balloons are up; Reduce Motion stops the drift, and then they rest.
 - The hand turns them as it does marbles (a trackball; a flick leaves them spinning). Righting is off until the spin is spent, or it fights the hand.
 - **They have a room with depth** (`MarbleLens`; flat for marbles): the walls lean along the lines of sight, so a balloon against one is seen at the
-  screen's edge at any depth, and a weak pull (`homing`) brings each back to the glass. `MarbleWorld.places` is where each is *seen*; the hand works
+  screen's edge at any depth, and a weak pull (`BalloonFlight.home`) brings each back to the glass. `MarbleWorld.places` is where each is *seen*; the hand works
   there and is put back into the world by `lens.placed`.
 - **The breeze** (`Breeze.swift`, on the user's word 2026-12-30): moving the Mac blows the balloons the other way, in all three directions, at a speed in
   proportion to the Mac's. The accelerometer gives no speed, so its readings less gravity are added up with a leak: a push counts, a steady ride does
@@ -127,9 +130,11 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - **Rendering stops once every marble is at rest** (`onRest`); anything that moves one sets `isRunning` again. The
   rest carries the `MarbleWorld.changeCount` it had seen, and the pause is skipped if a change came after it. A frame that
   drains an edit reports no rest: the edit came after that frame's step, so the next frame judges the marbles under it.
-- **Main-thread edits to the physics wait for the render thread.** Gravity, a resize, a grab's restitution and a
-  release go through `MarbleWorld.edit`, which the next physics step runs. The caller sets `isRunning`, or a paused
-  scene would hold them.
+- **Main-thread edits to the physics wait for the render thread.** Gravity, a resize, a grab's restitution, a release
+  and a style change (its materials and a balloon's tail) go through `MarbleWorld.edit`, which the next physics step runs.
+  The caller sets `isRunning`, or a paused scene would hold them. `wake()` is an empty edit, for a change of wind or the Dock
+  that moves nothing by itself: it keeps the frame from reporting rest. The pictures (`setPicture`, and a new style's) are written on the main
+  thread without an edit: a new picture wakes nothing, and an older one cannot land on top of it.
 
 - **Full Face takes the tumble back.** Its picture stays turned to the viewer (`MarbleStyle.facesViewer`): the body tumbles as
   ever and the ball inside it is turned against that, but for the roll in the plane of the screen. Mapped onto a tumbling

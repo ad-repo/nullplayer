@@ -25,6 +25,7 @@ final class MarbleTilt {
     private var level: Double?
     private var sent = SIMD3<Double>(0, -1, 0)
     private var onChange: ((SIMD3<Double>) -> Void)?
+    private var isStopped = false
     private var onWind: ((SIMD3<Double>) -> Void)?
     private var breeze = Breeze(), blowing = SIMD3<Double>.zero
     /// The gyroscope, on only for `onWind`, and its last reading: degrees a second about the base's axes.
@@ -112,9 +113,10 @@ final class MarbleTilt {
         return [axis(6), axis(10), axis(14)]
     }
 
-    /// Undoes `start`; a second call, or one from `deinit` after it, does nothing.
+    /// Undoes `start`, and closes the devices `init?` opened even if it never ran; a second call, or one from `deinit` after it, does nothing.
     func stop() {
-        guard onChange != nil else { return }
+        guard !isStopped else { return }
+        isStopped = true
         onChange = nil
         onWind = nil
         IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)

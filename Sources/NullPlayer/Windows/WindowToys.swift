@@ -13,12 +13,10 @@ enum WindowToys {
         return item
     }
 
-    /// The right-click menu of a toy on the screen: what its row in the menu opens, with the player's own menu one level down.
-    static func contextMenu(for toy: NSMenuItem) -> NSMenu {
-        let menu = toy.submenu ?? NSMenu()
-        toy.submenu = nil
-        menu.addItem(.separator())
-        menu.addItem(submenuItem("NullPlayer", ContextMenuBuilder.buildMenu()))
-        return menu
+    /// The right-click menu of a toy on the screen: its rows (a fresh menu, which this adds to), then the player's own menu one level down.
+    static func contextMenu(for rows: NSMenu) -> NSMenu {
+        rows.addItem(.separator())
+        rows.addItem(submenuItem("NullPlayer", ContextMenuBuilder.buildMenu()))
+        return rows
     }
 }
