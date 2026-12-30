@@ -405,4 +405,54 @@ final class PlexampLayerTests: XCTestCase {
         let again = drawn(kept, shift: 0.7), fresh = drawn(PlexampRenderer(skin: skin, shaders: nil), shift: 0.7)
         XCTAssertEqual(worst(again, fresh), 0)
     }
+
+    /// Frosted glass shows what is behind it where it is: in a space reversed or turned a quarter, and over a box
+    /// hanging past the window's edge, the same pixels as the plain box over the same place.
+    func testABackdropBlurShowsWhatIsBehindItInAnySpace() throws {
+        guard let shaders = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        let renderer = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: shaders)
+        // Two colours, so a turned or stretched backdrop differs from the right one however blurred.
+        func glass(_ box: CGRect, angle: CGFloat = 0) -> CGContext {
+            let c = canvas(200, 200, reversed: false)
+            c.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 45, height: 200))
+            c.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: 200, height: 35))
+            c.translateBy(x: 100, y: 100)
+            if angle == .pi { c.scaleBy(x: -1, y: -1) } else if angle != 0 { c.concatenate(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0)) }
+            c.translateBy(x: -100, y: -100)
+            let frame = box.applying(c.userSpaceToDeviceSpaceTransform.inverted())
+            renderer.drawBackdropBlur(frame: frame, radius: 0, amount: 4, key: "k", PlexampDrawContext(cg: c, pixelScale: 1))
+            return c
+        }
+        let box = CGRect(x: 20, y: 20, width: 80, height: 50), plain = glass(box)
+        XCTAssertGreaterThan(worst(plain, canvas(200, 200, reversed: false)), 50, "it draws")
+        XCTAssertLessThanOrEqual(worst(glass(box, angle: .pi), plain), 2, "reversed")
+        XCTAssertLessThanOrEqual(worst(glass(box, angle: .pi / 2), plain), 2, "turned a quarter")
+        XCTAssertLessThanOrEqual(worst(glass(CGRect(x: -40, y: 20, width: 100, height: 50)), glass(CGRect(x: 0, y: 20, width: 60, height: 50))), 2, "past the edge")
+    }
+
+    /// A wide blur kept from one space is not shown in another that covers the same pixels, but is kept through a pulse
+    /// too small to see.
+    func testAWideBlurKeptInOneSpaceIsNotReusedReversed() throws {
+        guard let shaders = PlexampShaderRuntime() else { throw XCTSkip("no Metal device") }
+        let skin = try PlexampSkinDefault.skin(), frame = CGRect(x: 60, y: 60, width: 80, height: 80)
+        func drawn(_ renderer: PlexampRenderer, reversed: Bool, pulse: CGFloat = 1) -> CGContext {
+            let c = canvas(200, 200, reversed: reversed)
+            c.scaleBy(x: pulse, y: pulse)
+            renderer.drawBlurred(frame: frame, amount: 20, key: "k", PlexampDrawContext(cg: c, pixelScale: 1)) {
+                $0.cg.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+                $0.cg.fill(CGRect(x: 60, y: 60, width: 30, height: 20))
+            }
+            return c
+        }
+        let kept = PlexampRenderer(skin: skin, shaders: shaders)
+        let plain = drawn(kept, reversed: false)
+        let pulsed = drawn(kept, reversed: false, pulse: 1.0002)
+        XCTAssertEqual(kept.effects.wideBlurs.count, 1, "kept through the pulse")
+        XCTAssertLessThanOrEqual(worst(pulsed, drawn(PlexampRenderer(skin: skin, shaders: shaders), reversed: false, pulse: 1.0002)), 2)
+        let again = drawn(kept, reversed: true)
+        XCTAssertGreaterThan(worst(plain, again), 10, "reversed, it lies elsewhere")
+        XCTAssertLessThanOrEqual(worst(again, drawn(PlexampRenderer(skin: skin, shaders: shaders), reversed: true)), 1)
+    }
 }

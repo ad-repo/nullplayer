@@ -273,7 +273,7 @@ final class PlexampSkinStage {
         let below = tree.below?.properties
         guard backdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil else { return }
         let blur = (json["queueScrimBlur"] as? NSNumber)?.doubleValue ?? 20
-        if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, key: "queue scrim", ctx) }
+        if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, key: "queue scrim", PlexampDrawContext(cg: ctx, pixelScale: surface.pixelScale)) }
         ctx.setFillColor(PlexampRenderer.cg((json["queueScrim"] as? String).flatMap(PlexampColorLiteral.parseString) ?? 0x8000_0000))
         ctx.fill(column)
     }

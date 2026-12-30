@@ -195,7 +195,12 @@ extension PlexampRenderer {
                                           SIMD3(Float(((device.minX - t.tx) / t.a - padded.minX) * scale),
                                                 Float(((device.minY - t.ty) / t.d - padded.minY) * scale), 1)))
         // A layer the same as last frame's blurs the same: a still cover's backdrop isn't blurred and waited for again.
-        let cacheKey = "\(key)@\(device)/\(padded)/\(amount)"
+        // Where the box's corners fall in the layer too, as spaces that scale or reverse differently can cover the same device
+        // pixels; to a quarter of its pixels, at most 2 levels under a blur 16 of them wide: a cover pulsing with the music
+        // moves by less every frame, and blurring it again each time cost Crossbar 1 ms.
+        let near = map.columns.2, far = near + SIMD3(Float(sx * device.width), Float(sy * device.height), 0)
+        let corners = [near.x, near.y, far.x, far.y].map { ($0 * 4).rounded() }
+        let cacheKey = "\(key)@\(device)/\(corners)/\(padded)/\(amount)"
         let blurred: CGImage
         if let kept = effects.wideBlurs[cacheKey], kept.layer.looksLike(layer) {
             blurred = kept.blurred
@@ -213,13 +218,14 @@ extension PlexampRenderer {
     /// What is already drawn under the node, blurred `amount` points and drawn back inside its shape:
     /// frosted glass. It reads the drawing so far, so the context must be a bitmap one, as every
     /// surface here is.
-    func drawBackdropBlur(frame: CGRect, radius: CGFloat, amount: Double, key: String, _ ctx: CGContext) {
+    func drawBackdropBlur(frame: CGRect, radius: CGFloat, amount: Double, key: String, _ dc: PlexampDrawContext) {
+        let ctx = dc.cg
         guard let under = ctx.picture() else { return }
         // The node's box in the drawing's pixels: a bitmap's device space runs down from its top left, as the image's rows do.
-        let device = frame.applying(ctx.userSpaceToDeviceSpaceTransform)
+        let t = ctx.userSpaceToDeviceSpaceTransform, device = frame.applying(t)
         let crop = device.integral.intersection(CGRect(x: 0, y: 0, width: under.width, height: under.height))
         guard !crop.isEmpty else { return }
-        let sigma = amount * Double(device.width / max(frame.width, 1))
+        let sigma = amount * Double(hypot(t.a, t.b))
         // The box and three sigmas round it, blurred with its edge pixels repeated past the drawing's own edge.
         let reach = CGFloat(sigma * 3).rounded(.up)
         let around = crop.insetBy(dx: -reach, dy: -reach).intersection(CGRect(x: 0, y: 0, width: under.width, height: under.height))
@@ -228,7 +234,8 @@ extension PlexampRenderer {
         ctx.saveGState()
         ctx.addPath(CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
         ctx.clip()
-        ctx.draw(flipped: blurred, in: frame)
+        // Onto the pixels it was cut from: stretched over the node's frame it moved where the window cuts the node off.
+        dc.covered.drawDevice(blurred, at: crop)
         ctx.restoreGState()
     }
 
