@@ -56,8 +56,11 @@ final class SkinPerSong {
         }
     }
 
-    /// A radio station by its stream: each reconnect makes a new track.
-    private static func song(_ track: Track) -> String { track.isRadioOrigin ? track.url.absoluteString : track.id.uuidString }
+    /// A radio station by its stream: each reconnect makes a new track. A server's song by its id there: a restored
+    /// one becomes a new track when its stream is found.
+    private static func song(_ track: Track) -> String {
+        track.isRadioOrigin ? track.url.absoluteString : track.streamingServiceIdentity ?? track.id.uuidString
+    }
 
     /// A song following another. Not the first one, nor the same one again (repeat, a stream that reconnects).
     /// Nil when the queue is cleared.

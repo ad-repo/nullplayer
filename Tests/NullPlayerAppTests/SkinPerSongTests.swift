@@ -48,6 +48,26 @@ final class SkinPerSongTests: XCTestCase {
         XCTAssertTrue(perSong.isPending)
     }
 
+    /// A restored song plays as a placeholder first, then as the track with its stream, under a new id.
+    func testARestoredServerSongIsTheSameSongOnceItsStreamIsFound() {
+        let services: [(name: String, track: (_ url: String, _ id: String) -> Track)] = [
+            ("Plex", { Track(url: URL(string: $0)!, title: "Song", plexRatingKey: $1, plexServerId: "server") }),
+            ("Subsonic", { Track(url: URL(string: $0)!, title: "Song", subsonicId: $1, subsonicServerId: "server") }),
+            ("Jellyfin", { Track(url: URL(string: $0)!, title: "Song", jellyfinId: $1, jellyfinServerId: "server") }),
+            ("Emby", { Track(url: URL(string: $0)!, title: "Song", embyId: $1, embyServerId: "server") }),
+        ]
+        for (name, track) in services {
+            let perSong = SkinPerSong(defaults: UserDefaults(suiteName: suite)!)
+            perSong.order = .inOrder
+            perSong.songChanged(to: track("about:blank", "1"))
+            perSong.songChanged(to: track("https://example.com/1", "1"))
+            XCTAssertFalse(perSong.isPending, "\(name): one song, two tracks")
+            perSong.songChanged(to: track("about:blank", "2"))
+            XCTAssertTrue(perSong.isPending, "\(name): another song")
+            perSong.order = .off
+        }
+    }
+
     func testOffChangesNothingAndTurningItOffDropsAPendingChange() {
         perSong.songChanged(to: song())
         perSong.songChanged(to: song())
