@@ -163,6 +163,24 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertTrue(machine.inputs["artCurrent"].truth)
     }
 
+    /// A failed online lookup asks for a frame at once: the cover shown is cleared then, and an idle skin would keep it
+    /// until its next poll.
+    func testAFailedCoverRequestsAFrame() async throws {
+        var asked = false, notes = 0
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        host.fetchCover = { _, online in
+            if online { asked = true }
+            return nil
+        }
+        host.onContentChange = { notes += 1 }
+        play([track("c")])
+        try await run(host, machine, frames: 60) { asked }
+        try await run(host, machine, frames: 30)
+        // One announcement is the track's rating, which couldn't be read; the other is the cover that didn't come.
+        XCTAssertTrue(asked)
+        XCTAssertGreaterThanOrEqual(notes, 2, "a failed cover is announced, not left for the next poll")
+    }
+
     /// A rating is not stepped while its read is out: the step would start from nothing, and the read would take it back.
     func testARatingIsNotSteppedWhileItIsBeingRead() throws {
         let rated = Track(url: URL(string: "http://plexamp-test.invalid/rated.mp3")!, title: "rated",

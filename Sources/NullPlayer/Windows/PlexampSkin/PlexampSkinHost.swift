@@ -421,8 +421,9 @@ final class PlexampSkinHost {
                 }
                 // An album's files each hold a copy of its cover: a copy is the same picture, not another (`artId`).
                 self.covers[key] = self.covers.values.first { $0.isCopy(of: cover) } ?? cover
-                self.onContentChange?()
             }
+            // A failed online lookup clears the cover shown (`setInputs`), so a frame is due either way.
+            self.onContentChange?()
         }
     }
 
