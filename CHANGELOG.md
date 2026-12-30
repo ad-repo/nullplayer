@@ -4,6 +4,7 @@
 
 ### New features
 
+- **Intel build.** `NullPlayer-Intel.dmg` is a separate download for Intel Macs, with its own versioned copy. It is **experimental**: please report problems at https://github.com/ad-repo/nullplayer/issues (related request: #463). The Apple Silicon `NullPlayer.dmg` keeps its name and stays Apple Silicon only. The update check offers each Mac its own DMG.
 - **A CD for missing album art.** In the library's Flow, Tiles and album screens, an item with no art shows
   a plain CD in place of a flat square that was hard to see on light skins. **Libraries ▸ Missing Album
   Art ▸ Choose Image...** uses a picture of your own, and **Default CD** goes back (#1263).
@@ -33,6 +34,14 @@
 
 ### Fixes and improvements
 
+- **Spectrum Analyzer vis_classic passes Metal validation.** Its frame is copied into the window's drawable, which the
+  analyzer's layer now allows while vis_classic is the mode; the other modes keep their write-only layer. This applies
+  to the embedded and windowed Spectrum Analyzer in every skin family that shows it, on Apple silicon and Intel. No
+  visible fault is known on Apple silicon, where the Metal debug layer reported the copy repeatedly; the Intel build
+  aborted under the debug layer (found with the Intel DMG work, #463).
+- **Visualizations in a virtual machine.** With no graphics acceleration, as in VMware, the Visualizations
+  window was black. ProjectM, Geiss, Tripex, AVS, Goom, Corona and Smear now draw there at a reduced
+  size; NullPlayer-Fractal and NullPlayer-Fluid say they need a graphics processor (#1282).
 - **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
   and in Control Center. Only Classic and Original showed it (#1262).
 - **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
