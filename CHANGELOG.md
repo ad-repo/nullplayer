@@ -76,6 +76,8 @@
     last frequencies of Groover's equalizer.
   - Groover's pages fill the window beside its sidebar. Now playing and the playlist were pushed to the right,
     behind a wide blank strip. In Red Bias the cover sits beside the track info, as in AIMP.
+  - A window keeps the size you gave it when you turn to another page, and stays maximized. Groover's window
+    jumped to a different size on each page.
   - Red House's playlist sits right under the deck. A blank strip as tall as the cover split them while a cover showed.
 - **AIMP skins:** skins with large stretched pictures draw their windows in less time. CYBERWAVE, whose spectrum
   bars could move at a low frame rate, takes about half as long a frame (#1295).

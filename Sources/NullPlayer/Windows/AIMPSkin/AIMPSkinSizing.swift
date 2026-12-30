@@ -58,9 +58,13 @@ struct AIMPSkinSizing {
     /// their `SizeMaximal` (`AIMPSkinRenderer.mostSize`, a side `.infinity` unbounded), measured again
     /// at each refit once a page has turned. Nil until a page turns: the form keeps the sizes it opened at.
     private var pageLimits: (least: CGSize, most: CGSize)?
-    /// The names of a fixed form's items, and the page each showed when its last refit looked
+    /// Whether the pages measure under way is for a page of the form turned, which keeps the size the user
+    /// gave the window, not a docked form or a panel shown or hidden, which takes or gives back its room
+    /// (`turn`).
+    private var pageTurned = false
+    /// The names of the form's items, and the page each showed when its last refit looked
     /// (`AIMPSkinState.Object.activePage`; nil until the first refit after a load): only a turn of one
-    /// of its own takes the pages' limits. A tabbed group in another window, a dock site's form or a
+    /// of its own takes a fixed form to the pages' limits. A tabbed group in another window, a dock site's form or a
     /// counter moving the layout (`refit`'s `pages` too) refits it as an item shown does, as before.
     private var pageNames: [String] = []
     private var pagesMeasured: [Int?]?
@@ -124,8 +128,9 @@ struct AIMPSkinSizing {
         // A fixed form keeps only what a script sized it to (the user cannot size it).
         scriptedSize = edge == nil ? saved.map { grown(minimum, to: $0) } : nil
         pageLimits = nil
-        pageNames = edge == nil ? skin.map { Self.names(of: formName, in: $0) } ?? [] : []
+        pageNames = edge == nil ? skin.map { Self.names(of: formName, in: $0) } ?? [] : itemNames
         pagesMeasured = nil
+        pageTurned = false
         turnedAt = nil
         canvas = edge == nil ? scriptedSize ?? minimum : saved.map(clamped) ?? initial.map(clamped) ?? minimum
     }
@@ -247,6 +252,15 @@ struct AIMPSkinSizing {
     /// neither applies.
     mutating func refit(_ skin: AIMPSkin?, form formName: String?, state: AIMPSkinState, pages: Bool, shown: Bool) -> Refit? {
         guard let skin else { return nil }
+        // Looked at on every refit, whatever it was asked for: one asked for an item shown may be the
+        // first to see a turn, which the refit asked for the turn would then find already measured.
+        let pagesNow = pageNames.map { state.script[$0].activePage }
+        defer { pagesMeasured = pagesNow }
+        // The first measure finds a page turned only as the skin's kept pages left it (`AIMPSkinStore`,
+        // restored before the window attaches, its load scripts after): measured as a turn from the
+        // pages it opens on, as a live turn is: Flo 4K relaunched on its Mode 2 page opens at its
+        // 272x100, not clipped to its bar's 24x22 (#1130).
+        let turned = pagesMeasured.map { $0 != pagesNow } ?? pagesNow.contains { $0 != nil }
         if edge != nil {
             guard pages || shown else { return nil }
             let shownNow = itemNames.map { state.script[$0].visible }
@@ -257,17 +271,9 @@ struct AIMPSkinSizing {
             // A pages-locked form's first look measures the page the runtime restored, not the default one
             // `load` read: a `.collapse` alone would be discarded for it (`apply`).
             let measuresPages = pages || (pagesLock && firstLook)
+            if measuresPages { pageTurned = turned }
             return Refit(skin: skin, form: formName, state: state, kind: measuresPages ? .pages(measuresStartWidth: shownWidth == nil) : .collapse)
         }
-        // Looked at on every refit, whatever it was asked for: one asked for an item shown may be the
-        // first to see a turn, which the refit asked for the turn would then find already measured.
-        let pagesNow = pageNames.map { state.script[$0].activePage }
-        defer { pagesMeasured = pagesNow }
-        // The first measure finds a page turned only as the skin's kept pages left it (`AIMPSkinStore`,
-        // restored before the window attaches, its load scripts after): measured as a turn from the
-        // pages it opens on, as a live turn is: Flo 4K relaunched on its Mode 2 page opens at its
-        // 272x100, not clipped to its bar's 24x22 (#1130).
-        let turned = pagesMeasured.map { $0 != pagesNow } ?? pagesNow.contains { $0 != nil }
         guard turned || shown else { return nil }
         if turned { turnedAt = canvas }
         // Once turned, what shows next is measured within the limits of the pages then shown, not
@@ -313,9 +319,10 @@ struct AIMPSkinSizing {
     /// form the user sizes is left); once a page has turned, it keeps the size it had then, within the
     /// limits of the pages it shows, a script's size taken down to their most: AIMP 5.40 turns Flo
     /// 4K's 3840-px bar to its Mode 2 page at 272x100, and back on the bar's page keeps 272x22 until
-    /// its hover script widens it again. A form the user sizes, after a page turn: when the pages shown
-    /// change its natural size, it takes the new one's width (Bento's 346-px basic view, its wider
-    /// advanced one) and at least its height; after anything shown or hidden, it is held to the
+    /// its hover script widens it again. A form the user sizes, after a page turn: it keeps the size it
+    /// has, grown to the new pages' least or held to a width they fix (`turn`); after a docked form or a
+    /// layout counter moved its pages' width, it takes the new natural width, and its height follows the
+    /// natural one; after anything shown or hidden, it is held to the
     /// height measured while nothing it shows takes more (`collapse`). False when nothing changed.
     mutating func apply(_ measure: Measure) -> Bool {
         switch measure {
@@ -356,7 +363,7 @@ struct AIMPSkinSizing {
             // The height to go back to moves with the turn's least height, as the window would
             // without the hold: a panel shown down it (Kantaris-Teyp's) adds its height, a docked
             // form closed (Bliss Compact Dark's playlist) gives back its site's.
-            let moved = minimum.height - least
+            let moved = pageTurned ? 0 : minimum.height - least
             if let held = heldHeight { heldHeight = max(held + moved, minimum.height) }
             let collapsedNow = collapse(to: collapsed, from: max(height + moved, minimum.height))
             return turned || collapsedNow
@@ -403,7 +410,12 @@ struct AIMPSkinSizing {
         return true
     }
 
-    /// A page turn's part of `apply`: true when it changed the size.
+    /// The pages' part of `apply`: true when it changed the size. A page turned (`pageTurned`) keeps the
+    /// size the window has, as AIMP 5.40 does: Groover sized to 1200x900, 1300x700 or 1800x900 stays so on
+    /// every page, at 1172 wide it grows to its equalizer page's 1182 and stays there on the next, and
+    /// maximized it stays maximized and restores to the size it had. Bento goes to the 346 px its basic
+    /// view fixes and grows from there to its other views' least, 483 and 701. A docked form or a panel
+    /// shown or hidden sizes the window by its room.
     private mutating func turn(natural: CGSize?, shown: CGFloat, start: CGFloat?, fixed: CGFloat?) -> Bool {
         guard var natural else { return false }
         // A turn that leaves the width drawn as it was (a visualization's mode, a panel's page of
@@ -425,11 +437,23 @@ struct AIMPSkinSizing {
         if widthMoved, shown > 0 { natural.width = shown }
         minimum = natural
         fixedWidth = fixed
-        // A maximized form keeps its screen-sized canvas and the size to restore through a turn that
-        // moves only its natural width: the limits change, the window does not.
-        if unmaximized != nil, !widthMoved, grown == 0 { return true }
-        // A turn that moves only the least height keeps the width the user gave it.
-        canvas = clamped(CGSize(width: widthMoved ? natural.width : canvas.width, height: max(canvas.height + grown, natural.height)))
+        // A maximized form keeps its screen-sized canvas and the size to restore through a page turn, or
+        // a change of its natural width alone: the limits change, the window does not. A page that fixes
+        // its width takes it out of maximized.
+        if unmaximized != nil, pageTurned ? fixed == nil : !widthMoved && grown == 0 {
+            canvas = self.grown(natural, to: canvas)
+            return true
+        }
+        // A change that moves only the least height keeps the width the user gave it.
+        let kept = CGSize(width: widthMoved && !pageTurned ? natural.width : canvas.width,
+                          height: max(canvas.height + (pageTurned ? 0 : grown), natural.height))
+        canvas = clamped(kept)
+        // The four times its least a side may grow to is ours, not the skin's: a turn to a page of a
+        // small least does not take a window down to it.
+        if pageTurned {
+            if fixed == nil, !locksWidth, (skinMaximum?.width ?? 0) <= 0 { canvas.width = max(canvas.width, kept.width) }
+            if collapsedHeight == nil, !locksHeight, (skinMaximum?.height ?? 0) <= 0 { canvas.height = max(canvas.height, kept.height) }
+        }
         unmaximized = nil
         maximizedHeight = nil
         return true

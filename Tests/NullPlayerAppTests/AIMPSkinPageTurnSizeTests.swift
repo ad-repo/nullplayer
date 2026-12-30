@@ -33,9 +33,9 @@ final class AIMPSkinPageTurnSizeTests: XCTestCase {
 
     private let screen = CGSize(width: 1920, height: 1080)
 
-    private func page(_ page: Int) -> AIMPSkinState {
+    private func page(_ page: Int, of group: String = "Main") -> AIMPSkinState {
         var state = AIMPSkinState()
-        state.script["Main"].activePage = page
+        state.script[group].activePage = page
         return state
     }
 
@@ -173,5 +173,89 @@ final class AIMPSkinPageTurnSizeTests: XCTestCase {
         XCTAssertEqual(sizing.canvas, CGSize(width: 1920, height: 22))
         XCTAssertTrue(sizing.scripted(.width, 1000, screen: screen))
         XCTAssertEqual(sizing.canvas.width, 1000)
+    }
+
+    // MARK: - A form the user sizes
+
+    /// A sizable form of three pages: `Now` at least 200x100, `Bands` at least 300x140, `Basic` held to 150 by
+    /// `AllowResizeByWidth` False.
+    private func sizableDeck() throws -> AIMPSkin {
+        func page(_ name: String, _ least: Int, tall: Int = 100, _ more: String = "") -> String {
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/>"#
+                + #"<property name="SizeMinimal" value="\#(least),\#(tall)"/><property name="Color" value="-1"/>\#(more)</properties></item>"#
+        }
+        let form = #"<layout><items><item class="LayoutTabbedGroup" name="Pages"><properties><property name="Alignment" value="laClient"/></properties><items>"#
+            + page("Now", 200) + page("Bands", 300, tall: 140) + page("Basic", 150, #"<property name="AllowResizeByWidth" value="False"/>"#)
+            + "</items></item></items></layout>"
+        let schema = #"<schema><forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="4"/></properties></form></forms></schema>"#
+        return try AIMPTestProject.skin([("AIMPMainForm.xml", Data(form.utf8)), ("Schema.xml", Data(schema.utf8))])
+    }
+
+    /// AIMP 5.40 keeps a window's size through a page turn: Groover sized to 1200x900 or 1300x700 is that on every
+    /// page, and at 1172 wide it grows to its equalizer page's 1182 and stays there on the next.
+    func testATurnKeepsTheSizeTheUserGaveTheWindow() throws {
+        let skin = try sizableDeck()
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        sizing.canvas = sizing.clamped(CGSize(width: 500, height: 180))
+        for turned in [1, 0, 1, 0] {
+            refit(&sizing, skin, page(turned, of: "Pages"), pages: true, shown: false)
+            XCTAssertEqual(sizing.canvas, CGSize(width: 500, height: 180), "page \(turned)")
+        }
+        sizing.canvas = sizing.clamped(CGSize(width: 220, height: 110))
+        refit(&sizing, skin, page(1, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 140), "grown to the page's least")
+        refit(&sizing, skin, page(0, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 140), "and not back")
+        XCTAssertEqual(sizing.clamped(CGSize(width: 10, height: 180)).width, 200, "a drag still reaches this page's least")
+    }
+
+    /// Bento in AIMP 5.40: its basic view takes the window to the width it fixes, from 800 px too, and the next view
+    /// grows it from there to its own least.
+    func testATurnToAPageThatFixesItsWidthTakesIt() throws {
+        let skin = try sizableDeck()
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        sizing.canvas = sizing.clamped(CGSize(width: 500, height: 180))
+        refit(&sizing, skin, page(2, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 150, height: 180))
+        refit(&sizing, skin, page(1, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 180))
+    }
+
+    /// Groover maximized in AIMP 5.40 stays maximized on every page, and restores to the 1300x700 it had. A page
+    /// that fixes its width takes the window out of it.
+    func testAMaximizedFormStaysMaximizedThroughATurn() throws {
+        let skin = try sizableDeck()
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        sizing.canvas = sizing.clamped(CGSize(width: 500, height: 180))
+        let area = CGRect(origin: .zero, size: screen)
+        _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+        for turned in [1, 0] {
+            refit(&sizing, skin, page(turned, of: "Pages"), pages: true, shown: false)
+            XCTAssertTrue(sizing.isMaximized)
+            XCTAssertEqual(sizing.canvas, screen)
+        }
+        _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 500, height: 180))
+        _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+        refit(&sizing, skin, page(2, of: "Pages"), pages: true, shown: false)
+        XCTAssertFalse(sizing.isMaximized)
+        XCTAssertEqual(sizing.canvas.width, 150)
+    }
+
+    /// The most a side grows without a `SizeMaximal` is four times its least: a turn to a page of a small least does
+    /// not take a window already bigger than that down to it.
+    func testATurnToAPageOfASmallLeastDoesNotShrinkTheWindow() throws {
+        let skin = try sizableDeck()
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        refit(&sizing, skin, page(1, of: "Pages"), pages: true, shown: false)
+        sizing.canvas = sizing.clamped(CGSize(width: 1_100, height: 560))
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1_100, height: 560))
+        refit(&sizing, skin, page(0, of: "Pages"), pages: true, shown: false)
+        XCTAssertEqual(sizing.minimum.width, 200, "four times it is 800")
+        XCTAssertEqual(sizing.canvas, CGSize(width: 1_100, height: 560))
     }
 }

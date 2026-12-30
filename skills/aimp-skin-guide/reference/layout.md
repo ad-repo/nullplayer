@@ -305,6 +305,14 @@ keys are their state's fill seen through a glyph (133 corpus skins).
   turns in 8 installed skins grow a form (Flo 4K, Kantaris-Teyp's speakers, GP Equalizer, Eclipse's
   options, AIMP Modern's visualization, Ora Mulih's editor; 2026-12-14, not checked in AIMP but
   Flo's).
+- A page turned in a form the user sizes keeps the window's size (`AIMPSkinSizing.turn`): grown to the
+  pages' least, held to a width they fix, else as the user left it. AIMP 5.40: Groover sized to 1200x900 or
+  1300x700 is that on every page, at 1172 wide grows to its equalizer page's 1182 and stays there on the
+  next, and maximized stays maximized and restores to the size it had; Bento goes from 800 px to its basic
+  view's fixed 346 and grows from there to its other views' least, 483 and 701. A skin that wants a page's
+  own size sets it: A4's layout keys put the deck back to its least from any size. A docked form shown or
+  hidden, or a layout counter moved, takes the new natural width and its height by the room it moved; the
+  width is not checked in AIMP for a form the user has widened.
 - A control's `BlendingModeOpacity` (0–255) is its opacity until a script fades it (75 corpus
   skins; Soot's 0 over its swipe surfaces); `BlendingMode` `bmAddition` adds.
 - A `Bindings/link` with `TargetPin="Visibility"` hides when its value is 0. The value is its

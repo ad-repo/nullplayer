@@ -117,6 +117,22 @@ final class AIMPSkinDockSiteWidthTests: XCTestCase {
         XCTAssertEqual(view.sizing.canvas, CGSize(width: 206, height: 100), "undocked, the room given back")
     }
 
+    /// A window the user sizes follows its docked playlist too: a page turned keeps the user's size
+    /// (`AIMPSkinPageTurnSizeTests`), a docked form hidden gives its room back.
+    @MainActor func testAWindowTheUserSizesGivesBackTheSitesRoom() throws {
+        let view = AIMPSkinMainView(frame: CGRect(x: 0, y: 0, width: 400, height: 100))
+        view.scheduler.timing = .probe(clock: nil)
+        let runtime = AIMPSkinRuntime(skin: try skin(sizable: true), player: .probe)
+        runtime.scripts.timing = .inline
+        view.runtime = runtime
+        let opened = view.sizing.canvas.width
+        runtime.setVisible("PL", false)
+        let hidden = view.sizing.canvas.width
+        XCTAssertLessThan(hidden, opened)
+        runtime.setVisible("PL", true)
+        XCTAssertGreaterThan(view.sizing.canvas.width, hidden)
+    }
+
     /// A playlist that starts hidden leaves the site out of the opening width, and takes its room
     /// when shown.
     func testAPlaylistThatStartsHiddenTakesItsRoomWhenShown() throws {
