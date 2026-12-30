@@ -355,7 +355,7 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
     /// Ends every render path: returns the frame's semaphore slot once the GPU is done with it.
     private func commit(_ commandBuffer: MTLCommandBuffer, presenting drawable: CAMetalDrawable) {
         commandBuffer.addCompletedHandler { [inFlightSemaphore] _ in inFlightSemaphore.signal() }
-        // For a tap turned on or off since: the next drawable is the first one that can be copied.
+        // A tap switched since the last frame: the next drawable is the first one it can copy.
         syncFramebufferOnly()
         frameTap.copy(drawable.texture, in: commandBuffer)
         commandBuffer.present(drawable)
@@ -2298,15 +2298,15 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         return ekgTraceSourceIsA ? (a, b) : (b, a)
     }
 
-    /// framebufferOnly is off only while vis_classic is the mode or `frameTap` copies the frames out. vis_classic copies its frame into the
-    /// drawable (renderVisClassicExact), and Metal rejects that copy into a framebufferOnly texture
-    /// ("destinationTexture must not be a framebufferOnly texture"); the debug layer aborts on it. Every other
-    /// mode only renders into the drawable, so it keeps the framebufferOnly layer. Called wherever qualityMode
-    /// changes, and with every frame; metalLayer may not exist yet (commonInit runs before setupMetal, which calls this again).
+    /// framebufferOnly is off only while something copies: vis_classic into the drawable (renderVisClassicExact),
+    /// or the frame tap out of it. Metal rejects either on a framebufferOnly texture. Runs on both threads, so the mode
+    /// is read and the layer written under dataLock. metalLayer may not exist yet (commonInit runs before setupMetal).
     private func syncFramebufferOnly() {
         guard let metalLayer else { return }
-        let copies = frameTap.isOn || dataLock.withLock { renderQualityMode } == .visClassicExact
-        if metalLayer.framebufferOnly == copies { metalLayer.framebufferOnly = !copies }
+        dataLock.withLock {
+            let copies = frameTap.isOn || renderQualityMode == .visClassicExact
+            if metalLayer.framebufferOnly == copies { metalLayer.framebufferOnly = !copies }
+        }
     }
 
     /// Render vis_classic exact mode: CPU frame generation in C++ core, then blit to drawable.
@@ -2314,8 +2314,6 @@ class SpectrumAnalyzerView: NSView, GPUPicturedView {
         // A drawable vended before the switch to vis_classic is still framebufferOnly, and the blit below
         // would fail on it. Skip that one frame; the next drawable is not framebufferOnly.
         guard !drawable.texture.isFramebufferOnly else {
-            // No commit follows to put the layer right, should the last frame of another mode have set it after the switch.
-            syncFramebufferOnly()
             inFlightSemaphore.signal()
             return
         }
