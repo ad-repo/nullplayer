@@ -153,7 +153,7 @@ extension PlexampSkinMainView {
                 stage.machine.runHandler("onTap", [.record(["node": node, "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
             }
         }
-        let written = n.type == "text" ? Self.textAction(n) : shown?.text("action", of: n) ?? ""
+        let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
         guard let action = PlexampAction(key: written, queueIndex: n.queueIndex) else { return }
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }

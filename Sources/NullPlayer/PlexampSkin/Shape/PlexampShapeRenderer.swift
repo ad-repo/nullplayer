@@ -1,6 +1,7 @@
 import CoreGraphics
 import IOSurface
 import Metal
+import MetalPerformanceShaders
 
 /// Draws the player's planes on a shape's meshes, into the surface the window shows.
 ///
@@ -10,16 +11,23 @@ final class PlexampShapeRenderer {
     private let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
+    private let haloPipeline: MTLRenderPipelineState
     private static let samples = 4
     /// The multisampled picture the edges are smoothed in, kept while the window keeps its size.
     private var smooth: MTLTexture?
+    /// Each plane blurred for its halo, kept as `smooth` is.
+    private var blurs: [PlexampPlane.Kind: MTLTexture] = [:]
+    /// The halo's blur, in window points (its sigma).
+    private static let haloBlur: CGFloat = 4
 
     init?() {
         guard let device = PlexampBufferPool.device, let queue = device.makeCommandQueue(),
-              let pipeline = PlexampShaderPipelines.shared.shapePipeline(device, samples: Self.samples) else { return nil }
+              let pipeline = PlexampShaderPipelines.shared.shapePipeline(device, samples: Self.samples),
+              let haloPipeline = PlexampShaderPipelines.shared.shapePipeline(device, samples: Self.samples, isHalo: true) else { return nil }
         self.device = device
         self.queue = queue
         self.pipeline = pipeline
+        self.haloPipeline = haloPipeline
     }
 
     /// Draws `planes` over a clear `surface` standing for a window of `window` points, and waits for it: on the frame
@@ -29,6 +37,8 @@ final class PlexampShapeRenderer {
         format.usage = .renderTarget
         guard let target = device.makeTexture(descriptor: format, iosurface: surface, plane: 0), let smooth = smoothTexture(like: format),
               let commands = queue.makeCommandBuffer() else { return false }
+        let halos = Set(meshes.filter(\.isHalo).map(\.plane))
+        for kind in halos { planes[kind].map { blur($0, kind, pixelRatio: CGFloat($0.texture.width) / player.width, commands) } }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = smooth
         pass.colorAttachments[0].resolveTexture = target
@@ -36,7 +46,6 @@ final class PlexampShapeRenderer {
         pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
         pass.colorAttachments[0].storeAction = .multisampleResolve
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
-        encoder.setRenderPipelineState(pipeline)
         var sizes = SIMD4(Float(window.width), Float(window.height), Float(player.width), Float(player.height))
         encoder.setVertexBytes(&sizes, length: MemoryLayout.size(ofValue: sizes), index: 1)
         for mesh in meshes {
@@ -44,13 +53,40 @@ final class PlexampShapeRenderer {
                   let vertices = device.makeBuffer(bytes: mesh.vertices, length: MemoryLayout<PlexampShapeMesh.Vertex>.stride * mesh.vertices.count),
                   let indices = device.makeBuffer(bytes: mesh.indices, length: MemoryLayout<UInt32>.stride * mesh.indices.count) else { continue }
             encoder.setVertexBuffer(vertices, offset: 0, index: 0)
-            encoder.setFragmentTexture(plane.texture, index: 0)
+            if mesh.isHalo {
+                guard let backdrop = planes[.backdrop], let blur = blurs[mesh.plane] else { continue }
+                var margin = SIMD2(Float(blur.width) / Float(plane.texture.width), Float(blur.height) / Float(plane.texture.height)) / 2 - 0.5
+                encoder.setRenderPipelineState(haloPipeline)
+                encoder.setFragmentTexture(backdrop.texture, index: 0)
+                encoder.setFragmentTexture(blur, index: 1)
+                encoder.setFragmentBytes(&margin, length: MemoryLayout.size(ofValue: margin), index: 0)
+            } else {
+                encoder.setRenderPipelineState(pipeline)
+                encoder.setFragmentTexture(plane.texture, index: 0)
+            }
             encoder.drawIndexedPrimitives(type: .triangle, indexCount: mesh.indices.count, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0)
         }
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
         return commands.status == .completed
+    }
+
+    /// A plane blurred into `blurs`, with `haloReach` round it.
+    private func blur(_ plane: PlexampPlane, _ kind: PlexampPlane.Kind, pixelRatio: CGFloat, _ commands: MTLCommandBuffer) {
+        let margin = Int((PlexampShapeMesh.haloReach * pixelRatio).rounded())
+        let width = plane.texture.width + margin * 2, height = plane.texture.height + margin * 2
+        if blurs[kind]?.width != width || blurs[kind]?.height != height {
+            let format = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+            format.usage = [.shaderRead, .shaderWrite]
+            format.storageMode = .private
+            blurs[kind] = device.makeTexture(descriptor: format)
+        }
+        guard let target = blurs[kind] else { return }
+        let gaussian = MPSImageGaussianBlur(device: device, sigma: Float(Self.haloBlur * pixelRatio))
+        gaussian.edgeMode = .zero
+        gaussian.offset = MPSOffset(x: -margin, y: -margin, z: 0)
+        gaussian.encode(commandBuffer: commands, sourceTexture: plane.texture, destinationTexture: target)
     }
 
     private func smoothTexture(like target: MTLTextureDescriptor) -> MTLTexture? {

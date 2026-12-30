@@ -119,6 +119,7 @@ final class PlexampSkinMainView: NSView {
     /// The bar and the resize corner a shaped window has in place of a title bar.
     let shapeControls = PlexampShapeControls()
     let shapeShadow = SkinWindowShadow()
+    private var shadowTaken = Date.distantPast
     /// The picture on screen, which a shaped window's shadow takes its outline from.
     private(set) var shownSurface: IOSurface?
     /// The part of the shape the button went down on, for the drag that follows (`viewPoint`).
@@ -347,32 +348,17 @@ final class PlexampSkinMainView: NSView {
             pictureSize = drawnSize
             shownSurface = image
             CATransaction.commit()
-            if isNewSize { shapeShadow.invalidateShape("size") }
+            // An outline that moves with the skin is taken again once a second: each is a copy of the picture.
+            if isNewSize || (shape == .unboxed && Date().timeIntervalSince(shadowTaken) > 1) {
+                shadowTaken = Date()
+                shapeShadow.invalidateShape(isNewSize ? "size" : "outline")
+            }
         }
         lastDrawn = Date()
         actions += done.actions
     }
 
     // MARK: - Hit testing
-
-    /// What a tap on a text does: its `action`, `""` for nothing; without one, a text showing `{end}`
-    /// switches it and one showing the track's words opens the menu (skins.md § `text`: `action`).
-    static func textAction(_ n: PlexampSceneNode) -> String {
-        if let action = n.node.properties["action"] as? String { return action }
-        let text = (n.node.properties["text"] as? String) ?? ""
-        if text.contains("{end}") { return "endFormat" }
-        if ["{title}", "{artist}", "{album}", "{albumYear}"].contains(where: text.contains) { return "menu" }
-        return ""
-    }
-
-    static func isControl(_ n: PlexampSceneNode) -> Bool {
-        switch n.type {
-        case "button", "seek", "seekprint", "volume", "dial": return true
-        case "text": return !Self.textAction(n).isEmpty
-        case "widget": return PlexampRatingWidget.isOne(n)
-        default: return n.node.properties["role"] as? String == "button"
-        }
-    }
 
     /// The topmost control under a view point: the last drawn wins, a child over its parent; in the
     /// queue's column, or under the player once the page is scrolled into it, the queue's.
@@ -390,7 +376,7 @@ final class PlexampSkinMainView: NSView {
             }
             let p = CGPoint(x: q.x, y: q.y + inner - dy)
             for child in n.children.reversed() { if let found = search(child, p, inner, area) { return found } }
-            return Self.isControl(n) && area(n).contains(q) ? (n, dy) : nil
+            return n.isControl && area(n).contains(q) ? (n, dy) : nil
         }
         func found(_ scene: PlexampScene?, origin: CGPoint, scroll: CGFloat) -> Hit? {
             let base = { (v: NSPoint) in CGPoint(x: (v.x - origin.x) / s, y: (v.y - origin.y) / s + scroll) }

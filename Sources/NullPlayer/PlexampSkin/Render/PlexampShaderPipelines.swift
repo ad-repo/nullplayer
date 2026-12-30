@@ -21,7 +21,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     private let lock = NSLock()
     private var states: [String: State] = [:]
     private var builtins: [String: MTLComputePipelineState] = [:]
-    private var shapes: [UInt64: MTLRenderPipelineState] = [:]
+    private var shapes: [String: MTLRenderPipelineState] = [:]
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
     /// background queue and `pending` until then. Otherwise it is built now, and a shader still compiling aside
@@ -57,8 +57,10 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     }
 
     /// What a shape's meshes are drawn with (`PlexampShapeRenderer`): a plane's premultiplied picture over what is there.
-    func shapePipeline(_ device: MTLDevice, samples: Int) -> MTLRenderPipelineState? {
-        if let made = lock.withLock({ shapes[device.registryID] }) { return made }
+    /// `isHalo`: the backdrop's colours round what is on the plane, from its blurred alpha.
+    func shapePipeline(_ device: MTLDevice, samples: Int, isHalo: Bool = false) -> MTLRenderPipelineState? {
+        let fragment = isHalo ? "plexamp_halo_fragment" : "plexamp_shape_fragment", key = "\(device.registryID)/" + fragment
+        if let made = lock.withLock({ shapes[key] }) { return made }
         let source = """
         #include <metal_stdlib>
         using namespace metal;
@@ -76,11 +78,21 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             return plane.sample(s, in.flat);
         }
+        // `margin`: how far the blur goes past the plane, in planes.
+        fragment float4 plexamp_halo_fragment(Corner in [[stage_in]], texture2d<float> backdrop [[texture(0)]],
+                                              texture2d<float> blur [[texture(1)]], constant float2 &margin [[buffer(0)]]) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            float near = blur.sample(s, (in.flat + margin) / (1 + 2 * margin)).a;
+            // Thin strokes leave little in the blur, so it rises fast, but from nothing: a hard edge makes a plate of it.
+            // Under 0.03 there is none, as a faint shading over the whole player would get a veil, and any alpha takes clicks.
+            float a = 0.8 * (1 - exp(-4 * near)) * smoothstep(0.03, 0.25, near);
+            return float4(backdrop.sample(s, in.flat).rgb * a, a);
+        }
         """
         guard let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = library.makeFunction(name: "plexamp_shape_vertex")
-        d.fragmentFunction = library.makeFunction(name: "plexamp_shape_fragment")
+        d.fragmentFunction = library.makeFunction(name: fragment)
         d.rasterSampleCount = samples
         guard let color = d.colorAttachments[0] else { return nil }
         color.pixelFormat = .bgra8Unorm
@@ -88,7 +100,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
         (color.sourceRGBBlendFactor, color.sourceAlphaBlendFactor) = (.one, .one)
         (color.destinationRGBBlendFactor, color.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, .oneMinusSourceAlpha)
         guard let pipeline = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
-        lock.withLock { shapes[device.registryID] = pipeline }
+        lock.withLock { shapes[key] = pipeline }
         return pipeline
     }
 

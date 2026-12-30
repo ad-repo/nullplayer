@@ -59,7 +59,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
     }
 
     /// A copy of a surface's pixels, for the shadow's outline.
-    private static func picture(_ surface: IOSurface) -> CGImage? {
+    static func picture(_ surface: IOSurface) -> CGImage? {
         surface.lock(options: .readOnly, seed: nil)
         defer { surface.unlock(options: .readOnly, seed: nil) }
         return CGContext(data: surface.baseAddress, width: surface.width, height: surface.height, bitsPerComponent: 8,

@@ -29,6 +29,17 @@ clear room round them. Put back together, 97 are within 0.2 of Boxed's frame (me
 Morphogen 4.3, Kaleido 1.6 and Contact 1.4 have blurs, blends or overlays that need the backdrop under them.
 Planes cost 0.3 ms a frame more than one picture (debug build, 960×640 at 2x: Glass 8.4 to 8.6, Lava 9.6 to 10.3).
 
+## Unboxed
+
+The player and queue planes with no backdrop. Under each lies a **halo** (`PlexampShapeMesh.isHalo`): the backdrop itself,
+shown through the plane's blurred alpha and fading out 16 points round it. It is dark round Vinyl's words and light round
+Lava's, since a skin's words were made to be read on its backdrop; a black halo hid the dark words of about half the corpus.
+Blurred alpha under 0.03 gets none, or a shade over the whole player (AmpBoy's, 11%) turns into a veil; AmpBoy keeps a faint one.
+
+All 101 skins were looked at on 2026-12-30 (`PlexampPlanesTests` with `PLEXAMP_RENDER_OUT` writes `<skin>-unboxed.png`). None
+needs a layer kept: Cassette stands without its deck. A queue column that paints its own ground (9x, Swiss) stays a panel.
+Bleeding Edge and Splat don't split and are greyed out (`suits`); the test fails if the list and the corpus disagree.
+
 ## Clicks through the clear parts
 
 Which window a click goes to is decided by the window server, before the app hears of it. Measured 2026-12-30 on macOS 27
@@ -46,6 +57,8 @@ with test windows, by `NSWindow.windowNumber(at:belowWindowWithWindowNumber:)` a
 So a shape is drawn off-screen and shown as Boxed's frames are, its window is borderless, and its controls are small
 subviews. **Never give the player a `CAMetalLayer`, an `MTKView` or a full-size sublayer.** Any alpha at all, 1/255 too, is
 the window's: a soft edge or a halo takes clicks, and a shadow has to be `SkinWindowShadow`'s own window.
+A control takes clicks all over, its clear parts too: `padControls` lays black at 1/255 under each one's frame, or a queue
+row would be missed between its words and the click go to the app behind. Not under one over half the player.
 `ignoresMouseEvents` is never written on a skin's window: written once, even `false`, it ends all this for good.
 
 ## Rules
@@ -55,8 +68,8 @@ the window's: a soft edge or a halo takes clicks, and a shadow has to be `SkinWi
   a bug in a shape.
 - A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end.
 - A shape's frame is shown when its planes change. One that moves by itself has to say so, or a skin at rest stops it.
-- The shadow's outline is taken again only when the picture's size changes. A shape whose outline moves, or that shows no
-  backdrop, has to ask for it (`shapeShadow.invalidateShape`), or an old outline shows through its translucent parts.
+- The shadow's outline is taken again when the picture's size changes, and once a second for Unboxed, whose outline moves
+  with the skin (`settle`). Another shape whose outline moves has to ask as well, or an old one shows through.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps and no docked window follows.

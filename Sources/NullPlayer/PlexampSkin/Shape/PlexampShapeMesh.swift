@@ -20,15 +20,23 @@ struct PlexampShapeMesh {
     }
 
     let plane: PlexampPlane.Kind
+    /// Not the plane but a soft edge round what is on it, in the backdrop's own colours: what keeps a skin's words and
+    /// keys readable with no backdrop under them, dark round light ones and light round dark ones.
+    let isHalo: Bool
+    /// How far a halo goes past the player's edges, in window points.
+    static let haloReach: CGFloat = 16
     let vertices: [Vertex]
     let indices: [UInt32]
 
-    /// A player of `size` cut into `columns` by `rows` cells, each corner put where `place` says.
-    init(_ plane: PlexampPlane.Kind, player size: CGSize, columns: Int = 1, rows: Int = 1, place: (CGPoint) -> SIMD4<Float>) {
+    /// A player of `size` (a halo, with `haloReach` round it) cut into `columns` by `rows` cells, each corner put where
+    /// `place` says.
+    init(_ plane: PlexampPlane.Kind, isHalo: Bool = false, player size: CGSize, columns: Int = 1, rows: Int = 1, place: (CGPoint) -> SIMD4<Float>) {
         self.plane = plane
+        self.isHalo = isHalo
+        let area = CGRect(origin: .zero, size: size).insetBy(dx: isHalo ? -Self.haloReach : 0, dy: isHalo ? -Self.haloReach : 0)
         vertices = (0...rows).flatMap { row in
             (0...columns).map { column in
-                let p = CGPoint(x: size.width * CGFloat(column) / CGFloat(columns), y: size.height * CGFloat(row) / CGFloat(rows))
+                let p = CGPoint(x: area.minX + area.width * CGFloat(column) / CGFloat(columns), y: area.minY + area.height * CGFloat(row) / CGFloat(rows))
                 return Vertex(place: place(p), flat: SIMD2(Float(p.x), Float(p.y)))
             }
         }

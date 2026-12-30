@@ -173,7 +173,40 @@ final class PlexampSkinStage {
             Self.useWindowPoints(ctx, pixelRatio)
             return ctx
         }
+        if drawn { padControls(planes) }
         return drawn ? planes : nil
+    }
+
+    /// Lays the faintest black there is under every control, all over it: macOS gives a click on a clear pixel to the
+    /// window behind, so a queue row would take one on its words alone. Not one over most of the player, which would be a
+    /// window again.
+    private func padControls(_ planes: PlexampPlanes) {
+        guard let layout, let player = lastScene else { return }
+        func pad(_ kind: PlexampPlane.Kind, _ scene: PlexampScene, at origin: CGPoint, scroll: CGFloat) {
+            guard let ctx = planes[kind]?.context else { return }
+            let box = layout.column == nil ? nil : scrollsBox
+            func walk(_ n: PlexampSceneNode) {
+                ctx.saveGState()
+                defer { ctx.restoreGState() }
+                if let box, box.node === n.node {
+                    ctx.clip(to: box.frame)
+                    ctx.translateBy(x: 0, y: -columnScroll)
+                }
+                if n.isControl, n.frame.width * n.frame.height < scene.size.width * layout.metrics.layoutSize.height / 2 { ctx.fill(n.frame) }
+                n.children.forEach(walk)
+            }
+            ctx.saveGState()
+            ctx.setBlendMode(.destinationOver)
+            ctx.setFillColor(CGColor(gray: 0, alpha: 1.01 / 255))
+            ctx.translateBy(x: origin.x, y: origin.y)
+            ctx.scaleBy(x: layout.scale, y: layout.scale)
+            ctx.translateBy(x: 0, y: -scroll)
+            walk(scene.root)
+            ctx.restoreGState()
+        }
+        let page = layout.metrics.layoutSize.height
+        pad(.player, player, at: layout.player.origin, scroll: layout.column == nil ? scroll : 0)
+        if let below = lastBelow { pad(.queue, below, at: layout.column?.origin ?? .zero, scroll: layout.column == nil ? scroll - page : 0) }
     }
 
     /// Runs the program, lays the player out and paints it with its queue beside or under it, each part on the canvas it

@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P54.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P55.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -45,12 +45,12 @@ its mockup before the next one starts.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P48 | **Unboxed: the backdrop dropped, a halo behind loose text and keys.** The first shape a release offers, so the Shape menu appears with it (and in `user-guide`). Needs a table of corrections for skins whose backdrop layer is the device's body (Cassette) or whose overlay (a grain, a vignette) covers the window, and greying out for the two of 101 that don't split (`PlexampPlanesTests`) | 99 | the mockup's look on Vinyl and GBA SP, every offered corpus skin looked at, clicks through the gaps |
 | P49 | **Song-shaped and Membrane.** An outline from the track's loudness (`WaveformCacheService`), sought by its edge, a plain ring while there is none; a sheet of springs that swells with the bass (`PlexampSkinAudio`). Both move by themselves, so a frame has to be shown when only its mesh changed | 101 | 60 fps at 960x640, still under Reduce Motion |
 | P50 | **Solid and Gatefold.** Front, back (the queue) and thickness, turned by dragging the body; two hinged panels that close to the cover. The renderer has no depth buffer or face culling yet | 101 | the queue used on the back and on the second panel |
 | P51 | **Diorama.** Planes at depths following the pointer, optionally the Mac's tilt (`MarbleTilt`). A press has to go on to the plane behind where the front one is clear there | 99 | every control reached at the pointer's extremes |
 | P52 | **Spill.** The backdrop drawn past the window and feathered out, by `paintColumnBackdrop`'s wider pass | 99 | the mockup's look on Haight and Flurry (without its settling snow) |
 | P53 | **Scatter.** Pieces in windows of their own, places kept for each skin, and Put It Back Together | 99 | pieces moved, kept through a restart and put back |
+| P54 | **GBA SP folds in Unboxed.** The mockup's handheld closes and opens on a click, its lid turning on the hinge; the player's only stands on the desktop. Needs the skin's lid and base told apart (a cut at the hinge, for this skin alone) and a place to click that is no control | 1 | the mockup's fold, every key reached when open |
 
 ## Phase 3 — the rest
 

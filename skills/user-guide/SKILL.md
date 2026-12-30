@@ -69,6 +69,11 @@ by scrolling or the skin's queue key, unless the skin sets its place itself. The
 the whole list, and is the only queue with the built-in skin, which has none. **Light Theme** asks
 for a skin's light colours; a skin made only dark, the built-in one included, stays as it is. **Skin
 Settings** holds the options a skin offers.
+**Shape** gives the worn skin's window a shape, remembered for each skin. **Boxed** is the ordinary window. **Unboxed**
+drops the window and the skin's background: its record, keys and words sit on the desktop, and clicks between them go to
+what is behind. Drag any part of the skin that isn't a control to move it; with the pointer over it, a small bar at the top
+has minimize and Shape, and the bottom right corner resizes. Unboxed is greyed out for a skin that is one picture from
+edge to edge (Bleeding Edge, Splat).
 NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.
 

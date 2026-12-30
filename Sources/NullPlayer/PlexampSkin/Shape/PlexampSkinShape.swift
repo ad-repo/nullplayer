@@ -5,6 +5,8 @@ import Foundation
 enum PlexampSkinShape: String, CaseIterable {
     /// The skin fills one opaque, resizable window, as in Plexamp desktop.
     case boxed
+    /// The skin's objects alone on the desktop: no backdrop, and a halo of it round them.
+    case unboxed
     #if DEBUG
     /// The player as Boxed shows it, but through a shape's planes, meshes and clear window: what the machinery is tested with.
     case flat
@@ -13,6 +15,7 @@ enum PlexampSkinShape: String, CaseIterable {
     var title: String {
         switch self {
         case .boxed: return "Boxed"
+        case .unboxed: return "Unboxed"
         #if DEBUG
         case .flat: return "Flat (test)"
         #endif
@@ -23,6 +26,7 @@ enum PlexampSkinShape: String, CaseIterable {
     var room: CGFloat {
         switch self {
         case .boxed: return 0
+        case .unboxed: return 32
         #if DEBUG
         case .flat: return 40
         #endif
@@ -34,14 +38,23 @@ enum PlexampSkinShape: String, CaseIterable {
     func meshes(player size: CGSize) -> [PlexampShapeMesh] {
         switch self {
         case .boxed: return []
+        case .unboxed: return [flat(.player, isHalo: true, size), flat(.queue, isHalo: true, size), flat(.player, size), flat(.queue, size)]
         #if DEBUG
-        case .flat:
-            return PlexampPlane.Kind.allCases.map { kind in
-                PlexampShapeMesh(kind, player: size) { SIMD4(Float($0.x + room), Float($0.y + room), 0, 1) }
-            }
+        case .flat: return PlexampPlane.Kind.allCases.map { flat($0, size) }
         #endif
         }
     }
+
+    /// A plane where Boxed has it, inside the room.
+    private func flat(_ plane: PlexampPlane.Kind, isHalo: Bool = false, _ size: CGSize) -> PlexampShapeMesh {
+        PlexampShapeMesh(plane, isHalo: isHalo, player: size) { SIMD4(Float($0.x + room), Float($0.y + room), 0, 1) }
+    }
+
+    /// The skins that are one picture from edge to edge, by name: with no backdrop to part from they have no objects.
+    private static let unsplit: Set<String> = ["Bleeding Edge", "Splat"]
+
+    /// Whether the shape makes anything of a skin.
+    func suits(_ skin: String) -> Bool { self != .unboxed || !Self.unsplit.contains(skin) }
 
     // MARK: - Each skin's choice
 

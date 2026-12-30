@@ -4,6 +4,7 @@ import XCTest
 
 /// The player drawn in planes for a shape (`PlexampSkinStage.planes`), over the corpus: put back together they are the
 /// frame Boxed shows, but for what reads or covers the layers under it. Prints `PLEXAMP_PLANES <skin> …` a skin.
+@MainActor
 final class PlexampPlanesTests: XCTestCase {
     private static let size = CGSize(width: 960, height: 640)
 
@@ -14,7 +15,7 @@ final class PlexampPlanesTests: XCTestCase {
         let out = env["PLEXAMP_RENDER_OUT"].map { URL(fileURLWithPath: $0) }
         let urls = try PlexampCorpus.skinURLs().filter { only?.contains($0.deletingPathExtension().lastPathComponent) ?? true }
         try PlexampFixture.ensureIcons()
-        let shaders = PlexampShaderRuntime()
+        let shaders = PlexampShaderRuntime(), state = PlexampFrameState()
         var split = 0
         for url in urls {
             let name = url.deletingPathExtension().lastPathComponent
@@ -39,13 +40,19 @@ final class PlexampPlanesTests: XCTestCase {
             let clear = pictures.map { $0.map(Self.clearShare) ?? 1 }
             // Where a skin paints nothing (Glass's queue column) the backdrop is Boxed's black, or the desktop shows through.
             XCTAssertEqual(clear[0], 0, "\(name)'s backdrop has holes")
-            // Split in two: a player with room round its objects.
+            // Split in two: a player with room round its objects. The shapes that need one are greyed out for the others.
             if clear[1] > 0.05 { split += 1 }
+            XCTAssertEqual(PlexampSkinShape.unboxed.suits(shaped.skin.name), clear[1] > 0.05, name)
             print("PLEXAMP_PLANES \(name) off=\(String(format: "%.2f", off)) clear=" + clear.map { String(format: "%.2f", $0) }.joined(separator: "/"))
             if let out {
                 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
                 for (kind, picture) in zip(PlexampPlane.Kind.allCases, pictures) {
                     if let picture { try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(kind).png")) }
+                }
+                let shape = PlexampSkinShape.unboxed, window = CGSize(width: Self.size.width + shape.room * 2, height: Self.size.height + shape.room * 2)
+                if let surface = state.surface(planes, on: shape.meshes(player: Self.size), player: Self.size, window: window, pixelRatio: 1),
+                   let picture = PlexampSkinMainView.picture(surface) {
+                    try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-unboxed.png"))
                 }
             }
         }

@@ -70,6 +70,36 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertLessThanOrEqual(most, 2)
     }
 
+    /// Unboxed shows the objects and, close round them, the backdrop's own colour; the rest is clear, for clicks to go through.
+    func testUnboxedShowsTheObjectsInAHaloOfTheirBackdrop() throws {
+        try XCTSkipIf(PlexampBufferPool.device == nil, "needs a GPU")
+        let stage = PlexampSkinStage(skin: try skin("a", root: ["type": "box", "style": ["flex": 1, "padding": 100], "fill": "#204060", "children": [
+            ["type": "box", "style": ["width": 90, "height": 60], "fill": "#ff8000"],
+            // A key that draws nothing: a click on it is still the player's.
+            ["type": "button", "action": "next", "style": ["width": 40, "height": 20, "marginTop": 50]],
+        ]]))
+        let planes = try XCTUnwrap(stage.planes(window: size, pixelRatio: 2))
+        let object = try XCTUnwrap(stage.lastScene?.root.children.first?.frame), scale = try XCTUnwrap(stage.layout?.scale)
+        let box = object.applying(CGAffineTransform(scaleX: scale, y: scale))
+        let shape = PlexampSkinShape.unboxed, window = CGSize(width: size.width + shape.room * 2, height: size.height + shape.room * 2)
+        let surface = try XCTUnwrap(PlexampFrameState().surface(planes, on: shape.meshes(player: size), player: size, window: window, pixelRatio: 2))
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        /// Red, green, blue and alpha at a point of the player, premultiplied.
+        func pixel(_ x: CGFloat, _ y: CGFloat) -> [Int] {
+            let p = surface.baseAddress.assumingMemoryBound(to: UInt8.self) + Int((y + shape.room) * 2) * surface.bytesPerRow + Int((x + shape.room) * 2) * 4
+            return [2, 1, 0, 3].map { Int(p[$0]) }
+        }
+        XCTAssertEqual(pixel(box.midX, box.midY), [255, 128, 0, 255])
+        let halo = pixel(box.minX - 3, box.midY)
+        XCTAssertGreaterThan(halo[3], 60)
+        XCTAssertLessThan(halo[3], 255)
+        for (c, wanted) in zip(halo, [0x20, 0x40, 0x60]) { XCTAssertEqual(Double(c) / Double(halo[3]) * 255, Double(wanted), accuracy: 4) }
+        let key = try XCTUnwrap(stage.lastScene?.root.children.last?.frame).applying(CGAffineTransform(scaleX: scale, y: scale))
+        XCTAssertEqual(pixel(key.midX, key.midY), [0, 0, 0, 1])
+        for (x, y) in [(box.minX - 16, box.midY), (box.maxX + 16, box.midY), (box.midX, box.maxY + 16), (-20, box.midY)] { XCTAssertEqual(pixel(x, y), [0, 0, 0, 0], "\(x), \(y)") }
+    }
+
     func testEachSkinKeepsItsOwnShape() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampShapeTests"))
         defer { defaults.removePersistentDomain(forName: "PlexampShapeTests") }

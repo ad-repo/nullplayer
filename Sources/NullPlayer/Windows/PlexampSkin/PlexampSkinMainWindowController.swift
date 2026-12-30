@@ -150,6 +150,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         set { window?.setFrame(DockingGeometry.windowFrame(forDockingFrame: newValue, insets: skinView.dockingInsets), display: true) }
     }
 
+    var wornSkinName: String? { skinView.skin?.name }
+
     /// The worn skin's shape; nil with no skin.
     var chosenShape: PlexampSkinShape? { skinView.skin.map { PlexampSkinShape.chosen(for: $0.name) } }
 

@@ -40,7 +40,7 @@ extension PlexampSkinMainView {
                 defer { n.children.forEach { visit($0, inBox: inBox) } }
                 let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume" || n.type == "dial"
                 let rates = PlexampRatingWidget.isOne(n)
-                guard Self.isControl(n), slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
+                guard n.isControl, slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
                 let rowName = n.entry.map { e -> String in
                     let title = PlexampBuiltins.member(e, "title").text, artist = PlexampBuiltins.member(e, "artist").text
                     return artist.isEmpty ? title : "\(title), \(artist)"

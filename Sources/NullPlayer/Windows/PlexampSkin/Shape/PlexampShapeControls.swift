@@ -25,6 +25,8 @@ final class PlexampShapeControls {
                 .withSymbolConfiguration(.init(pointSize: 13, weight: .bold)) else { continue }
             let button = NSButton(image: image, target: self, action: action)
             button.isBordered = false
+            // Scaled down, the minus is a dot.
+            button.imageScaling = .scaleNone
             button.contentTintColor = .white
             button.toolTip = label
             button.setAccessibilityLabel(label)
