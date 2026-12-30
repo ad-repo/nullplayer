@@ -100,24 +100,39 @@ final class PlexampShapeTests: XCTestCase {
         for (x, y) in [(box.minX - 16, box.midY), (box.maxX + 16, box.midY), (box.midX, box.maxY + 16), (-20, box.midY)] { XCTAssertEqual(pixel(x, y), [0, 0, 0, 0], "\(x), \(y)") }
     }
 
-    func testEachSkinKeepsItsOwnShape() throws {
+    /// One shape for every skin it suits, until each is let keep its own.
+    func testOneShapeForAllSkinsOrEachItsOwn() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampShapeTests"))
         defer { defaults.removePersistentDomain(forName: "PlexampShapeTests") }
-        PlexampSkinShape.flat.choose(for: "a", in: defaults)
-        XCTAssertEqual(PlexampSkinShape.chosen(for: "a", in: defaults), .flat)
-        XCTAssertEqual(PlexampSkinShape.chosen(for: "b", in: defaults), .boxed)
+        func chosen(_ skin: String) -> PlexampSkinShape { PlexampSkinShape.chosen(for: skin, in: defaults) }
+        XCTAssertEqual(chosen("a"), .boxed)
+        PlexampSkinShape.unboxed.choose(for: "a", in: defaults)
+        XCTAssertEqual(["a", "b", "Splat"].map(chosen), [.unboxed, .unboxed, .boxed], "Splat has nothing to unbox")
+        // Off and on again over a skin it doesn't suit boxes no other.
+        PlexampSkinShape.setPerSkin(true, wearing: "Splat", in: defaults)
+        PlexampSkinShape.setPerSkin(false, wearing: "Splat", in: defaults)
+        XCTAssertEqual(["a", "Splat"].map(chosen), [.unboxed, .boxed])
+
+        PlexampSkinShape.setPerSkin(true, wearing: "a", in: defaults)
+        XCTAssertEqual(["a", "b"].map(chosen), [.unboxed, .unboxed], "nothing changes until one is chosen")
         PlexampSkinShape.boxed.choose(for: "a", in: defaults)
-        XCTAssertEqual(PlexampSkinShape.chosen(for: "a", in: defaults), .boxed)
+        XCTAssertEqual(["a", "b"].map(chosen), [.boxed, .unboxed])
+
+        // Back to one for all: the worn skin's.
+        PlexampSkinShape.setPerSkin(false, wearing: "a", in: defaults)
+        XCTAssertEqual(["a", "b"].map(chosen), [.boxed, .boxed])
         // One a later version knows and this one doesn't.
-        defaults.set("moebius", forKey: "plexampSkinShape.a")
-        XCTAssertEqual(PlexampSkinShape.chosen(for: "a", in: defaults), .boxed)
+        defaults.set("moebius", forKey: "plexampSkinShape")
+        XCTAssertEqual(chosen("a"), .boxed)
     }
 
     /// The player stays where it is as its window takes a shape and gives it up, and is what is saved.
     func testThePlayerStaysPutAsItsWindowChangesShape() throws {
+        let keys = ["plexampSkinShape", "plexampSkinShapePerSkin", "plexampSkinShape.PlexampShapeTests skin"]
+        defer { keys.forEach(UserDefaults.standard.removeObject) }
+        keys.forEach(UserDefaults.standard.removeObject)
         let name = "PlexampShapeTests skin"
-        defer { PlexampSkinShape.boxed.choose(for: name) }
-        PlexampSkinShape.boxed.choose(for: name)
+        PlexampSkinShape.setPerSkin(true, wearing: name)
         let controller = PlexampSkinMainWindowController()
         controller.prepareForUITeardown()
         let window = try XCTUnwrap(controller.window)

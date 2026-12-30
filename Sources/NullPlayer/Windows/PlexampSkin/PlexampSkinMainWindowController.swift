@@ -157,7 +157,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     func chooseShape(_ shape: PlexampSkinShape) {
         guard let window, let skin = skinView.skin else { return }
-        shape.choose(for: skin.name)
+        // Boxed again, where the shared shape doesn't suit the skin, is no choice: it would box every other.
+        if shape != chosenShape { shape.choose(for: skin.name) }
         // A full-screen player is Boxed: it takes its shape as it leaves (`windowDidExitFullScreen`).
         if shape != .boxed, window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) } else { wearShape() }
     }

@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// What a Plexamp skin's window is shaped like: the listener's choice for each skin (Skins ▸ Plexamp ▸ Shape).
+/// What a Plexamp skin's window is shaped like: the listener's choice (Skins ▸ Plexamp ▸ Shape).
 enum PlexampSkinShape: String, CaseIterable {
     /// The skin fills one opaque, resizable window, as in Plexamp desktop.
     case boxed
@@ -56,15 +56,33 @@ enum PlexampSkinShape: String, CaseIterable {
     /// Whether the shape makes anything of a skin.
     func suits(_ skin: String) -> Bool { self != .unboxed || !Self.unsplit.contains(skin) }
 
-    // MARK: - Each skin's choice
+    // MARK: - The listener's choice
 
-    private static func key(_ skin: String) -> String { "plexampSkinShape." + skin }
+    /// One shape for every skin, unless `isPerSkin`: then a skin's own, and the shared one until it has one.
+    private static let sharedKey = "plexampSkinShape", perSkinKey = "plexampSkinShapePerSkin"
+    private static func key(_ skin: String) -> String { sharedKey + "." + skin }
 
+    static func isPerSkin(in defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: perSkinKey) }
+
+    /// The shape a skin wears: Boxed where the chosen one makes nothing of it.
     static func chosen(for skin: String, in defaults: UserDefaults = .standard) -> PlexampSkinShape {
-        defaults.string(forKey: key(skin)).flatMap(PlexampSkinShape.init) ?? .boxed
+        let shape = stored(for: skin, in: defaults)
+        return shape.suits(skin) ? shape : .boxed
+    }
+
+    private static func stored(for skin: String, in defaults: UserDefaults) -> PlexampSkinShape {
+        let own = isPerSkin(in: defaults) ? defaults.string(forKey: key(skin)) : nil
+        return (own ?? defaults.string(forKey: sharedKey)).flatMap(PlexampSkinShape.init) ?? .boxed
     }
 
     func choose(for skin: String, in defaults: UserDefaults = .standard) {
-        if self == .boxed { defaults.removeObject(forKey: Self.key(skin)) } else { defaults.set(rawValue, forKey: Self.key(skin)) }
+        defaults.set(rawValue, forKey: Self.isPerSkin(in: defaults) ? Self.key(skin) : Self.sharedKey)
+    }
+
+    /// Turns one shape for every skin on or off. The worn skin keeps the shape it has either way.
+    static func setPerSkin(_ isPerSkin: Bool, wearing skin: String, in defaults: UserDefaults = .standard) {
+        let shape = stored(for: skin, in: defaults)
+        defaults.set(isPerSkin, forKey: perSkinKey)
+        shape.choose(for: skin, in: defaults)
     }
 }

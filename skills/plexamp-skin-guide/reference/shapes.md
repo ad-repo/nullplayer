@@ -1,11 +1,12 @@
 # Plexamp skin shapes
 
-A Plexamp skin's window can take a shape, chosen for each skin (Skins ▸ Plexamp ▸ Shape). Boxed is Plexamp desktop's one
+A Plexamp skin's window can take a shape (Skins ▸ Plexamp ▸ Shape): one for all skins, or with *Same Shape for All
+Skins* off each its own. A skin the shape doesn't suit stays Boxed. Boxed is Plexamp desktop's one
 opaque window and the only thing the oracle can judge; everything here leaves it byte-identical.
 
 | What | Where |
 |---|---|
-| the shapes: name, room round the player, where their meshes go, each skin's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
+| the shapes: name, room round the player, where their meshes go, the listener's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
 | a frame in planes: backdrop, player, queue | `PlexampSkinStage.planes`, `PlexampSkin/Shape/PlexampPlanes.swift`, `PlexampPass` |
 | meshes, and the way through them and back | `PlexampSkin/Shape/PlexampShapeMesh.swift` |
 | the planes drawn on the meshes | `PlexampSkin/Shape/PlexampShapeRenderer.swift` |

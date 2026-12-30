@@ -37,6 +37,12 @@ extension MenuActions {
         controller.chooseShape(shape)
     }
 
+    /// Its `representedObject` is the worn skin's name.
+    @objc func togglePlexampSameShape(_ sender: NSMenuItem) {
+        guard let skin = sender.representedObject as? String else { return }
+        PlexampSkinShape.setPerSkin(!PlexampSkinShape.isPerSkin(), wearing: skin)
+    }
+
     /// A Skin Settings row: its `representedObject` is the setting's key and the value it sets.
     @objc func setPlexampSkinSetting(_ sender: NSMenuItem) {
         guard let pick = sender.representedObject as? [String: Double], let (key, value) = pick.first,
