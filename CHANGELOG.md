@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixes and improvements
+
+- **Classic skins that leave out some of their pictures:** the balance slider is drawn like the skin's volume slider, where
+  it was a plain blue bar, and the equalizer is the built-in Silver skin's, where it was a plain window whose buttons
+  had no names (#1351).
+
 ## 1.2.0
 
 ### New features

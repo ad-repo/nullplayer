@@ -155,6 +155,11 @@ a strip draws. Covered by `ClassicTooltipsTests`.
 | PLEDIT.BMP | Playlist sprites |
 | PLEDIT.TXT | Playlist colors |
 
+A skin can leave files out. `Skin.balanceSheet` draws the balance slider from `VOLUME.BMP` where there is no
+`BALANCE.BMP`, and `Skin.equalizerSheet` draws the equalizer from NullPlayer-Silver's `EQMAIN.BMP` where there is
+none, with the name and buttons Silver's blank title bar lacks. Draw from those two; `skin.eqmain` stays nil, as
+other windows take their title colours from it.
+
 ### BMP Parsing
 
 Classic skin BMPs may be 1-bit, 4-bit, 8-bit, 16-bit (uncompressed 5-5-5, its top bit unused), 24-bit,
