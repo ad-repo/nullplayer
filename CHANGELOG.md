@@ -72,7 +72,7 @@
 - **Winamp Modern skins, ClassicPro included:** Shift-click selects a range of tracks in the playlist and ⌘-click adds
   or removes one. Delete removes every selected track, where it removed only one (#1290).
 - **Winamp Modern skins:** the player keeps its size across a restart at any UI Size. Above 100% it opened larger each
-  time. A library page left closed stays closed, so Big Bento no longer expands at launch.
+  time. A library page left closed stays closed, so Big Bento no longer expands at launch (#1350).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
 - **Winamp Modern skins:**
