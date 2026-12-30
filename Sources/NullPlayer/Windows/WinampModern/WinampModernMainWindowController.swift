@@ -425,8 +425,10 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             scheduleFramePositionReassert()
             // After the materializer exists, so `handlesHostedWindow` answers for *this* skin.
             if ownsWindows {
-                WindowManager.shared.rehomeWinampModernHostedWindows(reopenHostedWindows)
-                WindowManager.shared.restoreWinampModernSurfaceVisibility(surfaceVisibility)
+                SkinSurfaceOpens.perform([
+                    { WindowManager.shared.rehomeWinampModernHostedWindows(reopenHostedWindows) },
+                    { WindowManager.shared.restoreWinampModernSurfaceVisibility(surfaceVisibility) },
+                ], beside: window)
             }
             #if DEBUG
             // `WINAMP_MODERN_DEBUG_CLICK=x,y[;x,y…]` drives clicks at skin points a few seconds after

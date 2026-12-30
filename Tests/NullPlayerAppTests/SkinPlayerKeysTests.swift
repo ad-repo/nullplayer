@@ -100,6 +100,39 @@ final class SkinPlayerKeysTests: XCTestCase {
         }
     }
 
+    /// A playlist open in one `.wal` skin's window is carried to NullPlayer's by the next, which draws none.
+    /// Opened as the key window, it swallowed the player's keys.
+    func testAPlaylistCarriedToAWalSkinWithoutOneLeavesThePlayerTheKeyboard() throws {
+        let manager = WindowManager.shared
+        try XCTSkipIf(manager.mainWindowController != nil, "another test left its windows open")
+        let mode = manager.uiMode
+        manager.uiMode = .winampModern
+        defer {
+            manager.teardownModeDependentWindows()
+            manager.uiMode = mode
+        }
+        manager.showMainWindow(reveal: false)
+        let controller = try XCTUnwrap(manager.mainWindowController as? WinampModernMainWindowController)
+        let player = #"<container id="main"><layout id="normal" w="100" h="100"/></container>"#
+        let playlist = """
+        <container id="pl" component="guid:pl" default_visible="1"><layout id="normal" w="100" h="100">
+          <windowholder id="holder" hold="guid:pl" x="0" y="0" w="100" h="100"/></layout></container>
+        """
+        controller.loadSkin(at: try walArchive(player + playlist))
+        XCTAssertTrue(manager.isPlaylistVisible)
+        XCTAssertNil(manager.nativeWindow(for: .playlist), "the skin's own")
+
+        let window = controller.window
+        defer { controller.window = window }
+        let counting = KeyCountingWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless,
+                                         backing: .buffered, defer: true)
+        counting.isReleasedWhenClosed = false
+        controller.window = counting
+        controller.loadSkin(at: try walArchive(player))
+        XCTAssertEqual(manager.nativeWindow(for: .playlist)?.isVisible, true, "carried to NullPlayer's window")
+        XCTAssertEqual(counting.asked, 1)
+    }
+
     // MARK: - .wmz
 
     func testAWMPSkinSendsThePlayerKeysToItsHost() throws {
@@ -200,6 +233,11 @@ final class SkinPlayerKeysTests: XCTestCase {
     }
 
     // MARK: - Fixtures
+
+    /// The `.wal` file of a skin with these containers.
+    private func walArchive(_ containers: String) throws -> URL {
+        try makeWinampModernSkin(xml: "<WasabiXML>\(containers)</WasabiXML>").archive.sourceURL
+    }
 
     /// A `.wal` window with a search box, and a playlist under it where `playlist` asks.
     private func walView(host: WinampModernStubHost, playlist: Bool = false,

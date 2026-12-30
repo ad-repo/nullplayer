@@ -27,6 +27,8 @@
   song there as in every other skin, and **Space**, **X**, **C**, **V**, **Return**, **S**, **R**, **L**, **E** and **P** work
   too. A skin's own keys, and those of a film or visualization it shows, still come first. In a Windows Media Player
   skin **Space** and **Return** no longer press the control you clicked last, only one you reached with **Tab** (#1360).
+- **Next and Previous skip a playing film 10 seconds in Windows Media Player skins**, as in Classic and Winamp Modern
+  skins. The skin's buttons, and **B** and **Z**, started another song behind the film (#1360).
 - **The keys work right after changing skins.** Changing to a Winamp Modern skin from another one, to an AIMP skin with
   the playlist, library or equalizer open, or to a Windows Media Player skin with the playlist or equalizer open, left
   the player's keys dead until you clicked the player (#1360).

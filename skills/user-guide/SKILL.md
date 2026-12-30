@@ -1028,7 +1028,7 @@ visual mode.
 ### Playback (main window)
 - **Space**: Play/Pause
 - **X / C / V**: Play / Pause / Stop
-- **Z / B**: Previous / Next track (a playing video: skip 10s, in Classic and `.wal` skins)
+- **Z / B**: Previous / Next track (a playing video: skip 10s, in Classic, `.wal` and `.wmz` skins)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **⇧⌘M**: Drop the marbles, or bring the windows back ([Marble Mode](#marble-mode); in every skin and window)
 - **←/→**: Seek backward/forward 5s
@@ -1050,8 +1050,7 @@ visual mode.
   takes **Space** and **Return** (one only clicked does not). An arrow or one of these keys that a
   `.wmz` skin's handler reads but does not compare is NullPlayer's (`WMPKeyHandlerScan`). **Return**
   does nothing in a `.wal` skin's playlist window, or after a click on a playlist row in its player,
-  and a `.wal` skin's search box takes every letter. While a film plays in a `.wmz` skin, **Z** and
-  **B** move the queue behind it (W328).
+  and a `.wal` skin's search box takes every letter.
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine

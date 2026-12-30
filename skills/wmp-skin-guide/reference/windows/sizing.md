@@ -130,6 +130,7 @@ to chromecast", "main window controls dont control it"):
   branch that was missing — transport routes to `WindowManager`'s cast-aware calls and the snapshot
   reports the cast's state, position, duration and title. `next`/`previous` return rather than fall
   through, because a cast film has nowhere to skip to and the audio queue must not start behind it.
+  A film in NullPlayer's own player skips 10 s back or on with them, as in Classic and `.wal` (W328).
   Classic has always routed this way through `isVideoActivePlayback`; this is the same rule.
 
 **Two more halves of that branch, reported 2026-09-20 ("when you seek it disconnects", "the volume
