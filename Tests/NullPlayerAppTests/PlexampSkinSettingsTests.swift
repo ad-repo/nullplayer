@@ -97,6 +97,31 @@ final class PlexampSkinSettingsTests: XCTestCase {
         XCTAssertEqual(values(try worn()), ["open": 0, "view": 1, "finish": 0, "untouched": 4, "panel": 0, "fixed": 5], "Reset to Defaults is the settings' alone")
     }
 
+    /// Pressed while a frame is being drawn, a key's change is kept too when the player goes away before the next one.
+    @MainActor
+    func testAKeyPressedDuringAFrameIsKeptOnQuittingAndOnASwitchOfFamily() throws {
+        for (name, goAway) in [("quit", { $0.prepareForTermination() }), ("switch", { $0.prepareForUITeardown() })]
+            as [(String, (PlexampSkinMainWindowController) -> Void)] {
+            let controller = PlexampSkinMainWindowController()
+            defer { controller.close() }
+            controller.skinLoad.cancel()
+            let view = try XCTUnwrap(controller.window?.contentView as? PlexampSkinMainView)
+            var kept: [String: Double] = [:]
+            view.onKept = { kept = $1 }
+            view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/key.json"), name: "Key", json: [
+                "format": 0, "name": "Key", "program": "state bool open = true; void main() {}",
+                "root": ["type": "box", "style": ["flex": 1], "children": [
+                    ["type": "button", "action": "flip:open", "label": "Open", "style": ["width": 20, "height": 20]]]]], root: nil))
+            view.drawFrame(waiting: true)
+            let key = try XCTUnwrap((view.accessibilityChildren() as? [NSAccessibilityElement])?.first)
+            view.drawFrame()
+            XCTAssertTrue(key.accessibilityPerformPress())
+            XCTAssertNil(kept["open"], "\(name): waits for the frame")
+            goAway(controller)
+            XCTAssertEqual(kept["open"], 0, name)
+        }
+    }
+
     func testSeekprintIsTheLoudestOfEachShareOverTheTracksLoudest() {
         var samples = [UInt16](repeating: 100, count: 4096)
         samples[0] = 400

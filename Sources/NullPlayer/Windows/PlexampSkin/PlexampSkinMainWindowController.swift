@@ -215,8 +215,12 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     func skinDidChange() {}
     func windowVisibilityDidChange() {}
 
+    /// Both settle: a key pressed while a frame is being drawn is kept only once the frame is in.
+    func prepareForTermination() { skinView.settle() }
+
     func prepareForUITeardown() {
         skinLoad.cancel()
+        skinView.settle()
     }
 
     // MARK: - Window delegate
