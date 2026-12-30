@@ -206,7 +206,7 @@ extension PlexampRenderer {
             if effects.wideBlurs.count > 16 { effects.wideBlurs.removeAll() }
             effects.wideBlurs[cacheKey] = (layer, made)
         }
-        dc.draw(blurred, in: device.applying(t.inverted()), opacity: dc.opacity)
+        dc.drawDevice(blurred, at: device, opacity: dc.opacity)
         return true
     }
 

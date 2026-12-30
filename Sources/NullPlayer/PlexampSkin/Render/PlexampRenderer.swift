@@ -396,7 +396,7 @@ final class PlexampRenderer {
         // clip, which would halve that last row twice.
         let device = ctx.shownPixels(of: strip), shown = device.applying(toDevice.inverted())
         // The space's scale is in it too: `shown` is the device's pixels in that space, so the same pixels at another scale differ.
-        let place = "\(device.size)/\(frame.maxY * dc.pixelScale - device.minY)/\(fade * dc.pixelScale)/\(toDevice.a)/\(toDevice.d)"
+        let place = "\(device.size)/\((frame.maxY - shown.minY) * dc.pixelScale)/\(fade * dc.pixelScale)/\(toDevice.a)/\(toDevice.d)"
         if effects.fade?.place != place {
             effects.fade = offscreen(shown, dc) { Self.drawFade(to: frame.maxY, over: fade, in: $0.cg, strip) }.map { (place, $0) }
         }
@@ -475,9 +475,9 @@ final class PlexampRenderer {
                            CGPoint(x: bounds.width * s, y: bounds.height * s), CGPoint(x: 0, y: bounds.height * s)]
         guard !box.isEmpty, let map = PlexampPerspective.homography(from: out, to: flatCorners),
               let picture = turn(flat, key: slot(n, dc), width: Int(box.width), height: Int(box.height), map: map) else { return }
-        // Placed from user space, where `draw(flipped:)` puts it on whole pixels: concatenating the inverse
-        // instead leaves the space a rounding error off the device's, and Core Graphics resamples it all.
-        dc.draw(picture, in: box.applying(toDevice.inverted()))
+        // Placed in device pixels: from user space in a plain space, where `draw(flipped:)` puts it on whole pixels (concatenating
+        // the inverse instead leaves the space a rounding error off the device's, and Core Graphics resamples it all).
+        dc.drawDevice(picture, at: box)
     }
 
     /// `flat` turned on the GPU, or the last picture made of it while it looks the same and is turned alike: a key
