@@ -308,6 +308,8 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     var realizedLayouts: Set<WasabiObjectID> = []
     /// A window position written meanwhile is not taken; see `applyContainerGeometry`.
     private(set) var isDispatchingStartup = false
+    /// Those positions, until the script writes another.
+    var refusedStartupOrigins: [WasabiObjectID: CGPoint] = [:]
     let preferenceNamespace: String
 
     var scriptStarts = WinampModernScriptStarts(bound: [])

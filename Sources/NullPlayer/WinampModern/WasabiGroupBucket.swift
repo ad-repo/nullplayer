@@ -23,7 +23,9 @@ enum WasabiGroupBucket {
         let offset = bucket.bucketScrollOffset
         for (index, member) in bucket.children.enumerated() {
             let position = strip.leadingMargin + CGFloat(index - offset) * pitch
-            _ = member.setAttribute(strip.isVertical ? "y" : "x", value: String(Int(position.rounded())))
+            // A margin or pitch no Int holds (1e20, a sliver) leaves that member where it is.
+            guard let pixel = Int(exactly: position.rounded()) else { continue }
+            _ = member.setAttribute(strip.isVertical ? "y" : "x", value: String(pixel))
         }
     }
 
@@ -32,7 +34,8 @@ enum WasabiGroupBucket {
         let strip = WinampModernComponentBucketLayout(object: bucket, frame: frame)
         guard let pitch = pitch(of: bucket, in: strip) else { return }
         // Rounded, not floored: Winamp Modern's 55-tall box is four 14-tall entries less one pixel.
-        let visible = max(1, Int(((strip.axisLength + strip.spacing) / pitch).rounded()))
+        guard let fitting = Int(exactly: ((strip.axisLength + strip.spacing) / pitch).rounded()) else { return }
+        let visible = max(1, fitting)
         let offset = bucket.bucketScrollOffset
         bucket.bucketScrollOffset = max(0, min(bucket.children.count - visible, offset + (page ? delta * visible : delta)))
         layOut(bucket)

@@ -168,7 +168,11 @@ extension WinampModernScriptRuntime {
             _ = child.setAttribute("alpha", value: "0")
             _ = child.setAttribute("targeta", value: "255")
             _ = child.setAttribute("targetspeed", value: object.attributes["speed"] ?? "0.5")
-            startTargetAnimation(object: child)
+            // A page the timer budget refuses has no fade to finish it: show it and say so now.
+            if !startTargetAnimation(object: child) {
+                _ = child.setAttribute("alpha", value: "255")
+                _ = try? dispatch(object: child, event: "ontargetreached")
+            }
         }
         noteGeometryChange()
         notifyGraphDidMutate()

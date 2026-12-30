@@ -105,6 +105,7 @@ extension WinampModernScriptRuntime {
             written: written, read: takeOriginRead(of: object, moves: !written.isEmpty))
         let reportedBeforeWrite = isRoundTrip ? reportedOrigin(of: object, in: .parent) : nil
         for (key, value) in floatedToCanvas(attributes, of: object) { _ = object.setAttribute(key, value: value) }
+        if !written.isEmpty { refusedStartupOrigins[object.stableID] = nil }
         applyContainerGeometry(object, reportedOrigin: reportedBeforeWrite, borrowed: borrowed)
         noteGeometryChange()
         notifySceneDidMutate(of: object)
@@ -188,12 +189,14 @@ extension WinampModernScriptRuntime {
             applySize()
         case nil:
             applySize()
+            guard let x = Double(object.attributes["x"] ?? ""),
+                  let y = Double(object.attributes["y"] ?? "") else { return }
             // From `Layout.onStartup` a skin restores the position it stored for a closed window: Winamp
             // Modern's Album Art, 0,0 until it has one. The host places a skin's windows itself, so
             // taking it opened Album Art in the corner of the screen instead of beside the player.
-            guard !isDispatchingStartup,
-                  let x = Double(object.attributes["x"] ?? ""),
-                  let y = Double(object.attributes["y"] ?? "") else { return }
+            // The object still answers it, so a later size-only write must not send it either.
+            if isDispatchingStartup { refusedStartupOrigins[object.stableID] = CGPoint(x: x, y: y) }
+            guard refusedStartupOrigins[object.stableID] != CGPoint(x: x, y: y) else { return }
             // **Writing back the position that was just read is not a move.** `resize(getLeft(),
             // getTop(), w, h)` is how a skin resizes a window while leaving it where it is, and the
             // two halves have to agree about the space they are in: with no host answering, a
@@ -261,7 +264,10 @@ extension WinampModernScriptRuntime {
         }
     }
 
-    func startTargetAnimation(object: WasabiObject) {
+    /// `false` only when the timer budget refused the animation's tick: the caller then owns the
+    /// transition, since nothing will ever run it.
+    @discardableResult
+    func startTargetAnimation(object: WasabiObject) -> Bool {
         let id = object.stableID
         let prior = activeTargetAnimations[id]
         cancelTargetAnimation(objectID: id)
@@ -296,7 +302,7 @@ extension WinampModernScriptRuntime {
             } else {
                 scheduleTargetReached(objectID: id, after: 0)
             }
-            return
+            return true
         }
         // `setTargetSpeed` is a **duration**: "the number of seconds in which to reach the target"
         // (`std.mi`). It was read as a per-tick ease fraction capped at 1, so every value of 1 or
@@ -329,7 +335,7 @@ extension WinampModernScriptRuntime {
             _ = object.setAttribute("goingtotarget", value: "0")
             notifyGraphDidMutate()
             scheduleTargetReached(objectID: id, after: rawSpeed)
-            return
+            return true
         }
 
         // Armed before the state is stored: a timer the budget refuses would leave the object
@@ -341,12 +347,13 @@ extension WinampModernScriptRuntime {
             }
         } catch let failure as WalFailure {
             recordScriptFailure(failure)
-            return
+            return false
         } catch {
-            return
+            return false
         }
         _ = object.setAttribute("goingtotarget", value: "1")
         activeTargetAnimations[id] = state
+        return true
     }
 
     private static let targetAnimationTick = 1.0 / 60.0

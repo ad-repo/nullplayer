@@ -120,8 +120,29 @@ final class WinampModernGroupBucketTests: XCTestCase {
         try runtime.start()
         XCTAssertEqual(heard, 1)
         XCTAssertEqual(moves, [])
+        // The rejected 0,0 is still stored; a size-only write must not send it as a move.
+        runtime.writeGeometry([("w", "50")], on: layout)
+        XCTAssertEqual(moves, [])
         runtime.writeGeometry([("x", "7"), ("y", "9")], on: layout)
         XCTAssertEqual(moves, [CGPoint(x: 7, y: 9)], "any later write is a move")
+        runtime.writeGeometry([("w", "60")], on: layout)
+        XCTAssertEqual(moves.count, 2, "a placed window is placed again at its new size")
+    }
+
+    /// A margin no Int holds trapped while the skin loaded; the members keep where they were.
+    func testAnUnrepresentableMarginLeavesTheMembersWhereTheyAre() throws {
+        let (loaded, _, _) = try makeSkin()
+        let bucket = try object("my.bucket", loaded)
+        let before = try (1...4).map { try object("entry.\($0)", loaded).attributes["y"] }
+        _ = bucket.setAttribute("leftmargin", value: "1e20")
+        WasabiGroupBucket.layOut(bucket)
+        XCTAssertEqual(try (1...4).map { try object("entry.\($0)", loaded).attributes["y"] }, before)
+    }
+
+    /// A member's own `sendparams` is applied as the bucket fills, not left queued behind the load.
+    func testAMembersSendParamsRunWhenTheBucketIsFilled() throws {
+        let (loaded, _, _) = try makeSkin()
+        XCTAssertEqual(try object("label.text", loaded).attributes["text"], "after")
     }
 
     // MARK: - Fixture
@@ -137,12 +158,17 @@ final class WinampModernGroupBucketTests: XCTestCase {
         return """
         <WasabiXML>
           \(entries)
+          <groupdef id="label.entry" windowtype="skin.label" w="40" h="14">
+            <text id="label.text" x="0" y="0" w="40" h="14" text="before"/>
+            <sendparams target="label.text" text="after"/>
+          </groupdef>
           <groupdef id="page.one"><layer id="one" x="0" y="0" w="10" h="10"/></groupdef>
           <groupdef id="page.two"><layer id="two" x="0" y="0" w="10" h="10"/></groupdef>
           <groupdef id="listener"><script id="listener.script" file="scripts/listener.maki"/></groupdef>
           <groupdef id="config">
             <componentbucket id="my.bucket" x="0" y="10" w="40" h="42" vertical="1" wndtype="skin.config"/>
             <button id="menu.next" x="50" y="0" w="5" h="5" cbtarget="bucket" action="cb_nextpage"/>
+            <componentbucket id="label.bucket" x="200" y="0" w="40" h="14" vertical="1" wndtype="skin.label"/>
             <componentbucket id="config.thinger" x="60" y="60" w="20" h="20"/>
             <button id="config.thinger.next" x="60" y="0" w="5" h="5" action="cb_next"/>
           </groupdef>

@@ -847,6 +847,7 @@ final class WasabiSkinInitializer {
                                           documentOrder: [ObjectIdentifier: Int]) throws {
         for bucket in roots.flatMap(WasabiGroupBucket.buckets(beneath:)) {
             guard let type = bucket.attributes["wndtype"] else { continue }
+            let commandsBefore = pendingMetaCommands.count
             for identifier in types.identifiers(windowType: type) {
                 let node = WalXMLNode(name: "group", attributes: ["id": identifier],
                                       location: bucket.source)
@@ -857,6 +858,9 @@ final class WasabiSkinInitializer {
                                   documentOrder: documentOrder, enclosingOrder: nil)
             }
             WasabiGroupBucket.layOut(bucket)
+            // The members' own `sendparams`/`hideobject`/`showobject` run now, after the caller's
+            // meta commands were applied; only the ones this bucket collected.
+            applyMetaCommands(Array(pendingMetaCommands[commandsBefore...]))
         }
     }
 

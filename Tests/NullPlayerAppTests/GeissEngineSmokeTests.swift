@@ -313,12 +313,14 @@ final class GeissEngineSmokeTests: XCTestCase {
         XCTAssertEqual(diag.sound_empty, 0, "a tone in one channel is not silence")
         XCTAssertEqual(diag.wave_peak.0, 0, accuracy: 0.01)
         XCTAssertGreaterThan(diag.wave_peak.1, 1)
+        XCTAssertGreaterThan(diag.current_vol, 0, "volume follows the right channel too")
 
         addPCM(core, left: tone, right: silence)
         GeissCore_render(core, &indexBuf)
         GeissCore_diag(core, &diag)
         XCTAssertGreaterThan(diag.wave_peak.0, 1)
         XCTAssertEqual(diag.wave_peak.1, 0, accuracy: 0.01)
+        XCTAssertGreaterThan(diag.current_vol, 0)
     }
 
     /// A quiet tone draws a small wave and measures a low volume. Geiss reads signed samples; fed

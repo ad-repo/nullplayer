@@ -1900,18 +1900,21 @@ void GetWaveData() {
 
 void RenderDots(unsigned char *VS1) {
     if (SoundReady && SoundActive) {
-        int   peaks = 0, i = 0, high, low;
+        int   peaks = 0, i = 0;
         float vol = 0;
 
-        low  = g_SoundBuffer[0];
-        high = g_SoundBuffer[0];
+        // Each channel's range (left at even indices, right at odd); the louder one sets the volume,
+        // so a right-only signal is not read as silence.
+        int lowL = g_SoundBuffer[0], highL = lowL, lowR = g_SoundBuffer[1], highR = lowR;
         i = BUFSIZE - 4;
         while (i > 0) {
-            low  = min((int)low,  (int)g_SoundBuffer[i]);
-            high = max((int)high, (int)g_SoundBuffer[i]);
+            lowL  = min(lowL,  (int)g_SoundBuffer[i]);
+            highL = max(highL, (int)g_SoundBuffer[i]);
+            lowR  = min(lowR,  (int)g_SoundBuffer[i + 1]);
+            highR = max(highR, (int)g_SoundBuffer[i + 1]);
             i -= 4;
         }
-        vol = (high - low) / 256.0f;
+        vol = max(highL - lowL, highR - lowR) / 256.0f;
 
         past_vol_pos          = (past_vol_pos + 1) % PAST_VOL_N;
         past_vol[past_vol_pos]= current_vol;
