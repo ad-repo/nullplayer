@@ -17,6 +17,8 @@ enum PlexampSkinShape: String, CaseIterable {
     case gatefold
     /// Its layers at depths of their own, seen from where the pointer is (`PlexampDiorama`).
     case diorama
+    /// Its backdrop run on past the window's edges, and fading out there.
+    case spill
     #if DEBUG
     /// The player as Boxed shows it, but through a shape's planes, meshes and clear window: what the machinery is tested with.
     case flat
@@ -31,6 +33,7 @@ enum PlexampSkinShape: String, CaseIterable {
         case .solid: return "Solid"
         case .gatefold: return "Gatefold"
         case .diorama: return "Diorama"
+        case .spill: return "Spill"
         #if DEBUG
         case .flat: return "Flat (test)"
         #endif
@@ -47,11 +50,15 @@ enum PlexampSkinShape: String, CaseIterable {
         case .solid: return PlexampSolid.room
         case .gatefold: return PlexampGatefold.room
         case .diorama: return PlexampDiorama.room
+        case .spill: return 100
         #if DEBUG
         case .flat: return 40
         #endif
         }
     }
+
+    /// How far past the player's edges its backdrop is laid out and drawn, in window points.
+    var bleed: CGFloat { self == .spill ? room : 0 }
 
     /// Whether the flat player is two halves side by side, the player and its queue, each to go on a face of its own.
     var isHalved: Bool { self == .solid || self == .gatefold }
@@ -78,6 +85,10 @@ enum PlexampSkinShape: String, CaseIterable {
         case .boxed: return []
         case .unboxed: return [flat(.player, size, .halo), flat(.queue, size, .halo), flat(.player, size), flat(.queue, size)]
         case .songShaped, .membrane, .solid, .gatefold, .diorama: return motion()?.meshes(player: size, .init()) ?? []
+        case .spill:
+            let area = CGRect(origin: .zero, size: size).insetBy(dx: -bleed, dy: -bleed)
+            let backdrop = PlexampShapeMesh(.backdrop, .spill(Float(bleed)), area: area) { SIMD4(Float($0.x + room), Float($0.y + room), 0, 1) }
+            return [backdrop, flat(.player, size), flat(.queue, size)]
         #if DEBUG
         case .flat: return [PlexampPlane.Kind.backdrop, .player, .queue].map { flat($0, size) }
         #endif
@@ -99,7 +110,7 @@ enum PlexampSkinShape: String, CaseIterable {
     /// How often the outline is to be taken again for the shadow; nil for one that changes only with the window's size.
     var outlineInterval: TimeInterval? {
         switch self {
-        case .unboxed, .songShaped: return 1
+        case .unboxed, .songShaped, .spill: return 1
         case .membrane, .solid, .gatefold, .diorama: return 0.2
         default: return nil
         }
@@ -115,7 +126,7 @@ enum PlexampSkinShape: String, CaseIterable {
 
     /// Whether the shape makes anything of a skin.
     func suits(_ skin: String) -> Bool { !needsObjects || !Self.unsplit.contains(skin) }
-    private var needsObjects: Bool { self == .unboxed || self == .diorama }
+    private var needsObjects: Bool { self == .unboxed || self == .diorama || self == .spill }
 
     /// The shape `step` places on in the menu among those that suit a skin, round to the first again.
     func neighbour(_ step: Int, for skin: String) -> PlexampSkinShape {

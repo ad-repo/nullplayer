@@ -84,6 +84,14 @@ Beside each other the player's mesh and the queue's are cut at the column (`Plex
 in front needn't go on to one behind. It doesn't turn while a button is held, so a seek stays under the pointer. The
 mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were looked at on 2026-12-30.
 
+## Spill
+
+The backdrop laid out for 100 points more on every side (`PlexampSkinStage.bleed`), not stretched, so Flurry's snow and
+Haight's rays go on, faded out by `Paint.spill`; no box. As in Boxed the player's part and the queue's column are laid out
+apart: laid out once for the whole window, whatever a skin centres (the rays, Ferro's ball) moved towards the queue. The
+published nodes are offset by the bleed, as backdrop shaders count from their own corner. The mockup's snow settling on the
+window is left out. All 101 skins were looked at on 2026-12-30.
+
 Under Reduce Motion no shape moves by itself: the outline changes at once with the track, the sheet lies flat and a press
 drags the window, the slab and the sleeve turn at once.
 

@@ -53,7 +53,7 @@ final class PlexampPlanesTests: XCTestCase {
                 let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
                 let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, column: shaped.layout?.column, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
                 let shapes = env["PLEXAMP_RENDER_SHAPES"].map { Set($0.split(separator: ",").map(String.init)) }
-                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.membrane, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.diorama, "")]
+                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.membrane, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.diorama, ""), (.spill, "")]
                     where shapes?.contains(shape.rawValue) ?? true {
                     let motion = shape.motion()
                     if let sheet = motion as? PlexampMembrane {
@@ -67,7 +67,12 @@ final class PlexampPlanesTests: XCTestCase {
                     let window = CGSize(width: Self.size.width + shape.room * 2, height: Self.size.height + shape.room * 2)
                     let own = try stage(), flat = shape.flat(player: Self.size, aspect: shaped.skin.faceAspect), isSplit = !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }
                     own.isHalved = shape.isHalved
-                    guard let planes = isSplit ? planes : own.planes(window: flat, pixelRatio: 1, isSplit: false, hasCover: meshes.contains { $0.plane == .cover }),
+                    own.bleed = shape.bleed
+                    if shape == .spill {
+                        // The frame before says where the cover is.
+                        PlexampFixture.advance(own, frame: 0); _ = own.planes(window: flat, pixelRatio: 1); PlexampFixture.advance(own, frame: 1)
+                    }
+                    guard let planes = isSplit && shape != .spill ? planes : own.planes(window: flat, pixelRatio: 1, isSplit: isSplit, hasCover: meshes.contains { $0.plane == .cover }),
                           let surface = state.surface(planes, on: meshes, player: flat, window: window, pixelRatio: 1),
                           let picture = PlexampSkinMainView.picture(surface) else { continue }
                     try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(shape)\(pose).png"))
