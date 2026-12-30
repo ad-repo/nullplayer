@@ -185,11 +185,11 @@ extension WasabiSceneRenderer {
     /// the splitter therefore never claimed a single press: every drag on it moved the window, while
     /// `resetCursorRects` promised a resize cursor over that same pixel (BB21).
     ///
-    /// Two things do not outrank a splitter. **An object the user cannot see** (`alpha="0"`) is a
+    /// Four things do not outrank a splitter; everything else still wins. **An object the user cannot see** (`alpha="0"`) is a
     /// mousetrap, not a control — it exists to catch events the skin routes elsewhere, and it has no
     /// claim on a strip the user is being shown a resize cursor over. **A surface whose only
     /// interactivity is `move="1"`** is window dragging, which is precisely the gesture a splitter
-    /// exists to reinterpret over its own 8px strip. Everything else still wins.
+    /// exists to reinterpret over its own 8px strip.
     ///
     /// Nor does **the splitter itself**, which is under the pointer when a script hooks its presses:
     /// ClassicPro's does (`mainFrame.onLeftButtonDown`), and no cPro divider moved for it (#1264).
