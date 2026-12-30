@@ -47,6 +47,9 @@
     fast in a large window (#1342).
   - Glows, reflections and queue covers that were missing or cut off now show, as in Synthwave, LP, Cutout and
     Shelf (#1342).
+  - A playing file with no art of its own shows the cover found online, as the library's background does (#1343).
+  - A skin's track-change effect, such as nu-metal's Genie, starts from the last cover, not from black, and no
+    longer plays between tracks that share a cover (#1344).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
