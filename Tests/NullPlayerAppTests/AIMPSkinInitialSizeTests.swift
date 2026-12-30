@@ -161,6 +161,10 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         let growing = item("Info", ["Alignment": "laClient", "SizeMinimal": "50,0", "SizeMaximal": "200,0"])
         XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], growing)), 200, "it grows to its cap")
         XCTAssertGreaterThan(try side(item("Side", ["Alignment": "laClient"], docked)), 320)
+        // A panel docked along the row takes the room it is laid in, whatever the parts in it stop at.
+        let key = item("Key", ["Alignment": "laLeft", "Size": "320,0", "AlignmentMargins": "10,0,5,0"],
+                       item("Ink", ["Alignment": "laRight", "SizeMinimal": "100,20", "SizeMaximal": "100,0", "Color": "-1"]))
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], key)), 335)
         // What it holds counts as it is docked: down a column, clients take the widest one's; along a row, they add up.
         func capped(_ name: String, _ width: Int) -> String { item(name, ["Alignment": "laClient", "SizeMinimal": "50,20", "SizeMaximal": "\(width),0"]) }
         let two = capped("One", 200) + capped("Two", 150)

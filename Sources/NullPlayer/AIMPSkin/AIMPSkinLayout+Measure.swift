@@ -316,7 +316,9 @@ extension AIMPSkinLayout {
             let most = (laid.room == .shares ? AIMPSkinItem.Layout.extent(laid.size, vertical: !horizontal) : nil)
                 ?? AIMPSkinItem.Layout.extent(laid.sizeMaximal, vertical: !horizontal)
                 ?? usableRoom(part, horizontal: horizontal) ?? .infinity
-            return CGSize(width: horizontal ? most : 0, height: horizontal ? 0 : most)
+            // One docked along the row is laid at its own size, however little the parts in it take.
+            let taken = laid.room == (horizontal ? .across : .down) ? max(most, along(size(part))) : most
+            return CGSize(width: horizontal ? taken : 0, height: horizontal ? 0 : taken)
         })
         return room.isFinite ? room : nil
     }
