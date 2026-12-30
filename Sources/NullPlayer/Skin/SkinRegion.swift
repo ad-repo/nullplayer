@@ -15,6 +15,7 @@ enum PlayerAction: Equatable {
     // Window controls
     case close
     case minimize
+    case shade
 
     // Toggle controls
     case shuffle
@@ -114,6 +115,11 @@ class RegionManager {
         regions.append(ClickableRegion(
             rect: SkinElements.TitleBar.HitPositions.minimizeButton,
             action: .minimize,
+            cursor: .pointer
+        ))
+        regions.append(ClickableRegion(
+            rect: SkinElements.Windowshade.rollUpButton,
+            action: .shade,
             cursor: .pointer
         ))
         
@@ -382,6 +388,7 @@ class RegionManager {
              (.eject, .eject),
              (.close, .close),
              (.minimize, .minimize),
+             (.shade, .shade),
              (.shuffle, .shuffle),
              (.repeat, .repeat),
              (.toggleEQ, .toggleEQ),

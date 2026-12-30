@@ -325,6 +325,10 @@ class AppStateManager {
         /// nil when a level is in force. Only a family that `drawsPixelArt` has one.
         var uiFreeScale: Double?
 
+        /// The rolled-up Classic windows and the height each goes back to
+        /// (`WindowManager.classicFullHeights`); their frames are saved rolled up.
+        var rolledUpWindows: [String: Double]?
+
         // Legacy double size mode (both modes)
         var isDoubleSize: Bool = false
         
@@ -362,7 +366,7 @@ class AppStateManager {
             case customSkinPath
             case projectMPresetIndex
             // v2 fields
-            case uiScaleLevel, uiFreeScale, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
+            case uiScaleLevel, uiFreeScale, rolledUpWindows, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
             case browserBrowseMode, uiMode, savedInModernMode
             case winampModernSkinName, winampModernMainScale
             case stateVersion
@@ -478,6 +482,7 @@ class AppStateManager {
                 ?? (legacyDoubleSize ? .p150 : .p100)
             uiScaleLevel = decodedScaleLevel
             uiFreeScale = try container.decodeIfPresent(Double.self, forKey: .uiFreeScale)
+            rolledUpWindows = try container.decodeIfPresent([String: Double].self, forKey: .rolledUpWindows)
             isDoubleSize = decodedScaleLevel.legacyDoubleSizeFlag
             modernSkinName = try container.decodeIfPresent(String.self, forKey: .modernSkinName)
             metalSkinName = try container.decodeIfPresent(String.self, forKey: .metalSkinName)
@@ -757,6 +762,7 @@ class AppStateManager {
         }
         state.isEqualizerStudioVisible = wm.isEqualizerStudioVisible
         state.isVizCubeVisible = VizCubeWindowController.isWantedOpen
+        state.rolledUpWindows = wm.rolledUpWindowsForSaving
         state.equalizerStudioWindowFrame = wm.equalizerStudioWindowFrame.map { NSStringFromRect($0) }
         state.soundEffectWindowFrames = SoundEffectWindowController.savedFrames
 
@@ -978,6 +984,7 @@ class AppStateManager {
 
         // Restore window frames (only if mode matches)
         if modeMatches {
+            wm.restoreRolledUpWindows(state.rolledUpWindows)
             restoreWindowFrames(state, correctedMainFrame: restoredFrames["main"])
         }
         
@@ -1442,15 +1449,20 @@ class AppStateManager {
     /// skin's player size is the skin's — iTunes Miniplayer's is 58pt — so those modes pass `false`: the
     /// skin snapped the window straight back, but its shadow was rebuilt at 145pt and drew a box
     /// under the player on every mouse-up, and docked windows were anchored 87pt too low.
+    ///
+    /// `stripHeight`, the lowest rolled-up window's in the stack, keeps the repair from reaching across it:
+    /// a strip is lower than the gap repaired otherwise, and the window docked under one was pulled over it.
     static func repairClassicCenterStackFrames(
         mainFrame: NSRect,
         frames: [WindowManager.CenterStackWindowKind: NSRect],
         scale: CGFloat,
-        floorsMainHeight: Bool = true
+        floorsMainHeight: Bool = true,
+        stripHeight: CGFloat? = nil
     ) -> ClassicCenterStackRepairResult {
         let widthEpsilon: CGFloat = 0.5
         let minMainHeight = Skin.mainWindowSize.height * scale
         let nearDockTolerance = max(20.0, 24.0 * scale)
+        let gapTolerance = stripHeight.map { min(nearDockTolerance, $0 / 2) } ?? nearDockTolerance
 
         var repaired = false
         var adjustedMain = mainFrame
@@ -1467,7 +1479,7 @@ class AppStateManager {
             let verticalGap = abs(candidate.maxY - anchor.minY)
             let horizontalOverlap = candidate.minX < anchor.maxX && candidate.maxX > anchor.minX
             let leftAligned = abs(candidate.minX - anchor.minX) <= nearDockTolerance
-            return verticalGap <= nearDockTolerance && horizontalOverlap && leftAligned
+            return verticalGap <= gapTolerance && horizontalOverlap && leftAligned
         }
 
         func normalizedFlushFrame(
@@ -1537,7 +1549,8 @@ class AppStateManager {
             mainFrame: mainWindow.frame,
             frames: windows.mapValues(\.frame),
             scale: wm.classicScaleMultiplier,
-            floorsMainHeight: !wm.runningControllerFamily.hostsForeignSkin
+            floorsMainHeight: !wm.runningControllerFamily.hostsForeignSkin && !wm.isRolledUp(.main),
+            stripHeight: wm.stackedStripHeight
         )
 
         if repairedFrames.mainFrame != mainWindow.frame {

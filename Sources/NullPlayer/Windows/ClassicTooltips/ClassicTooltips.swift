@@ -79,6 +79,7 @@ extension ClassicTooltips {
         case .openPlexBrowser: return { "Library Browser" }
         case .openMainMenu: return { "Visualizations" }
         case .minimize: return { "Minimize" }
+        case .shade: return { "Roll Up" }
         case .close: return { "Quit" }
         case .clutterbar(.options): return { "Options Menu" }
         case .clutterbar(.alwaysOnTop): return { "Always on Top" }
@@ -134,7 +135,9 @@ extension EQView {
     var tooltipAreas: [ClassicTooltips.Area] {
         typealias Area = ClassicTooltips.Area
         let metrics = Metrics.classic
-        return [Area(rect: Layout.closeHitRect) { "Close" },
+        // The roll-up button takes the clicks where the close button's area runs under it.
+        return [Area(rect: SkinElements.TitleBar.HitPositions.closeButton) { "Close" },
+                Area(rect: SkinElements.Windowshade.rollUpButton) { "Roll Up" },
                 Area(rect: metrics.onOff) { "Equalizer On/Off" },
                 Area(rect: metrics.auto) { "Auto: Preset by Genre" },
                 Area(rect: metrics.presets) { "Presets" },
@@ -154,7 +157,8 @@ extension ClassicTooltips {
     static func playlistAreas(size: NSSize, closeWidth: CGFloat, winampStyle: Bool) -> [Area] {
         let close = Area(rect: NSRect(x: size.width - closeWidth, y: 0, width: closeWidth, height: 14)) { "Close" }
         guard winampStyle else { return [close] }
-        return [close] + SkinElements.Playlist.Editor.Control.allCases.map { control in
+        let rollUp = Area(rect: Shade.playlistRollUpButton(width: size.width)) { "Roll Up" }
+        return [close, rollUp] + SkinElements.Playlist.Editor.Control.allCases.map { control in
             Area(rect: SkinElements.Playlist.Editor.rect(for: control, size: size)) { text(for: control) }
         }
     }

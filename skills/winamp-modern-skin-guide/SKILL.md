@@ -251,6 +251,7 @@ All engine code is in `Sources/NullPlayer/WinampModern/`; all UI/controller code
 | Skin-facing host API | `WinampModernHost.swift` |
 | Component model + host protocol | `WinampModernComponents.swift` |
 | Component bucket (thinger): icon set, box layout, strip state | `WinampModernComponentBucket.swift`, `WasabiRenderer.swift` |
+| Component bucket with a `wndtype` (config menu strip); `action_target` lookup | `WasabiGroupBucket.swift`, `WasabiActionTarget.swift` |
 | Container topology | `WinampModernContainerTopology.swift` |
 | Surface inventory + synthesis | `WasabiSurfaceInventory.swift`, `WasabiSurfaceSynthesizer.swift`, `WasabiSurfaceStockLibrary.swift`, `WasabiStandardFrames.swift` |
 | Colour theme + palette | `WinampModernThemeCoordinator.swift`, `WasabiPalette.swift` |

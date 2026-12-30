@@ -567,6 +567,8 @@ class EQView: NSView {
         
         // Draw EQ curve graph over the skin-provided graph well.
         renderer.drawEQGraph(bands: bands, isEnabled: isEnabled, in: context)
+
+        if pressedButton == .shade { renderer.drawRollUpPressed(.equalizer, width: drawBounds.width, in: context) }
     }
     
     // MARK: - Winamp Modern drawing (Phase 16)
@@ -780,6 +782,9 @@ class EQView: NSView {
         return Layout.closeHitRect.contains(skinPoint)
     }
 
+    /// Only Classic's own equalizer window rolls up; another family's wears that family's frame.
+    private var rollsUp: Bool { hostedContext == nil && WindowManager.shared.runningControllerFamily == .classic }
+
     override func mouseDown(with event: NSEvent) {
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = convertToOriginalCoordinates(viewPoint)
@@ -787,6 +792,13 @@ class EQView: NSView {
         
         // Window dragging is handled by macOS via isMovableByWindowBackground
         
+        // The roll-up button, before the close button, whose enlarged hit area runs under it.
+        if rollsUp, SkinElements.Windowshade.rollUpButton.contains(skinPoint) {
+            pressedButton = .shade
+            needsDisplay = true
+            return
+        }
+
         // Close button (checked first for priority, enlarged hit area) - skip when title bars hidden,
         // and when the skin's own frame owns the chrome (B55).
         if hostedContext == nil && !WindowManager.shared.hideTitleBars
@@ -858,6 +870,10 @@ class EQView: NSView {
         } else {
             isTitleBarArea = skinPoint.y < Layout.titleBarHeight
         }
+        if rollsUp, isTitleBarArea, event.clickCount == 2 {
+            WindowManager.shared.setRolledUp(true, .equalizer)
+            return
+        }
         isDraggingWindow = true
         windowDragStartPoint = event.locationInWindow
         if let window = window {
@@ -921,6 +937,9 @@ class EQView: NSView {
             }
             pressedButton = nil
             needsDisplay = true
+            if pressed == .shade, SkinElements.Windowshade.rollUpButton.contains(skinPoint) {
+                WindowManager.shared.setRolledUp(true, .equalizer)
+            }
         }
 
         draggingSlider = nil

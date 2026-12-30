@@ -533,7 +533,7 @@ struct Effect_Info {
      * In the case of nested parameters, the child handles have to be returned as a
      * plain array in the API. But the handles are inside the Parameter's children
      * structs. So, upon first request, cache all child handles in a vector in the
-     * global 'h_parameter_children' map, keyed by their parent parameter's handle.
+     * global 'h_parameter_children' map, keyed by their parent parameter.
      * Finally, return the plain C array from the vector.
      */
     const AVS_Parameter_Handle* get_parameter_children_for_api(
@@ -542,15 +542,15 @@ struct Effect_Info {
         if (parameter->type != AVS_PARAM_LIST) {
             return NULL;
         }
-        if (h_parameter_children.find(parameter->handle) == h_parameter_children.end()
+        if (h_parameter_children.find(parameter) == h_parameter_children.end()
             || reset) {
-            h_parameter_children[parameter->handle].clear();
+            h_parameter_children[parameter].clear();
             for (uint32_t i = 0; i < parameter->num_child_parameters; i++) {
-                h_parameter_children[parameter->handle].push_back(
+                h_parameter_children[parameter].push_back(
                     parameter->child_parameters[i].handle);
             }
         }
-        return h_parameter_children[parameter->handle].data();
+        return h_parameter_children[parameter].data();
     }
 
     void load_config(Effect_Config* config,

@@ -136,8 +136,9 @@ perform after the first build — confirmed clean.)
     `GeissEngine.setSpectrum` then takes the existing `coreLock`, so the
     C core still has one serialization point.
   * PCM waveform data remains delivered through `GeissCore_addPCM`;
-    `geiss_port_set_pcm` clamps float mono samples to Winamp's signed
-    8-bit biased convention (`128 == silence`, `0/255 == extremes`).
+    `geiss_port_set_pcm` takes the left and right channels as unsigned
+    bytes (`128 == silence`) and stores them as the signed samples Geiss
+    reads (#1345; it was a mono mix, stored biased).
     It also marks the host sound state active or silent from incoming PCM.
     Silent frames fade the indexed framebuffer toward black instead of
     running Geiss's autonomous effect loop; playback-idle clears the

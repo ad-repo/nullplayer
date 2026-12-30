@@ -75,7 +75,13 @@ Mirrors upstream `main.cpp:3756 render1()`:
 
 ### PCM (waveform)
 
-`VisualizationGLView` forwards mono PCM from the audio engine to `GeissEngine.addPCMMono` → `GeissCore_addPCM` → `geiss_port_set_pcm`, which clamps float samples to Winamp's signed-8-bit-biased convention (`128 == silence`, `0/255 == extremes`) and writes into the stub `winampVisModule.waveformData`.
+Geiss draws Winamp's own vis block, so `GeissEngine` takes the 576-sample stereo feed itself (`.audioWaveform576DataUpdated`, consumer `"geissEngine"`) into a `WaveformPlayout`, as AVS does. Each `renderFrame` hands the chunk playing now to `GeissCore_addPCM` → `geiss_port_set_pcm`, which stores the two channels in the stub `winampVisModule.waveformData`.
+
+**`waveformData` holds signed samples** (silence is 0) in unsigned bytes, as Winamp's does: Geiss sign-extends them with `(b ^ 128) - 128`. The feed is centred on 128, so `geiss_port_set_pcm` flips the sign bit. Until issue #1345 it stored 128-centred bytes: every trace jumped a full scale at each zero crossing, and the volume read near its maximum, so nothing reacted to beats.
+
+- `addPCMMono` is empty. The host's mono buffer drew both channels alike, held every fourth sample, and only changed once per tap buffer (issue #1345).
+- Audio sensitivity reaches the feed through `VisualizationEngine.setPCMGain`, which the host calls each frame; `GeissEngine.amplified` scales the samples about 128.
+- `cleanup` queues the consumer's removal on main before it destroys the core. The table counts per id, so a new engine's add and the old one's removal may land in either order.
 
 ### Spectrum
 
@@ -88,7 +94,7 @@ Geiss has no internal FFT — upstream consumes spectrum from the Winamp host. T
 
 ### Threading model
 
-- Audio thread → `addPCMMono` / `setSpectrum`: each takes `coreLock` (NSLock) on the C core. `engineLock.try()` is the outer guard against engine-swap; `coreLock` is the inner guard against render.
+- Audio thread → the waveform observer only queues the chunk in the `WaveformPlayout`; `setSpectrum` takes `coreLock` (NSLock) on the C core. `engineLock.try()` is the outer guard against engine-swap; `coreLock` is the inner guard against render.
 - Render thread (CVDisplayLink) → `renderFrame`: takes `coreLock`. Framebuffer is never reallocated mid-stream and never accessed from any other thread.
 - Main actor → `setViewportSize`: takes `coreLock`, calls `GeissCore_resize` (which is permitted to reallocate the framebuffer via `FX_Fini` + `FX_Init`), then resizes the GL index texture.
 - Engine swap (`switchEngine` in `VisualizationGLView`): take `engineLock`, make the view's GL context current, `cleanup()` the old engine (`GeissCore_destroy` + GL teardown), then defer construction of the new engine to the next render. No frame is rendered between the two.

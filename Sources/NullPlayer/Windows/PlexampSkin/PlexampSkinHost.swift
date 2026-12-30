@@ -23,11 +23,20 @@ final class PlexampSkinHost {
     }
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
-    private var covers: [String: CGImage] = [:]
+    private var covers: [String: PlexampCover] = [:]
     private var pendingCovers: Set<String> = []
     /// When each cover that didn't come was asked for, by its key: it is asked for again after `coverRetry`, not
-    /// every frame (a server that is down, a track with no picture).
-    private var failedCovers: [String: Date] = [:]
+    /// every frame (a server that is down, a track with no picture). Only the playing track's is looked up `online`: one
+    /// missed without is asked for again as its track plays.
+    private var failedCovers: [String: (at: Date, online: Bool)] = [:]
+    /// Fetches a track's cover, looked up online too when asked to. A skin draws its cover up to the window's size, a
+    /// backdrop at full screen: ask the server for enough pixels (a local file's art is as large as the file holds).
+    var fetchCover: (_ track: Track, _ online: Bool) async -> CGImage? = { track, online in
+        if online, track.url.isFileURL {
+            return await LocalArtwork.imageOrWeb(for: track)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        return await TrackArtworkLoader.loadArtwork(for: track, size: 1200)
+    }
     private static let coverRetry: TimeInterval = 60, ratingRetry: TimeInterval = 60
     private var lastTrackID: UUID?
     private var trackChangedAt = Date()
@@ -39,9 +48,12 @@ final class PlexampSkinHost {
     /// The queue's entries and ratings as last seen, and how many times they have changed (`queueVersion`).
     private var queueSignature: Int?
     private var queueVersion = 0
-    /// The cover shown, by its key, and how many times it has become another (`artId`).
-    private var shownCover: String?
+    /// The cover shown, and how many times it has become another (`artId`).
+    private var shownCover: CGImage?
     private var artID = 0
+    /// The last track that played, how many times another has taken its place (`queueMoves`) and which way (`queueStep`).
+    private var lastEntry: UUID?
+    private var queueMoves = 0.0, queueStep = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
     private let audio = PlexampSkinAudio()
@@ -172,6 +184,14 @@ final class PlexampSkinHost {
         clockSpeed = playing ? min(1, clockSpeed + realDt / 0.4) : max(0, clockSpeed - realDt / 0.4)
         skinClock += realDt * clockSpeed
         if m.track?.id != lastTrackID { lastTrackID = m.track?.id; trackChangedAt = now }
+        if let id = m.track?.id, id != lastEntry {
+            if let lastEntry {
+                queueMoves += 1
+                queueStep = step(from: lastEntry)
+            }
+            lastEntry = id
+        }
+        machine.inputs["queueMoves"] = .float(queueMoves); machine.inputs["queueStep"] = .float(queueStep)
         machine.inputs["time"] = .float(skinClock); machine.inputs["dt"] = .float(realDt * clockSpeed)
         machine.inputs["realTime"] = .float(now.timeIntervalSince(start)); machine.inputs["realDt"] = .float(realDt)
         machine.inputs["frame"] = .int(frameCount)
@@ -180,6 +200,14 @@ final class PlexampSkinHost {
         machine.inputs["position"] = .float(m.position); machine.inputs["duration"] = .float(m.duration)
         machine.inputs["progress"] = .float(m.duration > 0 ? min(1, m.position / m.duration) : 0)
         return realDt
+    }
+
+    /// Which way the music moved from `entry` to the playing one (`queueStep`): 1 on, -1 back, 0 when they aren't
+    /// neighbours (language.md § *Inputs*: "0 when it can't tell").
+    // ponytail: a jump reads 0, not measured in Plexamp; nu-metal opens its cover over the neighbour a 1 or -1 names.
+    private func step(from entry: UUID) -> Double {
+        func holds(_ i: Int) -> Bool { engine.playlist.indices.contains(i) && engine.playlist[i].id == entry }
+        return holds(engine.currentIndex - 1) ? 1 : holds(engine.currentIndex + 1) ? -1 : 0
     }
 
     private func setInputs(_ machine: PlexampMachine, _ m: Moment, window: CGSize) {
@@ -222,11 +250,12 @@ final class PlexampSkinHost {
         machine.inputs["sampleRate"] = .float(Double(m.sampleRate))
         machine.inputs["bitrate"] = .float(Double(m.bitrate))
         machine.inputs["channels"] = .int(track?.channels ?? 0)
-        // The picture shown, by its key, as two tracks of an album share one; nil for a track with none (yet).
-        let shown = track.map(Self.coverKey).flatMap { covers[$0] == nil ? nil : $0 }
-        if shown != shownCover { shownCover = shown; artID += 1 }
+        // The last cover stays up until the playing track's own has come, or is known not to (skins.md § Inputs: `artCurrent`).
+        let key = track.map(Self.coverKey), own = key.flatMap { covers[$0]?.image }
+        let missing = key.map { failedCovers[$0]?.online == true } ?? true
+        if own != nil || missing, own !== shownCover { shownCover = own; artID += 1 }
         machine.inputs["artId"] = .int(artID)
-        machine.inputs["artCurrent"] = .bool(shown != nil)
+        machine.inputs["artCurrent"] = .bool(own != nil)
         machine.inputs["awake"] = .float(1)
         machine.inputs["beside"] = .bool(Self.beside(wanted: UserDefaults.standard.bool(forKey: Self.besideKey), window: window))
         machine.inputs["hasBattery"] = .bool(false)
@@ -259,10 +288,10 @@ final class PlexampSkinHost {
                   duration: (t.id == track?.id ? m.duration : (t.duration ?? 0)).rounded(),
                   rating: PlexampSkinRating.input(ratings[t.id]?.rating),
                   albumID: PlexampBuiltins.stableHash(t.album ?? ""), artistID: PlexampBuiltins.stableHash(t.artist ?? ""),
-                  cover: covers[Self.coverKey(t)])
+                  cover: covers[Self.coverKey(t)]?.image)
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
-        content.cover = track.flatMap { covers[Self.coverKey($0)] }
+        content.cover = shownCover
         let remaining = max(0, m.duration - m.position)
         let rate = PlexampSkinTrackDetails.bitrate(m.bitrate), hz = PlexampSkinTrackDetails.sampleRate(m.sampleRate)
         content.fields = [
@@ -300,10 +329,10 @@ final class PlexampSkinHost {
     // ponytail: a server's ratings are fetched one track at a time; `fetchTrackDetails(trackIDs:)` batches Plex's.
     private func loadPictures(_ m: Moment) {
         guard let track = m.track else { return }
-        loadCover(track)
+        loadCover(track, online: true)
         let playing = engine.currentIndex
         for t in m.loaded.sorted(by: { abs($0 - playing) < abs($1 - playing) }).map({ engine.playlist[$0] }) {
-            loadCover(t)
+            loadCover(t, online: false)
             loadRating(t)
         }
     }
@@ -361,24 +390,26 @@ final class PlexampSkinHost {
         return true
     }
 
-    private func loadCover(_ track: Track) {
+    /// `online`: look one up on the iTunes Store when a local file has none, as the library's background and Now Playing do.
+    private func loadCover(_ track: Track, online: Bool) {
         let key = Self.coverKey(track)
         guard covers[key] == nil, !pendingCovers.contains(key) else { return }
-        if let failed = failedCovers[key], Date().timeIntervalSince(failed) < Self.coverRetry { return }
+        if let failed = failedCovers[key], failed.online || !online, Date().timeIntervalSince(failed.at) < Self.coverRetry { return }
         pendingCovers.insert(key)
         Task { [weak self] in
-            // A skin draws its cover up to the window's size, a backdrop at full screen: ask the server for
-            // enough pixels (a local file's art is as large as the file holds).
-            let image = await TrackArtworkLoader.loadArtwork(for: track, size: 1200)
+            guard let fetch = self?.fetchCover else { return }
+            let image = await fetch(track, online)
+            let cover: PlexampCover?
+            if let image { cover = await PlexampCover.decode(image) } else { cover = nil }
             guard let self else { return }
             self.pendingCovers.remove(key)
-            self.failedCovers[key] = image == nil ? Date() : nil
-            if let image {
+            self.failedCovers[key] = cover == nil ? (Date(), online) : nil
+            if let cover {
                 #if DEBUG
                 // The oracle comparison's fixture takes the very cover the window shows (harness.md § The oracle).
                 if let path = ProcessInfo.processInfo.environment["PLEXAMP_DUMP_COVER"], track.id == WindowManager.shared.audioEngine.currentTrack?.id,
                    let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) {
-                    CGImageDestinationAddImage(dest, image, nil)
+                    CGImageDestinationAddImage(dest, cover.image, nil)
                     CGImageDestinationFinalize(dest)
                 }
                 #endif
@@ -388,9 +419,11 @@ final class PlexampSkinHost {
                     let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 }).map(Self.coverKey))
                     self.covers = self.covers.filter { keep.contains($0.key) }
                 }
-                self.covers[key] = image
-                self.onContentChange?()
+                // An album's files each hold a copy of its cover: a copy is the same picture, not another (`artId`).
+                self.covers[key] = self.covers.values.first { $0.isCopy(of: cover) } ?? cover
             }
+            // A failed online lookup clears the cover shown (`setInputs`), so a frame is due either way.
+            self.onContentChange?()
         }
     }
 

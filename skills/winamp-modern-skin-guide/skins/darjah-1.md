@@ -31,7 +31,7 @@ main/du    687x106   23 nodes   xml/player-shade.xml    <- SWITCH target, the sh
 - **`sat` declares no volume slider, no mute button and no fillbar.** All 21 nodes are accounted for
   in `RENDER_PROBE`, and `player/linux bg.png` paints no groove or track anywhere for one to sit in.
   Winamp shows the same thing. The wheel is the only volume affordance this layout ever had, and
-  NullPlayer does not implement wheel-to-volume — see *If this is reopened*.
+  NullPlayer has wheel-to-volume too — see *If this is reopened*.
 - **`du` draws its mute button, its speaker icon and the slider thumb correctly.** What is missing is
   the blue track behind the thumb, and the skin parks it off its own canvas:
 
@@ -56,11 +56,8 @@ which is the trace of a main-layout volume the author started and did not finish
 
 ### If this is reopened
 
-The remedy that does not touch the skin is **Winamp's own default: the mouse wheel over the main
-window is the volume**, 5/255 per notch. `WinampModernMainView.scrollWheel` currently falls through to
-`super` when no `onmousewheel*` handler claims the notch. Adding the fallback there was written and
-reverted 2026-09-04 (reporter's call: leave it). Classic mode has no wheel-volume either, so this
-would be a Modern-only behaviour.
+The wheel over the player window is the volume (`WinampModernMainView+Wheel.swift`), as Winamp's own
+default is, so the main layout has a volume control without touching the skin.
 
 ### Not measured
 

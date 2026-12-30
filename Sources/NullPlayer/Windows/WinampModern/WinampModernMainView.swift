@@ -671,6 +671,9 @@ final class WinampModernMainView: NSView {
     /// metal from.
     var isPlayerView = false
 
+    /// Turns the wheel over the player window into volume steps (`WinampModernMainView+Wheel`).
+    var wheelStepper = ScrollWheelStepper()
+
     /// The metal this window's face is drawn in, for NullPlayer's own windows. Read when the skin loads and
     /// when its palette moves, never on access: the style is asked for inside this renderer's own walk (its
     /// `<vis>` box), where drawing the scene again would re-enter it.
@@ -2440,54 +2443,6 @@ final class WinampModernMainView: NSView {
         needsDisplay = true
     }
 
-    override func scrollWheel(with event: NSEvent) {
-        let point = skinPoint(convert(event.locationInWindow, from: nil))
-        let delta = event.deltaY > 0 ? -1 : (event.deltaY < 0 ? 1 : 0)
-        // The renderer has no scrollbar support, so the wheel is the *only* way down a colour-theme
-        // list — and mmd3's has 82 rows.
-        if let list = renderer.colorThemeList(at: point) {
-            guard delta != 0 else { return }
-            renderer.scrollColorThemeList(byRows: delta, in: list.object)
-            needsDisplay = true
-            return
-        }
-        // A script-filled `<list>` — the playlist search results. Same reason as the colour-theme
-        // list above: the renderer draws no scrollbar, so the wheel is the only way down it.
-        if let list = renderer.guiList(at: point) {
-            guard delta != 0 else { return }
-            renderer.scrollGuiList(byRows: delta, in: list)
-            needsDisplay = true
-            return
-        }
-        if let holder = renderer.componentHolder(at: point), holder.kind == .playlist,
-           let rowCount = componentHost?.playlistSnapshot().rows.count {
-            guard delta != 0 else { return }
-            renderer.scrollPlaylist(byRows: delta, rowCount: rowCount, in: holder.frame,
-                                    holder: holder.object)
-            needsDisplay = true
-            return
-        }
-        // Everything else the wheel can reach belongs to the skin, and it asks for it on the
-        // **layout** rather than on a control: all 84 `onMouseWheel*` bindings across the five corpus
-        // skins that declare them land on `layout#normal` or `layout#shade`, and each script decides
-        // whether the turn was meant for it with `isMouseOverRect()`. Big Bento Modern declares
-        // `config_vscrollbars` nine times over — once per settings page — so nine handlers run per
-        // notch and eight of them correctly do nothing. Without this dispatch the settings pages had
-        // no working scroll at all and anything past the fold was unreachable.
-        guard delta != 0 else {
-            super.scrollWheel(with: event)
-            return
-        }
-        let handlers = (try? scripts.dispatch(object: renderer.layout,
-                                              event: delta < 0 ? "onmousewheelup" : "onmousewheeldown",
-                                              arguments: [.integer(1), .integer(3)])) ?? 0
-        guard handlers > 0 else {
-            super.scrollWheel(with: event)
-            return
-        }
-        needsDisplay = true
-    }
-
     private func updateEqualizer(holder: WasabiObject, frame: CGRect, point: CGPoint) {
         guard let snapshot = componentHost?.equalizerSnapshot(), frame.width > 0, frame.height > 0 else { return }
         let slots = snapshot.bandGainsDB.count + 1 // preamp + bands
@@ -3145,6 +3100,7 @@ final class WinampModernMainView: NSView {
         if cycleVisualizationMode(of: object) { return }
         let action = object.attributes["action"]
         let parameter = object.attributes["param"]
+        scripts.deliverActionToTarget(of: object)
         // The object comes with the action now: `action_target=` is an attribute of the *button*, and
         // it is the only thing that says which list a colour-theme switch acts on.
         performAction(action: action, parameter: parameter, object: object)
@@ -3218,8 +3174,6 @@ final class WinampModernMainView: NSView {
         performAction(action: resolved.action, parameter: resolved.parameter, object: object)
     }
 
-    static let volumeButtonStep = 0.05
-
     private func performAction(action rawAction: String?, parameter rawParameter: String?, object: WasabiObject? = nil) {
         // `ACTION;PARAM` is the other way a skin writes a parameter — mmd3, ZDL and winampmodern566
         // spell every one of their layout switches that way, and winampmodern566 also writes
@@ -3240,10 +3194,7 @@ final class WinampModernMainView: NSView {
         case "EJECT": host.openFiles()
         case "EJECT_DIR": host.openFolder()
         case "VOLUME_UP", "VOLUME_DOWN":
-            // The same 5% step the arrow keys take (B299); the engine announces no change, so the
-            // skin's readout is told here.
-            host.volume += action?.uppercased() == "VOLUME_UP" ? Self.volumeButtonStep : -Self.volumeButtonStep
-            updatePlaybackState()
+            stepVolume(action?.uppercased() == "VOLUME_UP" ? 1 : -1)
         case "SWITCH":
             // The user clicked a control that switches layout — a titlebar shade button, a
             // `dblclickaction="SWITCH;shade"` mousetrap. That is a decision about how they want this

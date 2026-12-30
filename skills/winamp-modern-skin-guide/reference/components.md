@@ -1810,7 +1810,40 @@ naming a type nothing declares stays empty, which is correct and common: Classic
 
 Note this is a *different* `<componentbucket>` role from Winamp's **thinger** — the scrolling strip of
 installed-component icons the same tag draws when a skin uses it that way (B34). Both live on the tag;
-`wndtype` is what selects this one.
+`wndtype` is what selects this one, and a bucket that has it draws no icons and takes no press of its
+own (`WasabiSceneRenderer.isComponentBucket`).
+
+Buckets are filled in **every** subtree, those a script builds after load included: Winamp Modern's
+frame script makes its whole config drawer.
+
+### A config menu: a bucket, a `<GroupXFade>` and `configtarget.maki` (#1345)
+
+Bento's and Big Bento's *Skin Settings*, and the *Options* tab of the Winamp Modern family (16 corpus
+skins), are one mechanism. The bucket's members are the menu, and the page shows in the target:
+
+```xml
+<GroupXFade id="skin.config.target" speed="0.5" …/>
+<componentbucket id="my.bucket" vertical="1" wndtype="skin.config" …/>
+<togglebutton id="btn" action="switchto;optionsgroup.menus" action_target="skin.config.target"/>
+```
+
+The skin's own `configtarget.maki` does the work. The host owes it four things:
+
+- **The members stand in a strip** (`WasabiGroupBucket.layOut`), at the pitch of the **first** member,
+  whatever the others declare. Big Bento's are 14 then 18 tall, and seven fit its 100px bucket only at
+  14, which is what a Winamp screenshot shows. The bucket clips them.
+- **A press reaches the `action_target` as its `onAction`**, with the `action=` string whole
+  (`deliverActionToTarget`), from the mouse and from a script's `leftClick()` alike.
+- **`setXmlParam("groupid", …)` on a `<GroupXFade>` swaps its page**, by the custom object's path below.
+  The old page goes at once and the new one fades in over `speed=` seconds; then the page (not
+  the target) hears `onTargetReached`. `colorthemes.maki` shows its (`visible="0"`) theme list only from that event.
+- **`ComponentBucket.onStartup`**, sent once the scripts around the bucket are up. The script presses
+  the entry last open (`settings_last_pos`) from it; without it the pane opens empty. A `Layout` has
+  the event too (B495): scripts look up the song ticker and the equalizer button from it. A window
+  position written during either is not taken, since the host places a skin's windows.
+
+`CB_NEXTPAGE`/`CB_PREVPAGE` arrows beside such a bucket turn it (`WasabiGroupBucket.beside`). They
+cannot be matched by `cbtarget`: Winamp Modern writes `cbtarget="bucket"` for `id="my.bucket"`.
 
 ### A custom object's content is named by an attribute
 

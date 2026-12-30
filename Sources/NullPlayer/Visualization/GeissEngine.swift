@@ -27,6 +27,7 @@ final class GeissEngine: NSObject, VisualizationEngine {
 
     private(set) var isAvailable: Bool = false
     let displayName: String = "Geiss"
+    let readsOwnWaveform = true
 
     /// The core is one per process; while another engine holds it, a new one cannot start.
     static var isCoreInUse: Bool { GeissCore_inUse() != 0 }
@@ -34,11 +35,16 @@ final class GeissEngine: NSObject, VisualizationEngine {
     // MARK: - State
 
     /// Serializes access to the C core. The core is not thread-safe; audio
-    /// thread (addPCMMono / setSpectrum) and render thread (renderFrame /
+    /// thread (setSpectrum) and render thread (renderFrame /
     /// setViewportSize) all take this lock.
     private let coreLock = NSLock()
 
     private var core: OpaquePointer?
+
+    /// Geiss draws Winamp's stereo vis block, so it takes the 576-sample feed itself: the host's
+    /// mono buffer drew both channels alike and only changed once per tap buffer (#1345).
+    private let waveformTap = WinampModernWaveformTap(consumerId: "geissEngine")
+    private var pcmGain: Float = 1
     /// The canvas Geiss renders (`SoftwareCanvas`); the shader shrinks it to the viewport.
     private var width: Int = 0
     private var height: Int = 0
@@ -82,6 +88,9 @@ final class GeissEngine: NSObject, VisualizationEngine {
             return
         }
 
+        // Engines are built on the render thread; the consumer table is main's.
+        DispatchQueue.main.async { [waveformTap] in waveformTap.start() }
+
         self.isAvailable = true
         NSLog("GeissEngine: initialized %dx%d (stub core)", self.width, self.height)
     }
@@ -93,6 +102,7 @@ final class GeissEngine: NSObject, VisualizationEngine {
     func cleanup() {
         coreLock.lock()
         defer { coreLock.unlock() }
+        DispatchQueue.main.async { [waveformTap] in waveformTap.stop() }
         destroyGLResources()
         if let core {
             GeissCore_destroy(core)
@@ -125,13 +135,20 @@ final class GeissEngine: NSObject, VisualizationEngine {
         }
     }
 
-    func addPCMMono(_ samples: [Float]) {
+    /// Geiss reads the stereo waveform feed directly (see `waveformTap`).
+    func addPCMMono(_ samples: [Float]) {}
+
+    func setPCMGain(_ gain: Float) {
         coreLock.lock()
         defer { coreLock.unlock() }
-        guard let core else { return }
-        samples.withUnsafeBufferPointer { ptr in
-            GeissCore_addPCM(core, ptr.baseAddress, Int32(samples.count))
-        }
+        pcmGain = gain
+    }
+
+    /// Scales 8-bit samples about their centre, clamping.
+    static func amplified(_ samples: [UInt8], by gain: Float) -> [UInt8] {
+        guard gain != 1 else { return samples }
+        let centre = Float(WaveformPlayout.centre)
+        return samples.map { UInt8(max(0, min(255, ((Float($0) - centre) * gain + centre).rounded()))) }
     }
 
     /// Push a magnitude spectrum to the core. Phase 5 wires this from
@@ -241,6 +258,10 @@ final class GeissEngine: NSObject, VisualizationEngine {
         coreLock.lock()
         defer { coreLock.unlock() }
         guard isAvailable, let core else { return }
+
+        let (left, right) = waveformTap.samples
+        GeissCore_addPCM(core, Self.amplified(left, by: pcmGain), Self.amplified(right, by: pcmGain),
+                         Int32(min(left.count, right.count)))
 
         // C core writes width*height bytes into indexBuf, and 1024 bytes into palette.
         indexBuf.withUnsafeMutableBufferPointer { idxPtr in

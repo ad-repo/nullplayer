@@ -4,6 +4,7 @@
 
 ### New features
 
+- **Intel build.** `NullPlayer-Intel.dmg` is a separate download for Intel Macs, with its own versioned copy. It is **experimental**: please report problems at https://github.com/ad-repo/nullplayer/issues (related request: #463). The Apple Silicon `NullPlayer.dmg` keeps its name and stays Apple Silicon only. The update check offers each Mac its own DMG.
 - **A CD for missing album art.** In the library's Flow, Tiles and album screens, an item with no art shows
   a plain CD in place of a flat square that was hard to see on light skins. **Libraries ▸ Missing Album
   Art ▸ Choose Image...** uses a picture of your own, and **Default CD** goes back (#1263).
@@ -23,12 +24,24 @@
   source your library is on. Choosing one replaces the queue and plays it (#1255).
 - **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
+- **Windowshade mode for Classic skins.** The roll-up button in the title bar, or a double-click on the title bar, rolls
+  the main window, equalizer or playlist up into the skin's own thin strip, and the same again rolls it back down. The
+  strips keep the clock, play buttons, seek bar, volume, balance and the current song. Docked windows follow, and the
+  windows come back rolled up after a restart (#1310).
 - **YouTube channels as cards.** The library's Flow and Tiles views now work with **Source: YouTube**: each channel
   is a card with its picture, and opening one shows its videos as cards with their whole 16:9 thumbnails, in
   Channels and in Search. A card shows a spinner, and how far it has got, while its video downloads (#1280).
 
 ### Fixes and improvements
 
+- **Spectrum Analyzer vis_classic passes Metal validation.** Its frame is copied into the window's drawable, which the
+  analyzer's layer now allows while vis_classic is the mode; the other modes keep their write-only layer. This applies
+  to the embedded and windowed Spectrum Analyzer in every skin family that shows it, on Apple silicon and Intel. No
+  visible fault is known on Apple silicon, where the Metal debug layer reported the copy repeatedly; the Intel build
+  aborted under the debug layer (found with the Intel DMG work, #463).
+- **Visualizations in a virtual machine.** With no graphics acceleration, as in VMware, the Visualizations
+  window was black. ProjectM, Geiss, Tripex, AVS, Goom, Corona and Smear now draw there at a reduced
+  size; NullPlayer-Fractal and NullPlayer-Fluid say they need a graphics processor (#1282).
 - **Radio song titles.** The song a station is playing now shows in every kind of skin, in the compact player
   and in Control Center. Only Classic and Original showed it (#1262).
 - **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
@@ -39,6 +52,13 @@
   - The cover follows the track in skins that draw it with an effect. It could stay on an earlier track's (#1311).
   - The seek bar and volume have their round handle, as in Plexamp (#1307).
   - Blades 360 has its silver buttons and bright green rows (#1307).
+  - Zooming, going full screen and resizing are smooth, and heavy skins such as Crossbar run about twice as
+    fast in a large window (#1342).
+  - Glows, reflections and queue covers that were missing or cut off now show, as in Synthwave, LP, Cutout and
+    Shelf (#1342).
+  - A playing file with no art of its own shows the cover found online, as the library's background does (#1343).
+  - A skin's track-change effect, such as nu-metal's Genie, starts from the last cover, not from black, and no
+    longer plays between tracks that share a cover (#1344).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
@@ -55,6 +75,19 @@
   time. A library page left closed stays closed, so Big Bento no longer expands at launch.
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **Winamp Modern skins:**
+  - The settings pages of Bento, Big Bento and Winamp Modern open, and their menu lists every page. Bento's showed
+    stacked-up entries and an empty page (#1345).
+  - In 16 older skins the song title shows the volume as you change it, and in seven of them, such as Airtel
+    Hello Tunes and MerryChristmas, the button that opens the equalizer drawer works (#1345).
+- **AVS and Geiss visualizations:** AVS presets that use Color Map show their right colors, and Geiss draws the left
+  and right channels as smooth, separate waves (#1345).
+- **Mouse wheel volume in every kind of skin.** The wheel over the player window changes the volume, as it does in
+  Classic and AIMP skins. Over a list it still scrolls the list (#1336).
+- **Winamp Modern skins:** a long playlist no longer makes the skin slow to respond. Skins with a playlist or
+  its total time in view went through every track several times a second (#1335).
+- **Winamp Modern skins:** curly apostrophes and quotes, long dashes and letters such as ø show in titles drawn in the
+  skin's own font. They were left out, so "Don’t" read "DON T" (#1333).
 - **AIMP skins:**
   - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed, and its
     Mini Player was a blank white box. Its playlist manager key, and other skins', no longer hides a playlist
