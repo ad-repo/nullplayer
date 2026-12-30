@@ -50,6 +50,20 @@ final class SkinPerSongTests: XCTestCase {
         }
     }
 
+    /// Every family ticks its own last skin: one of another family is still a change.
+    func testTheNextFavoriteMayBeTickedInItsOwnFamily() {
+        func ticked(_ name: String, _ mode: PlayerUIMode) -> SkinCatalog.LocalSkin {
+            let row = NSMenuItem(title: name, action: nil, keyEquivalent: "")
+            row.state = .on
+            return SkinCatalog.LocalSkin(mode: mode, row: row, classicFile: nil)
+        }
+        let mode = WindowManager.shared.uiMode
+        let shown = ticked("Shown", mode), other = ticked("Other", mode == .sonique ? .audion : .sonique)
+        XCTAssertEqual(SkinPerSong.next(among: [shown, other])?.name, "Other")
+        XCTAssertNil(SkinPerSong.next(among: [shown]), "the only favorite is on screen")
+        XCTAssertNil(SkinPerSong.next(among: []))
+    }
+
     /// The loader stays off screen for the whole load, yet still counts as loading (`MCPSkinLoad`, `isBusy`).
     func testTheQuietLoaderHasNoPanel() {
         let before = NSApp?.windows.filter { $0 is NSPanel && $0.isVisible }.count ?? 0

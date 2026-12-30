@@ -82,9 +82,15 @@ final class SkinPerSong {
 
     /// The next favorite, without the loader: it would come up over whatever app is in front.
     private func step() {
-        guard let row = MenuActions.favoriteSkinRow(steppingBy: 1), row.state != .on else { return }
-        NSLog("SkinPerSong: changing to %@", row.title)
-        SkinLoadingOverlay.shared.withoutPanel { MenuActions.pick(row) }
+        guard let skin = Self.next(among: SkinFavorites().among(SkinCatalog.localSkins())) else { return }
+        NSLog("SkinPerSong: changing to %@", skin.name)
+        SkinLoadingOverlay.shared.withoutPanel { MenuActions.pick(skin.row) }
+    }
+
+    /// Nil when the only favorite is on screen already. By `isShown`, not the row's tick: each family
+    /// ticks its own last skin, on screen or not.
+    static func next(among starred: [SkinCatalog.LocalSkin]) -> SkinCatalog.LocalSkin? {
+        MenuActions.favoriteSkin(steppingBy: 1, among: starred).flatMap { $0.isShown ? nil : $0 }
     }
 }
 

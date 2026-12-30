@@ -79,10 +79,13 @@ extension MenuActions {
     @MainActor @objc func selectNextFavoriteSkin() { Self.pick(Self.favoriteSkinRow(steppingBy: 1)) }
     @MainActor @objc func selectPreviousFavoriteSkin() { Self.pick(Self.favoriteSkinRow(steppingBy: -1)) }
 
-    /// The row `step` from the skin on screen among the starred skins of every family, wrapping; from a
-    /// skin without a star, the first or the last. Nil without favorites.
     @MainActor static func favoriteSkinRow(steppingBy step: Int) -> NSMenuItem? {
-        let starred = SkinFavorites().among(SkinCatalog.localSkins())
-        return index(steppingBy: step, from: starred.firstIndex(where: \.isShown), count: starred.count).map { starred[$0].row }
+        favoriteSkin(steppingBy: step, among: SkinFavorites().among(SkinCatalog.localSkins()))?.row
+    }
+
+    /// The skin `step` from the one on screen among the starred skins of every family, wrapping; from a
+    /// skin without a star, the first or the last. Nil without favorites.
+    @MainActor static func favoriteSkin(steppingBy step: Int, among starred: [SkinCatalog.LocalSkin]) -> SkinCatalog.LocalSkin? {
+        index(steppingBy: step, from: starred.firstIndex(where: \.isShown), count: starred.count).map { starred[$0] }
     }
 }
