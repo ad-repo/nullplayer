@@ -4,8 +4,8 @@
 
 ### New features
 
-- **A new skin with each song.** **Skins ▸ Favorites ▸ Change Skin with Each Song** goes to your next favorite skin, of any
-  family, when a new song starts. Off by default.
+- **A new skin with each song.** **Skins ▸ Favorites ▸ Change Skin with Each Song** changes to another of your favorite
+  skins, of any family, when a new song starts: **In Order** or **Random**. Off by default.
 
 ## 1.2.0
 
