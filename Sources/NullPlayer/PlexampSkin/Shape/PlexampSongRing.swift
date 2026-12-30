@@ -35,17 +35,17 @@ final class PlexampSongRing: PlexampShapeMotion {
 
     func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
         take(moment)
-        let ring = ring(for: size), n = Self.count, beat = Float(moment.beat)
+        let ring = ring(for: size), n = Self.count
         let most = min(52, Float(min(size.width, size.height)) * 0.16)
         let eased = mix * mix * (3 - 2 * mix), head = Float(min(1, max(0, moment.progress))) * Float(n)
         outline = (0..<n).map { i in
             let ahead = Float(i) - head
-            let sunk = ahead < 0 ? 0.3 + 0.7 * exp(ahead / 5) : 1, near = abs(ahead) < 14 ? 1 + beat * 0.35 : 1
-            return ring.points[i] + ring.out[i] * (from[i] + (to[i] - from[i]) * eased) * most * sunk * near
+            let sunk = ahead < 0 ? 0.3 + 0.7 * exp(ahead / 5) : 1
+            return ring.points[i] + ring.out[i] * (from[i] + (to[i] - from[i]) * eased) * most * sunk
         }
         let room = Float(Self.room), half = SIMD2(Float(size.width), Float(size.height)) / 2, centre = half + room
         // The backdrop spread to where the outline can reach.
-        let spread = half / (half + most * 1.35)
+        let spread = half / (half + most)
         func ground(_ p: SIMD2<Float>) -> PlexampShapeMesh.Vertex { .init(p.x, p.y, flat: half + (p - centre) * spread) }
         let body = PlexampShapeMesh(.backdrop, .ground, [ground(centre)] + ring.points.map(ground) + outline.map(ground), Self.bodyIndices)
         let scale = Float(Self.inside)
@@ -60,7 +60,7 @@ final class PlexampSongRing: PlexampShapeMotion {
         let knob = outline[last] + (next - outline[last]) * (head - Float(last))
         let played = Array(outline[0...last]) + [knob], rest = [knob] + Array(outline[(last + 1)...]) + [outline[0]]
         return [body] + player + [Self.line(rest, width: 2.5, moment.accent * 0.62), Self.glow(played, moment.accent),
-                                  Self.line(played, width: 4, moment.accent), Self.disc(knob, radius: 6 + beat * 3)]
+                                  Self.line(played, width: 4, moment.accent), Self.disc(knob, radius: 7)]
     }
 
     /// The track's loudness as the outline's heights. A new track's grows out of the last one's.

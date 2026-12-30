@@ -69,7 +69,8 @@ by scrolling or the skin's queue key, unless the skin sets its place itself. The
 the whole list, and is the only queue with the built-in skin, which has none. **Light Theme** asks
 for a skin's light colours; a skin made only dark, the built-in one included, stays as it is. **Skin
 Settings** holds the options a skin offers.
-**Shape** gives the skins' windows a shape, one for all of them; with **Same Shape for All Skins** off, each skin keeps
+**Shape** (also at the top of the player's right-click menu, in **Windows**, and on the button that appears by the traffic
+lights with the pointer over the player; **⌥⌘]** and **⌥⌘[** step through them) gives the skins' windows a shape, one for all of them; with **Same Shape for All Skins** off, each skin keeps
 its own. **Boxed** is the ordinary window. **Unboxed**
 drops the window and the skin's background: its record, keys and words sit on the desktop, and clicks between them go to
 what is behind. Drag any part of the skin that isn't a control to move it; with the pointer over it, a small bar at the top
@@ -77,8 +78,8 @@ has minimize and Shape, and the bottom right corner resizes. Unboxed is greyed o
 edge to edge (Bleeding Edge, Splat).
 **Song-shaped** puts the player inside an outline made of the playing track's loudness, clockwise from the top; the played
 part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Membrane** makes the player a soft
-sheet that swells with the bass: pull it anywhere that isn't a control and it stretches, then the window follows. With macOS's
-Reduce Motion on, both keep still.
+sheet: pull it anywhere that isn't a control and it stretches, then the window follows. With macOS's
+Reduce Motion on it doesn't stretch.
 NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.
 

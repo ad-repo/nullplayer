@@ -37,6 +37,14 @@ extension MenuActions {
         controller.chooseShape(shape)
     }
 
+    /// Next Shape and Previous Shape: its `representedObject` is 1 or -1.
+    @objc func stepPlexampSkinShape(_ sender: NSMenuItem) {
+        guard let step = sender.representedObject as? Int,
+              let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController,
+              let skin = controller.wornSkinName, let worn = controller.chosenShape else { return }
+        controller.chooseShape(worn.neighbour(step, for: skin))
+    }
+
     /// Its `representedObject` is the worn skin's name.
     @objc func togglePlexampSameShape(_ sender: NSMenuItem) {
         guard let skin = sender.representedObject as? String else { return }

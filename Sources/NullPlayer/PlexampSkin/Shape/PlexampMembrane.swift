@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// The Membrane shape: the player on a soft sheet of springs that swells with the bass, sways while music plays, and
-/// stretches where it is pulled.
+/// The Membrane shape: the player on a soft sheet of springs, still until it is pulled. It stretches there and, let go,
+/// springs back.
 final class PlexampMembrane: PlexampShapeMotion {
     static let room: CGFloat = 80
     /// How far a press pulls the sheet before the window comes along.
@@ -18,8 +18,7 @@ final class PlexampMembrane: PlexampShapeMotion {
     private var speeds = [SIMD2<Float>](repeating: .zero, count: side * side)
     /// The point of the flat player that is held and how far it is pulled.
     private var held: (flat: CGPoint, pull: CGVector)?
-    /// The sway's clock, and how much of it there is: it comes and goes with the music.
-    private var time = 0.0, sway = 0.0
+    /// Steps' worth of time not yet stepped.
     private var owed = 0.0
 
     func grab(_ flat: CGPoint) { held = (flat, .zero) }
@@ -35,7 +34,7 @@ final class PlexampMembrane: PlexampShapeMotion {
             owed += min(0.25, max(0, moment.elapsed)) * Self.rate
             while owed >= 1 {
                 owed -= 1
-                step(size, moment)
+                step(size)
             }
             settle()
         }
@@ -57,16 +56,9 @@ final class PlexampMembrane: PlexampShapeMotion {
     }
 
     /// One step of the springs: each corner goes towards its neighbours' mean, and a little towards its own place.
-    private func step(_ size: CGSize, _ moment: PlexampShapeMoment) {
-        let dt = 1 / Self.rate, side = Self.side
-        sway += ((moment.isPlaying ? 1 : 0) - sway) * min(1, dt * 3)
-        if sway < 0.002, !moment.isPlaying { sway = 0 }
-        time += dt
-        let beat = Float(moment.beat), sway = Float(sway), t = Float(time.truncatingRemainder(dividingBy: 20 * .pi))
+    private func step(_ size: CGSize) {
+        let side = Self.side
         let w = Float(size.width), h = Float(size.height)
-        // The waves' whole tenths keep the clock's wrap unseen.
-        let lean = (0..<side).map { sin(t * 1.7 + (Float($0) / Float(side - 1) - 0.5) * 7) * 7 * sway }
-        let lift = (0..<side).map { sin(t * 1.3 + (Float($0) / Float(side - 1) - 0.5) * 6) * 6 * sway }
         offsets.withUnsafeMutableBufferPointer { offsets in speeds.withUnsafeMutableBufferPointer { speeds in
             for row in 0..<side {
                 for column in 0..<side {
@@ -76,10 +68,7 @@ final class PlexampMembrane: PlexampShapeMotion {
                     if column < side - 1 { sum += offsets[k + 1]; count += 1 }
                     if row > 0 { sum += offsets[k - side]; count += 1 }
                     if row < side - 1 { sum += offsets[k + side]; count += 1 }
-                    let from = SIMD2(Float(column) / Float(side - 1) - 0.5, Float(row) / Float(side - 1) - 0.5)
-                    let swell = from * SIMD2(w, h) * 0.05 * beat * (1 - 0.3 * simd_length(from))
-                    let goal = swell + SIMD2(lean[row], lift[column])
-                    speeds[k] += (sum / count - offsets[k]) * 0.24 + (goal - offsets[k]) * 0.006
+                    speeds[k] += (sum / count - offsets[k]) * 0.24 - offsets[k] * 0.006
                 }
             }
             if let held {
@@ -94,7 +83,7 @@ final class PlexampMembrane: PlexampShapeMotion {
                 }
             }
             for k in offsets.indices {
-                speeds[k] *= 0.972
+                speeds[k] *= 0.93
                 offsets[k] += speeds[k] * 0.5
             }
         } }
@@ -102,7 +91,7 @@ final class PlexampMembrane: PlexampShapeMotion {
 
     /// Springs never quite stop: under a tenth of a pixel they do, and the skin can rest.
     private func settle() {
-        guard held == nil, sway == 0, zip(offsets, speeds).allSatisfy({ simd_length_squared($0) < 0.0025 && simd_length_squared($1) < 0.0001 }) else { return }
+        guard held == nil, zip(offsets, speeds).allSatisfy({ simd_length_squared($0) < 0.0025 && simd_length_squared($1) < 0.0001 }) else { return }
         offsets = offsets.map { _ in .zero }
         speeds = offsets
     }

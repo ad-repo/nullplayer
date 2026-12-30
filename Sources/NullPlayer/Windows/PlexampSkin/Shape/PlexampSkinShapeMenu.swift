@@ -1,6 +1,6 @@
 import AppKit
 
-/// Skins › Plexamp › Shape: how the skins' windows are shaped, all alike or each its own way.
+/// Shape, in the player's own menu, the Windows menu and Skins › Plexamp: how the skins' windows are shaped, all alike or each its own way.
 enum PlexampSkinShapeMenu {
     static func item() -> NSMenuItem? {
         guard let menu = menu() else { return nil }
@@ -19,6 +19,14 @@ enum PlexampSkinShapeMenu {
             // With no action it is greyed out.
             menu.addItem(ContextMenuBuilder.skinMenuItem(shape.title, shape.suits(skin) ? #selector(MenuActions.setPlexampSkinShape(_:)) : nil,
                                                          representedObject: shape.rawValue, isOn: shape == chosen))
+        }
+        menu.addItem(.separator())
+        // Next Skin's keys with ⌥.
+        for (title, step, key) in [("Next Shape", 1, "]"), ("Previous Shape", -1, "[")] {
+            let item = ContextMenuBuilder.skinMenuItem(title, #selector(MenuActions.stepPlexampSkinShape(_:)), representedObject: step)
+            item.keyEquivalent = key
+            item.keyEquivalentModifierMask = [.command, .option]
+            menu.addItem(item)
         }
         menu.addItem(.separator())
         menu.addItem(ContextMenuBuilder.skinMenuItem("Same Shape for All Skins", #selector(MenuActions.togglePlexampSameShape),

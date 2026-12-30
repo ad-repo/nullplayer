@@ -9,7 +9,7 @@ enum PlexampSkinShape: String, CaseIterable {
     case unboxed
     /// Inside an outline that is the track's loudness (`PlexampSongRing`).
     case songShaped
-    /// On a sheet of springs (`PlexampMembrane`).
+    /// On a sheet that stretches where it is pulled (`PlexampMembrane`).
     case membrane
     #if DEBUG
     /// The player as Boxed shows it, but through a shape's planes, meshes and clear window: what the machinery is tested with.
@@ -82,6 +82,16 @@ enum PlexampSkinShape: String, CaseIterable {
 
     /// Whether the shape makes anything of a skin.
     func suits(_ skin: String) -> Bool { self != .unboxed || !Self.unsplit.contains(skin) }
+
+    /// The shape `step` places on in the menu among those that suit a skin, round to the first again.
+    func neighbour(_ step: Int, for skin: String) -> PlexampSkinShape {
+        var shapes = Self.allCases.filter { $0.suits(skin) }
+        #if DEBUG
+        shapes.removeAll { $0 == .flat && self != .flat }
+        #endif
+        let at = shapes.firstIndex(of: self) ?? 0
+        return shapes[(at + step + shapes.count) % shapes.count]
+    }
 
     // MARK: - The listener's choice
 

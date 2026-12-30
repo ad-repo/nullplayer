@@ -75,8 +75,8 @@ extension PlexampSkinMainView: DockingInsetProviding {
     func shapeDidChange() {
         let isBoxed = shape == .boxed
         layer?.backgroundColor = isBoxed ? .black : .clear
-        shapeControls.isOn = !isBoxed
-        if !isBoxed, shapeControls.owner == nil { shapeControls.add(to: self) }
+        if shapeControls.owner == nil { shapeControls.add(to: self) }
+        shapeControls.isShaped = !isBoxed
         placeShapeControls()
         if !isBoxed, let window {
             shapeShadow.attach(to: window, name: "plexamp") { [weak self] in self?.shownSurface.flatMap(Self.picture).map { [$0] } ?? [] }
@@ -86,7 +86,6 @@ extension PlexampSkinMainView: DockingInsetProviding {
     }
 
     func placeShapeControls() {
-        guard shape != .boxed else { return }
         shapeControls.place(round: NSRect(origin: NSPoint(x: shape.room, y: shape.room), size: playerSize))
     }
 

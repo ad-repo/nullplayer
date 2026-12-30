@@ -341,8 +341,7 @@ final class PlexampSkinMainView: NSView {
         defer { movedAt = now }
         var accent = SIMD4<Double>(repeating: 0.8)
         if case .color(let c) = machine.inputs["artAccent"] { accent = PlexampColor.channels(c) }
-        return PlexampShapeMoment(elapsed: now - movedAt, isPlaying: machine.inputs["playing"].truth, bass: machine.inputs["bass_att"].number,
-                                  progress: machine.inputs["progress"].number, loudness: host.loudness,
+        return PlexampShapeMoment(elapsed: now - movedAt, progress: machine.inputs["progress"].number, loudness: host.loudness,
                                   accent: SIMD3(Float(accent.x), Float(accent.y), Float(accent.z)),
                                   isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }

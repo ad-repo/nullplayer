@@ -36,7 +36,7 @@ final class PlexampShapeTests: XCTestCase {
         let ring = PlexampSongRing()
         // A quiet first half and a loud second, a quarter played.
         let loud = (0..<PlexampSongRing.count).map { $0 < PlexampSongRing.count / 2 ? 0.2 : 1.0 }
-        var moment = PlexampShapeMoment(elapsed: 1, isPlaying: true, progress: 0.25, loudness: loud)
+        var moment = PlexampShapeMoment(elapsed: 1, progress: 0.25, loudness: loud)
         _ = ring.meshes(player: size, moment)
         let meshes = ring.meshes(player: size, moment)
         XCTAssertEqual(ring.meshes(player: size, moment), meshes, "at rest once the track is in")
@@ -71,11 +71,6 @@ final class PlexampShapeTests: XCTestCase {
         membrane.letGo()
         for _ in 0..<150 { pulled = membrane.meshes(player: size, moment) }
         XCTAssertEqual(pulled, rest)
-        // Music moves it, but not under Reduce Motion.
-        var loud = PlexampShapeMoment(elapsed: 0.1, isPlaying: true, bass: 2)
-        XCTAssertNotEqual(membrane.meshes(player: size, loud), rest)
-        loud.isStill = true
-        XCTAssertEqual(membrane.meshes(player: size, loud), rest)
     }
 
     /// Off the shape there is nothing, but for a drag that began on it, which goes on past the edge.
@@ -171,6 +166,15 @@ final class PlexampShapeTests: XCTestCase {
         // One a later version knows and this one doesn't.
         defaults.set("moebius", forKey: "plexampSkinShape")
         XCTAssertEqual(chosen("a"), .boxed)
+    }
+
+    /// Next Shape goes round those a skin can wear, and never to the test's own.
+    func testStepsRoundTheShapesThatSuit() {
+        var seen = [PlexampSkinShape.boxed]
+        for _ in 0..<4 { seen.append(seen.last!.neighbour(1, for: "a")) }
+        XCTAssertEqual(seen, [.boxed, .unboxed, .songShaped, .membrane, .boxed])
+        XCTAssertEqual(PlexampSkinShape.boxed.neighbour(-1, for: "a"), .membrane)
+        XCTAssertEqual(PlexampSkinShape.boxed.neighbour(1, for: "Splat"), .songShaped)
     }
 
     /// The player stays where it is as its window takes a shape and gives it up, and is what is saved.

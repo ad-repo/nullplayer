@@ -1,6 +1,7 @@
 # Plexamp skin shapes
 
-A Plexamp skin's window can take a shape (Skins ▸ Plexamp ▸ Shape): one for all skins, or with *Same Shape for All
+A Plexamp skin's window can take a shape (Shape, in the player's menu, Windows and Skins ▸ Plexamp; ⌥⌘] and
+⌥⌘[; or the button on hover, which Boxed has beside the traffic lights): one for all skins, or with *Same Shape for All
 Skins* off each its own. A skin the shape doesn't suit stays Boxed. Boxed is Plexamp desktop's one
 opaque window and the only thing the oracle can judge; everything here leaves it byte-identical.
 
@@ -58,8 +59,9 @@ anywhere, and one inside it drags the window.
 ## Membrane
 
 The whole player in one picture (`PlexampPlane.Kind.whole`, as nothing is parted) on 32 by 32 corners joined by springs,
-stepped 240 times a second of real time. It swells by up to a twentieth with `bass_att`, sways while music plays, and comes
-to rest exactly, so a paused skin rests too. A press on no control pulls it: it gives 48 points, then the window comes along
+stepped 240 times a second of real time. It lies still until it is pulled and comes back to rest exactly. It swelled with the
+bass and swayed at first, as in the mockup: the user disliked a window that shakes to the music (2026-12-30), so no shape
+moves with the beat. A press on no control pulls it: it gives 48 points, then the window comes along
 and it trails behind (`Gesture.pull`). Its rim is lit on a dark skin and shaded on a light one.
 
 Under Reduce Motion neither moves by itself: the outline changes at once with the track, the sheet lies flat and a press

@@ -51,9 +51,13 @@ final class PlexampPlanesTests: XCTestCase {
                 }
                 // Each shape a second into its motion, a third of the way through a track that swells three times.
                 let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
-                let moment = PlexampShapeMoment(elapsed: 1, isPlaying: true, bass: 1.4, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
+                let moment = PlexampShapeMoment(elapsed: 1, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
                 for shape in [PlexampSkinShape.unboxed, .songShaped, .membrane] {
                     let motion = shape.motion()
+                    if let sheet = motion as? PlexampMembrane {
+                        sheet.grab(CGPoint(x: Self.size.width, y: Self.size.height / 2))
+                        sheet.pull(CGVector(dx: 40, dy: -20))
+                    }
                     _ = motion?.meshes(player: Self.size, moment)
                     let meshes = motion?.meshes(player: Self.size, moment) ?? shape.meshes(player: Self.size)
                     let window = CGSize(width: Self.size.width + shape.room * 2, height: Self.size.height + shape.room * 2)

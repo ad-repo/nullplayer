@@ -2,18 +2,19 @@ import AppKit
 
 /// What a shaped window has in place of a title bar, while the pointer is over it: a bar on the player's top edge that
 /// minimizes it and changes its shape, and a corner that resizes it. Hidden, they let clicks through as the rest of
-/// the window's clear parts do.
+/// the window's clear parts do. Boxed has its title bar for the rest, and the Shape button alone beside the traffic lights.
 @MainActor
 final class PlexampShapeControls {
     private(set) weak var owner: PlexampSkinMainView?
     private let bar = NSStackView()
+    private weak var minimizeButton: NSButton?
     private let corner = PlexampShapeCorner(frame: NSRect(x: 0, y: 0, width: 22, height: 22))
     private var hiding: DispatchWorkItem?
     /// How long they stay once the pointer has left: long enough to come back for them.
     private static let linger: TimeInterval = 0.8
 
-    /// The window has a shape.
-    var isOn = false { didSet { if !isOn { show(false) } } }
+    /// The window has a shape, or is Boxed.
+    var isShaped = false { didSet { if isShaped != oldValue { show(false) } } }
 
     func add(to view: PlexampSkinMainView) {
         owner = view
@@ -31,6 +32,7 @@ final class PlexampShapeControls {
             button.toolTip = label
             button.setAccessibilityLabel(label)
             bar.addArrangedSubview(button)
+            if minimizeButton == nil { minimizeButton = button }
         }
         for control in [bar, corner] {
             control.wantsLayer = true
@@ -44,13 +46,18 @@ final class PlexampShapeControls {
 
     /// Puts them on the edges of a player at `player`, touching it, so the pointer gets to them without leaving the window.
     func place(round player: NSRect) {
+        minimizeButton?.isHidden = !isShaped
         let size = bar.fittingSize
+        guard isShaped else {
+            // In the band the skin keeps clear, past the traffic lights.
+            bar.frame = NSRect(x: 76, y: ((PlexampSkinStage.desktopTopInset - size.height) / 2).rounded(), width: size.width, height: size.height)
+            return
+        }
         bar.frame = NSRect(x: (player.midX - size.width / 2).rounded(), y: player.minY - size.height, width: size.width, height: size.height)
         corner.setFrameOrigin(NSPoint(x: player.maxX - 6, y: player.maxY - 6))
     }
 
     func pointerIsOver(_ isOver: Bool) {
-        guard isOn else { return }
         hiding?.cancel()
         hiding = nil
         if isOver { return show(true) }
@@ -63,8 +70,10 @@ final class PlexampShapeControls {
     }
 
     private func show(_ shows: Bool) {
-        guard bar.isHidden == shows else { return }
-        for control in [bar, corner] { control.isHidden = !shows }
+        // Full screen has no band, and so no button.
+        let hasPlace = isShaped || owner?.window?.styleMask.contains(.fullScreen) == false
+        bar.isHidden = !(shows && hasPlace)
+        corner.isHidden = !(shows && isShaped)
     }
 
     @objc private func minimize() { owner?.window?.miniaturize(nil) }
