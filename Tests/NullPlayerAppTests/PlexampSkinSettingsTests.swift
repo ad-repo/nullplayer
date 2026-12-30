@@ -24,7 +24,7 @@ final class PlexampSkinSettingsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampSkinSettingsTests"))
         defaults.removePersistentDomain(forName: "PlexampSkinSettingsTests")
         let store = PlexampSkinSettingsStore(defaults: defaults)
-        store.set(1, for: "finish", skin: "Nano")
+        store.set(["finish": 1], skin: "Nano")
         func skin(_ name: String) throws -> PlexampSkin {
             try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/\(name).json"), name: name, json: [
                 "format": 0, "name": name, "settings": json, "root": ["type": "box"]], root: nil))
@@ -35,8 +35,59 @@ final class PlexampSkinSettingsTests: XCTestCase {
         XCTAssertEqual(nano.machine["glow"], .float(1), "an unchosen one keeps the skin's default")
         store.apply(to: other)
         XCTAssertEqual(other.machine["finish"], .float(0), "another skin's choices are its own")
-        store.reset(skin: "Nano")
+        store.reset(nano.settings, skin: "Nano")
         XCTAssertTrue(store.values(for: "Nano").isEmpty)
+    }
+
+    /// skins.md § *Actions*: "whatever a button flips, sets or cycles is still that way after closing the player,
+    /// restarting the app or wearing another skin and coming back".
+    @MainActor
+    func testWhatAKeyChangesIsKeptThroughARestart() throws {
+        let suite = "PlexampSkinSettingsTests.keys"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PlexampSkinSettingsStore(defaults: defaults)
+        /// The skin as the player wears it after a launch.
+        func worn() throws -> PlexampSkinMainView {
+            let keys = ["flip:open", "cycle:view=3", "set:finish=1", "flip:panel", "flip:absent", "set:fixed=9"].map {
+                ["type": "button", "action": $0, "label": $0, "style": ["width": 20, "height": 20]] as [String: Any]
+            }
+            let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/keys.json"), name: "Keys", json: [
+                "format": 0, "name": "Keys", "settings": json,
+                // `panel` is a key's that the program closes again, as Doodle's rating stars.
+                "program": """
+                state bool open = true; state int view = 1; state float untouched = 4.0; const float fixed = 5.0;
+                state float panel, frames;
+                void main() { frames = panel > 0.5 ? frames + 1.0 : 0.0; if (frames > 2.0) panel = 0.0; }
+                """,
+                "root": ["type": "box", "style": ["flex": 1], "children": keys]], root: nil))
+            store.apply(to: skin)
+            let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+            view.onKept = { store.set($1, skin: $0) }
+            view.skin = skin
+            view.drawFrame(waiting: true)
+            return view
+        }
+        func values(_ view: PlexampSkinMainView) -> [String: Double] {
+            var all: [String: Double] = [:]
+            view.change { stage in for k in ["open", "view", "finish", "untouched", "panel", "fixed"] { all[k] = stage.machine[k].number } }
+            return all
+        }
+        let first = try worn()
+        XCTAssertEqual(values(first), ["open": 1, "view": 1, "finish": 0, "untouched": 4, "panel": 0, "fixed": 5], "the skin's own to begin with")
+        let keys = try XCTUnwrap(first.accessibilityChildren() as? [NSAccessibilityElement])
+        XCTAssertEqual(keys.count, 6)
+        keys.forEach { XCTAssertTrue($0.accessibilityPerformPress()) }
+        XCTAssertEqual(store.values(for: "Keys")["panel"], 1)
+        for _ in 0..<4 { first.drawFrame(waiting: true) }
+        let changed = ["open": 0.0, "view": 2, "finish": 1, "untouched": 4, "panel": 0, "fixed": 5]
+        XCTAssertEqual(values(first), changed)
+        XCTAssertEqual(values(try worn()), changed, "as the keys left them")
+        XCTAssertEqual(store.values(for: "Keys"), ["open": 0, "view": 2, "finish": 1, "panel": 0], "none the skin hasn't, nor a const")
+
+        store.reset(PlexampSkinSetting.parse(json), skin: "Keys")
+        XCTAssertEqual(values(try worn()), ["open": 0, "view": 2, "finish": 0, "untouched": 4, "panel": 0, "fixed": 5], "Reset to Defaults is the settings' alone")
     }
 
     func testSeekprintIsTheLoudestOfEachShareOverTheTracksLoudest() {

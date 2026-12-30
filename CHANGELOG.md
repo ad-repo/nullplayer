@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixes and improvements
+
+- **Plexamp skins remember what you switch with their buttons.** In many skins, buttons that change the skin itself, such
+  as one that shows the cover in place of the plots or picks a colour scheme, now stay as you left them after a restart
+  or after wearing another skin (#1357).
+
 ## 1.2.0
 
 ### New features
