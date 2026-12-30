@@ -82,7 +82,20 @@ struct Skin {
     
     /// Custom cursors
     let cursors: [String: NSCursor]
-    
+
+    /// The built-in skin's equalizer, for a skin with no `eqmain` of its own. Apart from `eqmain`, whose
+    /// colours the titles of other windows are drawn in.
+    var borrowedEqmain: NSImage?
+
+    // MARK: - Sheets To Draw From
+
+    /// Many skins of the Winamp 1 and 2.0 days have no balance.bmp. It is laid out like volume.bmp, which
+    /// stands in for it, as in Webamp.
+    var balanceSheet: NSImage? { balance ?? volume }
+
+    /// What the equalizer window is drawn from; nil draws it plain.
+    var equalizerSheet: NSImage? { eqmain ?? borrowedEqmain }
+
     // MARK: - Window Dimensions
     
     /// Scale factor for the UI (1.25 = 25% larger than original)
@@ -113,10 +126,10 @@ struct Skin {
     /// Returns nil if not present in the skin package
     var nullPlayerLogoImage: NSImage? { nullPlayerLogo }
 
-    /// The sprite sheets above that the skin has: what `SkinRenderer` cuts sprites from.
+    /// The sprite sheets above that the skin has or is lent: what `SkinRenderer` cuts sprites from.
     var spriteSheets: [NSImage] {
         [main, cbuttons, monoster, numbers, numsEx, playpaus, posbar, shufrep, text, titlebar,
-         volume, balance, eqmain, eqEx, pledit, gen].compactMap { $0 }
+         volume, balance, eqmain, borrowedEqmain, eqEx, pledit, gen].compactMap { $0 }
     }
 }
 
