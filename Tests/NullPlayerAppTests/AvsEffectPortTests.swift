@@ -153,6 +153,59 @@ final class AvsEffectPortTests: XCTestCase {
         XCTAssertTrue(render(core).contains { $0 & 0xFF_FFFF != 0 }, "the loaded Text drew nothing")
     }
 
+    /// Color Map's default map runs from black at 0 to white at 255, so it leaves a grey as it is.
+    /// Every gradient used to run backwards between its stops: black came out white, and "Degnic -
+    /// Fractal" drew its pale green background dark grey (issue #1345).
+    func testColorMapGradientRunsFromItsFirstStopToItsLast() throws {
+        for grey: UInt32 in [0x00, 0x40, 0xC0] {
+            let core = try XCTUnwrap(AvsCore())
+            let preset = AvsPresetBuilder(core)
+            let fill = try preset.add("Clear Screen")
+            preset.set(fill, "Color", color: UInt64(grey * 0x01_0101))
+            preset.set(fill, "Blend Mode", int: 0)
+            try preset.add("Color Map")
+            let out = Int(render(core)[0] & 0xFF)
+            XCTAssertEqual(out, Int(grey), accuracy: 2)
+        }
+    }
+
+    /// On a beat, Color Map fades from the current map to the next. It used to jump to the next,
+    /// fade back, and jump again.
+    func testColorMapFadesFromTheCurrentMapToTheNext() throws {
+        let core = try XCTUnwrap(AvsCore())
+        let preset = AvsPresetBuilder(core)
+        let fill = try preset.add("Clear Screen")
+        preset.set(fill, "Color", color: 0)
+        preset.set(fill, "Blend Mode", int: 0)
+        let map = try preset.add("Color Map")
+        preset.set(map, "Maps", "Enabled", index: 1, bool: true)
+        preset.run(map, "Maps", "Flip Map", index: 1)  // white at 0, so black fades to white
+        preset.set(map, "Map Cycle Mode", int: 2)
+
+        var pixels = [UInt32](repeating: 0, count: width * height)
+        let levels = (0..<30).map { frame -> Int in
+            core.withHandle { handle in
+                XCTAssertTrue(avs_render_frame(handle, &pixels, width, height, Int64(frame * 16),
+                                               frame == 0, AVS_PIXEL_RGB0_8))
+            }
+            return Int(pixels[0] & 0xFF)
+        }
+        XCTAssertLessThan(levels[1], 32, "the fade starts at the current map: \(levels)")
+        XCTAssertEqual(levels, levels.sorted(), "the fade only brightens")
+        XCTAssertGreaterThan(levels[29], 250, "it ends at the next map")
+    }
+
+    /// Two effects' lists of the same name keep their own parameters: after Color Map's "Colors"
+    /// (Position, Color, Color ID) was read, SuperScope's answered with those.
+    func testListsOfOneNameKeepTheirOwnParameters() throws {
+        let core = try XCTUnwrap(AvsCore())
+        let preset = AvsPresetBuilder(core)
+        let map = try preset.add("Color Map")
+        let scope = try preset.add("SuperScope")
+        XCTAssertEqual(preset.listParameters(map, ["Maps", "Colors"]), ["Position", "Color", "Color ID"])
+        XCTAssertEqual(preset.listParameters(scope, ["Colors"]), ["Color"])
+    }
+
     private func render(_ core: AvsCore) -> [UInt32] {
         var pixels = [UInt32](repeating: 0, count: width * height)
         pixels.withUnsafeMutableBufferPointer {
@@ -240,6 +293,39 @@ struct AvsPresetBuilder {
              color value: UInt64) {
         write(component, list, name, index: index) {
             avs_parameter_set_color($0, component, $1, value, $2, $3)
+        }
+    }
+
+    func set(_ component: AVS_Component_Handle, _ list: String, _ name: String, index: Int,
+             bool value: Bool) {
+        write(component, list, name, index: index) {
+            avs_parameter_set_bool($0, component, $1, value, $2, $3)
+        }
+    }
+
+    /// Runs a list element's action (a button in the editor).
+    func run(_ component: AVS_Component_Handle, _ list: String, _ name: String, index: Int) {
+        write(component, list, name, index: index) {
+            avs_parameter_run_action($0, component, $1, $2, $3)
+        }
+    }
+
+    /// The parameter names inside a list, reached through its parent lists.
+    func listParameters(_ component: AVS_Component_Handle, _ path: [String]) -> [String] {
+        core.withHandle { handle in
+            let effect = avs_component_effect(handle, component)
+            var parameters = Self.topLevel(handle, effect)
+            for name in path {
+                guard let list = Self.parameter(handle, effect, named: name, in: parameters) else { return [] }
+                var info = AVS_Parameter_Info()
+                _ = avs_parameter_info(handle, effect, list, &info)
+                parameters = Array(UnsafeBufferPointer(start: info.children, count: Int(info.children_length)))
+            }
+            return parameters.map {
+                var info = AVS_Parameter_Info()
+                _ = avs_parameter_info(handle, effect, $0, &info)
+                return String(cString: info.name)
+            }
         }
     }
 

@@ -59,9 +59,9 @@ enum LocalArtwork {
         }
     }
 
-    /// The playing local track's cover for the library background and Now Playing (the Art window,
-    /// Control Center, `.wal` `<AlbumArt>`): `image(for:)`, else a video's film poster, else an
-    /// album cover from the iTunes Search API. Every other view stays offline on `image(for:)`.
+    /// The playing local track's cover for the library background, Now Playing (the Art window, Control Center,
+    /// `.wal` `<AlbumArt>`) and Plexamp skins: `image(for:)`, else a video's film poster, else an album cover from
+    /// the iTunes Search API. Every other view stays offline on `image(for:)`.
     static func imageOrWeb(for track: Track) async -> NSImage? {
         if let image = await image(for: track.url) { return image }
         if track.mediaType == .video { return await LibraryArtwork.moviePoster(title: track.title, year: nil) }

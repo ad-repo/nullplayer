@@ -2,6 +2,14 @@
 
 Closed backlog history moved from `WINAMP5_TASKS.md` and `BENTO_TASKS.md`. Entries below preserve the original text verbatim except for relative link targets adjusted to this directory; the added archive heading records the id, title, and close date. The live, reach-ranked backlog is [`WINAMP5_TASKS.md`](../../tasks/WINAMP5_TASKS.md).
 
+## B495 — `Layout.onStartup` is never sent — closed 2026-12-30
+
+| Id | Item | Reach | Effort | Tier |
+|---|---|---:|:---:|---|
+| B495 | **`Layout.onStartup` is never sent.** Found 2026-12-29 closing #1345, which added the `ComponentBucket` event of the same name. `awk -F'\t' 'tolower($4)=="60906d4e482e537e94cc04b072568861.onstartup"'` over the corpus feature index lists 22 handlers (winampmodern566, Juke_Box_1950, Center_Fresh and SONY__WALKMAN among them); no code dispatches it to a layout. What those handlers do is not read yet. Done when they are disassembled and the event is sent, or the row records why it should not be | 22 | S | 2 |
+
+**Closed 2026-12-30 (#1345).** Sent, with `ComponentBucket`'s, by `WinampModernScriptRuntime.dispatchStartup`. 18 of the 22 skins bind it on a loaded layout; the other four ship the script without loading it. Three jobs: `volumebyframe.maki` finds the song ticker and makes the timer that clears it (16 skins, whose volume readout never showed), `showeq.maki`/`drawer.maki` find the button that opens the equalizer drawer (7 skins, dead button), and three skins' price cards start tucked in (AIRCELDialer_Tunes' own screenshot shows them so). The two `albumart.maki` handlers write a stored window position, which is not taken: the host places a skin's windows. Interaction sweep of the 22 against `90dbc7d6d`: 81 changed rows, every one from those jobs or known noise; renders of the 22: only AIRCELDialer_Tunes' cards moved. Tests: `WinampModernGroupBucketTests.testALayoutAndABucketHearTheirOwnStartup`, `testAPositionWrittenAtStartupDoesNotMoveTheWindow`.
+
 ## B493 — Top-aligned text may draw about 2 px higher than Winamp draws it — closed 2026-12-27
 
 | Id | Item | Reach | Effort | Tier |

@@ -33,7 +33,7 @@ normal cast first stops a vis cast (`_castCore`), `CastMetadata.isLive` / `loadM
 
 ## Pipeline
 
-1. **Picture.** While `castEncoder` is set, `applyCastSurfaceSize` pins the GL surface's backing to
+1. **Picture.** While `castEncoder` is set, `pinSurfaceSize` pins the GL surface's backing to
    the cast size (`kCGLCPSurfaceBackingSize`), every engine draws its normal frame at that size into
    framebuffer 0, and `readBackForCast` reads it into a pooled `CVPixelBuffer` (flipped with vImage)
    at most once per cast frame. An offscreen FBO cannot do this: projectM 4.1 only composites into
@@ -87,7 +87,7 @@ normal cast first stops a vis cast (`_castCore`), `CastMetadata.isLive` / `loadM
 - **Never finish a live stream under the encoder's lock:** `finish()` runs its termination handler,
   which takes the same lock. Switching quality on a DLNA cast deadlocked the app that way.
 - **Changing resolution or frame rate is stop-then-start** (`qualityDidChange`); the TV reconnects.
-- **The window is dark, the right-click menu is not.** `CastOverlayLabel` passes clicks through, so
+- **The window is dark, the right-click menu is not.** `GLViewNoteLabel` passes clicks through, so
   engines, presets and the cast submenu work over it; it names the device and the live
   engine — preset, and says the TV's picture and sound run behind, so changes can take 15–30 seconds to show there.
 

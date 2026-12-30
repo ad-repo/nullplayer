@@ -21,6 +21,29 @@ final class WinampModernMenuTests: XCTestCase {
                        "Text Size belongs immediately beside UI Size in the Windows menu")
     }
 
+    /// Compact, Marble and Tamagotchi are kinds of their own, in both menus, whether or not the skin has the compact ones.
+    func testADividerStandsBetweenTheModes() throws {
+        _ = NSApplication.shared // `NSApp` is nil until then
+        let windowManager = WindowManager.shared
+        let originalMode = windowManager.uiMode
+        defer { windowManager.uiMode = originalMode }
+        for mode in [PlayerUIMode.classic, .winampModern] {
+            windowManager.uiMode = mode
+            for menu in [ContextMenuBuilder.buildMenuBarWindowsMenu(), ContextMenuBuilder.buildMenu()] {
+                let items = menu.items
+                let marble = try XCTUnwrap(items.firstIndex { $0.title == "Marble Mode" })
+                XCTAssertTrue(items[marble - 1].isSeparatorItem)
+                XCTAssertFalse(items[marble - 2].isSeparatorItem, "two dividers in a row")
+                XCTAssertTrue(items[marble + 1].isSeparatorItem)
+                XCTAssertEqual(items[marble + 2].title, TamagotchiMode.title)
+                XCTAssertTrue(items[marble + 3].isSeparatorItem)
+                let drop = try XCTUnwrap(items[marble].submenu?.items.first)
+                XCTAssertEqual(drop.keyEquivalent, "m")
+                XCTAssertEqual(drop.keyEquivalentModifierMask, [.command, .shift])
+            }
+        }
+    }
+
     func testModernSkinsMenuContainsNeitherTextSizeNorSkinWindows() throws {
         let windowManager = WindowManager.shared
         let originalMode = windowManager.uiMode

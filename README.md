@@ -61,7 +61,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 - Sonos content filtering for unsupported lossless formats and improved playlist support
 - Sonos Rooms window for picking cast rooms and setting each room's volume individually
 - Drag-and-drop, macOS Now Playing integration, and [Discord Music Presence](https://github.com/ungive/discord-music-presence)
-- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets
+- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets; ⇧⌘M drops the windows as marbles and brings them back
 - **Check for Updates…** in the nullPlayer menu
 - Control from outside the app:
   - Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
@@ -113,7 +113,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 Every window docks and snaps with the player and takes on the host skin's look. Open them from the **Windows** menu.
 
 - Visualizations — ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
-  - Marble Mode (**Windows ▸ Marble Mode**): the windows turn into 3D marbles you can toss, from the menu or after a while idle; double-click one to bring them back
+  - Marble Mode (**Windows ▸ Marble Mode**): the windows turn into 3D marbles you can toss and spin (right-drag or ⌥-drag), each still playing its window and visualizer, from the menu, with ⇧⌘M or after a while idle; double-click one to bring them back
   - Tamagotchi Mode (**Windows ▸ Tamagotchi Mode**): the player turns into an egg with a virtual pet that eats what you play, grows up, and dies of neglect; add your own pets in the Codex pet format
   - Viz Cube: six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
   - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization in the Visualizations window and on the Viz Cube
@@ -180,11 +180,17 @@ Download the latest DMG:
 
 https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer.dmg
 
-Requires macOS 14 Sonoma or newer.
+Requires macOS 14 Sonoma or newer. This DMG is for Apple Silicon Macs.
+
+**Intel Mac (experimental):** `NullPlayer-Intel.dmg` is built for Intel Macs:
+
+https://github.com/ad-repo/nullplayer/releases/latest/download/NullPlayer-Intel.dmg
+
+If anything goes wrong, please report it at https://github.com/ad-repo/nullplayer/issues (related request: #463).
 
 NullPlayer is signed with an Apple Developer ID and notarized by Apple, so it passes Gatekeeper's developer and notarization checks. macOS may still ask you to confirm the first launch.
 
-1. Open `NullPlayer.dmg`.
+1. Open the DMG you downloaded (`NullPlayer.dmg`, or `NullPlayer-Intel.dmg` on Intel).
 2. Drag `NullPlayer.app` to Applications.
 3. Open NullPlayer from Applications.
 
@@ -261,6 +267,8 @@ Install flow:
 bash "/Volumes/NullPlayer/Install NullPlayer CLI.command"
 nullplayer --cli --help
 ```
+
+If you installed from the Intel DMG, the volume is `/Volumes/NullPlayer-Intel` instead, so use that path in the first command.
 
 The launcher looks for:
 

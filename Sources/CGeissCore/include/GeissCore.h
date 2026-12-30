@@ -18,7 +18,9 @@ void       GeissCore_destroy(GeissCore *core);
 int        GeissCore_inUse(void);
 void       GeissCore_resize(GeissCore *core, int width, int height);
 
-void       GeissCore_addPCM(GeissCore *core, const float *samples, int count);
+// Winamp's vis block: up to 576 unsigned 8-bit samples a channel, silence at 128.
+void       GeissCore_addPCM(GeissCore *core, const unsigned char *left,
+                            const unsigned char *right, int count);
 void       GeissCore_setSpectrum(GeissCore *core, const float *mags, int count);
 
 // Writes width*height bytes of 8-bit palette indices into indexBuf.
@@ -53,6 +55,7 @@ typedef struct GeissCoreDiag {
     int sound_active;
     int sound_empty;
     float current_vol;
+    float wave_peak[2];    // left, right: loudest sample of the waveform last drawn
 } GeissCoreDiag;
 
 void GeissCore_diag(GeissCore *core, GeissCoreDiag *out);

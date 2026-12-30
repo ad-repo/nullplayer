@@ -254,7 +254,9 @@ Part of [compatibility.md](../compatibility.md). What the markup layer supports 
 - `windowholder hold="guid:…"` component embedding, and `<componentbucket>` — Winamp's **thinger**:
   the five hostable components drawn as icons, clicked to open, scrolled by `CB_*`, and named by the
   `<text display="componentbucket">` beside it (B34; see
-  [../reference/components.md](../reference/components.md) — *The component bucket*)
+  [../reference/components.md](../reference/components.md) — *The component bucket*). One with a
+  `wndtype` shows the skin's own groups instead, and with `<GroupXFade>` and `action_target` makes a
+  config menu (#1345; same page, *A config menu*)
 - The curated predefined `wasabi.*` standard-library base groups (`registerWasabiStandardLibrary`),
   including a clean-room text-only `Wasabi:TitleBar` that draws the window's own name
 - `wasabi.panel` and `wasabi.objectframe.group` bodies. Winamp supplies their structure while the

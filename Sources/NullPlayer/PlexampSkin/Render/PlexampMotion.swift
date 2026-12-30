@@ -247,6 +247,9 @@ enum PlexampMotionTiming {
 /// A node turned in 3D (`rotateX`, `rotateY` in turns, about its centre, seen from `perspective` points):
 /// where each corner of a picture of it lands.
 enum PlexampPerspective {
+    /// The eye's distance from the picture when a node sets no `perspective`.
+    static let defaultEye = 800.0
+
     /// `corners` in the skin's points, projected about `centre`.
     static func project(_ corners: [CGPoint], centre: CGPoint, rotateX: Double, rotateY: Double, perspective: Double) -> [CGPoint] {
         let ax = rotateX * 2 * .pi, ay = rotateY * 2 * .pi

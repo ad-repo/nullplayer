@@ -403,9 +403,11 @@ registers without one when that fails, so the identifier form still resolves thr
 
 The glyph map is Winamp's fixed three-row sheet layout; row 2 starts `Å Ö Ä`. The space is the
 sheet's first blank cell from column 28 (`spaceCell`, B416). A character with no cell draws from its
-letter without the accent (`WasabiTextMetrics.glyphCell`: NFKD, marks dropped), so `é` is `E`, as Classic's
-TEXT.BMP folds it; anything else draws as the space. `å` draws the sheet's own Å cell, so `â` (which
-has no cell) folds to `a`. XENERGY1's "THE POK MON LEAGUE" (#983).
+stand-in's (`’` is `'`, `–` is `-`), or from its letter without the accent (NFKD, marks dropped), so
+`é` is `E` (`WasabiTextMetrics.glyphCell`). The rule is Classic's TEXT.BMP's too, in
+`BitmapFontSpelling`; here a stand-in of two letters (`æ`) doesn't count, as a cell is one character
+wide. Anything else draws as the space. `å` draws the sheet's own Å cell, so `â` (which has no cell)
+folds to `a`. XENERGY1's "THE POK MON LEAGUE" (#983).
 
 #### And a bitmap-font clock's colon has a cell of its own
 

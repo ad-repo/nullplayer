@@ -28,6 +28,7 @@ enum WasabiKind: String {
     case gradient
     case grid
     case group
+    case groupXFade = "groupxfade"
     case groupList = "grouplist"
     case images
     case layer

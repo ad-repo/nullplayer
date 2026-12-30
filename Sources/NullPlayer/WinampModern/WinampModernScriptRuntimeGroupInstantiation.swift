@@ -91,11 +91,13 @@ extension WinampModernScriptRuntime {
         }
         try collect(root)
         guard !added.isEmpty else { return }
+        let starting = Self.startupObjects(beneath: root)
         added.forEach(Self.seedHostSingletons)
         programs.append(contentsOf: added)
         try dispatchSystem(event: "onscriptloaded", to: added)
         declareScriptedEqualizerRanges()
         deliverXUIParams(forSubtreeOf: root)
+        dispatchStartup(to: starting)
         seedPlaybackState(to: added)
     }
 

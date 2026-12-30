@@ -34,6 +34,9 @@ final class WasabiObject {
     private(set) weak var parent: WasabiObject?
     private(set) var children: [WasabiObject] = []
     private(set) var scriptBindings: [WasabiScriptBinding] = []
+    /// A group bucket's scroll position: the first member shown. Kept here rather than in the
+    /// attributes, so the skin's XML, as it declared it, is what the attributes still say.
+    var bucketScrollOffset = 0
     private(set) var dirtyFlags: WasabiDirtyFlags = .all
     private(set) var isTornDown = false
     /// The graph's `sceneGeneration` at the last scene write anywhere in this object's subtree,
@@ -176,6 +179,9 @@ final class WasabiObject {
         graph?.promoteToRoot(child)
         markDirty(.structure)
     }
+
+    /// This object and everything beneath it, in document order.
+    var preorder: [WasabiObject] { [self] + children.flatMap(\.preorder) }
 
     /// Whether this object or anything beneath it matches, stopping at the first that does.
     func subtreeContains(where predicate: (WasabiObject) -> Bool) -> Bool {
