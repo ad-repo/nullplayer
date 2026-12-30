@@ -1769,8 +1769,9 @@ final class WasabiSceneRenderer {
 
     // MARK: - Component bucket (Winamp's thinger)
 
+    /// Not one that collects groups: that strip is the skin's own members (`WasabiGroupBucket`).
     static func isComponentBucket(_ object: WasabiObject) -> Bool {
-        object.tag.is(.componentBucket)
+        object.tag.is(.componentBucket) && !WasabiGroupBucket.isGroupBucket(object)
     }
 
     /// The skin-wide strip state every bucket in every one of this skin's windows shares.
@@ -2075,42 +2076,11 @@ final class WasabiSceneRenderer {
         }
     }
 
-    /// What `action_target="<id>"` on a button names.
-    ///
-    /// Wasabi's own lookup semantics, the **wide** ones `findObject` uses: the button's own container
-    /// subtree first, then the whole graph. The wide half is load-bearing — multipass's theme list
-    /// lives in `player.normal.group.drawer.colorthemes.list`, a separate `nodock="1"` groupdef that
-    /// is not in the switch button's container at all — and the nearest match still wins, so a skin
-    /// with the same id in two windows keeps getting its own.
-    func actionTarget(of object: WasabiObject) -> WasabiObject? {
-        guard let wanted = object.attributes["action_target"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines), !wanted.isEmpty else { return nil }
-        var ancestor: WasabiObject? = object
-        while let current = ancestor,
-              !current.tag.is(.container) {
-            ancestor = current.parent
-        }
-        if let container = ancestor, let near = Self.descendant(of: container, xmlID: wanted) {
-            return near
-        }
-        return loadedSkin.runtime.graph.objects(xmlID: wanted).first
-    }
-
-    private static func descendant(of object: WasabiObject, xmlID: String) -> WasabiObject? {
-        for child in object.children {
-            if child.xmlID?.caseInsensitiveCompare(xmlID) == .orderedSame { return child }
-        }
-        for child in object.children {
-            if let found = descendant(of: child, xmlID: xmlID) { return found }
-        }
-        return nil
-    }
-
     /// The list a colour-theme button acts on: the one its `action_target` names, else the only one
     /// in the scene. A skin that puts its Switch button beside its list and names no target — mmd3's
     /// standalone window — is the common case, and it has exactly one list to mean.
     func colorThemeList(forAction object: WasabiObject) -> WasabiObject? {
-        if let target = actionTarget(of: object), Self.isColorThemeList(target) { return target }
+        if let target = loadedSkin.runtime.graph.actionTarget(of: object), Self.isColorThemeList(target) { return target }
         let lists = colorThemeLists()
         return lists.count == 1 ? lists[0].object : nil
     }
@@ -2402,7 +2372,7 @@ final class WasabiSceneRenderer {
                                                        stretched: object.attributes["stretched"] == "1"),
                           context: context)
             }
-        } else if object.tag.is(.componentBucket) {
+        } else if Self.isComponentBucket(object) {
             // Before the holder branch: a bucket *is* a holder element, and a skin whose bucket id
             // happened to name a component must still draw the strip rather than a playlist.
             drawComponentBucket(object, frame: node.frame, context: context)
@@ -4621,7 +4591,8 @@ final class WasabiSceneRenderer {
     func clipAxes(of object: WasabiObject) -> WasabiClipAxes {
         let value = object.attributes["clipchildren"]?.lowercased()
         if value == "1" || value == "true" || isFramePane(object) { return .both }
-        guard object.tag.is(.group) || loadedSkin.runtime.types.isXUITag(object.typeName) else { return [] }
+        guard object.tag.is(.group) || WasabiGroupBucket.isGroupBucket(object)
+                || loadedSkin.runtime.types.isXUITag(object.typeName) else { return [] }
         if object.attributes["fitparent"] == "1" { return .both }
         // A `background` bitmap is a declaration, not a guess: the skin named the artwork the group
         // is the size of, on both axes, so the box it produces is as much the author's as `w`/`h`.

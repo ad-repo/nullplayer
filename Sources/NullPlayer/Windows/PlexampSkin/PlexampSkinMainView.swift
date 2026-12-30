@@ -7,7 +7,7 @@ import AppKit
 /// The frames are drawn on a thread of their own (`frames`), so the main thread only sets a frame's inputs
 /// and shows its picture. The stage and the skin's machine are the frame thread's while it draws: the main thread
 /// reads the last frame's snapshot (`shown`) and leaves what it changes for the frame to be in (`change`). Only a
-/// resize and a skin switch wait for a frame.
+/// skin switch and a change of size wait for a frame, and a live resize's steps only for one near their size.
 @MainActor
 final class PlexampSkinMainView: NSView {
     /// Touched only here and in `change`, with no frame in flight.
@@ -150,12 +150,33 @@ final class PlexampSkinMainView: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        // Drawn before the resize shows, so the window never stretches the last size's picture.
-        drawFrame(waiting: true)
+        // A resize's steps don't wait for a frame while the last picture is near enough their size, stretched until the
+        // next is in; the one being drawn may be. Any other change of size is drawn before it shows.
+        // Here `settle` blocks the main thread on the frame thread: when the frame in flight has finished or the picture is
+        // off by more than a sixth. A step the picture passes never waits.
+        if inLiveResize, frameState.isFinished || !Self.passes(pictureSize, for: newSize) { settle() }
+        drawFrame(waiting: !(inLiveResize && Self.passes(pictureSize, for: newSize)))
     }
 
-    /// In step with the display: the frame drawn since the last tick is shown now and the next one started, so
-    /// every frame waits one tick to show, never part of one. A frame still being drawn lets this tick pass.
+    /// The window size the frame started last is for, and the one the picture on screen was drawn for.
+    private var drawnSize = CGSize.zero, pictureSize = CGSize.zero
+
+    /// Whether a picture drawn for one window size can stand in for another for a frame or two: within a sixth of it.
+    nonisolated static func passes(_ picture: CGSize, for size: CGSize) -> Bool {
+        abs(picture.width - size.width) <= size.width / 6 && abs(picture.height - size.height) <= size.height / 6
+    }
+
+    /// Device pixels a point. While the window is being resized (dragged, zoomed or going full screen) it is drawn at half
+    /// a Retina screen's density, a quarter of the pixels, to keep up, and sharp again once it ends.
+    nonisolated static func pixelRatio(backing: Double, resizing: Bool) -> Double { resizing ? max(1, backing / 2) : backing }
+
+    override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        drawFrame()
+    }
+
+    /// In step with the display: the frame drawn since the last tick is shown now and the next one started. A frame
+    /// still being drawn lets this tick pass, and comes in on its own (`showLateFrame`).
     /// What the skin asked for is done here and nowhere else.
     func tick() {
         if inFlight {
@@ -177,6 +198,14 @@ final class PlexampSkinMainView: NSView {
         drawFrame()
     }
 
+    /// A frame that took longer than a tick is shown, and the next started, as it comes in.
+    private func showLateFrame() {
+        guard inFlight, frameState.isFinished, window?.occlusionState.contains(.visible) == true else { return }
+        tick()
+    }
+
+    /// The display link's: 60 frames a second at most.
+    nonisolated static let tickInterval: TimeInterval = 1.0 / 60
     static let restInterval: TimeInterval = 0.25
     /// The queue row a repeat drew for `index`, in skin points.
     func rowFrame(_ index: Int) -> CGRect? {
@@ -209,12 +238,6 @@ final class PlexampSkinMainView: NSView {
     private var restingFrames = 0
     private var lastDrawn = Date.distantPast
 
-    /// Whether two frames are the same picture, byte for byte (`memcmp`: a fraction of a frame's cost).
-    nonisolated static func samePixels(_ a: CFData?, _ b: CFData?) -> Bool {
-        guard let a, let b, CFDataGetLength(a) == CFDataGetLength(b), let pa = CFDataGetBytePtr(a), let pb = CFDataGetBytePtr(b) else { return false }
-        return memcmp(pa, pb, CFDataGetLength(a)) == 0
-    }
-
     func updateSpectrum(_ levels: [Float]) { host.spectrum = levels }
 
     /// Starts a frame on the frame thread with this moment's inputs, or, while one is being drawn, asks the next
@@ -236,27 +259,31 @@ final class PlexampSkinMainView: NSView {
         } else {
             stage.machine.inputs["dialTouch"] = .float(0)
         }
-        let pixelRatio = Double(window?.backingScaleFactor ?? 2), size = bounds.size
+        let pixelRatio = Self.pixelRatio(backing: Double(window?.backingScaleFactor ?? 2), resizing: inLiveResize), size = bounds.size
         // Under a title bar (none in full screen) the skin keeps clear of Plexamp's band, not the system's height.
         let titled = window.map { $0.frame.height > $0.contentLayoutRect.height } ?? false
         stage.topInset = titled ? PlexampSkinStage.desktopTopInset : 0
         needsFrame = false
         inFlight = true
+        drawnSize = size
         let state = frameState
         state.stage = stage
-        frames.async {
+        frames.async { [weak self] in
             guard let stage = state.stage else { return }
             let started = CFAbsoluteTimeGetCurrent()
             let image = stage.frame(window: size, pixelRatio: pixelRatio)
             let pixels = image?.dataProvider?.data
-            let same = image != nil && Self.samePixels(pixels, state.lastPixels)
+            let same = image != nil && PlexampRenderer.samePixels(pixels, state.lastPixels)
             if image != nil { state.lastPixels = pixels }
             // One-frame inputs: lit for the frame after their event, then off.
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
             let surface = same ? nil : image.flatMap(state.surface)
             state.finish((surface, same, PlexampFrameSnapshot(stage), stage.machine.takeActions()))
-            state.log.note(CFAbsoluteTimeGetCurrent() - started, dropped: !same && image != nil && surface == nil)
+            let spent = CFAbsoluteTimeGetCurrent() - started
+            state.log.note(spent, dropped: !same && image != nil && surface == nil)
+            // One that missed its tick isn't left to wait for the one after, or a frame a hair over a tick runs at half the rate.
+            if spent > Self.tickInterval { DispatchQueue.main.async { self?.showLateFrame() } }
         }
         if waiting { settle() }
     }
@@ -287,6 +314,7 @@ final class PlexampSkinMainView: NSView {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer?.contents = image
+            pictureSize = drawnSize
             CATransaction.commit()
         }
         lastDrawn = Date()
@@ -324,19 +352,21 @@ final class PlexampSkinMainView: NSView {
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
         let columnScroll = shown.columnScroll
         // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
-        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat) -> (PlexampSceneNode, CGFloat)? {
+        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat, _ area: (PlexampSceneNode) -> CGRect) -> (PlexampSceneNode, CGFloat)? {
             var inner = dy
             if ObjectIdentifier(n.node) == boxKey {
                 guard let frame = shown.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
                 inner += columnScroll
             }
             let p = CGPoint(x: q.x, y: q.y + inner - dy)
-            for child in n.children.reversed() { if let found = search(child, p, inner) { return found } }
-            return Self.isControl(n) && n.frame.contains(q) ? (n, dy) : nil
+            for child in n.children.reversed() { if let found = search(child, p, inner, area) { return found } }
+            return Self.isControl(n) && area(n).contains(q) ? (n, dy) : nil
         }
         func found(_ scene: PlexampScene?, origin: CGPoint, scroll: CGFloat) -> Hit? {
             let base = { (v: NSPoint) in CGPoint(x: (v.x - origin.x) / s, y: (v.y - origin.y) / s + scroll) }
-            guard let scene, let (node, dy) = search(scene.root, base(v), 0) else { return nil }
+            // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
+            guard let scene, let (node, dy) = search(scene.root, base(v), 0, \.frame)
+                ?? search(scene.root, base(v), 0, PlexampSliderHandle.reach) else { return nil }
             return Hit(node: node, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
         }
         if let column = shown.layout.column {

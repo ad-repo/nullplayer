@@ -134,7 +134,8 @@ with standard macOS tooltips, always on. A new control needs its text there; a k
 `keyDown` answers it. Each view calls `place(_:on:viewRect:)` with the areas that take its clicks and its own
 conversion from the skin: the main window and equalizer on layout, the playlist as it draws, since its scale is the
 main window's. Playlist rows have none, since a tooltip would cover the next songs. The same views inside another
-family's frame (`.wal`, `.wmz`) get none. Covered by `ClassicTooltipsTests`.
+family's frame (`.wal`, `.wmz`) get none. The rolled-up strips' are in `ClassicTooltips+Windowshade.swift`, placed as
+a strip draws. Covered by `ClassicTooltipsTests`.
 
 ## Skin File Structure
 
@@ -923,6 +924,32 @@ geometry as an exact match.
 - The shadow is its own window, so `winhelper capture` of a skin window never shows it: use
   `capture-region`, or capture the `NullPlayer.SkinShadow` window by id.
 
+## Windowshade Mode (Classic Only)
+
+The Classic main window, equalizer and playlist roll up into 14 skin-pixel strips drawn from the skin's own art. The
+0.27.0 version was removed for layout glitches: every view had to lay itself out a second way. This one doesn't touch
+the normal views' layout.
+
+- **One view draws all three strips.** `ClassicShadeView` takes the window's place as `contentView` while it is rolled up
+  (`ClassicShadeController.syncShade`), so the normal view is out of the window and never sees 14 pixels.
+- **State** is `WindowManager.classicFullHeights`: a rolled-up window's full height, at UI Size 100%. Everything that
+  computes a Classic window's height goes through `shadedHeight(_:full:scale:)`. A new height rule that skips it opens
+  the window strip-high or full-high at the wrong time.
+- **The strip's height** follows UI Size (`classicShadeHeight(scale:)`); the title bar stays where it is and docked
+  windows are carried (`setRolledUp`).
+- **A strip is lower than the gap the stack repair closes** (`repairClassicCenterStackFrames`), so with one docked under
+  the main window the repair reaches half a strip only (`stackedStripHeight`). Any other near-dock tolerance has to stay
+  below a strip's height too.
+- **`contentView` is the strip** while a window is rolled up. Code that pictures or reads the main window through it asks
+  `isRolledUp` first, as `SkinPreviewStore.saveShownSkin` does.
+- **Leaving Classic** unrolls everything. `AppStateManager` saves `rolledUpWindows` and restores it before the frames.
+- **Geometry and sprites** are `SkinElements.Windowshade`, drawing is `SkinRenderer+Windowshade`. A skin whose strip has
+  no buttons painted on (the bundled Silver) or no strip art gets plain glyphs. Strip pieces that touch are drawn with
+  `drawFrameSprite` (`non-retina-fixes` § 3). `Windowshade.controls` is the one list of a strip's controls: clicks, plain
+  glyphs, accessibility and tooltips read it, and a new one needs its tooltip in `ClassicTooltips+Windowshade.swift`.
+
+Covered by `ClassicShadeTests`.
+
 ## Compact Mode
 
 Compact Mode is a WindowManager state transition, not a second main window style.
@@ -1163,7 +1190,8 @@ library's letter-offset paging (inside a container that would rebuild the rows o
 
 - **Tree navigation**: a focus **stack** of the containers drilled into. `isArtItem` covers
   artists, albums, folders, tracks, movies, shows, seasons and episodes across every supported
-  source. Activating a **track**, **movie** or **episode** plays it; any container (`hasChildren`)
+  source, and YouTube channels and videos (`youtube-source` § *Cards*). Activating a **track**, **movie** or
+  **episode** plays it; any container (`hasChildren`)
   drills in — an **album** into its own screen (below) — the lens expands the row (guarded by `isExpanded`, since
   `toggleExpand` toggles) and pushes its id; the visible level is the container's direct children
   (`indentLevel == parentLevel+1`), so TV follows show → season → episode. A synthetic **‹ Back**
@@ -1197,7 +1225,9 @@ subtitle, the browser's in-memory full-size art (`cachedArtwork`), and the row's
   `backgroundColor`. The Back cover uses one cheap `CATextLayer`.
 - Full-size art: `cachedArtwork()`, else `art.load()`. Cover size is keyed to the view **height**
   (minus a reserved bottom label band); a wider window shows **more** covers (`virtualRadius` grows
-  with width, capped by `maxRadius`), not bigger ones. Classic passes
+  with width, capped by `maxRadius`), not bigger ones. An item with a wide `artAspect` (a YouTube video) gets a
+  cover of that shape, its art fitted whole (`LibraryArtItem.artGravity`, never cropped), and the covers
+  spread by the level's widest. Classic passes
   `flowLabelPlacement: .belowCenteredCover` so its freely stretchable, taller window keeps the title
   attached to the artwork rather than stranded at the bottom edge.
 - Interaction: continuous 1:1 scroll snapped to the nearest cover on release, using the dominant
@@ -1236,10 +1266,12 @@ Missing Album Art** (a `PictureOverrides` picture). It is one shared `CGImage`, 
 
 **`ArtTileGridView`** (Tiles, `Windows/LibraryArt/ArtTileGridView.swift`):
 - Tiles at most 120 pt wide (columns round up against `maxTileSide`, so a narrower window never
-  gets wider tiles), sharing a row's width evenly, with title and subtitle under
-  each. Square, or 2:3 posters when every item on the level is one (`LibraryArtItem.artAspect`, set
-  from each browser's `ItemType.isPoster`: movies, shows and seasons; episodes carry a landscape
-  still and stay square). A mixed level (search results) stays square. Layer-backed and virtualised: only on-screen rows have `TileLayer`s; the view scrolls itself
+  gets wider tiles; a level of 16:9 YouTube videos allows them 16:9 as wide), sharing a row's width
+  evenly, with title and subtitle under each. Square, or 2:3 posters or 16:9 videos when every item on
+  the level is one (`LibraryArtItem.artAspect`, set from `ItemType.artAspect`: movies, shows and seasons
+  are posters, YouTube videos are 16:9; episodes carry a landscape still and stay square). A mixed level
+  (search results) stays square, with wide art fitted whole inside its tile. Layer-backed and
+  virtualised: only on-screen rows have `TileLayer`s; the view scrolls itself
   (no scroller). Click selects (`centerIndex` is the selection), double-click or Return activates,
   arrows move by one or by a row.
 - Art is the 400 px **preview** rendition from `LibraryRowThumbnails` (below), so tiles share loads,

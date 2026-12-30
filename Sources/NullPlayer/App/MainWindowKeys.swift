@@ -76,10 +76,14 @@ enum MainWindowKeys {
         !event.modifierFlags.intersection([.command, .option, .control]).isEmpty
     }
 
+    /// What an arrow key's press or a wheel's notch adds to the volume.
+    static let volumeStep = 0.05
+
     /// Steps the volume 5% per step, clamped to 0…1.
     static func stepVolume(_ steps: Int) {
+        guard steps != 0 else { return }
         let audioEngine = WindowManager.shared.audioEngine
-        audioEngine.volume = min(1, max(0, audioEngine.volume + Float(steps) * 0.05))
+        audioEngine.volume = min(1, max(0, audioEngine.volume + Float(Double(steps) * volumeStep)))
     }
 
     /// Space: the playing video's player, else the audio engine, plays or pauses.

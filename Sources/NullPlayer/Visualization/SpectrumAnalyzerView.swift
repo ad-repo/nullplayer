@@ -35,7 +35,7 @@ private let EKG_SCAN_HEAD_X: Float = 0.965    // normalized x position of the sc
 private let EKG_MAX_BEATS = 8
 
 /// Metal-based spectrum analyzer visualization view
-class SpectrumAnalyzerView: NSView {
+class SpectrumAnalyzerView: NSView, GPUPicturedView {
     nonisolated(unsafe) private static var ekgSharedAmplitudeTarget: Float = 0.5
 
     // Peak-driven EKG: parallel ring buffers of (timestamp, amplitude) for the last 8 detected
@@ -349,9 +349,15 @@ class SpectrumAnalyzerView: NSView {
     // returned, and libdispatch traps disposing a semaphore below its initial value.
     private let inFlightSemaphore = DispatchSemaphore(value: 3)
 
+    /// The view's newest frame, for a picture of its window.
+    let frameTap = FrameTap()
+
     /// Ends every render path: returns the frame's semaphore slot once the GPU is done with it.
     private func commit(_ commandBuffer: MTLCommandBuffer, presenting drawable: CAMetalDrawable) {
         commandBuffer.addCompletedHandler { [inFlightSemaphore] _ in inFlightSemaphore.signal() }
+        // The next drawable is the first one that can be copied. Only on a change: a layer nobody taps is left alone.
+        if metalLayer.framebufferOnly == frameTap.isOn { metalLayer.framebufferOnly = !frameTap.isOn }
+        frameTap.copy(drawable.texture, in: commandBuffer)
         commandBuffer.present(drawable)
         commandBuffer.commit()
     }
@@ -2527,8 +2533,10 @@ class SpectrumAnalyzerView: NSView {
     
     /// Render a single black frame to clear the display after stopping
     private func renderBlackFrame() {
-        guard let metalLayer = metalLayer,
-              let drawable = metalLayer.nextDrawable(),
+        guard let metalLayer = metalLayer else { return }
+        // As in `commit(_:presenting:)`: a tap turned on while paused has no drawable it can copy yet.
+        if metalLayer.framebufferOnly == frameTap.isOn { metalLayer.framebufferOnly = !frameTap.isOn }
+        guard let drawable = metalLayer.nextDrawable(),
               let commandBuffer = commandQueue?.makeCommandBuffer() else { return }
         
         let rpd = MTLRenderPassDescriptor()
@@ -2548,6 +2556,8 @@ class SpectrumAnalyzerView: NSView {
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: rpd) {
             encoder.endEncoding()
         }
+        // The marble's picture is this clear, not the last analyzer frame: taken whatever the rate limit says.
+        frameTap.copy(drawable.texture, in: commandBuffer, final: true)
         commandBuffer.present(drawable)
         commandBuffer.commit()
     }

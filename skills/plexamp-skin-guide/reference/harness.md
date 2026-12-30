@@ -14,7 +14,7 @@ demo index and copies of the spec.
 find "$HOME/Library/Application Support/NullPlayer/PlexampSkins" -maxdepth 1 -type f \( -iname '*.json' -o -iname '*.plexampskin' \) | wc -l
 ```
 
-Confirm it took: a number (98 on 2026-12-26: 45 demos and 53 gallery skins).
+Confirm it took: a number (101 on 2026-12-29: 43 demos and 58 gallery skins).
 
 2. Refresh the bundled demos from the site's index.
 
@@ -99,10 +99,15 @@ each frame on its own thread (`PlexampSkinMainView`) and shows it at the next di
 1. Headless: six skins (`PLEXAMP_FRAME_SKINS` for others) at 390×760 points, 2x, the clock moving a 30th
    of a second a frame. `PLEXAMP_FRAME_SIZE=960x640` measures the desktop window's size instead, and
    `PLEXAMP_FRAME_COUNT=300` draws that many frames a round, long enough to `sample` (step 3).
+   `PLEXAMP_FRAME_RESIZE=1` measures a live resize: a size of its own every frame, at a resize's density.
+   A window at least as wide as tall has the queue beside the player, as live. Measure with nothing else running.
 
 ```bash
-PLEXAMP_FRAME_SIZE=960x640 PLEXAMP_FRAME_SKINS=glass,flow swift test --filter PlexampFrameCostTests 2>&1 | grep PLEXAMP_FRAME
+PLEXAMP_FRAME_SIZE=960x640 PLEXAMP_FRAME_SKINS=glass,flow swift test --scratch-path <folder> --skip-build --filter PlexampFrameCostTests 2>&1 | grep PLEXAMP_FRAME
 ```
+
+Use the same `<folder>` as the optimised build above, with `--skip-build` so it runs those artifacts. Without
+`--scratch-path` it runs the unoptimised debug build in `.build`, which is slower.
 
 Confirm it took: a `PLEXAMP_FRAME <skin> ms=… draw=… sh.gpu=…` line a skin.
 
@@ -129,8 +134,43 @@ reuses its output while the small layer under it is byte-identical; and the besi
 backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
 misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
 
+What a large window costs is compositing pixels on the CPU (issue 1342). Crossbar full screen, 1800×1130 points at 2x
+with its queue beside it, draws in 15.8 ms and holds 57–60 fps live on an M5, optimised; it took 30.7 ms before the last
+three rules below. **Judge speed on optimised code**, which the debug build isn't (Crossbar adds 4 ms there). The tests
+don't compile in release, so build the debug configuration optimised, in a folder of its own:
+`swift build --build-tests --scratch-path <folder> -Xswiftc -O`. The rules:
+
+- **Bound every layer.** An unbounded transparency layer is the window's size, and a shadow on it blurs the whole window
+  on the CPU. `layerArea` returns nil only where the tree can't tell (`spread`); a new node property that moves paint
+  goes in `movers` and is bounded there.
+- **Never draw a picture under a context's alpha**: that path is some eight times slower (6.4 ms against 0.8 for
+  1300×1300). `draw(flipped:in:opacity:)` fades the pixels first, and `drawLayered` ends a layer that way.
+- **One drawing needs no layer** (`paintsOnce`): it takes the opacity and blend itself. Particles are layered only where
+  they overlap.
+- **Bound by the clip (`shownPixels`), never by the bitmap's edges.** Inside a transparency layer the device's origin is
+  the layer's, so the bitmap's edges cut off what is drawn there (queue covers and glows went missing that way).
+- **Take a picture's memory from `PlexampBufferPool`** (`premultipliedSRGB`, `makeOutput`). Fresh memory is mapped page by
+  page as it is touched: 1.3 ms a full window, twice the blend. `picture()` hands a context's pixels over with no copy,
+  so draw into it no more. Keep the `CGImage`, never its bytes as `Data`: bridging copies them, or outlives them.
+- **Blend a large picture through the draw context** (`PlexampDrawContext.draw`): it goes straight onto the bitmap over
+  every core, 0.7 ms against 2.2. Whatever sets a clip that isn't a rectangle, a blend or a shadow
+  passes on `covered`, as Core Graphics can't be asked, and a transparency layer round nodes is opened only with
+  `PlexampDrawContext.transparencyLayer`: inside one, the context's `data` is still the bitmap under it.
+- **Keep what looks the same**: a shadow is cast again only round what changed in its layer, a node standing at an angle
+  keeps its turned picture, and the queue's foot fade is drawn once.
+
+A live resize (a dragged edge, the green button) is drawn at half a Retina screen's density, and a step waits for its frame
+only when the picture on screen is more than a sixth off its size (`PlexampSkinMainView.passes`). A frame that overruns
+its tick is shown, and the next started, as it comes in (`showLateFrame`).
+
+When comparing two sweeps with Pillow, convert to RGB first: `getbbox()` on an RGBA difference looks only at alpha, and
+calls any two opaque pictures identical.
+
 Telling a frame at rest, by comparing its bytes with the last one's, costs 0.03 to 0.27 ms of a 15 to 29 ms frame
 (debug build), so it needs no cleverer test.
+
+`CGImage.dataProvider.data` does not copy a picture's bytes on this macOS: a 3600×2260 picture from a raw-buffer provider
+returns in 0.0003 ms and points at the same memory (measured 2026-12-29), so reading a picture's pixels that way is free.
 
 3. Where the time goes: `sample <pid> 4 -file out.txt` while it plays, and total the samples under the
    `NullPlayer.PlexampFrames` thread (the frame) and `com.apple.main-thread` (inputs and showing it) by
@@ -209,6 +249,7 @@ Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture
 | A skin with no `landscape` tree leaves a landscape window (from 1.3 wide) to Plexamp's own player | the probes, before `"landscape": "root"` |
 | The desktop window's top inset is 28 window points, under the traffic lights: a `safe` node is padded clear of it, and the column pads its top by it; the side and bottom insets are 0. The window gives the skin these 28 whatever height the system's title bar is (`PlexampSkinStage.desktopTopInset`; 32 on current macOS) | `scripts/probes/probec.json` at 960x640 and 640x900 |
 | A skin worn while paused: `time` and `dt` stay 0, `realTime` and `changed` count from 0 as it goes on | `scripts/probes/probeg.json` at 5.4 s: 0, 0, 5.4, 5.4. A probe's layout style may not read an input (Plexamp shows the error over the window and keeps the last skin), and its expressions can't call `float()`: move a box by `translateX` instead |
+| A `seek` and a `volume` carry a knob centred on the value, past the track's end at either limit: 14 points across, or the node's height if that is less, on a 4-point track | Canon's 14 and 10 at 960x640; the volumes of Swiss (16 high), Glass 24, Datamosh 20, Ferro, Haight and Crossbar 28, Discovery 44 all 14; Lava (10 high) 10 |
 | Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
 
 The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours, worn with

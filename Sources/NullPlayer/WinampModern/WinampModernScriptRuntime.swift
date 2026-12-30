@@ -189,6 +189,8 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// which is why `WINAMP_MODERN_RENDER_XUI`'s `onscriptloaded=false` was mistaken for a dead script
     /// in TASKS §15.6 — it says nothing about execution.
     var dispatchObserver: ((_ event: String, _ program: MakiProgram, _ failure: WalFailure?) -> Void)?
+    /// Told the lowercased name of every method a script calls, while `dispatchWheel` listens.
+    var callObserver: ((_ method: String) -> Void)?
     /// A script has finished an event that moved something, so resolved geometry may have changed and
     /// `onResize` is owed to whatever moved. Called once per outermost event, never mid-event.
     ///
@@ -304,6 +306,10 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// `layout#shade`**, including the click that opens its volume panel, which is why the normal
     /// layout had no working volume control at all. See `isLayoutCreated`.
     var realizedLayouts: Set<WasabiObjectID> = []
+    /// A window position written meanwhile is not taken; see `applyContainerGeometry`.
+    private(set) var isDispatchingStartup = false
+    /// Those positions, until the script writes another.
+    var refusedStartupOrigins: [WasabiObjectID: CGPoint] = [:]
     let preferenceNamespace: String
 
     var scriptStarts = WinampModernScriptStarts(bound: [])
@@ -411,6 +417,8 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         // Recorded on the skin runtime, which the scene renderers can see; see `hasStartedScripts`.
         defer { loadedSkin.runtime.markScriptsStarted() }
         host.beginVisualizationConsumption()
+        // Read before any script runs: a group a script builds starts its own.
+        let starting = loadedSkin.runtime.graph.roots.flatMap(Self.startupObjects(beneath:))
         // A skin-level `<scripts>` block sits at the end of `skin.xml`, after every object and every
         // XUI param, and Winamp loads it there — so it is the one script that may assume the rest of
         // the skin is already configured. Defix's does exactly that: its `onScriptLoaded` lays out
@@ -441,8 +449,27 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         if !skinLevel.isEmpty { _ = try dispatchSystem(event: "onscriptloaded", to: skinLevel) }
         dispatchColorManagerLoaded()
         dispatchColdStartLayoutShown()
+        dispatchStartup(to: starting)
         declareScriptedEqualizerRanges()
         startMarkupFrameEvents()
+    }
+
+    /// The two classes with an `onStartup` of their own, `Layout` and `ComponentBucket`, in tree order.
+    static func startupObjects(beneath object: WasabiObject) -> [WasabiObject] {
+        object.preorder.filter { $0.tag.is(.layout) || WasabiGroupBucket.isGroupBucket($0) }
+    }
+
+    /// `onStartup`, once an object's contents and the scripts around it are up. `configtarget.maki`
+    /// presses the menu entry the user last had open from a bucket's, and without it a config menu
+    /// opens on an empty page. From a layout's, `volumebyframe.maki` finds the song ticker it writes
+    /// the volume in, and `showeq.maki` the button that opens the equalizer drawer (B495).
+    func dispatchStartup(to objects: [WasabiObject]) {
+        // Restored, not cleared: an `onstartup` can build a group, which runs this again while the
+        // outer loop is still going.
+        let wasDispatching = isDispatchingStartup
+        isDispatchingStartup = true
+        defer { isDispatchingStartup = wasDispatching }
+        for object in objects { _ = try? dispatch(object: object, event: "onstartup") }
     }
 
     /// `System.onShowLayout(<layout>)` for the window that comes up with the skin.
@@ -906,6 +933,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     func invoke(method: String, on reference: MakiObjectReference, arguments: [MakiValue],
                 program: MakiProgram) throws -> MakiValue {
         let method = method.lowercased()
+        callObserver?(method)
         if Self.tracesEveryCall {
             let result = try invokeTraced(method: method, on: reference, arguments: arguments, program: program)
             // The **receiver**, not just the call: "who was this written to" is the question a

@@ -45,6 +45,9 @@ class VisualizationGLView: NSOpenGLView {
         }
     }
 
+    /// The view's newest frame, for a picture of its window (`VisualizationGLView+Picture`).
+    let frameTap = FrameTap()
+
     /// Current visualization engine
     private var engine: VisualizationEngine?
 
@@ -869,6 +872,7 @@ class VisualizationGLView: NSOpenGLView {
         if let eng = engine, eng.isAvailable {
             renderEngine(engine: eng, pcm: pcm, spectrum: spectrum, width: viewportWidth, height: viewportHeight)
             drew = eng.drewLastFrame
+            if drew { copyForTap(width: viewportWidth, height: viewportHeight) }
             if drew, let encoder { readBackForCast(encoder) }
         } else {
             // Engine not available - just clear to black
@@ -1028,6 +1032,10 @@ class VisualizationGLView: NSOpenGLView {
     }
 
     private func addPCM(to engine: VisualizationEngine, pcm: [Float]) {
+        if engine.readsOwnWaveform {
+            engine.setPCMGain(pcmGain)
+            return
+        }
         // Apply PCM gain multiplier for audio sensitivity control
         if pcmGain != 1.0 {
             var amplified = pcm

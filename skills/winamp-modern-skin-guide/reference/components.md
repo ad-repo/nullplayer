@@ -184,10 +184,14 @@ CornerAmp ships playlist + EQ, Winamp Modern ships playlist + library. The engin
 - `WinampModernComponentHost` is the sandboxed seam supplying app-side content per kind;
   `WinampModernComponentBridge` implements it over `AudioEngine` and owns the embedded library.
 - The embedded playlist carries **two** selections since Phase 39: `selectedIndex`, the *anchor* a
-  click and the Delete key mean, and `selectedRows`, the set `PE_SEL`'s Select All / Invert and
+  click sets, and `selectedRows`, the set the Delete key, `PE_SEL`'s Select All / Invert and
   `PE_REM`'s Crop work on (`playlistSetSelection` / `playlistRemoveRows`). A click collapses both to
   one row. Both new calls have protocol defaults over the single-row ones, so a host without a
   selection model of its own — every test fake — still conforms.
+- **Shift-click extends from the anchor, ⌘-click toggles a row (#1290)** —
+  `WinampModernMainView+PlaylistSelection.swift`. `playlistSetSelection(_:anchor:)` carries the
+  anchor, so a second Shift-click extends from the same row. ⌘ on a row only *primes* the window drag
+  (B59): under 3pt the release toggles the row, over it the window moves and the selection stays.
 - **A queue change re-bases the selection (M48).** `WindowManager.reloadPlaylistViews` reaches the
   controller's `playlistContentDidChange()`, which calls the bridge's `playlistQueueDidChange()`:
   the selection becomes the playing row, or empty. That callback fires *inside* every engine queue
@@ -1428,9 +1432,9 @@ A synthetic drag whose first step is large loses that whole step, which reads li
 **⌘-drag moves the window from anywhere**, ahead of the menu bar, the divider, the resize border, every
 holder and every control. The corpus is why: median draggable share is **72%** across 120 containers,
 but **29 of them** have a top-24px strip under 25% draggable — Ujola Cat's player is 24%, meridian's
-25%, and every blocker is the skin's own declaration, so no policy change can reach them. ⌘ is unused
-everywhere else in `WinampModernMainView`'s mouse path and the press returns without being dispatched,
-so no script sees an event it would otherwise have had.
+25%, and every blocker is the skin's own declaration, so no policy change can reach them. The press
+returns without being dispatched, so no script sees an event it would otherwise have had. On a playlist
+row the drag is primed rather than begun, because a ⌘-click there toggles the row (#1290).
 
 **The corpus drag numbers above are a pre-B59 baseline.** They were measured with
 `WINAMP_MODERN_DRAG_PROBE` before the deferral existed, and the probe samples `shouldDragWindow` only
@@ -1804,7 +1808,40 @@ naming a type nothing declares stays empty, which is correct and common: Classic
 
 Note this is a *different* `<componentbucket>` role from Winamp's **thinger** — the scrolling strip of
 installed-component icons the same tag draws when a skin uses it that way (B34). Both live on the tag;
-`wndtype` is what selects this one.
+`wndtype` is what selects this one, and a bucket that has it draws no icons and takes no press of its
+own (`WasabiSceneRenderer.isComponentBucket`).
+
+Buckets are filled in **every** subtree, those a script builds after load included: Winamp Modern's
+frame script makes its whole config drawer.
+
+### A config menu: a bucket, a `<GroupXFade>` and `configtarget.maki` (#1345)
+
+Bento's and Big Bento's *Skin Settings*, and the *Options* tab of the Winamp Modern family (16 corpus
+skins), are one mechanism. The bucket's members are the menu, and the page shows in the target:
+
+```xml
+<GroupXFade id="skin.config.target" speed="0.5" …/>
+<componentbucket id="my.bucket" vertical="1" wndtype="skin.config" …/>
+<togglebutton id="btn" action="switchto;optionsgroup.menus" action_target="skin.config.target"/>
+```
+
+The skin's own `configtarget.maki` does the work. The host owes it four things:
+
+- **The members stand in a strip** (`WasabiGroupBucket.layOut`), at the pitch of the **first** member,
+  whatever the others declare. Big Bento's are 14 then 18 tall, and seven fit its 100px bucket only at
+  14, which is what a Winamp screenshot shows. The bucket clips them.
+- **A press reaches the `action_target` as its `onAction`**, with the `action=` string whole
+  (`deliverActionToTarget`), from the mouse and from a script's `leftClick()` alike.
+- **`setXmlParam("groupid", …)` on a `<GroupXFade>` swaps its page**, by the custom object's path below.
+  The old page goes at once and the new one fades in over `speed=` seconds; then the page (not
+  the target) hears `onTargetReached`. `colorthemes.maki` shows its (`visible="0"`) theme list only from that event.
+- **`ComponentBucket.onStartup`**, sent once the scripts around the bucket are up. The script presses
+  the entry last open (`settings_last_pos`) from it; without it the pane opens empty. A `Layout` has
+  the event too (B495): scripts look up the song ticker and the equalizer button from it. A window
+  position written during either is not taken, since the host places a skin's windows.
+
+`CB_NEXTPAGE`/`CB_PREVPAGE` arrows beside such a bucket turn it (`WasabiGroupBucket.beside`). They
+cannot be matched by `cbtarget`: Winamp Modern writes `cbtarget="bucket"` for `id="my.bucket"`.
 
 ### A custom object's content is named by an attribute
 

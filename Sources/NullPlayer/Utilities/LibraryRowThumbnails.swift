@@ -47,13 +47,17 @@ final class LibraryRowThumbnails {
             Source(key: server.map { "\($0)/\(key)" } ?? key, owner: owner, load: load)
         }
 
-        /// One fetch at preview size; the thumbnail is cut from it.
+        /// One 512 px fetch, which the row thumbnail is cut from and a card fills.
         static func channel(_ channel: YouTubeChannel) -> Source {
-            guard let url = channel.avatarURL(side: 320) else { return Source(key: "channel:\(channel.id)", load: { nil }) }
+            guard let url = channel.avatarURL(side: 512) else { return Source(key: "channel:\(channel.id)", load: { nil }) }
             return remote(url)
         }
 
-        static func video(_ video: YouTubeVideo) -> Source { remote(video.rowThumbnailURL) }
+        /// The 16:9 `hq720` art when the video has it: a row cuts its square from it, a card fills with it.
+        static func video(_ video: YouTubeVideo) -> Source {
+            guard let large = video.thumbnailURL else { return remote(video.rowThumbnailURL) }
+            return remote(large, video.rowThumbnailURL)
+        }
 
         static func radio(_ station: RadioStation) -> Source {
             guard let url = station.iconURL else { return Source(key: "radio:\(station.id)", load: { nil }) }
@@ -66,14 +70,26 @@ final class LibraryRowThumbnails {
             return Source(key: "local:\(url.path)", load: { await LocalArtwork.image(for: url) })
         }
 
-        private static func remote(_ url: URL) -> Source {
-            Source(key: "url:\(url.absoluteString)", load: {
-                var request = URLRequest(url: url)
-                request.timeoutInterval = 10
-                guard let (data, response) = try? await URLSession.shared.data(for: request),
-                      (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-                return NSImage(data: data)
+        /// The first of `urls` that loads, in order: a larger image falls back to the smaller one.
+        private static func remote(_ urls: URL...) -> Source {
+            Source(key: "url:\(urls[0].absoluteString)", load: {
+                await firstImage(in: urls, fetch: fetchImage)
             })
+        }
+
+        nonisolated static func firstImage(in urls: [URL], fetch: (URL) async -> NSImage?) async -> NSImage? {
+            for url in urls {
+                if let image = await fetch(url) { return image }
+            }
+            return nil
+        }
+
+        private static func fetchImage(_ url: URL) async -> NSImage? {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 10
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return NSImage(data: data)
         }
     }
 

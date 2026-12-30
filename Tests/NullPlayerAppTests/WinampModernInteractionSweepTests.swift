@@ -250,6 +250,7 @@ final class WinampModernInteractionSweepTests: XCTestCase {
             flip()
             send("onleftbuttonup", at: point); send("onleftclick")
             if let raw = pressed.attributes["action"], !raw.isEmpty {
+                runtime.deliverActionToTarget(of: pressed)
                 markup(WasabiClickAction.split(action: raw, parameter: pressed.attributes["param"]))
             }
         case "dblclick":

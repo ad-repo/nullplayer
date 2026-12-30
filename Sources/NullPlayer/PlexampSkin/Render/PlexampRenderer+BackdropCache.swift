@@ -59,15 +59,15 @@ extension PlexampRenderer {
             area = area.map { $0.union(a) } ?? a
         }
         let clip = ctx.boundingBoxOfClipPath
-        guard let area, case let device = area.intersection(clip).applying(t).integral
-            .intersection(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height)), !device.isEmpty else { return 0 }
+        guard let area, case let device = ctx.shownPixels(of: area), !device.isEmpty else { return 0 }
 
         var signature = PlexampBackdropSignature(transform: t, device: device, clip: clip, pixelScale: dc.pixelScale)
         func sign(_ n: PlexampSceneNode) {
             let shader = compiledShader(n)?.shader
             let picture = n.type == "art" ? artImage(n) : shader?.textures.contains("image") == true ? content.cover : nil
+            let arrays = shader?.textures.flatMap { (self.arrays(n, $0) ?? []).map(PlexampValue.array) } ?? []
             signature.layers.append(.init(node: ObjectIdentifier(n.node), frame: n.frame, state: Self.drawnKeys.map { stateValue(n, $0) },
-                                          uniforms: shader?.skinUniforms.map { uniform(n, $0.name).value } ?? [], picture: .init(image: picture)))
+                                          uniforms: (shader?.skinUniforms.map { uniform(n, $0.name).value } ?? []) + arrays, picture: .init(image: picture)))
             n.children.forEach(sign)
         }
         group.forEach(sign)
@@ -82,13 +82,9 @@ extension PlexampRenderer {
         }
         var kept = last.picture
         if kept == nil {
-            guard let c = CGContext.premultipliedSRGB(width: Int(device.width), height: Int(device.height)) else { return 0 }
-            // The window's device pixels, moved to the picture's corner, in its user space (as `drawShadowed`).
-            c.concatenate(t.concatenating(CGAffineTransform(translationX: -device.minX, y: -device.minY))
-                .concatenating(c.userSpaceToDeviceSpaceTransform.inverted()))
-            if !clip.contains(area) { c.clip(to: clip) }
+            guard let (c, _) = ctx.layer(over: area) else { return 0 }
             for n in group { draw(n, in: dc.onto(c)) }
-            guard let image = c.makeImage() else { return 0 }
+            guard let image = c.picture() else { return 0 }
             // A shader still showing an earlier frame's result (the window's GPU a frame behind) is drawn this frame
             // and not kept, or the picture would hold that result while nothing in its signature changed.
             var current = true

@@ -61,7 +61,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 - Sonos content filtering for unsupported lossless formats and improved playlist support
 - Sonos Rooms window for picking cast rooms and setting each room's volume individually
 - Drag-and-drop, macOS Now Playing integration, and [Discord Music Presence](https://github.com/ungive/discord-music-presence)
-- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets
+- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets; ⇧⌘M drops the windows as marbles and brings them back
 - **Check for Updates…** in the nullPlayer menu
 - Control from outside the app:
   - Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
@@ -113,7 +113,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 Every window docks and snaps with the player and takes on the host skin's look. Open them from the **Windows** menu.
 
 - Visualizations — ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
-  - Marble Mode (**Windows ▸ Marble Mode**): the windows turn into 3D marbles you can toss, from the menu or after a while idle; double-click one to bring them back
+  - Marble Mode (**Windows ▸ Marble Mode**): the windows turn into 3D marbles you can toss and spin (right-drag or ⌥-drag), each still playing its window and visualizer, from the menu, with ⇧⌘M or after a while idle; double-click one to bring them back
   - Tamagotchi Mode (**Windows ▸ Tamagotchi Mode**): the player turns into an egg with a virtual pet that eats what you play, grows up, and dies of neglect; add your own pets in the Codex pet format
   - Viz Cube: six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
   - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization in the Visualizations window and on the Viz Cube

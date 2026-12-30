@@ -24,6 +24,13 @@
   source your library is on. Choosing one replaces the queue and plays it (#1255).
 - **Tamagotchi Mode.** **Windows ▸ Tamagotchi Mode**: the player turns into an egg with a virtual pet that eats what
   you listen to, grows up, and dies of neglect. Add your own pets in the Codex pet format (#1286).
+- **Windowshade mode for Classic skins.** The roll-up button in the title bar, or a double-click on the title bar, rolls
+  the main window, equalizer or playlist up into the skin's own thin strip, and the same again rolls it back down. The
+  strips keep the clock, play buttons, seek bar, volume, balance and the current song. Docked windows follow, and the
+  windows come back rolled up after a restart (#1310).
+- **YouTube channels as cards.** The library's Flow and Tiles views now work with **Source: YouTube**: each channel
+  is a card with its picture, and opening one shows its videos as cards with their whole 16:9 thumbnails, in
+  Channels and in Search. A card shows a spinner, and how far it has got, while its video downloads (#1280).
 
 ### Fixes and improvements
 
@@ -39,6 +46,19 @@
   and in Control Center. Only Classic and Original showed it (#1262).
 - **Classic skins:** no more thin lines in the playlist's title bar and borders, between its selected rows, or in
   the title bar of the library's small player. They showed at most UI Sizes, above all on Retina and 4K displays (#1305).
+- **Plexamp skins:**
+  - Backgrounds, analyzers and scopes that stayed blank or flat now draw, as in Paul's Appleish Skin, Starline
+    Terminal, Lucid, Ocarina Songbook and Ice Cube (#1308, #1309).
+  - The cover follows the track in skins that draw it with an effect. It could stay on an earlier track's (#1311).
+  - The seek bar and volume have their round handle, as in Plexamp (#1307).
+  - Blades 360 has its silver buttons and bright green rows (#1307).
+  - Zooming, going full screen and resizing are smooth, and heavy skins such as Crossbar run about twice as
+    fast in a large window (#1342).
+  - Glows, reflections and queue covers that were missing or cut off now show, as in Synthwave, LP, Cutout and
+    Shelf (#1342).
+  - A playing file with no art of its own shows the cover found online, as the library's background does (#1343).
+  - A skin's track-change effect, such as nu-metal's Genie, starts from the last cover, not from black, and no
+    longer plays between tracks that share a cover (#1344).
 - **ClassicPro (cPro) skins:**
   - The bars between the library and the playlist, and between the playlist and the view above it, can be
     dragged. Dragging one did nothing (#1264).
@@ -49,8 +69,23 @@
   - Importing the ClassicPro engine says when it is installed (#1267).
   - cPro Satin Carbon's song title and artist take the size, font and colour the skin gives them (#1266).
   - The library and playlist no longer cover the frame around them, which showed most on Plasticine (#1260).
+- **Winamp Modern skins, ClassicPro included:** Shift-click selects a range of tracks in the playlist and ⌘-click adds
+  or removes one. Delete removes every selected track, where it removed only one (#1290).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **Winamp Modern skins:**
+  - The settings pages of Bento, Big Bento and Winamp Modern open, and their menu lists every page. Bento's showed
+    stacked-up entries and an empty page (#1345).
+  - In 16 older skins the song title shows the volume as you change it, and in seven of them, such as Airtel
+    Hello Tunes and MerryChristmas, the button that opens the equalizer drawer works (#1345).
+- **AVS and Geiss visualizations:** AVS presets that use Color Map show their right colors, and Geiss draws the left
+  and right channels as smooth, separate waves (#1345).
+- **Mouse wheel volume in every kind of skin.** The wheel over the player window changes the volume, as it does in
+  Classic and AIMP skins. Over a list it still scrolls the list (#1336).
+- **Winamp Modern skins:** a long playlist no longer makes the skin slow to respond. Skins with a playlist or
+  its total time in view went through every track several times a second (#1335).
+- **Winamp Modern skins:** curly apostrophes and quotes, long dashes and letters such as ø show in titles drawn in the
+  skin's own font. They were left out, so "Don’t" read "DON T" (#1333).
 - **AIMP skins:**
   - CyberLink PowerPlayer keeps its title bar, keys and Mini Player. They vanished when its look was changed, and its
     Mini Player was a blank white box. Its playlist manager key, and other skins', no longer hides a playlist
@@ -178,6 +213,11 @@
 - **A cast passes over a song it can't play** and says so: a file that is gone, a format Sonos refuses, or
   a video on a speaker. The song shown is the one you hear. Before, a missing file on Sonos ran the clock in
   silence for up to 30 seconds and could stop the queue there (#1249).
+- **Opus files cast to Sonos.** Sonos can't play Opus, so a local `.opus` file is converted to FLAC as it is
+  cast; before, the cast failed with "SOAP error 500". A song the server says is
+  Opus is passed over, with a message (#1271).
+- **The command line exits when a cast ends**: after the last song, or when it is stopped at the speaker or TV.
+  It used to stay open until you pressed `q`. `--repeat-all` now repeats a cast too (#349).
 - **Fixed: a failed cast after Skip 10 tracks showed the wrong track.** The queue goes back to the song you
   hear.
 

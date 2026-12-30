@@ -1,6 +1,12 @@
 import Foundation
 
 extension CastManager {
+    /// A local .opus file that is written as a FLAC for Sonos (`CueCast`), so its own codec does not matter.
+    // ponytail: decided by extension only; an .m4a or .ogg holding Opus is sent as it is (M193). Probe the codec to catch it.
+    static func sonosNeedsFLAC(_ track: Track) -> Bool {
+        track.url.isFileURL && track.url.pathExtension.lowercased() == "opus"
+    }
+
     /// Why `device` cannot play `track`, or nil when it can.
     static func refusal(of track: Track, by device: CastDevice) async -> CastError? {
         // It fetches the song from the server itself, so nothing else about the track matters.
@@ -14,6 +20,9 @@ extension CastManager {
             return device.supportsVideo ? nil : .playbackFailed("'\(track.title)' is a video, which \(device.name) cannot play")
         }
         guard device.type == .sonos else { return nil }
+        if sonosNeedsFLAC(track), await !Task.detached(operation: { EQCastCache.canEncode(url) }).value {
+            return .playbackFailed("'\(track.title)' is not a supported format on Sonos, and could not be converted")
+        }
         let sampleRate = await resolveSonosSampleRate(for: track)
         return isSonosCompatible(track, sampleRateOverride: sampleRate, allowUnknownSampleRate: url.isFileURL)
             ? nil : .playbackFailed("'\(track.title)' is not a supported format on Sonos")

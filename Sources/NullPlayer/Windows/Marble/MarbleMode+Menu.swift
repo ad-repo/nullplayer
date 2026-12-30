@@ -10,6 +10,8 @@ extension MarbleMode {
         let drop = ClosureMenuItem(title: mode.isActive ? "Bring Windows Back" : "Drop Marbles Now") {
             mode.isActive ? WindowStandIn.current?.restore() : mode.drop()
         }
+        drop.keyEquivalent = "m"
+        drop.keyEquivalentModifierMask = [.command, .shift]
         drop.isEnabled = mode.isActive || WindowStandIn.canBegin
         menu.addItem(drop)
         menu.addItem(.separator())

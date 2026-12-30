@@ -111,8 +111,10 @@ final class PlexampItemProgram {
 
 enum PlexampParticles {
     /// The node's particles drawn: `shape` circle, square, line, path (`d`, `viewBox`) or icon; each in
-    /// its own colour or the node's `ink`. With a shader as their paint (`paint`) the shapes clip it.
-    static func draw(_ n: PlexampSceneNode, frame: CGRect, machine: PlexampMachine, ink: UInt32, paint: CGImage?, in ctx: CGContext) {
+    /// its own colour or the node's `ink`. With a shader as their paint (`paint`) the shapes clip it. `apart`: `ctx`
+    /// holds an opacity or a blend for them all, so those that overlap are gathered in a layer.
+    static func draw(_ n: PlexampSceneNode, frame: CGRect, machine: PlexampMachine, ink: UInt32, paint: CGImage?,
+                     apart: Bool = false, in ctx: CGContext) {
         let node = n.node
         guard let source = node.properties["particle"] as? String,
               let program = node.itemProgram(source, machine: machine) else { return }
@@ -148,10 +150,40 @@ enum PlexampParticles {
             ctx.restoreGState()
             return
         }
-        // Particles of one colour fill as one path (alpha folded into the colour).
+        let shapes = particles.filter { $0.alpha > 0.002 }.compactMap { p in outline(p).map { (p, $0) } }
+        guard apart else { fill(shapes, ink: ink, in: ctx); return }
+        // A point round each, for the pixels its edges are smoothed over.
+        for group in overlapping(shapes.map { $0.1.boundingBoxOfPath.insetBy(dx: -1, dy: -1) }) {
+            let members = group.members.map { shapes[$0] }
+            if members.count == 1 { fill(members, ink: ink, in: ctx); continue }
+            ctx.beginTransparencyLayer(in: group.area, auxiliaryInfo: nil)
+            fill(members, ink: ink, in: ctx)
+            ctx.endTransparencyLayer()
+        }
+    }
+
+    /// `areas` gathered into groups none of which overlaps another, each with its members in order.
+    // ponytail: every area against every group; past 256 they are one group, a sweep along x if that shows in a profile.
+    static func overlapping(_ areas: [CGRect]) -> [(area: CGRect, members: [Int])] {
+        guard !areas.isEmpty else { return [] }
+        guard areas.count <= 256 else { return [(areas.reduce(.null) { $0.union($1) }, Array(areas.indices))] }
+        var groups: [(area: CGRect, members: [Int])] = []
+        for (i, area) in areas.enumerated() {
+            var grown = (area: area, members: [i])
+            // Joined to one group, it may now reach another.
+            while let k = groups.firstIndex(where: { $0.area.intersects(grown.area) }) {
+                let met = groups.remove(at: k)
+                grown = (grown.area.union(met.area), met.members + grown.members)
+            }
+            groups.append(grown)
+        }
+        return groups.map { ($0.area, $0.members.sorted()) }
+    }
+
+    /// Fills the shapes in order; particles of one colour fill as one path (alpha folded into the colour).
+    private static func fill(_ shapes: [(PlexampParticle, CGPath)], ink: UInt32, in ctx: CGContext) {
         var runs: [(color: UInt32, path: CGMutablePath)] = []
-        for p in particles where p.alpha > 0.002 {
-            guard let o = outline(p) else { continue }
+        for (p, o) in shapes {
             let base = p.color ?? ink
             let a = UInt32((Double(base >> 24) * min(1, p.alpha)).rounded())
             let color = (base & 0x00FF_FFFF) | (a << 24)

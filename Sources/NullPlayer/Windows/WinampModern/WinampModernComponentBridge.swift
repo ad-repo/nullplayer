@@ -49,25 +49,28 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
     // mutator here reads the selection before calling the engine and writes it after.
 
     func playlistSnapshot() -> WinampModernPlaylistSnapshot {
-        let rows = engine.playlist.enumerated().map { playlistRow($1, at: $0) }
-        return WinampModernPlaylistSnapshot(rows: rows,
-                                            currentIndex: engine.currentIndex,
-                                            selectedIndex: selectedRow < rows.count ? selectedRow : -1,
-                                            selectedRows: selectedRows.filter { $0 < rows.count })
+        let playlist = engine.playlist, currentIndex = engine.currentIndex
+        return WinampModernPlaylistSnapshot(
+            rows: .init(count: playlist.count, duration: { playlist[$0].duration ?? 0 },
+                        row: { Self.playlistRow(playlist[$0], isCurrent: $0 == currentIndex) }),
+            currentIndex: currentIndex,
+            selectedIndex: selectedRow < playlist.count ? selectedRow : -1,
+            selectedRows: selectedRows.filter { $0 < playlist.count })
     }
 
     func playlistRow(at index: Int) -> WinampModernPlaylistRow? {
         let playlist = engine.playlist
-        return playlist.indices.contains(index) ? playlistRow(playlist[index], at: index) : nil
+        guard playlist.indices.contains(index) else { return nil }
+        return Self.playlistRow(playlist[index], isCurrent: index == engine.currentIndex)
     }
 
     var playlistTrackCount: Int { engine.playlist.count }
 
-    private func playlistRow(_ track: Track, at index: Int) -> WinampModernPlaylistRow {
+    private static func playlistRow(_ track: Track, isCurrent: Bool) -> WinampModernPlaylistRow {
         var row = WinampModernPlaylistRow(
             title: track.title,
             duration: track.duration ?? 0,
-            isCurrent: index == engine.currentIndex,
+            isCurrent: isCurrent,
             artist: track.artist ?? "",
             album: track.album ?? "",
             filePath: track.url.isFileURL ? track.url.path : track.url.absoluteString
@@ -106,13 +109,13 @@ final class WinampModernComponentBridge: WinampModernComponentHost {
         playlistFollowCurrentTrack()
     }
 
-    func playlistSetSelection(_ rows: Set<Int>) {
+    func playlistSetSelection(_ rows: Set<Int>, anchor: Int) {
         let valid = rows.filter { $0 >= 0 && $0 < engine.playlist.count }
         selectedRows = valid
-        // The anchor follows the selection: emptied by Select None, and pinned to the first row of
-        // whatever Select All or Invert just produced, so Delete and the skin's own readouts have a
-        // row to name.
-        selectedRow = valid.min() ?? -1
+        // The anchor stays inside the selection: the clicked row, else the first row of whatever
+        // Select All or Invert just produced, so the skin's own readouts have a row to name; none
+        // after Select None.
+        selectedRow = valid.contains(anchor) ? anchor : (valid.min() ?? -1)
     }
 
     func playlistRemoveRows(_ rows: Set<Int>) {

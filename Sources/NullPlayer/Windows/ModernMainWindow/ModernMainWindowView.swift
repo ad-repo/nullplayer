@@ -63,6 +63,7 @@ class ModernMainWindowView: NSView {
     private var pressedElement: String?
     private var isDraggingSeek = false
     private var isDraggingVolume = false
+    private var wheelStepper = ScrollWheelStepper()
     private var isDraggingWindow = false
     private var dragStartPoint: NSPoint = .zero
     
@@ -1608,6 +1609,14 @@ class ModernMainWindowView: NSView {
         WindowManager.shared.audioEngine.volume = volume
     }
     
+    /// The wheel anywhere on the window is the volume, 5% a step.
+    override func scrollWheel(with event: NSEvent) {
+        let steps = wheelStepper.steps(for: event)
+        guard steps != 0 else { return }
+        MainWindowKeys.stepVolume(steps)
+        setNeedsDisplay(bounds)
+    }
+
     // MARK: - Button Actions
     
     private func handleButtonClick(_ elementId: String) {

@@ -94,11 +94,13 @@ each face keeps its own open tab and its own library view (Artists, Albums, Data
 
 ### Marble Mode
 
-**Windows ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** turns each open
-window into a marble showing that window; drag to toss, double-click any marble (or click the Dock icon, or open
+**Windows ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** (**⇧⌘M**, again to
+bring them back, while NullPlayer is the front app) turns each open window into a marble that goes on playing that
+window, visualizers included (not video or a web page; with Reduce Motion on, a still picture); drag to toss, right-drag or ⌥-drag to turn one where it stands
+(flick to leave it spinning), double-click any marble (or click the Dock icon, or open
 an audio file from Finder, or **Bring Windows Back**) to restore them all. **When Idle** ▸ Now, Off, or after 1, 5, 10 or 30 minutes without input to
 NullPlayer; it waits while video plays, a window is full screen or a dialog is open. **Marble Style** ▸ Glass,
-Cat's-Eye, Steel, Galaxy. **Marble Size** ▸ Small, Medium, Large. **Tilt With This Mac** (Apple silicon
+Full Face (the window fills the marble, its long side cut off), Cat's-Eye, Steel. **Marble Size** ▸ Extra Small, Small, Medium, Large. **Tilt With This Mac** (Apple silicon
 MacBooks): gravity follows the Mac. The Dock blocks marbles, and lifts those above it when it slides in.
 See `marble-mode`.
 
@@ -246,6 +248,11 @@ Windows automatically snap together when dragged near each other:
 - **Balance Slider**: Pan audio left/right
 - **Tooltips** (Classic): rest the pointer on a button or slider of the main window, equalizer or playlist for its name, its key where it has one, and a slider's value.
 - **Scroll wheel** (Classic): over the balance slider, steps balance 10%; anywhere else on the main window, steps volume 5% (the ↑/↓ step). Trackpad momentum is ignored.
+- **Scroll wheel** (Original, Original-Metal, Audion, Sonique): anywhere on the player window, steps volume 5%.
+- **Scroll wheel** (Windows Media Player): over a list, scrolls it; anywhere else on the player window, steps volume 5%.
+- **Scroll wheel** (Plexamp): scrolls the queue or the page where the skin has one there; over a dial or a volume control, turns it; anywhere else, a mouse wheel steps volume 5% and a trackpad pulls the player.
+- **Scroll wheel** (Winamp Modern): over a list, scrolls it; anywhere else on the player window, steps volume 5%, unless the skin's own scripts take the wheel.
+- **Windowshade** (Classic): the title bar's roll-up button, or a double-click on the title bar, rolls the main window, equalizer or playlist up into a thin strip; the same again rolls it down. The NullPlayer playlist style has no roll-up button, so there only the double-click rolls the playlist up; its strip has the button to roll it down.
 
 ### Transport Buttons
 
@@ -316,7 +323,9 @@ stations keep their own menus. Code: `App/TrackVerb.swift` (verbs, menu) and `Ap
 
 ### YouTube
 Library Browser → **Source: YouTube**. Subscribe to channels (**+ADD**, or find them by name in the
-**Search** tab) and expand one to list its uploads. Needs `yt-dlp` and `ffmpeg`. Details: `youtube-source`.
+**Search** tab) and expand one to list its uploads. In **Flow** and **Tiles** each channel is a card, and
+opening one shows its videos as cards; a card shows a spinner while its videos or its download are
+on the way, with the download's percentage. Needs `yt-dlp` and `ffmpeg`. Details: `youtube-source`.
 - **A video's menu** (right-click): **Audio ▸** and **Video ▸**, each with the library's four play
   verbs (Play · Play and Replace Queue · Play Next · Add to Queue). That form downloads first if it isn't on disk
   (row spinner), then plays or queues. A video can have both its audio and its video downloaded;
@@ -1021,6 +1030,7 @@ visual mode.
 - **X / C / V**: Play / Pause / Stop
 - **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
+- **⇧⌘M**: Drop the marbles, or bring the windows back ([Marble Mode](#marble-mode); in every skin and window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%
 - **Original, Audion and Sonique** main windows (`App/MainWindowKeys.swift`) add **Return**
