@@ -1,5 +1,6 @@
 import XCTest
 import CGeissCore
+@testable import NullPlayer
 
 /// Phase-4 closeout smoke test for the Geiss C ABI. Verifies that the full
 /// engine lifecycle (create → addPCM → setSpectrum → render → palette →
@@ -39,9 +40,7 @@ final class GeissEngineSmokeTests: XCTestCase {
         outer: for _ in 0..<25 {
             // Render a small batch of frames at the current mode.
             for _ in 0..<10 {
-                pcm.withUnsafeBufferPointer { buf in
-                    GeissCore_addPCM(core, buf.baseAddress, Int32(buf.count))
-                }
+                addPCM(core, left: pcm, right: pcm)
                 spectrum.withUnsafeBufferPointer { buf in
                     GeissCore_setSpectrum(core, buf.baseAddress, Int32(buf.count))
                 }
@@ -146,9 +145,7 @@ final class GeissEngineSmokeTests: XCTestCase {
         }
         var indexBuf = [UInt8](repeating: 0, count: 128 * 96)
 
-        silence.withUnsafeBufferPointer { pcm in
-            GeissCore_addPCM(core, pcm.baseAddress, Int32(pcm.count))
-        }
+        addPCM(core, left: silence, right: silence)
         indexBuf.withUnsafeMutableBufferPointer { buf in
             GeissCore_render(core, buf.baseAddress)
         }
@@ -160,9 +157,7 @@ final class GeissEngineSmokeTests: XCTestCase {
         XCTAssertNotEqual(idleDiag.sound_empty, 0)
 
         for _ in 0..<5 {
-            audio.withUnsafeBufferPointer { pcm in
-                GeissCore_addPCM(core, pcm.baseAddress, Int32(pcm.count))
-            }
+            addPCM(core, left: audio, right: audio)
             indexBuf.withUnsafeMutableBufferPointer { buf in
                 GeissCore_render(core, buf.baseAddress)
             }
@@ -230,9 +225,7 @@ final class GeissEngineSmokeTests: XCTestCase {
         var indexBuf = [UInt8](repeating: 0, count: 128 * 96)
 
         for _ in 0..<300 {
-            silence.withUnsafeBufferPointer { pcm in
-                GeissCore_addPCM(core, pcm.baseAddress, Int32(pcm.count))
-            }
+            addPCM(core, left: silence, right: silence)
             indexBuf.withUnsafeMutableBufferPointer { buf in
                 GeissCore_render(core, buf.baseAddress)
             }
@@ -264,9 +257,7 @@ final class GeissEngineSmokeTests: XCTestCase {
         var modeDidChange = false
 
         for frameNum in 0..<500 {
-            silence.withUnsafeBufferPointer { pcm in
-                GeissCore_addPCM(core, pcm.baseAddress, Int32(pcm.count))
-            }
+            addPCM(core, left: silence, right: silence)
             indexBuf.withUnsafeMutableBufferPointer { buf in
                 GeissCore_render(core, buf.baseAddress)
             }
@@ -304,5 +295,81 @@ final class GeissEngineSmokeTests: XCTestCase {
             return
         }
         GeissCore_destroy(next)
+    }
+
+    /// Each channel draws its own samples. Both used to be the same mono mix, so Geiss's two-trace
+    /// waveforms were one trace drawn twice (issue #1345).
+    func testGeissCoreKeepsTheChannelsApart() throws {
+        let core = try XCTUnwrap(GeissCore_create(400, 300))
+        defer { GeissCore_destroy(core) }
+        let silence = [Float](repeating: 0, count: 576)
+        let tone = (0..<576).map { sinf(Float($0) * 0.08) * 0.8 }
+        var indexBuf = [UInt8](repeating: 0, count: 400 * 300)
+        var diag = GeissCoreDiag()
+
+        addPCM(core, left: silence, right: tone)
+        GeissCore_render(core, &indexBuf)
+        GeissCore_diag(core, &diag)
+        XCTAssertEqual(diag.sound_empty, 0, "a tone in one channel is not silence")
+        XCTAssertEqual(diag.wave_peak.0, 0, accuracy: 0.01)
+        XCTAssertGreaterThan(diag.wave_peak.1, 1)
+        XCTAssertGreaterThan(diag.current_vol, 0, "volume follows the right channel too")
+
+        addPCM(core, left: tone, right: silence)
+        GeissCore_render(core, &indexBuf)
+        GeissCore_diag(core, &diag)
+        XCTAssertGreaterThan(diag.wave_peak.0, 1)
+        XCTAssertEqual(diag.wave_peak.1, 0, accuracy: 0.01)
+        XCTAssertGreaterThan(diag.current_vol, 0)
+    }
+
+    /// A right-only signal puts light on the picture. Its volume is `testGeissCoreKeepsTheChannelsApart`.
+    func testGeissCoreDrawsARightOnlyWave() throws {
+        let core = try XCTUnwrap(GeissCore_create(400, 300))
+        defer { GeissCore_destroy(core) }
+        let silence = [Float](repeating: 0, count: 576)
+        let tone = (0..<576).map { sinf(Float($0) * 0.08) * 0.8 }
+        var indexBuf = [UInt8](repeating: 0, count: 400 * 300)
+        func light(right: [Float]) -> Int {
+            for _ in 0..<30 {
+                addPCM(core, left: silence, right: right)
+                GeissCore_render(core, &indexBuf)
+            }
+            return indexBuf.reduce(0) { $0 + Int($1) }
+        }
+        let dark = light(right: silence), lit = light(right: tone)
+        XCTAssertGreaterThan(lit, dark + 10_000)
+    }
+
+    /// A quiet tone draws a small wave and measures a low volume. Geiss reads signed samples; fed
+    /// ones centred on 128, any zero crossing was a full-scale jump, so every trace tore in two
+    /// and the volume read near its maximum whatever played (issue #1345).
+    func testGeissCoreDrawsAQuietToneSmall() throws {
+        let core = try XCTUnwrap(GeissCore_create(400, 300))
+        defer { GeissCore_destroy(core) }
+        var indexBuf = [UInt8](repeating: 0, count: 400 * 300)
+        func measure(_ amplitude: Float) -> GeissCoreDiag {
+            let tone = (0..<576).map { sinf(Float($0) * 0.08) * amplitude }
+            addPCM(core, left: tone, right: tone)
+            GeissCore_render(core, &indexBuf)
+            var diag = GeissCoreDiag()
+            GeissCore_diag(core, &diag)
+            return diag
+        }
+        let quiet = measure(0.1), loud = measure(0.8)
+        XCTAssertEqual(quiet.wave_peak.0 / loud.wave_peak.0, 0.125, accuracy: 0.03)
+        XCTAssertEqual(quiet.current_vol / loud.current_vol, 0.125, accuracy: 0.03)
+    }
+
+    /// The Audio Sensitivity setting still reaches Geiss now that it takes its own feed.
+    func testSensitivityScalesTheWaveformAboutItsCentre() {
+        XCTAssertEqual(GeissEngine.amplified([0, 118, 128, 138, 255], by: 2), [0, 108, 128, 148, 255])
+        XCTAssertEqual(GeissEngine.amplified([0, 118, 128, 138, 255], by: 0.5), [64, 123, 128, 133, 192])
+        XCTAssertEqual(GeissEngine.amplified([0, 7, 255], by: 1), [0, 7, 255])
+    }
+
+    private func addPCM(_ core: OpaquePointer, left: [Float], right: [Float]) {
+        func bytes(_ samples: [Float]) -> [UInt8] { samples.map { UInt8(clamping: Int($0 * 127 + 128)) } }
+        GeissCore_addPCM(core, bytes(left), bytes(right), Int32(left.count))
     }
 }

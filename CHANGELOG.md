@@ -64,6 +64,13 @@
   or removes one. Delete removes every selected track, where it removed only one (#1290).
 - **Winamp Modern skins:** text that states no size of its own draws at Winamp's size, where it was too
   small, and text at the top of its box sits at Winamp's height, where it was 1 to 3 px too high (#1266).
+- **Winamp Modern skins:**
+  - The settings pages of Bento, Big Bento and Winamp Modern open, and their menu lists every page. Bento's showed
+    stacked-up entries and an empty page (#1345).
+  - In 16 older skins the song title shows the volume as you change it, and in seven of them, such as Airtel
+    Hello Tunes and MerryChristmas, the button that opens the equalizer drawer works (#1345).
+- **AVS and Geiss visualizations:** AVS presets that use Color Map show their right colors, and Geiss draws the left
+  and right channels as smooth, separate waves (#1345).
 - **Mouse wheel volume in every kind of skin.** The wheel over the player window changes the volume, as it does in
   Classic and AIMP skins. Over a list it still scrolls the list (#1336).
 - **Winamp Modern skins:** a long playlist no longer makes the skin slow to respond. Skins with a playlist or
