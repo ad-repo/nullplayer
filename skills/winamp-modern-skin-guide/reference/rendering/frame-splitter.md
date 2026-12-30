@@ -31,7 +31,9 @@ ordinary group left the library tree, the playlist and the tab strip out of the 
   album-art pane to a third of the window with no way back. The width names stay as the fallback,
   which is all `centro.plframe` ever needed.
 - A divider pushed flush with an edge (`setPosition(0)`, how ClassicPro closes its side view) offers
-  no grab strip, so a closed split cannot be reopened by dragging where it used to be.
+  no grab strip, so a closed split cannot be reopened by dragging where it used to be. Nor does one whose
+  limits leave it a single place to be (ClassicPro One at its 317 px minimum width): no resize cursor,
+  and the press goes to whatever else is there (`WasabiFrame.dividerRect`).
 
 ##### Where the user left the divider survives a relaunch — where the *skin* put it does not (B44, 2026-08-24)
 
@@ -150,13 +152,13 @@ the last word.
 "The cursor changes but it drags the whole window" is the signature of this one, and it is a hit-test
 question, not a frame question. A grab strip spans the full height of its frame, so it crosses
 whatever the skin laid over that column — cPro's tab strip runs straight through the 8px seam, and a
-control the user can see must always win. The old rule was simply "the divider claims the click when
+control the user can see over it must always win. The old rule was simply "the divider claims the click when
 `object(at:)` is nil", and that is too generous: Big Bento Modern covers **every pixel of its window**
 with `<layer id="player.resizer.disable" move="1" alpha="0">` plus four alpha-0
 `player.mainframe.grabber.mousetrap*` layers laid directly on the seam. The splitter never claimed a
 single press, so every drag moved the window while `resetCursorRects` promised a resize.
 
-`renderer.objectOverridingDivider(at:)` is the rule instead. Three things do **not** outrank a splitter:
+`renderer.objectOverridingDivider(at:)` is the rule instead. Four things do **not** outrank a splitter:
 
 - **an object the user cannot see** (`alpha="0"`) — a mousetrap, not a control;
 - **a surface whose only interactivity is `move="1"`** — window dragging, which is exactly the gesture
@@ -165,7 +167,9 @@ single press, so every drag moved the window while `resetCursorRects` promised a
 - **the splitter itself**: only the divider `frameDivider(at:)` returns at the press. ClassicPro's script
   hooks its own frames (`mainFrame.onLeftButtonDown`), which makes the frame a hit over its own strip, and
   no cPro divider moved for it (#1264). Any other frame, such as a pane-less group with its own command,
-  is a control and keeps the press.
+  is a control and keeps the press;
+- **anything drawn under the splitter**, a button included: Big Bento's `window.background.center` is a
+  picture behind the whole window, and it took every press on both of the player's dividers.
 
 A press and release on a divider are also dispatched to the frame as `onLeftButtonDown`/`onLeftButtonUp`.
 ClassicPro stores where a drag leaves its dividers only between the two, and `area_right_pl.onResize`

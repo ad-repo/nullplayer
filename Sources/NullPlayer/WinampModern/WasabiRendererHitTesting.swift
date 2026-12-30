@@ -165,12 +165,14 @@ extension WasabiSceneRenderer {
 
     /// Every draggable `<Wasabi:Frame>` divider in the active scene, with its grab strip in skin
     /// coordinates. Innermost last, so a hit test walking backwards finds the nested splitter first
-    /// (cPro-Bento's playlist frame lives inside its main frame).
-    func frameDividers() -> [(object: WasabiObject, rect: CGRect, isVertical: Bool)] {
+    /// (cPro-Bento's playlist frame lives inside its main frame). Only as much of a strip as its group shows;
+    /// `clip` also has the masks that shape it, which a press asks (`frameDivider(at:)`).
+    func frameDividers() -> [(object: WasabiObject, rect: CGRect, isVertical: Bool, clip: WasabiClip)] {
         sceneNodes().compactMap { node in
             guard WasabiFrame.isFrame(node.object.tag), isVisible(node.object),
                   let rect = WasabiFrame.dividerRect(of: node.object, in: node.frame) else { return nil }
-            return (node.object, rect, rect.height >= rect.width)
+            let shown = rect.intersection(node.clipping.rect)
+            return shown.isEmpty ? nil : (node.object, shown, rect.height >= rect.width, node.clipping)
         }
     }
 
@@ -179,30 +181,36 @@ extension WasabiSceneRenderer {
     /// `object(at:)` answers "is anything interactive here", and for a splitter that question is too
     /// generous. A grab strip spans the full height of its frame, so it crosses whatever the skin has
     /// laid over that column — cPro's tab strip runs straight through the 8px seam, and a control the
-    /// user can see must always win. But Big Bento Modern covers **every pixel of its window** with
+    /// user can see over it must always win. But Big Bento Modern covers **every pixel of its window** with
     /// `<layer id="player.resizer.disable" move="1" alpha="0">`, plus four alpha-0
     /// `player.mainframe.grabber.mousetrap*` layers laid directly on the seam. Against the plain rule
     /// the splitter therefore never claimed a single press: every drag on it moved the window, while
     /// `resetCursorRects` promised a resize cursor over that same pixel (BB21).
     ///
-    /// Two things do not outrank a splitter. **An object the user cannot see** (`alpha="0"`) is a
+    /// Four things do not outrank a splitter; everything else still wins. **An object the user cannot see** (`alpha="0"`) is a
     /// mousetrap, not a control — it exists to catch events the skin routes elsewhere, and it has no
     /// claim on a strip the user is being shown a resize cursor over. **A surface whose only
     /// interactivity is `move="1"`** is window dragging, which is precisely the gesture a splitter
-    /// exists to reinterpret over its own 8px strip. Everything else still wins.
+    /// exists to reinterpret over its own 8px strip.
     ///
     /// Nor does **the splitter itself**, which is under the pointer when a script hooks its presses:
     /// ClassicPro's does (`mainFrame.onLeftButtonDown`), and no cPro divider moved for it (#1264).
+    ///
+    /// Nor does **anything drawn under the splitter**: Big Bento's `window.background.center` is a picture
+    /// behind the whole window, and it took every press on both of the player's dividers. That goes for a
+    /// button under it too, since the frame lies over it; none was found in the Bentos or ClassicPro.
     func objectOverridingDivider(at point: CGPoint) -> WasabiObject? {
-        let hit = object(at: point) { object in
+        let scene = sceneNodes(), divider = frameDivider(at: point)
+        let above = scene.firstIndex { $0.object === divider }.map { Array(scene[$0...]) } ?? scene
+        let hit = object(at: point, ignoring: { object in
             if (Int(object.attributes["alpha"] ?? "255") ?? 255) <= 0 { return true }
             // `move="1"` alone. An object that also carries an action, or is a button or a slider, is
             // a real control that happens to be draggable, and keeps its claim.
             return object.attributes["move"] == "1" && !Self.hasOwnCommand(object)
-        }
+        }, in: above)
         // Only the divider under the press is the splitter itself. Any other frame (a pane-less group
         // with its own command) is a control and keeps its claim.
-        return hit.flatMap { frameDivider(at: point) === $0 ? nil : $0 }
+        return hit === divider ? nil : hit
     }
 
     /// Whether an object carries a command of its own, independent of being draggable — the test that
@@ -218,7 +226,7 @@ extension WasabiSceneRenderer {
     }
 
     func frameDivider(at point: CGPoint) -> WasabiObject? {
-        frameDividers().reversed().first { $0.rect.contains(point) }?.object
+        frameDividers().reversed().first { $0.rect.contains(point) && $0.clip.contains(point) }?.object
     }
 
     /// A layer that contributes its bitmap to the **window region** and nothing else.

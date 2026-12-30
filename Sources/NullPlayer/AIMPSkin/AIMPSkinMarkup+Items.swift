@@ -164,6 +164,6 @@ extension AIMPSkinBindings {
                 AIMPSkinLink(source: source, pin: pin, target: pin, expression: link["Expression"], textFormat: link["TextFormat"], names: names)
             }
         }
-        self.init(links: links, declared: property != nil)
+        self.init(links: links)
     }
 }

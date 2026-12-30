@@ -73,6 +73,22 @@ final class PlexampMachine {
         set { if let slot = globalSlots[name] { storage[slot] = PlexampCoercion.coerce(newValue, to: globals[slot].type) } }
     }
 
+    /// The variables to keep through a restart: those a key has set (skins.md § *Actions*), or that were kept before.
+    private var keptNames: Set<String> = []
+    /// Each kept variable's value now, which the program may have changed since.
+    var kept: [String: Double] { Dictionary(uniqueKeysWithValues: keptNames.map { ($0, self[$0].number) }) }
+
+    /// Sets a variable and keeps it. Only a `state` or a setting can be kept: false for any other, which stays as it is.
+    @discardableResult
+    func keep(_ name: String, _ value: Double) -> Bool {
+        guard let slot = globalSlots[name], ["state", "setting"].contains(globals[slot].qualifier) else { return false }
+        self[name] = .float(PlexampValue.clean(value))
+        keptNames.insert(name)
+        return true
+    }
+
+    func forget(_ name: String) { keptNames.remove(name) }
+
     /// The operations taken since the frame, or the handler, began (`PlexampLimits.operations`).
     private(set) var operations = 0
     /// The most any frame took so far, for the tests that keep the limit clear of real skins.
