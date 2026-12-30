@@ -45,7 +45,6 @@ its mockup before the next one starts.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P51 | **Diorama.** Planes at depths following the pointer, optionally the Mac's tilt (`MarbleTilt`). A press has to go on to the plane behind where the front one is clear there | 99 | every control reached at the pointer's extremes |
 | P52 | **Spill.** The backdrop drawn past the window and feathered out, by `paintColumnBackdrop`'s wider pass | 99 | the mockup's look on Haight and Flurry (without its settling snow) |
 | P53 | **Scatter.** Pieces in windows of their own, places kept for each skin, and Put It Back Together | 99 | pieces moved, kept through a restart and put back |
 | P54 | **GBA SP folds in Unboxed.** The mockup's handheld closes and opens on a click, its lid turning on the hinge; the player's only stands on the desktop. Needs the skin's lid and base told apart (a cut at the hinge, for this skin alone) and a place to click that is no control | 1 | the mockup's fold, every key reached when open |

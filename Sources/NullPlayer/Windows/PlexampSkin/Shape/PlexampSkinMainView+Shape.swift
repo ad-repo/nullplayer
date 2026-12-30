@@ -45,6 +45,16 @@ extension PlexampSkinMainView: DockingInsetProviding {
         }
     }
 
+    /// The pointer moved over the player, or (nil) left it: a Diorama is looked at from there.
+    func lookAtShape(_ event: NSEvent?) {
+        guard let diorama = motion as? PlexampDiorama else { return }
+        diorama.look(from: event.map {
+            let p = convert($0.locationInWindow, from: nil)
+            return SIMD2((p.x - bounds.midX) / playerSize.width, (p.y - bounds.midY) / playerSize.height) * 2
+        })
+        drawFrame()
+    }
+
     /// Turns a shape that has another side to it, or back; false where the shape has none.
     func turnShape() -> Bool {
         guard let motion, motion.turnTitle != nil else { return false }

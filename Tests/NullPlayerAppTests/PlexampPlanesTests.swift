@@ -51,9 +51,9 @@ final class PlexampPlanesTests: XCTestCase {
                 }
                 // Each shape a second into its motion, a third of the way through a track that swells three times.
                 let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
-                let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
+                let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, column: shaped.layout?.column, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
                 let shapes = env["PLEXAMP_RENDER_SHAPES"].map { Set($0.split(separator: ",").map(String.init)) }
-                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.membrane, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut")]
+                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.membrane, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.diorama, "")]
                     where shapes?.contains(shape.rawValue) ?? true {
                     let motion = shape.motion()
                     if let sheet = motion as? PlexampMembrane {

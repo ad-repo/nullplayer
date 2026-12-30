@@ -177,6 +177,7 @@ final class PlexampSkinMainView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         shapeControls.pointerIsOver(true)
+        lookAtShape(event)
         let key = hit(viewPoint(event)).map { PlexampRenderer.key($0.node) }
         guard key != hovered else { return }
         hovered = key
@@ -186,6 +187,7 @@ final class PlexampSkinMainView: NSView {
 
     override func mouseExited(with event: NSEvent) {
         shapeControls.pointerIsOver(false)
+        lookAtShape(nil)
         hovered = nil
         NSCursor.arrow.set()
         drawFrame()
@@ -347,7 +349,7 @@ final class PlexampSkinMainView: NSView {
         defer { movedAt = now }
         var accent = SIMD4<Double>(repeating: 0.8)
         if case .color(let c) = machine.inputs["artAccent"] { accent = PlexampColor.channels(c) }
-        return PlexampShapeMoment(elapsed: now - movedAt, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect, progress: machine.inputs["progress"].number, loudness: host.loudness,
+        return PlexampShapeMoment(elapsed: now - movedAt, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect, column: shown?.layout.column, progress: machine.inputs["progress"].number, loudness: host.loudness,
                                   accent: SIMD3(Float(accent.x), Float(accent.y), Float(accent.z)),
                                   isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }

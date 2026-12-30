@@ -1,0 +1,44 @@
+import CoreGraphics
+import Foundation
+import simd
+
+/// The Diorama shape: the backdrop, the queue and the player each at its own depth, like a stage set, seen from where the
+/// pointer is.
+final class PlexampDiorama: PlexampShapeMotion {
+    static let room: CGFloat = 72
+    /// Where it is looked at from with the pointer elsewhere, as shares of the most it turns either way.
+    private static let rest = SIMD2(0.45, -0.3)
+    /// The most it turns, in degrees: about the upright axis, and the level one.
+    private static let most = SIMD2(15.0, 10.0)
+
+    private var goal = rest, at = rest
+
+    /// Looked at from a point of the player, -1 to 1 across and down from its middle; from its resting place without one.
+    func look(from point: SIMD2<Double>?) { goal = point.map { simd_clamp($0, SIMD2(-1, -1), SIMD2(1, 1)) } ?? Self.rest }
+
+    func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
+        if moment.isStill { goal = Self.rest }
+        at += (goal - at) * (moment.isStill ? 1 : 1 - exp(-5 * min(0.05, max(0, moment.elapsed))))
+        if simd_distance(at, goal) < 0.002 { at = goal }
+
+        let deep = Float(min(size.width, size.height)) * 0.17
+        let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: Float(max(size.width, size.height)) * 2.2)
+        let turn = PlexampEye.turn(x: -at.y * Self.most.y, y: at.x * Self.most.x)
+        let middle = SIMD2(Float(size.width / 2), Float(size.height / 2))
+        /// A part of the player at `depth`, as large to the eye as it is flat.
+        func layer(_ plane: PlexampPlane.Kind, _ paint: PlexampShapeMesh.Paint, _ area: CGRect, depth: Float, down: Float = 0) -> PlexampShapeMesh {
+            let scale = 1 - depth / eye.distance
+            return PlexampShapeMesh(plane, paint, area: area) { p in
+                eye.place(turn * SIMD3((SIMD2(Float(p.x), Float(p.y)) - middle) * scale + SIMD2(0, down), depth))
+            }
+        }
+        let whole = CGRect(origin: .zero, size: size)
+        // Beside each other the player and the queue have a depth each; one over the other they are one page.
+        var player = whole
+        if let column = moment.column { player = CGRect(x: column.minX > 0 ? 0 : column.maxX, y: 0, width: size.width - column.width, height: size.height) }
+        let queue = moment.column ?? whole, ahead = moment.column == nil ? deep * 0.7 : deep * 0.2
+        return [layer(.backdrop, .panel(x: 0, width: Float(size.width), radius: 14), whole, depth: -deep),
+                layer(.queue, .shadow, queue, depth: -deep * 0.5, down: 10), layer(.player, .shadow, player, depth: -deep * 0.5, down: 14),
+                layer(.queue, .plane, queue, depth: ahead), layer(.player, .plane, player, depth: deep * 0.7)]
+    }
+}

@@ -116,6 +116,19 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(after(30), open)
     }
 
+    /// From wherever the pointer looks, the player and the queue are found, each where it is drawn, and it comes to rest.
+    func testEveryControlOfTheDioramaIsReached() throws {
+        let set = PlexampDiorama()
+        var moment = PlexampShapeMoment(elapsed: 0.05)
+        moment.column = CGRect(x: 250, y: 0, width: 150, height: 300)
+        for from in [nil, SIMD2(1.0, 1), SIMD2(-1, 1), SIMD2(1, -1), SIMD2(-1, -1)] as [SIMD2<Double>?] {
+            set.look(from: from)
+            let meshes = (0..<80).map { _ in set.meshes(player: size, moment) }.last!
+            XCTAssertEqual(set.meshes(player: size, moment), meshes)
+            for x in [20.0, 120, 230, 270, 380] { for y in [10.0, 150, 290] { try assertFound(CGPoint(x: x, y: y), in: meshes) } }
+        }
+    }
+
     private func assertFound(_ point: CGPoint, in meshes: [PlexampShapeMesh], line: UInt = #line) throws {
         let back = try XCTUnwrap(meshes.flat(at: try XCTUnwrap(meshes.shown(point), line: line)), line: line).point
         XCTAssertEqual(back.x, point.x, accuracy: 0.1, line: line)
@@ -125,11 +138,12 @@ final class PlexampShapeTests: XCTestCase {
     /// The corners and sides stay in the window however it is turned.
     func testTheSolidShapesStayInTheirWindow() {
         for size in [CGSize(width: 960, height: 640), CGSize(width: 402, height: 874), CGSize(width: 640, height: 640), CGSize(width: 240, height: 240)] {
-            for (shape, motion) in [(PlexampSkinShape.solid, PlexampSolid() as PlexampShapeMotion), (.gatefold, PlexampGatefold())] {
+            for (shape, motion) in [(PlexampSkinShape.solid, PlexampSolid() as PlexampShapeMotion), (.gatefold, PlexampGatefold()), (.diorama, PlexampDiorama())] {
                 let window = CGRect(x: 0, y: 0, width: size.width + shape.room * 2, height: size.height + shape.room * 2)
                 var past: CGFloat = 0
                 for frame in 0..<200 {
                     if let solid = motion as? PlexampSolid { solid.turn(CGVector(dx: 9, dy: frame < 100 ? 9 : -9), in: 0.02) }
+                    (motion as? PlexampDiorama)?.look(from: SIMD2(frame % 100 < 50 ? 1 : -1, frame < 100 ? 1 : -1))
                     if frame == 50 { (motion as? PlexampGatefold)?.turnOver() }
                     for v in motion.meshes(player: size, .init(elapsed: 0.02)).flatMap(\.vertices) {
                         past = max(past, -CGFloat(v.shown.x), -CGFloat(v.shown.y), CGFloat(v.shown.x) - window.maxX, CGFloat(v.shown.y) - window.maxY)
@@ -242,6 +256,7 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(seen, PlexampSkinShape.allCases.filter { $0 != .flat } + [.boxed])
         XCTAssertEqual(PlexampSkinShape.boxed.neighbour(-1, for: "a"), seen[seen.count - 2])
         XCTAssertEqual(PlexampSkinShape.boxed.neighbour(1, for: "Splat"), .songShaped)
+        XCTAssertFalse(PlexampSkinShape.diorama.suits("Splat"))
     }
 
     /// The player stays where it is as its window takes a shape and gives it up, and is what is saved.

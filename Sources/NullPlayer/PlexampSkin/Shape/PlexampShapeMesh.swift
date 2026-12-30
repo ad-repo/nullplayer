@@ -32,6 +32,8 @@ struct PlexampShapeMesh: Equatable {
         /// Not the plane but a soft edge round what is on it, in the backdrop's own colours: what keeps a skin's words and
         /// keys readable with no backdrop under them, dark round light ones and light round dark ones.
         case halo
+        /// The shadow of what is on the plane, soft.
+        case shadow
         /// The plane on a soft sheet: its corners rounded by `radius` window points, its rim and its stretches lit.
         case sheet(radius: Float)
         /// `width` points of the flat player from `x` on, as one face of a solid: its corners rounded by `radius`, and lit.
@@ -45,23 +47,29 @@ struct PlexampShapeMesh: Equatable {
         var isPlayer: Bool {
             switch self {
             case .plane, .sheet, .panel: return true
-            case .ground, .halo, .edge, .colour: return false
+            case .ground, .halo, .shadow, .edge, .colour: return false
             }
         }
+        /// Whether it is drawn from the plane blurred, and reaches past it.
+        var isSoft: Bool { self == .halo || self == .shadow }
     }
 
     let plane: PlexampPlane.Kind
     let paint: Paint
-    /// How far a halo goes past the player's edges, in window points.
+    /// How far a halo or a shadow goes past the player's edges, in window points.
     static let haloReach: CGFloat = 16
     let vertices: [Vertex]
     let indices: [UInt32]
 
-    /// A player of `size` (a halo, with `haloReach` round it) cut into `columns` by `rows` cells, each corner put where
-    /// `place` says.
+    /// A player of `size`, as `area` of it.
     init(_ plane: PlexampPlane.Kind, _ paint: Paint = .plane, player size: CGSize, columns: Int = 1, rows: Int = 1, place: (CGPoint) -> SIMD4<Float>) {
-        let isHalo = paint == .halo
-        let area = CGRect(origin: .zero, size: size).insetBy(dx: isHalo ? -Self.haloReach : 0, dy: isHalo ? -Self.haloReach : 0)
+        self.init(plane, paint, area: CGRect(origin: .zero, size: size), columns: columns, rows: rows, place: place)
+    }
+
+    /// An area of the player (a soft one, with `haloReach` round it) cut into `columns` by `rows` cells, each corner put
+    /// where `place` says.
+    init(_ plane: PlexampPlane.Kind, _ paint: Paint, area: CGRect, columns: Int = 1, rows: Int = 1, place: (CGPoint) -> SIMD4<Float>) {
+        let area = paint.isSoft ? area.insetBy(dx: -Self.haloReach, dy: -Self.haloReach) : area
         let vertices = (0...rows).flatMap { row in
             (0...columns).map { column in
                 let p = CGPoint(x: area.minX + area.width * CGFloat(column) / CGFloat(columns), y: area.minY + area.height * CGFloat(row) / CGFloat(rows))

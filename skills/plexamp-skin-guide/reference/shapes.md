@@ -10,7 +10,7 @@ opaque window and the only thing the oracle can judge; everything here leaves it
 | the shapes: name, room round the player, where their meshes go, the listener's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
 | a frame in planes: backdrop, player, queue | `PlexampSkinStage.planes`, `PlexampSkin/Shape/PlexampPlanes.swift`, `PlexampPass` |
 | meshes, and the way through them and back | `PlexampSkin/Shape/PlexampShapeMesh.swift` |
-| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift` |
+| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift`, `PlexampDiorama.swift` |
 | the planes drawn on the meshes | `PlexampSkin/Shape/PlexampShapeRenderer.swift` |
 | the window, its docking, full screen and saved frame | `PlexampSkinMainWindowController.wearShape`, `playerFrame` |
 | pointer, menus, VoiceOver, shadow | `Windows/PlexampSkin/Shape/PlexampSkinMainView+Shape.swift` |
@@ -75,6 +75,14 @@ Solid's side takes the colours at the edges of the pictures it joins (`Paint.edg
 proportions where the skin gives them (`scale.fit`: Wheel, GBA SP, Nintendo DS, Silverline; `faceAspect`). It starts still,
 where the mockup spins and bobs, and stays as it is left. Gatefold's outer side is the `cover` plane, which hides the player
 from the pointer. All 101 skins were looked at in both on 2026-12-30.
+
+## Diorama
+
+The backdrop as a panel behind, the queue a little and the player well in front of it, each as large to the eye as it is
+flat, turned at most 15 and 10 degrees towards the pointer (`look(from:)`) and back to its resting place when it leaves.
+Beside each other the player's mesh and the queue's are cut at the column (`PlexampShapeMoment.column`), so a press on the one
+in front needn't go on to one behind. It doesn't turn while a button is held, so a seek stays under the pointer. The
+mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were looked at on 2026-12-30.
 
 Under Reduce Motion no shape moves by itself: the outline changes at once with the track, the sheet lies flat and a press
 drags the window, the slab and the sleeve turn at once.

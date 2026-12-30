@@ -22,6 +22,8 @@ struct PlexampShapeMoment {
     var elapsed = 0.0
     /// The skin's width by its height, for a shape that takes the skin's own (`PlexampSkin.faceAspect`).
     var aspect = PlexampSkin.plainAspect
+    /// The queue's column of the player as last laid out; nil while it is under the player, or not there.
+    var column: CGRect?
     /// How far through the track, 0 to 1.
     var progress = 0.0
     /// The track's loudness along its length, 0 to 1; empty until it is known, and for a stream.

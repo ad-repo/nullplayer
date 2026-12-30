@@ -15,6 +15,8 @@ enum PlexampSkinShape: String, CaseIterable {
     case solid
     /// A record's sleeve that opens and shuts (`PlexampGatefold`).
     case gatefold
+    /// Its layers at depths of their own, seen from where the pointer is (`PlexampDiorama`).
+    case diorama
     #if DEBUG
     /// The player as Boxed shows it, but through a shape's planes, meshes and clear window: what the machinery is tested with.
     case flat
@@ -28,6 +30,7 @@ enum PlexampSkinShape: String, CaseIterable {
         case .membrane: return "Membrane"
         case .solid: return "Solid"
         case .gatefold: return "Gatefold"
+        case .diorama: return "Diorama"
         #if DEBUG
         case .flat: return "Flat (test)"
         #endif
@@ -43,6 +46,7 @@ enum PlexampSkinShape: String, CaseIterable {
         case .membrane: return PlexampMembrane.room
         case .solid: return PlexampSolid.room
         case .gatefold: return PlexampGatefold.room
+        case .diorama: return PlexampDiorama.room
         #if DEBUG
         case .flat: return 40
         #endif
@@ -73,7 +77,7 @@ enum PlexampSkinShape: String, CaseIterable {
         switch self {
         case .boxed: return []
         case .unboxed: return [flat(.player, size, .halo), flat(.queue, size, .halo), flat(.player, size), flat(.queue, size)]
-        case .songShaped, .membrane, .solid, .gatefold: return motion()?.meshes(player: size, .init()) ?? []
+        case .songShaped, .membrane, .solid, .gatefold, .diorama: return motion()?.meshes(player: size, .init()) ?? []
         #if DEBUG
         case .flat: return [PlexampPlane.Kind.backdrop, .player, .queue].map { flat($0, size) }
         #endif
@@ -87,6 +91,7 @@ enum PlexampSkinShape: String, CaseIterable {
         case .membrane: return PlexampMembrane()
         case .solid: return PlexampSolid()
         case .gatefold: return PlexampGatefold()
+        case .diorama: return PlexampDiorama()
         default: return nil
         }
     }
@@ -95,7 +100,7 @@ enum PlexampSkinShape: String, CaseIterable {
     var outlineInterval: TimeInterval? {
         switch self {
         case .unboxed, .songShaped: return 1
-        case .membrane, .solid, .gatefold: return 0.2
+        case .membrane, .solid, .gatefold, .diorama: return 0.2
         default: return nil
         }
     }
@@ -109,7 +114,8 @@ enum PlexampSkinShape: String, CaseIterable {
     private static let unsplit: Set<String> = ["Bleeding Edge", "Splat"]
 
     /// Whether the shape makes anything of a skin.
-    func suits(_ skin: String) -> Bool { self != .unboxed || !Self.unsplit.contains(skin) }
+    func suits(_ skin: String) -> Bool { !needsObjects || !Self.unsplit.contains(skin) }
+    private var needsObjects: Bool { self == .unboxed || self == .diorama }
 
     /// The shape `step` places on in the menu among those that suit a skin, round to the first again.
     func neighbour(_ step: Int, for skin: String) -> PlexampSkinShape {

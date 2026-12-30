@@ -84,12 +84,13 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             return plane.sample(s, in.flat);
         }
-        // `margin`: how far the blur goes past the plane, in planes.
+        // `value`: how far the blur goes past the plane, in planes, and 1 for a shadow.
         fragment float4 plexamp_halo_fragment(Corner in [[stage_in]], texture2d<float> backdrop [[texture(0)]],
                                               texture2d<float> blur [[texture(1)]], constant float4 &value [[buffer(0)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             float2 margin = value.xy;
             float near = blur.sample(s, (in.flat + margin) / (1 + 2 * margin)).a;
+            if (value.z > 0) return float4(0, 0, 0, 0.4 * near);
             // Thin strokes leave little in the blur, so it rises fast, but from nothing: a hard edge makes a plate of it.
             // Under 0.03 there is none, as a faint shading over the whole player would get a veil, and any alpha takes clicks.
             float a = 0.8 * (1 - exp(-4 * near)) * smoothstep(0.03, 0.25, near);
