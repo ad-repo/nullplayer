@@ -141,7 +141,8 @@ row would be missed between its words and the click go to the app behind. Not un
   the same meshes twice running once it is still, or the skin never rests.
 - Only `Paint.plane`, `.sheet` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
 - The shadow's outline is taken again when the picture's size changes, and every `outlineInterval` for a shape whose outline
-  moves, or an old one shows through.
+  moves, or an old one shows through. Where the whole shape moves (Gatefold, Solid, Membrane, Scatter) even that trails behind,
+  as a ghost of the sleeve half open: the shadow is hidden until the meshes are still.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps and no docked window follows.

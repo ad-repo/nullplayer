@@ -396,7 +396,13 @@ final class PlexampSkinMainView: NSView {
             }
         }
         guard let done else { return }
-        if let snapshot = done.shown { shown = snapshot }
+        if let snapshot = done.shown {
+            let isMoving = motion != nil && shape.outlineInterval == nil && snapshot.meshes != shown?.meshes
+            // The picture goes with it, or the old outline would show until the next is in.
+            if isMoving, !shapeShadow.isSuppressed { shapeShadow.shadowWindow.contentView?.layer?.contents = nil }
+            shown = snapshot
+            shapeShadow.isSuppressed = isMoving
+        }
         // A frame the same as the last is not shown again.
         if done.same {
             restingFrames += 1
