@@ -151,6 +151,9 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         let group = item("Side", ["Alignment": "laClient"], class: "LayoutTabbedGroup", docked)
         XCTAssertEqual(try side(group), 320)
         XCTAssertGreaterThan(try side(group, sizable: false), 320)
+        // Sized by its `Size` alone, which its least leaves out, the page keeps its slot, margins and all.
+        let own = item("Menu", ["Alignment": "laLeft", "Size": "320,0", "AlignmentMargins": "10,0,5,0"])
+        XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], class: "LayoutTabbedGroup", own)), 335)
         let info = item("Info", ["Alignment": "laClient", "SizeMinimal": "200,0", "SizeMaximal": "200,0"])
         XCTAssertEqual(try side(item("Side", ["Alignment": "laClient"], info)), 200)
         let uncapped = item("Info", ["Alignment": "laClient", "SizeMaximal": "200,0"]) + docked.replacingOccurrences(of: "Menu", with: "Key")

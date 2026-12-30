@@ -287,6 +287,24 @@ final class AIMPSkinPageTurnSizeTests: XCTestCase {
         XCTAssertEqual(sizing.canvas, CGSize(width: 300, height: 700))
     }
 
+    /// A script that sizes a maximized window ends that too, as a drag does; one that asks for the size it has does not.
+    func testAScriptThatSizesAMaximizedFormEndsMaximized() throws {
+        let skin = try sizableDeck(), area = CGRect(origin: .zero, size: screen)
+        var sizing = AIMPSkinSizing()
+        sizing.load(skin, form: nil)
+        sizing.canvas = sizing.clamped(CGSize(width: 500, height: 180))
+        _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+        refit(&sizing, skin, page(1, of: "Pages"), pages: true, shown: false)
+        XCTAssertFalse(sizing.scripted(.width, screen.width, screen: screen))
+        XCTAssertTrue(sizing.isMaximized)
+        XCTAssertTrue(sizing.scripted(.width, 400, screen: screen))
+        XCTAssertTrue(sizing.scripted(.height, 200, screen: screen))
+        XCTAssertFalse(sizing.isMaximized)
+        XCTAssertEqual(sizing.canvas, CGSize(width: 400, height: 200))
+        _ = sizing.toggleMaximized(screen: area, scale: 1, from: .zero)
+        XCTAssertEqual(sizing.canvas, screen, "it fills the screen again")
+    }
+
     /// Maximized, held to a height, then turned: it stays held on the next page, and out of maximized on one that
     /// fixes its width it lets go to the user's height, not the screen's.
     func testAMaximizedFormHeldKeepsItsHoldThroughATurn() throws {

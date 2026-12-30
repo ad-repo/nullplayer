@@ -305,9 +305,10 @@ extension AIMPSkinLayout {
         let shown = shownItems(of: item).filter { !isHollow($0, horizontal: horizontal) }
         guard !shown.isEmpty else { return nil }
         func along(_ size: CGSize) -> CGFloat { horizontal ? size.width : size.height }
-        // A page with no size of its own fills its group, however it docks (`layout`).
+        // A page with no size of its own fills its group, however it docks (`layout`). One sized by its `Size`
+        // or picture, which the least leaves out, takes the slot it is laid in.
         if item.isTabbedGroup, let page = shown.first, hasOwnSize(page), layout(of: page).room == (horizontal ? .across : .down) {
-            return along(leastSize(item))
+            return max(along(leastSize(item)), along(AIMPSkinAlignment.content(item, children: [page], gap: 0, layoutOf: layout(of:)) { size($0) }))
         }
         let room = along(AIMPSkinAlignment.content(item, children: shown, gap: flow.splitterGap(item), layoutOf: layout(of:)) { part in
             // A client takes its `Size` before its `SizeMaximal`, as `share` lays it.

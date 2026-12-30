@@ -158,7 +158,7 @@ struct AIMPSkinSizing {
             scriptedSize = floor
         }
         guard size != canvas else { return false }
-        canvas = size
+        resized(to: size)
         return true
     }
 
@@ -469,7 +469,7 @@ struct AIMPSkinSizing {
         return restored
     }
 
-    /// A sizing drag's step: the window takes the size the user gives it, and is not maximized any more. A page
+    /// A sizing drag's step, or a script's size: the window takes it, and is not maximized any more. A page
     /// turned after it keeps that size, and maximizing fills the screen again.
     mutating func resized(to size: CGSize) {
         _ = endMaximized()
