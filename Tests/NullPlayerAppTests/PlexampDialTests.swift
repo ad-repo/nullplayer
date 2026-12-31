@@ -98,6 +98,17 @@ final class PlexampDialTests: XCTestCase {
         XCTAssertEqual(try value("keyed"), 4)
     }
 
+    func testTheWheelTurnsADialFromAKeyOnIt() throws {
+        let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
+        let wheel = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 1, wheel2: 0, wheel3: 0))
+        let at = window.convertPoint(toScreen: view.convert(NSPoint(x: layout.player.minX + 60 * s, y: layout.player.minY + 260 * s), to: nil))
+        wheel.location = CGPoint(x: at.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - at.y)
+        let event = try XCTUnwrap(NSEvent(cgEvent: wheel))
+        try XCTSkipUnless(event.window == nil, "the event found a window of its own")
+        view.scrollWheel(with: event)
+        XCTAssertEqual(abs(try value("keyed")), 1)
+    }
+
     func testARingStepsByItsDetentAndNotFromItsHole() throws {
         func quarter(_ cx: CGFloat, _ r: CGFloat) -> [CGPoint] {
             (0...4).map { CGPoint(x: cx + r * sin(CGFloat($0) * .pi / 8), y: 460 - r * cos(CGFloat($0) * .pi / 8)) }
@@ -109,5 +120,19 @@ final class PlexampDialTests: XCTestCase {
         try drag(quarter(650, 130))
         XCTAssertEqual(try value("fine"), -2, "the target `select` picks, by its own detent, reversed")
         XCTAssertEqual(try value("ring"), 4)
+    }
+
+    /// A dial turning something no dial can is refused at load, not left to do nothing at each step.
+    func testAnUnknownTargetRefusesTheSkin() throws {
+        let skin: [String: Any] = [
+            "format": 0, "name": "Bad", "author": ["name": "NullPlayer"], "scale": false, "landscape": "root",
+            "root": ["type": "box", "style": ["width": "100%", "height": "100%"], "children": [
+                ["type": "dial", "targets": "bogus", "style": ["position": "absolute", "left": 0, "top": 0, "width": 100, "height": 100]],
+            ] as [Any]] as [String: Any],
+        ]
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("dial-bogus-\(UUID().uuidString).json")
+        try JSONSerialization.data(withJSONObject: skin).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertThrowsError(try PlexampSkin(url: url))
     }
 }

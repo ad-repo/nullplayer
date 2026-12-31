@@ -57,8 +57,8 @@ final class PlexampSkinHost {
     private var queueMoves = 0.0, queueStep = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
-    /// The rating a dial is turning, not written yet.
-    private var steppedRating: (track: UUID, write: Task<Void, Never>)?
+    /// Each track's dial step at the rating not yet written, by the token of its write: a later step or a key press on the track replaces it.
+    private var steppedRatings: [UUID: UUID] = [:]
     /// How many times the player has come into view, and whether it is in view now (`noteVisibility`).
     private(set) var opens = 0
     private var isSeen = false
@@ -393,31 +393,62 @@ final class PlexampSkinHost {
 
     /// A rating key: the playing track's rating made another, shown at once and written to its source. Only from a
     /// rating that is known: a step from one still being read, or that couldn't be, would write over the real one.
-    private func rate(_ change: (Int?) -> Int?) -> Bool {
+    /// `settle`: a dial's step, written once the dial has stood still (`stepRating`).
+    private func rate(settle: Bool = false, _ change: (Int?) -> Int?) -> Bool {
         guard let track = engine.currentTrack, TrackRatingService.isRateable(track),
               case .known(let current)? = ratings[track.id] else { return false }
         let rating = change(current)
+        guard rating != current else { return true }
         ratings[track.id] = .known(rating)
+        // A key's write replaces a dial's step still waiting on this track, so the step can't land after it.
+        let token = UUID()
+        if settle { steppedRatings[track.id] = token } else { steppedRatings[track.id] = nil }
         Task { [weak self] in
-            // Not written: what the source holds is read again.
-            do { try await TrackRatingService.shared.setRating(rating, for: track) } catch { self?.ratings[track.id] = nil }
+            if settle {
+                guard (try? await Task.sleep(for: Self.ratingSettle)) != nil, self?.steppedRatings[track.id] == token else { return }
+                self?.steppedRatings[track.id] = nil
+            }
+            do { try await TrackRatingService.shared.setRating(rating, for: track) } catch {
+                // Not written: what the source holds is read again, unless a newer rating has been shown since.
+                if case .known(let shown)? = self?.ratings[track.id], shown == rating { self?.ratings[track.id] = nil }
+            }
         }
         return true
     }
 
-    /// A dial's steps of the rating, a star each, from unrated to five. Shown at once, and written once it has stood still: a
-    /// write for each star passed could reach the source out of order.
+    /// How long a dial's step of the rating waits for the dial to stop: longer than the pause between two of its steps.
+    private static let ratingSettle = Duration.seconds(0.6)
+
+    /// A dial's steps of the rating, a star each, from unrated to five, as `rate` makes them. Shown at once, and written
+    /// once the dial has stood still: a write for each star passed could reach the source out of order.
     func stepRating(by stars: Int) {
-        guard let track = engine.currentTrack, TrackRatingService.isRateable(track), case .known(let current)? = ratings[track.id] else { return }
-        let now = min(5, max(0, TrackRatingService.stars(fromRating: current ?? 0) + stars))
-        let rating = now == 0 ? nil : TrackRatingService.rating(fromStars: now)
-        guard rating != current else { return }
-        ratings[track.id] = .known(rating)
-        if steppedRating?.track == track.id { steppedRating?.write.cancel() }
-        steppedRating = (track.id, Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
-            do { try await TrackRatingService.shared.setRating(rating, for: track) } catch { self?.ratings[track.id] = nil }
-        })
+        _ = rate(settle: true) { current in
+            let now = min(5, max(0, TrackRatingService.stars(fromRating: current ?? 0) + stars))
+            return now == 0 ? nil : TrackRatingService.rating(fromStars: now)
+        }
+    }
+
+    /// Whole steps of a dial, for its target: the volume a 32nd each, the position 2 s, the rating a star, a variable one.
+    /// `previews`: a drag, which moves `dialTurn` itself, and whose position only shows until the dial is let go
+    /// (`PlexampSkinMainView`).
+    func turnDial(_ dial: PlexampDial, by steps: Double, _ machine: PlexampMachine, previews: Bool) {
+        if !previews { machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + steps) }
+        machine.inputs["dialTick"] = .float(1)
+        machine.inputs["dialDir"] = .float(steps > 0 ? 1 : -1)
+        let target = dial.target(machine)
+        switch target {
+        case "volume": setVolume(volume + steps / 32)
+        case "rate": stepRating(by: Int(steps))
+        case "seek":
+            let duration = machine.inputs["duration"].number
+            guard duration > 0 else { return }
+            let share = min(1, max(0, (scrubPosition ?? machine.inputs["position"].number / duration) + steps * 2 / duration))
+            if previews { scrubPosition = share } else { seek(toShare: share) }
+        default:
+            guard target.hasPrefix("var:") else { return }
+            let name = String(target.dropFirst(4)), low = dial.node.number("min", machine: machine), high = dial.node.number("max", machine: machine)
+            machine[name] = .float(min(high ?? .infinity, max(low ?? -.infinity, machine[name].number + steps)))
+        }
     }
 
     /// `online`: look one up on the iTunes Store when a local file has none, as the library's background and Now Playing do.

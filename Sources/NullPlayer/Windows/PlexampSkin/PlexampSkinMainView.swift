@@ -525,7 +525,7 @@ final class PlexampSkinMainView: NSView {
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
         let columnScroll = shown.columnScroll
         // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
-        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat, _ area: (PlexampSceneNode) -> CGRect) -> (PlexampSceneNode, CGFloat, PlexampSceneNode?)? {
+        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat, _ area: (PlexampSceneNode) -> CGRect) -> (node: PlexampSceneNode, dy: CGFloat, dial: PlexampSceneNode?)? {
             var inner = dy
             if ObjectIdentifier(n.node) == boxKey {
                 guard let frame = shown.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
@@ -534,7 +534,7 @@ final class PlexampSkinMainView: NSView {
             let p = CGPoint(x: q.x, y: q.y + inner - dy)
             let isHeld = n.type != "dial" || PlexampDial(n.node).holds(q, in: n.frame)
             for child in n.children.reversed() {
-                if let found = search(child, p, inner, area) { return (found.0, found.1, found.2 ?? (n.type == "dial" && isHeld ? n : nil)) }
+                if let found = search(child, p, inner, area) { return (found.node, found.dy, found.dial ?? (n.type == "dial" && isHeld ? n : nil)) }
             }
             return n.isControl && isHeld && area(n).contains(q) ? (n, dy, nil) : nil
         }

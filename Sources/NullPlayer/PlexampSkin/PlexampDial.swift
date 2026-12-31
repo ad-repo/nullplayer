@@ -46,10 +46,17 @@ struct PlexampDial {
         return (node.properties["reverse"] as? Bool == true ? -1 : 1) * travel / (detent > 0 ? detent : motion == .ring ? 1.0 / 30 : 12)
     }
 
+    /// Its `targets`, as a list or one name.
+    var targets: [String] { node.properties["targets"] as? [String] ?? (node.properties["targets"] as? String).map { [$0] } ?? [] }
+
     /// What it turns: the first of its `targets`, or the one `select`'s variable picks.
     func target(_ machine: PlexampMachine) -> String {
-        let targets = node.properties["targets"] as? [String] ?? (node.properties["targets"] as? String).map { [$0] } ?? []
-        return targets.isEmpty ? "volume" : targets[min(index(machine), targets.count - 1)]
+        targets.isEmpty ? "volume" : targets[min(index(machine), targets.count - 1)]
+    }
+
+    /// The first target that is none of `volume`, `rate`, `seek` or `var:<name>` (skins.md § `dial`): an error in the skin.
+    var unknownTarget: String? {
+        targets.first { !["volume", "rate", "seek"].contains($0) && !$0.hasPrefix("var:") }
     }
 
     private func index(_ machine: PlexampMachine) -> Int {
