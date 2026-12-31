@@ -35,11 +35,11 @@ extension AIMPSkinPainter {
     /// `rect` grown to `size` away from the sides `control` is anchored to, about its middle with none.
     static func grown(_ control: AIMPSkinControl, to size: CGSize, in rect: CGRect) -> CGRect {
         let a = control.placement?.anchors ?? [1, 1, 0, 0]
-        func grown(_ near: Bool, _ far: Bool, _ low: CGFloat, _ mid: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
+        func axis(_ near: Bool, _ far: Bool, _ low: CGFloat, _ mid: CGFloat, _ high: CGFloat, _ length: CGFloat) -> CGFloat {
             near && !far ? low : far && !near ? high - length : (mid - length / 2).rounded(.down)
         }
-        let x = grown(a.count > 2 && a[0] != 0, a.count > 2 && a[2] != 0, rect.minX, rect.midX, rect.maxX, size.width)
-        let y = grown(a.count > 3 && a[1] != 0, a.count > 3 && a[3] != 0, rect.minY, rect.midY, rect.maxY, size.height)
+        let x = axis(a.count > 2 && a[0] != 0, a.count > 2 && a[2] != 0, rect.minX, rect.midX, rect.maxX, size.width)
+        let y = axis(a.count > 3 && a[1] != 0, a.count > 3 && a[3] != 0, rect.minY, rect.midY, rect.maxY, size.height)
         return CGRect(x: x, y: y, width: size.width, height: size.height)
     }
 

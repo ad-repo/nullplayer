@@ -190,9 +190,11 @@ struct AIMPSkinTarget: Equatable, Sendable {
     /// menu, not the text's converter, and a click on Antares' track title changes the cassette).
     /// With no key there, the label.
     static func pressed(_ targets: [AIMPSkinTarget], at point: CGPoint) -> AIMPSkinTarget? {
-        guard let top = topmost(targets, at: point), top.isLabel else { return topmost(targets, at: point) }
-        let under = topmost(targets.filter { !$0.isLabel }, at: point)
-        return under.map { $0.kind.movesWindow } == false ? under : top
+        let top = topmost(targets, at: point)
+        guard top?.isLabel == true, let under = topmost(targets.filter { !$0.isLabel }, at: point), !under.kind.movesWindow else {
+            return top
+        }
+        return under
     }
 
     /// A scroll view's whole area (its wheel), not its bar. Read from a zero thumb, which a bar in a

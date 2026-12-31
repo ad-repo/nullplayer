@@ -118,22 +118,24 @@ struct AIMPSkinExpression: Sendable, Equatable {
     /// `variables` keyed lowercased (`value`, `value1`…). Nil when a name is unknown, a divisor is
     /// zero or a call has the wrong arguments: the caller keeps the unshaped value.
     ///
-    /// `unbound`: what a name not in `variables` reads as, instead of failing the whole expression.
-    func evaluate(variables: [String: Double], unbound: Double? = nil) -> Double? { Self.evaluate(root, variables, unbound) }
+    /// `unboundReadsZero`: a name not in `variables` reads as 0 instead of failing the whole expression.
+    func evaluate(variables: [String: Double], unboundReadsZero: Bool = false) -> Double? {
+        Self.evaluate(root, variables, unboundReadsZero)
+    }
 
-    private static func evaluate(_ node: Node, _ variables: [String: Double], _ unbound: Double?) -> Double? {
+    private static func evaluate(_ node: Node, _ variables: [String: Double], _ unboundReadsZero: Bool) -> Double? {
         switch node {
         case .number(let number): return number
-        case .variable(let name): return variables[name] ?? unbound
-        case .not(let inner): return evaluate(inner, variables, unbound).map { $0 == 0 ? 1 : 0 }
-        case .negate(let inner): return evaluate(inner, variables, unbound).map { -$0 }
+        case .variable(let name): return variables[name] ?? (unboundReadsZero ? 0 : nil)
+        case .not(let inner): return evaluate(inner, variables, unboundReadsZero).map { $0 == 0 ? 1 : 0 }
+        case .negate(let inner): return evaluate(inner, variables, unboundReadsZero).map { -$0 }
         case .binary(let op, let lhs, let rhs):
-            guard let left = evaluate(lhs, variables, unbound), let right = evaluate(rhs, variables, unbound) else { return nil }
+            guard let left = evaluate(lhs, variables, unboundReadsZero), let right = evaluate(rhs, variables, unboundReadsZero) else { return nil }
             return op.apply(left, right)
         case .call(let name, let argumentNodes):
             var args: [Double] = []
             for argument in argumentNodes {
-                guard let value = evaluate(argument, variables, unbound) else { return nil }
+                guard let value = evaluate(argument, variables, unboundReadsZero) else { return nil }
                 args.append(value)
             }
             switch (name, args.count) {

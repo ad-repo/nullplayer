@@ -428,7 +428,7 @@ struct AIMPSkinDataflow {
         }
         // An input nothing is bound to reads 0: Luminescence's `Value1 = Value2 =Value3` names no
         // `Value1`, and AIMP 5.40 shows its playlist's backing by it.
-        return skin.index.expression(expression)?.evaluate(variables: variables, unbound: 0) ?? 0
+        return skin.index.expression(expression)?.evaluate(variables: variables, unboundReadsZero: true) ?? 0
     }
 }
 

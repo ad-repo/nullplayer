@@ -262,7 +262,7 @@ struct AIMPSkinImage: Sendable {
         stretchColumns = layout.columns.flatMap { $0.right.upperBound <= frameWidth ? $0 : nil }
         let rows = layout.columns.flatMap { $0.right.upperBound > frameWidth && $0.right.upperBound <= height ? $0 : nil }
         stretchRows = layout.margins == Margins() ? rows : nil
-        stretchesDownWhole = rows != nil && stretchRows == nil && layout.fill == .center
+        stretchesDownWhole = rows != nil && layout.margins != Margins() && layout.fill == .center
         tilesSpans = layout.tilesSpans
         namedHitFrame = layout.namedHitFrame.flatMap { (0..<max(1, layout.frames)).contains($0) ? $0 : nil }
         pixels = source.map { AIMPSkinPixels(width: width, height: height, frameCount: max(1, layout.frames), stacked: layout.stacked, source: $0) }

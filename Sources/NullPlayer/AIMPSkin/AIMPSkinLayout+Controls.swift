@@ -665,6 +665,8 @@ extension AIMPSkinLayout {
                    y: control.flipY ? rect.minY + rect.maxY - own.maxY : own.minY, width: own.width, height: own.height)
         } ?? rect
         var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: hitRect, mask: hitMask)
+        // A text lets a left press through to a key under it (`AIMPSkinTarget.pressed`).
+        target.isLabel = key.role == .textDisplay
         target.pixels = pixels
         target.holdAction = input.holdAction
         target.longClick = input.longClick

@@ -61,7 +61,8 @@ extension AIMPSkinControl {
                 if let file = bindings.links.first(where: { $0.pin == "FileInfo" && $0.target == "DisplayValue" }) {
                     // With neither, nothing: AIMP 5.40 leaves Pandemic AIO Simple's header, Tristania's
                     // running line and ZiX v3.6's dash clear of the title.
-                    return (template ?? file.textFormat).map { .file(expanded($0)) } ?? .none
+                    guard let format = template ?? file.textFormat else { return .none }
+                    return .file(expanded(format))
                 }
                 if let link = bindings["DisplayValue"] {
                     if let source = link.source, let provider = index.providers[source], provider.kind == .concatenator {

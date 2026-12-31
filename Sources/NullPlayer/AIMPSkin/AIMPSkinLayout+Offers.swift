@@ -99,12 +99,10 @@ extension AIMPSkinLayout {
                 } else if input.rightClick != nil, !placed.disabled {
                     var face = AIMPSkinTarget(control: control.id, name: name, kind: .face, rect: placed.rect)
                     face.rightClick = control.rightClick
+                    face.isLabel = control.kind.key?.role == .textDisplay
                     targets += placed.cut.map { Self.clipped([face], to: $0) } ?? [face]
                 }
             }
-            // A text lets a left press through to a key under it (`AIMPSkinTarget.pressed`).
-            if control.kind.key?.role == .textDisplay,
-               let index = targets.lastIndex(where: { $0.control == control.id }) { targets[index].isLabel = true }
             // Its tooltip shows only where it draws, within what holds it (`cut`), as its clicks do.
             let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
             let note = AIMPSkinLayout.unavailableNote

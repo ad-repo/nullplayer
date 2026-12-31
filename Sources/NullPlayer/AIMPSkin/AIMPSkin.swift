@@ -454,6 +454,8 @@ enum AIMPSkinLoader {
             let (index, companions, cut) = try AIMPSkinAIMP2(documents: documents, ini: ini, images: images, strings: strings)
                 .read(dialect: dialect)
             images = cut
+            // Left out after `read`, which already laid the form out from the picture: its controls keep
+            // the picture's name, and a lookup of it finds nothing, as for a picture never loaded.
             for (name, image) in cut.sorted(by: { $0.key < $1.key }) {
                 guard let finding = Self.oversized(image, name: name) else { continue }
                 documents.record(finding)

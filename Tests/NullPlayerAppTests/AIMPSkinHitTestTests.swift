@@ -37,22 +37,25 @@ final class AIMPSkinHitTestTests: XCTestCase {
         }
         let skin = try AIMPScriptFixtures.skin(form: """
         <layout><items><item class="LayoutContainer" name="Main">
-          <properties><property name="SizeMinimal" value="200,20"/></properties>
-          <controls>\(key(0))\(key(100))\(key(150))
+          <properties><property name="SizeMinimal" value="250,20"/></properties>
+          <controls>\(key(0))\(key(100))\(key(150))\(key(200))
             <control class="TextDisplay" name="Open"><properties><property name="Caption" value="Open"/>\(menu(0))</properties></control>
             <control class="TextDisplay" name="Bare"><properties><property name="Caption" value="Bare"/>\(menu(50))</properties></control>
             <control class="TextDisplay" name="View"><properties><property name="Caption" value="View"/><property name="Bindings"><link Source="acPlayerStop" TargetPin="Action"/></property>\(menu(150))</properties></control>
+            <control class="TextDisplay" name="Info"><properties><property name="Caption" value="Info"/><property name="Bindings"><link Source="acPlayerStop" SourcePin="Action" TargetPin="ContextMenu"/></property><property name="PlaceInfo" margins="200,0,0,0" Size="40,20"/></properties></control>
             <control class="Panel" name="Cover"><properties>\(menu(100))</properties></control>
           </controls>
         </item></items></layout>
         """)
-        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 20), form: nil,
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 250, height: 20), form: nil,
                                                          host: AIMPSkinHostState(), state: AIMPSkinState()))
         XCTAssertEqual(frame.target(at: CGPoint(x: 20, y: 10))?.name, "Key0")
         XCTAssertEqual(frame.rightTarget(at: CGPoint(x: 20, y: 10))?.name, "Open")
         XCTAssertEqual(frame.target(at: CGPoint(x: 70, y: 10))?.kind, .face, "no key under it: the window moves")
         XCTAssertEqual(frame.target(at: CGPoint(x: 120, y: 10))?.name, "Cover", "a panel covers its key")
         XCTAssertEqual(frame.target(at: CGPoint(x: 170, y: 10))?.name, "Key150", "the key's action, not the text's")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 220, y: 10))?.name, "Key200", "a text with only a right-click of its own")
+        XCTAssertEqual(frame.rightTarget(at: CGPoint(x: 220, y: 10))?.name, "Info")
     }
 
     /// A scroll view's own area takes the wheel but no click: a press on its bare face reaches no
