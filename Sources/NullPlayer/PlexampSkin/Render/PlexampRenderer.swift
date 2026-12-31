@@ -53,7 +53,7 @@ final class PlexampRenderer {
         ctx.saveGState()
         ctx.translateBy(x: 0, y: -scroll + pull)
         draw(scene.root, in: PlexampDrawContext(cg: ctx, pixelScale: pixelScale, root: scene.root, scroll: scroll, pull: pull,
-                                                pass: pass, scrollBox: scrollBox))
+                                                growing: pull == 0 ? [] : Self.growing(scene.root), pass: pass, scrollBox: scrollBox))
         ctx.restoreGState()
     }
 
@@ -68,11 +68,34 @@ final class PlexampRenderer {
 
     /// One that covers its parent, with nothing in it to read or touch.
     static func isBackdropLayer(_ n: PlexampSceneNode) -> Bool {
-        guard coversParent(n.node) else { return false }
-        func quiet(_ n: PlexampSceneNode) -> Bool {
-            !readOrTouch.contains(n.type) && n.node.properties["role"] == nil && n.children.allSatisfy(quiet)
+        coversParent(n.node) && isQuiet(n)
+    }
+
+    private static func isQuiet(_ n: PlexampSceneNode) -> Bool {
+        !readOrTouch.contains(n.type) && n.node.properties["role"] == nil && n.children.allSatisfy(isQuiet)
+    }
+
+    /// The layers under `root` that fill the gap a pull leaves (skins.md § `bleed`): those marked, a box with nothing to
+    /// read or touch that clips one or draws it at its own density, or in a skin that marks none its first that cover it.
+    private static func growing(_ root: PlexampSceneNode) -> Set<ObjectIdentifier> {
+        func isMarked(_ n: PlexampSceneNode) -> Bool { n.node.properties["bleed"] as? Bool == true }
+        var found: Set<ObjectIdentifier> = []
+        func look(_ n: PlexampSceneNode) -> Bool {
+            let inside = n.children.map(look).contains(true)
+            let holds = inside && (n.node.properties["clip"] as? Bool == true || n.node.properties["density"] != nil) && isQuiet(n)
+            if n !== root, isMarked(n) || holds { found.insert(ObjectIdentifier(n)) }
+            return isMarked(n) || inside
         }
-        return quiet(n)
+        return look(root) ? found : Set(root.children.prefix(while: isBackdropLayer).map(ObjectIdentifier.init))
+    }
+
+    /// Stretches what is drawn next over `frame` to fill the gap: pulled down it grows from its bottom edge, pushed up from its top.
+    private static func grow(_ ctx: CGContext, _ frame: CGRect, by pull: CGFloat) {
+        guard frame.height > 0 else { return }
+        let edge = pull > 0 ? frame.maxY : frame.minY
+        ctx.translateBy(x: 0, y: edge)
+        ctx.scaleBy(x: 1, y: (frame.height + abs(pull)) / frame.height)
+        ctx.translateBy(x: 0, y: -edge)
     }
 
     // MARK: - A node
@@ -164,13 +187,10 @@ final class PlexampRenderer {
         defer { ctx.restoreGState() }
         if dc.scroll != 0, n.node.properties["fixed"] as? Bool == true { ctx.translateBy(x: 0, y: dc.scroll) }
         if dc.flattening !== n { applyTransform(n, frame: frame, entrance: entrance, ctx) }
-        let pull = dc.pull
-        if pull != 0, n.node.properties["bleed"] as? Bool == true, frame.height > 0 {
-            // Pulled down it grows from its bottom edge, pushed up from its top (skins.md § `bleed`).
-            let edge = pull > 0 ? frame.maxY : frame.minY
-            ctx.translateBy(x: 0, y: edge)
-            ctx.scaleBy(x: 1, y: (frame.height + abs(pull)) / frame.height)
-            ctx.translateBy(x: 0, y: -edge)
+        if dc.growing.contains(ObjectIdentifier(n)) {
+            Self.grow(ctx, frame, by: dc.pull)
+            // What it holds grows with it, once.
+            (dc.pull, dc.growing) = (0, [])
         }
 
         let blend = n.node.properties["blend"] as? String
@@ -194,7 +214,13 @@ final class PlexampRenderer {
         let body = { (dc: PlexampDrawContext) in
             var dc = dc
             let c = dc.cg
-            if !objectsOnly { self.paint(n, frame: frame, radius: CGFloat(radius), dc) }
+            if !objectsOnly {
+                c.saveGState()
+                // The root's own paint always grows, and not what it holds.
+                if n === dc.root, dc.pull != 0 { Self.grow(c, frame, by: dc.pull) }
+                self.paint(n, frame: frame, radius: CGFloat(radius), dc)
+                c.restoreGState()
+            }
             // A child that just left, animated, is drawn on its way out even when none is left.
             if !layersOnly, n.type != "post", n.type != "feedback", n.type != "repeat" {
                 self.drawExits(of: n, n.children, in: dc)
@@ -269,7 +295,7 @@ final class PlexampRenderer {
         /// about its centre by today's values, never shrunk; one that turns, blurs or casts a shadow, `spread`'s.
         func extent(_ m: PlexampSceneNode) -> CGRect? {
             guard m.type != "particles", dc.scroll == 0 || m.node.properties["fixed"] as? Bool != true,
-                  dc.pull == 0 || m.node.properties["bleed"] as? Bool != true else { return nil }
+                  !dc.growing.contains(ObjectIdentifier(m)) else { return nil }
             var area = painted(m)
             if let box = dc.scrollBox, box.node == ObjectIdentifier(m.node) {
                 // Its rows show only between its top and its foot, however far they are scrolled (`drawScrolled`).

@@ -13,6 +13,8 @@ struct PlexampDrawContext {
     /// How far the player is pulled past its top (`PlexampSkinStage.pull`): the skin moves down with it, and
     /// each `bleed` layer grows from its bottom edge to fill the gap (skins.md § `bleed`).
     var pull: CGFloat = 0
+    /// The layers that fill the gap it leaves (`PlexampRenderer.growing`).
+    var growing: Set<ObjectIdentifier> = []
     /// The part of the scene being drawn.
     var pass = PlexampPass.whole
     /// The queue column's scrolling box: its rows drawn moved up by `offset`, clipped to it, and faded
