@@ -64,7 +64,8 @@ It writes the reason in the row, reports it, and goes on only to work that doesn
 Use at the start of every run.
 
 1. Check the machine, the spec, the gaps and the reference skins.
-2. Read each new changelog entry in full. The scripts find names, not meaning: a behaviour changed under an old name
+2. Read each new changelog entry in full, and for a node it touches the node's row in `skins.md`: `gaps` reads a node's
+   keys from prose and can miss one. The scripts find names, not meaning: a behaviour changed under an old name
    shows only here.
 
 ```bash

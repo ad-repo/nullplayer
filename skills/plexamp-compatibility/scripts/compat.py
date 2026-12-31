@@ -2,14 +2,15 @@
 """Where NullPlayer stands against the published Plexamp skin spec (skills/plexamp-compatibility/SKILL.md).
 
     compat.py drift               what the spec changed since the last review; exit 0 current, 1 drift
-    compat.py gaps [--status S]   every name the spec lists: missing, unproven, covered or declined
+    compat.py gaps [--status S]   the names found in the spec: missing, unproven, covered or declined
     compat.py accept <version>    moves the reviewed version, once every newer entry has a decision
     compat.py qualify [level]     the verdict on an engine level, from --evidence; exit 0 qualified, 1 not
     compat.py selftest            the parsing, offline, on a made-up spec
 
 --docs <folder> reads the spec from a folder instead of the site. Exit 2: the check could not be made
 (no network, a table or section that is gone), which is never "no drift" or "no gaps". It finds names,
-not meaning: a name in the engine's source may still do nothing.
+not meaning: a name in the engine's source may still do nothing. A node's own keys are read from prose, so some can be
+missed: read the node's row in skins.md as well.
 """
 import argparse, datetime, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, urllib.request
 
