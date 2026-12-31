@@ -3,7 +3,7 @@ import AppKit
 /// A panel that is up in place of the windows. Compact Mode's sweep leaves it alone: it fades out on its own.
 protocol StandInPanel: NSPanel {}
 
-/// What keeps the windows from giving way to a stand-in.
+/// What keeps the windows from giving way to a stand-in, and a new song from changing the skin (`SkinPerSong`).
 struct StandInBlockers: OptionSet {
     let rawValue: Int
     /// Rules out a drop from the menu too.

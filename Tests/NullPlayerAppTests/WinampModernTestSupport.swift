@@ -15,12 +15,14 @@ final class WinampModernStubHost: WinampModernHost {
     var trackTitle = ""
     var trackInfo = ""
     var spectrumLevels: [Float] = []
+    /// The transport calls made, in order.
+    var transport: [String] = []
 
-    func play() {}
-    func pause() {}
-    func stop() {}
-    func previous() {}
-    func next() {}
+    func play() { transport.append("play") }
+    func pause() { transport.append("pause") }
+    func stop() { transport.append("stop") }
+    func previous() { transport.append("previous") }
+    func next() { transport.append("next") }
     func seek(to seconds: TimeInterval) {}
     func openFiles() {}
     func beginVisualizationConsumption() {}

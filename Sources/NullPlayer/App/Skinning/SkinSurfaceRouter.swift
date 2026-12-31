@@ -46,3 +46,18 @@ extension SkinSurfaceRouter {
 protocol SkinLibraryBrowseProviding: AnyObject {
     var libraryBrowseMode: Int? { get set }
 }
+
+/// Opens of NullPlayer's own windows that a skin brings about, not the user: those held while it loaded
+/// (`deferUntilSkinLoads`), and those a switch to a skin that draws no such window carries over.
+@MainActor
+enum SkinSurfaceOpens {
+    /// Opens them, and gives the keyboard back to the window that had it (the library being searched stays
+    /// the one typed in), or to the player if that one is gone: each open takes it, so the last window opened
+    /// swallowed the player's keys. A caller that closes windows first passes the `holder` from before it
+    /// did, since AppKit hands a closing window's keyboard to whichever is next.
+    static func perform(_ opens: [() -> Void], beside player: NSWindow?, keyboardFrom holder: NSWindow? = NSApp.keyWindow) {
+        opens.forEach { $0() }
+        guard !opens.isEmpty else { return }
+        [holder, player].compactMap { $0 }.first(where: \.isVisible)?.makeKey()
+    }
+}

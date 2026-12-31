@@ -134,4 +134,32 @@ final class WMPVideoCastTransportTests: XCTestCase {
         XCTAssertEqual(cast.toggles, 0)
         XCTAssertNil(engine.currentTrack)
     }
+
+    /// A film in NullPlayer's own player is one item too: `next`/`previous` skip it 10 s, as in Classic
+    /// and `.wal` skins, and leave the queue behind it alone (W328).
+    func testNextAndPreviousSkipALocalFilm() {
+        final class Film: VideoPlayerWindowController {
+            var skips: [TimeInterval] = []
+            override func skipForward(_ seconds: TimeInterval = 10) { skips.append(seconds) }
+            override func skipBackward(_ seconds: TimeInterval = 10) { skips.append(-seconds) }
+        }
+        let manager = WindowManager.shared, mode = manager.uiMode
+        let original = manager.debugVideoPlayerWindowControllerForTesting
+        let film = Film()
+        film.debugSetCurrentTitleForTesting("A Film")
+        cast.isCasting = false
+        manager.uiMode = .wmp
+        manager.debugSetVideoPlayerWindowControllerForTesting(film)
+        defer {
+            manager.debugSetVideoPlayerWindowControllerForTesting(original)
+            manager.uiMode = mode
+        }
+        let engine = AudioEngine()
+        engine.setPlaylistTracks([1, 2].map { Track(url: URL(fileURLWithPath: "/nowhere/\($0).mp3"), title: "Song \($0)") })
+        let host = WMPAudioEngineHost(audioEngine: engine)
+        host.perform(.next, value: nil)
+        host.perform(.previous, value: nil)
+        XCTAssertEqual(film.skips, [10, -10])
+        XCTAssertEqual(engine.currentIndex, -1, "no song was picked behind the film")
+    }
 }

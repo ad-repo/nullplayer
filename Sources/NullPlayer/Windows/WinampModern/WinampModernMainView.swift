@@ -872,7 +872,7 @@ final class WinampModernMainView: NSView {
     /// when the view refused focus. Delete stays gated on `playlistHasFocus` — the queue must not be
     /// edited from the player chrome.
     override var acceptsFirstResponder: Bool { true }
-    private var playlistHasFocus = false
+    private(set) var playlistHasFocus = false
 
     /// Clicking a row is what gives this window the keyboard, and with it Delete.
     private func focusPlaylist() {
@@ -994,9 +994,10 @@ final class WinampModernMainView: NSView {
         if visualizationWindowTakesArrow(event) { return }
         // Every other window's plain arrows are the main window's, as in every other mode: ←/→ seek
         // 5 s (a parked film's too, through the window manager, rather than the film's own 10 s
-        // skip), ↑/↓ step the volume. Only those: the rest of that table's letters are the
-        // visualization's keys here. The engine announces no volume change, so the skin's own
-        // readout is told here, the way `updatePlaybackState` tells it of any other.
+        // skip), ↑/↓ step the volume. Only those yet: some of that table's letters are the
+        // visualization's keys here, so they come last (`playerKeyHandled`). The engine announces no
+        // volume change, so the skin's own readout is told here, the way `updatePlaybackState` tells
+        // it of any other.
         if MainWindowKeys.performArrow(event) {
             updatePlaybackState()
             return
@@ -1007,6 +1008,7 @@ final class WinampModernMainView: NSView {
         // screen, and the visualization shares its keys while the engine feeding it is paused.
         if hostedVideoSurface?.handleKeyDown(event) == true { return }
         if let surface = hostedVisualizationSurface, surface.handleKeyDown(event) { return }
+        if playerKeyHandled(event) { return }
         super.keyDown(with: event)
     }
 
@@ -1161,6 +1163,9 @@ final class WinampModernMainView: NSView {
         activeStateObservers.forEach(NotificationCenter.default.removeObserver)
         activeStateObservers.removeAll()
         guard let window else { windowShadow.detach(); return }
+        // A window that swaps in another skin's view keeps no first responder, so no key reached the
+        // new skin before a click. Taken only where no view holds it.
+        if window.firstResponder as? NSView == nil { window.makeFirstResponder(self) }
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
             activeStateObservers.append(NotificationCenter.default.addObserver(
                 forName: name, object: window, queue: .main) { [weak self] _ in

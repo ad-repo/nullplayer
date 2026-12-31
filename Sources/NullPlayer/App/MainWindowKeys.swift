@@ -1,48 +1,79 @@
 import AppKit
 
-/// The main window's keyboard shortcuts, shared by the Modern main window, an Audion face and a
-/// Sonique skin: space
+/// The main window's keyboard shortcuts, shared by every skin family but Classic: space
 /// toggles play, Return stops, the arrows seek 5 s and step the volume, z x c v b are the transport,
 /// s and r toggle shuffle and repeat, and l, e and p toggle the library, equalizer and playlist.
 /// While a video plays, its own player takes play, stop and seek.
 @MainActor
 enum MainWindowKeys {
+    /// What a key does to the playback. A `.wal` or `.wmz` skin sends it through its own host, as its
+    /// buttons do.
+    enum Transport: Equatable {
+        case playPause, previous, play, pause, stop, next, shuffle, `repeat`
+        /// Return: the playing video, else the song. `stop`, V's, is the song alone.
+        case stopPlaying
+    }
+
+    /// What a key other than an arrow does.
+    enum Command: Equatable {
+        case transport(Transport), library, equalizer, playlist
+    }
+
     /// Performs the key's action, or answers false for a key that has none. A chord with ⌘, ⌥ or ⌃
     /// is none of these keys: ⌘Z, ⌘C and ⌘V are Undo, Copy and Paste, never previous, pause and stop.
     static func perform(_ event: NSEvent) -> Bool {
         guard !isChord(event) else { return false }
-        let audioEngine = WindowManager.shared.audioEngine
+        return performArrow(event) || performCommand(event, transport: performTransport)
+    }
 
-        switch event.keyCode {
-        case 49: // Space - play/pause
-            togglePlayPause()
-
-        case 123, 124, 125, 126:
-            return performArrow(event)
-
-        case 36: // Return - stop
-            if WindowManager.shared.isVideoActivePlayback {
-                WindowManager.shared.stopVideo()
-            } else {
-                audioEngine.stop()
-            }
-
-        default:
-            switch event.characters {
-            case "z": audioEngine.previous()
-            case "x": audioEngine.play()
-            case "c": audioEngine.pause()
-            case "v": audioEngine.stop()
-            case "b": audioEngine.next()
-            case "s": audioEngine.shuffleEnabled.toggle()
-            case "r": audioEngine.repeatEnabled.toggle()
-            case "l": WindowManager.shared.togglePlexBrowser()
-            case "e": WindowManager.shared.toggleEqualizer()
-            case "p": WindowManager.shared.togglePlaylist()
-            default: return false
-            }
+    /// Performs the action of a key other than an arrow, its playback half through `transport`; false
+    /// for an arrow (`performArrow`), a chord, or any other key.
+    static func performCommand(_ event: NSEvent, transport: (Transport) -> Void) -> Bool {
+        switch command(for: event) {
+        case .transport(let action): transport(action)
+        case .library: WindowManager.shared.togglePlexBrowser()
+        case .equalizer: WindowManager.shared.toggleEqualizer()
+        case .playlist: WindowManager.shared.togglePlaylist()
+        case nil: return false
         }
         return true
+    }
+
+    static func command(for event: NSEvent) -> Command? {
+        guard !isChord(event) else { return nil }
+        switch event.keyCode {
+        case 49: return .transport(.playPause)    // Space
+        case 36: return .transport(.stopPlaying)  // Return
+        default: break
+        }
+        switch event.characters {
+        case "z": return .transport(.previous)
+        case "x": return .transport(.play)
+        case "c": return .transport(.pause)
+        case "v": return .transport(.stop)
+        case "b": return .transport(.next)
+        case "s": return .transport(.shuffle)
+        case "r": return .transport(.repeat)
+        case "l": return .library
+        case "e": return .equalizer
+        case "p": return .playlist
+        default: return nil
+        }
+    }
+
+    private static func performTransport(_ action: Transport) {
+        let audioEngine = WindowManager.shared.audioEngine
+        switch action {
+        case .playPause: togglePlayPause()
+        case .previous: audioEngine.previous()
+        case .play: audioEngine.play()
+        case .pause: audioEngine.pause()
+        case .stopPlaying where WindowManager.shared.isVideoActivePlayback: WindowManager.shared.stopVideo()
+        case .stop, .stopPlaying: audioEngine.stop()
+        case .next: audioEngine.next()
+        case .shuffle: audioEngine.shuffleEnabled.toggle()
+        case .repeat: audioEngine.repeatEnabled.toggle()
+        }
     }
 
     /// The arrows: ← and → seek 5 s (the playing video's player while one plays), ↓ and ↑ step the

@@ -12,7 +12,7 @@ struct SkinFavorites {
     private var ids: [String] { defaults.stringArray(forKey: Self.defaultsKey) ?? [] }
 
     /// The name in lowercase: installing `aqua.wsz` over `Aqua.wsz` renames the skin, which keeps its star.
-    private static func id(_ skin: SkinCatalog.LocalSkin) -> String { "\(skin.mode.rawValue)/\(skin.name.lowercased())" }
+    static func id(_ skin: SkinCatalog.LocalSkin) -> String { "\(skin.mode.rawValue)/\(skin.name.lowercased())" }
 
     func contains(_ skin: SkinCatalog.LocalSkin) -> Bool { ids.contains(Self.id(skin)) }
 
@@ -53,6 +53,7 @@ extension ContextMenuBuilder {
             item.keyEquivalentModifierMask = [.command, .shift]
             menu.addItem(item)
         }
+        menu.addItem(skinPerSongMenuItem(order: SkinPerSong.shared.order))
         if !starred.isEmpty { menu.addItem(.separator()) }
         for skin in starred {
             let row = skin.row.copy() as! NSMenuItem

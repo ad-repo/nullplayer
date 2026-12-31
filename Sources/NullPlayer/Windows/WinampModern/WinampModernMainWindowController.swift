@@ -269,6 +269,7 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
         let reopenHostedWindows = ownsWindows ? WindowManager.shared.openWinampModernHostedWindowIDs() : []
         // And the playlist, library and equalizer: a skin switch opens and closes nothing.
         let surfaceVisibility = ownsWindows ? WindowManager.shared.winampModernSurfaceVisibility() : [:]
+        let keyboardHolder = NSApp.keyWindow
         // A new skin places NullPlayer's windows afresh rather than where the last skin left them.
         if ownsWindows { WindowManager.shared.forgetSkinWindowPlacement() }
         tearDownSkin()
@@ -425,8 +426,10 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
             scheduleFramePositionReassert()
             // After the materializer exists, so `handlesHostedWindow` answers for *this* skin.
             if ownsWindows {
-                WindowManager.shared.rehomeWinampModernHostedWindows(reopenHostedWindows)
-                WindowManager.shared.restoreWinampModernSurfaceVisibility(surfaceVisibility)
+                SkinSurfaceOpens.perform([
+                    { WindowManager.shared.rehomeWinampModernHostedWindows(reopenHostedWindows) },
+                    { WindowManager.shared.restoreWinampModernSurfaceVisibility(surfaceVisibility) },
+                ], beside: window, keyboardFrom: keyboardHolder)
             }
             #if DEBUG
             // `WINAMP_MODERN_DEBUG_CLICK=x,y[;x,y…]` drives clicks at skin points a few seconds after

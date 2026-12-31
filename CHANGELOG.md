@@ -15,8 +15,10 @@
 - **Plexamp skins can leave their box.** Pick a **Shape** in the player's right-click menu, the Windows menu, or with the button that
   appears over the player, or step through them with ⌥⌘] and ⌥⌘[. **Unboxed** puts the skin's own objects straight on the desktop.
   **Song-shaped** draws the track's loudness round the player, and seeks. **Solid** is a thick slab with the queue on its back, and **Gatefold**
-  a record sleeve that opens, folds both ways and turns in your hand. **Diorama** stands the player out from a board you can turn, and **Scatter** cuts it into pieces to
+  a record sleeve that opens, folds both ways and turns in your hand, with the artist and title down its spine when shut. **Diorama** stands the player out from a board you can turn, and **Scatter** cuts it into pieces to
   put where you like, or close. One choice goes for every Plexamp skin that can take it, or give each its own (#1369).
+- **A new skin with each song.** **Skins ▸ Favorites ▸ Change Skin with Each Song** changes to another of your favorite
+  skins, of any family, when a new song starts: **In Order** or **Random**. Off by default (#1364).
 
 ### Fixes and improvements
 
@@ -45,6 +47,15 @@
   - A window keeps the size you gave it when you turn to another page, and stays maximized. Groover's window
     jumped to a different size on each page.
   - Red House's playlist sits right under the deck. A blank strip as tall as the cover split them while a cover showed.
+- **Player keys in Winamp Modern and Windows Media Player skins.** **B** and **Z** skip to the next and previous
+  song there as in every other skin, and **Space**, **X**, **C**, **V**, **Return**, **S**, **R**, **L**, **E** and **P** work
+  too. A skin's own keys, and those of a film or visualization it shows, still come first. In a Windows Media Player
+  skin **Space** and **Return** no longer press the control you clicked last, only one you reached with **Tab** (#1360).
+- **Next and Previous skip a film playing in NullPlayer 10 seconds in Windows Media Player skins**, as in Classic and
+  Winamp Modern skins. The skin's buttons, and **B** and **Z**, started another song behind the film (#1360).
+- **The keys work right after changing skins.** Changing to a Winamp Modern skin from another one, to an AIMP skin with
+  the playlist, library or equalizer open, or to a Windows Media Player skin with the playlist or equalizer open, left
+  the player's keys dead until you clicked the player (#1360).
 
 ## 1.2.0
 

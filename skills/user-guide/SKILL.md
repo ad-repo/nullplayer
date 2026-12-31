@@ -951,6 +951,12 @@ visual mode.
   **Add/Remove "<skin>"** for the one on screen and **Next / Previous Favorite**. A star is kept by family and
   name: a deleted skin leaves the list and is starred again when a skin of that name, in any letter case, is installed. A look
   without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube; **Cmd+D** beeps there.
+- **Skins > Favorites > Change Skin with Each Song** (**Off** by default) changes to another favorite, **In Order** as **Next
+  Favorite** does or at **Random** (every favorite once before one comes again), about a second and a half after a new
+  song starts, so skipping through songs changes the skin once. It waits while a menu or dialog is open or a mouse button is
+  down, and for about 4 seconds after a key press or scrolling in the app. It leaves that song alone when the player is
+  hidden, minimized, full screen, on another Space or in Compact, Marble or Tamagotchi Mode, a video plays,
+  or the Visualizations window is cast to a TV.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
   searches every family's installed skins by name; the family menu beside the field narrows every tab but
   Webamp Classic to one family (Original includes Metal). Clicking a card applies that skin exactly as its
@@ -1063,7 +1069,7 @@ visual mode.
 ### Playback (main window)
 - **Space**: Play/Pause
 - **X / C / V**: Play / Pause / Stop
-- **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
+- **Z / B**: Previous / Next track (a playing video: skip 10s, in Classic, `.wal` and `.wmz` skins; in `.wmz` a video being cast ignores them)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **⇧⌘B**: Release the balloons, or bring the windows back ([Balloon Mode](#balloon-mode); in every skin and window)
 - **⇧⌘T**: Turn into the Tamagotchi, or bring the windows back ([Tamagotchi Mode](#tamagotchi-mode); in every skin and window)
@@ -1080,9 +1086,15 @@ visual mode.
   selected rows from any of its windows; ↑/↓ move the selection in the window that shows it.
 - A key held with **Cmd**, **Option** or **Control** is none of these: Cmd+Z, Cmd+C and Cmd+V
   never skip, pause or stop.
-- **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
-  (seek / volume) and the hosted visualization's keys. A focused slider in a `.wmz` skin takes the
-  arrows.
+- **Winamp Modern `.wal` and `.wmz`** skins take the Original keys above too, once the skin has had
+  its say: the skin's own key handlers run first, then a film the window shows (**Space**, **F**
+  fullscreen, **S** subtitles, **A** audio track), then a `.wal` skin's visualization (**R**, **F**,
+  **P** and **C**; a `.wmz` skin's takes only the ⌘-arrows). In a `.wmz` skin a control goes before
+  those: a slider clicked or reached with **Tab** takes the arrows, a button reached with **Tab**
+  takes **Space** and **Return** (one only clicked does not). An arrow or one of these keys that a
+  `.wmz` skin's handler reads but does not compare is NullPlayer's (`WMPKeyHandlerScan`). **Return**
+  does nothing in a `.wal` skin's playlist window, or after a click on a playlist row in its player,
+  and a `.wal` skin's search box takes every letter.
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine

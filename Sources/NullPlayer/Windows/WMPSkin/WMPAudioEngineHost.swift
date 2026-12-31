@@ -327,6 +327,9 @@ final class WMPAudioEngineHost: WMPHost {
                 if video.isPlaying { video.togglePlayPause() }
                 return
             case .stop: video.stop(); return
+            // One film, not a queue: they skip it 10 s, as in Classic and `.wal` skins.
+            case .previous: video.skipBackward(10); return
+            case .next: video.skipForward(10); return
             case .seek:
                 if let fraction = value?.finiteNumber { video.seek(to: max(0, min(1, fraction)) * video.duration) }
                 return

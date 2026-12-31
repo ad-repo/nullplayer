@@ -433,7 +433,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         window?.alphaValue = 1
         let deferred = launchHoldDeferred
         launchHoldDeferred = []
-        deferred.forEach { $0() }
+        SkinSurfaceOpens.perform(deferred, beside: window)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -1148,11 +1148,10 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                 Self.handlers(in: skin, event: $0, targetID: targetID,
                               targetStableID: targetStableID, viewID: presentation.viewID)
             }
-            // **An arrow is the skin's only where its handler compares that arrow.** Everything
-            // else a handler is authored for stays the skin's: see `WMPKeyHandlerScan`.
-            let authored = !handlers.isEmpty && (!(37...40).contains(keyCode)
-                || WMPKeyHandlerScan.handlers(handlers, compare: keyCode,
-                                              in: [skin.definitionSource] + Array(skin.scriptSources.values)))
+            // **An arrow or a player key is the skin's only where its handler compares that key.**
+            // Everything else a handler is authored for stays the skin's: see `WMPKeyHandlerScan`.
+            let authored = !handlers.isEmpty
+                && skin.keyHandlers.claims(keyCode, event: name, handlers: handlers)
             #if DEBUG
             if ProcessInfo.processInfo.environment["WMP_CLICK_TRACE"] == "1" {
                 NSLog("[wmp/key] offer %@ keyCode=%d targetID=%@ stable=%@ authored=%d",

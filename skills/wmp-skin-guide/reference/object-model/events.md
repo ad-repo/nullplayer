@@ -134,7 +134,7 @@ and space, which have no character form at all. One number answers all three eve
 only be a second thing to get wrong.
 
 **The skin goes first and the engine's own keyboard is the fallback.** `WMPMainView` steps a focused
-slider on the arrows and activates a focused button on space and Return, and it does so because
+slider on the arrows and activates a button Tab reached on space and Return, and it does so because
 nothing used to raise the skin's own handlers. Running both is one keypress acting twice — and worse
 than twice: `Age_of_Mythology_MP7` deliberately maps right/down to *quieter* on its volume slider
 where the built-in step has right/up hardcoded to *louder*, so the two pull in opposite directions.
