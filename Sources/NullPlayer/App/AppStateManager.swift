@@ -255,6 +255,8 @@ class AppStateManager {
         /// Whole pixels, since a fractional canvas costs a frame script a pixel per read
         /// (`hostWindowDidResize`): a size dragged above 100% can come back a point off, once.
         var winampModernMainCanvas: String?
+        /// The same for a Media Player skin's window in `wmp` mode. Read through `wmpRestoredFrame`.
+        var wmpMainCanvas: String?
         var playlistWindowFrame: String?
         var equalizerWindowFrame: String?
         var plexBrowserWindowFrame: String?
@@ -370,7 +372,7 @@ class AppStateManager {
             // v2 fields
             case uiScaleLevel, uiFreeScale, rolledUpWindows, isDoubleSize, modernSkinName, metalSkinName, wmpSkinName, wmpViewID, audionFaceName, selectedOutputDeviceUID
             case browserBrowseMode, uiMode, savedInModernMode
-            case winampModernSkinName, winampModernMainCanvas
+            case winampModernSkinName, winampModernMainCanvas, wmpMainCanvas
             case stateVersion
         }
 
@@ -409,6 +411,7 @@ class AppStateManager {
             // to the skin's own.
             winampModernSkinName = try container.decodeIfPresent(String.self, forKey: .winampModernSkinName)
             winampModernMainCanvas = try container.decodeIfPresent(String.self, forKey: .winampModernMainCanvas)
+            wmpMainCanvas = try container.decodeIfPresent(String.self, forKey: .wmpMainCanvas)
             playlistWindowFrame = try container.decodeIfPresent(String.self, forKey: .playlistWindowFrame)
             equalizerWindowFrame = try container.decodeIfPresent(String.self, forKey: .equalizerWindowFrame)
             plexBrowserWindowFrame = try container.decodeIfPresent(String.self, forKey: .plexBrowserWindowFrame)
@@ -504,7 +507,18 @@ class AppStateManager {
         /// the frame, at the user's UI Size. One the skin had raised (`setUIScaleLevelForSkin`) went
         /// unrecorded, so such a state can open too large once.
         func winampModernCanvas(frameSize: NSSize) -> NSSize {
-            if let winampModernMainCanvas { return NSSizeFromString(winampModernMainCanvas) }
+            canvas(recorded: winampModernMainCanvas, frameSize: frameSize)
+        }
+
+        /// The Media Player main window `frame` at the skin's own size, its top-left kept: the skin is laid
+        /// out at the size it is restored to, and UI Size is applied over that.
+        func wmpRestoredFrame(_ frame: NSRect) -> NSRect {
+            let size = canvas(recorded: wmpMainCanvas, frameSize: frame.size)
+            return NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
+        }
+
+        private func canvas(recorded: String?, frameSize: NSSize) -> NSSize {
+            if let recorded { return NSSizeFromString(recorded) }
             let scale = uiScaleLevel.scaleFactor
             return NSSize(width: (frameSize.width / scale).rounded(), height: (frameSize.height / scale).rounded())
         }
@@ -765,6 +779,8 @@ class AppStateManager {
             winampModernSkinName: (wm.mainWindowController as? WinampModernMainWindowController)?.loadedSkinName
         )
         state.winampModernMainCanvas = (wm.mainWindowController as? WinampModernMainWindowController)?
+            .mainWindowSize(atScale: 1).map(NSStringFromSize)
+        state.wmpMainCanvas = (wm.mainWindowController as? WMPMainWindowController)?
             .mainWindowSize(atScale: 1).map(NSStringFromSize)
         for feature in WindowManager.CenterStackFeature.allCases {
             state[keyPath: feature.savedVisibility] =
@@ -1370,7 +1386,7 @@ class AppStateManager {
             // The session-wide correction, not the raw saved rect. It differs only in position, and
             // only when the session came back stranded — the size is still the skin's to decide,
             // inside `restoreFrame`.
-            controller.restoreFrame(correctedMainFrame ?? NSRectFromString(frameString),
+            controller.restoreFrame(state.wmpRestoredFrame(correctedMainFrame ?? NSRectFromString(frameString)),
                                     skinName: state.wmpSkinName, viewID: state.wmpViewID)
         } else if let frameString = state.mainWindowFrame,
                   let controller = wm.mainWindowController as? any SkinFileMainWindow {

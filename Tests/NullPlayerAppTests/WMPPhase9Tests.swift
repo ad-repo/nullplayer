@@ -279,6 +279,32 @@ final class WMPPhase9Tests: XCTestCase {
         window.close()
     }
 
+    /// A panel opens where it was left at any UI Size. Made at the skin's own size and placed as a larger
+    /// window, it grew downward from there and was saved lower, further down the screen at each launch.
+    func testAPanelOpensWhereItWasLeftAboveFullSize() async throws {
+        let (controller, defaults, cleanup) = try await controller(wms: """
+        <THEME>
+          <VIEW id="main" width="120" height="80" onLoad="JScript:theme.openView('panel');">
+            <SUBVIEW left="0" top="0" width="120" height="80" backgroundColor="#224466"/>
+          </VIEW>
+          <VIEW id="panel" width="100" height="60">
+            <SUBVIEW left="0" top="0" width="100" height="60" backgroundColor="#112233"/>
+          </VIEW>
+        </THEME>
+        """, filename: "Phase9Place.wmz")
+        defer { cleanup() }
+        let screen = try XCTUnwrap(NSScreen.main).visibleFrame
+        let topLeft = CGPoint(x: screen.minX + 200, y: screen.maxY - 200)
+        SkinWindowStore(defaults: defaults, keys: .wmp).setOrigin(topLeft, skin: "Phase9Place", window: "panel")
+        controller.applyUIScale(1.5)
+        try await waitUntil { controller.materializedAuxiliaryWindows.first?.frame.width == 150 }
+        let frame = try XCTUnwrap(controller.materializedAuxiliaryWindows.first).frame
+        XCTAssertEqual(CGPoint(x: frame.minX, y: frame.maxY), topLeft)
+        XCTAssertEqual(frame.size, NSSize(width: 150, height: 90))
+        controller.prepareForUITeardown()
+        controller.window?.close()
+    }
+
     /// **A skin reload must not take the player window off screen.**
     ///
     /// Ordering the player out is what `view.close()` and the macOS close control mean, and nothing

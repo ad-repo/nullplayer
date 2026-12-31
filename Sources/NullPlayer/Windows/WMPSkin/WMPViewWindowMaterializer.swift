@@ -92,7 +92,10 @@ final class WMPViewWindowMaterializer: NSObject, NSWindowDelegate {
         if isPlayer {
             window = playerWindow
         } else {
-            window = WMPSkinWindow(contentRect: NSRect(origin: .zero, size: size),
+            // At UI Size from the start: `place` puts its top-left where a window of that size has it,
+            // and one still at the skin's own size grew downward from there, lower at each launch.
+            let scale = controller?.uiScale ?? 1
+            window = WMPSkinWindow(contentRect: NSRect(x: 0, y: 0, width: size.width * scale, height: size.height * scale),
                                    styleMask: [.borderless, .resizable, .miniaturizable],
                                    backing: .buffered, defer: false)
             // The same recipe the player window gets in `configureWindow`, minus AppKit's shadow: a

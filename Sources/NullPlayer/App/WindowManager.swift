@@ -8051,7 +8051,7 @@ class WindowManager {
         // windows exist. This must happen *before* enterCompactMode() so the compact capture records
         // the enlarged regular layout, not a 1x one. Then restore every auxiliary that was outside
         // the active main-window cluster; this also covers Compact Window, where main is hidden.
-        if restoreScaleLevel != .p100, targetMode.controllerFamily != .wmp {
+        if restoreScaleLevel != .p100 {
             uiScaleLevel = restoreScaleLevel.offered(by: targetMode.controllerFamily)
         }
         // Entering `.wal` from another family: the skin opened its own windows while it loaded, against
