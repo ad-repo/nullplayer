@@ -50,7 +50,14 @@ done
 
 # Plexamp desktop is the Plexamp family's oracle (plexamp-skin-guide/reference/harness.md).
 P=${PLEXAMP_APP:-"$HOME/Applications/Plexamp.app"}
-[ -d "$P" ] && say HAVE oracle-plexamp "$P" || say MISSING oracle-plexamp "no Plexamp at $P"
+if [ -d "$P" ]; then
+  # Plexamp logs each update check: its channel, and `<installed> -> <newer> available`.
+  v=$(defaults read "$P/Contents/Info" CFBundleShortVersionString)
+  u=$(grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" 2>/dev/null | tail -1)
+  channel=$(sed -nE 's/.* ([a-z]+) channel.*/\1/p' <<<"$u"); new=$(sed -nE "s/.* $v -> ([^ ]+) available.*/\1/p" <<<"$u")
+  [ -f "$HOME/PlexampOracle/oracle/skin.json" ] && s="Oracle skin set up" || s="no Oracle skin (harness.md § The oracle, One-time setup)"
+  say HAVE oracle-plexamp "$v, ${channel:-unknown} channel, ${new:+update $new available, }$s, $P"
+else say MISSING oracle-plexamp "no Plexamp at $P"; fi
 
 command -v ffmpeg >/dev/null || [ -x /opt/homebrew/bin/ffmpeg ] \
   && say HAVE ffmpeg "scripts/testdata.sh can generate media" \

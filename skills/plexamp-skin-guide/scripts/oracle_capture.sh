@@ -1,7 +1,8 @@
 #!/bin/bash
 # Captures Plexamp desktop wearing each corpus skin, the family's oracle (plexamp-skin-guide
-# reference/harness.md § The oracle). Plexamp must be running with its full-screen player open, its
-# Skins Folder set to ~/PlexampOracle and the skin "Oracle" worn; this script rewrites that skin.
+# reference/harness.md § The oracle). Plexamp must have its full-screen player open, its Skins Folder set to
+# ~/PlexampOracle and the skin "Oracle" worn; this script opens Plexamp if it is closed, rewrites that skin, and
+# puts back what it held at the end.
 #
 #   oracle_capture.sh <outdir> [skin ...]     (default: every skin in the corpus folder)
 #
@@ -15,7 +16,13 @@ ORACLE="$HOME/PlexampOracle/oracle"
 SIZES=(${PLEXAMP_ORACLE_SIZES:-960x640 1280x800 640x900})
 TOOLS="${TMPDIR:-/tmp}/plexamp-oracle-tools"; mkdir -p "$TOOLS" "$OUT"
 [ -x "$TOOLS/winid" ] || swiftc -O -o "$TOOLS/winid" "$HERE/plexamp_winid.swift"
-PID=$(pgrep -x Plexamp | head -1) || { echo "ORACLE FAIL: Plexamp is not running"; exit 1; }
+APP="${PLEXAMP_APP:-$HOME/Applications/Plexamp.app}"
+if ! pgrep -x Plexamp >/dev/null; then
+  open "$APP" || { echo "ORACLE FAIL: no Plexamp at $APP"; exit 1; }
+  for _ in $(seq 30); do pgrep -x Plexamp >/dev/null && [ -n "$("$TOOLS/winid" "$(pgrep -x Plexamp | head -1)")" ] && break; sleep 1; done
+  sleep 5
+fi
+PID=$(pgrep -x Plexamp | head -1) || { echo "ORACLE FAIL: Plexamp did not start"; exit 1; }
 [ -f "$ORACLE/skin.json" ] || { echo "ORACLE FAIL: no $ORACLE/skin.json (set Plexamp's Skins Folder to ~/PlexampOracle, wear Oracle)"; exit 1; }
 winid() { "$TOOLS/winid" "$PID" | awk '$NF=="Plexamp"{print $1; exit}'; }
 mode() { osascript -e "tell application \"System Events\" to tell process \"Plexamp\" to click menu item \"$1\" of menu 1 of menu bar item \"Window\" of menu bar 1" >/dev/null; }
@@ -23,6 +30,10 @@ size() { osascript -e "tell application \"System Events\" to tell process \"Plex
                    -e "tell application \"System Events\" to tell process \"Plexamp\" to set size of window 1 to {$1, $2}" >/dev/null; }
 curl -s -m 4 -H 'X-Plex-Client-Identifier: oracle' "http://127.0.0.1:32500/player/timeline/poll?wait=0&commandID=1" \
   | grep -o '<Timeline [^>]*type="music"[^>]*>' > "$OUT/state.txt" || true
+
+# What the folder held goes back however this ends.
+KEPT=$(mktemp -d); cp -R "$ORACLE/." "$KEPT/"
+trap 'find "$ORACLE" -mindepth 1 -delete; cp -R "$KEPT/." "$ORACLE/"; rm -rf "$KEPT"' EXIT
 
 # The skin as Plexamp's folder takes it: skin.json named Oracle, a bundle's files beside it.
 wear() {
@@ -44,7 +55,22 @@ fi
 osascript -e 'tell application "Plexamp" to activate' \
           -e 'tell application "System Events" to tell process "Plexamp" to set value of attribute "AXMinimized" of window 1 to false' >/dev/null; sleep 1
 mode Desktop; sleep 2
-n=0
+# What is wrong with a capture, nothing when it is good. BLANK: one colour all over, Plexamp was covered. REFUSED:
+# Plexamp's own red words at the top, over the skin it wore before; the strip they are in goes to $2. RED: a
+# reference skin's check failed.
+judge() { python3 -I - "$1" "$2" <<'PY'
+import os, re, sys
+from PIL import Image
+image = Image.open(sys.argv[1]).convert("RGB")
+if all(low == high for low, high in image.resize((64, 64)).getextrema()): print("BLANK"); sys.exit()
+strip = image.crop((0, 0, image.width, min(120, image.height)))
+if sum(p == (237, 116, 112) for p in strip.getdata()) > 100: strip.save(sys.argv[2]); print("REFUSED"); sys.exit()
+if re.match(r"l\d+-", os.path.basename(sys.argv[1])):
+    red = sum(r > 215 and g < 90 and b < 90 for r, g, b in image.getdata())
+    if red > 500: print("RED")
+PY
+}
+n=0; bad=0
 for name in "${SKINS[@]}"; do
   src="$CORPUS/$name.plexampskin"; [ -f "$src" ] || src="$CORPUS/$name.json"
   [ -f "$src" ] || { echo "ORACLE SKIP $name: not in the corpus"; continue; }
@@ -52,9 +78,17 @@ for name in "${SKINS[@]}"; do
   for s in "${SIZES[@]}"; do
     if [ "$s" = compact ]; then mode Compact; sleep 3; else size "${s%x*}" "${s#*x}"; sleep 2; fi
     screencapture -x -o -l "$(winid)" "$OUT/$name@$s.png"
+    verdict=$(judge "$OUT/$name@$s.png" "$TOOLS/refused.png")
+    [ -z "$verdict" ] || { bad=$((bad + 1)); echo "ORACLE $verdict $name@$s"; }
+    if [ "$verdict" = REFUSED ]; then
+      [ -x "$TOOLS/ocr" ] || swiftc -O -o "$TOOLS/ocr" "$HERE/../../../scripts/capture_ocr.swift"
+      "$TOOLS/ocr" "$TOOLS/refused.png" | cut -f2 | sed 's/^/  Plexamp: /'
+      break
+    fi
     [ "$s" = compact ] && { mode Desktop; sleep 2; }
   done
-  n=$((n + 1)); echo "ORACLE $name ok"
+  n=$((n + 1)); echo "ORACLE $name captured"
 done
 size 960 640
-echo "ORACLE skins=$n sizes=${#SIZES[@]} out=$OUT"
+echo "ORACLE skins=$n sizes=${#SIZES[@]} bad=$bad plexamp=$(defaults read "$APP/Contents/Info" CFBundleShortVersionString) out=$OUT"
+[ "$bad" -eq 0 ]

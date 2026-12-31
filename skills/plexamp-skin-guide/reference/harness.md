@@ -195,11 +195,10 @@ returns in 0.0003 ms and points at the same memory (measured 2026-12-29), so rea
 
 ## The oracle
 
-Plexamp desktop (beta channel, `~/Applications/Plexamp.app`, 5.0.1 on 2026-12-25) wears each corpus skin
+Plexamp desktop (`~/Applications/Plexamp.app`; 5.0.2, stable channel, on 2026-12-31) wears each corpus skin
 through its Skins Folder: `oracle_capture.sh` rewrites the worn skin, `~/PlexampOracle/oracle/skin.json`
-(named Oracle), and Plexamp re-applies it within a second. Plexamp's Debug File Server is not in the
-release build (Settings › Debugging shows only Show Logs), so nothing here uses port 32500's
-`/debug/…` routes; its companion routes (`/player/timeline/poll`, `/player/playback/pause|seekTo`) answer.
+(named Oracle), and Plexamp re-applies it within a second. Plexamp's Debug File Server (Settings ›
+Debugging, there since 5.0.2 at the latest) is off, and nothing here uses port 32500's `/debug/…` routes; its companion routes (`/player/timeline/poll`, `/player/playback/pause|seekTo`) answer.
 
 One-time setup in Plexamp, by hand or by clicks posted with `plexamp_click.swift` (it refuses any point
 not on Plexamp's window): open the full-screen player, its ⋯ › Skin… › the picker's ⋯ › Skins Folder… →
@@ -257,6 +256,51 @@ Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture
 | A skin worn while paused: `time` and `dt` stay 0, `realTime` and `changed` count from 0 as it goes on | `scripts/probes/probeg.json` at 5.4 s: 0, 0, 5.4, 5.4. A probe's layout style may not read an input (Plexamp shows the error over the window and keeps the last skin), and its expressions can't call `float()`: move a box by `translateX` instead |
 | A `seek` and a `volume` carry a knob centred on the value, past the track's end at either limit: 14 points across, or the node's height if that is less, on a 4-point track | Canon's 14 and 10 at 960x640; the volumes of Swiss (16 high), Glass 24, Datamosh 20, Ferro, Haight and Crossbar 28, Discovery 44 all 14; Lava (10 high) 10 |
 | Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
+
+### The reference skins
+
+`scripts/probes/l<level>-<area>.json`, written from the spec, one per area and engine level: Plexamp refuses a whole
+skin for one mistake. `PlexampReferenceSkinTests` draws them with no corpus; Plexamp has the last word on each.
+
+1. Add a cell, one line of the root's `children`, named by its `as`. A checking cell has an `out bool t_<name>` set in
+   `main()` and `"fill": "=t_<name> ? #00ff00 : #ff0000"`; any other is judged by picture. Take the expected value from
+   the spec, never from our output, and copy no skin's or document's content.
+2. Draw it here, then wear it in Plexamp.
+
+```bash
+swift test --filter PlexampReferenceSkinTests
+P="$PWD/skills/plexamp-skin-guide/scripts/probes"; O=/tmp/plexamp-ref; mkdir -p "$O"
+PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-language l35-layout l35-nodes
+PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 PLEXAMP_ORACLE_RENDER_OUT="$O/ours" swift test --skip-build --filter PlexampOracleRenderTests
+python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$O/plexamp" "$O/ours" "$O/cmp"
+```
+
+Confirm it took: `ORACLE skins=3 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
+Plexamp's own error: our engine takes some of what Plexamp refuses (`v.yx.x`, `landscape` read in a program), so a
+skin green here can still be wrong. `RED` is a check that failed there: the cell misreads the spec.
+
+A cell the engine gets wrong goes in `known` in the test with its row; the test fails once it passes, so the row is closed.
+
+### Updating Plexamp
+
+A skin of a newer engine level needs a Plexamp that has it: `changes.md` heads each entry with its Plexamp version.
+Plexamp looks for updates on its channel (stable or beta) as it starts, and logs what it finds. Starting it again does not
+install one, and 5.0.2's settings have no switch of channel: a search there for "update" finds nothing.
+
+1. Start Plexamp, wait 10 s, and read what it found.
+
+```bash
+open -a "$HOME/Applications/Plexamp.app"; sleep 10; grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" | tail -2
+```
+
+2. If it says `<a> -> <b> available`, install it from Plexamp's own window: capture the window, find the update button,
+   click it with `plexamp_click.swift`. Never replace the app by hand or from another source.
+3. A version only the beta channel has is the user's to install, over or in place of the stable one: it is their own player.
+   Name the version needed and wait. Then do the one-time setup above again if the Oracle skin isn't worn.
+
+Confirm it took: `skills/merge-qualification/scripts/preflight.sh | grep oracle-plexamp` shows the new version. Capture the reference skins again.
+
+### The probe skins
 
 The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours, worn with
 `PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same

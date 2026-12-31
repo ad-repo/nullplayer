@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P55.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P66.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -56,3 +56,31 @@ its mockup before the next one starts.
 | P45 | **A heavy skin at full screen may draw below 60 fps on a slower Mac: composite on the GPU.** Core Graphics and vImage composite the skin's layers, so a frame costs by the pixel. Measured 2026-12-29 after #1342, optimised, on an M5, playing: Crossbar with its queue beside it draws in 15.8 ms at 1800×1130 points, 2x (57–60 fps), with under 1 ms to spare. The reporter's M1 is slower and was not measured. What is left is spread out: full-window blends, two GPU round trips for the turning cover and its floor, comparing kept layers, particles. Shaders, wide blurs and turns are already on Metal, each read back to the CPU; keeping the whole frame there drops the read-backs too. Measure an M1 first (`PLEXAMP_FRAME_LOG=1`). It reopens the locked decision in `docs/plexamp/phase-0-decision-record.md` § *Shaders run on Metal; the compositor is Core Graphics*, so the design is agreed with the user first | all | Crossbar at full screen on an M1, 2x, playing with its queue, logs 60 fps in `PLEXAMP_LIVE`; the oracle's mean difference is no worse than before; the sweep's differences are explained |
 | P46 | **A list that runs sideways brings its rows in from above or below.** `PlexampRenderer+ListMotion.drawRepeat` moves arriving and leaving rows by a row's height, up or down, whatever the repeat's `flexDirection`. Measured 2026-12-29 in Contact (960×640, Previous): for about 0.3 s the film strip's frames roll vertically across each other, with `queueStep` set or not. Found while testing #1344 | Contact; any `row` repeat that doesn't read `item.at` or turn `animate` off | in Contact, Next and Previous slide the strip sideways only, compared with Plexamp |
 | P47 | **`opens` is never set.** The spec has it go up by 1 each time the player comes into view (opened, back from the background, restored), so a skin snaps to its place instead of animating. `PlexampSkinInputs` declares it and nothing writes it: read from the code 2026-12-29, not seen on screen | 9 of the 101 in the corpus read it, and nu-metal | a window restored after a track change shows nu-metal's new cover at once, with no genie |
+
+## From the reference skins (2026-12-31)
+
+`scripts/probes/l35-nodes.json` worn in Plexamp 5.0.2 and drawn here (`reference/harness.md` § *The reference skins*), 960x640,
+each cell's node 60x60 points unless it says otherwise. The language and layout skins have no difference.
+
+| ID | Item | Skins | Exit |
+|---|---|---|---|
+| P55 | **A path's `trimStart` and `trimEnd` are never read.** The spec trims the drawn path to `trimStart..trimEnd`, 0-1 along it. Cell `path_trim` (0.1 to 0.6 of a star's outline): Plexamp draws half the star, we draw all of it; no source names either key | 2 of 101: `atmosphere`, `delay` | `path_trim` looks as Plexamp's; a unit test of the trimmed length |
+| P56 | **A text in a box taller than its line sits at the top; Plexamp centres it.** Cells `text` (Inter 20, bold): drawn from y 42.5 to 61.2 in Plexamp, 25.0 to 43.8 here; `text_mono` and `text_format` the same. Two more in the same cells: `mono` at 18 is 45.6 points wide for `Ag 09` there and 51.9 here, another face or spacing; and a text with no `weight` is drawn lighter there | 36 of 101 give a text a `height` | the three cells within 1 point of Plexamp's |
+| P57 | **A `button`'s icon and a `spinner` don't fill their node.** Cell `button`: the icon is 51.9 points wide in Plexamp, 20.6 here. Cell `spinner` (`size` 30 in a 60-point `style`): 53.1 there, 26.9 here, so its `style` wins over `size`. The `rating` widget's stars are also 20 points apart there and 16 here, in a 100-point width | `button` with an `icon` and no children 0, `spinner` 4, `widget` 1 | the three cells within 1 point of Plexamp's |
+| P58 | **A `stroke` is drawn inside the box; Plexamp centres it on the edge. A scaled node's shadow falls the wrong way.** Cell `radius_stroke` (4 points): outer width 64.4 there, 59.4 here. Cell `shadow` (`scale` 0.7, `shadowY` 6): in Plexamp the box itself is about 4 points lower and its shadow is even all round; here the box stays and the shadow is below. Try the shadow without `scale` in a cell of its own first: the spec only says the shadow falls by `shadowY` | a `stroke` on a box 79 of 101; `shadow` with `scale` 6 | `radius_stroke` within 0.5 points; `shadow` as Plexamp's, with and without `scale` |
+| P59 | **A feedback node's `settle` is not read.** `settle: 3` holds its last frame once 3 seconds have passed since anything it reads last changed. `format.md` said until 2026-12-31 that the spec has no such key; it does, at level 35. Read from the spec and the source, not seen on screen | 6 of 101: `applex-music-v1`, `bleeding-edge`, `silverline`, `splat`, `sublimation`, `tension` | a paused feedback node with `settle` stops changing after its time, by a unit test |
+
+## Past level 35
+
+The spec's levels 36 to 41, from `compat.py drift` on 2026-12-31 (live 0.41.0). The skill `plexamp-compatibility` develops them, lowest
+first, each with its own reference skin; the names each lacks are `compat.py gaps --status missing`. No corpus skin uses one yet. An input added here
+must not take a name from a skin that already has a variable of that name (0.38.1).
+
+| ID | Item | Skins | Exit |
+|---|---|---|---|
+| P60 | **Level 36: lyrics, word by word.** The `lyrics` node, a `repeat` `of` `lyrics` or `words` (`item.progress`, `item.age`, `item.gap`), `sung`, `eachWord`, `anchor`, `browse` and `browsing`; on any text `minSize` and `"wrap": "even"`, and Chinese and Japanese wrapping. The words come from the app's own lyrics (`skills/lyrics`), a line at a time unless the source has word times | 0 | `l36-lyrics.json` passes here and in Plexamp 5.1.0-beta.2 or later |
+| P61 | **Level 37: the lyrics key.** The action `lyrics` and the input `lyricsOn`, remembered across skins; hidden for a track with no timed lyrics; `ends`. Needs P60 | 0 | `l37-lyrics-key.json` passes here and in Plexamp 5.1.0-beta.3 or later |
+| P62 | **Level 38: the library, screens and two fingers.** `lists`, `browse`, `pick`, `picked`, `back`, `unpick`, `open`, `screens` and `show`, `pinch`, `dragScroll`, `thumb`, `inset`, `axis`, `stretch`, `"when": "touch"`; `album.*` and `artist.*`; `rateAlbum`, `rateArtist`, a `rating`'s `for`. Needs a choice from the user: which of NullPlayer's libraries fills a list when the track is not Plex's. The album and artist values, `axis` and `stretch` don't wait for it | 0 | `l38-*.json`, one a part, pass here and in Plexamp 5.1.0-beta.4 or later |
+| P63 | **Level 39: dotted names.** Every player value also as `player.<name>`, and `player.guestDj`, `""` here, with `{guestDjName}`; right-to-left text. A skin written for this level doesn't compile without the dotted names | 0 | `l39-names.json` passes here and in Plexamp 5.1.0-beta.4 or later |
+| P64 | **Level 40: a list `by` the track,** or by the first of several that has any. Needs P62 | 0 | `l40-lists.json` passes here and in Plexamp 5.1.0-beta.5 or later |
+| P65 | **Level 41: what is playing from, plays, reduced motion.** `playingFrom.title`, `playingFrom.kind`, `showPlayingFrom`; `item.plays`, `item.lastPlayed` and the same on `queue[i]`; `player.reducedMotion`, the Mac's Reduce Motion setting | 0 | `l41-inputs.json` passes here and in Plexamp 5.1.0-beta.6 or later |
