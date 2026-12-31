@@ -934,6 +934,7 @@ class ContextMenuBuilder {
         // Below the families and Next/Previous Skin: the MCP `skin` tool fires the first of equally close rows.
         MainActor.assumeIsolated {
             uiMenu.addItem(favoriteSkinsMenuItem(skins: SkinCatalog.localSkins(), favorites: SkinFavorites()))
+            uiMenu.addItem(skinPerSongMenuItem(.shared))
         }
         uiMenu.addItem(.separator())
         let certifiedSkins = NSMenuItem(title: "Browse NullPlayer Certified Skins...",

@@ -54,12 +54,12 @@ final class SkinFavoritesTests: XCTestCase {
         let skins = [skin("Aqua"), skin("Bento", .winampModern), skin("Plain")]
         let empty = try XCTUnwrap(ContextMenuBuilder.favoriteSkinsMenuItem(skins: skins, favorites: favorites).submenu)
         XCTAssertEqual(empty.items.filter { !$0.isSeparatorItem && $0.isEnabled }.map(\.title),
-                       ["This Skin Can’t Be a Favorite", "Next Favorite", "Previous Favorite", "Change Skin with Each Song"],
+                       ["This Skin Can’t Be a Favorite", "Next Favorite", "Previous Favorite"],
                        "no favorites to pick; the commands stay enabled, or their keys are dead until the menu is next opened")
         skins.prefix(2).forEach(favorites.toggle)
         let menu = try XCTUnwrap(ContextMenuBuilder.favoriteSkinsMenuItem(skins: skins, favorites: favorites).submenu)
         XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "---" : $0.title },
-                       ["This Skin Can’t Be a Favorite", "---", "Next Favorite", "Previous Favorite", "Change Skin with Each Song",
+                       ["This Skin Can’t Be a Favorite", "---", "Next Favorite", "Previous Favorite",
                         "---", "Aqua (Classic)", "Bento (Modern)"])
         XCTAssertEqual(menu.items.last?.action, #selector(MenuActions.selectNextSkin), "picks the skin as its family's row does")
     }

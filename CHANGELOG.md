@@ -17,8 +17,8 @@
   **Song-shaped** draws the track's loudness round the player, and seeks. **Solid** is a thick slab with the queue on its back, and **Gatefold**
   a record sleeve that opens, folds both ways and turns in your hand, with the artist and title down its spine when shut. **Diorama** stands the player out from a board you can turn, and **Scatter** cuts it into pieces to
   put where you like, or close. One choice goes for every Plexamp skin that can take it, or give each its own (#1369).
-- **A new skin with each song.** **Skins ▸ Favorites ▸ Change Skin with Each Song** changes to another of your favorite
-  skins, of any family, when a new song starts: **In Order** or **Random**. Off by default (#1364).
+- **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
+  when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
 
 ### Fixes and improvements
 
