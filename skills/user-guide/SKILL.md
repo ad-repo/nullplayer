@@ -108,9 +108,15 @@ resize handles and shade buttons do nothing on the cube.
 Every face keeps playing while it turns, and the faces share one Media Library and one visualizer;
 each face keeps its own open tab and its own library view (Artists, Albums, Data…).
 
+### Window Toys
+
+**Windows ▸ Window Toys**, and in the player's right-click menu: **Marble Mode** (⇧⌘M), **Balloon Mode** (⇧⌘B) and **Tamagotchi Mode** (⇧⌘T).
+One is on at a time; it and Window Toys are ticked. Right-click a marble, balloon or the egg for that mode's own menu, with the player's whole menu under
+**NullPlayer** at its end.
+
 ### Marble Mode
 
-**Windows ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** (**⇧⌘M**, again to
+**Windows ▸ Window Toys ▸ Marble Mode**, or the player's right-click menu, in every skin mode. **Drop Marbles Now** (**⇧⌘M**, again to
 bring them back, while NullPlayer is the front app) turns each open window into a marble that goes on playing that
 window, visualizers included (not video or a web page; with Reduce Motion on, a still picture); drag to toss, right-drag or ⌥-drag to turn one where it stands
 (flick to leave it spinning), double-click any marble (or click the Dock icon, or open
@@ -118,12 +124,24 @@ an audio file from Finder, or **Bring Windows Back**) to restore them all. **Whe
 NullPlayer; it waits while video plays, a window is full screen or a dialog is open. **Marble Style** ▸ Glass,
 Full Face (the window fills the marble, its long side cut off), Cat's-Eye, Steel. **Marble Size** ▸ Extra Small, Small, Medium, Large. **Tilt With This Mac** (Apple silicon
 MacBooks): gravity follows the Mac. The Dock blocks marbles, and lifts those above it when it slides in.
+**Next Game** (**⇧⌘G**, while NullPlayer is the front app, which grabbing a marble makes it; drops the marbles if they are not out) or **Game** ▸ Off, Hoops, Bubble Pop puts a game among the marbles, with
+the score and the saved hi-score at the top of the screen, as on an arcade machine; it has no clock. **Hoops**: a tossed marble that falls through the hoop scores 100, or 200 off a wall or the top, and the
+hoop moves; let go within 150 points of it, it scores nothing. **Bubble Pop**: the first bubble of a toss scores 100, the second 200 and so on; popped ones grow back. With Reduce Motion on, a score brings only still words.
 See `marble-mode`.
+
+### Balloon Mode
+
+**Windows ▸ Window Toys ▸ Balloon Mode**, or the player's right-click menu, in every skin mode. **Release Balloons Now** (**⇧⌘B**, again to bring
+the windows back, while NullPlayer is the front app) turns each open window into a coloured balloon, with that window
+live on its front, which rises and gathers under the menu bar. Everything else is as in Marble Mode: toss, turn (right-drag or ⌥-drag; flick to spin, after which it rights itself), double-click to restore,
+**When Idle**, **Balloon Size**, each set apart from the marbles'. **Balloon Style** ▸ Latex, Foil, Hot Air (striped, with a basket). **Helium Lift** ▸ Slow, Medium, Fast: how fast they rise.
+**Inflation** ▸ Full (to the top), High, Half, Low, or Mixed Heights (each its own): how high they float; below Full they drift about there. **Tilt and Breezes From This Mac** (Apple silicon MacBooks): they rise to the highest side, and moving the
+Mac makes a wind that blows them the other way, stronger the faster it moves. See `marble-mode`.
 
 ### Tamagotchi Mode
 
-**Windows ▸ Tamagotchi Mode ▸ Turn Into Tamagotchi**, or the player's right-click menu, in every skin mode. The windows give way
-to one egg: drag it anywhere, right-click for the player's menu, double-click the shell to bring the windows back. It
+**Windows ▸ Window Toys ▸ Tamagotchi Mode ▸ Turn Into Tamagotchi**, or the player's right-click menu, in every skin mode. The windows give way
+to one egg: drag it anywhere, right-click for its menu (the player's own menu is under **NullPlayer** in it), double-click the shell to bring the windows back. It
 hatches after 30 seconds of music, rocking and cracking as it gets there. After that it eats whatever you listen to, as it plays, in the
 mode or out of it; a finished track also cheers it up, and a video feeds it once it ends. Notes are its food, hearts its mood; both run down while it is awake (7:00 to 23:00). With nothing to eat
 for 4 days it is sick, which any meal cures; after 7 it dies. The left button shows its stats, the middle one greets it (or
@@ -1046,6 +1064,9 @@ visual mode.
 - **X / C / V**: Play / Pause / Stop
 - **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
+- **⇧⌘B**: Release the balloons, or bring the windows back ([Balloon Mode](#balloon-mode); in every skin and window)
+- **⇧⌘T**: Turn into the Tamagotchi, or bring the windows back ([Tamagotchi Mode](#tamagotchi-mode); in every skin and window)
+- **⇧⌘G**: Next marble game: Hoops, Bubble Pop, none ([Marble Mode](#marble-mode); drops the marbles first)
 - **⇧⌘M**: Drop the marbles, or bring the windows back ([Marble Mode](#marble-mode); in every skin and window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%

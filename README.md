@@ -61,7 +61,7 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 - Sonos content filtering for unsupported lossless formats and improved playlist support
 - Sonos Rooms window for picking cast rooms and setting each room's volume individually
 - Drag-and-drop, macOS Now Playing integration, and [Discord Music Presence](https://github.com/ungive/discord-music-presence)
-- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets; ⇧⌘M drops the windows as marbles and brings them back
+- Keyboard: ←/→ seek 5 seconds and ↑/↓ set the volume in every skin's main window; ⌘-arrows step the visualization and its presets; ⇧⌘M drops the windows as marbles and brings them back; ⇧⌘B does the same with balloons, and ⇧⌘T with the Tamagotchi
 - **Check for Updates…** in the nullPlayer menu
 - Control from outside the app:
   - Headless CLI for querying libraries, playback, and routing to local outputs or cast devices, full color terminal cover art rendering
@@ -113,8 +113,9 @@ No Winamp, Windows Media Player, Sonique, AIMP or Plexamp skins or Audion faces 
 Every window docks and snaps with the player and takes on the host skin's look. Open them from the **Windows** menu.
 
 - Visualizations — ProjectM (100 presets included), Geiss, Tripex, AVS (with preset editor), Goom, Corona and Smear ports, NullPlayer-Fractal and NullPlayer-Fluid ([details](#visualization-support))
-  - Marble Mode (**Windows ▸ Marble Mode**): the windows turn into 3D marbles you can toss and spin (right-drag or ⌥-drag), each still playing its window and visualizer, from the menu, with ⇧⌘M or after a while idle; double-click one to bring them back
-  - Tamagotchi Mode (**Windows ▸ Tamagotchi Mode**): the player turns into an egg with a virtual pet that eats what you play, grows up, and dies of neglect; add your own pets in the Codex pet format
+  - Marble Mode (**Windows ▸ Window Toys ▸ Marble Mode**): the windows turn into 3D marbles you can toss and spin (right-drag or ⌥-drag), each still playing its window and visualizer, from the menu, with ⇧⌘M or after a while idle; double-click one to bring them back. ⇧⌘G plays Hoops or Bubble Pop with them
+  - Balloon Mode (**Windows ▸ Window Toys ▸ Balloon Mode**): the same with latex, foil or hot air balloons, which rise and gather at the top of the screen, and which a breeze blows about when you move an Apple silicon MacBook; from the menu, with ⇧⌘B or after a while idle
+  - Tamagotchi Mode (**Windows ▸ Window Toys ▸ Tamagotchi Mode**): the player turns into an egg with a virtual pet that eats what you play, grows up, and dies of neglect; add your own pets in the Codex pet format
   - Viz Cube: six visualizations on the faces of a cube you turn by dragging or with ⌘-arrow
   - Dancer (right-click ▸ **Dancer**): a 3D figure that dances to the beat over any visualization in the Visualizations window and on the Viz Cube
 - Lyrics — the playing track's lyrics from its server, a `.lrc` beside the file or the file's tags; timed lyrics follow the music line by line, word by word where the file has word timings, with optional LRCLIB search

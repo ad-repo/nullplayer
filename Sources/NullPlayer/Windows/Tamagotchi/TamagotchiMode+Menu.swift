@@ -2,8 +2,15 @@ import AppKit
 import UniformTypeIdentifiers
 
 extension TamagotchiMode {
-    /// **Tamagotchi Mode ▸**, for the Windows menu and the player's right-click menu.
+    /// **Tamagotchi Mode ▸**, for **Window Toys ▸** in the Windows menu and the player's right-click menu.
     static func menuItem() -> NSMenuItem {
+        let item = submenuItem(title, rowsMenu())
+        item.state = shared.isActive ? .on : .off
+        return item
+    }
+
+    /// The rows of that submenu, which the pet's right-click menu shows too.
+    static func rowsMenu() -> NSMenu {
         let mode = shared, keeper = PetKeeper.shared
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -11,6 +18,8 @@ extension TamagotchiMode {
         let turn = ClosureMenuItem(title: mode.isActive ? "Bring Windows Back" : "Turn Into Tamagotchi") {
             mode.isActive ? WindowStandIn.current?.restore() : mode.enter()
         }
+        turn.keyEquivalent = "t"
+        turn.keyEquivalentModifierMask = [.command, .shift]
         turn.isEnabled = mode.isActive || WindowStandIn.canBegin
         menu.addItem(turn)
 
@@ -41,7 +50,7 @@ extension TamagotchiMode {
         let lcd = ClosureMenuItem(title: "LCD Look") { mode.isLCD.toggle() }
         lcd.state = mode.isLCD ? .on : .off
         menu.addItem(lcd)
-        return submenuItem(title, menu)
+        return menu
     }
 
     private static func summary(_ life: PetLife) -> String {

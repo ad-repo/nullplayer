@@ -15,58 +15,94 @@ enum MarbleSize: String, CaseIterable {
     }
 }
 
-/// Marble mode: after a while untouched, or from the menu, every NullPlayer window turns into a marble
+/// Marble mode, and Balloon mode, which is the same with balloons that rise (`MarbleKind`): after a while untouched, or from the menu, every NullPlayer window turns into a marble
 /// that drops to the bottom of the player's screen. A double-click on any marble brings them all back.
 /// `WindowStandIn` hides the windows and brings them back.
 final class MarbleMode {
-    static let shared = MarbleMode()
+    static let shared = MarbleMode(.marble)
+    static let balloons = MarbleMode(.balloon)
 
     static let idleChoices = [1, 5, 10, 30]
-    private static let idleKey = "marbleIdleMinutes"
-    private static let styleKey = "marbleStyle"
-    private static let sizeKey = "marbleSize"
-    private static let tiltKey = "marbleFollowsTilt"
+
+    let kind: MarbleKind
+    private var idleKey: String { kind.rawValue + "IdleMinutes" }
+    private var styleKey: String { kind.rawValue + "Style" }
+    private var sizeKey: String { kind.rawValue + "Size" }
+    private var liftKey: String { kind.rawValue + "Lift" }
+    private var inflationKey: String { kind.rawValue + "Inflation" }
+    private var tiltKey: String { kind.rawValue + "FollowsTilt" }
 
     private var overlay: MarbleOverlay?
     private var feed: MarbleFeed?
     /// The MacBook's motion sensor, on only while there are marbles to feel it.
     private var tilt: MarbleTilt?
-    private var watch: Timer?
-    private var inputMonitor: Any?
-    private var lastInput = ProcessInfo.processInfo.systemUptime
+    /// One idle watch for both kinds: one clock, one input monitor, one timer (`startIdleWatch`).
+    private static var watch: Timer?
+    private static var inputMonitor: Any?
+    /// One clock for both kinds: the windows one has just given back are not idle to the other.
+    private static var lastInput = ProcessInfo.processInfo.systemUptime
+
+    private init(_ kind: MarbleKind) { self.kind = kind }
 
     var isActive: Bool { overlay != nil }
 
     /// Minutes NullPlayer must be left alone before its windows drop; 0 is off.
     var idleMinutes: Int {
-        get { UserDefaults.standard.integer(forKey: Self.idleKey) }
+        get { UserDefaults.standard.integer(forKey: idleKey) }
         set {
-            UserDefaults.standard.set(newValue, forKey: Self.idleKey)
-            updateWatch()
+            UserDefaults.standard.set(newValue, forKey: idleKey)
+            Self.updateWatch()
         }
     }
 
     var style: MarbleStyle {
-        get { UserDefaults.standard.string(forKey: Self.styleKey).flatMap(MarbleStyle.init) ?? .glass }
+        get { UserDefaults.standard.string(forKey: styleKey).flatMap(MarbleStyle.init).flatMap { $0.kind == kind ? $0 : nil } ?? kind.styles[0] }
         set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: Self.styleKey)
+            UserDefaults.standard.set(newValue.rawValue, forKey: styleKey)
             overlay?.setStyle(newValue)
         }
     }
 
     var size: MarbleSize {
-        get { UserDefaults.standard.string(forKey: Self.sizeKey).flatMap(MarbleSize.init) ?? .medium }
+        get { UserDefaults.standard.string(forKey: sizeKey).flatMap(MarbleSize.init) ?? .medium }
         set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: Self.sizeKey)
+            UserDefaults.standard.set(newValue.rawValue, forKey: sizeKey)
             overlay?.setMarbleSize(newValue)
         }
     }
 
-    /// Tilting a MacBook tilts the marbles' gravity. On by default.
-    var followsTilt: Bool {
-        get { UserDefaults.standard.object(forKey: Self.tiltKey) as? Bool ?? true }
+    /// Only balloons have it.
+    var lift: BalloonLift {
+        get { UserDefaults.standard.string(forKey: liftKey).flatMap(BalloonLift.init) ?? .medium }
         set {
-            UserDefaults.standard.set(newValue, forKey: Self.tiltKey)
+            UserDefaults.standard.set(newValue.rawValue, forKey: liftKey)
+            overlay?.setLift(newValue.scale)
+        }
+    }
+
+    /// Only balloons have it.
+    var inflation: BalloonInflation {
+        get { UserDefaults.standard.string(forKey: inflationKey).flatMap(BalloonInflation.init) ?? .full }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: inflationKey)
+            overlay?.setInflation(newValue)
+        }
+    }
+
+    /// The game being played with the marbles. Only marbles have it, and only while they are out.
+    var game: MarbleGameKind? { overlay?.game }
+
+    /// Goes over to `kind`, or with nil to no game. A game drops the marbles if they are not out yet.
+    func play(_ kind: MarbleGameKind?) {
+        if !isActive, kind != nil { drop() }
+        overlay?.setGame(kind)
+    }
+
+    /// Tilting a MacBook tilts the marbles' gravity, and moving it blows balloons about. On by default.
+    var followsTilt: Bool {
+        get { UserDefaults.standard.object(forKey: tiltKey) as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: tiltKey)
             updateTilt()
         }
     }
@@ -76,54 +112,60 @@ final class MarbleMode {
         let wanted = isActive && followsTilt
         if wanted, tilt == nil {
             tilt = MarbleTilt()
-            tilt?.start { [weak self] gravity in
+            tilt?.start(onChange: { [weak self] gravity in
                 #if DEBUG
                 NSLog("Marble: gravity %.2f, %.2f, %.2f", gravity.x, gravity.y, gravity.z)
                 #endif
-                self?.overlay?.setGravity(gravity)
-            }
+                self?.overlay?.setGravity(gravity, seat: self?.tilt?.seat ?? 0)
+            }, onWind: kind.physics.rises ? { [weak self] in self?.overlay?.setWind($0) } : nil)
         } else if !wanted, let sensor = tilt {
             sensor.stop()
             tilt = nil
             overlay?.setGravity([0, -1, 0])
+            overlay?.setWind(.zero)
         }
     }
 
-    /// Once, when the launch has put its windows up.
-    func start() {
-        let center = NotificationCenter.default
+    /// Once, at launch, when the windows are up.
+    static func startIdleWatch() {
         // A menu's events reach no monitor.
-        center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in self?.noteInput() }
-        updateWatch()
+        NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { _ in noteInput() }
+        Self.updateWatch()
     }
 
-    private func noteInput() { lastInput = ProcessInfo.processInfo.systemUptime }
+    private static func noteInput() { lastInput = ProcessInfo.processInfo.systemUptime }
 
-    private func updateWatch() {
+    private static func updateWatch() {
         noteInput()
-        if idleMinutes > 0, inputMonitor == nil {
+        let watching = shared.idleMinutes > 0 || balloons.idleMinutes > 0
+        if watching, inputMonitor == nil {
             inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown, .otherMouseDown,
-                                                                      .mouseMoved, .leftMouseDragged, .scrollWheel, .keyDown]) { [weak self] event in
-                self?.noteInput()
+                                                                      .mouseMoved, .leftMouseDragged, .scrollWheel, .keyDown]) { event in
+                noteInput()
                 return event
             }
-        } else if idleMinutes == 0, let monitor = inputMonitor {
+        } else if !watching, let monitor = inputMonitor {
             NSEvent.removeMonitor(monitor)
             inputMonitor = nil
         }
-        guard idleMinutes > 0 else {
+        guard watching else {
             watch?.invalidate()
             watch = nil
             return
         }
         guard watch == nil else { return }
-        // The default mode only: an open menu or a drag holds the clock.
-        watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        // In the default run loop mode only: an open menu or a drag holds the clock.
+        watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in tick() }
     }
 
-    private func tick() {
+    /// The first kind whose idle minutes have passed drops its windows. The second then finds the windows already away.
+    private static func tick() {
         guard WindowStandIn.current == nil else { return }
-        if WindowStandIn.blockers.allowsIdleDrop(idle: ProcessInfo.processInfo.systemUptime - lastInput, minutes: idleMinutes) { drop() }
+        let idle = ProcessInfo.processInfo.systemUptime - lastInput
+        for mode in [shared, balloons] where WindowStandIn.blockers.allowsIdleDrop(idle: idle, minutes: mode.idleMinutes) {
+            mode.drop()
+            return
+        }
     }
 
     // MARK: - Dropping and restoring
@@ -140,8 +182,13 @@ final class MarbleMode {
         }
         guard !shown.isEmpty else { return standIn.abandon() }
         let sources = shown.map(\.window), pictures = shown.map(\.marble)
-        let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size) { standIn.restore() }
+        let overlay = MarbleOverlay(screen: screen, windows: pictures, style: style, marbleSize: size,
+                                    menu: { [unowned self] in WindowToys.contextMenu(for: rowsMenu()) }) { standIn.restore() }
         self.overlay = overlay
+        if kind.physics.rises {
+            overlay.setLift(lift.scale)
+            overlay.setInflation(inflation)
+        }
         if isLive {
             feed = MarbleFeed(windows: sources, style: { [unowned self] in style }, onPicture: { [weak overlay] index, picture in
                 overlay?.setPicture(picture, of: index)
@@ -152,17 +199,19 @@ final class MarbleMode {
             self?.feed?.start()
         }
         updateTilt()
-        NSLog("Marble: dropped %d windows, style %@", pictures.count, style.rawValue)
+        NSLog("%@: dropped %d windows, style %@", kind.title, pictures.count, style.rawValue)
     }
 
     private func takeMarblesAway() {
         guard let overlay else { return }
+        // Before the overlay goes: it has to stop the game's scores, which it alone would still take.
+        overlay.setGame(nil)
         self.overlay = nil
         feed?.stop()
         feed = nil
         overlay.dismiss()
-        updateWatch()
+        Self.updateWatch()
         updateTilt()
-        NSLog("Marble: windows restored")
+        NSLog("%@: windows restored", kind.title)
     }
 }
