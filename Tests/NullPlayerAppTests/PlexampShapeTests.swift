@@ -166,6 +166,10 @@ final class PlexampShapeTests: XCTestCase {
         var top = PlexampShapePointer(point: CGPoint(x: PlexampSongRing.room + size.width, y: PlexampSongRing.room + size.height / 2), screen: .zero, time: 0, player: size)
         XCTAssertFalse(ring.press(top), "a stream can't be sought in")
         top.canSeek = true
+        XCTAssertTrue(ring.seeks(top), "an outline press is a seek, so no edge takes it")
+        var inside = top
+        inside.point = CGPoint(x: PlexampSongRing.room + size.width / 2, y: PlexampSongRing.room + size.height / 2)
+        XCTAssertFalse(ring.seeks(inside))
         XCTAssertTrue(ring.press(top))
         XCTAssertEqual(try XCTUnwrap(ring.scrub), 0.25, accuracy: 0.02)
         ring.release(top)
@@ -858,6 +862,8 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertTrue(CGRect(x: 280, y: 215, width: 20, height: 25).contains(end), "\(end)")
         let low = try XCTUnwrap(PlexampSkinMainView.spot(for: strip, on: surface, view: view, in: CGRect(x: 0, y: 0, width: 400, height: 150)))
         XCTAssertTrue(CGRect(x: 280, y: 130, width: 20, height: 20).contains(low), "\(low)")
+        // An area off the sheet and the scrap: their intersection is null, which must not be converted to whole points.
+        XCTAssertNil(PlexampSkinMainView.spot(for: strip, on: surface, view: view, in: CGRect(x: 0, y: 0, width: 20, height: 20)))
     }
 
     /// The edges and corners of what is seen take hold, an inner edge doesn't, and a drag moves those sides alone.

@@ -15,11 +15,13 @@ import AppKit
         guard !moves.isEmpty, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return advance(to: 1) }
         // The window is fitted as this begins, which can take several frames' time: that holds it up, and isn't leapt over.
         var last = ProcessInfo.processInfo.systemUptime, time: TimeInterval = 0
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] running in
+            // Released mid-glide: nothing is left to move, so the run loop must not keep it firing.
+            guard let self else { return running.invalidate() }
             let now = ProcessInfo.processInfo.systemUptime
             time += min(now - last, 1.0 / 60)
             last = now
-            MainActor.assumeIsolated { self?.advance(to: time / Self.duration) }
+            MainActor.assumeIsolated { self.advance(to: time / Self.duration) }
         }
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)

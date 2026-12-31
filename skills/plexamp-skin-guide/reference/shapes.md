@@ -55,7 +55,8 @@ range, or a loud record is a plain ring; a stream, or a track not analysed yet, 
 and is lit in the cover's accent (`artAccent`).
 
 A press on the outline where the skin has no control seeks (`share(at:)`, `Gesture.outline`), a drag goes on round it from
-anywhere, and one inside it drags the window.
+anywhere, and one inside it drags the window. Its edges don't resize where they seek (`seeks`), so the
+strip's corner does, or any edge for a stream.
 
 ## Solid and Gatefold
 
@@ -168,7 +169,8 @@ row would be missed between its words and the click go to the app behind. Not un
   a bug in a shape.
 - A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end, and over another
   piece that lies on top of it. A new press stops a turn that is running on (`PlexampTurning.hold`); a drag keeps its momentum.
-- **A slow skin doesn't hold the shape up** (`PlexampTurns`): at a tick that finds the skin's frame still being drawn, a shape turned by hand is
+- **A slow skin doesn't hold the shape up** (`PlexampTurns`): a turn that is still running when the skin or shape changes (a same-name
+  reload too: `changed()` bumps `generation`) is not shown once the change is in. At a tick that finds the skin's frame still being drawn, a shape turned by hand is
   drawn alone, with the skin as last painted, and that frame's own picture is dropped when it is in. Measured on Apollonian (18 ms a frame,
   debug build): the shape at 58 fps, the skin at 50. Holding the skin still instead was tried and disliked. `PLEXAMP_FRAME_LOG` logs these as `PLEXAMP_TURN`.
 - Reading the outline takes some 80 ms (an earlier measure) and the strip's place (`spot`) some 6 ms in a debug build (measured 2026-12-31 at 960×640), so both are read once for a still shape
@@ -196,6 +198,7 @@ row would be missed between its words and the click go to the app behind. Not un
   - The shadow is a window of its own, which is carried along as this one changes: it is away until the window is fitted, and fades in.
   - Setting the window's size takes the outline off; moving, redrawing and hiding it don't. It takes 0.15 ms.
   - It is fitted a tick after its edges are read: a docked window let go of in the same turn is still carried along.
+    A new skin's edges are read the same way, so a skin change refits it too (`takeEdges` gives the window its room back first).
   - The window's content view is `PlexampWindowContent`, not the player's view: what is asked of a content view (`dockingInsets`) it passes on.
 - **Sized by its own edges** (`PlexampShapeResize`): 6 points inside what is seen, 18 at a corner, the opposite side staying. A control or the page that
   folds keeps an edge, not a corner. Gatefold and Solid keep their proportions. Drags are measured from the press's own place: by the time a big player
@@ -207,7 +210,8 @@ row would be missed between its words and the click go to the app behind. Not un
   window with its parent's origin, so `setPlayerFrame` puts each docked window back where it was after the room changes.
 
 - The side a shape is left on (the sleeve shut, the slab on its back) is kept for each shape
-  (`plexampShapeTurned.<shape>`, `motionAsLeft`), as each change of shape makes its `motion` anew.
+  (`plexampShapeTurned.<shape>`, `motionAsLeft`), as each change of shape makes its `motion` anew. It is kept when the turn comes to
+  rest (a flick's inertia runs on past the release), when the shape changes mid-turn, and on quit (`keepShapeSide`).
 
 ## Adding a shape
 

@@ -29,6 +29,7 @@ final class PlexampSongRing: PlexampShapeMotion {
     }
     func drag(_ pointer: PlexampShapePointer) { scrub = share(at: pointer.point, isHeld: true) }
     func release(_ pointer: PlexampShapePointer) { scrub = nil }
+    func seeks(_ pointer: PlexampShapePointer) -> Bool { pointer.canSeek && share(at: pointer.point, isHeld: false) != nil }
 
     /// How far through the track the outline is at a window point; nil away from it, unless a press on it has got there.
     func share(at point: CGPoint, isHeld: Bool) -> Double? {

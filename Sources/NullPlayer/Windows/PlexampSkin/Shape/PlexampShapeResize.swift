@@ -6,9 +6,10 @@ extension PlexampSkinMainView {
     /// Which sides a drag moves: x -1 the left and 1 the right, y -1 the top and 1 the bottom.
     struct Sides: Equatable { var x = 0, y = 0 }
 
-    /// The sides a press here takes hold of. A control or the shape's own part (the page that folds) keeps the press, but not at a corner.
+    /// The sides a press here takes hold of. A control or the shape's own part (the page that folds) keeps the press, but
+    /// not at a corner. A seek keeps it anywhere: most of a round outline is a corner.
     func sides(under event: NSEvent) -> Sides? {
-        guard shape != .boxed, !isShapeTurning, pictureSize == bounds.size, let surface = shownSurface,
+        guard shape != .boxed, !isShapeTurning, !shapeSeeks(event), pictureSize == bounds.size, let surface = shownSurface,
               let sides = Self.sides(at: convert(event.locationInWindow, from: nil), on: surface, view: bounds.size) else { return nil }
         return sides.x != 0 && sides.y != 0 || !shapeGrabs(event) && hit(viewPoint(event)) == nil ? sides : nil
     }

@@ -45,6 +45,8 @@ extension PlexampSkinMainView {
 
     /// Whether the shape takes a press here even over a control.
     func shapeGrabs(_ event: NSEvent) -> Bool { motion?.grabs(shapePointer(event)) ?? false }
+    /// Whether a press here seeks the track, on the shape's own outline.
+    func shapeSeeks(_ event: NSEvent) -> Bool { motion?.seeks(shapePointer(event)) ?? false }
 
     /// A press on no control: on a shape's own part, or it drags the window.
     func pressShape(_ event: NSEvent) {
@@ -141,6 +143,11 @@ extension PlexampSkinMainView {
         drawFrame()
     }
 
+    /// Keeps the side the shape is on, for the next time it is worn.
+    func keepShapeSide() {
+        if let motion { shape.keepSide(of: motion) }
+    }
+
     /// Turns a shape that has another side to it, or back; false where the shape has none.
     func turnShape() -> Bool {
         guard let motion, motion.turnTitle != nil else { return false }
@@ -227,6 +234,8 @@ extension PlexampSkinMainView {
         // A cell more on each side: well inside the edge.
         let w = Int((size.width / step).rounded(.up)) + 2, h = Int((size.height / step).rounded(.up)) + 2
         let area = area.intersection(CGRect(x: seen.minX / ratio, y: seen.minY / ratio, width: seen.width / ratio, height: seen.height / ratio).insetBy(dx: -step, dy: -step))
+        // Null where the window's opaque part is off the screen: its infinite corners would trap converting to Int.
+        guard !area.isEmpty else { return nil }
         let left = max(0, Int((area.minX / step).rounded(.up))), top = max(0, Int((area.minY / step).rounded(.up)))
         let right = min(columns, Int(area.maxX / step)) - w, bottom = min(rows, Int(area.maxY / step)) - h
         guard left <= right, top <= bottom else { return nil }

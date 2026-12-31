@@ -13,6 +13,8 @@ extension PlexampSkinMainView {
     /// not with the track: the windows docked to the player follow its edges.
     func takeEdges() {
         readOutline = nil
+        // Another skin in the same pose: the window is fitted again a tick on (`fitWindow`), and has its room until then.
+        unfitWindow()
         // The song's outline stands out from the player's own edges, here and there and ever less: docked by it, a window would
         // have a gap to the rest of it.
         if shape == .songShaped {

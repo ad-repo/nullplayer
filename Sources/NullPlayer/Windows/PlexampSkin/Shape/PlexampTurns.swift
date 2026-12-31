@@ -7,9 +7,17 @@ final class PlexampTurns {
     var planes: PlexampPlanes?
     /// Whether the shape has moved on since the frame being drawn began: that one's picture is then not shown.
     var isAhead = false
+    /// Counts each change of skin or shape, a same-name reload included: a turn that was started before one is not shown after it.
+    private(set) var generation = 0
     fileprivate var inFlight = false
     fileprivate let queue = DispatchQueue(label: "NullPlayer.PlexampTurns", qos: .userInteractive)
     fileprivate let state = PlexampFrameState(log: "PLEXAMP_TURN")
+
+    /// The skin or the shape has changed: the skin's planes are gone, and so is any turn still under way.
+    func changed() {
+        planes = nil
+        generation += 1
+    }
 }
 
 extension PlexampSkinMainView {
@@ -22,7 +30,7 @@ extension PlexampSkinMainView {
         // The cover is only painted where it shows.
         guard meshes != shown?.meshes, planes[.cover] != nil || !meshes.contains(where: { $0.plane == .cover }) else { return }
         if fittedMeshes != nil { unfitWindow() }
-        let turns = turns, size = bounds.size, flat = flatSize, shape = shape, name = skin?.name
+        let turns = turns, size = bounds.size, flat = flatSize, shape = shape, name = skin?.name, generation = turns.generation
         let pixelRatio = Self.pixelRatio(backing: Double(window?.backingScaleFactor ?? 2), resizing: false)
         turns.inFlight = true
         turns.queue.async { [weak self] in
@@ -31,7 +39,7 @@ extension PlexampSkinMainView {
             turns.state.log.note(CFAbsoluteTimeGetCurrent() - started, dropped: surface == nil)
             DispatchQueue.main.async {
                 turns.inFlight = false
-                guard let self, let surface, self.shape == shape, self.skin?.name == name, self.pictureSize == size, self.bounds.size == size else { return }
+                guard let self, let surface, turns.generation == generation, self.shape == shape, self.skin?.name == name, self.pictureSize == size, self.bounds.size == size else { return }
                 self.show(surface, turnedTo: meshes)
             }
         }

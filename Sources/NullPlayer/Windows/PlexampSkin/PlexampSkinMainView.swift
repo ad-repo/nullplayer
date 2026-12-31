@@ -102,7 +102,7 @@ final class PlexampSkinMainView: NSView {
             areEdgesStale = true
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             frameState.stage = stage
-            turns.planes = nil
+            turns.changed()
             lastKept = stage?.machine.kept ?? [:]
             shown = nil
             actions = []
@@ -121,8 +121,10 @@ final class PlexampSkinMainView: NSView {
     var shape = PlexampSkinShape.boxed {
         didSet {
             guard shape != oldValue else { return }
+            // Still on its way when the shape changes: the side it was on is kept for the old shape, while `motion` is its.
+            if let motion { oldValue.keepSide(of: motion) }
             settle()
-            turns.planes = nil
+            turns.changed()
             seenInside = NSEdgeInsets()
             areEdgesStale = true
             fittedMeshes = nil
@@ -461,7 +463,10 @@ final class PlexampSkinMainView: NSView {
             actions += done.actions
             return
         }
+        let wasStill = isShapeStill
         isShapeStill = done.shown?.meshes == shown?.meshes
+        // A turn that has run on past its release is kept where it comes to rest, not where it was let go.
+        if isShapeStill, !wasStill { keepShapeSide() }
         if let snapshot = done.shown {
             let isMoving = motion != nil && shape.outlineInterval == nil && !shape.drawsShadow && snapshot.meshes != shown?.meshes
             if isMoving { hideMovingShadow() }

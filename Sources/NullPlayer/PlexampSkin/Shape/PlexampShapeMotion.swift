@@ -20,6 +20,8 @@ protocol PlexampShapeMotion: AnyObject {
     func release(_ pointer: PlexampShapePointer)
     /// Where in the track the press has got to, on a part that seeks.
     var scrub: Double? { get }
+    /// Whether a press here is a seek of the track, which an edge of the window must not take from it.
+    func seeks(_ pointer: PlexampShapePointer) -> Bool
 
     /// The room round the player where that is the shape's own to say, not `PlexampSkinShape.room`.
     var ownRoom: PlexampShapeMargins? { get }
@@ -36,6 +38,7 @@ extension PlexampShapeMotion {
     func drag(_ pointer: PlexampShapePointer) {}
     func release(_ pointer: PlexampShapePointer) {}
     var scrub: Double? { nil }
+    func seeks(_ pointer: PlexampShapePointer) -> Bool { false }
     var ownRoom: PlexampShapeMargins? { nil }
     func makeRoom(spare: CGFloat) -> Bool { false }
 }
