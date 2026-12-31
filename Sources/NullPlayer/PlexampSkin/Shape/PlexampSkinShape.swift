@@ -54,6 +54,9 @@ enum PlexampSkinShape: String, CaseIterable {
         }
     }
 
+    /// Whether a plain drag is the shape's own (it turns, folds or moves a piece), so ⌘-drag moves the window, as for the cube.
+    var takesDrags: Bool { isHalved || self == .scatter }
+
     /// Whether the flat player is two halves side by side, the player and its queue, each to go on a face of its own.
     var isHalved: Bool { self == .solid || self == .gatefold }
 

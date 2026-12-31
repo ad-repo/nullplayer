@@ -5,6 +5,10 @@ import AppKit
 /// `gesture` is made here, in one place per event.
 extension PlexampSkinMainView {
     override func mouseDown(with event: NSEvent) {
+        if shape.takesDrags, event.modifierFlags.contains(.command) {
+            window?.performDrag(with: event)
+            return
+        }
         // The host's round close button (`PlexampSkinStage.hostCloseRect`) does what a skin's `close` key does.
         if let r = shown?.hostCloseRect, r.contains(viewPoint(event)) {
             perform(.close)

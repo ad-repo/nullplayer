@@ -353,6 +353,26 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertTrue(window.hasShadow)
     }
 
+    /// Where a plain drag turns the shape or moves a piece, ⌘-drag moves the window and starts nothing else, and a tooltip says so.
+    func testACommandDragMovesAShapeThatTakesDrags() throws {
+        final class Window: NSWindow { var drags = 0; override func performDrag(with event: NSEvent) { drags += 1 } }
+        let window = Window(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600), styleMask: .borderless, backing: .buffered, defer: true)
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 700, height: 600))
+        window.contentView = view
+        let press = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 300, y: 300), modifierFlags: .command, timestamp: 0,
+                                                     windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        for shape in [PlexampSkinShape.solid, .gatefold, .scatter] {
+            view.shape = shape
+            XCTAssertNotNil(view.toolTip)
+            let drags = window.drags
+            view.mouseDown(with: press)
+            XCTAssertEqual(window.drags, drags + 1, "\(shape)")
+            guard case .idle = view.gesture else { return XCTFail("\(shape) took the press") }
+        }
+        view.shape = .diorama
+        XCTAssertNil(view.toolTip)
+    }
+
     /// Minimize, Shape and the resize corner are one strip at a shaped player's bottom right. `PLEXAMP_STRIP_OUT` writes it.
     func testItsButtonsSitBesideTheResizeCorner() throws {
         let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 480, height: 380))

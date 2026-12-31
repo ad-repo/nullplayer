@@ -145,6 +145,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
     func shapeDidChange() {
         let isBoxed = shape == .boxed
         layer?.backgroundColor = isBoxed ? .black : .clear
+        toolTip = shape.takesDrags ? "⌘-drag to move the player" : nil
         if shapeControls.owner == nil { shapeControls.add(to: self) }
         shapeControls.isShaped = !isBoxed
         placeShapeControls()

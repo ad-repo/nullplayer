@@ -68,7 +68,7 @@ proportions where the skin gives them (`scale.fit`: Wheel, GBA SP, Nintendo DS, 
 where the mockup spins and bobs, and stays as it is left. Gatefold's outer side is the `cover` plane, which hides the player
 from the pointer.
 
-Both are turned by dragging any part that is no control (`PlexampTurning`), all the way round, and moved by the bar. Gatefold's
+Both are turned by dragging any part that is no control (`PlexampTurning`), all the way round, and moved by ⌘-drag anywhere or the bar. Gatefold's
 right page also folds on its hinge, from over the player to behind it (`fold`, -179.5 to 179.5 degrees), by its free edge:
 the outer quarter of the page where there is no control, and a strip of 6% over the controls too, as queue rows reach the edge
 (`isOnPageEdge`). A click opens or shuts it, facing the eye. The page nearer the eye is drawn last, told by which side of the
@@ -87,7 +87,7 @@ mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were
 ## Scatter
 
 `PlexampScatter` cuts the whole player (`.whole`, backdrop and all) into rectangles, each a `.panel` with its own offset, turn
-and place in the stack. Pressing one on no control lifts it to the top and drags it; the bar moves them all.
+and place in the stack. Pressing one on no control lifts it to the top and drags it; ⌘-drag or the bar moves them all.
 
 - **The cut** (`areas(of:)`) is read off the last frame's scene: a box over a third of the player is opened for what is in it,
   parts that overlap are joined, and more than eight are joined, the smallest first. The queue's column is one more. What a layer
@@ -126,6 +126,8 @@ row would be missed between its words and the click go to the app behind. Not un
 
 ## Rules
 
+- A shape that answers a plain drag itself (`takesDrags`) moves by ⌘-drag, over its controls too, and says so in a tooltip,
+  as the ClassicPro cube does (`cube-mode`).
 - Everything in `PlexampSkinMainView` works in the **flat player's** points. `viewPoint` brings a pointer event in,
   `shownPoint` and `shownRect` go out, for a menu's place or an accessibility frame. A `convert(event…)` anywhere else is
   a bug in a shape.
