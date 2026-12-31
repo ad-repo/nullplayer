@@ -21,6 +21,17 @@ extension MarbleMode {
         drop.keyEquivalentModifierMask = [.command, .shift]
         drop.isEnabled = mode.isActive || WindowStandIn.canBegin
         menu.addItem(drop)
+        if kind == .marble {
+            let next = ClosureMenuItem(title: "Next Game") { mode.play(MarbleGameKind.after(mode.game)) }
+            next.keyEquivalent = "g"
+            next.keyEquivalentModifierMask = [.command, .shift]
+            // Not greyed out without marbles: the key is looked up in the menu as last built, which may be from before they dropped.
+            next.isEnabled = drop.isEnabled
+            menu.addItem(next)
+            let games = submenuItem("Game", radioMenu([nil] + MarbleGameKind.allCases, current: mode.game, title: { $0?.title ?? "Off" }) { mode.play($0) })
+            games.isEnabled = drop.isEnabled
+            menu.addItem(games)
+        }
         menu.addItem(.separator())
 
         let idle = NSMenu()

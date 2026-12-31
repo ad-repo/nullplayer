@@ -108,6 +108,9 @@ an audio file from Finder, or **Bring Windows Back**) to restore them all. **Whe
 NullPlayer; it waits while video plays, a window is full screen or a dialog is open. **Marble Style** ▸ Glass,
 Full Face (the window fills the marble, its long side cut off), Cat's-Eye, Steel. **Marble Size** ▸ Extra Small, Small, Medium, Large. **Tilt With This Mac** (Apple silicon
 MacBooks): gravity follows the Mac. The Dock blocks marbles, and lifts those above it when it slides in.
+**Next Game** (**⇧⌘G**, while NullPlayer is the front app, which grabbing a marble makes it; drops the marbles if they are not out) or **Game** ▸ Off, Hoops, Bubble Pop puts a game among the marbles, with
+the score and the saved hi-score at the top of the screen, as on an arcade machine; it has no clock. **Hoops**: a tossed marble that falls through the hoop scores 100, or 200 off a wall or the top, and the
+hoop moves; let go within 150 points of it, it scores nothing. **Bubble Pop**: the first bubble of a toss scores 100, the second 200 and so on; popped ones grow back. With Reduce Motion on, a score brings only still words.
 See `marble-mode`.
 
 ### Balloon Mode
@@ -1047,6 +1050,7 @@ visual mode.
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **⇧⌘B**: Release the balloons, or bring the windows back ([Balloon Mode](#balloon-mode); in every skin and window)
 - **⇧⌘T**: Turn into the Tamagotchi, or bring the windows back ([Tamagotchi Mode](#tamagotchi-mode); in every skin and window)
+- **⇧⌘G**: Next marble game: Hoops, Bubble Pop, none ([Marble Mode](#marble-mode); drops the marbles first)
 - **⇧⌘M**: Drop the marbles, or bring the windows back ([Marble Mode](#marble-mode); in every skin and window)
 - **←/→**: Seek backward/forward 5s
 - **↑/↓**: Volume up/down 5%

@@ -19,6 +19,8 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     /// Follows the pointer and the Dock. Polled: a window that ignores the mouse is told nothing about it, and
     /// nothing announces the Dock.
     private var pointerWatch: Timer?
+    private var game: MarbleGameKind?
+    private let scoreboard = MarbleScoreboard()
 
     init(screen: NSScreen, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize, menu: @escaping () -> NSMenu,
          onDoubleClick: @escaping () -> Void) {
@@ -54,6 +56,18 @@ final class MarbleOverlay: NSPanel, StandInPanel {
                 #if DEBUG
                 NSLog("Marble: at rest, rendering paused")
                 #endif
+            }
+        }
+        world.onScore = { [weak self] scored, score, award in
+            DispatchQueue.main.async {
+                // One from the game before this one may still have been on its way.
+                guard let self, self.game == scored else { return }
+                self.scoreboard.show(score)
+                if score > scored.best { scored.best = score }
+                #if DEBUG
+                NSLog("Marble: %@ %d, %@", scored.title, score, award)
+                #endif
+                self.announce("\(award), score \(score)")
             }
         }
         followDock()
@@ -95,6 +109,23 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     func setInflation(_ inflation: BalloonInflation) {
         world.setInflation(inflation, drifting: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         marbleView.isRunning = true
+    }
+
+    /// Starts a game from nothing, or with nil ends the one there.
+    func setGame(_ kind: MarbleGameKind?) {
+        game = kind
+        world.setGame(kind)
+        marbleView.isRunning = true
+        guard let kind else { return scoreboard.removeFromSuperlayer() }
+        scoreboard.frame = CGRect(x: 0, y: area.height - MarbleScoreboard.height, width: area.width, height: MarbleScoreboard.height)
+        scoreboard.begin(width: area.width, scale: backingScaleFactor, record: kind.best, hint: kind.hint)
+        marbleView.layer?.addSublayer(scoreboard)
+        announce("\(kind.title). \(kind.hint)")
+    }
+
+    private func announce(_ text: String) {
+        NSAccessibility.post(element: self, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
     /// In scene units a second.
@@ -202,6 +233,8 @@ private final class MarbleView: SCNView {
         let point = convert(event.locationInWindow, from: nil)
         // One button at a time.
         guard !world.isHolding, let marble = world.marble(at: point) else { return }
+        // The panel leaves the app in front as it is, and the shortcuts (⇧⌘M, ⇧⌘G) would go on going there.
+        NSApp.activate(ignoringOtherApps: true)
         world.grab(marble, at: point, turning: turning)
         gestureButton = event.buttonNumber
         gestureStart = point

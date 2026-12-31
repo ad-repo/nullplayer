@@ -28,6 +28,10 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 | `Breeze.swift` | The wind a moving Mac makes for the balloons, from the accelerometer and gyroscope |
 | `BalloonMaterial.swift` | The balloons' styles: colours, shapes, strings and basket |
 | `MarbleLens.swift` | From the world to the screen and back: flat, or with depth for the balloons |
+| `MarbleGame.swift` | The games: `MarbleGameKind` (names, order), the `MarbleGame` protocol, `GameGeometry` |
+| `HoopsGame.swift`, `BubblesGame.swift` | One game each: its targets, rules and looks |
+| `GameEffects.swift` | What a score sets off: sparks, shock ring, streaks, words; the arcade lettering (`ArcadeFont`, Silkscreen) |
+| `MarbleScoreboard.swift` | The arcade scoreboard over the marbles: rolling digits, hi-score |
 | `DockShape.swift` | Where the Dock is: `poll()`, called once a frame |
 
 ## Balloon mode
@@ -55,6 +59,25 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
   Mac17,2) keeps gravity right through a turn, which would else pass for a push. `Breeze.strength` is the knob. `MarbleWorld.setWind` pushes through
   the balloon's own `damping`, so it ends at the wind's speed. Marbles get no `onWind`, and the gyroscope stays off for them.
 - `BREEZE_TRACE=1` (debug builds) logs both sensors and the wind at each reading.
+
+## Games
+
+**Next Game** (⇧⌘G) and **Game ▸**, for marbles only: the check is in `rowsMenu()`. `MarbleMode.game` is not saved and ends with the marbles; each game's best score is (`marbleHoopsBest`, `marbleBubblesBest`).
+
+- **A menu row with a shortcut must not be greyed out by a state that changes without the menu opening.** macOS looks a key up in the menu as last built: ⇧⌘G
+  failed from the second drop on (2026-12-30). A press on a marble or balloon activates the app, for the same shortcuts.
+- A game lives on the render thread. `MarbleWorld` hands it the marbles once a frame (`step`) and each toss from the edit in `release`; a turn is not a toss.
+  A new game is a `MarbleGameKind` case and a class; the world needs nothing.
+- **Judge the whole way of a frame, not its end**: a thrown marble goes 75 points in one (`GameGeometry`).
+- **`step` answers busy only for what must finish** (the hoop's move, a bubble's return), which must outlast the effects (`GameEffects.length`), or the pause freezes one half way. Drifting bubbles are not busy, so they stand still once the
+  marbles rest and the drawing pauses.
+- The targets are sized by the largest marble, so Marble Size is no difficulty setting (the user's word, 2026-12-30).
+- The hoop's width (`halfWidth`), height (`rows`) and dead rim are what make Hoops easy or hard. By a rough estimate of casual throws, the first width and
+  height let in 18%, these 41%.
+- To the physics the hoop is two static balls, the rim's ends in the marbles' plane. They are built anew at each place: a body moved there would hit what it
+  meets at that speed. Bubbles have no body.
+- A bank shot is read from the marble's own turn beside a wall, with no contact delegate.
+- A test that puts a marble somewhere steps it there twice, or the jump reads as a bank shot.
 
 ## The live pictures
 
@@ -170,7 +193,7 @@ threefold tilt back sent the marbles to the top at a touch.
 - `swift test --filter 'Marble(World|Geometry)Tests'` steps the real scene offscreen in about a second.
   **Step it at uneven frame times** for anything that might shake: even ones hid a 14-point shake.
   Drops are random, so repeat a crowded case.
-- `MARBLE_RENDER_DIR=<folder>` in front of it writes a picture of every style.
+- `MARBLE_RENDER_DIR=<folder>` in front of it writes a picture of every style, and with `MarbleGameTests` of each game.
 - Live: launch with `-- -marbleIdleMinutes 1` for the idle drop, or click the menu by Accessibility. Each marble
   is an accessibility button whose press restores. Debug builds log `Marble: …`. Capture only the panel
   (`winhelper windows`, the row named Marbles): a screen capture takes the user's other windows with it.

@@ -6,7 +6,7 @@ import simd
 /// shares with it — the hold and the marbles' last places — is behind `lock`.
 final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     /// Points to a scene unit: Bullet, SceneKit's physics, is made for bodies about a unit across.
-    private static let scale: CGFloat = 100
+    static let scale: CGFloat = 100
     /// Six times what a unit-a-metre world has: a small thing falls many times its own size in a blink.
     private static let gravity: CGFloat = -60
     private static let wallBounce: CGFloat = 0.6
@@ -84,6 +84,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     /// Both are called on the render thread; `onRest` with the `changeCount` the marbles came to rest after.
     var onFirstFrame: (() -> Void)?
     var onRest: ((Int) -> Void)?
+    /// A game's new score, and what was just scored in words. On the render thread.
+    var onScore: ((MarbleGameKind, Int, String) -> Void)?
 
     private let size: CGSize
     private let physics: BallPhysics
@@ -117,6 +119,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
     private var editCount = 0
     private var lastFrame: TimeInterval?
     private var stillSince: TimeInterval?
+    /// Render thread only.
+    private var game: (kind: MarbleGameKind, play: MarbleGame)?
 
     init(size: CGSize, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize = .medium) {
         self.size = size
@@ -339,6 +343,31 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             }
             lock.withLock { marbles[index].radius = radius }
         }
+        let largest = largestRadius
+        edit { [weak self] in self?.game?.play.resize(radius: largest) }
+    }
+
+    private var largestRadius: CGFloat { marbles.map(\.radius).max() ?? 0 }
+
+    /// Puts a game among the marbles in place of the one there, or with nil takes it away.
+    func setGame(_ kind: MarbleGameKind?) {
+        let largest = largestRadius, isCalm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        edit { [weak self] in
+            guard let self else { return }
+            // The marbles may have been still for a while: the pause would stop the new game half way in.
+            stillSince = nil
+            game?.play.node.removeFromParentNode()
+            game = kind.map { ($0, $0.make(size: self.size, radius: largest, isCalm: isCalm)) }
+            if let node = game?.play.node { scene.rootNode.addChildNode(node) }
+        }
+    }
+
+    /// True while the game has something to do. (Render thread.)
+    private func stepGame(_ marbles: [GameMarble], elapsed: TimeInterval) -> Bool {
+        guard let game else { return false }
+        let (award, isBusy) = game.play.step(marbles, elapsed: elapsed)
+        if let award { onScore?(game.kind, game.play.score, award) }
+        return isBusy
     }
 
     /// `seat` is the z that counts as upright for what has depth to fall in.
@@ -486,6 +515,8 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
                 // Slower than that it was let go of still, not flicked.
                 return Self.setSpin(simd_length(last.spin) < Self.leastSpin ? .zero : last.spin, of: body)
             }
+            let place = node.presentation.position
+            self.game?.play.toss(index, from: CGPoint(x: place.x * Self.scale, y: place.y * Self.scale))
             guard speed > 1, !self.physics.rises else { return }
             body.angularVelocity = SCNVector4(-v.y / speed, v.x / speed, -0.4, min(speed / r, 14))
         }
@@ -592,6 +623,9 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             }
         }
         lock.withLock { self.places = places }
+        if stepGame(zip(input.marbles, places).enumerated().map { index, marble in
+            GameMarble(centre: marble.1.centre, radius: marble.0.radius, isHeld: held?.index == index)
+        }, elapsed: elapsed) { moving = true }
         guard !moving else { return stillSince = nil }
         // An edit drained this frame came after the step above, so the marbles have not yet felt it: the next frame decides.
         if !changes.isEmpty { return }
