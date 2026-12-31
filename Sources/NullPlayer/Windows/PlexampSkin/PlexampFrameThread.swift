@@ -8,7 +8,7 @@ import IOSurface
 /// pixels, to tell a skin at rest; and the frame drawn and not yet shown, which the main thread's tick
 /// looks for without waiting (locked).
 final class PlexampFrameState: @unchecked Sendable {
-    typealias Finished = (image: IOSurface?, same: Bool, shown: PlexampFrameSnapshot?, actions: [PlexampAction])
+    typealias Finished = (image: IOSurface?, same: Bool, shown: PlexampFrameSnapshot?, planes: PlexampPlanes?, actions: [PlexampAction])
     var stage: PlexampSkinStage?
     var lastPixels: [CFData?] = []
     var lastMeshes: [PlexampShapeMesh] = []
@@ -19,7 +19,8 @@ final class PlexampFrameState: @unchecked Sendable {
         if !isShapeRendererTried { isShapeRendererTried = true; shapeRenderer = PlexampShapeRenderer() }
         return shapeRenderer
     }
-    let log = PlexampFrameLog()
+    let log: PlexampFrameLog
+    init(log: String = "PLEXAMP_LIVE") { self.log = PlexampFrameLog(log) }
     /// The surfaces frames are shown in, reused once the window server is done with one, and the two handed
     /// out last, which may not be on screen yet.
     private var surfaces: [IOSurface] = []
@@ -77,10 +78,12 @@ final class PlexampFrameState: @unchecked Sendable {
     }
 }
 
-/// With `PLEXAMP_FRAME_LOG` set, the frame thread logs `PLEXAMP_LIVE fps=… ms=…` every two seconds: frames
+/// With `PLEXAMP_FRAME_LOG` set, the frame thread logs `PLEXAMP_LIVE fps=… ms=…` (a shape's frames between the skin's: `PLEXAMP_TURN`) every two seconds: frames
 /// drawn a second and the mean time each took (`plexamp-skin-guide/reference/harness.md` § *Frame cost*).
 final class PlexampFrameLog {
     private let on = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_LOG"] != nil
+    private let name: String
+    init(_ name: String) { self.name = name }
     private var since = CFAbsoluteTimeGetCurrent(), frames = 0, busy = 0.0, dropped = 0
 
     /// A frame drawn in `seconds`; `dropped` when no surface was free to show it in.
@@ -91,7 +94,7 @@ final class PlexampFrameLog {
         if wasDropped { dropped += 1 }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - since >= 2 else { return }
-        NSLog("PLEXAMP_LIVE fps=%.1f ms=%.2f dropped=%d", Double(frames) / (now - since), busy * 1000 / Double(frames), dropped)
+        NSLog("%@ fps=%.1f ms=%.2f dropped=%d", name, Double(frames) / (now - since), busy * 1000 / Double(frames), dropped)
         since = now; frames = 0; busy = 0; dropped = 0
     }
 }

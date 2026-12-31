@@ -74,7 +74,9 @@ Both are turned by dragging any part that is no control (`PlexampTurning`), all 
 Gatefold, turns only once the pointer is 4 points from the press, so a double click's flip runs on through a small move (`testASmallMoveAfterADoubleClickKeepsTheFlip`). Gatefold's
 right page also folds on its hinge, from over the player to behind it (`fold`, -179.5 to 179.5 degrees), by its free edge:
 the outer quarter of the page where there is no control, the board's side there, and a strip of 6% over the controls too, as queue rows reach the edge
-(`grabs`). A click opens or shuts it, facing the eye. The page nearer the eye is drawn last, told by which side of the
+(`grabs`). With the pages together the player's own free edge does too: with the page behind it, that is the one in reach. 140 points of
+drag fold it all the way at any size (`travel`), or the pointer runs off a laptop's screen; from flat a drag either way opens it.
+A click opens or shuts it, facing the eye, and a double click does the same once. The page nearer the eye is drawn last, told by which side of the
 plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. The room doesn't
 grow with the player, so the slab is drawn smaller in a pose that would take a corner out of the window (`PlexampEye.scale`), and the sleeve in a large
 window or a low wide one (the Gatefold's `scale`). All 101 skins were rendered on 2026-12-30 and a sample looked at.
@@ -161,6 +163,11 @@ row would be missed between its words and the click go to the app behind. Not un
   a bug in a shape.
 - A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end, and over another
   piece that lies on top of it. A new press stops a turn that is running on (`PlexampTurning.hold`); a drag keeps its momentum.
+- **A slow skin doesn't hold the shape up** (`PlexampTurns`): at a tick that finds the skin's frame still being drawn, a shape turned by hand is
+  drawn alone, with the skin as last painted, and that frame's own picture is dropped when it is in. Measured on Apollonian (18 ms a frame,
+  debug build): the shape at 58 fps, the skin at 50. Holding the skin still instead was tried and disliked. `PLEXAMP_FRAME_LOG` logs these as `PLEXAMP_TURN`.
+- Reading the outline and the strip's place takes some 80 and 150 ms in a debug build, so both are read once for a still shape
+  (`readOutline`, `controlsPlaced`), and never as it is grabbed.
 - A frame is shown when its planes or its meshes differ from the last's. A shape that moves by itself (`motion`) has to give
   the same meshes twice running once it is still, or the skin never rests.
 - Only `Paint.plane` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.

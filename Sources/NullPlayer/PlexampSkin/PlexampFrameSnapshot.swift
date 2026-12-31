@@ -16,7 +16,7 @@ struct PlexampFrameSnapshot {
     /// How far through the track the skin's seek bar is, 0–1.
     let progress: Double
     /// Where a shape put the player in its window; empty for Boxed.
-    let meshes: [PlexampShapeMesh]
+    var meshes: [PlexampShapeMesh]
     /// Each of the skin's settings, as it reads them.
     let settings: [String: Double]
     /// The `label` and `action` a node writes as an expression, worked out for this frame.

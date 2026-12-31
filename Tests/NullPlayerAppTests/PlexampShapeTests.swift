@@ -231,6 +231,56 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertFalse(try isEdge(under, shut))
     }
 
+    /// Folded behind or over the player its page is got hold of by the free edge on top, and a drag either way opens it; a
+    /// double click on the shut sleeve opens it and leaves it open.
+    func testAShutGatefoldIsEasyToOpen() throws {
+        let moment = PlexampShapeMoment(elapsed: 0.05), flat = PlexampSkinShape.gatefold.flat(player: size)
+        for way in [1000.0, -1000] {
+            for dx in [-60.0, 60] {
+                let sleeve = PlexampGatefold()
+                _ = sleeve.meshes(player: size, moment)
+                sleeve.bend(from: sleeve.fold, by: way, player: size)
+                let meshes = sleeve.meshes(player: size, moment), at = try XCTUnwrap(meshes.shown(CGPoint(x: flat.width * 0.02, y: 100)))
+                func pointer(_ by: CGFloat, clicks: Int = 1) -> PlexampShapePointer {
+                    PlexampShapePointer(point: at, screen: CGPoint(x: by, y: 0), time: 0, clicks: clicks, on: meshes.top(at: at).map { ($0.grip.mesh, $0.point) }, player: size)
+                }
+                XCTAssertTrue(sleeve.grabs(pointer(0)))
+                // The boards' sides past it too, or the drag would size the window.
+                var side = pointer(0)
+                let corner = try XCTUnwrap(meshes.shown(CGPoint(x: 0.5, y: 100)))
+                (side.point, side.on) = (CGPoint(x: corner.x - 6, y: corner.y), nil)
+                XCTAssertTrue(sleeve.grabs(side), "\(way)")
+                XCTAssertTrue(sleeve.press(pointer(0)))
+                sleeve.drag(pointer(dx / 10)); sleeve.drag(pointer(dx / 10 + dx))
+                XCTAssertLessThan(abs(sleeve.fold), 150, "\(way) \(dx)")
+                XCTAssertEqual(sleeve.fold > 0, way > 0)
+                sleeve.drag(pointer(dx * 10))
+                XCTAssertEqual(sleeve.fold, 0, accuracy: 0.01)
+            }
+        }
+        // A drag of 140 points folds it all the way at any size, so that it never takes the pointer off the screen.
+        for size in [size, CGSize(width: 1900, height: 1100)] {
+            let sleeve = PlexampGatefold()
+            sleeve.bend(from: 0, by: -140, player: size)
+            XCTAssertLessThan(sleeve.fold, -179)
+            sleeve.bend(from: sleeve.fold, by: 140, player: size)
+            XCTAssertEqual(sleeve.fold, 0, accuracy: 0.01)
+        }
+        let sleeve = PlexampGatefold()
+        sleeve.turnOver()
+        for _ in 0..<30 { _ = sleeve.meshes(player: size, moment) }
+        for clicks in [1, 2] {
+            let pointer = PlexampShapePointer(point: CGPoint(x: size.width / 2, y: size.height / 2), screen: .zero, time: 0, clicks: clicks, on: nil, player: size)
+            XCTAssertEqual(sleeve.grabs(pointer), clicks == 2)
+            XCTAssertTrue(sleeve.press(pointer))
+            sleeve.release(pointer)
+            _ = sleeve.meshes(player: size, moment)
+        }
+        XCTAssertFalse(sleeve.isTurnedOver)
+        for _ in 0..<60 { _ = sleeve.meshes(player: size, moment) }
+        XCTAssertEqual(sleeve.fold, PlexampGatefold().fold)
+    }
+
     /// However it is turned, the player and the queue are found on its front, each where it is drawn, and nothing past them
     /// on the board; from behind there is the cover alone. It stays as it is left.
     func testEveryControlOfTheDioramaIsReached() throws {
@@ -644,6 +694,35 @@ final class PlexampShapeTests: XCTestCase {
         }
         view.shape = .unboxed
         XCTAssertNil(view.toolTip)
+    }
+
+    /// A shape follows the hand while its skin's frame is still being drawn, and stays there when that is in.
+    func testAShapeTurnsWhileItsSkinIsBeingDrawn() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 700, height: 600))
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        view.shape = .gatefold
+        view.skin = try skin("a")
+        view.drawFrame(waiting: true)
+        let motion = try XCTUnwrap(view.motion as? PlexampGatefold), before = try XCTUnwrap(view.shown).meshes
+        XCTAssertFalse(before.isEmpty)
+        let slow = DispatchSemaphore(value: 0)
+        view.frames.async { slow.wait() }
+        view.drawFrame()
+        motion.bend(from: motion.fold, by: -40, player: view.playerSize)
+        view.tick()
+        let end = Date() + 5
+        while view.shown?.meshes == before, Date() < end { RunLoop.main.run(until: Date() + 0.01) }
+        let turned = try XCTUnwrap(view.shown).meshes, picture = view.shownSurface
+        slow.signal()
+        XCTAssertNotEqual(turned, before)
+        view.settle()
+        XCTAssertEqual(view.shown?.meshes, turned, "back to where the slow frame had it")
+        XCTAssertTrue(view.shownSurface === picture)
+        view.drawFrame(waiting: true)
+        XCTAssertEqual(view.shown?.meshes, turned)
+        XCTAssertFalse(view.shownSurface === picture, "with the skin as it is now")
     }
 
     /// What a shaped player docks by is what is seen of it: its solid part, without its shadow or the clear room.

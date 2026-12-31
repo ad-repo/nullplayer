@@ -87,13 +87,14 @@ final class PlexampShapeControls {
 
     private func show(_ shows: Bool) {
         // The window may have moved to a screen's edge since.
-        if shows, bar.isHidden { owner?.placeShapeControls() }
+        if shows, bar.isHidden { owner?.placeShapeControls(onlyIfMoved: true) }
         // Full screen has no band, and so no button.
         let hasPlace = isShaped || owner?.window?.styleMask.contains(.fullScreen) == false
         let were = shownFrames
         bar.isHidden = !(shows && hasPlace)
         corner.isHidden = !(shows && isShaped)
-        if owner?.fittedMeshes != nil, were != shownFrames { owner?.fitWindow() }
+        // Not as the shape is grabbed: its window is about to get its room back, and reading the outline would hold that up.
+        if let owner, owner.fittedMeshes != nil, !owner.isShapeTurning, were != shownFrames { owner.fitWindow() }
     }
 
     @objc private func minimize() { owner?.window?.miniaturize(nil) }

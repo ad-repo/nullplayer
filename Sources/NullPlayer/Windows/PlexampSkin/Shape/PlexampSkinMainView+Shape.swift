@@ -176,13 +176,16 @@ extension PlexampSkinMainView {
         return !isShapeStill
     }
 
-    /// Puts the bar and the resize corner on the skin: beside it they would give away that the shape is in a window.
-    func placeShapeControls() {
+    /// Puts the bar and the resize corner on the skin: beside it they would give away that the shape is in a window. `onlyIfMoved`:
+    /// where they were last put, unless the shape or the screen's edges have moved since.
+    func placeShapeControls(onlyIfMoved: Bool = false) {
         let body = shape.body(player: playerSize, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect)
         var end = NSPoint(x: margins.left + (playerSize.width + body.width) / 2, y: margins.top + (playerSize.height + body.height) / 2)
         if shape != .boxed, pictureSize == bounds.size, let surface = shownSurface {
             var area = bounds
             if let window, let screen = window.screen { area = area.intersection(convert(window.convertFromScreen(screen.visibleFrame), from: nil)) }
+            if onlyIfMoved, let controlsPlaced, controlsPlaced.meshes == shown?.meshes, controlsPlaced.area == area { return }
+            controlsPlaced = (shown?.meshes ?? [], area)
             end = Self.spot(for: shapeControls.stripSize, on: surface, view: bounds.size, in: area) ?? end
         }
         shapeControls.place(endingAt: end)
@@ -208,6 +211,7 @@ extension PlexampSkinMainView {
         }
         // A cell more on each side: well inside the edge.
         let w = Int((size.width / step).rounded(.up)) + 2, h = Int((size.height / step).rounded(.up)) + 2
+        let area = area.intersection(CGRect(x: seen.minX / ratio, y: seen.minY / ratio, width: seen.width / ratio, height: seen.height / ratio).insetBy(dx: -step, dy: -step))
         let left = max(0, Int((area.minX / step).rounded(.up))), top = max(0, Int((area.minY / step).rounded(.up)))
         let right = min(columns, Int(area.maxX / step)) - w, bottom = min(rows, Int(area.maxY / step)) - h
         guard left <= right, top <= bottom else { return nil }

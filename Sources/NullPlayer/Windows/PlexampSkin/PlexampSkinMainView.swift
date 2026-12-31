@@ -13,7 +13,7 @@ final class PlexampSkinMainView: NSView {
     /// Touched only here and in `change`, with no frame in flight.
     private var stage: PlexampSkinStage?
     /// The frame on screen, for the pointer, accessibility and the menus.
-    private(set) var shown: PlexampFrameSnapshot?
+    var shown: PlexampFrameSnapshot?
     /// What the main thread changes of the skin while a frame is being drawn, for when it is in.
     private var changes: [(PlexampSkinStage) -> Void] = []
     /// What the skin's program asked for, done by the next tick.
@@ -21,6 +21,8 @@ final class PlexampSkinMainView: NSView {
     let frames = DispatchQueue(label: "NullPlayer.PlexampFrames", qos: .userInteractive)
     /// What the frame thread is handed and hands back (`PlexampFrameState`).
     private let frameState = PlexampFrameState()
+    /// A turned shape's frames between the skin's.
+    let turns = PlexampTurns()
     /// Whether a frame is being drawn and not yet shown.
     private var inFlight = false
     let host = PlexampSkinHost()
@@ -100,6 +102,7 @@ final class PlexampSkinMainView: NSView {
             areEdgesStale = true
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             frameState.stage = stage
+            turns.planes = nil
             lastKept = stage?.machine.kept ?? [:]
             shown = nil
             actions = []
@@ -119,6 +122,7 @@ final class PlexampSkinMainView: NSView {
         didSet {
             guard shape != oldValue else { return }
             settle()
+            turns.planes = nil
             seenInside = NSEdgeInsets()
             areEdgesStale = true
             fittedMeshes = nil
@@ -147,11 +151,14 @@ final class PlexampSkinMainView: NSView {
     var seenInside = NSEdgeInsets()
     var areEdgesStale = false
     /// The last frame drawn had the shape where the one before had it.
-    private(set) var isShapeStill = false
+    var isShapeStill = false
     /// The seen edges are another's now: the docked windows follow.
     var onEdges: (() -> Void)?
     /// The meshes the window is fitted to, while it is, and what gives it another trim (`fitWindow`).
     var fittedMeshes: [PlexampShapeMesh]?
+    /// The still shape's outline as last read (`fitWindow`), and what its controls were last placed for.
+    var readOutline: (meshes: [PlexampShapeMesh], outline: [CGRect])?
+    var controlsPlaced: (meshes: [PlexampShapeMesh], area: CGRect)?
     /// The outline about to be cut.
     var outlining: DispatchWorkItem?
     var onTrim: ((NSEdgeInsets) -> Void)?
@@ -162,7 +169,7 @@ final class PlexampSkinMainView: NSView {
     lazy var pieceClose = PlexampPieceClose(target: self, action: #selector(closePiece))
     private var shadowTaken = Date.distantPast
     /// The picture on screen, which a shaped window's shadow takes its outline from.
-    private(set) var shownSurface: IOSurface?
+    var shownSurface: IOSurface?
     /// The part of the shape the button went down on, for the drag that follows (`viewPoint`).
     var grip: [PlexampShapeMesh].Grip?
     /// An edge or the resize corner is being dragged: a live resize AppKit doesn't know of.
@@ -257,7 +264,7 @@ final class PlexampSkinMainView: NSView {
     /// What the skin asked for is done here and nowhere else.
     func tick() {
         if inFlight {
-            guard frameState.isFinished else { return }
+            guard frameState.isFinished else { return drawTurn() }
             settle()
         }
         // Here, not in `settle`: that runs in the middle of a change of the window too, which puts the docked windows back.
@@ -357,6 +364,7 @@ final class PlexampSkinMainView: NSView {
         needsFrame = false
         inFlight = true
         drawnSize = size
+        turns.isAhead = false
         let state = frameState
         state.stage = stage
         frames.async { [weak self] in
@@ -375,7 +383,7 @@ final class PlexampSkinMainView: NSView {
                 ?? planes.flatMap { state.surface($0, on: meshes, player: flat, window: size, pixelRatio: pixelRatio) }
             // The baseline is what was last delivered: a frame that failed to render is drawn again when it comes once more.
             if isDrawn, same || surface != nil { (state.lastPixels, state.lastMeshes) = (pixels, meshes) }
-            state.finish((surface, same, PlexampFrameSnapshot(stage, meshes: meshes), stage.machine.takeActions()))
+            state.finish((surface, same, PlexampFrameSnapshot(stage, meshes: meshes), planes, stage.machine.takeActions()))
             let spent = CFAbsoluteTimeGetCurrent() - started
             state.log.note(spent, dropped: !same && isDrawn && surface == nil)
             // One that missed its tick isn't left to wait for the one after, or a frame a hair over a tick runs at half the rate.
@@ -386,13 +394,25 @@ final class PlexampSkinMainView: NSView {
 
     /// What a moving shape is told for the frame about to be drawn, from the inputs just set.
     private func moment(_ machine: PlexampMachine) -> PlexampShapeMoment {
-        let now = ProcessInfo.processInfo.systemUptime
-        defer { movedAt = now }
         var accent = SIMD4<Double>(repeating: 0.8)
         if case .color(let c) = machine.inputs["artAccent"] { accent = PlexampColor.channels(c) }
-        return PlexampShapeMoment(elapsed: now - movedAt, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect, progress: machine.inputs["progress"].number, loudness: host.loudness,
+        return PlexampShapeMoment(elapsed: sinceMoved(), aspect: skin?.faceAspect ?? PlexampSkin.plainAspect, progress: machine.inputs["progress"].number, loudness: host.loudness,
                                   accent: SIMD3(Float(accent.x), Float(accent.y), Float(accent.z)),
                                   isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    /// The seconds since a moving shape was last moved on, and from now.
+    func sinceMoved() -> Double {
+        let now = ProcessInfo.processInfo.systemUptime
+        defer { movedAt = now }
+        return now - movedAt
+    }
+
+    /// Hides the shadow of a shape on the move, which would trail behind it; the picture with it, or the old outline would show
+    /// until the next is in.
+    func hideMovingShadow() {
+        if !shapeShadow.isSuppressed { shapeShadow.shadowWindow.contentView?.layer?.contents = nil }
+        shapeShadow.isSuppressed = true
     }
 
     /// Changes something of the skin's, for the next frame: now, or once the frame being drawn is in.
@@ -422,12 +442,22 @@ final class PlexampSkinMainView: NSView {
                 noteKept(stage)
             }
         }
-        guard let done else { return }
+        guard var done else { return }
+        turns.planes = done.planes
+        if turns.isAhead, let meshes = shown?.meshes {
+            // The shape has moved on since this one began: its skin goes on the next of the shape's own.
+            done.shown?.meshes = meshes
+            shown = done.shown
+            isShapeStill = false
+            restingFrames = 0
+            frameState.lastPixels = []
+            actions += done.actions
+            return
+        }
         isShapeStill = done.shown?.meshes == shown?.meshes
         if let snapshot = done.shown {
             let isMoving = motion != nil && shape.outlineInterval == nil && !shape.drawsShadow && snapshot.meshes != shown?.meshes
-            // The picture goes with it, or the old outline would show until the next is in.
-            if isMoving, !shapeShadow.isSuppressed { shapeShadow.shadowWindow.contentView?.layer?.contents = nil }
+            if isMoving { hideMovingShadow() }
             shown = snapshot
             shapeShadow.isSuppressed = isMoving || shape.fitsWindow && fittedMeshes == nil
         }

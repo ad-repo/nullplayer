@@ -12,6 +12,7 @@ extension PlexampSkinMainView {
     /// Reads them off the picture on screen, if that is of the window as it is. Only after the listener changed something,
     /// not with the track: the windows docked to the player follow its edges.
     func takeEdges() {
+        readOutline = nil
         // The song's outline stands out from the player's own edges, here and there and ever less: docked by it, a window would
         // have a gap to the rest of it.
         if shape == .songShaped {

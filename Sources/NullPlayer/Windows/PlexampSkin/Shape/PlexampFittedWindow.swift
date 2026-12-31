@@ -10,7 +10,9 @@ extension PlexampSkinMainView {
     func fitWindow() {
         guard shape.fitsWindow, isShapeStill, !isDraggingCorner, pictureSize == bounds.size, let shown, let surface = shownSurface else { return }
         fittedMeshes = shown.meshes
-        let outline = Self.outline(in: surface, width: Int(bounds.width), height: Int(bounds.height)) + shapeControls.shownFrames.map(\.integral)
+        // Read once for as long as the shape is still, not each time its controls come and go.
+        if readOutline?.meshes != shown.meshes { readOutline = (shown.meshes, Self.outline(in: surface, width: Int(bounds.width), height: Int(bounds.height))) }
+        let outline = (readOutline?.outline ?? []) + shapeControls.shownFrames.map(\.integral)
         guard let first = outline.first else { return unfitWindow() }
         // The window's edges are the outline's own: the window server puts an outline's corner where a moved window's goes,
         // and stretches the picture it finds clicks by over the outline's box.
