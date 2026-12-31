@@ -72,6 +72,20 @@ final class AIMPSkinHitTestTests: XCTestCase {
                        "a clear button above the label is not a key under it")
     }
 
+    /// A label over a seek bar with no key beneath it keeps its own press: only keys under a label take its click.
+    func testALeftPressOnALabelOverASeekBarWithNoKeyKeepsTheLabel() {
+        var label = AIMPSkinTarget(control: .init(value: 1), name: "Title", kind: .action(.mainAbout), rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+        label.isLabel = true
+        let seek = AIMPSkinTarget(control: .init(value: 2), name: "Seek", kind: .seek, rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+
+        XCTAssertEqual(AIMPSkinTarget.pressed([seek, label], at: CGPoint(x: 20, y: 10))?.name, "Title",
+                       "a seek bar beneath a label is not a key under it")
+        let key = AIMPSkinTarget(control: .init(value: 3), name: "Key", kind: .playlistStep(rows: 1, maxTop: 1), rect: seek.rect)
+        XCTAssertEqual(AIMPSkinTarget.pressed([key, label], at: CGPoint(x: 20, y: 10))?.name, "Key", "a scroll key is one")
+        let panel = AIMPSkinTarget(control: .init(value: 4), name: "Panel", kind: .face, rect: seek.rect)
+        XCTAssertEqual(AIMPSkinTarget.pressed([key, panel, label], at: CGPoint(x: 20, y: 10))?.name, "Title", "a key a panel covers")
+    }
+
     /// A scroll view's own area takes the wheel but no click: a press on its bare face reaches no
     /// target (the window moves), one on a key in it the key.
     func testAClickOnAScrollViewsBareFaceReachesNoTarget() {

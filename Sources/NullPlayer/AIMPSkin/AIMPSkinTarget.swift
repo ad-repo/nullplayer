@@ -87,6 +87,15 @@ struct AIMPSkinTarget: Equatable, Sendable {
             }
         }
 
+        /// A key: a press on it acts, so a label's click goes through to it (`pressed`). Sliders, knobs,
+        /// lists, scroll bars and panels are not keys.
+        var isKey: Bool {
+            switch self {
+            case .action, .handler, .hold, .menu, .maximize, .counter, .toggle, .setValue, .page, .playlistStep, .playlistTabStep: return true
+            default: return false
+            }
+        }
+
         /// A press on it moves the window: a `face`, or a playlist's tab, which takes a double click.
         var movesWindow: Bool {
             switch self {
@@ -192,7 +201,7 @@ struct AIMPSkinTarget: Equatable, Sendable {
     static func pressed(_ targets: [AIMPSkinTarget], at point: CGPoint) -> AIMPSkinTarget? {
         let top = topmost(targets, at: point)
         guard let top, top.isLabel, let index = targets.lastIndex(of: top),
-              let under = topmost(targets[..<index].filter { !$0.isLabel }, at: point), !under.kind.movesWindow else {
+              let under = topmost(targets[..<index].filter { !$0.isLabel }, at: point), under.kind.isKey else {
             return top
         }
         return under
