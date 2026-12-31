@@ -113,12 +113,14 @@ enum PlexampSkinShape: String, CaseIterable {
         }
     }
 
+    /// Whether its shadow is among its meshes, in place of the window's.
+    var drawsShadow: Bool { self == .diorama }
+
     /// How often the outline is to be taken again for the shadow; nil for one that changes only with the window's size, or as
     /// the shape moves, which hides the shadow until it is still (`PlexampSkinMainView.settle`): one taken now and then trails behind.
     var outlineInterval: TimeInterval? {
         switch self {
         case .unboxed, .songShaped, .spill: return 1
-        case .diorama: return 0.2
         default: return nil
         }
     }

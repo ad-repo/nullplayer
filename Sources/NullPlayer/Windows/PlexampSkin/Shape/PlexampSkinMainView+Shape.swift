@@ -158,7 +158,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         if shapeControls.owner == nil { shapeControls.add(to: self) }
         shapeControls.isShaped = !isBoxed
         placeShapeControls()
-        if !isBoxed, let window {
+        if !isBoxed, !shape.drawsShadow, let window {
             shapeShadow.attach(to: window, name: "plexamp") { [weak self] in self?.shownSurface.flatMap(Self.picture).map { [$0] } ?? [] }
         } else {
             shapeShadow.detach()

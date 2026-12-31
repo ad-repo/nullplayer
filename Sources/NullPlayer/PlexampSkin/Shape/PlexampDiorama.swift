@@ -37,8 +37,11 @@ final class PlexampDiorama: PlexampShapeMotion {
         var player = whole
         if let column = moment.column { player = CGRect(x: column.minX > 0 ? 0 : column.maxX, y: 0, width: size.width - column.width, height: size.height) }
         let queue = moment.column ?? whole, ahead = moment.column == nil ? deep * 0.7 : deep * 0.2
-        return [layer(.backdrop, .panel(whole, radius: 14), whole, depth: -deep),
-                layer(.queue, .shadow, queue, depth: -deep * 0.5, down: 10), layer(.player, .shadow, player, depth: -deep * 0.5, down: 14),
+        // Each part's shadow is close behind it: further back, a turn slides it out as a second copy of the words. The box's
+        // own is drawn here too, as the pointer turns the box all the time and the window's shadow comes a moment late.
+        let gap = deep * 0.15
+        return [layer(.backdrop, .shadow, whole, depth: -deep, down: 5), layer(.backdrop, .panel(whole, radius: 14), whole, depth: -deep),
+                layer(.queue, .shadow, queue, depth: ahead - gap, down: 5), layer(.player, .shadow, player, depth: deep * 0.7 - gap, down: 5),
                 layer(.queue, .plane, queue, depth: ahead), layer(.player, .plane, player, depth: deep * 0.7)]
     }
 }

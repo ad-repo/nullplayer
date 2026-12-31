@@ -87,7 +87,9 @@ other page's plane it is on. Its room is 152 points, as a wide sleeve on edge an
 The backdrop as a panel behind, the queue a little and the player well in front of it, each as large to the eye as it is
 flat, turned at most 15 and 10 degrees towards the pointer (`look(from:)`) and back to its resting place when it leaves.
 Beside each other the player's mesh and the queue's are cut at the column (`PlexampShapeMoment.column`), so a press on the one
-in front needn't go on to one behind. It doesn't turn while a button is held, so a seek stays under the pointer. The
+in front needn't go on to one behind. Each part's shadow lies close behind it, or a turn slides it out as a second copy of the
+words; the box's own is a mesh too, not `SkinWindowShadow`, whose outline is always late for a box that turns with the pointer
+(`drawsShadow`; the 16 points it reaches take clicks). It doesn't turn while a button is held, so a seek stays under the pointer. The
 mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
 ## Spill
