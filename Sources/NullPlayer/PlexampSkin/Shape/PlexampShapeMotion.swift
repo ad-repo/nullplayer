@@ -9,6 +9,8 @@ protocol PlexampShapeMotion: AnyObject {
     /// What its other side or state is called in the Shape menu, for a shape that has one: `turnOver` goes to it.
     var turnTitle: String? { get }
     func turnOver()
+    /// Whether it is on that other side or in that other state now, or on its way there: what the next time it is worn starts from.
+    var isTurnedOver: Bool { get }
 
     /// Whether the shape takes a press here even over a control.
     func grabs(_ pointer: PlexampShapePointer) -> Bool
@@ -30,6 +32,7 @@ protocol PlexampShapeMotion: AnyObject {
 extension PlexampShapeMotion {
     var turnTitle: String? { nil }
     func turnOver() {}
+    var isTurnedOver: Bool { false }
     func grabs(_ pointer: PlexampShapePointer) -> Bool { false }
     func press(_ pointer: PlexampShapePointer) -> Bool { false }
     func drag(_ pointer: PlexampShapePointer) {}

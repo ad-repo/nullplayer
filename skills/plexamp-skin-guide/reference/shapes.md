@@ -110,7 +110,11 @@ and place in the stack. Pressing one on no control lifts it to the top and drags
 - **Where they were left** is kept for each skin (`plexampScatter.<skin>`) by a piece's middle as a share of the player, so it
   holds at another size: a kept offset is brought within reach (`reach`) when it is cut again. The cut is looked over once a second
   and redone only when the layout changed.
-- Shape ▸ Put It Back Together closes them up into the whole player, and Scatter Again sends them back.
+- **Closing one:** the piece under the pointer has a ✕ on its top right corner (`PlexampPieceClose`). It stays closed for that
+  skin (`Place.isClosed`), and the last one has none, as there would be nothing left to click.
+- **The shadows** are each piece's own mesh (`Paint.cast`), not `SkinWindowShadow`, which came late and lay apart from the
+  pieces. The 16 points they reach take clicks.
+- Shape ▸ Put It Back Together closes them up into the whole player, closed ones too, and Scatter Again sends them back.
 
 Under Reduce Motion no shape moves by itself: the outline changes at once with the track, and the slab and the sleeve turn at once.
 No shape moves with the beat at all: the user dislikes a window that shakes to the music (2026-12-30). Spill and Membrane were
@@ -132,7 +136,7 @@ with test windows, by `NSWindow.windowNumber(at:belowWindowWithWindowNumber:)` a
 
 So a shape is drawn off-screen and shown as Boxed's frames are, its window is borderless, and its controls are small
 subviews. **Never give the player a `CAMetalLayer`, an `MTKView` or a full-size sublayer.** Any alpha at all, 1/255 too, is
-the window's: a soft edge or a halo takes clicks, and a shadow has to be `SkinWindowShadow`'s own window.
+the window's: a soft edge or a halo takes clicks, so a shadow is `SkinWindowShadow`'s own window, but for Diorama and Scatter, whose parts move (`drawsShadow`).
 A control takes clicks all over, its clear parts too: `padControls` lays black at 1/255 under each one's frame, or a queue
 row would be missed between its words and the click go to the app behind. Not under one over half the player.
 `ignoresMouseEvents` is never written on a skin's window: written once, even `false`, it ends all this for good.
@@ -152,12 +156,15 @@ row would be missed between its words and the click go to the app behind. Not un
   the same meshes twice running once it is still, or the skin never rests.
 - Only `Paint.plane` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
 - The shadow's outline is taken again when the picture's size changes, and every `outlineInterval` for a shape whose outline
-  moves, or an old one shows through. Where the whole shape moves (Gatefold, Solid, Scatter) even that trails behind,
+  moves, or an old one shows through. Where the whole shape moves (Gatefold, Solid) even that trails behind,
   as a ghost of the sleeve half open: the shadow is hidden until the meshes are still.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps. AppKit still moves a docked child
   window with its parent's origin, so `setPlayerFrame` puts each docked window back where it was after the room changes.
+
+- The side a shape is left on (the sleeve shut, the slab on its back, the pieces together) is kept for each shape
+  (`plexampShapeTurned.<shape>`, `motionAsLeft`), as each change of shape makes its `motion` anew.
 
 ## Adding a shape
 

@@ -34,6 +34,8 @@ struct PlexampShapeMesh: Equatable {
         case halo
         /// The shadow of what is on the plane, soft.
         case shadow
+        /// The soft shadow of a `panel` alone, reaching `haloReach` past it.
+        case cast(CGRect, radius: Float)
         /// An area of the flat player, as a face of a solid or a piece: its corners rounded by `radius`, and lit.
         case panel(CGRect, radius: Float)
         /// The plane's colours along a solid's side, lit.
@@ -45,7 +47,7 @@ struct PlexampShapeMesh: Equatable {
         var isPlayer: Bool {
             switch self {
             case .plane, .panel: return true
-            case .ground, .halo, .shadow, .edge, .colour: return false
+            case .ground, .halo, .shadow, .cast, .edge, .colour: return false
             }
         }
         /// Whether it is drawn from the plane blurred, and reaches past it.

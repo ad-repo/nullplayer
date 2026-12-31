@@ -39,6 +39,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
 
     /// A press on no control: on a shape's own part, or it drags the window.
     func pressShape(_ event: NSEvent) {
+        placePieceClose(nil)
         guard let motion, motion.press(shapePointer(event)) else {
             window?.performDrag(with: event)
             return
@@ -60,11 +61,13 @@ extension PlexampSkinMainView: DockingInsetProviding {
         host.scrubPosition = nil
         guard let motion else { return }
         motion.release(shapePointer(event))
+        shape.keepSide(of: motion)
         changeRoom { motion.makeRoom(spare: 0) }
     }
 
     /// The pointer moved over the player, or (nil) left it.
     func lookAtShape(_ event: NSEvent?) {
+        placePieceClose(event.map { convert($0.locationInWindow, from: nil) })
         guard let motion else { return }
         let pointer = event.map(shapePointer)
         if let pointer, motion.grabs(pointer) { NSCursor.resizeLeftRight.set() } else if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() }
@@ -76,6 +79,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         guard let scatter = motion as? PlexampScatter, let shown, let skin else { return }
         if scatter.isScrolled != (shown.scroll > 0) {
             scatter.isScrolled.toggle()
+            placePieceClose(nil)
             drawFrame()
         }
         guard !scatter.isScrolled, case .idle = gesture else { return }
@@ -87,6 +91,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         cutAt = now
         let areas = PlexampScatter.areas(of: shown)
         guard !isSame || scatter.differs(from: areas) else { return }
+        placePieceClose(nil)
         scatter.cut(areas, skin: skin.name, size: size, left: PlexampScatter.places(for: skin.name))
         // The corner being dragged keeps the window its own way until it is let go.
         if !inLiveResize { changeRoom { scatter.makeRoom(spare: 0) } }
@@ -96,7 +101,11 @@ extension PlexampSkinMainView: DockingInsetProviding {
     /// Turns a shape that has another side to it, or back; false where the shape has none.
     func turnShape() -> Bool {
         guard let motion, motion.turnTitle != nil else { return false }
+        placePieceClose(nil)
         motion.turnOver()
+        shape.keepSide(of: motion)
+        // What was closed is back, and may lie further out.
+        changeRoom { motion.makeRoom(spare: 0) }
         drawFrame()
         return true
     }
@@ -119,6 +128,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
     /// The view's own part of a change of shape, or of window.
     func shapeDidChange() {
         let isBoxed = shape == .boxed
+        placePieceClose(nil)
         layer?.backgroundColor = isBoxed ? .black : .clear
         toolTip = shape.takesDrags ? "⌘-drag to move the player" : nil
         if shapeControls.owner == nil { shapeControls.add(to: self) }

@@ -101,7 +101,7 @@ enum PlexampSkinShape: String, CaseIterable {
     }
 
     /// Whether its shadow is among its meshes, in place of the window's.
-    var drawsShadow: Bool { self == .diorama }
+    var drawsShadow: Bool { self == .diorama || self == .scatter }
 
     /// How often the outline is to be taken again for the shadow; nil for one that changes only with the window's size, or as
     /// the shape moves, which hides the shadow until it is still (`PlexampSkinMainView.settle`): one taken now and then trails behind.
@@ -132,6 +132,25 @@ enum PlexampSkinShape: String, CaseIterable {
         #endif
         let at = shapes.firstIndex(of: self) ?? 0
         return shapes[(at + step + shapes.count) % shapes.count]
+    }
+
+    // MARK: - The side it was left on
+
+    private var turnedKey: String { "plexampShapeTurned." + rawValue }
+
+    /// `motion()` as it was left: the sleeve shut, the slab on its back, the pieces together.
+    func motionAsLeft(player size: CGSize, in defaults: UserDefaults = .standard) -> PlexampShapeMotion? {
+        guard let motion = motion() else { return nil }
+        if defaults.bool(forKey: turnedKey), !motion.isTurnedOver {
+            motion.turnOver()
+            // There at once, not on its way.
+            _ = motion.meshes(player: size, PlexampShapeMoment(isStill: true))
+        }
+        return motion
+    }
+
+    func keepSide(of motion: PlexampShapeMotion, in defaults: UserDefaults = .standard) {
+        if motion.turnTitle != nil { defaults.set(motion.isTurnedOver, forKey: turnedKey) }
     }
 
     // MARK: - The listener's choice

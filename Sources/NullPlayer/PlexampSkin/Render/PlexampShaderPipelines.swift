@@ -26,6 +26,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
     enum ShapeFragment: String, CaseIterable {
         case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
+        case cast = "plexamp_cast_fragment"
     }
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
@@ -80,7 +81,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
         return pipeline
     }
 
-    /// The shapes' shaders, compiled once for the four pipelines.
+    /// The shapes' shaders, compiled once for every pipeline.
     private func shapeLibrary(_ device: MTLDevice) -> MTLLibrary? {
         if let made = lock.withLock({ shapeLibraries[device.registryID] }) { return made }
         let source = """
@@ -115,6 +116,15 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             float a = 0.8 * (1 - exp(-4 * near)) * smoothstep(0.03, 0.25, near);
             return float4(backdrop.sample(s, in.flat).rgb * a, a);
         }
+        // How far a point is from a rounded panel's edge, negative inside.
+        static float outside(float2 at, float4 panel, float radius) {
+            float2 q = abs(at - panel.xy) - (panel.zw - radius);
+            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+        }
+        // `value`: the panel that casts it, as below.
+        fragment float4 plexamp_cast_fragment(Corner in [[stage_in]], constant float4 &value [[buffer(0)]], constant float &radius [[buffer(1)]]) {
+            return float4(0, 0, 0, 0.45 * (1 - smoothstep(-14.0, \(Double(PlexampShapeMesh.haloReach)), outside(in.at, value, radius))));
+        }
         // `value`: the panel's middle and half its size, in points; no size, no edge.
         fragment float4 plexamp_panel_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]],
                                                constant float &radius [[buffer(1)]]) {
@@ -122,8 +132,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             float3 c = plane.sample(s, in.flat).rgb;
             c = saturate(c * (1 + min(in.light, 0.0)) + max(in.light, 0.0) * (0.25 + 0.75 * c));
             if (value.z <= 0) return float4(c, 1);
-            float2 q = abs(in.at - value.xy) - (value.zw - radius);
-            float a = smoothstep(0.5, -0.5, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius);
+            float a = smoothstep(0.5, -0.5, outside(in.at, value, radius));
             return float4(c * a, a);
         }
         // `value`: a colour, and 1 for a glow.

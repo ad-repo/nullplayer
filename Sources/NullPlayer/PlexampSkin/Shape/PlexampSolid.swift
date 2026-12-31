@@ -15,6 +15,7 @@ final class PlexampSolid: PlexampTurnedMotion {
     static func body(_ size: CGSize, aspect: Double) -> CGSize { CGSize(width: min(size.width, (size.height * aspect).rounded()), height: size.height) }
 
     var turnTitle: String? { "Turn Over" }
+    var isTurnedOver: Bool { cos((turning.goal?.y ?? turning.y) * .pi / 180) < 0 }
 
     func turnOver() {
         turning.go(toX: Self.rest.x, y: (((turning.goal?.y ?? turning.y) - Self.rest.y) / 180).rounded() * 180 + 180 + Self.rest.y)

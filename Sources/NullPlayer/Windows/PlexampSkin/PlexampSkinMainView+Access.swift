@@ -102,7 +102,7 @@ extension PlexampSkinMainView {
         // Each holds its control, as the frame it was read from is long gone by the press: only those on screen are kept.
         accessibilityElements = accessibilityElements.filter { e in children.contains { $0 === e.value } }
         // The shape's own buttons and corner are subviews, which a view's custom children don't include.
-        return (children as [Any]) + shapeControls.accessibleChildren()
+        return (children as [Any]) + shapeControls.accessibleChildren() + (pieceClose.isHidden ? [] : [pieceClose])
     }
 }
 

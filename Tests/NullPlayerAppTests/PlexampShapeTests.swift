@@ -282,11 +282,67 @@ final class PlexampShapeTests: XCTestCase {
 
         scatter.turnOver()
         for _ in 0..<12 { meshes = scatter.meshes(player: size, moment) }
-        XCTAssertEqual(meshes.count, 1)
+        XCTAssertEqual(meshes.count, 2)
         try assertFound(CGPoint(x: 300, y: 100), in: meshes)
         // Out of reach it isn't let go.
         scatter.move(0, to: SIMD2(9000, 9000))
         XCTAssertLessThan(scatter.pieces[0].place.by.x, 1000)
+    }
+
+    /// A closed piece is gone, for the next launch too, until they are put back together; the last one can't be closed.
+    func testAPieceOfTheScatterCloses() throws {
+        let skin = "PlexampShapeTests closing", moment = PlexampShapeMoment(elapsed: 0.05)
+        defer { UserDefaults.standard.removeObject(forKey: "plexampScatter." + skin) }
+        let areas = [CGRect(x: 20, y: 20, width: 200, height: 150), CGRect(x: 20, y: 200, width: 360, height: 40)], scatter = PlexampScatter()
+        scatter.cut(areas, skin: skin, size: size, left: [])
+        let corner = try XCTUnwrap(scatter.closeCorner(0)), shown = try XCTUnwrap(scatter.meshes(player: size, moment).shown(CGPoint(x: 220, y: 20)))
+        XCTAssertEqual(corner.x, shown.x, accuracy: 0.1)
+        XCTAssertEqual(corner.y, shown.y, accuracy: 0.1)
+        scatter.close(0)
+        let meshes = scatter.meshes(player: size, moment)
+        XCTAssertNil(meshes.shown(CGPoint(x: 100, y: 60)))
+        try assertFound(CGPoint(x: 300, y: 220), in: meshes)
+        XCTAssertEqual(scatter.piece(ofMesh: 1), 1)
+        XCTAssertNil(scatter.closeCorner(1))
+        scatter.close(1)
+        XCTAssertEqual(scatter.pieces.map(\.place.isClosed), [true, nil])
+
+        scatter.keep()
+        let next = PlexampScatter()
+        next.cut(areas, skin: skin, size: size, left: PlexampScatter.places(for: skin))
+        XCTAssertEqual(next.pieces.map(\.place.isClosed), [true, nil])
+        next.turnOver()
+        next.turnOver()
+        XCTAssertEqual(next.meshes(player: size, moment).count, 4)
+        XCTAssertEqual(PlexampScatter.places(for: skin).map(\.isClosed), [nil, nil])
+    }
+
+    /// A piece the skin doesn't show for a while, as its layout changes with the track, is still closed when it does again.
+    func testAClosedPieceIsRememberedThroughAnotherLayout() {
+        let areas = [CGRect(x: 20, y: 20, width: 200, height: 150), CGRect(x: 20, y: 200, width: 360, height: 40)], scatter = PlexampScatter()
+        scatter.cut(areas, skin: "a", size: size, left: [])
+        scatter.close(1)
+        scatter.cut([areas[0]], skin: "a", size: size, left: [])
+        scatter.cut(areas, skin: "a", size: size, left: [])
+        XCTAssertEqual(scatter.pieces.map(\.place.isClosed), [nil, true])
+    }
+
+    /// Worn again, after another shape or a launch, a shape is on the side it was left on.
+    func testAShapeIsWornAgainAsItWasLeft() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampSideTests"))
+        defer { defaults.removePersistentDomain(forName: "PlexampSideTests") }
+        for shape in [PlexampSkinShape.solid, .gatefold, .scatter] {
+            let first = try XCTUnwrap(shape.motionAsLeft(player: size, in: defaults))
+            XCTAssertFalse(first.isTurnedOver, "\(shape)")
+            first.turnOver()
+            shape.keepSide(of: first, in: defaults)
+            let next = try XCTUnwrap(shape.motionAsLeft(player: size, in: defaults)), moment = PlexampShapeMoment(elapsed: 0.05)
+            XCTAssertTrue(next.isTurnedOver, "\(shape)")
+            XCTAssertEqual(next.meshes(player: size, moment), next.meshes(player: size, moment), "\(shape) is there already")
+            next.turnOver()
+            shape.keepSide(of: next, in: defaults)
+            XCTAssertFalse(try XCTUnwrap(shape.motionAsLeft(player: size, in: defaults)).isTurnedOver, "\(shape)")
+        }
     }
 
     /// A piece restored from a larger player is kept in reach of the smaller one, as a drag keeps it.
@@ -321,7 +377,7 @@ final class PlexampShapeTests: XCTestCase {
         func settled() -> Int { (0..<60).map { _ in scatter.meshes(player: size, PlexampShapeMoment(elapsed: 0.05)).count }.last! }
         XCTAssertEqual(settled(), 4)
         scatter.isScrolled = true
-        XCTAssertEqual(settled(), 1)
+        XCTAssertEqual(settled(), 2)
         scatter.isScrolled = false
         XCTAssertEqual(settled(), 4)
         XCTAssertEqual(scatter.pieces.map(\.place.by), places)

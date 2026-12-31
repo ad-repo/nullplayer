@@ -8,6 +8,8 @@ final class PlexampScatter: PlexampShapeMotion {
     /// How far past the player's edges a piece goes: the window grows to hold it.
     // ponytail: one window for all the pieces, so its picture is as large as they are far apart; a window each if that costs too much.
     static let farthest: CGFloat = 480
+    /// How far below a piece its shadow lies.
+    private static let drop: CGFloat = 5
     /// Seconds to come apart or together.
     private static let time = 0.45
 
@@ -18,6 +20,8 @@ final class PlexampScatter: PlexampShapeMotion {
         /// How far it is moved, in window points, and turned, in degrees.
         var by: SIMD2<Double>
         var turn: Double
+        /// Closed by its ✕; nil in what was kept before there was one.
+        var isClosed: Bool?
     }
     struct Piece: Equatable {
         /// The part of the player it is, in window points.
@@ -26,8 +30,12 @@ final class PlexampScatter: PlexampShapeMotion {
     }
 
     private(set) var pieces: [Piece] = []
+    /// Where pieces were left that the skin doesn't show now (a track with no rating), for when it does again.
+    private var away: [Place] = []
     /// The pieces' numbers, the one on top last.
     private var order: [Int] = []
+    /// Those that aren't closed.
+    private var open: [Int] { order.filter { pieces[$0].place.isClosed != true } }
     private var isApart = true
     /// The page is scrolled into a queue below, which the pieces weren't cut for: the player is whole until it is back.
     var isScrolled = false
@@ -56,24 +64,50 @@ final class PlexampScatter: PlexampShapeMotion {
     }
 
     var turnTitle: String? { isApart ? "Put It Back Together" : "Scatter Again" }
-    func turnOver() { isApart.toggle() }
+    var isTurnedOver: Bool { !isApart }
+    /// Put back together it is whole: what was closed is back, and stays when it comes apart again.
+    func turnOver() {
+        isApart.toggle()
+        guard !isApart, (pieces.map(\.place) + away).contains(where: { $0.isClosed == true }) else { return }
+        reopen()
+        keep()
+    }
+    private func reopen() {
+        for i in pieces.indices { pieces[i].place.isClosed = nil }
+        for i in away.indices { away[i].isClosed = nil }
+    }
+
+    /// Closes a piece, but never the last: there would be nothing left to bring them back by.
+    func close(_ piece: Int) {
+        guard open.count > 1, pieces.indices.contains(piece) else { return }
+        pieces[piece].place.isClosed = true
+    }
+
+    /// Where a piece's ✕ goes, in window points: its top right corner. Nil for the last one open.
+    func closeCorner(_ piece: Int) -> CGPoint? {
+        guard open.count > 1, pieces.indices.contains(piece) else { return nil }
+        let area = pieces[piece].area, at = Self.moved(CGPoint(x: area.maxX, y: area.minY), pieces[piece], share: 1)
+        return CGPoint(x: CGFloat(at.x) + margins.left, y: CGFloat(at.y) + margins.top)
+    }
 
     /// Cuts the player of `size` up by `areas`, each piece where it was left on this skin, or else a little out from its home.
     func cut(_ areas: [CGRect], skin: String, size: CGSize, left places: [Place]) {
         // One already on the desktop stays put when the skin's layout changes round it.
-        let known = cutFor?.skin == skin && !pieces.isEmpty ? pieces.map(\.place) : places
+        let known = cutFor?.skin == skin && !pieces.isEmpty ? pieces.map(\.place) + away : places
         let middles = areas.map { SIMD2(Double($0.midX / size.width), Double($0.midY / size.height)) }
         pieces = zip(areas, middles).enumerated().map { i, piece in
             let (area, home) = piece
             if let near = known.min(by: { simd_distance($0.home, home) < simd_distance($1.home, home) }), simd_distance(near.home, home) < 0.12 {
-                return Piece(area: area, place: Place(home: home, by: Self.reach(near.by, area: area, size: size), turn: near.turn))
+                return Piece(area: area, place: Place(home: home, by: Self.reach(near.by, area: area, size: size), turn: near.turn, isClosed: near.isClosed))
             }
             let out = (home - 0.5) * SIMD2(Double(size.width), Double(size.height)) * SIMD2(0.22, 0.42)
             // Turned as far as moves its ends no more than a little, or a long strip lies across the next.
             let most = asin(min(1, 22 / Double(max(area.width, 1)))) * 180 / .pi
             return Piece(area: area, place: Place(home: home, by: out + SIMD2([-14.0, 16, -8, 12][i % 4], 0), turn: max(-most, min(most, [-5.0, 3, -2, 6, -3, 4, 2][i % 7]))))
         }
+        away = known.filter { place in !middles.contains { simd_distance(place.home, $0) < 0.12 } }
         order = Array(pieces.indices)
+        if open.isEmpty { reopen() }
         cutFor = (skin, size)
     }
 
@@ -94,14 +128,14 @@ final class PlexampScatter: PlexampShapeMotion {
     }
 
     /// The piece one of its meshes shows, if they are apart.
-    func piece(ofMesh mesh: Int) -> Int? { share == 1 && order.indices.contains(mesh / 2) ? order[mesh / 2] : nil }
+    func piece(ofMesh mesh: Int) -> Int? { share == 1 && open.indices.contains(mesh / 2) ? open[mesh / 2] : nil }
 
     /// Makes room for the pieces where they are, and `spare` more; true where the window has to follow.
     func makeRoom(spare: CGFloat) -> Bool {
         guard let size = cutFor?.size else { return false }
         var wanted = PlexampShapeMargins(Self.room)
-        for corner in pieces.flatMap({ piece in Self.corners(piece.area).map { Self.moved($0, piece, share: 1) } }) {
-            let x = CGFloat(corner.x), y = CGFloat(corner.y), edge: CGFloat = 12
+        for corner in open.map({ pieces[$0] }).flatMap({ piece in Self.corners(piece.area).map { Self.moved($0, piece, share: 1) } }) {
+            let x = CGFloat(corner.x), y = CGFloat(corner.y), edge = PlexampShapeMesh.haloReach + Self.drop + 1
             wanted.left = max(wanted.left, edge - x)
             wanted.top = max(wanted.top, edge - y)
             wanted.right = max(wanted.right, x + edge - size.width)
@@ -137,22 +171,22 @@ final class PlexampScatter: PlexampShapeMotion {
         share = isApart && !isScrolled ? min(1, share + step) : max(0, share - step)
         let left = Double(margins.left), top = Double(margins.top)
         guard share > 0, !pieces.isEmpty else {
-            return [PlexampShapeMesh(.whole, .panel(CGRect(origin: .zero, size: size), radius: 12), player: size) { SIMD4(Float($0.x + left), Float($0.y + top), 0, 1) }]
+            return Self.faces(CGRect(origin: .zero, size: size), radius: 12) { SIMD2(Double($0.x) + left, Double($0.y) + top) }
         }
         let out = share * share * (3 - 2 * share)
-        return order.flatMap { i -> [PlexampShapeMesh] in
-            let piece = pieces[i]
-            // Under each, a darker one a point larger: its edge where it lies on another.
-            return [1.0, 0].map { edge in
-                let grown = SIMD2(1 + 2 * edge / Double(max(piece.area.width, 1)), 1 + 2 * edge / Double(max(piece.area.height, 1)))
-                let vertices = Self.corners(piece.area).map { p -> PlexampShapeMesh.Vertex in
-                    let wide = CGPoint(x: piece.area.midX + (p.x - piece.area.midX) * grown.x, y: piece.area.midY + (p.y - piece.area.midY) * grown.y)
-                    let at = Self.moved(wide, piece, share: out)
-                    return .init(place: SIMD4(Float(at.x + left), Float(at.y + top), 0, 1), flat: SIMD2(Float(p.x), Float(p.y)), light: edge > 0 ? -0.55 : 0)
-                }
-                return PlexampShapeMesh(.whole, .panel(piece.area, radius: 6), vertices, PlexampShapeMesh.grid(columns: 1, rows: 1))
+        return open.flatMap { i in Self.faces(pieces[i].area, radius: 6) { Self.moved($0, pieces[i], share: out) + SIMD2(left, top) } }
+    }
+
+    /// An area of the player where `place` puts it, over its own shadow: the window's comes late, and apart from the pieces.
+    private static func faces(_ area: CGRect, radius: Float, place: (CGPoint) -> SIMD2<Double>) -> [PlexampShapeMesh] {
+        func mesh(_ paint: PlexampShapeMesh.Paint, _ area: CGRect, down: CGFloat) -> PlexampShapeMesh {
+            PlexampShapeMesh(.whole, paint, area: area) { p in
+                let at = place(p)
+                return SIMD4(Float(at.x), Float(at.y + Double(down)), 0, 1)
             }
         }
+        let reach = PlexampShapeMesh.haloReach
+        return [mesh(.cast(area, radius: radius), area.insetBy(dx: -reach, dy: -reach), down: drop), mesh(.panel(area, radius: radius), area, down: 0)]
     }
 
     // MARK: - Where the pieces were left
@@ -164,7 +198,7 @@ final class PlexampScatter: PlexampShapeMotion {
     }
 
     func keep(in defaults: UserDefaults = .standard) {
-        guard let skin = cutFor?.skin, let data = try? JSONEncoder().encode(pieces.map(\.place)) else { return }
+        guard let skin = cutFor?.skin, let data = try? JSONEncoder().encode(pieces.map(\.place) + away) else { return }
         defaults.set(data, forKey: Self.key(skin))
     }
 }

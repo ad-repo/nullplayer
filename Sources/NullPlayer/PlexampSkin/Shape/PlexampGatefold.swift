@@ -35,6 +35,8 @@ final class PlexampGatefold: PlexampTurnedMotion {
     private var isOpen: Bool { abs(foldGoal ?? fold) < 90 }
     var turnTitle: String? { isOpen ? "Close the Sleeve" : "Open the Sleeve" }
 
+    var isTurnedOver: Bool { !isOpen }
+
     /// Shuts it to its cover, or opens it, facing the eye again either way.
     func turnOver() {
         let to = isOpen ? Self.shut : Self.open, y = turning.goal?.y ?? turning.y

@@ -16,7 +16,7 @@
   appears over the player, or step through them with ⌥⌘] and ⌥⌘[. **Unboxed** puts the skin's own objects straight on the desktop.
   **Song-shaped** draws the track's loudness round the player, and seeks. **Solid** is a thick slab with the queue on its back, and **Gatefold**
   a record sleeve that opens, folds both ways and turns in your hand. **Diorama** gives the skin depth, and **Scatter** cuts it into pieces to
-  put where you like. One choice goes for every Plexamp skin that can take it, or give each its own (#1369).
+  put where you like, or close. One choice goes for every Plexamp skin that can take it, or give each its own (#1369).
 
 ### Fixes and improvements
 

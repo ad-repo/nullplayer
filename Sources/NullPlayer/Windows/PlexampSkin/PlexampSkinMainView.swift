@@ -118,7 +118,7 @@ final class PlexampSkinMainView: NSView {
         didSet {
             guard shape != oldValue else { return }
             settle()
-            motion = shape.motion()
+            motion = shape.motionAsLeft(player: playerSize)
             gesture = .idle
             // A seek the shape change cancelled leaves no scrub behind (its release never comes).
             host.scrubPosition = nil
@@ -137,6 +137,7 @@ final class PlexampSkinMainView: NSView {
     /// The bar and the resize corner a shaped window has in place of a title bar.
     let shapeControls = PlexampShapeControls()
     let shapeShadow = SkinWindowShadow()
+    lazy var pieceClose = PlexampPieceClose(target: self, action: #selector(closePiece))
     private var shadowTaken = Date.distantPast
     /// The picture on screen, which a shaped window's shadow takes its outline from.
     private(set) var shownSurface: IOSurface?
