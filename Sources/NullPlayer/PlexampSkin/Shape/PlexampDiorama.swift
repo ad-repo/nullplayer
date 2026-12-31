@@ -5,7 +5,7 @@ import simd
 /// The Diorama shape: the backdrop, the queue and the player each at its own depth, like a stage set, seen from where the
 /// pointer is.
 final class PlexampDiorama: PlexampShapeMotion {
-    static let room: CGFloat = 72
+    static let room: CGFloat = 80
     /// Where it is looked at from with the pointer elsewhere, as shares of the most it turns either way.
     private static let rest = SIMD2(0.45, -0.3)
     /// The most it turns, in degrees: about the upright axis, and the level one.
