@@ -26,7 +26,9 @@ final class PlexampSolid: PlexampTurnedMotion {
         let thick = min(w, h) * 0.12, bevel = thick * 0.22, radius = min(w, h) * 0.09
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: max(w, h) * 3)
         let turn = PlexampEye.turn(x: turning.x, y: turning.y)
-        var meshes = [rim(w, h, thick: thick, bevel: bevel, radius: radius, eye, turn)]
+        var meshes = [Self.rim(.whole, w, h, thick: thick, bevel: bevel, radius: radius, eye, turn) { edge, side in
+            (edge * SIMD2(side, 1)) + SIMD2(side < 0 ? w * 1.5 : w / 2, h / 2)
+        }]
         for isBack in [false, true] {
             let side: Float = isBack ? -1 : 1, normal = turn * SIMD3(0, 0, side)
             guard eye.sees(normal * thick / 2, facing: normal) else { continue }
@@ -40,8 +42,10 @@ final class PlexampSolid: PlexampTurnedMotion {
         return meshes
     }
 
-    /// The slab's side, a rounded one, in the colours at the edges of the pictures it joins: only what the eye sees of it.
-    private func rim(_ w: Float, _ h: Float, thick: Float, bevel: Float, radius: Float, _ eye: PlexampEye, _ turn: simd_float3x3) -> PlexampShapeMesh {
+    /// A slab's side, a rounded one, in the colours at the edges of the pictures it joins: only what the eye sees of it.
+    /// The slab's middle is at `middle`, and `flat` says where on `plane` a point `edge` from it is, on its front (1) or back (-1).
+    static func rim(_ plane: PlexampPlane.Kind, _ w: Float, _ h: Float, thick: Float, bevel: Float, radius: Float, _ eye: PlexampEye, _ turn: simd_float3x3,
+                    at middle: SIMD3<Float> = .zero, flat: (_ edge: SIMD2<Float>, _ side: Float) -> SIMD2<Float>) -> PlexampShapeMesh {
         let perCorner = 10
         // Round the outline clockwise: the way out at each point, and the point.
         let outline = (0..<4).flatMap { corner in
@@ -62,12 +66,12 @@ final class PlexampSolid: PlexampTurnedMotion {
                         ends.map { end -> (p: SIMD3<Float>, normal: SIMD3<Float>, flat: SIMD2<Float>) in
                             let p = SIMD3(end.at - end.out * ring.inset, side * ring.z)
                             // Just inside the picture's edge.
-                            let edge = (end.at - end.out * 4) * SIMD2(side, 1) + SIMD2(w, h) / 2
-                            return (turn * p, turn * simd_normalize(SIMD3(end.out * ring.out, side * (1 - ring.out * ring.out).squareRoot())),
-                                    edge + SIMD2(side < 0 ? w : 0, 0))
+                            return (middle + turn * p, turn * simd_normalize(SIMD3(end.out * ring.out, side * (1 - ring.out * ring.out).squareRoot())),
+                                    flat(end.at - end.out * 4, side))
                         }
                     }
-                    var normal = simd_cross(corners[1].p - corners[0].p, corners[2].p - corners[0].p)
+                    // By its diagonals: at a corner the inner side can be a mere point.
+                    var normal = simd_cross(corners[3].p - corners[0].p, corners[2].p - corners[1].p)
                     if simd_dot(normal, corners[0].normal + corners[3].normal) < 0 { normal = -normal }
                     guard eye.sees(corners[0].p, facing: normal) else { continue }
                     let first = UInt32(vertices.count)
@@ -76,6 +80,6 @@ final class PlexampSolid: PlexampTurnedMotion {
                 }
             }
         }
-        return PlexampShapeMesh(.whole, .edge, vertices, indices)
+        return PlexampShapeMesh(plane, .edge, vertices, indices)
     }
 }

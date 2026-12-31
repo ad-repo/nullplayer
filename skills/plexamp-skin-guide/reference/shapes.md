@@ -66,13 +66,14 @@ turned from the eye and orders the rest itself, so a press can't find the hidden
 Solid's side takes the colours at the edges of the pictures it joins (`Paint.edge`). It is 3 by 4, or a device's own
 proportions where the skin gives them (`scale.fit`: Wheel, GBA SP, Nintendo DS, Silverline; `faceAspect`). It starts still,
 where the mockup spins and bobs, and stays as it is left. Gatefold's outer side is the `cover` plane, which hides the player
-from the pointer.
+from the pointer. Its pages are boards 11% of a page thick, with the cover's colours round their sides (`PlexampSolid.rim`), and
+the hinge is on whichever face comes to lie inside. The slit their rounded edges leave there is closed by a strip.
 
 Both are turned by dragging any part that is no control (`PlexampTurning`), all the way round, and moved by ⌘-drag anywhere or the bar. Gatefold's
 right page also folds on its hinge, from over the player to behind it (`fold`, -179.5 to 179.5 degrees), by its free edge:
 the outer quarter of the page where there is no control, and a strip of 6% over the controls too, as queue rows reach the edge
 (`isOnPageEdge`). A click opens or shuts it, facing the eye. The page nearer the eye is drawn last, told by which side of the
-other page's plane it is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. All 101 skins were rendered on 2026-12-30 and a sample looked at.
+plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
 ## Diorama
 

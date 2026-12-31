@@ -7,7 +7,7 @@ import simd
 final class PlexampGatefold: PlexampTurnedMotion {
     static let room: CGFloat = 152
     /// How it starts and comes back to, in degrees: how far it is turned, and its right page folded.
-    private static let open = (x: 6.0, y: 12.0, fold: -28.0), shut = (x: 6.0, y: -16.0, fold: -flat)
+    private static let open = (x: 13.0, y: 12.0, fold: -28.0), shut = (x: 10.0, y: -30.0, fold: -flat)
     /// As far as it folds: short of lying in the other page.
     private static let flat = 179.5
 
@@ -55,36 +55,52 @@ final class PlexampGatefold: PlexampTurnedMotion {
             if abs(goal - fold) < 0.05 { (fold, foldGoal) = (goal, nil) }
         }
         let body = Self.body(size), half = Float(body.width / 2), h = Float(body.height)
+        let thick = half * 0.11, bevel = thick * 0.11, radius = max(bevel * 2, bevel + 3)
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: Float(body.width) * 3)
         // Shut, it is half as wide, and drawn a little larger.
-        let turn = PlexampEye.turn(x: turning.x, y: turning.y) * Float(0.915 - 0.035 * cos(fold * .pi / 180))
-        let hinge = PlexampEye.turn(x: 0, y: fold)
+        let turn = PlexampEye.turn(x: turning.x, y: turning.y) * Float(0.9 - 0.035 * cos(fold * .pi / 180))
+        // It folds on the face that comes to lie inside, or the pages would go through each other.
+        let hinge = PlexampEye.turn(x: 0, y: fold), pivot = SIMD3<Float>(0, 0, fold > 0 ? -thick : 0)
+        let leftMiddle = SIMD3<Float>(-half / 2, 0, -thick / 2), rightMiddle = pivot + hinge * (SIMD3(half / 2, 0, -thick / 2) - pivot)
         // It turns about its own middle, wherever the page is.
-        let leftMiddle = SIMD3<Float>(-half / 2, 0, 0), rightMiddle = hinge * SIMD3<Float>(half / 2, 0, 0), middle = (leftMiddle + rightMiddle) / 2
+        let middle = (leftMiddle + rightMiddle) / 2
 
-        /// The side of a page the eye sees: across its flat picture from `from`, darker by the fold where `shade` says.
-        func side(_ plane: PlexampPlane.Kind, _ from: Float, _ width: Float, _ normal: SIMD3<Float>, _ stops: [(at: Float, light: Float)], place: (Float) -> SIMD3<Float>) -> PlexampShapeMesh {
-            let lit = PlexampEye.light(simd_normalize(normal)) * 0.4
-            let vertices = [Float(0), 1].flatMap { v in
-                stops.map { stop -> PlexampShapeMesh.Vertex in
-                    let p = place(stop.at) - middle + SIMD3(0, (v - 0.5) * h, 0)
-                    return .init(place: eye.place(turn * p), flat: SIMD2(from + stop.at * width, v * h), light: stop.light + lit)
+        /// A page, a thick board: its side in the cover's colours, which wraps round it, then the faces of it the eye sees.
+        /// `lights`: by how much its inside and its outside are lit from the hinge to the free edge.
+        func page(isRight: Bool, _ at: SIMD3<Float>, _ turned: simd_float3x3, inside: [(at: Float, light: Float)], outside: [(at: Float, light: Float)]) -> [PlexampShapeMesh] {
+            let at = turn * (at - middle), way: Float = isRight ? 1 : -1
+            var meshes = [PlexampSolid.rim(.cover, half, h, thick: thick, bevel: bevel, radius: radius, eye, turned, at: at) { edge, _ in SIMD2(half - edge.x * 2, edge.y + h / 2) }]
+            for (side, stops) in [(Float(1), inside), (-1, outside)] {
+                let normal = turned * SIMD3(0, 0, side)
+                guard eye.sees(at + normal * thick / 2, facing: normal) else { continue }
+                let lit = PlexampEye.light(simd_normalize(normal)) * 0.4, from = side > 0 && isRight ? half : 0, width = side > 0 ? half : half * 2
+                let vertices = [Float(0), 1].flatMap { v in
+                    stops.map { stop -> PlexampShapeMesh.Vertex in
+                        let across = (stop.at - 0.5) * way
+                        let p = at + turned * SIMD3(across * (half - 2 * bevel), (v - 0.5) * (h - 2 * bevel), side * thick / 2)
+                        // The picture on the outside is seen from behind.
+                        return .init(place: eye.place(p), flat: SIMD2(from + (0.5 + across * side) * width, v * h), light: stop.light + lit)
+                    }
                 }
+                meshes.append(PlexampShapeMesh(side > 0 ? .whole : .cover, .panel(CGRect(x: CGFloat(from), y: 0, width: CGFloat(width), height: CGFloat(h)), radius: 3),
+                                               vertices, PlexampShapeMesh.grid(columns: stops.count - 1, rows: 1)))
             }
-            return PlexampShapeMesh(plane, .panel(CGRect(x: CGFloat(from), y: 0, width: CGFloat(width), height: CGFloat(h)), radius: 3), vertices, PlexampShapeMesh.grid(columns: stops.count - 1, rows: 1))
+            return meshes
         }
-        let leftNormal = turn * SIMD3(0, 0, 1), rightNormal = turn * (hinge * SIMD3(0, 0, 1))
-        let leftAt = turn * (leftMiddle - middle), rightAt = turn * (rightMiddle - middle)
-        let left = eye.sees(leftAt, facing: leftNormal)
-            ? side(.whole, 0, half, leftNormal, [(0, 0), (0.82, 0), (1, -0.5)]) { SIMD3(($0 - 1) * half, 0, 0) }
-            : side(.cover, 0, half * 2, -leftNormal, [(0, -0.4), (0.6, -0.25), (1, -0.2)]) { SIMD3(-$0 * half, 0, 0) }
-        isShowingCover = !eye.sees(rightAt, facing: rightNormal)
-        let right = isShowingCover
-            ? side(.cover, 0, half * 2, -rightNormal, [(0, 0.05), (0.4, 0), (1, -0.18)]) { hinge * SIMD3((1 - $0) * half, 0, 0) }
-            : side(.whole, half, half, rightNormal, [(0, -0.55), (0.2, -0.04), (1, 0)]) { hinge * SIMD3($0 * half, 0, 0) }
-        // The right page is the nearer where it is on the eye's side of the left one.
-        let isRightNearer = simd_dot(leftNormal, SIMD3(0, 0, eye.distance) - leftAt) * simd_dot(leftNormal, rightAt - leftAt) > 0
-        isRight = isRightNearer ? [false, true] : [true, false]
-        return isRightNearer ? [left, right] : [right, left]
+        let left = page(isRight: false, leftMiddle, turn, inside: [(0, -0.5), (0.18, 0), (1, 0)], outside: [(0, -0.2), (0.4, -0.25), (1, -0.4)])
+        let right = page(isRight: true, rightMiddle, turn * hinge, inside: [(0, -0.55), (0.2, -0.04), (1, 0)], outside: [(0, -0.18), (0.6, 0), (1, 0.05)])
+        isShowingCover = right.last?.plane == .cover
+        // Rounded, the pages leave a slit at the hinge: the cover goes on across it.
+        let slit = fold > 0 ? bevel - thick : -bevel
+        let binding = PlexampShapeMesh(.cover, .edge, [-h / 2 + radius, h / 2 - radius].flatMap { y in
+            [(SIMD3(0, y, slit), Float(4)), (pivot + hinge * (SIMD3(0, y, slit) - pivot), half * 2 - 4)].map { p, flat in
+                PlexampShapeMesh.Vertex(place: eye.place(turn * (p - middle)), flat: SIMD2(flat, y + h / 2), light: -0.45)
+            }
+        }, PlexampShapeMesh.grid(columns: 1, rows: 1))
+        // The pages mirror each other in the plane halfway between them: the one on the eye's side of it is the nearer.
+        let between = turn * (PlexampEye.turn(x: 0, y: fold / 2) * SIMD3(1, 0, 0))
+        let isRightNearer = eye.sees(turn * (pivot - middle), facing: between)
+        isRight = [false] + (isRightNearer ? left.map { _ in false } + right.map { _ in true } : right.map { _ in true } + left.map { _ in false })
+        return [binding] + (isRightNearer ? left + right : right + left)
     }
 }

@@ -97,6 +97,30 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(after(30), open)
     }
 
+    /// Its boards leave no holes: not at the hinge between them, nor where a corner's rounding runs to a point.
+    func testTheGatefoldHasNoHoles() throws {
+        let sleeve = PlexampGatefold(), flat = PlexampSkinShape.gatefold.flat(player: size)
+        let meshes = sleeve.meshes(player: size, PlexampShapeMoment(elapsed: 0.05))
+        func isCovered(_ p: CGPoint) -> Bool {
+            meshes.contains { mesh in
+                stride(from: 0, to: mesh.indices.count, by: 3).contains { i in
+                    let c = mesh.indices[i..<i + 3].map { mesh.vertices[Int($0)].shown }, p = SIMD2(Float(p.x), Float(p.y))
+                    let turns = (0..<3).map { k in (c[(k + 1) % 3] - c[k], p - c[k]) }.map { $0.0.x * $0.1.y - $0.0.y * $0.1.x }
+                    return turns.allSatisfy { $0 >= 0 } || turns.allSatisfy { $0 <= 0 }
+                }
+            }
+        }
+        let half = flat.width / 2
+        for y in stride(from: 0.1, through: 0.9, by: 0.1) {
+            let a = try XCTUnwrap(meshes.shown(CGPoint(x: half - 0.1, y: flat.height * y))), b = try XCTUnwrap(meshes.shown(CGPoint(x: half + 0.1, y: flat.height * y)))
+            for k in stride(from: 0.0, through: 1, by: 0.05) { XCTAssertTrue(isCovered(CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)), "hinge \(y) \(k)") }
+        }
+        for (x, y) in [(0.0, 0.0), (0, flat.height), (flat.width, 0), (flat.width, flat.height)] {
+            let corner = try XCTUnwrap(meshes.shown(CGPoint(x: x, y: y)))
+            XCTAssertTrue(isCovered(CGPoint(x: corner.x + (x == 0 ? -0.3 : 0.3), y: corner.y + (y == 0 ? -0.3 : 0.3))), "corner \(x) \(y)")
+        }
+    }
+
     /// Its page folds over the player and behind it, by its free edge; turned round it shows the cover, and it opens facing the eye.
     func testTheGatefoldFoldsBothWaysAndTurns() throws {
         let sleeve = PlexampGatefold(), moment = PlexampShapeMoment(elapsed: 0.05), flat = PlexampSkinShape.gatefold.flat(player: size)
