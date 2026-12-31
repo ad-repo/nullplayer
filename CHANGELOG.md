@@ -4,11 +4,23 @@
 
 ### New features
 
+- **Balloon Mode.** **Windows ▸ Window Toys ▸ Balloon Mode** (⇧⌘B) turns every open window into a balloon with the window live on its
+  front (a still picture with Reduce Motion on; a video stays blank), which floats to the top of the screen. Toss them around; double-click one and the windows come back. **Balloon
+  Style** picks Latex, Foil or Hot Air, **Helium Lift** how fast they rise, and **Inflation** how high they
+  float, or a different height for each. On Apple silicon MacBooks moving the Mac makes a
+  breeze that blows them about in three dimensions, stronger the faster it moves (#1359).
+- **Games in Marble Mode.** **⇧⌘G** drops the marbles and starts **Hoops**; again goes to **Bubble Pop**, and then to none. In Hoops you toss a marble
+  through a hoop that moves after each basket; off a wall it counts double. In Bubble Pop each bubble more in the
+  same toss is worth 100 more. Baskets and pops go off with sparks and big words, under an arcade scoreboard that keeps your hi-score. There is no clock. They are also under **Marble Mode ▸ Game** and in a marble's right-click menu (#1367).
 - **A new skin with each song.** **Skins ▸ Favorites ▸ Change Skin with Each Song** changes to another of your favorite
   skins, of any family, when a new song starts: **In Order** or **Random**. Off by default (#1364).
 
 ### Fixes and improvements
 
+- **Window Toys.** Marble Mode, Balloon Mode and Tamagotchi Mode are together under **Windows ▸ Window Toys**, and in the player's
+  right-click menu, with the one that is on ticked. ⇧⌘T now turns the player into the Tamagotchi. Right-click a marble, a balloon
+  or the egg for its own menu; the player's menu is under **NullPlayer** there (#1359).
+- **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
 - **Plexamp skins remember what you switch with their buttons.** In many skins, buttons that change the skin itself, such
   as one that shows the cover in place of the plots or picks a colour scheme, now stay as you left them after a restart
   or after wearing another skin (#1357).

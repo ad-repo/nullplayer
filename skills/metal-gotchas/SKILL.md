@@ -55,7 +55,10 @@ visible fault, but Apple prohibits the copy, ignored validation errors can cause
 other hardware or drivers may fault. Set `metalLayer.framebufferOnly = false` for a
 mode that copies into the drawable, and only while that mode is on, so the other modes keep the
 framebufferOnly layer: with it off for every mode, Fire's CPU use rose from about 21.0% to 22.7% (measured
-2026-12-24, Apple Silicon). `SpectrumAnalyzerView.syncFramebufferOnly()` is the example (vis_classic).
+2026-12-24, Apple Silicon). `SpectrumAnalyzerView.syncFramebufferOnly()` is the example (vis_classic, and a marble's `FrameTap`).
+**One function sets it, for every reason to copy, under `dataLock`**: the render thread and the main thread both call it, and
+the check and the write must not interleave. A second writer that knew only of the tap closed the layer after each frame, and
+vis_classic, which skips a closed drawable, stood still after its first (1.2.0). `SpectrumAnalyzerLayerTests` holds it.
 
 A drawable vended before the switch keeps the old setting, so check `drawable.texture.isFramebufferOnly`
 before the blit and skip that frame.

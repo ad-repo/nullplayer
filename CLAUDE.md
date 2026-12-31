@@ -30,7 +30,7 @@ Technical documentation lives in `skills/`. Read the owning skill before changin
 - `aimp-skin-guide`: AIMP `.acs5`/`.acs4`/`.acs3` skins — the decoded format, the script engine, and real AIMP under Wine as the oracle
 - `plexamp-skin-guide`: Plexamp `.plexampskin`/`skin.json` skins — the published spec, the skin language, SkSL→Metal, and Plexamp desktop as the oracle
 - `cube-mode`: six ClassicPro `.wal` skins on one turnable cube — faces, mirrors, the content the cube owns
-- `marble-mode`: the windows as 3D marbles after a while idle — hiding, physics, styles, the motion sensor
+- `marble-mode`: the windows as 3D marbles after a while idle — hiding, physics, styles, the motion sensor; and Balloon Mode, the same engine
 - `tamagotchi-mode`: the windows as an egg with a pet that lives on what is played — its rules, food, file and pet format
 - `plex-integration`, `jellyfin-integration`, `subsonic-integration`, `emby-integration`: media servers
 - `sonos-casting`, `chromecast-casting`: casting protocols and debugging; `cast-testing`: live CLI casting checks against the LAN's TVs; `visualization-cast`: casting the Visualizations window live

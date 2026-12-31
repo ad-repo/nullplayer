@@ -157,7 +157,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.windowManager.enterCompactWindow(treatMainAsVisible: true)
                 if !backgroundLaunch { NSApp.activate(ignoringOtherApps: true) }
             }
-            MarbleMode.shared.start()
+            MarbleMode.startIdleWatch()
             SkinPerSong.shared.start(engine: WindowManager.shared.audioEngine)
             PetKeeper.shared.start()
         }
