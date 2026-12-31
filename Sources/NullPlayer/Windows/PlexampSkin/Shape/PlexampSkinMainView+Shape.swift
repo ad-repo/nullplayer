@@ -100,6 +100,19 @@ extension PlexampSkinMainView {
         drawFrame()
     }
 
+    /// Whether the Scatter's pieces have no background; nil in another shape, and for a skin that is all background.
+    var scattersUnboxed: Bool? {
+        guard let scatter = motion as? PlexampScatter, let skin, PlexampSkinShape.unboxed.suits(skin.name) else { return nil }
+        return scatter.isUnboxed
+    }
+    func toggleScatterUnboxed() {
+        guard let scatter = motion as? PlexampScatter else { return }
+        scatter.isUnboxed.toggle()
+        UserDefaults.standard.set(scatter.isUnboxed, forKey: PlexampScatter.unboxedKey)
+        areEdgesStale = true
+        drawFrame()
+    }
+
     /// Turns a shape that has another side to it, or back; false where the shape has none.
     func turnShape() -> Bool {
         guard let motion, motion.turnTitle != nil else { return false }

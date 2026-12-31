@@ -170,6 +170,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     var shapeTurnTitle: String? { skinView.motion?.turnTitle }
     func turnShape() { _ = skinView.turnShape() }
+    var scattersUnboxed: Bool? { skinView.scattersUnboxed }
+    func toggleScatterUnboxed() { skinView.toggleScatterUnboxed() }
 
     /// Makes the window what the worn skin's shape needs, round a player that keeps its place and size.
     private func wearShape() {

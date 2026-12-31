@@ -317,6 +317,25 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(PlexampScatter.places(for: skin).map(\.isClosed), [nil, nil])
     }
 
+    /// Unboxed, the pieces are the skin's objects with no background, each still found and closed by itself; a skin that is all background keeps it.
+    func testTheScattersPiecesCanBeUnboxed() throws {
+        let moment = PlexampShapeMoment(elapsed: 0.05), areas = [CGRect(x: 20, y: 20, width: 200, height: 150), CGRect(x: 20, y: 200, width: 360, height: 40)]
+        func scatter(_ skin: String) -> PlexampScatter {
+            let scatter = PlexampScatter()
+            scatter.isUnboxed = true
+            scatter.cut(areas, skin: skin, size: size, left: [])
+            return scatter
+        }
+        let unboxed = scatter("a"), meshes = unboxed.meshes(player: size, moment)
+        XCTAssertFalse(meshes.contains { $0.plane == .whole })
+        for (i, area) in areas.enumerated() {
+            let middle = CGPoint(x: area.midX, y: area.midY)
+            try assertFound(middle, in: meshes)
+            XCTAssertEqual(meshes.flat(at: try XCTUnwrap(meshes.shown(middle))).flatMap { unboxed.piece(ofMesh: $0.grip.mesh) }, i)
+        }
+        XCTAssertTrue(scatter("Splat").meshes(player: size, moment).allSatisfy { $0.plane == .whole })
+    }
+
     /// A piece the skin doesn't show for a while, as its layout changes with the track, is still closed when it does again.
     func testAClosedPieceIsRememberedThroughAnotherLayout() {
         let areas = [CGRect(x: 20, y: 20, width: 200, height: 150), CGRect(x: 20, y: 200, width: 360, height: 40)], scatter = PlexampScatter()

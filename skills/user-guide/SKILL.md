@@ -82,7 +82,7 @@ double-click it (or **Shape ▸ Turn Over**, or a skin's own queue key) to flip 
 player on the left half and the queue on the right: click it anywhere that isn't a control to shut it to the album's cover,
 and again to open it. Drag the queue page by its outer edge to fold it, left over the player or right round behind it, and drag
 anywhere else to turn the whole sleeve. A skin with no queue of its own shows the cover in its place. **Scatter** cuts the player into pieces: drag each
-anywhere, and it stays there for that skin (**Shape ▸ Put It Back Together** closes them up). Rest the pointer on a piece and click the ✕ on its corner to close it; putting them back together brings it back. **Diorama** sets the background, the queue and the player at
+anywhere, and it stays there for that skin (**Shape ▸ Put It Back Together** closes them up). Rest the pointer on a piece and click the ✕ on its corner to close it; putting them back together brings it back. **Shape ▸ Unbox the Pieces** takes the background off them. **Diorama** sets the background, the queue and the player at
 depths of their own, and shows them from where the pointer is. The small bar at the bottom right moves any shape; so does
 ⌘-drag anywhere on Solid, Gatefold and Scatter, where a plain drag does something else.
 NullPlayer's own windows take their colours from the skin.

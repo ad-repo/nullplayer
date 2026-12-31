@@ -22,6 +22,9 @@ enum PlexampSkinShapeMenu {
         menu.addItem(.separator())
         if let title = controller.shapeTurnTitle {
             menu.addItem(ContextMenuBuilder.skinMenuItem(title, #selector(MenuActions.turnPlexampSkinShape)))
+            if let isOn = controller.scattersUnboxed {
+                menu.addItem(ContextMenuBuilder.skinMenuItem("Unbox the Pieces", #selector(MenuActions.togglePlexampScatterUnboxed), isOn: isOn))
+            }
             menu.addItem(.separator())
         }
         // Next Skin's keys with ⌥.

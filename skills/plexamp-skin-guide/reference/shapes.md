@@ -110,6 +110,8 @@ and place in the stack. Pressing one on no control lifts it to the top and drags
 - **Where they were left** is kept for each skin (`plexampScatter.<skin>`) by a piece's middle as a share of the player, so it
   holds at another size: a kept offset is brought within reach (`reach`) when it is cut again. The cut is looked over once a second
   and redone only when the layout changed.
+- **Unbox the Pieces** in the Shape menu (`isUnboxed`) shows each piece as Unboxed does: its objects in their halo, no background, no
+  shadow. One choice for every skin; Bleeding Edge and Splat keep theirs, being all background.
 - **Closing one:** the piece under the pointer has a ✕ on its top right corner (`PlexampPieceClose`). It stays closed for that
   skin (`Place.isClosed`), and the last one has none, as there would be nothing left to click.
 - **The shadows** are each piece's own mesh (`Paint.cast`), not `SkinWindowShadow`, which came late and lay apart from the

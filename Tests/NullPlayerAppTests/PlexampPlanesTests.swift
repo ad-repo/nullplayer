@@ -63,7 +63,7 @@ final class PlexampPlanesTests: XCTestCase {
                 let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
                 let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, column: shaped.layout?.column, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
                 let shapes = env["PLEXAMP_RENDER_SHAPES"].map { Set($0.split(separator: ",").map(String.init)) }
-                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.gatefold, "Behind"), (.gatefold, "Round"), (.diorama, ""), (.diorama, "Left"), (.diorama, "Right"), (.scatter, "")]
+                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.gatefold, "Behind"), (.gatefold, "Round"), (.diorama, ""), (.diorama, "Left"), (.diorama, "Right"), (.scatter, ""), (.scatter, "Unboxed")]
                     where shapes?.contains(shape.rawValue) ?? true {
                     let motion = shape.motion()
                     if pose == "Back" { (motion as? PlexampSolid)?.turnOver() }
@@ -71,6 +71,7 @@ final class PlexampPlanesTests: XCTestCase {
                     if pose == "Behind" { (motion as? PlexampGatefold)?.bend(from: 130, by: 0, player: Self.size) }
                     if pose == "Round" { (motion as? PlexampGatefold)?.turning.go(toX: 10, y: 205) }
                     let scatter = motion as? PlexampScatter
+                    scatter?.isUnboxed = pose == "Unboxed"
                     scatter?.cut(areas, skin: name, size: Self.size, left: [])
                     _ = scatter?.makeRoom(spare: 0)
                     if !pose.isEmpty { (motion as? PlexampDiorama)?.look(from: pose == "Left" ? SIMD2(-1, -1) : SIMD2(1, 1)) }

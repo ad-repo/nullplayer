@@ -40,6 +40,11 @@ final class PlexampScatter: PlexampShapeMotion {
     /// The page is scrolled into a queue below, which the pieces weren't cut for: the player is whole until it is back.
     var isScrolled = false
     private var share = 1.0
+    /// The pieces are the skin's objects alone, as Unboxed shows them, not cut out of its background.
+    var isUnboxed = false
+    private var showsObjects: Bool { isUnboxed && cutFor.map { PlexampSkinShape.unboxed.suits($0.skin) } == true }
+    /// How many meshes a piece is made of.
+    private var perPiece: Int { showsObjects ? 4 : 2 }
     /// The skin and the player's size the pieces were cut for.
     private(set) var cutFor: (skin: String, size: CGSize)?
     /// The room round the player in the window, as the window has it now.
@@ -128,7 +133,7 @@ final class PlexampScatter: PlexampShapeMotion {
     }
 
     /// The piece one of its meshes shows, if they are apart.
-    func piece(ofMesh mesh: Int) -> Int? { share == 1 && open.indices.contains(mesh / 2) ? open[mesh / 2] : nil }
+    func piece(ofMesh mesh: Int) -> Int? { share == 1 && open.indices.contains(mesh / perPiece) ? open[mesh / perPiece] : nil }
 
     /// Makes room for the pieces where they are, and `spare` more; true where the window has to follow.
     func makeRoom(spare: CGFloat) -> Bool {
@@ -171,25 +176,32 @@ final class PlexampScatter: PlexampShapeMotion {
         share = isApart && !isScrolled ? min(1, share + step) : max(0, share - step)
         let left = Double(margins.left), top = Double(margins.top)
         guard share > 0, !pieces.isEmpty else {
-            return Self.faces(CGRect(origin: .zero, size: size), radius: 12) { SIMD2(Double($0.x) + left, Double($0.y) + top) }
+            return faces(CGRect(origin: .zero, size: size), radius: 12) { SIMD2(Double($0.x) + left, Double($0.y) + top) }
         }
         let out = share * share * (3 - 2 * share)
-        return open.flatMap { i in Self.faces(pieces[i].area, radius: 6) { Self.moved($0, pieces[i], share: out) + SIMD2(left, top) } }
+        return open.flatMap { i in faces(pieces[i].area, radius: 6) { Self.moved($0, pieces[i], share: out) + SIMD2(left, top) } }
     }
 
     /// An area of the player where `place` puts it, over its own shadow: the window's comes late, and apart from the pieces.
-    private static func faces(_ area: CGRect, radius: Float, place: (CGPoint) -> SIMD2<Double>) -> [PlexampShapeMesh] {
-        func mesh(_ paint: PlexampShapeMesh.Paint, _ area: CGRect, down: CGFloat) -> PlexampShapeMesh {
-            PlexampShapeMesh(.whole, paint, area: area) { p in
+    private func faces(_ area: CGRect, radius: Float, place: (CGPoint) -> SIMD2<Double>) -> [PlexampShapeMesh] {
+        func mesh(_ paint: PlexampShapeMesh.Paint, _ area: CGRect, down: CGFloat, _ plane: PlexampPlane.Kind = .whole) -> PlexampShapeMesh {
+            // By its corners, as a halo's area would be spread, into the next piece's.
+            PlexampShapeMesh(plane, paint, Self.corners(area).map { p in
                 let at = place(p)
-                return SIMD4(Float(at.x), Float(at.y + Double(down)), 0, 1)
-            }
+                return .init(place: SIMD4(Float(at.x), Float(at.y + Double(down)), 0, 1), flat: SIMD2(Float(p.x), Float(p.y)))
+            }, PlexampShapeMesh.grid(columns: 1, rows: 1))
+        }
+        if showsObjects {
+            return [PlexampPlane.Kind.player, .queue].map { mesh(.halo, area, down: 0, $0) } + [.player, .queue].map { mesh(.plane, area, down: 0, $0) }
         }
         let reach = PlexampShapeMesh.haloReach
-        return [mesh(.cast(area, radius: radius), area.insetBy(dx: -reach, dy: -reach), down: drop), mesh(.panel(area, radius: radius), area, down: 0)]
+        return [mesh(.cast(area, radius: radius), area.insetBy(dx: -reach, dy: -reach), down: Self.drop), mesh(.panel(area, radius: radius), area, down: 0)]
     }
 
     // MARK: - Where the pieces were left
+
+    /// Whether the pieces are cut out of the background or not, for every skin.
+    static let unboxedKey = "plexampScatterUnboxed"
 
     private static func key(_ skin: String) -> String { "plexampScatter." + skin }
 

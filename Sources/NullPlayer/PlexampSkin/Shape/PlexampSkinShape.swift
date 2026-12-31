@@ -141,6 +141,7 @@ enum PlexampSkinShape: String, CaseIterable {
     /// `motion()` as it was left: the sleeve shut, the slab on its back, the pieces together.
     func motionAsLeft(player size: CGSize, in defaults: UserDefaults = .standard) -> PlexampShapeMotion? {
         guard let motion = motion() else { return nil }
+        (motion as? PlexampScatter)?.isUnboxed = defaults.bool(forKey: PlexampScatter.unboxedKey)
         if defaults.bool(forKey: turnedKey), !motion.isTurnedOver {
             motion.turnOver()
             // There at once, not on its way.

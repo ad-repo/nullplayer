@@ -42,6 +42,11 @@ extension MenuActions {
         (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.turnShape()
     }
 
+    /// Unbox the Pieces: the Scatter's, with the skin's background or without.
+    @objc func togglePlexampScatterUnboxed() {
+        (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.toggleScatterUnboxed()
+    }
+
     /// Next Shape and Previous Shape: its `representedObject` is 1 or -1.
     @objc func stepPlexampSkinShape(_ sender: NSMenuItem) {
         guard let step = sender.representedObject as? Int,
