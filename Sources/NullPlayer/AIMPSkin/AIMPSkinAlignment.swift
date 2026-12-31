@@ -160,19 +160,20 @@ enum AIMPSkinAlignment {
         var lengths = items.indices.map { i in
             max(extent(items[i].size) ?? extent(items[i].sizeMinimal) ?? 0, minimums?[i] ?? 0) + margins(items[i])
         }
-        let weights = byMinimum ? items.indices.map { lengths[$0] - margins(items[$0]) } : items.map { _ in 1 }
+        // By minimum, a pane with none takes none; with none at all among them, evenly.
+        let minimal = items.indices.map { lengths[$0] - margins(items[$0]) }
+        let weights = byMinimum && minimal.contains { $0 > 0 } ? minimal : items.map { _ in 1 }
         let caps = items.indices.map { i in
             (extent(items[i].size) ?? extent(items[i].sizeMaximal) ?? (limits.indices.contains(i) ? limits[i] : nil)).map { $0 + margins(items[i]) }
         }
         func grows(_ i: Int) -> Bool { caps[i].map { cap in lengths[i] < cap } ?? true }
-        var growing = items.indices.filter(grows)
+        var growing = items.indices.filter { weights[$0] > 0 && grows($0) }
         var left = (vertical ? rect.height : rect.width) - gaps - lengths.reduce(0, +)
         while left > 0.5, !growing.isEmpty {
-            // With no minimum among them, evenly.
             let total = growing.reduce(0) { $0 + weights[$1] }, room = left
             left = 0
             for i in growing {
-                let full = lengths[i] + room * (total > 0 ? weights[i] / total : 1 / CGFloat(growing.count))
+                let full = lengths[i] + room * weights[i] / total
                 let grown = min(full, caps[i] ?? .infinity)
                 left += full - grown
                 lengths[i] = grown

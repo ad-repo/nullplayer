@@ -288,13 +288,13 @@ extension AIMPSkinIndex {
             guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }) else { return nil }
             // The one item that fills `node`: a tabbed group's start page, else its only `laClient` item shown.
             func filling(_ node: AIMPNode) -> AIMPNode? {
-                let items = (node.child("items")?.children("item") ?? []).map { (node: $0, laid: AIMPSkinItem.Layout($0, parentIsRow: true)) }
+                let children = (node.child("items")?.children("item") ?? []).map { (node: $0, laid: AIMPSkinItem.Layout($0, parentIsRow: true)) }
                 if AIMPSkinItem.Layout(node, parentIsRow: true).isTabbedGroup {
                     // Only named pages are tabs, as the tab index counts them (`initialPages`).
-                    let pages = items.filter { $0.node["name"] != nil }
+                    let pages = children.filter { $0.node["name"] != nil }
                     return (pages.first { $0.laid.savedShown } ?? pages.first)?.node
                 }
-                let clients = items.filter { $0.laid.savedShown && $0.laid.dock == .client }
+                let clients = children.filter { $0.laid.savedShown && $0.laid.dock == .client }
                 return clients.count == 1 ? clients[0].node : nil
             }
             // Any of them locks the window: M5's height lock is on an item three levels under its start page (#1384).

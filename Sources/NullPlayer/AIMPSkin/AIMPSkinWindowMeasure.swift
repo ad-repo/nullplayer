@@ -577,6 +577,7 @@ extension AIMPSkinRenderer {
     /// the playlist it holds: tall enough for 10. Deliberately not AIMP's, whose 5.40 opens iTunes10 as a strip with
     /// no playlist in sight (#1377, the maintainer's decision). Nil for any other deck.
     private static func playlistRoom(_ skin: AIMPSkin, natural: CGSize) -> CGSize? {
+        let openingRows: CGFloat = 10
         guard let sizing = skin.index.sizing[""], !sizing.locksHeight else { return nil }
         let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
         func list(_ height: CGFloat) -> (height: CGFloat, row: CGFloat)? {
@@ -587,6 +588,6 @@ extension AIMPSkinRenderer {
         }
         let shown = list(natural.height)?.height ?? 0
         guard let tall = list(natural.height * 4), tall.height > shown, shown < tall.row else { return nil }
-        return CGSize(width: natural.width, height: (natural.height + 10 * tall.row - shown).rounded(.up))
+        return CGSize(width: natural.width, height: (natural.height + openingRows * tall.row - shown).rounded(.up))
     }
 }

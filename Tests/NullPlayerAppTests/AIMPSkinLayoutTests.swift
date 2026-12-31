@@ -95,15 +95,18 @@ final class AIMPSkinLayoutTests: XCTestCase {
     /// A split view's panes share the rest by their minimums, one with none taking none (M5's Mini Player: its
     /// seek bar 200, its title 80 and a second title 0; AIMP 5.40 at 780 and 1,410 px, #1384); with none at all, evenly.
     func testASplitViewsPanesShareByTheirMinimums() throws {
-        func pane(_ width: Int) throws -> AIMPSkinItem.Layout {
-            AIMPSkinItem.Layout(try AIMPTestProject.node(#"<item><properties><property name="SizeMinimal" value="\#(width),0"/></properties></item>"#), parentIsRow: true)
+        func pane(_ width: Int, maximum: Int? = nil) throws -> AIMPSkinItem.Layout {
+            let cap = maximum.map { #"<property name="SizeMaximal" value="\#($0),0"/>"# } ?? ""
+            return AIMPSkinItem.Layout(try AIMPTestProject.node(#"<item><properties><property name="SizeMinimal" value="\#(width),0"/>\#(cap)</properties></item>"#), parentIsRow: true)
         }
-        func widths(_ panes: [Int]) throws -> [CGFloat] {
-            AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 560, height: 46), among: try panes.map(pane), vertical: false,
+        func widths(_ panes: [(Int, Int?)]) throws -> [CGFloat] {
+            AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 560, height: 46), among: try panes.map { try pane($0.0, maximum: $0.1) }, vertical: false,
                                     byMinimum: true, gap: 0).map(\.width)
         }
-        XCTAssertEqual(try widths([200, 80, 0]), [400, 160, 0])
-        XCTAssertEqual(try widths([0, 0]), [280, 280])
+        XCTAssertEqual(try widths([(200, nil), (80, nil), (0, nil)]), [400, 160, 0])
+        XCTAssertEqual(try widths([(0, nil), (0, nil)]), [280, 280])
+        // A capped pane's surplus goes to the rest, but not to one with no minimum: it takes none.
+        XCTAssertEqual(try widths([(200, 300), (0, nil)]), [300, 0])
     }
 
     func testClientsHoldWhatTheyNeed() throws {

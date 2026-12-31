@@ -483,11 +483,10 @@ final class AIMPSkinLayout {
         }
         if clients.count > 1 {
             // Laid out in `AlignmentLevel` order, level 0 first (Soot's Prev, PlayPause and Next, written the
-            // other way round), or as written where they are a split view's panes: AIMP 5.40 sets
-            // AndroEvolution's playlist pane (level 1) left of its file-info pane (level 0).
-            // Its panes that hide themselves (`AutoHide`) follow the others in the order a widening window shows
-            // them: M5's Mini Player writes its seek bar (from 500 px) before its title (from 300), and AIMP
-            // 5.40 sets the title first.
+            // other way round). A split view's panes go as written, AIMP 5.40 sets AndroEvolution's playlist
+            // pane (level 1) left of its file-info pane (level 0), but those that hide themselves (`AutoHide`)
+            // follow the others, by threshold: M5's Mini Player writes its seek bar (from 500 px) before its
+            // title (from 300), and AIMP 5.40 sets the title first.
             func place(_ i: Int) -> Double {
                 let laid = layout(of: items[i])
                 return !item.isSplitView ? Double(laid.level) : laid.autoHide ? laid.autoHideThreshold ?? 0 : -1
@@ -518,13 +517,13 @@ final class AIMPSkinLayout {
         }
         // A split view's pane left no room is not drawn: M5's second title and transport keys, beside its first.
         let roomless = !item.isSplitView ? [] : Set(shared.filter { (horizontal ? $1.width : $1.height) <= 0 }.keys)
-        return items.enumerated().compactMap { i, item in
-            if let rect = placed[i] { return (item, rect) }
+        return items.enumerated().compactMap { i, slot in
+            if let rect = placed[i] { return (slot, rect) }
             if roomless.contains(i) { return nil }
             // An item laid in what is left, inset by more margin than that has, has no room either,
             // not a flipped rect.
-            let rect = layout(of: item).inset(shared[i] ?? free)
-            return (item, CGRect(origin: rect.origin, size: CGSize(width: max(0, rect.size.width), height: max(0, rect.size.height))))
+            let rect = layout(of: slot).inset(shared[i] ?? free)
+            return (slot, CGRect(origin: rect.origin, size: CGSize(width: max(0, rect.size.width), height: max(0, rect.size.height))))
         }
     }
 
