@@ -14,7 +14,8 @@ final class SkinLoadingOverlay {
 
     private var panel: NSPanel?
     private var depth = 0
-    private var hidesPanel = false
+    /// Inside `withoutPanel`: the skin changes by itself, so nothing may ask the user anything.
+    private(set) var hidesPanel = false
 
     private init() {}
 
