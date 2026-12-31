@@ -32,8 +32,6 @@ struct PlexampShapeMesh: Equatable {
         /// Not the plane but a soft edge round what is on it, in the backdrop's own colours: what keeps a skin's words and
         /// keys readable with no backdrop under them, dark round light ones and light round dark ones.
         case halo
-        /// A backdrop drawn this far past the player (`PlexampSkinStage.bleed`), fading out on the way.
-        case spill(Float)
         /// The shadow of what is on the plane, soft.
         case shadow
         /// The plane on a soft sheet: its corners rounded by `radius` window points, its rim and its stretches lit.
@@ -49,7 +47,7 @@ struct PlexampShapeMesh: Equatable {
         var isPlayer: Bool {
             switch self {
             case .plane, .sheet, .panel: return true
-            case .ground, .halo, .shadow, .spill, .edge, .colour: return false
+            case .ground, .halo, .shadow, .edge, .colour: return false
             }
         }
         /// Whether it is drawn from the plane blurred, and reaches past it.

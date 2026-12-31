@@ -92,14 +92,6 @@ words; the box's own is a mesh too, not `SkinWindowShadow`, whose outline is alw
 (`drawsShadow`; the 16 points it reaches take clicks). It doesn't turn while a button is held, so a seek stays under the pointer. The
 mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
-## Spill
-
-The backdrop laid out for 100 points more on every side (`PlexampSkinStage.bleed`), not stretched, so Flurry's snow and
-Haight's rays go on, faded out by `Paint.spill`; no box. As in Boxed the player's part and the queue's column are laid out
-apart: laid out once for the whole window, whatever a skin centres (the rays, Ferro's ball) moved towards the queue. The
-published nodes are offset by the bleed, as backdrop shaders count from their own corner. The mockup's snow settling on the
-window is left out. All 101 skins were rendered on 2026-12-30 and a sample looked at.
-
 ## Scatter
 
 `PlexampScatter` cuts the whole player (`.whole`, backdrop and all) into rectangles, each a `.panel` with its own offset, turn

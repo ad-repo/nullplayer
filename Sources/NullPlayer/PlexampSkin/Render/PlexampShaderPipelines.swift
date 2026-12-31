@@ -24,7 +24,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     private var shapes: [String: MTLRenderPipelineState] = [:]
     /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
     enum ShapeFragment: String, CaseIterable {
-        case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", sheet = "plexamp_sheet_fragment", panel = "plexamp_panel_fragment", spill = "plexamp_spill_fragment", colour = "plexamp_colour_fragment"
+        case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", sheet = "plexamp_sheet_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
     }
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
@@ -119,15 +119,6 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             float2 q = abs(in.at - value.xy) - (value.zw - radius);
             float a = smoothstep(0.5, -0.5, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius);
             return float4(c * a, a);
-        }
-        // `value`: the player's size and how far its backdrop goes past it, in points.
-        fragment float4 plexamp_spill_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]]) {
-            constexpr sampler s(filter::linear, address::clamp_to_edge);
-            // It starts to go a little inside the player's edge, or that shows as a line.
-            float inner = value.z * 0.35;
-            float d = length(max(abs(in.at - value.xy / 2) - (value.xy / 2 - inner), 0.0)) / (value.z + inner);
-            float a = 1 - smoothstep(0.0, 1.0, d);
-            return float4(plane.sample(s, (in.at + value.z) / (value.xy + 2 * value.z)).rgb * a, a);
         }
         // `value`: a colour, and 1 for a glow.
         fragment float4 plexamp_colour_fragment(Corner in [[stage_in]], constant float4 &value [[buffer(0)]]) {

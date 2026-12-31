@@ -317,7 +317,6 @@ final class PlexampSkinMainView: NSView {
         stage.content = content
         stage.zoom = Self.zoom(uiScale)
         stage.isHalved = shape.isHalved
-        stage.bleed = shape.bleed
         stage.renderer.hoveredControl = hovered
         stage.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key)
         if case .dial(_, let angle, _) = gesture {

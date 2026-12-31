@@ -21,8 +21,6 @@ final class PlexampSkinStage {
     static let desktopTopInset: CGFloat = 28
     /// The window is two halves, the player's and the queue's, each one of a shape's faces.
     var isHalved = false
-    /// How far past the window the backdrop goes in planes, in window points: laid out for all that, not stretched.
-    var bleed: CGFloat = 0
     /// How far the page is pulled past its end, in skin points (a trackpad's rubber-band; 0 at rest): down past
     /// the player's top above 0, up past the below tree's end below 0.
     var pull: CGFloat = 0
@@ -169,7 +167,6 @@ final class PlexampSkinStage {
         var made: Set<PlexampPlane.Kind> = []
         let drawn = paint(window, pixelRatio: pixelRatio, isSplit: isSplit) { part in
             let kind = isSplit ? part : .whole
-            let past = kind == .backdrop ? bleed : 0, (w, h) = Self.pixels(CGSize(width: window.width + past * 2, height: window.height + past * 2), pixelRatio)
             guard let ctx = planes.add(kind, width: w, height: h) else { return nil }
             guard made.insert(kind).inserted else { return ctx }
             // The black Boxed's window has where a skin paints nothing (Glass's queue column) is the backdrop's.
@@ -178,7 +175,6 @@ final class PlexampSkinStage {
                 ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
             }
             Self.useWindowPoints(ctx, pixelRatio)
-            ctx.translateBy(x: past, y: past)
             return ctx
         }
         guard drawn else { return nil }
@@ -269,21 +265,17 @@ final class PlexampSkinStage {
                          hoveredEntry: hoveredEntry, topInset: topInset / layout.scale)
         }
         lastScene = scene
-        // A backdrop that starts further out counts from there (Haight's rays come from the middle of its cover).
-        let bleed = isSplit ? bleed : 0
-        publish(scene, origin: CGPoint(x: (layout.player.minX + bleed) / layout.scale, y: (layout.player.minY + bleed) / layout.scale))
+        publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
         func surface(_ kind: PlexampPlane.Kind) -> Surface? {
             canvas(kind).map { Surface(cg: $0, window: window, scale: layout.scale, pixelScale: pixelScale) }
         }
         guard let backdrop = surface(.backdrop), let player = surface(.player) else { return false }
         if let column = layout.column {
-            paintColumnBackdrop(tree, column: column, bleed: bleed, isSplit: isSplit, on: backdrop)
-            if bleed > 0 { paintBleed(tree, layout, bleed, on: backdrop) }
+            paintColumnBackdrop(tree, column: column, isSplit: isSplit, on: backdrop)
             paintPlayer(scene, at: layout.player.origin, backdrop: isSplit ? backdrop : nil, on: player)
             guard let queue = surface(.queue) else { return false }
             paintColumn(tree, column: column, on: queue)
         } else {
-            if bleed > 0 { paintBleed(tree, layout, bleed, on: backdrop) }
             guard paintBelow(scene, tree, size: layout.metrics.layoutSize, backdrop: isSplit ? backdrop : nil, on: player,
                              queue: { surface(.queue) }) else { return false }
         }
@@ -293,9 +285,7 @@ final class PlexampSkinStage {
 
     /// The player at `origin`; with a `backdrop` surface, that part of it there.
     private func paintPlayer(_ scene: PlexampScene, at origin: CGPoint, backdrop: Surface?, on surface: Surface, scroll: CGFloat = 0) {
-        // One that bleeds is painted already, all of it.
-        let parts = backdrop.map { (bleed > 0 ? [] : [($0, PlexampPass.backdrop)]) + [(surface, .objects)] } ?? [(surface, .whole)]
-        for (surface, pass) in parts {
+        for (surface, pass) in backdrop.map({ [($0, PlexampPass.backdrop), (surface, .objects)] }) ?? [(surface, .whole)] {
             surface.region(at: origin) {
                 renderer.draw(scene, content: content, in: surface.cg, pixelScale: surface.pixelScale, scroll: scroll, pull: pull, pass: pass)
             }
@@ -387,36 +377,21 @@ final class PlexampSkinStage {
         }
     }
 
-    /// The player's backdrop laid out for `bleed` points more on every side, so what it centres stays where the player has
-    /// it, up to the queue's column.
-    private func paintBleed(_ tree: PlexampSkin.Tree, _ layout: PlexampWindowLayout, _ bleed: CGFloat, on surface: Surface) {
-        let s = surface.scale, area = layout.player.insetBy(dx: -bleed, dy: -bleed)
-        let wide = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: area.width / s, height: area.height / s), content: content,
-                                pixelRatio: surface.pixelScale, backdropOnly: true)
-        surface.cg.saveGState()
-        defer { surface.cg.restoreGState() }
-        if let column = layout.column {
-            surface.cg.clip(to: CGRect(x: column.minX > 0 ? area.minX : column.maxX, y: area.minY, width: area.width - bleed, height: area.height))
-        }
-        surface.region(at: area.origin) { renderer.draw(wide, content: content, in: surface.cg, pixelScale: surface.pixelScale, pass: .backdrop) }
-    }
-
     /// The player's backdrop run on behind the queue's column, and the scrim over it (skins.md § `queueBackdrop`). In planes
-    /// (`isSplit`) behind a queue with a ground of its own too: a shape can show the backdrop past the column. With a `bleed`
-    /// it goes that far past the window.
-    private func paintColumnBackdrop(_ tree: PlexampSkin.Tree, column: CGRect, bleed: CGFloat, isSplit: Bool, on surface: Surface) {
+    /// (`isSplit`) behind a queue with a ground of its own too: a shape can show the backdrop past the column.
+    private func paintColumnBackdrop(_ tree: PlexampSkin.Tree, column: CGRect, isSplit: Bool, on surface: Surface) {
         let json = skin.package.json, ctx = surface.cg, s = surface.scale
         let backdrop = (json["queueBackdrop"] as? String) ?? "continue"
         guard isSplit || backdrop != "own" else { return }
-        let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: (surface.window.width + bleed * 2) / s, height: (surface.window.height + bleed * 2) / s),
+        let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: surface.window.width / s, height: surface.window.height / s),
                                  content: content, pixelRatio: surface.pixelScale, backdropOnly: true)
         // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),
         // so drawing this one under it too cost a window-wide blend a frame. 120 points is measured: this one
         // shows through the player's edge that far (Contact 0.1 worse against Plexamp clipped at the column),
         // and a wider blur's reach is kept whole.
         ctx.saveGState()
-        ctx.clip(to: column.insetBy(dx: -max(120, bleed, renderer.blurReach(whole)), dy: -bleed))
-        surface.region(at: CGPoint(x: -bleed, y: -bleed)) { renderer.draw(whole, content: content, in: ctx, pixelScale: surface.pixelScale, pass: .columnBackdrop) }
+        ctx.clip(to: column.insetBy(dx: -max(120, renderer.blurReach(whole)), dy: 0))
+        surface.region(at: .zero) { renderer.draw(whole, content: content, in: ctx, pixelScale: surface.pixelScale, pass: .columnBackdrop) }
         ctx.restoreGState()
         // The scrim is the below tree's own fill and backdropBlur while it's beside, unless that tree has its own.
         let below = tree.below?.properties

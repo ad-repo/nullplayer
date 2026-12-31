@@ -75,7 +75,7 @@ its own. **Boxed** is the ordinary window. **Unboxed**
 drops the window and the skin's background: its record, keys and words sit on the desktop, and clicks between them go to
 what is behind. Drag any part of the skin that isn't a control to move it; with the pointer over it, a small bar at the bottom
 right has minimize, Shape and the corner that resizes. Unboxed is greyed out for a skin that is one picture from
-edge to edge (Bleeding Edge, Splat), and so are Diorama and Spill.
+edge to edge (Bleeding Edge, Splat), and so is Diorama.
 **Song-shaped** puts the player inside an outline made of the playing track's loudness, clockwise from the top; the played
 part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Membrane** makes the player a soft
 sheet: pull it anywhere that isn't a control and it stretches, then the window follows. With macOS's
@@ -84,8 +84,7 @@ double-click it (or **Shape ▸ Turn Over**, or a skin's own queue key) to flip 
 player on the left half and the queue on the right: click it anywhere that isn't a control to shut it to the album's cover,
 and again to open it. Drag the queue page by its outer edge to fold it, left over the player or right round behind it, and drag
 anywhere else to turn the whole sleeve. A skin with no queue of its own shows the cover in its place. **Scatter** cuts the player into pieces: drag each
-anywhere, and it stays there for that skin (**Shape ▸ Put It Back Together** closes them up). **Spill** lets the skin's background
-run on past the window's edges and fade out there. **Diorama** sets the background, the queue and the player at
+anywhere, and it stays there for that skin (**Shape ▸ Put It Back Together** closes them up). **Diorama** sets the background, the queue and the player at
 depths of their own, and shows them from where the pointer is. The small bar at the bottom right moves any shape.
 NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.

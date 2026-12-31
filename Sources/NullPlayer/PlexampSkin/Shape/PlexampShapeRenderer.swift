@@ -78,9 +78,6 @@ final class PlexampShapeRenderer {
             case .panel(let area, let radius):
                 guard let plane else { continue }
                 use(.panel, [plane.texture], SIMD4(Float(area.midX), Float(area.midY), Float(area.width / 2), Float(area.height / 2)), radius: radius)
-            case .spill(let reach):
-                guard let plane else { continue }
-                use(.spill, [plane.texture], SIMD4(Float(player.width), Float(player.height), reach, 0))
             case .edge:
                 guard let plane else { continue }
                 use(.panel, [plane.texture], .zero)
