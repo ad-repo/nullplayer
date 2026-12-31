@@ -58,7 +58,8 @@ enum PlexampSkinPalette {
         guard let cover, let tinted = draw(palette: cover, picture: nil), let whole = draw(palette: cover, picture: cover) else {
             return SkinnedSurfaceStyle(roles: own).wearing(face: plain.image)
         }
-        let sides = self.sides(of: whole.image), isMoved = differs(self.sides(of: plain.image), sides)
+        let sides = self.sides(of: whole.image, without: whole.scene)
+        let isMoved = differs(self.sides(of: plain.image, without: plain.scene), sides)
         let accent = color(PlexampArtPalette.compute(tinted.image).accent)
         let isAccented = differs(color(PlexampArtPalette.compute(plain.image).accent), accent)
         let worn = roles(drawn: whole.image, scene: whole.scene, ground: isMoved ? sides : own.background,
@@ -121,14 +122,21 @@ enum PlexampSkinPalette {
         return whole
     }
 
-    /// The dominant colour at the player's sides.
-    private static func sides(of drawn: CGImage) -> NSColor? {
+    /// The dominant colour at the player's sides, not counting the artwork the skin sets in front: an `art` node that is
+    /// neither shaded, blurred nor absolutely placed (those are backdrops made of the cover).
+    private static func sides(of drawn: CGImage, without foreground: PlexampScene? = nil) -> NSColor? {
         let w = drawn.width, h = drawn.height, side = Int(Double(w) * 0.06)
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.draw(drawn, in: CGRect(x: 0, y: 0, width: w, height: h))
         ctx.clear(CGRect(x: side, y: 0, width: w - 2 * side, height: h))
+        // The scene's frames are top-left; this context's are bottom-left.
+        foreground?.visit { n in
+            guard n.type == "art", n.node.properties["shader"] == nil, n.node.properties["blur"] == nil,
+                  n.node.style["position"] as? String != "absolute" else { return }
+            ctx.clear(CGRect(x: n.frame.minX, y: CGFloat(h) - n.frame.maxY, width: n.frame.width, height: n.frame.height))
+        }
         return ctx.makeImage().flatMap { SkinnedSurfaceStyle.dominantColor(of: $0) }
     }
 

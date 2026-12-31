@@ -34,6 +34,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private let settingsStore = PlexampSkinSettingsStore()
     /// The windows' colours being worked out for the cover shown.
     private var coverStyleTask: Task<Void, Never>?
+    private var keptTask: Task<Void, Never>?
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
     init() {
@@ -54,7 +55,10 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         window.delegate = self
         window.contentView = content
         skinView.uiScale = WindowManager.shared.playerScale
-        skinView.onKept = { [settingsStore] skin, values in settingsStore.set(values, skin: skin) }
+        skinView.onKept = { [weak self, settingsStore] skin, values in
+            settingsStore.set(values, skin: skin)
+            self?.keptChanged()
+        }
         skinView.host.onCover = { [weak self] in self?.matchWindowsToCover() }
         skinView.changeRoom = { [weak self] in self?.changeRoom($0) }
         skinView.onEdges = { [weak self] in self?.edgesDidMove() }
@@ -133,6 +137,16 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         guard style != surfaceStyle else { return }
         surfaceStyle = style
         NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
+    }
+
+    /// A key of the skin's may have changed its colours. Once the values have settled: a skin can move one it keeps with every
+    /// frame, which must not start the work again each time.
+    private func keptChanged() {
+        keptTask?.cancel()
+        keptTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if !Task.isCancelled { self?.matchWindowsToCover() }
+        }
     }
 
     /// Gives NullPlayer's other windows the colours the skin takes from the cover shown, and from its settings.

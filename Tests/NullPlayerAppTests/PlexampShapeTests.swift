@@ -759,6 +759,7 @@ final class PlexampShapeTests: XCTestCase {
         let keys = [PlexampSkinShape.solid, .gatefold].map { "plexampShapeTurned." + $0.rawValue }
         let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
         defer { for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) } }
+        UserDefaults.standard.set(false, forKey: keys[0])
         UserDefaults.standard.set(true, forKey: keys[1])
         let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 700, height: 600))
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)

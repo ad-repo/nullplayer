@@ -69,6 +69,9 @@ final class PlexampSkinPaletteTests: XCTestCase {
         XCTAssertGreaterThan(ground.greenComponent - ground.redComponent, 0.3, "the skin's ground is the cover's green")
         XCTAssertNotEqual(style(tinted, nil).background, ground)
         XCTAssertEqual(style(plain, cover), style(plain, nil), "a cover shown as a picture colours no window")
+        // Artwork in front of a fixed ground covers its sides, and still colours no window.
+        let fixed = package("#802020", [["type": "art", "style": ["width": "100%", "height": "80%"]]])
+        XCTAssertEqual(style(fixed, cover), style(fixed, nil), "artwork in front of a fixed ground colours no window")
         // A colour the listener chose in the skin's settings.
         var chosen = package("=red > 0.5 ? #802020 : #204080", [])
         chosen.json["settings"] = [["key": "red", "type": "bool", "label": "Red", "default": 0]]

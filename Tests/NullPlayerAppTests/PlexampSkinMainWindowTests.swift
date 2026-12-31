@@ -42,6 +42,22 @@ final class PlexampSkinMainWindowTests: XCTestCase {
         XCTAssertTrue(screen.contains(made), "\(made)")
     }
 
+    /// The other windows follow a colour the listener changes with the skin's own key.
+    func testTheWindowsFollowAKeyThatChangesTheSkinsColour() async throws {
+        let name = "PlexampKeyTest"
+        defer { UserDefaults.standard.removeObject(forKey: PlexampSkinSettingsStore.key(name)) }
+        let controller = PlexampSkinMainWindowController()
+        controller.prepareForUITeardown()
+        controller.present(try skin(name, ["program": "state float red = 0; void main() {}",
+                                           "root": ["type": "box", "style": ["flex": 1], "fill": "=red > 0.5 ? #802020 : #204080"]]), error: nil)
+        let before = controller.surfaceStyle.background
+        let view = try XCTUnwrap(controller.window?.contentView?.subviews.compactMap { $0 as? PlexampSkinMainView }.first)
+        view.change { XCTAssertTrue($0.machine.keep("red", 1)) }
+        for _ in 0..<50 where controller.surfaceStyle.background == before { try await Task.sleep(nanoseconds: 100_000_000) }
+        let after = try XCTUnwrap(controller.surfaceStyle.background.usingColorSpace(.sRGB))
+        XCTAssertGreaterThan(after.redComponent, after.blueComponent)
+    }
+
     /// A skin's missing files and broken shaders are told, and it is worn all the same.
     func testASkinsProblemsAreListedAndItIsStillWorn() throws {
         let broken = try skin("broken", ["landscape": "root", "shaders": ["bad": "half4 main(float2 p) { return nonsense; }"],
