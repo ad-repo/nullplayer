@@ -42,6 +42,8 @@ struct PlexampShapeMesh: Equatable {
         case panel(CGRect, radius: Float)
         /// The plane's colours along a solid's side, lit.
         case edge
+        /// The plane laid on a solid, shown as far as it is lit: a sleeve's spine.
+        case label
         /// One colour. `isGlow`: fading out to where `flat.y` is 1 or -1.
         case colour(SIMD3<Float>, isGlow: Bool)
 
@@ -49,7 +51,7 @@ struct PlexampShapeMesh: Equatable {
         var isPlayer: Bool {
             switch self {
             case .plane, .panel: return true
-            case .ground, .halo, .shadow, .side, .cast, .edge, .colour: return false
+            case .ground, .halo, .shadow, .side, .cast, .edge, .label, .colour: return false
             }
         }
         /// Whether it is drawn from the plane blurred, and reaches past it.

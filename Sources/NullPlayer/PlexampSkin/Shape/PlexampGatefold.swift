@@ -7,7 +7,7 @@ import simd
 final class PlexampGatefold: PlexampTurnedMotion {
     static let room: CGFloat = 152
     /// How it starts and comes back to, in degrees: how far it is turned, and its right page folded.
-    private static let open = (x: 13.0, y: 12.0, fold: -28.0), shut = (x: 10.0, y: -30.0, fold: -flat)
+    private static let open = (x: 13.0, y: 12.0, fold: -28.0), shut = (x: 10.0, y: -38.0, fold: -flat)
     /// As far as it folds: short of lying in the other page.
     private static let flat = 179.5
 
@@ -38,7 +38,11 @@ final class PlexampGatefold: PlexampTurnedMotion {
 
     /// Shuts it to its cover, or opens it, facing the eye again either way.
     func turnOver() {
-        let to = isOpen ? Self.shut : Self.open, y = turning.goal?.y ?? turning.y
+        go(to: isOpen ? Self.shut : Self.open)
+    }
+
+    private func go(to: (x: Double, y: Double, fold: Double)) {
+        let y = turning.goal?.y ?? turning.y
         foldGoal = to.fold
         turning.go(toX: to.x, y: to.y + 360 * ((y - to.y) / 360).rounded())
     }
@@ -85,9 +89,22 @@ final class PlexampGatefold: PlexampTurnedMotion {
         switch hold {
         case .pressed?: turnOver()
         case .turning?: turning.release(pointer)
+        case .folding(let from)?:
+            let to = Self.rest(from: from, to: fold)
+            // Shut or opened by the drag it comes to lie as after a click, its spine or its pages to the eye.
+            if let pose = [Self.shut, Self.open].first(where: { $0.fold == to }), abs(to - from) > 1 { go(to: pose) } else { foldGoal = to }
         default: break
         }
         hold = nil
+    }
+
+    /// Where a page let go of goes on to by itself: from where the drag found it, the next of over the player, open and behind it
+    /// that way; back where it was after a drag of next to nothing, or one taken back.
+    private static func rest(from: Double, to fold: Double) -> Double {
+        let rests = [shut.fold, open.fold, flat]
+        if fold < from - 15 { return rests.last { $0 < from - 1 } ?? shut.fold }
+        if fold > from + 15 { return rests.first { $0 > from + 1 } ?? flat }
+        return rests.min { abs($0 - from) < abs($1 - from) }!
     }
 
     /// Whether a point of a mesh is by the right page's free edge, to fold it by: within `share` of the page. With the pages
@@ -125,7 +142,7 @@ final class PlexampGatefold: PlexampTurnedMotion {
             if abs(goal - fold) < 0.05 { (fold, foldGoal) = (goal, nil) }
         }
         let body = Self.body(size), half = Float(body.width / 2), h = Float(body.height)
-        let thick = half * 0.11, bevel = thick * 0.11, radius = max(bevel * 2, bevel + 3)
+        let thick = half * Float(PlexampSpine.share), bevel = thick * 0.11, radius = max(bevel * 2, bevel + 3)
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: Float(body.width) * 3)
         // Shut, it is half as wide, and drawn a little larger.
         let turn = PlexampEye.turn(x: turning.x, y: turning.y) * Float(0.9 - 0.035 * cos(fold * .pi / 180)) * Self.scale(size)
@@ -175,11 +192,28 @@ final class PlexampGatefold: PlexampTurnedMotion {
                 PlexampShapeMesh.Vertex(place: eye.place(turn * (p - middle)), flat: SIMD2(flat, y + h / 2), light: -0.45)
             }
         }, PlexampShapeMesh.grid(columns: 1, rows: 1))
+        /// The track down its back, across both boards' sides: there once they lie together, and fading as they part.
+        func spine() -> PlexampShapeMesh? {
+            let shown = (abs(Float(fold)) - 160) / 15
+            guard shown > 0 else { return nil }
+            let outer = fold > 0 ? -bevel : bevel - thick
+            // The side towards the player's front first: seen from the hinge, it is on the left.
+            let sides: [(Float) -> SIMD3<Float>] = [{ SIMD3(0, $0, outer) }, { pivot + hinge * (SIMD3(0, $0, outer) - pivot) }]
+            let across = fold > 0 ? sides : sides.reversed(), reach = h / 2 - radius
+            let corners = [-reach, reach].flatMap { y in across.map { turn * ($0(y) - middle) } }
+            var normal = simd_cross(corners[1] - corners[0], corners[2] - corners[0])
+            if simd_dot(normal, corners[0] + corners[3]) < 0 { normal = -normal }
+            guard eye.sees(corners[0], facing: normal) else { return nil }
+            let vertices = zip(corners, [SIMD2<Float>(0, 0), SIMD2(1, 0), SIMD2(0, 1), SIMD2(1, 1)]).map {
+                PlexampShapeMesh.Vertex(place: eye.place($0), flat: $1 * SIMD2(half * 2, h), light: min(1, shown))
+            }
+            return PlexampShapeMesh(.spine, .label, vertices, PlexampShapeMesh.grid(columns: 1, rows: 1))
+        }
         // The pages mirror each other in the plane halfway between them: the one on the eye's side of it is the nearer.
         let between = turn * (PlexampEye.turn(x: 0, y: fold / 2) * SIMD3(1, 0, 0))
         let isRightNearer = eye.sees(turn * (pivot - middle), facing: between)
         let pages = isRightNearer ? [(left, false), (right, true)] : [(right, true), (left, false)]
         faces = [(false, true)] + pages.flatMap { page in page.0.map { (page.1, $0.plane == .cover) } }
-        return [binding] + pages.flatMap { $0.0 }
+        return [binding] + pages.flatMap { $0.0 } + [spine()].compactMap { $0 }
     }
 }

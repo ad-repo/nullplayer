@@ -115,7 +115,7 @@ final class PlexampShapeTests: XCTestCase {
         sleeve.turnOver()
         let shut = after(30)
         XCTAssertEqual(after(1), shut)
-        XCTAssertEqual(shut.last?.plane, .cover)
+        XCTAssertEqual(shut.suffix(2).map(\.plane), [.cover, .spine])
         let under = try XCTUnwrap(shut.shown(CGPoint(x: flat.width * 0.25, y: 100)))
         XCTAssertNil(shut.flat(at: under))
         sleeve.turnOver()
@@ -149,10 +149,10 @@ final class PlexampShapeTests: XCTestCase {
             XCTAssertEqual(sleeve.fold == fold, false, "folded by the first drag")
             XCTAssertEqual(sleeve.turning.y == y, folds)
         }
-        XCTAssertEqual(sleeve.turnTitle, "Close the Sleeve")
+        XCTAssertEqual(sleeve.turnTitle, "Open the Sleeve", "folded behind")
         XCTAssertTrue(sleeve.press(try pointer(open, middle)))
         sleeve.release(try pointer(open, middle))
-        XCTAssertEqual(sleeve.turnTitle, "Open the Sleeve")
+        XCTAssertEqual(sleeve.turnTitle, "Close the Sleeve")
 
         let scatter = PlexampScatter()
         scatter.cut([CGRect(x: 0, y: 0, width: 200, height: 300), CGRect(x: 200, y: 0, width: 200, height: 300)], skin: "A shape test's skin", size: size, left: [])
@@ -257,6 +257,24 @@ final class PlexampShapeTests: XCTestCase {
                 sleeve.drag(pointer(dx * 10))
                 XCTAssertEqual(sleeve.fold, 0, accuracy: 0.01)
             }
+        }
+        // Let go, the page goes on by itself to the next place it rests, one a drag, and back after next to nothing.
+        let rest = PlexampGatefold().fold
+        for (from, dx, to) in [(rest, -30.0, -179.5), (rest, 30, 179.5), (rest, 5, rest), (-179.5, 30, rest), (-179.5, 500, rest), (179.5, 30, rest), (179.5, -500, rest)] {
+            let sleeve = PlexampGatefold()
+            if from != rest { sleeve.bend(from: rest, by: from * 10, player: size) }
+            let meshes = sleeve.meshes(player: size, moment), at = try XCTUnwrap(meshes.shown(CGPoint(x: flat.width * (from == rest ? 0.98 : 0.02), y: 100)))
+            func pointer(_ by: CGFloat) -> PlexampShapePointer {
+                PlexampShapePointer(point: at, screen: CGPoint(x: by, y: 0), time: 0, on: meshes.top(at: at).map { ($0.grip.mesh, $0.point) }, player: size)
+            }
+            XCTAssertTrue(sleeve.press(pointer(0)))
+            // The first 5 points only tell a drag from a click.
+            let start = dx < 0 ? -5.0 : 5
+            sleeve.drag(pointer(start)); sleeve.drag(pointer(start + dx)); sleeve.release(pointer(start + dx))
+            for _ in 0..<60 { _ = sleeve.meshes(player: size, moment) }
+            XCTAssertEqual(sleeve.fold, to, "\(from) by \(dx)")
+            // Shut, it shows the track down its back, and nowhere else.
+            XCTAssertEqual(sleeve.meshes(player: size, moment).contains { $0.plane == .spine }, to == -179.5, "\(to)")
         }
         // A drag of 140 points folds it all the way at any size, so that it never takes the pointer off the screen.
         for size in [size, CGSize(width: 1900, height: 1100)] {
@@ -723,6 +741,32 @@ final class PlexampShapeTests: XCTestCase {
         view.drawFrame(waiting: true)
         XCTAssertEqual(view.shown?.meshes, turned)
         XCTAssertFalse(view.shownSurface === picture, "with the skin as it is now")
+    }
+
+    /// Still again after a turn, the shape gets its window fitted however slow the skin is.
+    func testAWindowIsFittedAfterATurnWithASlowSkin() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 1264, height: 944))
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        view.shape = .gatefold
+        view.skin = try skin("a")
+        let waits = DispatchSemaphore(value: 1)
+        func run(_ seconds: Double) {
+            let end = Date() + seconds
+            while Date() < end {
+                if waits.wait(timeout: .now()) == .success { view.frames.async { usleep(20_000); waits.signal() } }
+                view.tick()
+                RunLoop.main.run(until: Date() + 0.012)
+            }
+        }
+        run(3)
+        XCTAssertNotNil(view.fittedMeshes, "at first: still \(view.isShapeStill) stale \(view.areEdgesStale)")
+        view.motion?.turnOver()
+        run(0.3)
+        XCTAssertNil(view.fittedMeshes)
+        run(3)
+        XCTAssertNotNil(view.fittedMeshes, "still \(view.isShapeStill) stale \(view.areEdgesStale)")
     }
 
     /// What a shaped player docks by is what is seen of it: its solid part, without its shadow or the clear room.

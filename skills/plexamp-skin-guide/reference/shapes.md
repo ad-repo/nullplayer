@@ -76,7 +76,9 @@ right page also folds on its hinge, from over the player to behind it (`fold`, -
 the outer quarter of the page where there is no control, the board's side there, and a strip of 6% over the controls too, as queue rows reach the edge
 (`grabs`). With the pages together the player's own free edge does too: with the page behind it, that is the one in reach. 140 points of
 drag fold it all the way at any size (`travel`), or the pointer runs off a laptop's screen; from flat a drag either way opens it.
-A click opens or shuts it, facing the eye, and a double click does the same once. The page nearer the eye is drawn last, told by which side of the
+Let go, the page goes on by itself to the next of over, open and behind (`rest`), one a drag: left where it was let go, it was hard to open or shut fully.
+Shut, its back has the artist and title down it (`PlexampSpine`, the `spine` plane), across both boards' sides and fading in over the last
+of the fold. Shut or opened, by a drag too, it comes to face the eye, its back in view. A click opens or shuts it, and a double click does the same once. The page nearer the eye is drawn last, told by which side of the
 plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. The room doesn't
 grow with the player, so the slab is drawn smaller in a pose that would take a corner out of the window (`PlexampEye.scale`), and the sleeve in a large
 window or a low wide one (the Gatefold's `scale`). All 101 skins were rendered on 2026-12-30 and a sample looked at.

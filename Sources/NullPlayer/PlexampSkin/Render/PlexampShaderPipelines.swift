@@ -26,7 +26,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
     enum ShapeFragment: String, CaseIterable {
         case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
-        case cast = "plexamp_cast_fragment", side = "plexamp_side_fragment"
+        case cast = "plexamp_cast_fragment", side = "plexamp_side_fragment", label = "plexamp_label_fragment"
     }
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
@@ -103,6 +103,10 @@ final class PlexampShaderPipelines: @unchecked Sendable {
         fragment float4 plexamp_shape_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             return plane.sample(s, in.flat);
+        }
+        fragment float4 plexamp_label_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]]) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            return plane.sample(s, in.flat) * saturate(in.light);
         }
         // A cut-out's side: dark, and only of what is solid, as many lie one over another; words, which they would smear, have none:
         // what isn't by a part some 20 points across. `value`: how far the blur goes past the plane, and 8 points, in planes.

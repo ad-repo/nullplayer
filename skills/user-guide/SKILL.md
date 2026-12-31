@@ -81,7 +81,7 @@ edge to edge (Bleeding Edge, Splat), and so is Diorama.
 part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Solid** makes the player a thick slab with the queue on its back: drag it to turn it,
 double-click it (or **Shape ▸ Turn Over**, or a skin's own queue key) to flip it. **Gatefold** makes it a record's sleeve, the
 player on the left half and the queue on the right: click it anywhere that isn't a control to shut it to the album's cover,
-and again to open it. Drag the queue page by its outer edge to fold it, left over the player or right round behind it (a short drag goes all the way), and folded, drag the outer edge either way to open it. Drag
+with the artist and title down its spine, and again to open it. Drag the queue page by its outer edge to fold it, left over the player or right round behind it (a short drag is enough: let go, it goes on by itself), and folded, drag the outer edge either way to open it. Drag
 anywhere else to turn the whole sleeve. A skin with no queue of its own shows the cover in its place. **Scatter** cuts the player into pieces: drag each
 anywhere, and it stays there for that skin (**Shape ▸ Put It Back Together** closes them up). Rest the pointer on a piece and click the ✕ on its corner to close it; putting them back together brings it back. **Shape ▸ Unbox the Pieces** takes the background off them. **Diorama** makes the background a thick board with the
 player and its queue standing out in front of it, and the cover on its back: drag it to turn it, double-click it (or **Shape ▸ Turn Over**) to flip it. The small bar moves any shape; so does

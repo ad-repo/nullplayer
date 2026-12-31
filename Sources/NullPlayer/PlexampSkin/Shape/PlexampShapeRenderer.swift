@@ -86,6 +86,9 @@ final class PlexampShapeRenderer {
             case .edge:
                 guard let plane else { continue }
                 use(.panel, [plane.texture], .zero)
+            case .label:
+                guard let plane else { continue }
+                use(.label, [plane.texture], .zero)
             case .colour(let colour, let isGlow):
                 use(.colour, [], SIMD4(colour, isGlow ? 1 : 0))
             }

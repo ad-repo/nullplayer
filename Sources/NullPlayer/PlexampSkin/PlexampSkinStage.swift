@@ -185,10 +185,12 @@ final class PlexampSkinStage {
             // No queue to show: the cover is on its face.
             drawCover(in: CGRect(x: window.width / 2, y: 0, width: window.width / 2, height: window.height), whole.context)
         }
+        if hasCover, isHalved { planes.add(spine.plane(for: window, pixelRatio: pixelRatio, content), as: .spine) }
         if hasCover { planes.add(coverPlane(width: isHalved ? w / 2 : w, height: h), as: .cover) }
         return planes
     }
 
+    private let spine = PlexampSpine()
     /// The cover's plane, kept while the cover and its size stay.
     private var keptCover: (plane: PlexampPlane, cover: CGImage?)?
     private func coverPlane(width: Int, height: Int) -> PlexampPlane? {
@@ -365,7 +367,7 @@ final class PlexampSkinStage {
     }
 
     /// Makes a new bitmap's user space the window's points, y down.
-    private static func useWindowPoints(_ ctx: CGContext, _ pixelRatio: Double) {
+    static func useWindowPoints(_ ctx: CGContext, _ pixelRatio: Double) {
         ctx.translateBy(x: 0, y: CGFloat(ctx.height))
         ctx.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
     }

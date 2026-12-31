@@ -24,6 +24,8 @@ struct PlexampPlane {
         case whole
         /// The track's cover alone, filling it: the back of a sleeve.
         case cover
+        /// The track's artist and title down the back of a shut sleeve (`PlexampSpine`).
+        case spine
     }
 
     let context: CGContext
