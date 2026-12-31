@@ -65,8 +65,13 @@ final class MarbleOverlay: NSPanel, StandInPanel {
             DispatchQueue.main.async {
                 // Earned whatever is on the screen now, so it is kept even if the game was ended before this arrived.
                 if score > scored.best { scored.best = score }
-                // Only the game on the screen shows it.
-                guard let self, session == self.session else { return }
+                guard let self else { return }
+                // Only the game on the screen shows it. One from an earlier game of the same kind is just the record to beat;
+                // the game's own is not told here, or it could not be seen to beat it.
+                guard session == self.session else {
+                    if scored == self.game { self.scoreboard.setRecord(scored.best) }
+                    return
+                }
                 self.scoreboard.show(score)
                 #if DEBUG
                 NSLog("Marble: %@ %d, %@", scored.title, score, award)

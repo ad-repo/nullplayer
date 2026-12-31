@@ -187,29 +187,40 @@ final class MarbleGameTests: XCTestCase {
     }
 
     func testEachTossCountsFromOne() {
-        let game = BubblesGame(size: size, radius: 40)
-        _ = game.step([marble(700, 40)], elapsed: 1.0 / 60)
-        for toss in 1...2 {
-            let index = game.bubbles.firstIndex { $0.wait == nil }!
+        // The layout is random, and can leave no clear way in to any bubble: then that layout is set aside for another.
+        for _ in 0..<50 {
+            let game = BubblesGame(size: size, radius: 40)
+            _ = game.step([marble(700, 40)], elapsed: 1.0 / 60)
+            guard let first = clearWay(game) else { continue }
+            game.toss(0, from: first.start)
+            _ = game.step([marble(first.end.x, first.end.y)], elapsed: 0)
+            XCTAssertEqual(game.score, 100)
+            guard let second = clearWay(game) else { continue }
+            game.toss(0, from: second.start)
+            _ = game.step([marble(second.end.x, second.end.y)], elapsed: 0)
+            XCTAssertEqual(game.score, 200)
+            return
+        }
+        XCTFail("no layout in 50 had a clear way in")
+    }
+
+    /// A way in from one side of a bubble that is up, that no other bubble that is up lies on; nil when there is none.
+    private func clearWay(_ game: BubblesGame) -> (start: CGPoint, end: CGPoint)? {
+        let sides = [CGVector(dx: 0, dy: -1), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0), CGVector(dx: 1, dy: 0)]
+        for index in game.bubbles.indices where game.bubbles[index].wait == nil {
             let bubble = game.bubbles[index], r = game.radius(of: bubble)
-            // From just outside it, from a side where no other bubble is on the way, so that none else pops.
-            func way(_ d: CGVector) -> (start: CGPoint, end: CGPoint) {
-                (CGPoint(x: bubble.centre.x + d.dx * (r + 41), y: bubble.centre.y + d.dy * (r + 41)),
-                 CGPoint(x: bubble.centre.x + d.dx * (r + 38), y: bubble.centre.y + d.dy * (r + 38)))
-            }
-            let clear = [CGVector(dx: 0, dy: -1), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0), CGVector(dx: 1, dy: 0)].first { d in
-                let (start, end) = way(d)
-                return game.bubbles.indices.allSatisfy { other in
+            for side in sides {
+                // From just outside it, so that only the last leg reaches it.
+                let start = CGPoint(x: bubble.centre.x + side.dx * (r + 41), y: bubble.centre.y + side.dy * (r + 41))
+                let end = CGPoint(x: bubble.centre.x + side.dx * (r + 38), y: bubble.centre.y + side.dy * (r + 38))
+                let clear = game.bubbles.indices.allSatisfy { other in
                     other == index || game.bubbles[other].wait != nil
                         || !GameGeometry.hitsBubble(from: start, to: end, centre: game.bubbles[other].centre, reach: game.radius(of: game.bubbles[other]) + 40)
                 }
+                if clear { return (start, end) }
             }
-            XCTAssertNotNil(clear, "no side is clear of the other bubbles")
-            let (start, end) = way(clear ?? CGVector(dx: 0, dy: -1))
-            game.toss(0, from: start)
-            _ = game.step([marble(end.x, end.y)], elapsed: 0)
-            XCTAssertEqual(game.score, toss * 100)
         }
+        return nil
     }
 
     func testBubblesStayOnTheScreen() {
@@ -281,6 +292,17 @@ final class MarbleGameTests: XCTestCase {
         let after = game.bubbles[0].centre
         XCTAssertLessThan(hypot(after.x - place.x, after.y - place.y), reach, "the bubble did not reach the marble")
         XCTAssertEqual(game.score, 0)
+    }
+
+    /// A bubble that grows in the frame a marble goes across its place was not there for that way: it is hit from the next frame.
+    func testABubbleGrownAcrossTheWayIsNotPopped() {
+        // A screen this small leaves each bubble one place to grow into, so the test knows where it is.
+        let game = BubblesGame(size: CGSize(width: 40, height: 40), radius: 20)
+        game.toss(0, from: CGPoint(x: -100, y: 27))
+        _ = game.step([marble(100, 27)], elapsed: 1.0 / 60)
+        XCTAssertEqual(game.score, 0, "it grew across the way")
+        _ = game.step([marble(-100, 27)], elapsed: 1.0 / 60)
+        XCTAssertGreaterThan(game.score, 0, "the next frame it is hit")
     }
 
     // MARK: - In the world

@@ -83,9 +83,10 @@ final class BubblesGame: MarbleGame {
             if marble.isHeld { pops[index] = nil }
             // One that lies still hits nothing, whatever drifts onto it.
             guard var popped = pops[index], hypot(marble.centre.x - start.x, marble.centre.y - start.y) > 0.2 else { continue }
-            for hit in bubbles.indices where bubbles[hit].wait == nil {
+            // A bubble that regrew this frame was not there for the way, so it is hit from the next frame.
+            for hit in bubbles.indices where bubbles[hit].wait == nil && wasUp[hit] {
                 // The way is the marble's against the bubble's, both as they moved this frame.
-                let centre = bubbles[hit].centre, was = wasUp[hit] ? before[hit] : centre
+                let centre = bubbles[hit].centre, was = before[hit]
                 let reach = radius(of: bubbles[hit]) + marble.radius
                 let from = CGPoint(x: start.x - was.x, y: start.y - was.y), to = CGPoint(x: marble.centre.x - centre.x, y: marble.centre.y - centre.y)
                 guard GameGeometry.hitsBubble(from: from, to: to, centre: .zero, reach: reach) else { continue }

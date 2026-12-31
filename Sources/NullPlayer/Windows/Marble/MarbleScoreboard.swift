@@ -67,6 +67,12 @@ final class MarbleScoreboard: CALayer {
         run = timer
     }
 
+    /// The saved record rose since `begin` (a score from an earlier game of the same kind arrived late).
+    func setRecord(_ record: Int) {
+        self.record = record
+        quietly(draw)
+    }
+
     /// Stops the digits running on, for when the scoreboard leaves the marbles' view.
     func stop() {
         run?.invalidate()

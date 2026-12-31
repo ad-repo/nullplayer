@@ -638,10 +638,10 @@ final class MarbleWorldTests: XCTestCase {
         world.setGravity([0, -1, 0])
         world.setMarbleSize(.large)
         world.setDock(CGRect(x: 0, y: 0, width: 400, height: 80))
-        // The size is two: the marble, and the game there may be.
-        XCTAssertEqual(world.changeCount, before + 4)
+        // The size is one: the marble's move and the game's reset are one change, so one drain applies both.
+        XCTAssertEqual(world.changeCount, before + 3)
         step(renderer, seconds: 0.1)
-        XCTAssertEqual(world.changeCount, before + 4, "stepping makes no change")
+        XCTAssertEqual(world.changeCount, before + 3, "stepping makes no change")
     }
 
     /// A live picture shows on a resting marble, leaves its physics asleep, and stays through a change of style.

@@ -324,12 +324,13 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
 
     /// Resizes the marbles where they are, each still standing where it stood.
     func setMarbleSize(_ marbleSize: MarbleSize) {
+        var moves: [() -> Void] = []
         for index in marbles.indices {
             let marble = marbles[index]
             let radius = radius(for: windows[index], marbleSize)
             let r = radius / Self.scale, ratio = radius / marble.radius
             let body = makeBody(r), side: CGFloat = physics.rises ? -1 : 1
-            edit {
+            moves.append {
                 let sphere = marble.ball.geometry as? SCNSphere, patch = marble.shadow.geometry as? SCNPlane
                 sphere?.radius = r
                 for tail in marble.ball.childNodes { tail.scale = SCNVector3(r, r, r) }
@@ -343,8 +344,13 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
             }
             lock.withLock { marbles[index].radius = radius }
         }
-        let largest = largestRadius
-        edit { [weak self] in self?.game?.play.resize(radius: largest) }
+        let largest = largestRadius, queued = moves
+        // One change, so one drain applies the moves and the game's reset together: a drain between them would let a
+        // game measure a tossed marble's move from where it was.
+        edit { [weak self] in
+            queued.forEach { $0() }
+            self?.game?.play.resize(radius: largest)
+        }
     }
 
     private var largestRadius: CGFloat { marbles.map(\.radius).max() ?? 0 }
