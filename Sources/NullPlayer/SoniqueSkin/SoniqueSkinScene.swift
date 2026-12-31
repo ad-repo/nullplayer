@@ -178,7 +178,7 @@ struct SoniqueSkinScene {
     static let eqSliders = 20
 
     /// The drawer's shape where it sits: closed at `DRAWER_POS`, or slid `MISC_DRAWER_DISTANCE_TOSLIDE` down.
-    var drawer: SoniqueSkinRegion? { drawerPart("/rgn/nav/drawer") }
+    var drawer: SoniqueSkinRegion? { skin.drawerRegion == nil ? nil : drawerPart("/rgn/nav/drawer") }
 
     /// Where the drawer's own (0,0) sits on the navigator: `DRAWER_POS`, slid down while open.
     var drawerOrigin: (x: Int, y: Int) {
@@ -218,11 +218,31 @@ extension SoniqueSkin {
     /// The navigator's display, where its screens and status line are drawn.
     var display: SoniqueSkinRegion? { region("/rgn/nav/display") }
 
-    /// The navigator's closed drawer, placed at `DRAWER_POS`.
+    /// The navigator's closed drawer, placed at `DRAWER_POS`; none when it never meets the console, open
+    /// or closed. Five corpus skins keep such a speck, 15×11 at most (shockwave, 210 px below), which
+    /// would only float beside the player and make its window hundreds of pixels too large.
     var drawerRegion: SoniqueSkinRegion? {
-        guard let drawer = region("/rgn/nav/drawer") else { return nil }
-        let at = settings.drawerPosition
-        return drawer.offset(at.x, at.y)
+        guard let shape = region("/rgn/nav/drawer") else { return nil }
+        let at = settings.drawerPosition, drawer = shape.offset(at.x, at.y)
+        guard let console = region(Mode.navigator.frame)?.bounds else { return drawer }
+        let reach = drawer.bounds.union(drawer.bounds.offset(0, settings.drawerSlide))
+        let meets = reach.left <= console.right && reach.right >= console.left
+            && reach.top <= console.bottom && reach.bottom >= console.top
+        return meets ? drawer : nil
+    }
+
+    /// Whether the open drawer shows the equaliser: at least half its slider tracks have their middle on
+    /// the drawer and clear of the console, which hides what lies behind it. 42 of 535 corpus skins fail:
+    /// their authors shrank the drawer to a few pixels or left it behind the console (shockwave's is 15×11).
+    var drawsEqualizer: Bool {
+        let scene = SoniqueSkinScene(skin: self, state: .init(mode: .navigator, navDrawerOpen: true))
+        let drawer = scene.drawer?.rects ?? [], console = scene.skin.region(Mode.navigator.frame)?.rects ?? []
+        let shown = (0..<SoniqueSkinScene.eqSliders).filter { index in
+            let track = scene.eqSliderTrack(index)
+            let x = (track.left + track.right) / 2, y = (track.top + track.bottom) / 2
+            return drawer.contains { $0.contains(x, y) } && !console.contains { $0.contains(x, y) }
+        }
+        return shown.count * 2 >= SoniqueSkinScene.eqSliders
     }
 
     /// Where small mode's drawer sits open: centred on the bar, its far edge on the bar's (Sonique's

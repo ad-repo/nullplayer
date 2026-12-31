@@ -5,18 +5,42 @@ final class SoniqueSkinSceneTests: XCTestCase {
     /// A 40×30 navigator frame whose 120×60 drawer sits under it at 0,30 and slides 50 px down, with a knob
     /// at 100,5 and sliders 4×20 at 2,2, 5 apart (all in the drawer's own pixels).
     private func navigator(open: Bool) throws -> SoniqueSkinScene {
+        SoniqueSkinScene(skin: try Self.navigatorSkin(), state: .init(mode: .navigator, navDrawerOpen: open))
+    }
+
+    /// `navigator`'s skin, with a drawer of another shape or slide.
+    static func navigatorSkin(drawer: (Int, Int, Int, Int) = (0, 0, 120, 60), slide: Int = 50) throws -> SoniqueSkin {
         var entries = SoniqueSkinFixture.complete
         entries[0] = ("/skin.ini", Data("""
-            [misc locations]\r\nDRAWER_POS_x=0\r\nDRAWER_POS_y=30\r\n[misc values]\r\nMISC_DRAWER_DISTANCE_TOSLIDE=50\r
+            [misc locations]\r\nDRAWER_POS_x=0\r\nDRAWER_POS_y=30\r\n[misc values]\r\nMISC_DRAWER_DISTANCE_TOSLIDE=\(slide)\r
             MISC_DRAWER_SLIDER_ARRAY_POS_x=2\r\nMISC_DRAWER_SLIDER_ARRAY_POS_y=2\r\nMISC_DRAWER_SLIDER_SIZE_x=4\r
             MISC_DRAWER_SLIDER_SIZE_y=20\r\nMISC_DRAWER_SLIDER_PITCH=5\r\n
             """.utf8))
         // Nav regions are cut to the nav picture (`SQ0010`), so it is as large as the drawer.
         entries[1] = ("/jpeg/navigator", SoniqueSkinFixture.jpeg(width: 120, height: 60))
-        entries += [("/rgn/nav/drawer", SoniqueSkinFixture.region([(0, 0, 120, 60)])),
+        entries += [("/rgn/nav/drawer", SoniqueSkinFixture.region([drawer])),
                     ("/rgn/nav/dknobamp", SoniqueSkinFixture.region([(100, 5, 110, 15)]))]
-        let skin = try SoniqueSkinLoader.load(data: SoniqueSkinFixture.sgf(entries))
-        return SoniqueSkinScene(skin: skin, state: .init(mode: .navigator, navDrawerOpen: open))
+        return try SoniqueSkinLoader.load(data: SoniqueSkinFixture.sgf(entries))
+    }
+
+    /// The sliders sit at x 2–101, y 2–22 of the drawer, and the 40×30 console hides what is behind it.
+    func testADrawerShowsTheEqualizerWhenHalfItsSlidersShow() throws {
+        XCTAssertTrue(SoniqueSkin.defaultSkin.drawsEqualizer)
+        XCTAssertTrue(try Self.navigatorSkin().drawsEqualizer)
+        XCTAssertFalse(try Self.navigatorSkin(drawer: (0, 0, 15, 11)).drawsEqualizer, "shockwave's: no slider on it")
+        XCTAssertTrue(try Self.navigatorSkin(drawer: (0, 0, 50, 60)).drawsEqualizer, "10 of 20")
+        XCTAssertFalse(try Self.navigatorSkin(drawer: (0, 0, 48, 60)).drawsEqualizer, "9 of 20")
+        XCTAssertFalse(try Self.navigatorSkin(drawer: (0, 0, 60, 60), slide: -30).drawsEqualizer, "8 behind the console")
+    }
+
+    /// The console is 40×30 with the drawer's origin at 0,30: a speck 60 px to its right is no part of the
+    /// player, and the window is the console's alone. One touching its edge stays.
+    func testADrawerThatNeverMeetsTheConsoleIsLeftOut() throws {
+        let stray = SoniqueSkinScene(skin: try Self.navigatorSkin(drawer: (100, 40, 115, 51)), state: .init(mode: .navigator))
+        XCTAssertNil(stray.drawer)
+        XCTAssertEqual([stray.width, stray.height], [40, 30])
+        XCTAssertEqual(stray.outline, stray.skin.region(SoniqueSkin.Mode.navigator.frame)?.rects)
+        XCTAssertNotNil(SoniqueSkinScene(skin: try Self.navigatorSkin(drawer: (0, 0, 15, 11)), state: .init(mode: .navigator)).drawer)
     }
 
     /// A point in skin pixels, as the scene hits canvas pixels.

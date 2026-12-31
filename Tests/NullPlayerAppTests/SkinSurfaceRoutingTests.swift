@@ -166,7 +166,7 @@ final class SkinSurfaceRoutingTests: XCTestCase {
 
     // MARK: - Sonique
 
-    /// The navigator's drawer is the equaliser in every skin: a toggle goes to the navigator and opens
+    /// The navigator's drawer is the equaliser in a skin whose drawer shows it: a toggle goes to the navigator and opens
     /// it, a second toggle closes it, and a show (the restore path) never changes the mode the user
     /// left. The playlist and the library are NullPlayer's.
     func testSoniqueRoutesTheEqualizerToTheNavigatorDrawer() throws {
@@ -174,6 +174,8 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         defer { UserDefaults.standard.set(saved, forKey: SoniqueSkinMainWindowController.modeKey) }
         let controller = SoniqueSkinMainWindowController()
         defer { controller.prepareForUITeardown(); controller.window?.close() }
+        controller.skinLoad.cancel()
+        controller.present(nil, error: nil)
         let router: SkinSurfaceRouter = controller
 
         XCTAssertTrue(router.drawsSurface(.equalizer))
@@ -190,6 +192,16 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         XCTAssertTrue(router.isShowingSurface(.equalizer))
         router.revealSurface(.equalizer, toggle: true, restoredFrame: nil)
         XCTAssertFalse(router.isShowingSurface(.equalizer))
-        XCTAssertFalse(router.deferUntilSkinLoads(.equalizer) { XCTFail("Sonique never defers") })
+        XCTAssertFalse(router.deferUntilSkinLoads(.equalizer) { XCTFail("the skin is up: nothing to wait for") })
+
+        // A drawer of a few pixels shows no slider: NullPlayer's window is the equaliser, and the
+        // drawer left open by nothing but the last skin is closed.
+        let skin = try SoniqueSkinSceneTests.navigatorSkin(drawer: (0, 0, 15, 11))
+        controller.present((skin, URL(fileURLWithPath: "/tiny.sgf")), error: nil)
+        XCTAssertFalse(router.drawsSurface(.equalizer))
+        XCTAssertFalse(router.isShowingSurface(.equalizer))
+        XCTAssertFalse(router.deferUntilSkinLoads(.equalizer) { XCTFail("the skin is up: nothing to wait for") })
+        controller.present(nil, error: nil)
+        XCTAssertTrue(router.drawsSurface(.equalizer))
     }
 }

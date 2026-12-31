@@ -21,6 +21,11 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
     /// NullPlayer's own windows, coloured from the skin on screen (`SoniqueSkinPalette`).
     private(set) var surfaceStyle = unskinnedSurfaceStyle
     static let unskinnedSurfaceStyle = SoniqueSkinPalette.windowStyle(for: .defaultSkin)
+    /// Whether the skin on screen has a drawer that shows the equaliser (`SoniqueSkin.drawsEqualizer`);
+    /// NullPlayer's Equalizer window serves for one that has not. Nil until the first skin is presented.
+    private var drawsEqualizer: Bool?
+    /// Opens held until the first skin has said whether it draws the equaliser (`deferUntilSkinLoads`).
+    private var deferredOpens: [() -> Void] = []
     /// Small mode's blinkers, so a spectrum frame redraws only when they change.
     private var blinkersLit = false
 
@@ -102,9 +107,32 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
             surfaceStyle = style
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         }
+        // Read before the switch: a drawer that shows no equaliser may be open too.
+        let drawerShowedEqualizer = drawsEqualizer == true && isEqualizerShowing
         skinView.skin = skin
         fitWindow()
         refreshHostState()
+        carryEqualizer(to: skin, drawerShowedIt: drawerShowedEqualizer)
+        let opens = deferredOpens
+        deferredOpens = []
+        SkinSurfaceOpens.perform(opens, beside: window)
+    }
+
+    /// Keeps an open equaliser open across a skin switch: NullPlayer's window gives way to the
+    /// incoming skin's drawer, and an open drawer to the window for a skin whose drawer shows none.
+    @MainActor
+    private func carryEqualizer(to skin: SoniqueSkin, drawerShowedIt: Bool) {
+        let draws = skin.drawsEqualizer
+        drawsEqualizer = draws
+        if draws {
+            guard WindowManager.shared.nativeWindow(for: .equalizer)?.isVisible == true else { return }
+            skinView.state.navDrawerOpen = true
+            WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
+        } else {
+            skinView.state.navDrawerOpen = false
+            guard drawerShowedIt else { return }
+            SkinSurfaceOpens.perform([{ WindowManager.shared.showEqualizer() }], beside: window)
+        }
     }
 
     func applyUIScale(_ scale: CGFloat) {
@@ -163,7 +191,8 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         case .menu(.library): WindowManager.shared.toggleMediaLibrary()
         case .menu(.setup):
             skinView.popUp(ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false), under: .setup)
-        case .menu(.audio): skinView.state.navDrawerOpen = true
+        case .menu(.audio):
+            if drawsEqualizer == true { skinView.state.navDrawerOpen = true } else { WindowManager.shared.toggleEqualizer() }
         case .menu(.spectrum): WindowManager.shared.toggleSpectrum()
         case .menu(.peppyMeter): WindowManager.shared.togglePeppyMeter()
         case .menu(.art): WindowManager.shared.toggleArt()
@@ -238,10 +267,11 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
     }
 }
 
-/// The navigator's drawer answers every Equalizer show and toggle in every skin, so NullPlayer's EQ
-/// window never opens in this family. The playlist and the library stay NullPlayer's windows.
+/// The navigator's drawer answers every Equalizer show and toggle in a skin whose drawer shows the
+/// sliders, so NullPlayer's EQ window opens only for one whose drawer does not. The playlist and the
+/// library stay NullPlayer's windows.
 extension SoniqueSkinMainWindowController: SkinSurfaceRouter {
-    func drawsSurface(_ surface: SkinSurface) -> Bool { surface == .equalizer }
+    func drawsSurface(_ surface: SkinSurface) -> Bool { surface == .equalizer && drawsEqualizer == true }
 
     func isShowingSurface(_ surface: SkinSurface) -> Bool { surface == .equalizer && isEqualizerShowing }
 
@@ -249,5 +279,12 @@ extension SoniqueSkinMainWindowController: SkinSurfaceRouter {
     func revealSurface(_ surface: SkinSurface, toggle: Bool, restoredFrame: NSRect?) {
         guard surface == .equalizer else { return }
         revealEqualizer(toggle: toggle)
+    }
+
+    /// Until the first skin is up it has not said whether its drawer shows the equaliser.
+    func deferUntilSkinLoads(_ surface: SkinSurface, _ open: @escaping () -> Void) -> Bool {
+        guard surface == .equalizer, drawsEqualizer == nil else { return false }
+        deferredOpens.append(open)
+        return true
     }
 }
