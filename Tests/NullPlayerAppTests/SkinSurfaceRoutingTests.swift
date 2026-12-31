@@ -204,4 +204,58 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         controller.present(nil, error: nil)
         XCTAssertTrue(router.drawsSurface(.equalizer))
     }
+
+    /// An open equaliser stays open across a skin switch, as the drawer or as NullPlayer's window, in a
+    /// mode that shows no drawer too; one never opened stays closed.
+    func testSoniqueCarriesTheEqualizerAcrossASkinSwitch() throws {
+        let manager = WindowManager.shared
+        let savedMode = UserDefaults.standard.object(forKey: SoniqueSkinMainWindowController.modeKey)
+        let uiMode = manager.uiMode
+        manager.teardownModeDependentWindows()
+        manager.uiMode = .sonique
+        defer {
+            manager.teardownModeDependentWindows()
+            manager.uiMode = uiMode
+            UserDefaults.standard.set(savedMode, forKey: SoniqueSkinMainWindowController.modeKey)
+        }
+        manager.showMainWindow()
+        let controller = try XCTUnwrap(manager.mainWindowController as? SoniqueSkinMainWindowController)
+        controller.skinLoad.cancel()
+        let tiny = try SoniqueSkinSceneTests.navigatorSkin(drawer: (0, 0, 15, 11))
+        let showTiny = { controller.present((tiny, URL(fileURLWithPath: "/tiny.sgf")), error: nil) }
+        let showDrawer = { controller.present(nil, error: nil) }
+        let windowShown = { manager.nativeWindow(for: .equalizer)?.isVisible == true }
+
+        controller.mode = .navigator
+        showDrawer()
+        showTiny()
+        XCTAssertFalse(windowShown(), "never opened")
+
+        showDrawer()
+        manager.showEqualizer()
+        XCTAssertTrue(controller.isEqualizerShowing)
+        showTiny()
+        XCTAssertTrue(windowShown(), "drawer to window")
+        let window = try XCTUnwrap(manager.nativeWindow(for: .equalizer))
+        window.setFrameOrigin(NSPoint(x: window.frame.minX + 40, y: window.frame.minY))
+        let frame = window.frame
+        showTiny()
+        XCTAssertEqual(window.frame, frame, "a window already open is left where it is")
+        showDrawer()
+        XCTAssertFalse(windowShown())
+        XCTAssertTrue(controller.isEqualizerShowing, "window to drawer")
+
+        showTiny()
+        controller.mode = .mid
+        showDrawer()
+        XCTAssertFalse(windowShown())
+        XCTAssertEqual(controller.mode, .mid)
+        XCTAssertFalse(controller.isEqualizerShowing, "out of sight in mid mode")
+        showTiny()
+        XCTAssertTrue(windowShown(), "and back")
+        manager.toggleEqualizer()
+        showDrawer()
+        controller.mode = .navigator
+        XCTAssertFalse(controller.isEqualizerShowing, "closed stays closed")
+    }
 }

@@ -107,31 +107,31 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
             surfaceStyle = style
             NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
         }
-        // Read before the switch: a drawer that shows no equaliser may be open too.
-        let drawerShowedEqualizer = drawsEqualizer == true && isEqualizerShowing
         skinView.skin = skin
         fitWindow()
         refreshHostState()
-        carryEqualizer(to: skin, drawerShowedIt: drawerShowedEqualizer)
+        carryEqualizer(to: skin)
         let opens = deferredOpens
         deferredOpens = []
         SkinSurfaceOpens.perform(opens, beside: window)
     }
 
-    /// Keeps an open equaliser open across a skin switch: NullPlayer's window gives way to the
-    /// incoming skin's drawer, and an open drawer to the window for a skin whose drawer shows none.
+    /// Keeps an open equaliser open across a skin switch, in any mode: NullPlayer's window gives way to
+    /// the incoming skin's drawer, and an open drawer to the window for a skin whose drawer shows none.
+    /// In mid and small mode the drawer is out of sight until the navigator is back, but still open.
     @MainActor
-    private func carryEqualizer(to skin: SoniqueSkin, drawerShowedIt: Bool) {
+    private func carryEqualizer(to skin: SoniqueSkin) {
+        let windows = WindowManager.shared
+        let windowShown = windows.nativeWindow(for: .equalizer)?.isVisible == true
+        // A drawer that shows no equaliser may be open too, and counts for nothing.
+        let wasOpen = drawsEqualizer == true ? skinView.state.navDrawerOpen : windowShown
         let draws = skin.drawsEqualizer
         drawsEqualizer = draws
+        skinView.state.navDrawerOpen = draws && wasOpen
         if draws {
-            guard WindowManager.shared.nativeWindow(for: .equalizer)?.isVisible == true else { return }
-            skinView.state.navDrawerOpen = true
-            WindowManager.shared.dismissFallbackSurfacesTheSkinProvides()
-        } else {
-            skinView.state.navDrawerOpen = false
-            guard drawerShowedIt else { return }
-            SkinSurfaceOpens.perform([{ WindowManager.shared.showEqualizer() }], beside: window)
+            windows.dismissFallbackSurfacesTheSkinProvides()
+        } else if wasOpen, !windowShown {
+            SkinSurfaceOpens.perform([{ windows.showEqualizer() }], beside: window)
         }
     }
 

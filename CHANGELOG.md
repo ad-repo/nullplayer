@@ -51,7 +51,8 @@
   the player's keys dead until you clicked the player (#1360).
 - **Sonique skins without a usable equalizer drawer**, such as shockwave: **audio controls** opens NullPlayer's Equalizer,
   where it did nothing. A stray mark below or beside five of these skins is gone, and with it the gap above windows
-  opened below the player (#1376).
+  opened below the player. The unseen part of a drawer behind the player no longer takes clicks meant for the buttons
+  over it, such as isff9's open, repeat and shuffle (#1376).
 
 ## 1.2.0
 

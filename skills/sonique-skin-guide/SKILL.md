@@ -63,7 +63,7 @@ is a regression by definition. `skin-subsystem-blueprint` § *The rule that outr
   drawer shows the sliders (`SoniqueSkin.drawsEqualizer`): `WindowManager.routeSkinSurface` then sends
   every Equalizer show and toggle, and `isEqualizerVisible`, to the drawer (`revealEqualizer(toggle:)`).
   For the other skins (42 of 535) NullPlayer's EQ window opens. `carryEqualizer` keeps an open
-  equaliser open across a skin switch, and `deferUntilSkinLoads` holds an open until the first skin is
+  equaliser open across a skin switch, a drawer out of sight in mid or small mode included, and `deferUntilSkinLoads` holds an open until the first skin is
   up. The playlist and library stay NullPlayer's.
 
 - Never teach another family's types about `.sgf`; never share a loader with another family.

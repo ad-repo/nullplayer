@@ -79,6 +79,33 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertFalse(menu.balls.contains(.back))
     }
 
+    /// The console hides the tab and the sliders behind it, so a click there is the console's: the menu
+    /// screen's audio controls, or its blank. Below the console the same tab and sliders are hit.
+    func testTheDrawerIsNotHitBehindTheConsole() throws {
+        var entries = SoniqueSkinFixture.complete
+        entries[0] = ("/skin.ini", Data("""
+            [misc locations]\r\nDRAWER_POS_x=0\r\nDRAWER_POS_y=100\r\n[misc values]\r\nMISC_DRAWER_DISTANCE_TOSLIDE=20\r
+            MISC_DRAWER_SLIDER_ARRAY_POS_x=20\r\nMISC_DRAWER_SLIDER_ARRAY_POS_y=0\r\nMISC_DRAWER_SLIDER_SIZE_x=4\r
+            MISC_DRAWER_SLIDER_SIZE_y=180\r\nMISC_DRAWER_SLIDER_PITCH=5\r\n
+            """.utf8))
+        entries[1] = ("/jpeg/navigator", SoniqueSkinFixture.jpeg(width: 320, height: 260))
+        entries[2] = ("/rgn/nav/frame", SoniqueSkinFixture.region([(0, 0, 320, 260)]))
+        entries += [("/rgn/nav/display", SoniqueSkinFixture.region([(10, 20, 311, 248)])),
+                    ("/rgn/nav/drawer", SoniqueSkinFixture.region([(0, 0, 320, 180)])),
+                    ("/rgn/nav/drawertop", SoniqueSkinFixture.region([(120, 0, 320, 180)]))]
+        let skin = try SoniqueSkinLoader.load(data: SoniqueSkinFixture.sgf(entries))
+        for open in [false, true] {
+            let scene = SoniqueSkinScene(skin: skin, state: .init(mode: .navigator, navDrawerOpen: open))
+            let audio = try XCTUnwrap(scene.menuEntries.first { $0.item == .audio }?.hit)
+            let x = (audio.left + audio.right) / 2, y = (audio.top + audio.bottom) / 2
+            XCTAssertTrue(try XCTUnwrap(scene.drawerPart("/rgn/nav/drawertop")).contains(x, y), "the tab lies under it")
+            XCTAssertEqual(hit(scene, x, y), .menu(.audio))
+            XCTAssertNil(hit(scene, 22, 255), "a slider behind the console")
+            XCTAssertEqual(hit(scene, 200, 270), .drawerTab)
+            XCTAssertEqual(hit(scene, 22, 270), open ? .eqSlider(0) : nil)
+        }
+    }
+
     func testAnotherScreenHasNoMenuItemsAndABackBall() throws {
         let screen = try console(.visualMode)
         XCTAssertNil(hit(screen, 10 + 50, 20 + 80))

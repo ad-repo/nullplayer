@@ -155,12 +155,13 @@ struct SoniqueSkinScene {
         if let ball = ballRects.first(where: { $0.1.contains(x, y) }) { return .control(.ball(ball.0)) }
         if let button = drawerButtons.first(where: { $0.1.contains(x, y) }) { return .control(button.0) }
         guard outline.contains(where: { $0.contains(x, y) }) else { return .outside }
-        if state.mode == .navigator, let tab = drawerPart("/rgn/nav/drawertop"), tab.contains(x, y) { return .control(.drawerTab) }
+        let onDrawer = showsDrawer(x, y)
+        if onDrawer, drawerPart("/rgn/nav/drawertop")?.contains(x, y) == true { return .control(.drawerTab) }
         if let entry = menuEntries.first(where: { $0.hit.contains(x, y) }) { return .control(.menu(entry.item)) }
         for (control, name) in regionControls {
             if skin.region(state.mode.regions + name)?.contains(x, y) == true { return .control(control) }
         }
-        if let dial = drawerDials.first(where: { $0.1.contains(x, y) }) { return .control(dial.0) }
+        if onDrawer, let dial = drawerDials.first(where: { $0.1.contains(x, y) }) { return .control(dial.0) }
         return .chassis
     }
 
@@ -178,7 +179,17 @@ struct SoniqueSkinScene {
     static let eqSliders = 20
 
     /// The drawer's shape where it sits: closed at `DRAWER_POS`, or slid `MISC_DRAWER_DISTANCE_TOSLIDE` down.
-    var drawer: SoniqueSkinRegion? { skin.drawerRegion == nil ? nil : drawerPart("/rgn/nav/drawer") }
+    var drawer: SoniqueSkinRegion? {
+        guard state.mode == .navigator else { return nil }
+        return skin.drawerRegion?.offset(0, state.navDrawerOpen ? skin.settings.drawerSlide : 0)
+    }
+
+    /// Whether the drawer is seen at a skin pixel: on it, and clear of the console, which hides what
+    /// lies behind it. Its tab and dials are hit only there.
+    func showsDrawer(_ x: Int, _ y: Int) -> Bool {
+        guard drawer?.rects.contains(where: { $0.contains(x, y) }) == true else { return false }
+        return skin.region(SoniqueSkin.Mode.navigator.frame)?.rects.contains { $0.contains(x, y) } != true
+    }
 
     /// Where the drawer's own (0,0) sits on the navigator: `DRAWER_POS`, slid down while open.
     var drawerOrigin: (x: Int, y: Int) {
@@ -232,15 +243,13 @@ extension SoniqueSkin {
     }
 
     /// Whether the open drawer shows the equaliser: at least half its slider tracks have their middle on
-    /// the drawer and clear of the console, which hides what lies behind it. 42 of 535 corpus skins fail:
+    /// the drawer where it is seen (`SoniqueSkinScene.showsDrawer`). 42 of 535 corpus skins fail:
     /// their authors shrank the drawer to a few pixels or left it behind the console (shockwave's is 15×11).
     var drawsEqualizer: Bool {
         let scene = SoniqueSkinScene(skin: self, state: .init(mode: .navigator, navDrawerOpen: true))
-        let drawer = scene.drawer?.rects ?? [], console = scene.skin.region(Mode.navigator.frame)?.rects ?? []
         let shown = (0..<SoniqueSkinScene.eqSliders).filter { index in
             let track = scene.eqSliderTrack(index)
-            let x = (track.left + track.right) / 2, y = (track.top + track.bottom) / 2
-            return drawer.contains { $0.contains(x, y) } && !console.contains { $0.contains(x, y) }
+            return scene.showsDrawer((track.left + track.right) / 2, (track.top + track.bottom) / 2)
         }
         return shown.count * 2 >= SoniqueSkinScene.eqSliders
     }

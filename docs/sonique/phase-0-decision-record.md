@@ -250,6 +250,13 @@ OnePlayer's `verde`.
   kept for it. Five skins have such a speck (shockwave, Spider-[X], skin, sonthr, blou_aple). **This
   differs from the oracle on purpose**: Sonique draws it. It reads as a fault on the desktop, and the
   room for it left up to 300 px between the player and a window opened below.
+- **The drawer is hit only where it is seen.** Its tab and sliders behind the console take no click: the
+  console, or the menu item over them, does (`SoniqueSkinScene.showsDrawer`). Before, an unseen tab took most
+  clicks on Fish_[Chinese_Painting]'s audio controls. CougarKW's tab is wholly behind the console while its
+  drawer is open, so there the Equalizer menu item closes the drawer.
+- **An open equaliser stays open across a skin switch, in any mode**: as the drawer in a skin whose drawer
+  shows it, else as NullPlayer's window. In mid and small mode an open drawer is out of sight until the
+  navigator is back, but it still counts as open, so switching there to a skin without one opens the window.
 
 ## Control mapping
 
