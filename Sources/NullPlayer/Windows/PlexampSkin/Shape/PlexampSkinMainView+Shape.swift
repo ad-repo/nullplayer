@@ -50,6 +50,7 @@ extension PlexampSkinMainView {
             return
         }
         gesture = .shape
+        shapeControls.hide()
         host.scrubPosition = motion.scrub
         drawFrame()
     }

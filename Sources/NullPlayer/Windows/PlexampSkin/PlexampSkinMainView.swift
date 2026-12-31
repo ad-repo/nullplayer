@@ -122,6 +122,7 @@ final class PlexampSkinMainView: NSView {
             seenInside = NSEdgeInsets()
             areEdgesStale = true
             fittedMeshes = nil
+            outlining?.cancel()
             shapeShadow.outlineBounds = nil
             motion = shape.motionAsLeft(player: playerSize)
             gesture = .idle
@@ -151,6 +152,8 @@ final class PlexampSkinMainView: NSView {
     var onEdges: (() -> Void)?
     /// The meshes the window is fitted to, while it is, and what gives it another trim (`fitWindow`).
     var fittedMeshes: [PlexampShapeMesh]?
+    /// The outline about to be cut.
+    var outlining: DispatchWorkItem?
     var onTrim: ((NSEdgeInsets) -> Void)?
     /// Puts the player at a frame its edges were dragged to, on the screen.
     var onResize: ((NSRect) -> Void)?
@@ -424,7 +427,7 @@ final class PlexampSkinMainView: NSView {
             // The picture goes with it, or the old outline would show until the next is in.
             if isMoving, !shapeShadow.isSuppressed { shapeShadow.shadowWindow.contentView?.layer?.contents = nil }
             shown = snapshot
-            shapeShadow.isSuppressed = isMoving
+            shapeShadow.isSuppressed = isMoving || shape.fitsWindow && fittedMeshes == nil
         }
         // A frame the same as the last is not shown again.
         if done.same {

@@ -172,6 +172,8 @@ row would be missed between its words and the click go to the app behind. Not un
   by the window server's private `SLSSetWindowShape`; nothing public does it. The player's view keeps its size and reaches past the window
   (`PlexampWindowContent.trim`), so nothing is drawn anew. Before a frame with other meshes the window has its room back. Measured:
   - The outline must touch all four of the window's edges. One that doesn't jumps by its inset when the window moves, and takes no clicks.
+  - The outline is cut 50 ms after the size is set: at once, 1 to 3 of 40 changes flash for a frame, a `CATransaction.flush` between them or not; later, none of 120.
+  - The shadow is a window of its own, which is carried along as this one changes: it is away until the window is fitted, and fades in.
   - Setting the window's size takes the outline off; moving, redrawing and hiding it don't. It takes 0.15 ms.
   - It is fitted a tick after its edges are read: a docked window let go of in the same turn is still carried along.
   - The window's content view is `PlexampWindowContent`, not the player's view: what is asked of a content view (`dockingInsets`) it passes on.

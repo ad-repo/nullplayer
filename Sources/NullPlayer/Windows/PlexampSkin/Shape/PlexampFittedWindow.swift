@@ -16,14 +16,29 @@ extension PlexampSkinMainView {
         // and stretches the picture it finds clicks by over the outline's box.
         let box = outline.dropFirst().reduce(first) { $0.union($1) }.intersection(bounds)
         onTrim?(NSEdgeInsets(top: box.minY, left: box.minX, bottom: bounds.height - box.maxY, right: bounds.width - box.maxX))
-        if let window { PlexampWindowOutline.cut(window, to: outline.map { $0.intersection(box).offsetBy(dx: -box.minX, dy: -box.minY) }) }
+        // Once the new size is on screen: an outline is there at once and the size isn't, and a frame of the one in the other flashes.
+        outlining?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.fittedMeshes != nil, let window = self.window, window.frame.size == box.size else { return }
+            PlexampWindowOutline.cut(window, to: outline.map { $0.intersection(box).offsetBy(dx: -box.minX, dy: -box.minY) })
+        }
+        outlining = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
+        guard shapeShadow.isSuppressed else { return }
+        shapeShadow.isSuppressed = false
+        let fade = CABasicAnimation(keyPath: "opacity")
+        (fade.fromValue, fade.toValue, fade.duration) = (0, 1, 0.25)
+        shapeShadow.shadowWindow.contentView?.layer?.add(fade, forKey: "fade")
     }
 
     /// Gives the window its room back.
     func unfitWindow() {
         guard fittedMeshes != nil else { return }
         fittedMeshes = nil
+        outlining?.cancel()
         areEdgesStale = true
+        // A window of its own, carried along as this one changes: away until the shape is still and the window fitted again.
+        shapeShadow.isSuppressed = true
         onTrim?(NSEdgeInsets())
     }
 
