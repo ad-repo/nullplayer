@@ -58,6 +58,20 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(frame.rightTarget(at: CGPoint(x: 220, y: 10))?.name, "Info")
     }
 
+    /// A clear button drawn above a label does not take a left press meant for the label: only keys beneath it count.
+    func testALeftPressOnALabelIgnoresAClearKeyAboveIt() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 40 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        var label = AIMPSkinTarget(control: .init(value: 1), name: "Title", kind: .action(.mainAbout), rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+        label.isLabel = true
+        var button = AIMPSkinTarget(control: .init(value: 2), name: "Clear", kind: .action(.options), rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+        button.pixels = AIMPAlphaMask(try XCTUnwrap(context.makeImage()))
+
+        XCTAssertEqual(AIMPSkinTarget.pressed([label, button], at: CGPoint(x: 20, y: 10))?.name, "Title",
+                       "a clear button above the label is not a key under it")
+    }
+
     /// A scroll view's own area takes the wheel but no click: a press on its bare face reaches no
     /// target (the window moves), one on a key in it the key.
     func testAClickOnAScrollViewsBareFaceReachesNoTarget() {

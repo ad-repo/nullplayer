@@ -264,6 +264,9 @@ struct AIMPSkinExpression: Sendable, Equatable {
                 // The empty text, as a text read as a value reads it (`AIMPSkinDataflow.textValue`): Soot's
                 // one-line title shows on `Value = ''` while the track has no artist.
                 case "''": return .number(AIMPSkinDataflow.textValue(""))
+                // An operator or delimiter where an operand is required: not a name, so no read of 0.
+                case ",", ")": return nil
+                case _ where Operator(rawValue: token) != nil: return nil
                 default: return Double(token).map { .number($0) } ?? .variable(token)
                 }
             }

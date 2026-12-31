@@ -188,10 +188,11 @@ struct AIMPSkinTarget: Equatable, Sendable {
     /// Of `targets`, the one a left press at `point` reaches: a key under a label rather than the
     /// label, even one with an `Action` of its own (AIMP 5.40: J.R Black on Black's View opens its key's
     /// menu, not the text's converter, and a click on Antares' track title changes the cassette).
-    /// With no key there, the label.
+    /// With no key there, the label; a clear one drawn over it does not count.
     static func pressed(_ targets: [AIMPSkinTarget], at point: CGPoint) -> AIMPSkinTarget? {
         let top = topmost(targets, at: point)
-        guard top?.isLabel == true, let under = topmost(targets.filter { !$0.isLabel }, at: point), !under.kind.movesWindow else {
+        guard let top, top.isLabel, let index = targets.lastIndex(of: top),
+              let under = topmost(targets[..<index].filter { !$0.isLabel }, at: point), !under.kind.movesWindow else {
             return top
         }
         return under

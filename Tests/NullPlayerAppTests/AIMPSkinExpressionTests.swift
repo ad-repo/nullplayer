@@ -124,6 +124,15 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertNil(AIMPSkinExpression.evaluate("min(1)", value: 0), "a call with the wrong arguments")
     }
 
+    /// An operator where an operand is required is no unbound name, so it does not read as 0 even when unbound reads zero.
+    func testAnOperatorWhereAnOperandIsRequiredDoesNotReadZero() {
+        for invalid in ["1 + *", "1 + +", "1 + and"] {
+            XCTAssertNil(AIMPSkinExpression(invalid)?.evaluate(variables: [:], unboundReadsZero: true), invalid)
+        }
+        XCTAssertEqual(AIMPSkinExpression("1 + Value1")?.evaluate(variables: [:], unboundReadsZero: true), 1,
+                       "a valid unbound name still reads 0")
+    }
+
     /// `and`, `or`, `xor` are Pascal's: bitwise on whole numbers, so logical on 0 and 1; a fraction
     /// (which Delphi refuses) is read by whether it is zero. The script engine uses the same core
     /// (`AIMPSkinScriptTests.testOperatorsAnswerAsBindingsDo`).
