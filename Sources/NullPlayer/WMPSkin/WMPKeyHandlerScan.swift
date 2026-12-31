@@ -22,30 +22,75 @@ import Foundation
 /// `//	videoZoom();`, whose body calls `updateZoomToolTip`, which the skin never defines — so the
 /// scan followed a dead call into an unknown function and claimed every arrow for the view, and
 /// the hosted visualizer's keys never fired. Handler text and sources are read without comments.
-enum WMPKeyHandlerScan {
+///
+/// One per loaded skin (`WMPLoadedSkin.keyHandlers`), main thread only: a handler is read once, at the
+/// first key offered to it, since a held key asks again at every repeat.
+final class WMPKeyHandlerScan {
 
-    static func handlers(_ handlers: [String], compare virtualKey: Int, in sources: [String]) -> Bool {
-        let number = "(?:\(virtualKey)|0x\(String(virtualKey, radix: 16)))"
-        let literal = "case\\s+\(number)\\s*:"
-            + "|[!=]==?\\s*\(number)(?![0-9A-Za-z])"
-            + "|(?<![0-9A-Za-z.])\(number)\\s*[!=]="
-        guard let compares = try? NSRegularExpression(pattern: literal, options: [.caseInsensitive]) else {
-            assertionFailure("WMPKeyHandlerScan: invalid pattern \(literal)")
-            return true
+    /// The virtual keys of `MainWindowKeys`' commands: Return, Space and the letters.
+    private static let playerKeys: Set<Int> = Set([13, 32] + "ZXCVBSRLEP".unicodeScalars.map { Int($0.value) })
+
+    /// What a handler, and every function it calls in turn, does with the key.
+    private struct Reading {
+        /// The numbers it compares something to.
+        var compared = Set<Int>()
+        var readsKeyCode = false
+        /// It calls a function that cannot be found.
+        var isUnresolved = false
+    }
+
+    private let rawSources: [String]
+    private lazy var sources = rawSources.map(Self.withoutComments)
+    private var readings: [String: Reading] = [:]
+
+    init(sources: [String]) { rawSources = sources }
+
+    /// Whether the skin keeps `virtualKey`, so NullPlayer's own use of it stands back.
+    ///
+    /// An arrow is the skin's where a handler compares it. So is a player key going down: the hotkey
+    /// handler 68 of 175 archives hang on a view (measured 2026-12-30) switches over z x c v b, l and f
+    /// and so used to claim Space, S, R and E too and do nothing with them. Only the virtual key counts,
+    /// as it is what the script is handed (`WMPVirtualKeyCode`): a lowercase character's number is
+    /// another key's (115 is F4, not S). A handler that never reads `keyCode` acts on every key or hands
+    /// it to code this cannot follow (digitaldj's edit boxes), and keeps it. Every other key is the skin's.
+    func claims(_ virtualKey: Int, event: String, handlers: [String]) -> Bool {
+        let isArrow = (37...40).contains(virtualKey)
+        guard isArrow || (event == "keydown" && Self.playerKeys.contains(virtualKey)) else { return true }
+        return handlers.map(reading(of:)).contains {
+            $0.isUnresolved || $0.compared.contains(virtualKey) || (!isArrow && !$0.readsKeyCode)
         }
-        let sources = sources.map(withoutComments)
-        var pending = handlers.map(withoutComments), visited = Set<String>()
+    }
+
+    private func reading(of handler: String) -> Reading {
+        if let known = readings[handler] { return known }
+        var reading = Reading(), pending = [Self.withoutComments(handler)], visited = Set<String>()
         while let text = pending.popLast() {
-            if compares.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil { return true }
-            for name in calledFunctions(in: text) where visited.insert(name.lowercased()).inserted {
-                guard let body = functionBody(named: name, in: sources) else {
-                    if builtins.contains(name.lowercased()) { continue }
-                    return true
+            reading.compared.formUnion(Self.comparedNumbers(in: text))
+            if text.range(of: "keycode", options: .caseInsensitive) != nil { reading.readsKeyCode = true }
+            for name in Self.calledFunctions(in: text) where visited.insert(name.lowercased()).inserted {
+                if let body = Self.functionBody(named: name, in: sources) {
+                    pending.append(body)
+                } else if !Self.builtins.contains(name.lowercased()) {
+                    reading.isUnresolved = true
                 }
-                pending.append(body)
             }
         }
-        return false
+        readings[handler] = reading
+        return reading
+    }
+
+    /// The whole numbers, decimal or hex, `text` compares something to: `case 38:`, `== 38`, `38 ==`.
+    private static func comparedNumbers(in text: String) -> [Int] {
+        let number = "(0x[0-9a-f]+|[0-9]+)"
+        let comparison = "case\\s+\(number)\\s*:"
+            + "|[!=]==?\\s*\(number)(?![0-9A-Za-z])"
+            + "|(?<![0-9A-Za-z.])\(number)\\s*[!=]="
+        let pattern = try? NSRegularExpression(pattern: comparison, options: [.caseInsensitive])
+        return (pattern?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []).compactMap { match in
+            guard let range = (1...3).lazy.compactMap({ Range(match.range(at: $0), in: text) }).first else { return nil }
+            let digits = text[range].lowercased()
+            return digits.hasPrefix("0x") ? Int(digits.dropFirst(2), radix: 16) : Int(digits)
+        }
     }
 
     /// Bare `name(` calls — not `obj.name(`, and not the JScript keywords that take parentheses.

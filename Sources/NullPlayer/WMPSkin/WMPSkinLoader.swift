@@ -45,6 +45,8 @@ final class WMPLoadedSkin {
     /// or in a markup handler. Read by `WMPSceneBuilder` to tell a pane the skin opens from a
     /// container it never does.
     let scriptShowableIDs: Set<String>
+    /// Which keys the skin's own handlers keep.
+    private(set) lazy var keyHandlers = WMPKeyHandlerScan(sources: [definitionSource] + scriptSources.values)
 
     init(archive: WMPArchive, definitionPath: String, definitionSource: String,
          textEncoding: WMPTextEncoding,

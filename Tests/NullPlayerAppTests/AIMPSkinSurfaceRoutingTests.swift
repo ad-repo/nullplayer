@@ -236,6 +236,29 @@ final class AIMPSkinSurfaceRoutingTests: XCTestCase {
         XCTAssertTrue(WindowManager.shared.isPlexBrowserVisible, "carried to NullPlayer's window")
     }
 
+    /// NullPlayer's library, opened by a skin switch or by the skin's lists leaving the deck, leaves the keyboard
+    /// on the player: opened as the key window, it swallowed the player's keys.
+    func testALibraryTheSkinBringsUpLeavesThePlayerTheKeyboard() throws {
+        for switches in [true, false] {
+            let folder = try temporaryFolder()
+            let controller = AIMPSkinMainWindowController(importer: importer(folder), store: store(), loader: nil)
+            defer { controller.prepareForUITeardown() }
+            defer { WindowManager.shared.nativeWindow(for: .library)?.orderOut(nil) }
+            try libraryPendingItsReturn(controller, folder: folder)
+            let player = KeyCountingWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless,
+                                           backing: .buffered, defer: true)
+            player.isReleasedWhenClosed = false
+            let window = controller.window
+            controller.window = player
+            defer { controller.window = window }
+            if switches { controller.present(nil, error: nil) }
+            let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in WindowManager.shared.isPlexBrowserVisible }, object: nil)
+            wait(for: [opened], timeout: 10)
+            // Once for the library, and once for the open `libraryPendingItsReturn` left held.
+            XCTAssertEqual(player.asked, 2, switches ? "a skin switch" : "the lists left the deck")
+        }
+    }
+
     /// The browse mode the deck's library had goes with it across the switch, to NullPlayer's window.
     func testASkinSwitchCarriesTheDecksBrowseModeToTheNativeLibrary() throws {
         let folder = try temporaryFolder()

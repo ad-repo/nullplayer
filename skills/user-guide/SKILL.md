@@ -1046,7 +1046,7 @@ visual mode.
 ### Playback (main window)
 - **Space**: Play/Pause
 - **X / C / V**: Play / Pause / Stop
-- **Z / B**: Previous / Next track (a playing video: skip 10s, Classic main window)
+- **Z / B**: Previous / Next track (a playing video: skip 10s, in Classic, `.wal` and `.wmz` skins; in `.wmz` a video being cast ignores them)
 - **⌥⌘Z / ⌥⌘B**: Previous / Next album (the Playback menu's, so in every skin and window)
 - **⇧⌘B**: Release the balloons, or bring the windows back ([Balloon Mode](#balloon-mode); in every skin and window)
 - **⇧⌘T**: Turn into the Tamagotchi, or bring the windows back ([Tamagotchi Mode](#tamagotchi-mode); in every skin and window)
@@ -1063,9 +1063,15 @@ visual mode.
   selected rows from any of its windows; ↑/↓ move the selection in the window that shows it.
 - A key held with **Cmd**, **Option** or **Control** is none of these: Cmd+Z, Cmd+C and Cmd+V
   never skip, pause or stop.
-- **Winamp Modern `.wal` and `.wmz`**: the skin's own key handlers run first; then only the arrows
-  (seek / volume) and the hosted visualization's keys. A focused slider in a `.wmz` skin takes the
-  arrows.
+- **Winamp Modern `.wal` and `.wmz`** skins take the Original keys above too, once the skin has had
+  its say: the skin's own key handlers run first, then a film the window shows (**Space**, **F**
+  fullscreen, **S** subtitles, **A** audio track), then a `.wal` skin's visualization (**R**, **F**,
+  **P** and **C**; a `.wmz` skin's takes only the ⌘-arrows). In a `.wmz` skin a control goes before
+  those: a slider clicked or reached with **Tab** takes the arrows, a button reached with **Tab**
+  takes **Space** and **Return** (one only clicked does not). An arrow or one of these keys that a
+  `.wmz` skin's handler reads but does not compare is NullPlayer's (`WMPKeyHandlerScan`). **Return**
+  does nothing in a `.wal` skin's playlist window, or after a click on a playlist row in its player,
+  and a `.wal` skin's search box takes every letter.
 
 ### Visualization Keys (every window that shows one)
 - **↓ / ↑**: Next / previous visualization — the main window's mode, the visualization engine

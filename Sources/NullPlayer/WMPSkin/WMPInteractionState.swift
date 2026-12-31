@@ -7,6 +7,9 @@ struct WMPInteractionState: Equatable {
     private(set) var pressedNode: Int?
     private(set) var capturedNode: Int?
     private(set) var focusedNode: Int?
+    /// Whether Tab, not a click, put the focus there. A click leaves it so the control's own key
+    /// handler and a slider's arrows work, but Space and Return stay the player's.
+    private(set) var focusIsFromKeyboard = false
     private(set) var stickyDownNodes: Set<Int> = []
     private(set) var disabledNodes: Set<Int> = []
     var disabledNodesForScene: Set<Int> { disabledNodes }
@@ -20,6 +23,7 @@ struct WMPInteractionState: Equatable {
         var changed = transition(\Self.pressedNode, to: target.stableID)
         changed.formUnion(transition(\Self.capturedNode, to: target.stableID))
         changed.formUnion(transition(\Self.focusedNode, to: target.stableID))
+        focusIsFromKeyboard = false
         return changed
     }
 
@@ -44,7 +48,8 @@ struct WMPInteractionState: Equatable {
     }
 
     mutating func focus(_ node: Int?) -> Set<Int> {
-        transition(\Self.focusedNode, to: node)
+        focusIsFromKeyboard = node != nil
+        return transition(\Self.focusedNode, to: node)
     }
 
     mutating func setDisabled(_ disabled: Bool, node: Int) -> Set<Int> {

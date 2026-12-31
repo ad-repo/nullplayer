@@ -1610,21 +1610,22 @@ final class WMPScriptRuntimeTests: XCTestCase {
             }
         }
         """
+        func keeps(_ arrow: Int, _ handler: String, in source: String? = nil) -> Bool {
+            WMPKeyHandlerScan(sources: [source ?? script]).claims(arrow, event: "keydown", handlers: [handler])
+        }
         for arrow in 37...40 {
-            XCTAssertFalse(WMPKeyHandlerScan.handlers(["viewHotKeys();"], compare: arrow, in: [script]),
+            XCTAssertFalse(keeps(arrow, "viewHotKeys();"),
                            "a letter hotkey handler must not claim VK \(arrow)")
-            XCTAssertTrue(WMPKeyHandlerScan.handlers(["viewResizer(event);"], compare: arrow, in: [script]),
+            XCTAssertTrue(keeps(arrow, "viewResizer(event);"),
                           "a resize handler keeps VK \(arrow)")
         }
-        // Inline comparisons, either way round; a longer number is not the key.
-        XCTAssertTrue(WMPKeyHandlerScan.handlers(["if (event.keyCode == 38) vol.value += 5;"],
-                                                 compare: 38, in: []))
-        XCTAssertTrue(WMPKeyHandlerScan.handlers(["if (40 == event.keyCode) vol.value -= 5;"],
-                                                 compare: 40, in: []))
-        XCTAssertFalse(WMPKeyHandlerScan.handlers(["if (event.keyCode == 380) vol.value = 0;"],
-                                                  compare: 38, in: []))
+        // Inline comparisons, either way round and in hex; a longer number is not the key.
+        XCTAssertTrue(keeps(38, "if (event.keyCode != 0x26) return;"))
+        XCTAssertTrue(keeps(38, "if (event.keyCode == 38) vol.value += 5;"))
+        XCTAssertTrue(keeps(40, "if (40 == event.keyCode) vol.value -= 5;"))
+        XCTAssertFalse(keeps(38, "if (event.keyCode == 380) vol.value = 0;"))
         // A function the scan cannot find keeps the key rather than losing it.
-        XCTAssertTrue(WMPKeyHandlerScan.handlers(["notDefinedAnywhere();"], compare: 39, in: [script]))
+        XCTAssertTrue(keeps(39, "notDefinedAnywhere();"))
         // A call in a comment is not a call (`Age_of_Mythology_MPXP`'s `//\tvideoZoom();`), and a
         // comparison in one is not a comparison; a `//` inside a string is not a comment.
         let commented = """
@@ -1632,8 +1633,8 @@ final class WMPScriptRuntimeTests: XCTestCase {
         /* case 38: */ break; } }
         function urlKeys() { var u = "http://x"; if (event.keyCode == 38) u = ''; }
         """
-        XCTAssertFalse(WMPKeyHandlerScan.handlers(["hotKeys();"], compare: 38, in: [commented]))
-        XCTAssertTrue(WMPKeyHandlerScan.handlers(["urlKeys();"], compare: 38, in: [commented]))
+        XCTAssertFalse(keeps(38, "hotKeys();", in: commented))
+        XCTAssertTrue(keeps(38, "urlKeys();", in: commented))
     }
 
     /// **`charactersIgnoringModifiers` is the key as engraved**, which is what a VK names: Option-G
