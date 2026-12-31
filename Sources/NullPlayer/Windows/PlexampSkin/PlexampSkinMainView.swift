@@ -204,7 +204,11 @@ final class PlexampSkinMainView: NSView {
         // The link holds the view until it is invalidated here, as the view leaves its window.
         displayLink?.invalidate()
         displayLink = nil
-        guard window != nil else { return }
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        windowVisibilityDidChange()
+        guard let window else { return }
+        NotificationCenter.default.addObserver(self, selector: #selector(windowVisibilityDidChange),
+                                               name: NSWindow.didChangeOcclusionStateNotification, object: window)
         // In step with the display, at 60 fps while anything moves; a skin at rest draws a few times a second (`tick`).
         let target = DisplayLinkTarget()
         let link = displayLink(target: target, selector: #selector(DisplayLinkTarget.tick))
@@ -213,6 +217,21 @@ final class PlexampSkinMainView: NSView {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         displayLink = link
+    }
+
+    /// Whether the window could be seen when that last changed.
+    private var isSeen = false
+
+    @objc private func windowVisibilityDidChange() { setSeen(window?.occlusionState.contains(.visible) == true) }
+
+    /// Coming into view counts one more of the skin's `opens`: restored, shown again or uncovered, and not when the app only
+    /// comes to the front (measured in Plexamp 5.1.0-beta.6).
+    func setSeen(_ seen: Bool) {
+        guard seen != isSeen else { return }
+        isSeen = seen
+        guard seen else { return }
+        host.opens += 1
+        needsFrame = true
     }
 
     override func updateTrackingAreas() {

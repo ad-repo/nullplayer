@@ -80,7 +80,7 @@ swift test --filter PlexampReferenceSkinTests
 | Status | Means |
 |---|---|
 | `missing` | the engine's source never names it |
-| `unproven` | named in the source, in no reference skin; it may do nothing (`opens`, P47) |
+| `unproven` | named in the source, in no reference skin; it may do nothing (`opens` did, P47) |
 | `covered` | a reference skin uses it too; its test says whether it is right |
 | `declined` | decided against, with the reason in `state.json` |
 

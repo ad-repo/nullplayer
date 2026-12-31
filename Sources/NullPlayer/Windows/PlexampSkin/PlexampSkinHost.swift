@@ -57,6 +57,8 @@ final class PlexampSkinHost {
     private var queueMoves = 0.0, queueStep = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
+    /// How many times the player has come into view (`PlexampSkinMainView.setSeen`).
+    var opens = 0
     private let audio = PlexampSkinAudio()
     private var audioObserver: NSObjectProtocol?
     private var bars = [Double](repeating: 0, count: 64)
@@ -197,7 +199,7 @@ final class PlexampSkinHost {
         machine.inputs["queueMoves"] = .float(queueMoves); machine.inputs["queueStep"] = .float(queueStep)
         machine.inputs["time"] = .float(skinClock); machine.inputs["dt"] = .float(realDt * clockSpeed)
         machine.inputs["realTime"] = .float(now.timeIntervalSince(start)); machine.inputs["realDt"] = .float(realDt)
-        machine.inputs["frame"] = .int(frameCount)
+        machine.inputs["frame"] = .int(frameCount); machine.inputs["opens"] = .int(opens)
         machine.inputs["changed"] = .float(now.timeIntervalSince(trackChangedAt))
         machine.inputs["playing"] = .bool(playing)
         machine.inputs["position"] = .float(m.position); machine.inputs["duration"] = .float(m.duration)

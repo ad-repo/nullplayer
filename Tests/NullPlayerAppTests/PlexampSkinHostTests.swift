@@ -300,6 +300,26 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(version(), 2)
     }
 
+    /// `opens` goes up as the player comes into view, once each time, and for nothing else.
+    func testOpensCountsTheTimesThePlayerComesIntoView() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 960, height: 640))
+        let skin = try PlexampSkinDefault.skin()
+        view.skin = skin
+        func opens() -> Int {
+            view.drawFrame(waiting: true)
+            return skin.machine.inputs["opens"].whole
+        }
+        XCTAssertEqual(opens(), 0, "not in view yet")
+        view.setSeen(true)
+        XCTAssertEqual(opens(), 1)
+        view.setSeen(true)
+        XCTAssertEqual(opens(), 1, "still in view")
+        view.setSeen(false)
+        XCTAssertEqual(opens(), 1, "out of view")
+        view.setSeen(true)
+        XCTAssertEqual(opens(), 2)
+    }
+
     /// In the window, the row under the pointer is the track it shows, deep in a long playlist: a tap plays it, a
     /// held row dragged down moves it and a swipe takes it out.
     func testARowOfALongPlaylistActsOnItsOwnTrack() throws {
