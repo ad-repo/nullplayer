@@ -762,11 +762,16 @@ final class PlexampShapeTests: XCTestCase {
         }
         run(3)
         XCTAssertNotNil(view.fittedMeshes, "at first: still \(view.isShapeStill) stale \(view.areEdgesStale)")
-        view.motion?.turnOver()
+        // What is docked to it follows once, when it is there: not as it is let go of on its way.
+        var edges = 0
+        view.onEdges = { edges += 1 }
+        XCTAssertTrue(view.turnShape())
         run(0.3)
         XCTAssertNil(view.fittedMeshes)
+        XCTAssertEqual(edges, 0)
         run(3)
         XCTAssertNotNil(view.fittedMeshes, "still \(view.isShapeStill) stale \(view.areEdgesStale)")
+        XCTAssertEqual(edges, 1)
     }
 
     /// What a shaped player docks by is what is seen of it: its solid part, without its shadow or the clear room.

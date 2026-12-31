@@ -67,6 +67,7 @@ extension PlexampSkinMainView {
         host.scrubPosition = nil
         guard let motion else { return }
         motion.release(shapePointer(event))
+        isShapeStill = false
         shape.keepSide(of: motion)
         areEdgesStale = true
         changeRoom { motion.makeRoom(spare: 0) }
@@ -130,6 +131,7 @@ extension PlexampSkinMainView {
         guard let motion, motion.turnTitle != nil else { return false }
         placePieceClose(nil)
         motion.turnOver()
+        isShapeStill = false
         shape.keepSide(of: motion)
         areEdgesStale = true
         // What was closed is back, and may lie further out.

@@ -151,7 +151,12 @@ final class PlexampSkinMainView: NSView {
     var seenInside = NSEdgeInsets()
     var areEdgesStale = false
     /// The last frame drawn had the shape where the one before had it.
-    var isShapeStill = false
+    var isShapeStill = false {
+        didSet { if !isShapeStill || !oldValue { stillSince = ProcessInfo.processInfo.systemUptime } }
+    }
+    /// One let go of or turned over is still for a frame or two before it goes on: what is docked to it isn't to follow it there.
+    private var stillSince: TimeInterval = 0
+    private var isAtRest: Bool { isShapeStill && ProcessInfo.processInfo.systemUptime - stillSince > 0.15 }
     /// The seen edges are another's now: the docked windows follow.
     var onEdges: (() -> Void)?
     /// The meshes the window is fitted to, while it is, and what gives it another trim (`fitWindow`).
@@ -270,7 +275,7 @@ final class PlexampSkinMainView: NSView {
         // Here, not in `settle`: that runs in the middle of a change of the window too, which puts the docked windows back.
         if shape != .boxed, !inLiveResize, pictureSize == bounds.size, case .idle = gesture {
             // The window a tick after its edges: one let go of by them is still carried with the window for the rest of that turn.
-            if areEdgesStale { takeEdges() } else if fittedMeshes == nil { fitWindow() }
+            if areEdgesStale { if isAtRest || shape == .songShaped { takeEdges() } } else if fittedMeshes == nil { fitWindow() }
         }
         let asked = actions
         actions = []

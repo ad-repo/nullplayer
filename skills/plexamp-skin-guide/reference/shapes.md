@@ -77,8 +77,8 @@ the outer quarter of the page where there is no control, the board's side there,
 (`grabs`). With the pages together the player's own free edge does too: with the page behind it, that is the one in reach. 140 points of
 drag fold it all the way at any size (`travel`), or the pointer runs off a laptop's screen; from flat a drag either way opens it.
 Let go, the page goes on by itself to the next of over, open and behind (`rest`), one a drag: left where it was let go, it was hard to open or shut fully.
-Shut, its back has the artist and title down it (`PlexampSpine`, the `spine` plane), across both boards' sides and fading in over the last
-of the fold. Shut or opened, by a drag too, it comes to face the eye, its back in view. A click opens or shuts it, and a double click does the same once. The page nearer the eye is drawn last, told by which side of the
+Shut, its back has the artist and title down it (`PlexampSpine`, the `spine` plane), on both boards' sides with nothing under them,
+dark on a cover with light edges, and fading in over the last of the fold. Shut or opened, by a drag too, it comes to face the eye, its back in view. A click opens or shuts it, and a double click does the same once. The page nearer the eye is drawn last, told by which side of the
 plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. The room doesn't
 grow with the player, so the slab is drawn smaller in a pose that would take a corner out of the window (`PlexampEye.scale`), and the sleeve in a large
 window or a low wide one (the Gatefold's `scale`). All 101 skins were rendered on 2026-12-30 and a sample looked at.
@@ -197,6 +197,8 @@ row would be missed between its words and the click go to the app behind. Not un
   folds keeps an edge, not a corner. Gatefold and Solid keep their proportions. Drags are measured from the press's own place: by the time a big player
   has its room back, the pointer is on its way.
 - **The strip** (Minimize, Shape, resize) lies on the skin, on the solid place nearest its bottom right (`spot`), and is hidden while the shape is turned.
+- Edges are read once the shape has been still for 0.15 s (`isAtRest`): let go of half way, it is still for a frame or two before it
+  goes on, and the docked windows would follow it there first.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps. AppKit still moves a docked child
   window with its parent's origin, so `setPlayerFrame` puts each docked window back where it was after the room changes.
 
