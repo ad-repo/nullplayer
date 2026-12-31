@@ -6,7 +6,7 @@ import IOSurface
 extension PlexampSkinMainView: DockingInsetProviding {
     /// The room round the player, which docking leaves out.
     var dockingInsets: NSEdgeInsets { NSEdgeInsets(top: margins.top, left: margins.left, bottom: margins.bottom, right: margins.right) }
-    private var margins: PlexampScatter.Margins { (motion as? PlexampScatter)?.margins ?? .init(shape.room) }
+    private var margins: PlexampShapeMargins { motion?.ownRoom ?? .init(shape.room) }
 
     /// The size the skin is laid out at, which a shape's halves make another than the player's in the window.
     var flatSize: CGSize { shape.flat(player: playerSize, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect) }
@@ -28,22 +28,47 @@ extension PlexampSkinMainView: DockingInsetProviding {
         return found?.point ?? Self.nowhere
     }
 
+    private func shapePointer(_ event: NSEvent) -> PlexampShapePointer {
+        let point = convert(event.locationInWindow, from: nil)
+        return PlexampShapePointer(point: point, screen: NSEvent.mouseLocation, time: event.timestamp, clicks: event.type == .leftMouseDown ? event.clickCount : 1,
+                                   on: shown?.meshes.top(at: point).map { ($0.grip.mesh, $0.point) }, player: playerSize, canSeek: host.canSeek)
+    }
+
+    /// Whether the shape takes a press here even over a control.
+    func shapeGrabs(_ event: NSEvent) -> Bool { motion?.grabs(shapePointer(event)) ?? false }
+
     /// A press on no control: on a shape's own part, or it drags the window.
     func pressShape(_ event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        if let ring = motion as? PlexampSongRing, host.canSeek, let share = ring.share(at: point, isHeld: false) {
-            gesture = .outline
-            host.scrubPosition = share
-        } else if let solid = motion as? PlexampSolid {
-            if event.clickCount == 2 { solid.turnOver() } else { gesture = .turn(pointer: NSEvent.mouseLocation, at: event.timestamp) }
-        } else if motion is PlexampGatefold {
-            gesture = .sleeve(pointer: NSEvent.mouseLocation, isEdge: isOnPageEdge(event, within: 0.25))
-        } else if let scatter = motion as? PlexampScatter, let i = shown?.meshes.flat(at: point).flatMap({ scatter.piece(ofMesh: $0.grip.mesh) }) {
-            scatter.move(i, to: scatter.pieces[i].place.by)
-            gesture = .piece(i, pointer: NSEvent.mouseLocation, from: scatter.pieces[i].place.by)
-        } else {
+        guard let motion, motion.press(shapePointer(event)) else {
             window?.performDrag(with: event)
+            return
         }
+        gesture = .shape
+        host.scrubPosition = motion.scrub
+        drawFrame()
+    }
+
+    func dragShape(_ event: NSEvent) {
+        guard let motion else { return }
+        motion.drag(shapePointer(event))
+        host.scrubPosition = motion.scrub
+        changeRoom { motion.makeRoom(spare: 120) }
+    }
+
+    func releaseShape(_ event: NSEvent) {
+        if let share = host.scrubPosition { host.seek(toShare: share) }
+        host.scrubPosition = nil
+        guard let motion else { return }
+        motion.release(shapePointer(event))
+        changeRoom { motion.makeRoom(spare: 0) }
+    }
+
+    /// The pointer moved over the player, or (nil) left it.
+    func lookAtShape(_ event: NSEvent?) {
+        guard let motion else { return }
+        let pointer = event.map(shapePointer)
+        if let pointer, motion.grabs(pointer) { NSCursor.resizeLeftRight.set() } else if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() }
+        if motion.look(pointer) { drawFrame() }
     }
 
     /// Cuts the player up for Scatter by the frame on screen: at first, for another skin or size, and as its layout changes.
@@ -59,29 +84,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         guard !isSame || scatter.differs(from: areas) else { return }
         scatter.cut(areas, skin: skin.name, size: size, left: PlexampScatter.places(for: skin.name))
         // The corner being dragged keeps the window its own way until it is let go.
-        if !inLiveResize { changeRoom { scatter.makeRoom() } }
-        drawFrame()
-    }
-
-    /// Whether the pointer is within `share` of the Gatefold's page from its free edge.
-    func isOnPageEdge(_ event: NSEvent, within share: CGFloat) -> Bool {
-        guard let sleeve = motion as? PlexampGatefold, let on = shown?.meshes.top(at: convert(event.locationInWindow, from: nil)) else { return false }
-        return sleeve.isEdge(mesh: on.grip.mesh, flat: on.point, player: playerSize, within: share)
-    }
-    /// The strip along that edge which folds the page even over a control, as a queue's rows reach across it.
-    static let pageEdge: CGFloat = 0.06
-
-    /// The pointer moved over the player, or (nil) left it: a Diorama is looked at from there, and a Gatefold's page shows
-    /// where it folds.
-    func lookAtShape(_ event: NSEvent?) {
-        if motion is PlexampGatefold {
-            if let event, isOnPageEdge(event, within: Self.pageEdge) { NSCursor.resizeLeftRight.set() } else if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() }
-        }
-        guard let diorama = motion as? PlexampDiorama else { return }
-        diorama.look(from: event.map {
-            let p = convert($0.locationInWindow, from: nil)
-            return SIMD2((p.x - bounds.midX) / playerSize.width, (p.y - bounds.midY) / playerSize.height) * 2
-        })
+        if !inLiveResize { changeRoom { scatter.makeRoom(spare: 0) } }
         drawFrame()
     }
 
@@ -91,39 +94,6 @@ extension PlexampSkinMainView: DockingInsetProviding {
         motion.turnOver()
         drawFrame()
         return true
-    }
-
-    func dragShape(_ event: NSEvent) {
-        switch gesture {
-        case .turn(let pointer, let at):
-            let now = NSEvent.mouseLocation
-            (motion as? PlexampTurnedMotion)?.turning.turn(CGVector(dx: now.x - pointer.x, dy: pointer.y - now.y), in: event.timestamp - at)
-            gesture = .turn(pointer: now, at: event.timestamp)
-        case .sleeve(let pointer, let isEdge):
-            let now = NSEvent.mouseLocation
-            guard let sleeve = motion as? PlexampGatefold, hypot(now.x - pointer.x, now.y - pointer.y) > 4 else { return }
-            gesture = isEdge ? .fold(pointer: now, from: sleeve.fold) : .turn(pointer: now, at: event.timestamp)
-        case .fold(let pointer, let from):
-            (motion as? PlexampGatefold)?.bend(from: from, by: NSEvent.mouseLocation.x - pointer.x, player: playerSize)
-        case .piece(let i, let pointer, let from):
-            guard let scatter = motion as? PlexampScatter else { return }
-            let now = NSEvent.mouseLocation
-            scatter.move(i, to: from + SIMD2(Double(now.x - pointer.x), Double(pointer.y - now.y)))
-            changeRoom { scatter.makeRoom(spare: 120) }
-        default:
-            host.scrubPosition = (motion as? PlexampSongRing)?.share(at: convert(event.locationInWindow, from: nil), isHeld: true)
-        }
-    }
-
-    func releaseShape(_ event: NSEvent) {
-        if let share = host.scrubPosition { host.seek(toShare: share) }
-        host.scrubPosition = nil
-        if case .turn(_, let at) = gesture { (motion as? PlexampTurnedMotion)?.turning.letGo(after: event.timestamp - at) }
-        if case .sleeve = gesture { _ = turnShape() }
-        if case .piece = gesture, let scatter = motion as? PlexampScatter {
-            scatter.keep()
-            changeRoom { scatter.makeRoom() }
-        }
     }
 
     /// Where the view shows a point of the flat player.

@@ -33,11 +33,24 @@ final class PlexampScatter: PlexampShapeMotion {
     /// The skin and the player's size the pieces were cut for.
     private(set) var cutFor: (skin: String, size: CGSize)?
     /// The room round the player in the window, as the window has it now.
-    private(set) var margins = Margins(room)
+    private(set) var margins = PlexampShapeMargins(room)
+    var ownRoom: PlexampShapeMargins? { margins }
+    /// The piece held, and where the pointer and the piece were at the press.
+    private var held: (piece: Int, pointer: CGPoint, from: SIMD2<Double>)?
 
-    struct Margins: Equatable {
-        var top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat
-        init(_ all: CGFloat) { (top, left, bottom, right) = (all, all, all, all) }
+    func press(_ pointer: PlexampShapePointer) -> Bool {
+        guard let i = pointer.on.flatMap({ piece(ofMesh: $0.mesh) }) else { return false }
+        move(i, to: pieces[i].place.by)
+        held = (i, pointer.screen, pieces[i].place.by)
+        return true
+    }
+    func drag(_ pointer: PlexampShapePointer) {
+        guard let held else { return }
+        move(held.piece, to: held.from + SIMD2(Double(pointer.screen.x - held.pointer.x), Double(held.pointer.y - pointer.screen.y)))
+    }
+    func release(_ pointer: PlexampShapePointer) {
+        held = nil
+        keep()
     }
 
     var turnTitle: String? { isApart ? "Put It Back Together" : "Scatter Again" }
@@ -77,9 +90,9 @@ final class PlexampScatter: PlexampShapeMotion {
     func piece(ofMesh mesh: Int) -> Int? { share == 1 && order.indices.contains(mesh / 2) ? order[mesh / 2] : nil }
 
     /// Makes room for the pieces where they are, and `spare` more; true where the window has to follow.
-    func makeRoom(spare: CGFloat = 0) -> Bool {
+    func makeRoom(spare: CGFloat) -> Bool {
         guard let size = cutFor?.size else { return false }
-        var wanted = Margins(Self.room)
+        var wanted = PlexampShapeMargins(Self.room)
         for corner in pieces.flatMap({ piece in Self.corners(piece.area).map { Self.moved($0, piece, share: 1) } }) {
             let x = CGFloat(corner.x), y = CGFloat(corner.y), edge: CGFloat = 12
             wanted.left = max(wanted.left, edge - x)
@@ -166,14 +179,14 @@ extension PlexampScatter {
         var found: [CGRect] = [], hasLayer = false
         func walk(_ n: PlexampSceneNode) {
             guard draws(n) else { return }
-            guard !PlexampRenderer.isBackdropLayer(n) else { return hasLayer = true }
+            guard !PlexampRenderer.isBackdropLayer(n) else { hasLayer = true; return }
             let r = CGRect(x: player.minX + n.frame.minX * scale, y: player.minY + n.frame.minY * scale, width: n.frame.width * scale, height: n.frame.height * scale)
                 .intersection(player)
             // Anything else, a cover with a gloss on it, is one piece unless it is too large for that.
             let isBox = n.type == "box" || n.type == "post" || n.type == "feedback"
             if !n.children.isEmpty, n.type != "repeat", area(r) == 0 || area(r) > whole * (isBox ? 1.0 / 3 : 0.6) { return n.children.forEach(walk) }
             // A layer or a touch area over nearly everything is no piece.
-            guard area(r) < whole * 0.6 else { return hasLayer = true }
+            guard area(r) < whole * 0.6 else { hasLayer = true; return }
             if min(r.width, r.height) > 4 { found.append(r) }
         }
         shown.scene.root.children.forEach(walk)

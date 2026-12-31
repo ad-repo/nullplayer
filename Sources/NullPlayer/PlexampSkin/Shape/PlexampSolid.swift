@@ -20,6 +20,15 @@ final class PlexampSolid: PlexampTurnedMotion {
         turning.go(toX: Self.rest.x, y: (((turning.goal?.y ?? turning.y) - Self.rest.y) / 180).rounded() * 180 + 180 + Self.rest.y)
     }
 
+    /// A drag turns it, and a double click flips it.
+    func press(_ pointer: PlexampShapePointer) -> Bool {
+        turning.hold(pointer)
+        if pointer.clicks == 2 { turnOver() }
+        return true
+    }
+    func drag(_ pointer: PlexampShapePointer) { turning.drag(pointer) }
+    func release(_ pointer: PlexampShapePointer) { if turning.goal == nil { turning.release(pointer) } }
+
     func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
         turning.step(moment)
         let body = Self.body(size, aspect: moment.aspect), w = Float(body.width), h = Float(body.height)

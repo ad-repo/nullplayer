@@ -97,6 +97,57 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(after(30), open)
     }
 
+    /// Each shape takes a press on its own part and goes on from it: the view knows none of them.
+    func testAShapeTakesItsOwnDrags() throws {
+        let moment = PlexampShapeMoment(elapsed: 0.05)
+        func pointer(_ meshes: [PlexampShapeMesh], _ flat: CGPoint, by: CGVector = .zero, at time: Double = 0) throws -> PlexampShapePointer {
+            let point = try XCTUnwrap(meshes.shown(flat))
+            return PlexampShapePointer(point: point, screen: CGPoint(x: by.dx, y: by.dy), time: time, on: meshes.top(at: point).map { ($0.grip.mesh, $0.point) }, player: size, canSeek: true)
+        }
+        let sleeve = PlexampGatefold(), flat = PlexampSkinShape.gatefold.flat(player: size), open = sleeve.meshes(player: size, moment)
+        let edge = CGPoint(x: flat.width * 0.98, y: 100), middle = CGPoint(x: flat.width * 0.25, y: 100)
+        XCTAssertTrue(sleeve.grabs(try pointer(open, edge)))
+        XCTAssertFalse(sleeve.grabs(try pointer(open, middle)))
+        // The board's side past that edge is the page's too, and no point of the player.
+        var side = try pointer(open, CGPoint(x: flat.width - 0.5, y: 100))
+        side.point.x += 4
+        XCTAssertNil(open.top(at: side.point))
+        side.on = nil
+        XCTAssertTrue(sleeve.grabs(side))
+        // By its edge it folds, elsewhere it turns, and a click shuts it.
+        let fold = sleeve.fold, y = sleeve.turning.y
+        for (at, folds) in [(edge, true), (middle, false)] {
+            XCTAssertTrue(sleeve.press(try pointer(open, at)))
+            sleeve.drag(try pointer(open, at, by: CGVector(dx: 10, dy: 0), at: 0.1))
+            sleeve.drag(try pointer(open, at, by: CGVector(dx: 60, dy: 0), at: 0.2))
+            sleeve.release(try pointer(open, at, by: CGVector(dx: 60, dy: 0), at: 1))
+            XCTAssertEqual(sleeve.fold == fold, false, "folded by the first drag")
+            XCTAssertEqual(sleeve.turning.y == y, folds)
+        }
+        XCTAssertEqual(sleeve.turnTitle, "Close the Sleeve")
+        XCTAssertTrue(sleeve.press(try pointer(open, middle)))
+        sleeve.release(try pointer(open, middle))
+        XCTAssertEqual(sleeve.turnTitle, "Open the Sleeve")
+
+        let scatter = PlexampScatter()
+        scatter.cut([CGRect(x: 0, y: 0, width: 200, height: 300), CGRect(x: 200, y: 0, width: 200, height: 300)], skin: "A shape test's skin", size: size, left: [])
+        let apart = scatter.meshes(player: size, moment), at = CGPoint(x: 100, y: 150), from = scatter.pieces[0].place.by
+        XCTAssertTrue(scatter.press(try pointer(apart, at)))
+        scatter.drag(try pointer(apart, at, by: CGVector(dx: 30, dy: -20)))
+        XCTAssertEqual(scatter.pieces[0].place.by, from + SIMD2(30, 20))
+
+        let ring = PlexampSongRing()
+        _ = ring.meshes(player: size, moment)
+        var top = PlexampShapePointer(point: CGPoint(x: PlexampSongRing.room + size.width, y: PlexampSongRing.room + size.height / 2), screen: .zero, time: 0, player: size)
+        XCTAssertFalse(ring.press(top), "a stream can't be sought in")
+        top.canSeek = true
+        XCTAssertTrue(ring.press(top))
+        XCTAssertEqual(try XCTUnwrap(ring.scrub), 0.25, accuracy: 0.02)
+        ring.release(top)
+        XCTAssertNil(ring.scrub)
+        XCTAssertFalse(PlexampDiorama().press(top), "it has no drag of its own, so the window moves")
+    }
+
     /// Its boards leave no holes: not at the hinge between them, nor where a corner's rounding runs to a point.
     func testTheGatefoldHasNoHoles() throws {
         let sleeve = PlexampGatefold(), flat = PlexampSkinShape.gatefold.flat(player: size)
@@ -177,13 +228,13 @@ final class PlexampShapeTests: XCTestCase {
         let moment = PlexampShapeMoment(elapsed: 0.05), areas = [CGRect(x: 20, y: 20, width: 200, height: 150), CGRect(x: 20, y: 200, width: 360, height: 40)]
         let scatter = PlexampScatter()
         scatter.cut(areas, skin: "a", size: size, left: [])
-        _ = scatter.makeRoom()
+        _ = scatter.makeRoom(spare: 0)
         let small = scatter.margins
         scatter.move(0, to: SIMD2(300, -100))
         XCTAssertTrue(scatter.makeRoom(spare: 120))
         XCTAssertGreaterThan(scatter.margins.right, small.right)
         XCTAssertFalse(scatter.makeRoom(spare: 120), "there is room to spare")
-        XCTAssertTrue(scatter.makeRoom())
+        XCTAssertTrue(scatter.makeRoom(spare: 0))
         var meshes = scatter.meshes(player: size, moment)
         XCTAssertEqual(scatter.meshes(player: size, moment), meshes)
         try assertFound(CGPoint(x: 100, y: 60), in: meshes)

@@ -72,7 +72,7 @@ final class PlexampPlanesTests: XCTestCase {
                     if pose == "Round" { (motion as? PlexampGatefold)?.turning.go(toX: 10, y: 205) }
                     let scatter = motion as? PlexampScatter
                     scatter?.cut(areas, skin: name, size: Self.size, left: [])
-                    _ = scatter?.makeRoom()
+                    _ = scatter?.makeRoom(spare: 0)
                     if !pose.isEmpty { (motion as? PlexampDiorama)?.look(from: pose == "Left" ? SIMD2(-1, -1) : SIMD2(1, 1)) }
                     for _ in 0..<60 { _ = motion?.meshes(player: Self.size, moment) }
                     let meshes = motion?.meshes(player: Self.size, moment) ?? shape.meshes(player: Self.size)

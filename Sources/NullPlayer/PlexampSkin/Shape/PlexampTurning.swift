@@ -14,10 +14,22 @@ struct PlexampTurning {
     /// The pose it is on its way to.
     private(set) var goal: (x: Double, y: Double)?
     private var isHeld = false
+    /// Where the pointer that holds it was last, and when.
+    private var last = (screen: CGPoint.zero, time: TimeInterval(0))
 
     init(x: Double, y: Double, steepest: Double) {
         (self.x, self.y, self.steepest) = (x, y, steepest)
     }
+
+    /// Takes hold of it, to `drag` from there.
+    mutating func hold(_ pointer: PlexampShapePointer) { last = (pointer.screen, pointer.time) }
+
+    mutating func drag(_ pointer: PlexampShapePointer) {
+        turn(CGVector(dx: pointer.screen.x - last.screen.x, dy: last.screen.y - pointer.screen.y), in: pointer.time - last.time)
+        hold(pointer)
+    }
+
+    mutating func release(_ pointer: PlexampShapePointer) { letGo(after: pointer.time - last.time) }
 
     /// Turns it by a drag of `by` window points, that took `seconds`.
     mutating func turn(_ by: CGVector, in seconds: Double) {

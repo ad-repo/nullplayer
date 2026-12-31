@@ -15,8 +15,12 @@ final class PlexampGatefold: PlexampTurnedMotion {
     /// How far the right page is turned from lying beside the left: below 0 towards the eye, over it; above 0 behind it.
     private(set) var fold = open.fold
     private var foldGoal: Double?
-    /// Which page each mesh last made is of.
+    /// Which page each mesh last made is of, by its index in `meshes`.
     private var isRight: [Bool] = []
+    /// Whether the right page's outside, the cover's picture, is the one showing.
+    private var isShowingCover = false
+    /// The middle of the right page's free side in the window, and how far from it the side can reach.
+    private var freeSide = (top: SIMD2<Float>(), bottom: SIMD2<Float>(), reach: Float(0))
 
     /// The open sleeve's size for a player of `size`.
     static func body(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: min(size.height, (size.width * 0.56).rounded())) }
@@ -31,6 +35,47 @@ final class PlexampGatefold: PlexampTurnedMotion {
         turning.go(toX: to.x, y: to.y + 360 * ((y - to.y) / 360).rounded())
     }
 
+    /// What a press on it does: nothing yet, which let go there opens or shuts it; turn it; or fold its page, from a fold.
+    private enum Hold { case pressed(isEdge: Bool), turning, folding(from: Double) }
+    private var hold: Hold?
+    /// Where the press, or the fold, began on the screen.
+    private var heldAt = CGPoint.zero
+
+    /// By a strip along the page's free edge, as a queue's rows reach across it, or by the board's side there.
+    func grabs(_ pointer: PlexampShapePointer) -> Bool { isEdge(pointer, within: 0.06) }
+    private func isEdge(_ pointer: PlexampShapePointer, within share: CGFloat) -> Bool {
+        if let on = pointer.on { return isEdge(mesh: on.mesh, flat: on.flat, player: pointer.player, within: share) }
+        let p = SIMD2(Float(pointer.point.x), Float(pointer.point.y)) - freeSide.top, along = freeSide.bottom - freeSide.top
+        return simd_distance(p, along * simd_clamp(simd_dot(p, along) / max(simd_length_squared(along), 1), 0, 1)) < freeSide.reach
+    }
+
+    func press(_ pointer: PlexampShapePointer) -> Bool {
+        hold = .pressed(isEdge: isEdge(pointer, within: 0.25))
+        heldAt = pointer.screen
+        return true
+    }
+
+    func drag(_ pointer: PlexampShapePointer) {
+        switch hold {
+        case .pressed(let isEdge)? where hypot(pointer.screen.x - heldAt.x, pointer.screen.y - heldAt.y) > 4:
+            heldAt = pointer.screen
+            hold = isEdge ? .folding(from: fold) : .turning
+            turning.hold(pointer)
+        case .turning?: turning.drag(pointer)
+        case .folding(let from)?: bend(from: from, by: pointer.screen.x - heldAt.x, player: pointer.player)
+        default: break
+        }
+    }
+
+    func release(_ pointer: PlexampShapePointer) {
+        switch hold {
+        case .pressed?: turnOver()
+        case .turning?: turning.release(pointer)
+        default: break
+        }
+        hold = nil
+    }
+
     /// Whether a point of a mesh is by the right page's free edge, to fold it by: within `share` of the page.
     func isEdge(mesh: Int, flat: CGPoint, player size: CGSize, within share: CGFloat) -> Bool {
         guard isRight.indices.contains(mesh), isRight[mesh] else { return false }
@@ -38,7 +83,6 @@ final class PlexampGatefold: PlexampTurnedMotion {
         // On its inside the queue's half, on its outside the cover's picture from the edge on.
         return isShowingCover ? flat.x < half * 2 * share : flat.x > half * (2 - share)
     }
-    private var isShowingCover = false
 
     /// Folds the page by a drag `dx` window points to the right from where it was at `start`.
     func bend(from start: Double, by dx: CGFloat, player size: CGSize) {
@@ -66,7 +110,7 @@ final class PlexampGatefold: PlexampTurnedMotion {
         let middle = (leftMiddle + rightMiddle) / 2
 
         /// A page, a thick board: its side in the cover's colours, which wraps round it, then the faces of it the eye sees.
-        /// `lights`: by how much its inside and its outside are lit from the hinge to the free edge.
+        /// `inside` and `outside`: by how much each face is lit, from the hinge to the free edge, as stops along it.
         func page(isRight: Bool, _ at: SIMD3<Float>, _ turned: simd_float3x3, inside: [(at: Float, light: Float)], outside: [(at: Float, light: Float)]) -> [PlexampShapeMesh] {
             let at = turn * (at - middle), way: Float = isRight ? 1 : -1
             var meshes = [PlexampSolid.rim(.cover, half, h, thick: thick, bevel: bevel, radius: radius, eye, turned, at: at) { edge, _ in SIMD2(half - edge.x * 2, edge.y + h / 2) }]
@@ -90,6 +134,11 @@ final class PlexampGatefold: PlexampTurnedMotion {
         let left = page(isRight: false, leftMiddle, turn, inside: [(0, -0.5), (0.18, 0), (1, 0)], outside: [(0, -0.2), (0.4, -0.25), (1, -0.4)])
         let right = page(isRight: true, rightMiddle, turn * hinge, inside: [(0, -0.55), (0.2, -0.04), (1, 0)], outside: [(0, -0.18), (0.6, 0), (1, 0.05)])
         isShowingCover = right.last?.plane == .cover
+        let ends = [-h / 2, h / 2].map { y -> SIMD2<Float> in
+            let p = eye.place(turn * (rightMiddle - middle + hinge * SIMD3(half / 2, y, 0)))
+            return SIMD2(p.x, p.y) / p.w
+        }
+        freeSide = (ends[0], ends[1], thick * 0.7)
         // Rounded, the pages leave a slit at the hinge: the cover goes on across it.
         let slit = fold > 0 ? bevel - thick : -bevel
         let binding = PlexampShapeMesh(.cover, .edge, [-h / 2 + radius, h / 2 - radius].flatMap { y in
@@ -100,7 +149,8 @@ final class PlexampGatefold: PlexampTurnedMotion {
         // The pages mirror each other in the plane halfway between them: the one on the eye's side of it is the nearer.
         let between = turn * (PlexampEye.turn(x: 0, y: fold / 2) * SIMD3(1, 0, 0))
         let isRightNearer = eye.sees(turn * (pivot - middle), facing: between)
-        isRight = [false] + (isRightNearer ? left.map { _ in false } + right.map { _ in true } : right.map { _ in true } + left.map { _ in false })
-        return [binding] + (isRightNearer ? left + right : right + left)
+        let pages = isRightNearer ? [(left, false), (right, true)] : [(right, true), (left, false)]
+        isRight = [false] + pages.flatMap { page in page.0.map { _ in page.1 } }
+        return [binding] + pages.flatMap { $0.0 }
     }
 }

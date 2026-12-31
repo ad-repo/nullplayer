@@ -16,6 +16,13 @@ final class PlexampDiorama: PlexampShapeMotion {
     /// Looked at from a point of the player, -1 to 1 across and down from its middle; from its resting place without one.
     func look(from point: SIMD2<Double>?) { goal = point.map { simd_clamp($0, SIMD2(-1, -1), SIMD2(1, 1)) } ?? Self.rest }
 
+    func look(_ pointer: PlexampShapePointer?) -> Bool {
+        look(from: pointer.map {
+            SIMD2(($0.point.x - Self.room) / $0.player.width, ($0.point.y - Self.room) / $0.player.height) * 2 - 1
+        })
+        return true
+    }
+
     func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
         if moment.isStill { goal = Self.rest }
         at += (goal - at) * (moment.isStill ? 1 : 1 - exp(-5 * min(0.05, max(0, moment.elapsed))))

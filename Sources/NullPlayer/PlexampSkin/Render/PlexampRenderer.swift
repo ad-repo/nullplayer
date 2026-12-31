@@ -267,6 +267,8 @@ final class PlexampRenderer {
         if blend != nil || shadow != nil { dc = dc.covered }
         guard layered else { content(dc); return }
         if shadow == nil, let area, drawLayered(area: area, opacity: opacity, dc, content) { return }
+        // A layer that reads the backdrop has no `area` (above), so its layer is unbounded: a bounded one would start at its own corner.
+        // ponytail: an unbounded layer composites the whole clip; bound it if a heavy backdrop-blur skin measures slow.
         dc.transparencyLayer(opacity: opacity, in: area, content)
     }
 

@@ -21,6 +21,15 @@ final class PlexampSongRing: PlexampShapeMotion {
     /// The outline as last drawn, for a press to find.
     private var outline: [SIMD2<Float>] = []
 
+    /// Where a press on the outline has got to.
+    private(set) var scrub: Double?
+    func press(_ pointer: PlexampShapePointer) -> Bool {
+        scrub = pointer.canSeek ? share(at: pointer.point, isHeld: false) : nil
+        return scrub != nil
+    }
+    func drag(_ pointer: PlexampShapePointer) { scrub = share(at: pointer.point, isHeld: true) }
+    func release(_ pointer: PlexampShapePointer) { scrub = nil }
+
     /// How far through the track the outline is at a window point; nil away from it, unless a press on it has got there.
     func share(at point: CGPoint, isHeld: Bool) -> Double? {
         guard let ring, outline.count == Self.count else { return nil }

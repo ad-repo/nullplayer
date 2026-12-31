@@ -14,7 +14,7 @@ extension PlexampSkinMainView {
             perform(.close)
             return
         }
-        guard !isOnPageEdge(event, within: Self.pageEdge), let h = hit(viewPoint(event)) else {
+        guard !shapeGrabs(event), let h = hit(viewPoint(event)) else {
             pressShape(event)
             return
         }
@@ -46,7 +46,7 @@ extension PlexampSkinMainView {
         switch gesture {
         case .idle:
             break
-        case .outline, .turn, .sleeve, .fold, .piece:
+        case .shape:
             dragShape(event)
         case .seek(let h):
             host.scrubPosition = share(h.local(v), in: h.node)
@@ -125,7 +125,7 @@ extension PlexampSkinMainView {
             drawFrame()
         }
         switch gesture {
-        case .outline, .turn, .sleeve, .fold, .piece:
+        case .shape:
             releaseShape(event)
         case .hold(let index, let y):
             // Its new place: as many rows on as the drag went, by the row's own height.

@@ -12,8 +12,13 @@ final class PlexampFrameState: @unchecked Sendable {
     var stage: PlexampSkinStage?
     var lastPixels: [CFData?] = []
     var lastMeshes: [PlexampShapeMesh] = []
-    /// Made with the first frame a shape is worn for.
-    private lazy var shapes = PlexampShapeRenderer()
+    /// Made with the first frame a shape is worn for, and tried once: a lazy optional would make it again every frame it failed.
+    private var shapeRenderer: PlexampShapeRenderer?
+    private var isShapeRendererTried = false
+    private var shapes: PlexampShapeRenderer? {
+        if !isShapeRendererTried { isShapeRendererTried = true; shapeRenderer = PlexampShapeRenderer() }
+        return shapeRenderer
+    }
     let log = PlexampFrameLog()
     /// The surfaces frames are shown in, reused once the window server is done with one, and the two handed
     /// out last, which may not be on screen yet.

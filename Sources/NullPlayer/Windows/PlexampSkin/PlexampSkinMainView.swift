@@ -48,22 +48,14 @@ final class PlexampSkinMainView: NSView {
         case seek(Hit)
         case volume(Hit)
         case dial(Hit, lastAngle: Double, turned: Double)
-        /// The Song-shaped outline held, to seek by.
-        case outline
-        /// The Solid or the Gatefold held, to turn it: where the pointer was last, on the screen, and when.
-        case turn(pointer: NSPoint, at: TimeInterval)
-        /// The Gatefold pressed: let go there it opens or shuts, dragged it is turned, or folded by its page's edge.
-        case sleeve(pointer: NSPoint, isEdge: Bool)
-        /// The Gatefold's page held, to fold it: where the pointer and the page were at the press.
-        case fold(pointer: NSPoint, from: Double)
-        /// A piece of the Scatter dragged: which, and where the pointer and the piece were at the press.
-        case piece(Int, pointer: NSPoint, from: SIMD2<Double>)
+        /// A part of the shape held, which goes on from there itself (`PlexampShapeMotion.drag`).
+        case shape
 
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
-            case .idle, .swipe, .hold, .outline, .turn, .sleeve, .fold, .piece: return nil
+            case .idle, .swipe, .hold, .shape: return nil
             }
         }
     }
@@ -152,7 +144,7 @@ final class PlexampSkinMainView: NSView {
     var isDraggingCorner = false {
         didSet {
             guard !isDraggingCorner else { return }
-            if let scatter = motion as? PlexampScatter { changeRoom { scatter.makeRoom() } }
+            if let motion { changeRoom { motion.makeRoom(spare: 0) } }
             drawFrame()
         }
     }

@@ -22,6 +22,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     private var states: [String: State] = [:]
     private var builtins: [String: MTLComputePipelineState] = [:]
     private var shapes: [String: MTLRenderPipelineState] = [:]
+    private var shapeLibraries: [UInt64: MTLLibrary] = [:]
     /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
     enum ShapeFragment: String, CaseIterable {
         case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
@@ -64,6 +65,24 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     func shapePipeline(_ device: MTLDevice, samples: Int, _ fragment: ShapeFragment) -> MTLRenderPipelineState? {
         let key = "\(device.registryID)/" + fragment.rawValue
         if let made = lock.withLock({ shapes[key] }) { return made }
+        guard let library = shapeLibrary(device) else { return nil }
+        let d = MTLRenderPipelineDescriptor()
+        d.vertexFunction = library.makeFunction(name: "plexamp_shape_vertex")
+        d.fragmentFunction = library.makeFunction(name: fragment.rawValue)
+        d.rasterSampleCount = samples
+        guard let color = d.colorAttachments[0] else { return nil }
+        color.pixelFormat = .bgra8Unorm
+        color.isBlendingEnabled = true
+        (color.sourceRGBBlendFactor, color.sourceAlphaBlendFactor) = (.one, .one)
+        (color.destinationRGBBlendFactor, color.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, .oneMinusSourceAlpha)
+        guard let pipeline = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
+        lock.withLock { shapes[key] = pipeline }
+        return pipeline
+    }
+
+    /// The shapes' shaders, compiled once for the four pipelines.
+    private func shapeLibrary(_ device: MTLDevice) -> MTLLibrary? {
+        if let made = lock.withLock({ shapeLibraries[device.registryID] }) { return made }
         let source = """
         #include <metal_stdlib>
         using namespace metal;
@@ -114,18 +133,8 @@ final class PlexampShaderPipelines: @unchecked Sendable {
         }
         """
         guard let library = try? device.makeLibrary(source: source, options: nil) else { return nil }
-        let d = MTLRenderPipelineDescriptor()
-        d.vertexFunction = library.makeFunction(name: "plexamp_shape_vertex")
-        d.fragmentFunction = library.makeFunction(name: fragment.rawValue)
-        d.rasterSampleCount = samples
-        guard let color = d.colorAttachments[0] else { return nil }
-        color.pixelFormat = .bgra8Unorm
-        color.isBlendingEnabled = true
-        (color.sourceRGBBlendFactor, color.sourceAlphaBlendFactor) = (.one, .one)
-        (color.destinationRGBBlendFactor, color.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, .oneMinusSourceAlpha)
-        guard let pipeline = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
-        lock.withLock { shapes[key] = pipeline }
-        return pipeline
+        lock.withLock { shapeLibraries[device.registryID] = library }
+        return library
     }
 
     /// The compositor's warp kernel: `out` samples `flat` through a 3x3 map from output pixels to its pixels.
