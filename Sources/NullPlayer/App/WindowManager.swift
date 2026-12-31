@@ -7507,9 +7507,9 @@ class WindowManager {
     /// `countingHeld`: a window an AIMP Mini Player ordered out still counts as open, for a switch to
     /// another family, which carries it to that family's UI (the Mini Player does not come with it).
     private func captureModeDependentLayout(countingHeld: Bool = false) -> ModeDependentLayoutSnapshot {
-        func snap(_ visible: Bool, _ window: NSWindow?, normalFrame: NSRect? = nil) -> UIWindowSnapshot? {
+        func snap(_ visible: Bool, _ window: NSWindow?, normalFrame: NSRect? = nil, frame: NSRect? = nil) -> UIWindowSnapshot? {
             guard visible || window != nil else { return nil }
-            return UIWindowSnapshot(visible: visible, frame: window?.frame ?? .zero, normalFrame: normalFrame)
+            return UIWindowSnapshot(visible: visible, frame: frame ?? window?.frame ?? .zero, normalFrame: normalFrame)
         }
         func snap(_ window: NSWindow?) -> UIWindowSnapshot? { snap(window?.isVisible == true, window) }
         func held(_ window: NSWindow?) -> Bool {
@@ -7517,7 +7517,9 @@ class WindowManager {
                 && (mainWindowController as? AIMPSkinMainWindowController)?.isHeldByMiniPlayer(window) == true
         }
         return ModeDependentLayoutSnapshot(
-            main: snap(mainWindowController?.window),
+            // A shaped Plexamp player's window is its player with the room round it: the player is what a switch keeps.
+            main: snap(mainWindowController?.window?.isVisible == true, mainWindowController?.window,
+                       frame: plexampController?.frameForPersistence),
             playlist: snap(isPlaylistVisible || held(playlistWindowController?.window), playlistWindowController?.window),
             equalizer: snap(isEqualizerVisible || held(equalizerWindow), equalizerWindow),
             // Library stores its position frame for restoration after the rebuild.

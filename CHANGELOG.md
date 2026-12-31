@@ -12,6 +12,11 @@
 - **Games in Marble Mode.** **⇧⌘G** drops the marbles and starts **Hoops**; again goes to **Bubble Pop**, and then to none. In Hoops you toss a marble
   through a hoop that moves after each basket; off a wall it counts double. In Bubble Pop each bubble more in the
   same toss is worth 100 more. Baskets and pops go off with sparks and big words, under an arcade scoreboard that keeps your hi-score. There is no clock. They are also under **Marble Mode ▸ Game** and in a marble's right-click menu (#1367).
+- **Plexamp skins can leave their box.** Pick a **Shape** in the player's right-click menu, the Windows menu, or with the button that
+  appears over the player, or step through them with ⌥⌘] and ⌥⌘[. **Unboxed** puts the skin's own objects straight on the desktop.
+  **Song-shaped** draws the track's loudness round the player, and seeks. **Solid** is a thick slab with the queue on its back, and **Gatefold**
+  a record sleeve that opens, folds both ways and turns in your hand, with the artist and title down its spine when shut. **Diorama** stands the player out from a board you can turn, and **Scatter** cuts it into pieces to
+  put where you like, or close. One choice goes for every Plexamp skin that can take it, or give each its own (#1369).
 - **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
   when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
 
@@ -21,6 +26,9 @@
   right-click menu, with the one that is on ticked. ⇧⌘T now turns the player into the Tamagotchi. Right-click a marble, a balloon
   or the egg for its own menu; the player's menu is under **NullPlayer** there (#1359).
 - **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
+- **Plexamp skins:** swiping to the queue is smooth on heavy skins, where Bleeding Edge drew about 4 frames a second, and pulling
+  the player down no longer shows a black bar above it (#1369).
+- **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).
 - **Plexamp skins remember what you switch with their buttons.** In many skins, buttons that change the skin itself, such
   as one that shows the cover in place of the plots or picks a colour scheme, now stay as you left them after a restart
   or after wearing another skin (#1357).

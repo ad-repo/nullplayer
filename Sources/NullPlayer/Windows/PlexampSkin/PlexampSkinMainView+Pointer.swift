@@ -5,13 +5,22 @@ import AppKit
 /// `gesture` is made here, in one place per event.
 extension PlexampSkinMainView {
     override func mouseDown(with event: NSEvent) {
+        takeGrip(event)
+        if shape.takesDrags, event.modifierFlags.contains(.command) {
+            window?.performDrag(with: event)
+            return
+        }
+        if let sides = sides(under: event) {
+            resize(by: sides, from: event)
+            return
+        }
         // The host's round close button (`PlexampSkinStage.hostCloseRect`) does what a skin's `close` key does.
         if let r = shown?.hostCloseRect, r.contains(viewPoint(event)) {
             perform(.close)
             return
         }
-        guard let h = hit(viewPoint(event)) else {
-            window?.performDrag(with: event)
+        guard !shapeGrabs(event), let h = hit(viewPoint(event)) else {
+            pressShape(event)
             return
         }
         // A double click's second press on a list row that plays on press. Only a queue's rows carry an entry
@@ -42,6 +51,8 @@ extension PlexampSkinMainView {
         switch gesture {
         case .idle:
             break
+        case .shape:
+            dragShape(event)
         case .seek(let h):
             host.scrubPosition = share(h.local(v), in: h.node)
         case .volume(let h):
@@ -119,6 +130,8 @@ extension PlexampSkinMainView {
             drawFrame()
         }
         switch gesture {
+        case .shape:
+            releaseShape(event)
         case .hold(let index, let y):
             // Its new place: as many rows on as the drag went, by the row's own height.
             let rowHeight = rowFrame(index)?.height ?? 1
@@ -153,7 +166,7 @@ extension PlexampSkinMainView {
                 stage.machine.runHandler("onTap", [.record(["node": node, "pos": .vector(SIMD4(Double(p.x), Double(p.y), 0, 0), 2)])])
             }
         }
-        let written = n.type == "text" ? Self.textAction(n) : shown?.text("action", of: n) ?? ""
+        let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
         guard let action = PlexampAction(key: written, queueIndex: n.queueIndex) else { return }
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }
@@ -164,14 +177,14 @@ extension PlexampSkinMainView {
     /// Does one of the player's actions, a menu it opens at `point`.
     func perform(_ action: PlexampAction, menuAt point: NSPoint = .zero) {
         host.perform(action, menuAt: { menu in
-            if let menu { menu.popUp(positioning: nil, at: point, in: self) } else { onMenu?(point) }
+            if let menu { menu.popUp(positioning: nil, at: shownPoint(point), in: self) } else { onMenu?(shownPoint(point)) }
         }, queue: toggleQueue)
     }
 
     /// A right-click on a queue row opens NullPlayer's playlist menu for it; anywhere else the skin's menu.
     override func rightMouseDown(with event: NSEvent) {
         let at = convert(event.locationInWindow, from: nil)
-        if let row = hit(at)?.node.queueIndex, WindowManager.shared.audioEngine.playlist.indices.contains(row) {
+        if let row = hit(viewPoint(event))?.node.queueIndex, WindowManager.shared.audioEngine.playlist.indices.contains(row) {
             queueMenu.menu(row: row).popUp(positioning: nil, at: at, in: self)
             return
         }

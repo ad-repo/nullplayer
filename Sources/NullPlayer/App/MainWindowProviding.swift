@@ -44,6 +44,9 @@ protocol MainWindowProviding: ModeDependentWindow {
     /// Mark the window content as needing redraw
     func setNeedsDisplay()
 
+    /// The frame saved for the next launch, which `restoreFrame` or `clampRestoredFrame` is given back.
+    var frameForPersistence: NSRect? { get }
+
     /// Constrain a frame restored from saved state to what this window can actually render.
     ///
     /// Classic and NullPlayer-modern main windows are fixed-size, so their saved frame is always
@@ -76,6 +79,8 @@ extension MainWindowProviding {
     func setNeedsDisplay() {
         window?.contentView?.needsDisplay = true
     }
+
+    var frameForPersistence: NSRect? { window?.frame }
 
     func clampRestoredFrame(_ frame: NSRect) -> NSRect { frame }
 

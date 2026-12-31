@@ -119,6 +119,13 @@ final class PlexampSkin {
     /// A skin with no `landscape` of either kind is laid out for a tall window only.
     var isPortraitOnly: Bool { json["landscape"] == nil }
 
+    /// Its width by its height as one thing in the hand: a device's own (`scale.fit`: Wheel, GBA SP), any other's `plainAspect`.
+    var faceAspect: Double {
+        guard let fit = (json["scale"] as? [String: Any])?["fit"] as? [NSNumber], fit.count == 2, fit[0].doubleValue > 0, fit[1].doubleValue > 0 else { return Self.plainAspect }
+        return min(1, max(0.4, fit[0].doubleValue / fit[1].doubleValue))
+    }
+    static let plainAspect = 0.75
+
     /// What is wrong with the skin's own files, for the log: it is worn all the same, with whatever they would draw
     /// left out. A bare `skin.json` brings no files, so each picture, font and sound it names is missing.
     func fileProblems() -> [String] {

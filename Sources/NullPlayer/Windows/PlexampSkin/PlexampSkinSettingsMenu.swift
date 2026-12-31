@@ -6,7 +6,7 @@ enum PlexampSkinSettingsMenu {
     /// bool a checkmark, an enum or a number with a range its values to pick, a row whose `dependsOn`
     /// doesn't hold greyed (or hidden) — then Reset to Defaults. Nil when the skin declares none.
     static func item() -> NSMenuItem? {
-        guard let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController else { return nil }
+        guard let controller = WindowManager.shared.plexampController else { return nil }
         let settings = controller.skinSettings
         guard !settings.isEmpty else { return nil }
         let values = controller.skinSettingValues
