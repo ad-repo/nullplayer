@@ -19,10 +19,12 @@ struct PlexampEye {
     /// longer side they fit; `fit` is a larger player's share of that.
     static let fullSize: CGFloat = 960
     static func fit(_ size: CGSize) -> CGFloat { min(1, fullSize / max(size.width, size.height, 1)) }
-    /// How large to draw a solid for a player of `size`: a larger one as the full-size one is in its window, so it fits as that does.
-    static func scale(_ size: CGSize, room: CGFloat) -> Float {
-        let all = room * 2, fullRoom = all / fit(size)
-        return Float(min((size.width + all) / (size.width + fullRoom), (size.height + all) / (size.height + fullRoom)))
+    /// The most `points` can be scaled by, about the middle, and stay within `half` a window of it as the eye sees them; 1 where they do.
+    func scale(_ points: [SIMD3<Float>], within half: SIMD2<Float>) -> Float {
+        points.reduce(1) { most, p in
+            let need = simd_max((SIMD2(abs(p.x), abs(p.y)) * distance + half * p.z) / (half * distance), SIMD2(repeating: 1e-6))
+            return min(most, 1 / need.max())
+        }
     }
 
     /// Turned about the upright axis by `y`, then about the level one by `x`, in degrees, as CSS's `rotateX() rotateY()`.

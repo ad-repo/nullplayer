@@ -20,21 +20,39 @@ final class PlexampSolid: PlexampTurnedMotion {
         turning.go(toX: Self.rest.x, y: (((turning.goal?.y ?? turning.y) - Self.rest.y) / 180).rounded() * 180 + 180 + Self.rest.y)
     }
 
+    /// Where the press began: a drag turns it only once the pointer is 4 points from there, so a double click's flip runs on.
+    private var pressedAt: CGPoint?
+
     /// A drag turns it, and a double click flips it.
     func press(_ pointer: PlexampShapePointer) -> Bool {
         turning.hold(pointer)
+        pressedAt = pointer.screen
         if pointer.clicks == 2 { turnOver() }
         return true
     }
-    func drag(_ pointer: PlexampShapePointer) { turning.drag(pointer) }
-    func release(_ pointer: PlexampShapePointer) { if turning.goal == nil { turning.release(pointer) } }
+    func drag(_ pointer: PlexampShapePointer) {
+        if let from = pressedAt {
+            guard hypot(pointer.screen.x - from.x, pointer.screen.y - from.y) > 4 else { return }
+            pressedAt = nil
+            turning.hold(pointer)
+            return
+        }
+        turning.drag(pointer)
+    }
+    func release(_ pointer: PlexampShapePointer) {
+        pressedAt = nil
+        if turning.goal == nil { turning.release(pointer) }
+    }
 
     func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
         turning.step(moment)
         let body = Self.body(size, aspect: moment.aspect), w = Float(body.width), h = Float(body.height)
         let thick = min(w, h) * 0.12, bevel = thick * 0.22, radius = min(w, h) * 0.09
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: max(w, h) * 3)
-        let turn = PlexampEye.turn(x: turning.x, y: turning.y) * PlexampEye.scale(size, room: Self.room)
+        var turn = PlexampEye.turn(x: turning.x, y: turning.y)
+        // Its room doesn't grow with the player: where a corner would leave the window in this pose, the slab is drawn smaller.
+        let corners = [Float(-1), 1].flatMap { x in [Float(-1), 1].flatMap { y in [Float(-1), 1].map { turn * (SIMD3(x * w, y * h, $0 * thick) / 2) } } }
+        turn *= eye.scale(corners, within: eye.centre)
         var meshes = [Self.rim(.whole, w, h, thick: thick, bevel: bevel, radius: radius, eye, turn) { edge, side in
             (edge * SIMD2(side, 1)) + SIMD2(side < 0 ? w * 1.5 : w / 2, h / 2)
         }]

@@ -81,6 +81,31 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(after(1), after(1))
     }
 
+    /// A double click flips the slab all the way, though the pointer moves a point or so after it; only a drag past 4 points
+    /// from the press turns it, and an ordinary drag still does.
+    func testASmallMoveAfterADoubleClickKeepsTheFlip() {
+        let solid = PlexampSolid(), moment = PlexampShapeMoment(elapsed: 0.05)
+        var pointer = PlexampShapePointer(point: .zero, screen: CGPoint(x: 100, y: 100), time: 0, player: size)
+        _ = solid.press(pointer)
+        pointer.clicks = 2; pointer.time = 0.1
+        _ = solid.press(pointer)
+        pointer.screen.x += 1; pointer.time = 0.12
+        solid.drag(pointer)
+        pointer.time = 0.2
+        solid.release(pointer)
+        for _ in 0..<60 { _ = solid.meshes(player: size, moment) }
+        XCTAssertEqual(solid.turning.y, 180 - 26, accuracy: 0.1, "the flip runs to its end")
+
+        pointer.clicks = 1; pointer.time = 1
+        _ = solid.press(pointer)
+        pointer.screen.x += 40; pointer.time = 1.05
+        solid.drag(pointer)
+        let before = solid.turning.y
+        pointer.screen.x += 10; pointer.time = 1.1
+        solid.drag(pointer)
+        XCTAssertGreaterThan(solid.turning.y, before, "an ordinary drag still turns it")
+    }
+
     /// Open, both halves of the sleeve can be used; shut, its cover hides them.
     func testTheGatefoldShutsToItsCover() throws {
         let sleeve = PlexampGatefold(), moment = PlexampShapeMoment(elapsed: 0.05), flat = PlexampSkinShape.gatefold.flat(player: size)
@@ -329,20 +354,41 @@ final class PlexampShapeTests: XCTestCase {
     func testTheSolidShapesStayInTheirWindow() {
         for size in [CGSize(width: 960, height: 640), CGSize(width: 402, height: 874), CGSize(width: 640, height: 640), CGSize(width: 240, height: 240), CGSize(width: 960, height: 400), CGSize(width: 2400, height: 1280), CGSize(width: 1200, height: 2000), CGSize(width: 3696, height: 2016)] {
             for (shape, motion) in [(PlexampSkinShape.solid, PlexampSolid() as PlexampShapeMotion), (.gatefold, PlexampGatefold()), (.diorama, PlexampDiorama())] {
-                let window = CGRect(x: 0, y: 0, width: size.width + shape.room * 2, height: size.height + shape.room * 2)
-                var past: CGFloat = 0
-                for frame in 0..<800 {
-                    if let turned = motion as? PlexampTurnedMotion { turned.turning.turn(CGVector(dx: 9, dy: frame % 200 < 100 ? 9 : -9), in: 0.02) }
-                    // Through each fold, turned right round twice at it.
-                    if let sleeve = motion as? PlexampGatefold { sleeve.bend(from: Double(frame) * 0.45 - 180, by: 0, player: size) }
-                    (motion as? PlexampDiorama)?.look(from: SIMD2(frame % 100 < 50 ? 1 : -1, frame < 100 ? 1 : -1))
-                    for v in motion.meshes(player: size, .init(elapsed: 0.02)).flatMap(\.vertices) {
-                        past = max(past, -CGFloat(v.shown.x), -CGFloat(v.shown.y), CGFloat(v.shown.x) - window.maxX, CGFloat(v.shown.y) - window.maxY)
-                    }
-                }
-                XCTAssertLessThanOrEqual(past, 0, "\(shape) at \(size)")
+                XCTAssertLessThanOrEqual(overhang(shape, motion, at: size), 0, "\(shape) at \(size)")
             }
         }
+    }
+
+    /// Near-square players, where a turned shape reaches furthest past its room.
+    func testTheSolidShapesStayInANearSquareWindow() {
+        for size in [CGSize(width: 800, height: 800), CGSize(width: 960, height: 800), CGSize(width: 960, height: 960), CGSize(width: 1200, height: 1200), CGSize(width: 1400, height: 1400)] {
+            for (shape, motion) in [(PlexampSkinShape.solid, PlexampSolid() as PlexampShapeMotion), (.gatefold, PlexampGatefold()), (.diorama, PlexampDiorama())] {
+                XCTAssertLessThanOrEqual(overhang(shape, motion, at: size), 0, "\(shape) at \(size)")
+            }
+        }
+    }
+
+    /// A wide device is wider than it is tall, and as large as its window at rest.
+    func testAWideSlabStaysInItsWindow() {
+        for size in [CGSize(width: 960, height: 640), CGSize(width: 1400, height: 1400)] {
+            XCTAssertLessThanOrEqual(overhang(.solid, PlexampSolid(), at: size, aspect: 1.6), 0, "\(size)")
+        }
+    }
+
+    /// How far a shape's vertices reach past its window over a run of turns and looks, in points: 0 or less where all stay in.
+    private func overhang(_ shape: PlexampSkinShape, _ motion: PlexampShapeMotion, at size: CGSize, aspect: Double = PlexampSkin.plainAspect) -> CGFloat {
+        let window = CGRect(x: 0, y: 0, width: size.width + shape.room * 2, height: size.height + shape.room * 2)
+        var past: CGFloat = 0
+        for frame in 0..<800 {
+            if let turned = motion as? PlexampTurnedMotion { turned.turning.turn(CGVector(dx: 9, dy: frame % 200 < 100 ? 9 : -9), in: 0.02) }
+            // Through each fold, turned right round twice at it.
+            if let sleeve = motion as? PlexampGatefold { sleeve.bend(from: Double(frame) * 0.45 - 180, by: 0, player: size) }
+            (motion as? PlexampDiorama)?.look(from: SIMD2(frame % 100 < 50 ? 1 : -1, frame < 100 ? 1 : -1))
+            for v in motion.meshes(player: size, .init(elapsed: 0.02, aspect: aspect)).flatMap(\.vertices) {
+                past = max(past, -CGFloat(v.shown.x), -CGFloat(v.shown.y), CGFloat(v.shown.x) - window.maxX, CGFloat(v.shown.y) - window.maxY)
+            }
+        }
+        return past
     }
 
     /// Off the shape there is nothing, but for a drag that began on it, which goes on past the edge.

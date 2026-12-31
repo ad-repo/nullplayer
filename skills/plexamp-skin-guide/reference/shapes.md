@@ -70,17 +70,21 @@ where the mockup spins and bobs, and stays as it is left. Gatefold's outer side 
 from the pointer. Its pages are boards 11% of a page thick, with the cover's colours round their sides (`PlexampSolid.rim`), and
 the hinge is on whichever face comes to lie inside. The slit their rounded edges leave there is closed by a strip.
 
-Both are turned by dragging any part that is no control (`PlexampTurning`), all the way round, and moved by ⌘-drag anywhere or the bar. Gatefold's
+Both are turned by dragging any part that is no control (`PlexampTurning`), all the way round, and moved by ⌘-drag anywhere or the bar. Solid, as
+Gatefold, turns only once the pointer is 4 points from the press, so a double click's flip runs on through a small move (`testASmallMoveAfterADoubleClickKeepsTheFlip`). Gatefold's
 right page also folds on its hinge, from over the player to behind it (`fold`, -179.5 to 179.5 degrees), by its free edge:
 the outer quarter of the page where there is no control, the board's side there, and a strip of 6% over the controls too, as queue rows reach the edge
 (`grabs`). A click opens or shuts it, facing the eye. The page nearer the eye is drawn last, told by which side of the
 plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. The room doesn't
-grow with the player, so in a large window, and the sleeve in a low wide one, they are drawn a little smaller (`PlexampEye.scale`, the Gatefold's `scale`). All 101 skins were rendered on 2026-12-30 and a sample looked at.
+grow with the player, so the slab is drawn smaller in a pose that would take a corner out of the window (`PlexampEye.scale`), and the sleeve in a large
+window or a low wide one (the Gatefold's `scale`). All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
 ## Diorama
 
 Past `PlexampEye.fullSize` on the longer side the depth and the turn shrink by `PlexampEye.fit`, so the projected edges of the
-backdrop, its shadow and the planes stay in the room (checked at 2400×1280 by `testTheSolidShapesStayInTheirWindow`).
+backdrop, its shadow and the planes stay in the room (checked at 2400×1280 by `testTheSolidShapesStayInTheirWindow`). Its room is 100
+points: at 80, a near-square player's shadow reached 5 to 18 points past the window at corner poses, which the near-square test
+(`testTheSolidShapesStayInANearSquareWindow`) catches. A sweep from 200 to 2000 points, squares and 0.8 and 1.25 aspects, stays in.
 
 The backdrop as a panel behind, the queue a little and the player well in front of it, each as large to the eye as it is
 flat, turned at most 15 and 10 degrees towards the pointer (`look(from:)`) and back to its resting place when it leaves.
