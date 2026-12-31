@@ -11,7 +11,7 @@
 (no network, a table or section that is gone), which is never "no drift" or "no gaps". It finds names,
 not meaning: a name in the engine's source may still do nothing.
 """
-import argparse, datetime, hashlib, json, pathlib, re, subprocess, sys, tempfile, urllib.request
+import argparse, datetime, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 STATE = REPO / "skills/plexamp-compatibility/state.json"
@@ -196,6 +196,13 @@ def load_state():
     return json.loads(STATE.read_text())
 
 
+def save_state(state):
+    """Written through a temp file, so a write that stops part way leaves the old file."""
+    temp = STATE.with_name(STATE.name + ".tmp")
+    temp.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n")
+    os.replace(temp, STATE)
+
+
 def digests(docs):
     return {name: hashlib.sha256(data).hexdigest() for name, data in docs.items()}
 
@@ -209,7 +216,8 @@ def drift(docs, state):
     changed = [n for n, d in digests(docs).items() if d != state["docs"].get(n)]
     for version, text in reversed(new):
         print(f"## {version}\n\n{text}\n")
-    print(f"DRIFT target={state['target']} reviewed={state['reviewed']} live={entries(docs['changes.md'].decode())[0][0]} "
+    print(f"{'DRIFT' if new or changed else 'CURRENT'} target={state['target']} reviewed={state['reviewed']} "
+          f"live={entries(docs['changes.md'].decode())[0][0]} "
           f"entries={len(new)} changed={','.join(changed) or 'none'}")
     return 1 if new or changed else 0
 
@@ -266,7 +274,7 @@ def accept(docs, state, version):
         state["docs"] = digests(docs)
         if COPIES.is_dir():
             for name, data in docs.items(): (COPIES / name).write_bytes(data)
-    STATE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n")
+    save_state(state)
     print(f"ACCEPT reviewed={version}")
     return 0
 
@@ -285,6 +293,17 @@ def evidence_problems(capture, test, skins):
     return total[1] if total else None, problems
 
 
+def open_bugs(ids, tasks, level):
+    """(open bugs, those that say they block qualification, ids with no row): the backlog's rows that say
+    `**Level <n> bug.**`, up to the level, and `ids`, the rows of the cells known to be wrong. A bug is listed with a
+    verdict; only a blocking one fails it, or a wrong cell whose row is gone."""
+    every = {r[1]: r[0] for r in re.finditer(r"^\| (P\d+) \|.*", tasks, re.M)}
+    rows = {i: r for i, r in every.items()
+            if i in ids or any(int(n) <= level for n in re.findall(r"\*\*Level (\d+) bug\.\*\*", r))}
+    return (sorted(rows), sorted(i for i, r in rows.items() if "**Blocks qualification**" in r),
+            sorted(set(ids) - set(rows)))
+
+
 def qualify(docs, state, level, folder):
     """Everything the spec has up to a level is proven by a reference skin that is right here and in Plexamp."""
     logs = [pathlib.Path(folder) / n for n in ("capture.log", "test.log")]
@@ -297,19 +316,22 @@ def qualify(docs, state, level, folder):
         if late: raise Unusable(f"{log.name} is older than {late[0]}: make it again")
     plexamp, problems = evidence_problems(capture, test, probes)
     if not any(s.startswith(f"l{level}-") for s in probes): problems.append(f"no reference skin of level {level}")
+    # The engine level is the spec's minor version: the 0.35.x changes are level 35 (spec_names reads it the same way).
     if number(state["reviewed"])[1] < level: problems.append(f"the spec is reviewed only to {state['reviewed']}")
     rows = list(gap_rows(spec_names(docs), engine_names(), reference_text(), state["declined"], {}))
     due = {s: [r for r in rows if r[0] == s and (r[2] or 0) <= level] for s in ("missing", "unproven")}
     problems += [f"{len(names)} {s} at level {level} or below" for s, names in due.items() if names]
-    known = set(re.findall(r'": "(P\d+)"', REFERENCE_TEST.read_text()))
-    listed = {d for at, said in state["differences"].items() if int(at) <= level for d in said}
-    differences = sorted(d for d in known | listed if re.search(rf"^\| {d} \|", TASKS[0].read_text(), re.M))
-    if differences: problems.append("open differences " + ", ".join(differences))
+    # The known differences are the reference test's cells, keyed `l<level>-<area> <cell>`: each counts up to its level.
+    known = {p for at, p in re.findall(r'"l(\d+)-[^"]*": "(P\d+)"', REFERENCE_TEST.read_text()) if int(at) <= level}
+    bugs, blocking, unrowed = open_bugs(known, TASKS[0].read_text(), level)
+    if unrowed: problems.append("no row in PLEXAMP_TASKS.md for " + ", ".join(unrowed))
+    if blocking: problems.append("blocked by " + ", ".join(blocking))
     print("\n".join(problems))
     verdict = "no" if problems else "yes"
-    state["qualified"][str(level)] = {"verdict": verdict, "plexamp": plexamp, "date": str(datetime.date.today()), "why not": problems}
-    STATE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n")
-    print(f"QUALIFY level={level} plexamp={plexamp} verdict={verdict}")
+    current = load_state()   # another session may have written the file since this run loaded it: only this key changes
+    current["qualified"][str(level)] = {"verdict": verdict, "plexamp": plexamp, "date": str(datetime.date.today()), "why not": problems, "open bugs": bugs}
+    save_state(current)
+    print(f"QUALIFY level={level} plexamp={plexamp} verdict={verdict} open={','.join(bugs) or 'none'}")
     return 1 if problems else 0
 
 
@@ -338,6 +360,7 @@ def selftest():
     assert [v for v, _ in newer(docs, {"reviewed": "0.35.0"})] == ["0.41.0", "0.35.2"]
     assert undecided(["0.41.0", "0.35.2"], {"0.41.0": ["P7", "no effect: x"]}, "| P7 | row |") == ["0.35.2: no decision"]
     assert undecided(["1.0.0"], {"1.0.0": ["P8", "later"]}, "| P7 | row |") != []
+    assert open_bugs({"P1", "P3"}, "| P1 | a |\n| P2 | b. **Level 3 bug.** **Blocks qualification** |\n| P4 | c. **Level 5 bug.** |\n| P5 | d |\n", 4) == (["P1", "P2"], ["P2"], ["P3"])
     good, ran = "ORACLE l1-a captured\nORACLE skins=1 sizes=1 bad=0 plexamp=5.1.0-beta.6 out=x", "PlexampReferenceSkinTests\n Executed 3 tests, with 0 failures"
     assert evidence_problems(good, ran, ["l1-a"]) == ("5.1.0-beta.6", [])
     for capture, test in ((good.replace(" captured", ""), ran), ("ORACLE RED l1-a@960x640\n" + good, ran), ("", ran),
@@ -367,7 +390,10 @@ def main():
         docs, state = read_docs(options.docs), load_state()
         if options.command == "drift": return drift(docs, state)
         if options.command == "gaps": return gaps(docs, state, options.status)
-        if options.command == "qualify": return qualify(docs, state, int(options.version or state["target"]), options.evidence)
+        if options.command == "qualify":
+            level = options.version or state["target"]
+            if not str(level).isdigit(): raise Unusable(f"the level is a number, not {level!r}")
+            return qualify(docs, state, int(level), options.evidence)
         return accept(docs, state, options.version)
     except Unusable as error:
         print(f"COMPAT could not check: {error}", file=sys.stderr)

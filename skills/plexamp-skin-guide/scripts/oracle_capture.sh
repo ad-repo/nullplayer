@@ -16,13 +16,14 @@ ORACLE="$HOME/PlexampOracle/oracle"
 SIZES=(${PLEXAMP_ORACLE_SIZES:-960x640 1280x800 640x900})
 TOOLS="${TMPDIR:-/tmp}/plexamp-oracle-tools"; mkdir -p "$TOOLS" "$OUT"
 [ -x "$TOOLS/winid" ] || swiftc -O -o "$TOOLS/winid" "$HERE/plexamp_winid.swift"
-APP="${PLEXAMP_APP:-$(ls -d /Applications/Plexamp.app ~/Applications/Plexamp.app 2>/dev/null | head -1 || true)}"
+APP="$("$HERE/plexamp_app.sh")" || exit 2   # the one copy: it is launched, and its version read
 if ! pgrep -x Plexamp >/dev/null; then
   open "$APP" || { echo "ORACLE FAIL: no Plexamp in /Applications or ~/Applications"; exit 1; }
   for _ in $(seq 30); do pgrep -x Plexamp >/dev/null && [ -n "$("$TOOLS/winid" "$(pgrep -x Plexamp | head -1)")" ] && break; sleep 1; done
   sleep 5
 fi
 PID=$(pgrep -x Plexamp | head -1) || { echo "ORACLE FAIL: Plexamp did not start"; exit 1; }
+[[ "$(ps -o comm= -p "$PID")" == "$APP/Contents/MacOS/"* ]] || { echo "ORACLE FAIL: the running Plexamp is not $APP: quit it and run again"; exit 1; }
 [ -f "$ORACLE/skin.json" ] || { echo "ORACLE FAIL: no $ORACLE/skin.json (set Plexamp's Skins Folder to ~/PlexampOracle, wear Oracle)"; exit 1; }
 winid() { "$TOOLS/winid" "$PID" | awk '$NF=="Plexamp"{print $1; exit}'; }
 mode() { osascript -e "tell application \"System Events\" to tell process \"Plexamp\" to click menu item \"$1\" of menu 1 of menu bar item \"Window\" of menu bar 1" >/dev/null; }

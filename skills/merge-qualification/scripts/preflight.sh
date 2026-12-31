@@ -15,6 +15,17 @@ count() { python3 -I -c 'import json,sys
 try: d=json.load(sys.stdin); print(len(d) if isinstance(d,list) else 0)
 except Exception: print(0)'; }
 
+# Plexamp desktop is the Plexamp family's oracle (plexamp-skin-guide/reference/harness.md); it needs no build of ours.
+P=$(skills/plexamp-skin-guide/scripts/plexamp_app.sh 2>/dev/null || true)
+if [ -d "$P" ]; then
+  # Plexamp logs each update check: its channel, and `<installed> -> <newer> available`.
+  v=$(defaults read "$P/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo unknown)
+  u=$(grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" 2>/dev/null | tail -1)
+  channel=$(sed -nE 's/.* ([a-z]+) channel.*/\1/p' <<<"$u"); new=$(sed -nE "s/.* $v -> ([^ ]+) available.*/\1/p" <<<"$u")
+  [ -f "$HOME/PlexampOracle/oracle/skin.json" ] && s="Oracle skin set up" || s="no Oracle skin (harness.md § The oracle, One-time setup)"
+  say HAVE oracle-plexamp "$v, ${channel:-unknown} channel, ${new:+update $new available, }$s, $P"
+else say MISSING oracle-plexamp "no single Plexamp.app (/Applications, ~/Applications or PLEXAMP_APP): plexamp_app.sh"; fi
+
 [ -x "$BIN" ] && say HAVE debug-build "$BIN" || { say MISSING debug-build "build with ./scripts/kill_build_run.sh --debug; nothing below can run"; exit 1; }
 [ -x "$WH" ] || skills/app-control/scripts/build.sh >/dev/null
 
@@ -47,17 +58,6 @@ for o in SONIQUE AIMP; do
   v=${o}_WINE; w=${!v:-"$HOME/Applications/Wine Devel.app/Contents/Resources/wine/bin/wine"}
   [ -x "$w" ] && say HAVE "oracle-$(echo $o | tr A-Z a-z)" "$w" || say MISSING "oracle-$(echo $o | tr A-Z a-z)" "no Wine at $w"
 done
-
-# Plexamp desktop is the Plexamp family's oracle (plexamp-skin-guide/reference/harness.md).
-P=${PLEXAMP_APP:-$(ls -d /Applications/Plexamp.app ~/Applications/Plexamp.app 2>/dev/null | head -1 || true)}
-if [ -d "$P" ]; then
-  # Plexamp logs each update check: its channel, and `<installed> -> <newer> available`.
-  v=$(defaults read "$P/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo unknown)
-  u=$(grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" 2>/dev/null | tail -1)
-  channel=$(sed -nE 's/.* ([a-z]+) channel.*/\1/p' <<<"$u"); new=$(sed -nE "s/.* $v -> ([^ ]+) available.*/\1/p" <<<"$u")
-  [ -f "$HOME/PlexampOracle/oracle/skin.json" ] && s="Oracle skin set up" || s="no Oracle skin (harness.md § The oracle, One-time setup)"
-  say HAVE oracle-plexamp "$v, ${channel:-unknown} channel, ${new:+update $new available, }$s, $P"
-else say MISSING oracle-plexamp "no Plexamp in /Applications or ~/Applications"; fi
 
 command -v ffmpeg >/dev/null || [ -x /opt/homebrew/bin/ffmpeg ] \
   && say HAVE ffmpeg "scripts/testdata.sh can generate media" \

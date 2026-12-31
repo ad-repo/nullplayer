@@ -195,7 +195,7 @@ returns in 0.0003 ms and points at the same memory (measured 2026-12-29), so rea
 
 ## The oracle
 
-Plexamp desktop (in `/Applications` or `~/Applications`; 5.1.0-beta.6 on 2026-12-31) wears each corpus skin
+Plexamp desktop (the one copy `plexamp_app.sh` finds; 5.1.0-beta.6 on 2026-12-31) wears each corpus skin
 through its Skins Folder: `oracle_capture.sh` rewrites the worn skin, `~/PlexampOracle/oracle/skin.json`
 (named Oracle), and Plexamp re-applies it within a second. Plexamp's Debug File Server (Settings ›
 Debugging, there since 5.0.2 at the latest) is off, and nothing here uses port 32500's `/debug/…` routes; its companion routes (`/player/timeline/poll`, `/player/playback/pause|seekTo`) answer.
@@ -296,7 +296,7 @@ install one. The channel is Settings › Software Update › Beta Updates in 5.1
 1. Start Plexamp, wait 10 s, and read what it found.
 
 ```bash
-open -b tv.plex.plexamp; sleep 10; grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" | tail -2
+open "$(skills/plexamp-skin-guide/scripts/plexamp_app.sh)"; sleep 10; grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" | tail -2
 ```
 
 2. If it says `<a> -> <b> available`, install it from Plexamp's own window: capture the window, find the update button,

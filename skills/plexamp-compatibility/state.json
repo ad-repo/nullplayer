@@ -51,23 +51,25 @@
     "action dj": "NullPlayer has no Guest DJ; the key is hidden through djControl",
     "action room": "NullPlayer has no Listen Together; the key is hidden through roomControl"
   },
-  "differences": {
-    "35": [
-      "P55",
-      "P56",
-      "P57",
-      "P58",
-      "P59"
-    ]
-  },
   "qualified": {
     "35": {
       "verdict": "no",
       "plexamp": "5.1.0-beta.6",
       "date": "2026-12-31",
       "why not": [
-        "219 unproven at level 35 or below",
-        "open differences P55, P56, P57, P58, P59"
+        "219 unproven at level 35 or below"
+      ],
+      "open bugs": [
+        "P30",
+        "P31",
+        "P41",
+        "P46",
+        "P47",
+        "P55",
+        "P56",
+        "P57",
+        "P58",
+        "P59"
       ]
     }
   }

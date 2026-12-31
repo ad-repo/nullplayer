@@ -35,6 +35,8 @@ Only Plexamp's screen, its log and its published documents are evidence: never i
 | `auto` | the same for the lowest open level, unattended | a PR ready to merge, or merged if allowed |
 | `auto all` | `auto`, level after level, one PR each | nothing left, or a stop |
 
+A question about both, "what's missing and are we qualified", runs routes 1 and 5. Neither needs a debug build; route 4 does.
+
 ### Before an `auto` run
 
 1. Run route 1, so the questions can name the work.
@@ -72,7 +74,7 @@ python3 -I skills/plexamp-compatibility/scripts/compat.py gaps --status missing
 swift test --filter PlexampReferenceSkinTests
 ```
 
-**Confirm it took:** a `DRIFT` line and a `GAPS` line. Exit 2 means the check was not made; report that, never "no changes".
+**Confirm it took:** a `CURRENT` or `DRIFT` line and a `GAPS` line. Exit 2 means the check was not made; report that, never "no changes".
 
 | Status | Means |
 |---|---|
@@ -96,7 +98,7 @@ python3 -I skills/plexamp-compatibility/scripts/compat.py accept <newest version
 python3 -I skills/plexamp-compatibility/scripts/compat.py drift | tail -1
 ```
 
-**Confirm it took:** `ACCEPT reviewed=<version>`, then `entries=0 changed=none`.
+**Confirm it took:** `ACCEPT reviewed=<version>`, then `CURRENT … entries=0 changed=none`.
 
 ## Route 3. Write the reference skin
 
@@ -122,7 +124,8 @@ Use once Plexamp has confirmed the skin.
 4. Capture the sweep again and compare with `scripts/png_diff.py --summary`. Plexamp is a fixed reference, so a corpus
    skin that changed is explained or it is a defect.
 5. Compare the level's skins with Plexamp's captures, then try the change in the debug build.
-6. File any difference left, and list its row under the level in `differences` in `state.json`.
+6. File any difference left as a row that says `**Level <n> bug.**`. A cell the test measures also goes in `known` in
+   `PlexampReferenceSkinTests.swift` with that row; closing the row while the cell is still wrong fails `qualify`.
 
 **Confirm it took:** the reference tests pass with nothing new in `known`, and `gaps` shows the level's names as `covered`.
 
@@ -131,8 +134,9 @@ Use once Plexamp has confirmed the skin.
 Use after route 4, after Plexamp was updated, and before saying that NullPlayer supports a level. `reviewed` in
 `state.json` says only what was read; `target` is the level being built to; `qualified` holds the verdicts.
 
-1. Capture the reference skins up to the level in Plexamp, and run their tests, keeping both outputs.
-2. Ask for the verdict. It is worked out from those outputs, the spec, the source and the backlog, never typed in.
+1. Capture the reference skins in Plexamp, and run their tests, keeping both outputs. The capture resizes Plexamp's
+   window and leaves it at 960x640; the Oracle skin is put back.
+2. Ask for the verdict. It is worked out from those outputs, the spec, the source and the backlog: never edit it by hand.
 
 ```bash
 E=$(mktemp -d); G=skills/plexamp-skin-guide/scripts
@@ -142,10 +146,15 @@ python3 -I skills/plexamp-compatibility/scripts/compat.py qualify --evidence "$E
 ```
 
 **Confirm it took:** a `QUALIFY level=… plexamp=… verdict=…` line. `yes` needs every skin good in both players, a skin
-of the level itself, nothing `missing` or `unproven` at or below it, and no open difference. `no` prints what is in the way: each is
-a row, or becomes one. Exit 2 means no verdict; a log older than the code or the skins is refused.
+of the level itself, and nothing `missing` or `unproven` at or below it (a name the spec gives no level counts at every one).
+`no` prints what is in the way: each is a row, or becomes one. An unproven name is cleared by a cell in a reference skin, or
+by the user declining it (route 2). Exit 2 means no verdict; a log older than the code or the skins is refused.
 
-A level is called supported only on a `yes`. A PR that closes one row of a level needs a verdict no worse than before, not a `yes`.
+**An open bug doesn't fail a level.** The verdict lists it under `open`. A bug fails it only when its row says
+`**Blocks qualification**`: a skin won't load, a control doesn't work, or content can't be seen or read. Propose the mark and
+let the user decide; `auto` sets it and says so in its report.
+
+A level is called supported only on a `yes`, naming its open bugs. A PR that closes one row of a level needs a verdict no worse than before, not a `yes`.
 
 ## Route 6. Ship
 

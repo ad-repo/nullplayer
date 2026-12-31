@@ -6,7 +6,8 @@ import XCTest
 /// skins*): `l<level>-<area>.json` beside the probes, drawn here as Plexamp is asked to draw them. No corpus needed.
 @MainActor
 final class PlexampReferenceSkinTests: XCTestCase {
-    /// Cells the engine is known to get wrong, each with its row in `tasks/PLEXAMP_TASKS.md`.
+    /// Cells the engine is known to get wrong, each with its row in `tasks/PLEXAMP_TASKS.md`. `compat.py qualify` reads
+    /// the level from each key's `l<level>-` prefix.
     private let known = [
         "l35-nodes path_trim": "P55", "l35-nodes text": "P56", "l35-nodes text_mono": "P56",
         "l35-nodes text_format": "P56", "l35-nodes button": "P57", "l35-nodes spinner": "P57",
@@ -16,6 +17,10 @@ final class PlexampReferenceSkinTests: XCTestCase {
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("../../skills/plexamp-skin-guide/scripts/probes").standardized
     private static let cell = [0xd8, 0xd8, 0xd8]
+    /// The points the cell name takes at the top of a cell, and the colour distance and points that count as ink.
+    private static let nameHeight: CGFloat = 17.5, inkDistance = 24, tolerance = 1.3
+    /// The pixels to each point of the window the cells are drawn at.
+    private static let ratio: CGFloat = 1.6
 
     private func skins() throws -> [URL] {
         let all = try FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)
@@ -93,12 +98,13 @@ final class PlexampReferenceSkinTests: XCTestCase {
             }
         }
     }
+
     /// What is drawn in a cell lies where Plexamp draws it, to a point. `PLEXAMP_ORACLE_INK=<capture of l35-nodes at
     /// 960x640>` prints the table below as that capture has it.
     func testNodesAreWherePlexampDrawsThem() throws {
         try PlexampFixture.ensureIcons()
         // Plexamp draws a 960x640 window as 1200x800 of the skin's points; its capture has two pixels to each of its own.
-        let (rep, cells) = try draw(Self.folder.appendingPathComponent("l35-nodes.json"), CGSize(width: 1200, height: 800), pixelRatio: 1.6)
+        let (rep, cells) = try draw(Self.folder.appendingPathComponent("l35-nodes.json"), CGSize(width: 1200, height: 800), pixelRatio: Self.ratio)
         if let path = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_INK"] {
             let capture = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: URL(fileURLWithPath: path))))
             XCTAssertEqual([capture.pixelsWide, capture.pixelsHigh], [rep.pixelsWide, rep.pixelsHigh])
@@ -108,7 +114,7 @@ final class PlexampReferenceSkinTests: XCTestCase {
         for cell in cells {
             guard let theirs = Self.plexampInk[cell.name] else { continue }
             let ours = ink(rep, cell.frame), name = "l35-nodes \(cell.name)"
-            let good = ours.count == 4 && zip(ours, theirs).allSatisfy { abs($0 - $1) <= 1.3 }
+            let good = ours.count == 4 && zip(ours, theirs).allSatisfy { abs($0 - $1) <= Self.tolerance }
             if let row = known[name] { XCTAssertFalse(good, "\(name) passes now: take it out of `known`, and close \(row) if it was the last") }
             else { XCTAssert(good, "\(name): \(ours), in Plexamp \(theirs)") }
         }
@@ -116,16 +122,16 @@ final class PlexampReferenceSkinTests: XCTestCase {
 
     /// The left, top, right and bottom of what is drawn under a cell's name, in the skin's points from the cell's corner.
     private func ink(_ rep: NSBitmapImageRep, _ cell: CGRect) -> [Double] {
-        let k = 1.6, left = Int((cell.minX * k).rounded()), top = Int((cell.minY * k).rounded())
+        let k = Self.ratio, left = Int((cell.minX * k).rounded()), top = Int((cell.minY * k).rounded())
         var xs: [Int] = [], ys: [Int] = []
-        for y in Int(17.5 * k)..<Int(cell.height * k) - 2 {
+        for y in Int(Self.nameHeight * k)..<Int(cell.height * k) - 2 {
             for x in 2..<Int(cell.width * k) - 2
-            where zip(pixel(rep, CGFloat(left + x), CGFloat(top + y)), Self.cell).contains(where: { abs($0 - $1) > 24 }) {
+            where zip(pixel(rep, CGFloat(left + x), CGFloat(top + y)), Self.cell).contains(where: { abs($0 - $1) > Self.inkDistance }) {
                 xs.append(x); ys.append(y)
             }
         }
         guard let x0 = xs.min(), let y0 = ys.min(), let x1 = xs.max(), let y1 = ys.max() else { return [] }
-        return [x0, y0, x1 + 1, y1 + 1].map { (Double($0) / k * 10).rounded() / 10 }
+        return [x0, y0, x1 + 1, y1 + 1].map { (Double($0) / Double(k) * 10).rounded() / 10 }
     }
 
     /// Plexamp 5.0.2 and 5.1.0-beta.6, 2026-12-31. Not the cells that show the track, its rating or the volume,
