@@ -122,9 +122,9 @@ extension [PlexampShapeMesh] {
         fileprivate let triangle: Int
     }
 
-    /// The point of the flat player under a window point, on the mesh drawn last there, and the triangle it is on. Off
-    /// the shape, the one `held` goes on to, so a seek dragged past the edge stays at its end; nil without one, and on the
-    /// cover, which hides what is under it.
+    /// The point of the flat player under a window point, on the mesh drawn last there, and the triangle it is on. With
+    /// `held` (a drag), the point is on that triangle, wherever the pointer is, so a seek dragged past the edge or over
+    /// another piece stays with its own part; nil without one, and on the cover, which hides what is under it.
     func flat(at point: CGPoint, held: Grip? = nil) -> (point: CGPoint, grip: Grip)? {
         top(at: point, held: held).flatMap { self[$0.grip.mesh].plane == .cover ? nil : $0 }
     }
@@ -145,14 +145,17 @@ extension [PlexampShapeMesh] {
             let flat = (a.flat * near.x + b.flat * near.y + c.flat * near.z) / sum
             return CGPoint(x: CGFloat(flat.x), y: CGFloat(flat.y))
         }
+        // A drag goes on along the part it began on, even where another part lies over the pointer now.
+        if let held, held.mesh < count, held.triangle < self[held.mesh].triangles {
+            return find(held, inside: false).map { ($0, held) }
+        }
         for mesh in indices.reversed() where self[mesh].paint.isPlayer {
             for triangle in (0..<self[mesh].triangles).reversed() {
                 let grip = Grip(mesh: mesh, triangle: triangle)
                 if let found = find(grip, inside: true) { return (found, grip) }
             }
         }
-        guard let held, held.mesh < count, held.triangle < self[held.mesh].triangles else { return nil }
-        return find(held, inside: false).map { ($0, held) }
+        return nil
     }
 
     /// Where the window shows a point of the flat player: `flat(at:)` the other way.

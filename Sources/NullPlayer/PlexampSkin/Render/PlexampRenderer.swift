@@ -214,7 +214,8 @@ final class PlexampRenderer {
         let body = { (dc: PlexampDrawContext) in
             var dc = dc
             let c = dc.cg
-            if !objectsOnly {
+            // A `post` or `feedback` root paints its children itself, so its objects pass has the paint too (`paint` splits it).
+            if !objectsOnly || n.type == "post" || n.type == "feedback" {
                 c.saveGState()
                 // The root's own paint always grows, and not what it holds.
                 if n === dc.root, dc.pull != 0 { Self.grow(c, frame, by: dc.pull) }
@@ -322,6 +323,8 @@ final class PlexampRenderer {
                           width: area.width * s, height: area.height * s)
         }
         var area = painted(n)
+        // The root's own paint grows past its frame when pulled (`draw`), and its layer must hold that too.
+        if n === dc.root, dc.pull != 0 { area = area.union(n.frame.insetBy(dx: 0, dy: -abs(dc.pull))) }
         for k in n.children {
             guard let e = extent(k) else { return nil }
             area = area.union(e)
@@ -530,7 +533,9 @@ final class PlexampRenderer {
     private func paint(_ n: PlexampSceneNode, frame: CGRect, radius: CGFloat, _ dc: PlexampDrawContext) {
         let ctx = dc.cg
         let shape = CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil)
-        if n.type != "text", n.type != "path", n.type != "icon", let fill = color(n, "fill"), fill >> 24 > 0 {
+        // A root that paints its children itself is split by pass: its fill is the backdrop's, its drawing the objects'.
+        let splits = n === dc.root && (n.type == "post" || n.type == "feedback") && dc.pass != .whole
+        if !(splits && dc.pass == .objects), n.type != "text", n.type != "path", n.type != "icon", let fill = color(n, "fill"), fill >> 24 > 0 {
             ctx.saveGState()
             ctx.setAlpha(dc.opacity)
             ctx.setFillColor(Self.cg(fill))
@@ -538,51 +543,53 @@ final class PlexampRenderer {
             if radius > 0 { ctx.addPath(shape); ctx.fillPath() } else { ctx.fill(frame) }
             ctx.restoreGState()
         }
-        switch n.type {
-        case "shader":
-            if let image = shaderImage(n, frame: frame, image: content.cover, dc) {
-                clipped(dc, shape, radius) { $0.draw(image, in: frame, opacity: dc.opacity) }
+        if !(splits && dc.pass.isBackdrop) {
+            switch n.type {
+            case "shader":
+                if let image = shaderImage(n, frame: frame, image: content.cover, dc) {
+                    clipped(dc, shape, radius) { $0.draw(image, in: frame, opacity: dc.opacity) }
+                }
+            case "feedback":
+                drawFeedback(n, frame: frame, shape: shape, radius: radius, dc)
+            case "post":
+                // Its children are drawn at the density its shader reads them at: a quarter of the pixels at 1 on a 2x screen.
+                var dense = dc
+                dense.pixelScale = density(n, dc)
+                let density = dense.pixelScale
+                let children = offscreen(frame, dense) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } }
+                let extra = children.map { ["content": PlexampShaderRuntime.Input.picture(.init(image: $0, scale: CGSize(width: density, height: density),
+                                                                                        lasting: false))] } ?? [:]
+                if let image = shaderImage(n, frame: frame, image: content.cover, dc, extra: extra) ?? children {
+                    clipped(dc, shape, radius) { $0.draw(image, in: frame) }
+                }
+            case "art":
+                drawArt(n, frame: frame, shape: shape, radius: radius, dc)
+            case "text":
+                drawText(n, frame: frame, ctx)
+            case "path":
+                drawPath(n, frame: frame, ctx)
+            case "icon":
+                drawIcon(n, frame: frame, ctx)
+            case "button" where n.children.isEmpty:
+                drawStandardKey(n, frame: frame, ctx)
+            case "rating":
+                drawRating(n, frame: frame, ctx)
+            case "seek", "volume", "seekprint":
+                drawSlider(n, frame: frame, ctx)
+            case "spinner":
+                drawSpinner(n, frame: frame, ctx)
+            case "spectrum":
+                drawSpectrum(n, frame: frame, ctx)
+            case "widget" where PlexampRatingWidget.isOne(n):
+                drawRatingWidget(in: frame, ctx)
+            case "particles":
+                ctx.setAlpha(dc.opacity)
+                PlexampParticles.draw(n, frame: frame, machine: machine, ink: color(n, "color") ?? 0xFFFF_FFFF,
+                                      paint: n.node.properties["shader"] == nil ? nil : shaderImage(n, frame: frame, image: content.cover, dc),
+                                      apart: dc.opacity < 0.998 || n.node.properties["blend"] != nil, in: ctx)
+            default:
+                break
             }
-        case "feedback":
-            drawFeedback(n, frame: frame, shape: shape, radius: radius, dc)
-        case "post":
-            // Its children are drawn at the density its shader reads them at: a quarter of the pixels at 1 on a 2x screen.
-            var dense = dc
-            dense.pixelScale = density(n, dc)
-            let density = dense.pixelScale
-            let children = offscreen(frame, dense) { c in for child in self.ordered(n.children) { self.draw(child, in: c) } }
-            let extra = children.map { ["content": PlexampShaderRuntime.Input.picture(.init(image: $0, scale: CGSize(width: density, height: density),
-                                                                                    lasting: false))] } ?? [:]
-            if let image = shaderImage(n, frame: frame, image: content.cover, dc, extra: extra) ?? children {
-                clipped(dc, shape, radius) { $0.draw(image, in: frame) }
-            }
-        case "art":
-            drawArt(n, frame: frame, shape: shape, radius: radius, dc)
-        case "text":
-            drawText(n, frame: frame, ctx)
-        case "path":
-            drawPath(n, frame: frame, ctx)
-        case "icon":
-            drawIcon(n, frame: frame, ctx)
-        case "button" where n.children.isEmpty:
-            drawStandardKey(n, frame: frame, ctx)
-        case "rating":
-            drawRating(n, frame: frame, ctx)
-        case "seek", "volume", "seekprint":
-            drawSlider(n, frame: frame, ctx)
-        case "spinner":
-            drawSpinner(n, frame: frame, ctx)
-        case "spectrum":
-            drawSpectrum(n, frame: frame, ctx)
-        case "widget" where PlexampRatingWidget.isOne(n):
-            drawRatingWidget(in: frame, ctx)
-        case "particles":
-            ctx.setAlpha(dc.opacity)
-            PlexampParticles.draw(n, frame: frame, machine: machine, ink: color(n, "color") ?? 0xFFFF_FFFF,
-                                  paint: n.node.properties["shader"] == nil ? nil : shaderImage(n, frame: frame, image: content.cover, dc),
-                                  apart: dc.opacity < 0.998 || n.node.properties["blend"] != nil, in: ctx)
-        default:
-            break
         }
         if let stroke = color(n, "stroke"), stroke >> 24 > 0, n.type != "path" {
             let w = CGFloat(num(n, "strokeWidth") ?? 1)

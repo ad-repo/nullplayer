@@ -45,7 +45,8 @@ final class PlexampFrameCostTests: XCTestCase {
                 m.inputs["dt"] = .float(1.0 / 30); m.inputs["realDt"] = .float(1.0 / 30)
                 m.inputs["position"] = .float(48 + Double(k) / 30)
                 m.inputs["progress"] = .float((48 + Double(k) / 30) / 214)
-                m.inputs["beside"] = .bool(PlexampSkinHost.beside(wanted: true, window: window))
+                // A column takes the page's scroll away (`paint`), so a swipe is measured below the player, where the page moves.
+                m.inputs["beside"] = .bool(!scrolls && PlexampSkinHost.beside(wanted: true, window: window))
             }
             for k in 0..<3 { step(k, size(k)); draw(stage, size(k)) }
             // The best of three rounds: other work on the machine only ever adds time.

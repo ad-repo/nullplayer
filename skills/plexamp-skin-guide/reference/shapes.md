@@ -26,7 +26,8 @@ The backdrop is the root's own paint and its children that cover it with nothing
 (`isBackdropLayer`, the split `queueBackdrop` already makes). Such a layer drawn over the objects (a grain, a vignette)
 goes under them in planes. The backdrop runs on behind a queue with a ground of its own too, which Boxed leaves black: a
 shape can show it past the column. It starts out black, as Boxed's window is where a skin paints nothing: Glass's
-queue column was see-through without it.
+queue column was see-through without it. A `post` or `feedback` root draws its children inside its own paint, so it splits by
+pass (`paint`, `dc.pass`): its fill is the backdrop's and its drawing the objects'.
 
 Measured 2026-12-30 over the 101 corpus skins at 960×640 (`PlexampPlanesTests`): 99 split into a backdrop and objects with
 clear room round them. Put back together, all but four are within 0.7 of Boxed's frame (mean, 0 to 255): Glass 6.3, whose
@@ -73,9 +74,13 @@ Both are turned by dragging any part that is no control (`PlexampTurning`), all 
 right page also folds on its hinge, from over the player to behind it (`fold`, -179.5 to 179.5 degrees), by its free edge:
 the outer quarter of the page where there is no control, the board's side there, and a strip of 6% over the controls too, as queue rows reach the edge
 (`grabs`). A click opens or shuts it, facing the eye. The page nearer the eye is drawn last, told by which side of the
-plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. All 101 skins were rendered on 2026-12-30 and a sample looked at.
+plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. The room doesn't
+grow with the player, so in a large window, and the sleeve in a low wide one, they are drawn a little smaller (`PlexampEye.scale`, the Gatefold's `scale`). All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
 ## Diorama
+
+Past `PlexampEye.fullSize` on the longer side the depth and the turn shrink by `PlexampEye.fit`, so the projected edges of the
+backdrop, its shadow and the planes stay in the room (checked at 2400×1280 by `testTheSolidShapesStayInTheirWindow`).
 
 The backdrop as a panel behind, the queue a little and the player well in front of it, each as large to the eye as it is
 flat, turned at most 15 and 10 degrees towards the pointer (`look(from:)`) and back to its resting place when it leaves.
@@ -93,11 +98,14 @@ and place in the stack. Pressing one on no control lifts it to the top and drags
 - **The cut** (`areas(of:)`) is read off the last frame's scene: a box over a third of the player is opened for what is in it,
   parts that overlap are joined, and more than eight are joined, the smallest first. The queue's column is one more. What a layer
   over nearly the whole player shows between them (Baize's table, Amrta's cover) becomes a piece where the gap is large.
-  `PlexampPlanesTests` fails if any skin has a control on no piece.
+  `PlexampPlanesTests` fails if any skin has a control on no piece. It checks only the centres of the qualifying controls
+  within the player: small and large ones are excluded and the queue's column is not checked, so it does not catch every missing control.
+  With the page scrolled into a queue below, the player is whole (`isScrolled`), as the queue lies across the pieces; they go back with the page.
 - **One window** holds them all, not one each: `margins` is the room it has on each side, growing while a piece is dragged and
   fitted when it is let go, with the player's own frame (and so docking) staying put. A piece goes 480 points out at most.
 - **Where they were left** is kept for each skin (`plexampScatter.<skin>`) by a piece's middle as a share of the player, so it
-  holds at another size. The cut is looked over once a second and redone only when the layout changed.
+  holds at another size: a kept offset is brought within reach (`reach`) when it is cut again. The cut is looked over once a second
+  and redone only when the layout changed.
 - Shape ▸ Put It Back Together closes them up into the whole player, and Scatter Again sends them back.
 
 Under Reduce Motion no shape moves by itself: the outline changes at once with the track, and the slab and the sleeve turn at once.
@@ -134,7 +142,8 @@ row would be missed between its words and the click go to the app behind. Not un
 - Everything in `PlexampSkinMainView` works in the **flat player's** points. `viewPoint` brings a pointer event in,
   `shownPoint` and `shownRect` go out, for a menu's place or an accessibility frame. A `convert(event…)` anywhere else is
   a bug in a shape.
-- A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end.
+- A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end, and over another
+  piece that lies on top of it. A new press stops a turn that is running on (`PlexampTurning.hold`); a drag keeps its momentum.
 - A frame is shown when its planes or its meshes differ from the last's. A shape that moves by itself (`motion`) has to give
   the same meshes twice running once it is still, or the skin never rests.
 - Only `Paint.plane` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
@@ -143,7 +152,8 @@ row would be missed between its words and the click go to the app behind. Not un
   as a ghost of the sleeve half open: the shadow is hidden until the meshes are still.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
-- The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps and no docked window follows.
+- The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps. AppKit still moves a docked child
+  window with its parent's origin, so `setPlayerFrame` puts each docked window back where it was after the room changes.
 
 ## Adding a shape
 

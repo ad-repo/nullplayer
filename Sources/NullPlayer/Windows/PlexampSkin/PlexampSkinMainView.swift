@@ -120,6 +120,8 @@ final class PlexampSkinMainView: NSView {
             settle()
             motion = shape.motion()
             gesture = .idle
+            // A seek the shape change cancelled leaves no scrub behind (its release never comes).
+            host.scrubPosition = nil
             // The next frame is another picture, even of a skin at rest.
             frameState.lastPixels = []
             shapeDidChange()
@@ -333,12 +335,13 @@ final class PlexampSkinMainView: NSView {
             let pixels = (planes?.pictures ?? [image]).map { $0?.dataProvider?.data }
             let same = isDrawn && pixels.count == state.lastPixels.count && zip(pixels, state.lastPixels).allSatisfy(PlexampRenderer.samePixels)
                 && meshes == state.lastMeshes
-            if isDrawn { (state.lastPixels, state.lastMeshes) = (pixels, meshes) }
             // One-frame inputs: lit for the frame after their event, then off.
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
             let surface = same ? nil : image.flatMap(state.surface)
                 ?? planes.flatMap { state.surface($0, on: meshes, player: flat, window: size, pixelRatio: pixelRatio) }
+            // The baseline is what was last delivered: a frame that failed to render is drawn again when it comes once more.
+            if isDrawn, same || surface != nil { (state.lastPixels, state.lastMeshes) = (pixels, meshes) }
             state.finish((surface, same, PlexampFrameSnapshot(stage, meshes: meshes), stage.machine.takeActions()))
             let spent = CFAbsoluteTimeGetCurrent() - started
             state.log.note(spent, dropped: !same && isDrawn && surface == nil)

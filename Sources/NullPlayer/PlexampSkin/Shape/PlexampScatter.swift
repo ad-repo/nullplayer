@@ -29,6 +29,8 @@ final class PlexampScatter: PlexampShapeMotion {
     /// The pieces' numbers, the one on top last.
     private var order: [Int] = []
     private var isApart = true
+    /// The page is scrolled into a queue below, which the pieces weren't cut for: the player is whole until it is back.
+    var isScrolled = false
     private var share = 1.0
     /// The skin and the player's size the pieces were cut for.
     private(set) var cutFor: (skin: String, size: CGSize)?
@@ -64,7 +66,7 @@ final class PlexampScatter: PlexampShapeMotion {
         pieces = zip(areas, middles).enumerated().map { i, piece in
             let (area, home) = piece
             if let near = known.min(by: { simd_distance($0.home, home) < simd_distance($1.home, home) }), simd_distance(near.home, home) < 0.12 {
-                return Piece(area: area, place: Place(home: home, by: near.by, turn: near.turn))
+                return Piece(area: area, place: Place(home: home, by: Self.reach(near.by, area: area, size: size), turn: near.turn))
             }
             let out = (home - 0.5) * SIMD2(Double(size.width), Double(size.height)) * SIMD2(0.22, 0.42)
             // Turned as far as moves its ends no more than a little, or a long strip lies across the next.
@@ -75,13 +77,18 @@ final class PlexampScatter: PlexampShapeMotion {
         cutFor = (skin, size)
     }
 
+    /// `by` kept in reach of a piece at `area`: its middle stays within `farthest` less a margin of the player's edges.
+    private static func reach(_ by: SIMD2<Double>, area: CGRect, size: CGSize) -> SIMD2<Double> {
+        let most = Double(farthest) - 60
+        let low = SIMD2(-most - Double(area.midX), -most - Double(area.midY))
+        let high = SIMD2(Double(size.width - area.midX) + most, Double(size.height - area.midY) + most)
+        return simd_clamp(by, low, high)
+    }
+
     /// Moves a piece to `by` window points from its home, on top of the others.
     func move(_ piece: Int, to by: SIMD2<Double>) {
         guard let size = cutFor?.size, pieces.indices.contains(piece) else { return }
-        // Its middle stays in reach.
-        let home = pieces[piece].area, most = Double(Self.farthest) - 60
-        let low = SIMD2(-most - Double(home.midX), -most - Double(home.midY)), high = SIMD2(Double(size.width - home.midX) + most, Double(size.height - home.midY) + most)
-        pieces[piece].place.by = simd_clamp(by, low, high)
+        pieces[piece].place.by = Self.reach(by, area: pieces[piece].area, size: size)
         order.removeAll { $0 == piece }
         order.append(piece)
     }
@@ -127,7 +134,7 @@ final class PlexampScatter: PlexampShapeMotion {
 
     func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
         let step = moment.isStill ? 1 : min(0.05, max(0, moment.elapsed)) / Self.time
-        share = isApart ? min(1, share + step) : max(0, share - step)
+        share = isApart && !isScrolled ? min(1, share + step) : max(0, share - step)
         let left = Double(margins.left), top = Double(margins.top)
         guard share > 0, !pieces.isEmpty else {
             return [PlexampShapeMesh(.whole, .panel(CGRect(origin: .zero, size: size), radius: 12), player: size) { SIMD4(Float($0.x + left), Float($0.y + top), 0, 1) }]

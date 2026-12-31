@@ -42,8 +42,12 @@ final class PlexampShapeControls {
             view.addSubview(control)
         }
         corner.player = view
+        corner.setAccessibilityLabel("Resize")
         corner.layer?.maskedCorners = [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
     }
+
+    /// The bar and the corner for VoiceOver, while they are shown.
+    func accessibleChildren() -> [Any] { owner == nil ? [] : [bar, corner].filter { !$0.isHidden } }
 
     /// Puts them at the bottom right of a player at `player`, touching it, so the pointer gets to them without leaving the
     /// window, and on the screen: some shapes are moved by the bar alone.

@@ -34,14 +34,14 @@ final class PlexampSolid: PlexampTurnedMotion {
         let body = Self.body(size, aspect: moment.aspect), w = Float(body.width), h = Float(body.height)
         let thick = min(w, h) * 0.12, bevel = thick * 0.22, radius = min(w, h) * 0.09
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: max(w, h) * 3)
-        let turn = PlexampEye.turn(x: turning.x, y: turning.y)
+        let turn = PlexampEye.turn(x: turning.x, y: turning.y) * PlexampEye.scale(size, room: Self.room)
         var meshes = [Self.rim(.whole, w, h, thick: thick, bevel: bevel, radius: radius, eye, turn) { edge, side in
             (edge * SIMD2(side, 1)) + SIMD2(side < 0 ? w * 1.5 : w / 2, h / 2)
         }]
         for isBack in [false, true] {
             let side: Float = isBack ? -1 : 1, normal = turn * SIMD3(0, 0, side)
             guard eye.sees(normal * thick / 2, facing: normal) else { continue }
-            let light = PlexampEye.light(normal) * 0.5, from: Float = isBack ? w : 0
+            let light = PlexampEye.light(simd_normalize(normal)) * 0.5, from: Float = isBack ? w : 0
             let vertices = [SIMD2<Float>(0, 0), SIMD2(1, 0), SIMD2(0, 1), SIMD2(1, 1)].map { at -> PlexampShapeMesh.Vertex in
                 let p = SIMD3((at.x - 0.5) * (w - 2 * bevel) * side, (at.y - 0.5) * (h - 2 * bevel), side * thick / 2)
                 return .init(place: eye.place(turn * p), flat: SIMD2(from + at.x * w, at.y * h), light: light)

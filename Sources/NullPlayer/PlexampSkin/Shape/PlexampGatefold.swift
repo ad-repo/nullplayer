@@ -25,6 +25,13 @@ final class PlexampGatefold: PlexampTurnedMotion {
     /// The open sleeve's size for a player of `size`.
     static func body(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: min(size.height, (size.width * 0.56).rounded())) }
 
+    /// How large to draw it, so that it stays in the window however it is turned and folded: how far it reaches goes by the
+    /// player's width, and a 960 point wide one just fits in the window of a 960x640 player.
+    private static func scale(_ size: CGSize) -> Float {
+        let share = size.width / 960
+        return Float(min(1, (size.width + room * 2) / ((960 + room * 2) * share), (size.height + room * 2) / ((640 + room * 2) * share)))
+    }
+
     private var isOpen: Bool { abs(foldGoal ?? fold) < 90 }
     var turnTitle: String? { isOpen ? "Close the Sleeve" : "Open the Sleeve" }
 
@@ -52,6 +59,7 @@ final class PlexampGatefold: PlexampTurnedMotion {
     func press(_ pointer: PlexampShapePointer) -> Bool {
         hold = .pressed(isEdge: isEdge(pointer, within: 0.25))
         heldAt = pointer.screen
+        turning.hold(pointer)
         return true
     }
 
@@ -102,7 +110,7 @@ final class PlexampGatefold: PlexampTurnedMotion {
         let thick = half * 0.11, bevel = thick * 0.11, radius = max(bevel * 2, bevel + 3)
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: Float(body.width) * 3)
         // Shut, it is half as wide, and drawn a little larger.
-        let turn = PlexampEye.turn(x: turning.x, y: turning.y) * Float(0.9 - 0.035 * cos(fold * .pi / 180))
+        let turn = PlexampEye.turn(x: turning.x, y: turning.y) * Float(0.9 - 0.035 * cos(fold * .pi / 180)) * Self.scale(size)
         // It folds on the face that comes to lie inside, or the pages would go through each other.
         let hinge = PlexampEye.turn(x: 0, y: fold), pivot = SIMD3<Float>(0, 0, fold > 0 ? -thick : 0)
         let leftMiddle = SIMD3<Float>(-half / 2, 0, -thick / 2), rightMiddle = pivot + hinge * (SIMD3(half / 2, 0, -thick / 2) - pivot)

@@ -73,7 +73,12 @@ extension PlexampSkinMainView: DockingInsetProviding {
 
     /// Cuts the player up for Scatter by the frame on screen: at first, for another skin or size, and as its layout changes.
     func cutScatter() {
-        guard let scatter = motion as? PlexampScatter, let shown, let skin, case .idle = gesture else { return }
+        guard let scatter = motion as? PlexampScatter, let shown, let skin else { return }
+        if scatter.isScrolled != (shown.scroll > 0) {
+            scatter.isScrolled.toggle()
+            drawFrame()
+        }
+        guard !scatter.isScrolled, case .idle = gesture else { return }
         let size = playerSize, drawn = shown.layout.column.map(shown.layout.player.union) ?? shown.layout.player
         // The frame on screen may be for the size before.
         guard abs(drawn.width - size.width) < 1, abs(drawn.height - size.height) < 1 else { return }

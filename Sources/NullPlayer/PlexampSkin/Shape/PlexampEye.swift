@@ -15,6 +15,16 @@ struct PlexampEye {
     /// Whether a surface at `p` facing `normal` is seen from its front.
     func sees(_ p: SIMD3<Float>, facing normal: SIMD3<Float>) -> Bool { simd_dot(normal, SIMD3(0, 0, distance) - p) > 0 }
 
+    /// A shape's room doesn't grow with the player, but how far its corners reach does. Up to this many points on the
+    /// longer side they fit; `fit` is a larger player's share of that.
+    static let fullSize: CGFloat = 960
+    static func fit(_ size: CGSize) -> CGFloat { min(1, fullSize / max(size.width, size.height, 1)) }
+    /// How large to draw a solid for a player of `size`: a larger one as the full-size one is in its window, so it fits as that does.
+    static func scale(_ size: CGSize, room: CGFloat) -> Float {
+        let all = room * 2, fullRoom = all / fit(size)
+        return Float(min((size.width + all) / (size.width + fullRoom), (size.height + all) / (size.height + fullRoom)))
+    }
+
     /// Turned about the upright axis by `y`, then about the level one by `x`, in degrees, as CSS's `rotateX() rotateY()`.
     static func turn(x: Double, y: Double) -> simd_float3x3 {
         simd_float3x3(simd_quatf(angle: Float(x * .pi / 180), axis: SIMD3(1, 0, 0))) * simd_float3x3(simd_quatf(angle: Float(y * .pi / 180), axis: SIMD3(0, 1, 0)))

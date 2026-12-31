@@ -194,7 +194,10 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private func setPlayerFrame(_ frame: NSRect) {
         let room = skinView.dockingInsets
         window?.minSize = NSSize(width: Self.minimumSize.width + room.left + room.right, height: Self.minimumSize.height + room.top + room.bottom)
+        // AppKit moves a docked child window with its parent's origin, which a change of room moves: each goes back where it was.
+        let docked = window?.childWindows?.map { ($0, $0.frame) } ?? []
         playerFrame = frame
+        for (child, at) in docked where child.frame != at { child.setFrame(at, display: true) }
     }
 
     private func changeRoom(_ change: () -> Bool) {
@@ -299,6 +302,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         guard let window, !isReshaping else { return }
         WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
         lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
+        // The screen's edge may be a different one now: the shape's controls are kept on the screen where they are placed.
+        skinView.placeShapeControls()
     }
 
     /// The user sizes the player: the windows docked to its bottom and right edges follow them, as

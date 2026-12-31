@@ -21,12 +21,17 @@ struct PlexampTurning {
         (self.x, self.y, self.steepest) = (x, y, steepest)
     }
 
-    /// Takes hold of it, to `drag` from there.
-    mutating func hold(_ pointer: PlexampShapePointer) { last = (pointer.screen, pointer.time) }
+    /// Takes hold of it, to `drag` from there: a new hold stops it where it is, and any pose it was on its way to.
+    mutating func hold(_ pointer: PlexampShapePointer) {
+        isHeld = true
+        goal = nil
+        speed = 0
+        last = (pointer.screen, pointer.time)
+    }
 
     mutating func drag(_ pointer: PlexampShapePointer) {
         turn(CGVector(dx: pointer.screen.x - last.screen.x, dy: last.screen.y - pointer.screen.y), in: pointer.time - last.time)
-        hold(pointer)
+        last = (pointer.screen, pointer.time)
     }
 
     mutating func release(_ pointer: PlexampShapePointer) { letGo(after: pointer.time - last.time) }

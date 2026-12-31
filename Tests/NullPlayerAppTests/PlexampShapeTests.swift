@@ -264,6 +264,61 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertLessThan(scatter.pieces[0].place.by.x, 1000)
     }
 
+    /// A piece restored from a larger player is kept in reach of the smaller one, as a drag keeps it.
+    func testARestoredPieceStaysInReach() {
+        let scatter = PlexampScatter(), size = CGSize(width: 500, height: 320)
+        scatter.cut([CGRect(x: 20, y: 20, width: 200, height: 150)], skin: "a", size: size,
+                    left: [PlexampScatter.Place(home: SIMD2(0.24, 0.3), by: SIMD2(1500, 0), turn: 0)])
+        // Its middle is at most 420 points past the player's right edge (`PlexampScatter.reach`).
+        XCTAssertEqual(scatter.pieces[0].place.by.x, 800, accuracy: 0.001)
+    }
+
+    /// A drag keeps the piece it began on, though another piece lies over the pointer now.
+    func testADragKeepsItsPieceOverAnother() throws {
+        let scatter = PlexampScatter(), size = CGSize(width: 480, height: 320)
+        // Each piece where it is cut, unturned, so the picture is the plain one.
+        let places = [PlexampScatter.Place(home: SIMD2(100.0 / 480, 100.0 / 320), by: .zero, turn: 0), PlexampScatter.Place(home: SIMD2(340.0 / 480, 100.0 / 320), by: .zero, turn: 0)]
+        scatter.cut([CGRect(x: 0, y: 0, width: 200, height: 200), CGRect(x: 240, y: 0, width: 200, height: 200)], skin: "a", size: size, left: places)
+        scatter.move(1, to: SIMD2(-200, 0))
+        let meshes = scatter.meshes(player: size, PlexampShapeMoment(elapsed: 0.05))
+        let left = scatter.margins.left, top = scatter.margins.top
+        let grip = try XCTUnwrap(meshes.flat(at: CGPoint(x: 30 + left, y: 100 + top))).grip
+        let over = CGPoint(x: 150 + left, y: 100 + top)
+        XCTAssertEqual(try XCTUnwrap(meshes.flat(at: over)).point.x, 350, accuracy: 0.5, "the piece on top")
+        XCTAssertEqual(try XCTUnwrap(meshes.flat(at: over, held: grip)).point.x, 150, accuracy: 0.5, "the piece dragged")
+    }
+
+    /// Scrolled into a queue below, the player is whole, as the queue lies across the pieces; back up, they go back.
+    func testAScrolledPageIsWhole() {
+        let scatter = PlexampScatter(), size = CGSize(width: 480, height: 640)
+        scatter.cut([CGRect(x: 0, y: 0, width: 200, height: 200), CGRect(x: 240, y: 300, width: 200, height: 200)], skin: "a", size: size, left: [])
+        let places = scatter.pieces.map(\.place.by)
+        func settled() -> Int { (0..<60).map { _ in scatter.meshes(player: size, PlexampShapeMoment(elapsed: 0.05)).count }.last! }
+        XCTAssertEqual(settled(), 4)
+        scatter.isScrolled = true
+        XCTAssertEqual(settled(), 1)
+        scatter.isScrolled = false
+        XCTAssertEqual(settled(), 4)
+        XCTAssertEqual(scatter.pieces.map(\.place.by), places)
+    }
+
+    /// A new hold stops a turn that runs on after a release; a drag keeps the momentum it builds.
+    func testANewHoldStopsARunningTurn() {
+        var turning = PlexampTurning(x: 0, y: 0, steepest: 40)
+        func pointer(_ screen: CGFloat, at time: TimeInterval) -> PlexampShapePointer {
+            PlexampShapePointer(point: .zero, screen: CGPoint(x: screen, y: 0), time: time, player: size)
+        }
+        turning.hold(pointer(100, at: 0))
+        turning.drag(pointer(120, at: 0.05))
+        turning.release(pointer(120, at: 0.05))
+        turning.step(PlexampShapeMoment(elapsed: 0.05))
+        XCTAssertGreaterThan(turning.y, 9, "let go while moving, it runs on")
+        turning.hold(pointer(130, at: 0.2))
+        let held = turning.y
+        turning.step(PlexampShapeMoment(elapsed: 0.05))
+        XCTAssertEqual(turning.y, held, accuracy: 1e-9)
+    }
+
     private func assertFound(_ point: CGPoint, in meshes: [PlexampShapeMesh], line: UInt = #line) throws {
         let back = try XCTUnwrap(meshes.flat(at: try XCTUnwrap(meshes.shown(point), line: line)), line: line).point
         XCTAssertEqual(back.x, point.x, accuracy: 0.1, line: line)
@@ -272,7 +327,7 @@ final class PlexampShapeTests: XCTestCase {
 
     /// The corners and sides stay in the window however it is turned.
     func testTheSolidShapesStayInTheirWindow() {
-        for size in [CGSize(width: 960, height: 640), CGSize(width: 402, height: 874), CGSize(width: 640, height: 640), CGSize(width: 240, height: 240)] {
+        for size in [CGSize(width: 960, height: 640), CGSize(width: 402, height: 874), CGSize(width: 640, height: 640), CGSize(width: 240, height: 240), CGSize(width: 960, height: 400), CGSize(width: 2400, height: 1280), CGSize(width: 1200, height: 2000), CGSize(width: 3696, height: 2016)] {
             for (shape, motion) in [(PlexampSkinShape.solid, PlexampSolid() as PlexampShapeMotion), (.gatefold, PlexampGatefold()), (.diorama, PlexampDiorama())] {
                 let window = CGRect(x: 0, y: 0, width: size.width + shape.room * 2, height: size.height + shape.room * 2)
                 var past: CGFloat = 0

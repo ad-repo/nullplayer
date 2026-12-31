@@ -28,9 +28,11 @@ final class PlexampDiorama: PlexampShapeMotion {
         at += (goal - at) * (moment.isStill ? 1 : 1 - exp(-5 * min(0.05, max(0, moment.elapsed))))
         if simd_distance(at, goal) < 0.002 { at = goal }
 
-        let deep = Float(min(size.width, size.height)) * 0.17
+        // Past a player of `PlexampEye.fullSize` the depth and the turn shrink with it, so the projected edges stay in the room.
+        let fit = PlexampEye.fit(size)
+        let deep = Float(min(size.width, size.height)) * 0.17 * Float(fit)
         let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: Float(max(size.width, size.height)) * 2.2)
-        let turn = PlexampEye.turn(x: -at.y * Self.most.y, y: at.x * Self.most.x)
+        let turn = PlexampEye.turn(x: -at.y * Self.most.y * Double(fit), y: at.x * Self.most.x * Double(fit))
         let middle = SIMD2(Float(size.width / 2), Float(size.height / 2))
         /// A part of the player at `depth`, as large to the eye as it is flat.
         func layer(_ plane: PlexampPlane.Kind, _ paint: PlexampShapeMesh.Paint, _ area: CGRect, depth: Float, down: Float = 0) -> PlexampShapeMesh {
