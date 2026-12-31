@@ -90,7 +90,7 @@ demos carry none.
 - **`"aspectRatio": "art"` sizes a box without `contain` too** (Lucid's, Bleeding Edge's, Stretch's), by the
   cover's shape, or the artist picture's for an `image: "artist"` node; square until one is known.
 - **`opens` counts a covered window coming back into view too**, beside hidden and minimized ones, and not another app
-  coming to the front (measured in 5.1.0-beta.6; `PlexampSkinMainView.setSeen`).
+  coming to the front (measured in 5.1.0-beta.6; `PlexampSkinHost.noteVisibility`).
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
   `relatedTracks.length`; NullPlayer has no recommendations, so each is empty and its repeat draws nothing.
 

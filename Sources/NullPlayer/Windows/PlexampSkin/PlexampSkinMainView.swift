@@ -219,18 +219,8 @@ final class PlexampSkinMainView: NSView {
         displayLink = link
     }
 
-    /// Whether the window could be seen when that last changed.
-    private var isSeen = false
-
-    @objc private func windowVisibilityDidChange() { setSeen(window?.occlusionState.contains(.visible) == true) }
-
-    /// Coming into view counts one more of the skin's `opens`: restored, shown again or uncovered, and not when the app only
-    /// comes to the front (measured in Plexamp 5.1.0-beta.6).
-    func setSeen(_ seen: Bool) {
-        guard seen != isSeen else { return }
-        isSeen = seen
-        guard seen else { return }
-        host.opens += 1
+    @objc private func windowVisibilityDidChange() {
+        host.noteVisibility(window?.occlusionState.contains(.visible) == true)
         needsFrame = true
     }
 

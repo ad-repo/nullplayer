@@ -57,8 +57,9 @@ final class PlexampSkinHost {
     private var queueMoves = 0.0, queueStep = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
-    /// How many times the player has come into view (`PlexampSkinMainView.setSeen`).
-    var opens = 0
+    /// How many times the player has come into view, and whether it is in view now (`noteVisibility`).
+    private(set) var opens = 0
+    private var isSeen = false
     private let audio = PlexampSkinAudio()
     private var audioObserver: NSObjectProtocol?
     private var bars = [Double](repeating: 0, count: 64)
@@ -157,6 +158,13 @@ final class PlexampSkinHost {
                       sampleRate: library.sampleRate > 0 ? library.sampleRate : (track?.sampleRate ?? 0), bitrate: bitrate,
                       lossless: track.map { PlexampSkinTrackDetails.isLossless(codec: library.codec, url: $0.url, bitrate: bitrate) } ?? false,
                       loaded: Self.loadedPositions(count: engine.playlist.count, current: engine.currentIndex))
+    }
+
+    /// Coming into view counts one more of the skin's `opens` (the rule: `skills/plexamp-skin-guide/reference/format.md`).
+    func noteVisibility(_ seen: Bool) {
+        guard seen != isSeen else { return }
+        isSeen = seen
+        if seen { opens += 1 }
     }
 
     /// Fills the machine's inputs and returns the content for one frame.
