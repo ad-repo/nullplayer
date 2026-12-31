@@ -372,6 +372,27 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertTrue(window.hasShadow)
     }
 
+    /// Minimize, Shape and the resize corner are one strip at a shaped player's bottom right. `PLEXAMP_STRIP_OUT` writes it.
+    func testItsButtonsSitBesideTheResizeCorner() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 480, height: 380))
+        let controls = PlexampShapeControls()
+        controls.add(to: view)
+        controls.isShaped = true
+        controls.place(round: NSRect(x: 40, y: 40, width: 400, height: 300))
+        controls.pointerIsOver(true)
+        let corner = try XCTUnwrap(view.subviews.first { $0.accessibilityRole() == .growArea })
+        let bar = try XCTUnwrap(view.subviews.compactMap { $0 as? NSStackView }.first)
+        XCTAssertEqual(corner.frame, NSRect(x: 434, y: 334, width: 22, height: 22))
+        XCTAssertEqual(bar.frame.maxX, corner.frame.minX)
+        XCTAssertEqual([bar.frame.minY, bar.frame.height], [corner.frame.minY, corner.frame.height])
+        XCTAssertFalse(bar.isHidden || corner.isHidden)
+        guard let out = ProcessInfo.processInfo.environment["PLEXAMP_STRIP_OUT"] else { return }
+        let part = NSRect(x: 300, y: 300, width: 180, height: 80), rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: part))
+        view.layoutSubtreeIfNeeded()
+        view.cacheDisplay(in: part, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+    }
+
     private func skin(_ name: String, root: [String: Any] = ["type": "box", "style": ["flex": 1]]) throws -> PlexampSkin {
         let json: [String: Any] = ["format": 0, "name": name, "landscape": "root", "root": root]
         return try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/\(name).json"), name: name, json: json, root: nil))
