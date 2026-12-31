@@ -39,9 +39,10 @@ final class PlexampShapeRenderer {
         format.usage = .renderTarget
         guard let target = device.makeTexture(descriptor: format, iosurface: surface, plane: 0), let smooth = smoothTexture(like: format),
               let commands = queue.makeCommandBuffer() else { return false }
-        for mesh in meshes where mesh.paint.isSoft {
-            guard let plane = planes[mesh.plane] else { continue }
-            blur(plane, Blur(plane: mesh.plane, sigma: Self.sigma(mesh.paint)), pixelRatio: CGFloat(plane.texture.width) / player.width, commands)
+        let blurred = Set(meshes.filter { $0.paint.isSoft || $0.paint == .side }.map { Blur(plane: $0.plane, sigma: Self.sigma($0.paint)) })
+        for key in blurred {
+            guard let plane = planes[key.plane] else { continue }
+            blur(plane, key, pixelRatio: CGFloat(plane.texture.width) / player.width, commands)
         }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = smooth
@@ -73,6 +74,10 @@ final class PlexampShapeRenderer {
             case .plane, .ground:
                 guard let plane else { continue }
                 use(.plane, [plane.texture], .zero)
+            case .side:
+                guard let plane, let blur = blurs[Blur(plane: mesh.plane, sigma: Self.shadowBlur)] else { continue }
+                let reach = SIMD2(8 / Float(player.width), 8 / Float(player.height)), margin = SIMD2(Float(blur.width) / Float(plane.texture.width), Float(blur.height) / Float(plane.texture.height)) / 2 - 0.5
+                use(.side, [plane.texture, blur], SIMD4(lowHalf: margin, highHalf: reach))
             case .panel(let area, let radius):
                 guard let plane else { continue }
                 use(.panel, [plane.texture], SIMD4(Float(area.midX), Float(area.midY), Float(area.width / 2), Float(area.height / 2)), radius: radius)
@@ -92,7 +97,7 @@ final class PlexampShapeRenderer {
         return commands.status == .completed
     }
 
-    private static func sigma(_ paint: PlexampShapeMesh.Paint) -> CGFloat { paint == .shadow ? shadowBlur : haloBlur }
+    private static func sigma(_ paint: PlexampShapeMesh.Paint) -> CGFloat { paint == .halo ? haloBlur : shadowBlur }
 
     /// A plane blurred into `blurs` under `key`, with `haloReach` round it.
     private func blur(_ plane: PlexampPlane, _ key: Blur, pixelRatio: CGFloat, _ commands: MTLCommandBuffer) {

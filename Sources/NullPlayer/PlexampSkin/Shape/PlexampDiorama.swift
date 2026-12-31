@@ -2,55 +2,57 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// The Diorama shape: the backdrop, the queue and the player each at its own depth, like a stage set, seen from where the
-/// pointer is.
-final class PlexampDiorama: PlexampShapeMotion {
+/// The Diorama shape: a stage set in the hand. The backdrop is a thick board with the cover on its back, and the player
+/// and its queue stand out in front of it, cut out thick.
+final class PlexampDiorama: PlexampFlippedMotion {
     static let room: CGFloat = 100
-    /// Where it is looked at from with the pointer elsewhere, as shares of the most it turns either way.
-    private static let rest = SIMD2(0.45, -0.3)
-    /// The most it turns, in degrees: about the upright axis, and the level one.
-    private static let most = SIMD2(15.0, 10.0)
 
-    private var goal = rest, at = rest
+    private static let rest = (x: 9.0, y: -24.0)
 
-    /// Looked at from a point of the player, -1 to 1 across and down from its middle; from its resting place without one.
-    func look(from point: SIMD2<Double>?) { goal = point.map { simd_clamp($0, SIMD2(-1, -1), SIMD2(1, 1)) } ?? Self.rest }
+    init() { super.init(rest: Self.rest) }
 
-    func look(_ pointer: PlexampShapePointer?) -> Bool {
-        look(from: pointer.map {
-            SIMD2(($0.point.x - Self.room) / $0.player.width, ($0.point.y - Self.room) / $0.player.height) * 2 - 1
-        })
-        return true
-    }
-
-    func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
-        if moment.isStill { goal = Self.rest }
-        at += (goal - at) * (moment.isStill ? 1 : 1 - exp(-5 * min(0.05, max(0, moment.elapsed))))
-        if simd_distance(at, goal) < 0.002 { at = goal }
-
-        // Past a player of `PlexampEye.fullSize` the depth and the turn shrink with it, so the projected edges stay in the room.
-        let fit = PlexampEye.fit(size)
-        let deep = Float(min(size.width, size.height)) * 0.17 * Float(fit)
-        let eye = PlexampEye(centre: SIMD2(Float(size.width / 2 + Self.room), Float(size.height / 2 + Self.room)), distance: Float(max(size.width, size.height)) * 2.2)
-        let turn = PlexampEye.turn(x: -at.y * Self.most.y * Double(fit), y: at.x * Self.most.x * Double(fit))
-        let middle = SIMD2(Float(size.width / 2), Float(size.height / 2))
-        /// A part of the player at `depth`, as large to the eye as it is flat.
-        func layer(_ plane: PlexampPlane.Kind, _ paint: PlexampShapeMesh.Paint, _ area: CGRect, depth: Float, down: Float = 0) -> PlexampShapeMesh {
-            let scale = 1 - depth / eye.distance
-            return PlexampShapeMesh(plane, paint, area: area) { p in
-                eye.place(turn * SIMD3((SIMD2(Float(p.x), Float(p.y)) - middle) * scale + SIMD2(0, down), depth))
-            }
+    override func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
+        turning.step(moment)
+        let w = Float(size.width), h = Float(size.height), short = min(w, h)
+        /// The board's face and the player's are `deep` behind and before the middle it turns about.
+        let deep = short * 0.12, thick = short * 0.07, bevel = thick * 0.22, radius = max(14, bevel + 4), cut = short * 0.02
+        let half = SIMD2(w, h) / 2, reach = Float(PlexampShapeMesh.haloReach)
+        let eye = PlexampEye(centre: half + Float(Self.room), distance: max(w, h) * 2.4)
+        var turn = PlexampEye.turn(x: turning.x, y: turning.y)
+        // At rest the tilt would lift what stands out off the board's top, and to its side: it stands that much lower, and half as far across.
+        let out = PlexampEye.turn(x: Self.rest.x, y: Self.rest.y) * SIMD3(0, 0, 2 * deep), shift = SIMD2(-out.x / 2, -out.y)
+        /// How much larger or smaller a part at `depth` is, to be as large to the eye as it is flat.
+        func scale(_ depth: Float) -> Float { 1 - depth / eye.distance }
+        // As the Solid, smaller where a corner would leave the window in this pose; the soft edges reach furthest.
+        let corners = [-deep - thick, -deep, deep].flatMap { z in
+            [Float(-1), 1].flatMap { x in [Float(-1), 1].map { y in turn * SIMD3(((half + reach) * scale(z) + (z > 0 ? simd_abs(shift) : .zero)) * SIMD2(x, y), z) } }
         }
-        let whole = CGRect(origin: .zero, size: size)
-        // Beside each other the player and the queue have a depth each; one over the other they are one page.
-        var player = whole
-        if let column = moment.column { player = CGRect(x: column.minX > 0 ? 0 : column.maxX, y: 0, width: size.width - column.width, height: size.height) }
-        let queue = moment.column ?? whole, ahead = moment.column == nil ? deep * 0.7 : deep * 0.2
-        // Each part's shadow is close behind it: further back, a turn slides it out as a second copy of the words. The box's
-        // own is drawn here too, as the pointer turns the box all the time and the window's shadow comes a moment late.
-        let gap = deep * 0.15
-        return [layer(.backdrop, .shadow, whole, depth: -deep, down: 5), layer(.backdrop, .panel(whole, radius: 14), whole, depth: -deep),
-                layer(.queue, .shadow, queue, depth: ahead - gap, down: 5), layer(.player, .shadow, player, depth: deep * 0.7 - gap, down: 5),
-                layer(.queue, .plane, queue, depth: ahead), layer(.player, .plane, player, depth: deep * 0.7)]
+        turn *= eye.scale(corners, within: eye.centre)
+
+        /// A little smaller than the board, or a turn would soon put its words past it.
+        func layer(_ plane: PlexampPlane.Kind, _ paint: PlexampShapeMesh.Paint, _ area: CGRect, depth: Float) -> PlexampShapeMesh {
+            PlexampShapeMesh(plane, paint, area: area) { p in eye.place(turn * SIMD3((SIMD2(Float(p.x), Float(p.y)) - half) * scale(depth) * 0.94 + shift, depth)) }
+        }
+        let whole = CGRect(origin: .zero, size: size), isInFront = eye.sees(turn * SIMD3(0, 0, deep), facing: turn * SIMD3(0, 0, 1))
+        // The queue and the player at one depth, or a turn would hide a part of the one behind the other, and take its clicks.
+        // What is solid on them is cut out thick: its dark sides, as copies of it under a point and a half apart, under its face. From behind only they show.
+        let copies = Int((cut / 1.5).rounded(.up)), planes = [PlexampPlane.Kind.queue, .player]
+        let sides = (0..<copies).flatMap { i in planes.map { layer($0, .side, whole, depth: deep - cut * (1 - Float(i) / Float(copies))) } }
+        // Their shadow is close behind: further back, a turn slides it out as a second copy of the words.
+        let objects = isInFront ? planes.map { layer($0, .shadow, whole, depth: deep - cut * 1.6) } + sides + planes.map { layer($0, .plane, whole, depth: deep) } : sides.reversed()
+
+        let grown = scale(-deep), bw = w * grown, bh = h * grown, middle = turn * SIMD3(0, 0, -deep - thick / 2)
+        var board = [PlexampSolid.rim(.backdrop, bw, bh, thick: thick, bevel: bevel, radius: radius, eye, turn, at: middle) { edge, _ in edge / grown + half }]
+        for side: Float in [1, -1] {
+            let normal = turn * SIMD3(0, 0, side)
+            guard eye.sees(middle + normal * thick / 2, facing: normal) else { continue }
+            let light = PlexampEye.light(simd_normalize(normal)) * 0.5
+            let vertices = [SIMD2<Float>(0, 0), SIMD2(1, 0), SIMD2(0, 1), SIMD2(1, 1)].map { at -> PlexampShapeMesh.Vertex in
+                let p = SIMD3((at.x - 0.5) * (bw - 2 * bevel) * side, (at.y - 0.5) * (bh - 2 * bevel), side * thick / 2)
+                return .init(place: eye.place(middle + turn * p), flat: at * half * 2, light: light)
+            }
+            board.append(PlexampShapeMesh(side > 0 ? .backdrop : .cover, .panel(whole, radius: radius - bevel), vertices, PlexampShapeMesh.grid(columns: 1, rows: 1)))
+        }
+        return isInFront ? board + objects : objects + board
     }
 }

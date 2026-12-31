@@ -351,7 +351,9 @@ final class PlexampSkinMainView: NSView {
         let pixelRatio = Self.pixelRatio(backing: Double(window?.backingScaleFactor ?? 2), resizing: inLiveResize), size = bounds.size
         // Under a title bar (none in full screen) the skin keeps clear of Plexamp's band, not the system's height.
         let titled = window.map { $0.frame.height > $0.contentLayoutRect.height } ?? false
-        stage.topInset = titled ? PlexampSkinStage.desktopTopInset : 0
+        // A shape has the band too, or the skin would sit too high on it.
+        stage.topInset = titled || shape != .boxed ? PlexampSkinStage.desktopTopInset : 0
+        stage.hasHostClose = shape == .boxed
         needsFrame = false
         inFlight = true
         drawnSize = size
@@ -388,7 +390,7 @@ final class PlexampSkinMainView: NSView {
         defer { movedAt = now }
         var accent = SIMD4<Double>(repeating: 0.8)
         if case .color(let c) = machine.inputs["artAccent"] { accent = PlexampColor.channels(c) }
-        return PlexampShapeMoment(elapsed: now - movedAt, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect, column: shown?.layout.column, progress: machine.inputs["progress"].number, loudness: host.loudness,
+        return PlexampShapeMoment(elapsed: now - movedAt, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect, progress: machine.inputs["progress"].number, loudness: host.loudness,
                                   accent: SIMD3(Float(accent.x), Float(accent.y), Float(accent.z)),
                                   isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
@@ -494,7 +496,8 @@ final class PlexampSkinMainView: NSView {
     /// Scrolls the page up into the queue, or back to the player (the `queue` key, skins.md § Actions);
     /// beside the player the queue already shows; NullPlayer's playlist where the skin draws none.
     func toggleQueue() {
-        if turnShape() { return }
+        // The Diorama's queue is on its front.
+        if shape != .diorama, turnShape() { return }
         guard shown?.hasQueue == true else {
             WindowManager.shared.togglePlaylist()
             return

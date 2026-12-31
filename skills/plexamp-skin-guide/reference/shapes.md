@@ -10,7 +10,7 @@ opaque window and the only thing the oracle can judge; everything here leaves it
 | the shapes: name, room round the player, where their meshes go, the listener's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
 | a frame in planes: backdrop, player, queue | `PlexampSkinStage.planes`, `PlexampSkin/Shape/PlexampPlanes.swift`, `PlexampPass` |
 | meshes, and the way through them and back | `PlexampSkin/Shape/PlexampShapeMesh.swift` |
-| a shape that moves, what it is told of the music, and its own presses and drags (`press`, `drag`, `release`, `look`; the view knows no shape's) | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift`, `PlexampTurning.swift`, `PlexampDiorama.swift` |
+| a shape that moves, what it is told of the music, and its own presses and drags (`press`, `drag`, `release`; the view knows no shape's) | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift`, `PlexampTurning.swift`, `PlexampDiorama.swift` |
 | the planes drawn on the meshes | `PlexampSkin/Shape/PlexampShapeRenderer.swift` |
 | the window, its docking, full screen and saved frame | `PlexampSkinMainWindowController.wearShape`, `playerFrame` |
 | pointer, menus, VoiceOver, shadow | `Windows/PlexampSkin/Shape/PlexampSkinMainView+Shape.swift` |
@@ -79,20 +79,27 @@ plane halfway between the two the eye is on. Its room is 152 points, as a wide s
 grow with the player, so the slab is drawn smaller in a pose that would take a corner out of the window (`PlexampEye.scale`), and the sleeve in a large
 window or a low wide one (the Gatefold's `scale`). All 101 skins were rendered on 2026-12-30 and a sample looked at.
 
+**The top band:** a shape gives the skin the 28 points Boxed has under its traffic lights (`topInset`), without the desktop's round close button
+(`hasHostClose`). Without them every skin sat high, its top against the edge and its bottom empty. A halved shape's queue
+keeps 3% of its face clear on each side, off the hinge and the rounded edge, and its own two side margins are made alike
+(`isOnOwnFace`): most skins leave out the left one beside the player (`styleBeside`), as Plexamp shows in Boxed.
+
 ## Diorama
 
-Past `PlexampEye.fullSize` on the longer side the depth and the turn shrink by `PlexampEye.fit`, so the projected edges of the
-backdrop, its shadow and the planes stay in the room (checked at 2400×1280 by `testTheSolidShapesStayInTheirWindow`). Its room is 100
-points: at 80, a near-square player's shadow reached 5 to 18 points past the window at corner poses, which the near-square test
-(`testTheSolidShapesStayInANearSquareWindow`) catches. A sweep from 200 to 2000 points, squares and 0.8 and 1.25 aspects, stays in.
+The backdrop on the front of a thick board (`PlexampSolid.rim`), the cover on its back, and the queue and the player standing out
+in front of it. It is turned by hand all the way round and flipped by a double click, as Solid (`PlexampFlippedMotion` is
+both), so a plain drag no longer moves the window; until 2026-12-31 it leant 15 degrees after the pointer. The skin's `queue` key
+isn't a flip here, as the queue is on the front. Its window is fitted as Gatefold's is.
 
-The backdrop as a panel behind, the queue a little and the player well in front of it, each as large to the eye as it is
-flat, turned at most 15 and 10 degrees towards the pointer (`look(from:)`) and back to its resting place when it leaves.
-Beside each other the player's mesh and the queue's are cut at the column (`PlexampShapeMoment.column`), so a press on the one
-in front needn't go on to one behind. Each part's shadow lies close behind it, or a turn slides it out as a second copy of the
-words; the box's own is a mesh too, not `SkinWindowShadow`, whose outline is always late for a box that turns with the pointer
-(`drawsShadow`; the 16 points it reaches take clicks). It doesn't turn while a button is held, so a seek stays under the pointer. The
-mockup's drifting dust is left out, as is the Mac's own tilt. All 101 skins were rendered on 2026-12-30 and a sample looked at.
+- **Cut out thick:** what is solid on the two planes has dark sides, copies of the plane a point and a half apart (`Paint.side`). Only what
+  is by a part some 20 points across, told by the shadow's blur: sides under words smear them.
+- **One depth** for the queue and the player: with one behind the other, a turn hid a strip of the queue and took its clicks.
+- The shadow lies close behind, or a turn slides it out as a second copy of the words.
+- Bare board is no point of the player (`flat(at:)`), as what is beside it there is another control's place. From behind only
+  the sides are drawn, so nothing hidden is found.
+- It is drawn smaller in a pose that would leave the window (`PlexampEye.scale`), as Solid.
+- What stands out is set lower on the board, and to the side, by what the resting tilt shifts it (`shift`), or it hangs over the top.
+- A cover much narrower than its face is shown whole, over itself darkened (`drawCover`).
 
 ## Scatter
 
@@ -138,7 +145,7 @@ with test windows, by `NSWindow.windowNumber(at:belowWindowWithWindowNumber:)` a
 
 So a shape is drawn off-screen and shown as Boxed's frames are, its window is borderless, and its controls are small
 subviews. **Never give the player a `CAMetalLayer`, an `MTKView` or a full-size sublayer.** Any alpha at all, 1/255 too, is
-the window's: a soft edge or a halo takes clicks, so a shadow is `SkinWindowShadow`'s own window, but for Diorama and Scatter, whose parts move (`drawsShadow`).
+the window's: a soft edge or a halo takes clicks, so a shadow is `SkinWindowShadow`'s own window, but for Scatter, whose parts move (`drawsShadow`).
 A control takes clicks all over, its clear parts too: `padControls` lays black at 1/255 under each one's frame, or a queue
 row would be missed between its words and the click go to the app behind. Not under one over half the player.
 `ignoresMouseEvents` is never written on a skin's window: written once, even `false`, it ends all this for good.
@@ -168,7 +175,7 @@ row would be missed between its words and the click go to the app behind. Not un
   could hold a drag of the player in place, as it moves along and is snapped to. A macOS window's frame is
   always a rectangle, so the Scatter's gaps are in the box. Song-shaped docks by the player's
   frame, which its outline stands out from: docked by the outline's peaks, a window would have a gap to the rest of it.
-- **A shaped window** (`PlexampFittedWindow`, `fitsWindow`; so far the Gatefold): still, the window is the picture's box and has its real outline,
+- **A shaped window** (`PlexampFittedWindow`, `fitsWindow`; the Gatefold and the Diorama so far): still, the window is the picture's box and has its real outline,
   by the window server's private `SLSSetWindowShape`; nothing public does it. The player's view keeps its size and reaches past the window
   (`PlexampWindowContent.trim`), so nothing is drawn anew. Before a frame with other meshes the window has its room back. Measured:
   - The outline must touch all four of the window's edges. One that doesn't jumps by its inset when the window moves, and takes no clicks.

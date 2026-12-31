@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// A solid shape turned by hand (Solid, Gatefold): how far, and how it runs on once let go. Still until then, and it stays
+/// A solid shape turned by hand (Solid, Gatefold, Diorama): how far, and how it runs on once let go. Still until then, and it stays
 /// as it is left.
 struct PlexampTurning {
     /// In degrees, as `PlexampEye.turn`.
@@ -82,4 +82,49 @@ struct PlexampTurning {
 /// A shape turned by dragging it.
 protocol PlexampTurnedMotion: PlexampShapeMotion {
     var turning: PlexampTurning { get set }
+}
+
+/// A shape with a front and a back: a drag turns it, and a double click flips it over (Solid, Diorama).
+class PlexampFlippedMotion: PlexampTurnedMotion {
+    /// The pose it starts in and flips back to, in degrees: turned enough for its side to show.
+    private let rest: (x: Double, y: Double)
+    var turning: PlexampTurning
+
+    init(rest: (x: Double, y: Double)) {
+        self.rest = rest
+        turning = PlexampTurning(x: rest.x, y: rest.y, steepest: 40)
+    }
+
+    func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] { [] }
+
+    var turnTitle: String? { "Turn Over" }
+    var isTurnedOver: Bool { cos((turning.goal?.y ?? turning.y) * .pi / 180) < 0 }
+
+    func turnOver() {
+        turning.go(toX: rest.x, y: (((turning.goal?.y ?? turning.y) - rest.y) / 180).rounded() * 180 + 180 + rest.y)
+    }
+
+    /// Where the press began: a drag turns it only once the pointer is 4 points from there, so a double click's flip runs on.
+    private var pressedAt: CGPoint?
+
+    /// A drag turns it, and a double click flips it.
+    func press(_ pointer: PlexampShapePointer) -> Bool {
+        turning.hold(pointer)
+        pressedAt = pointer.screen
+        if pointer.clicks == 2 { turnOver() }
+        return true
+    }
+    func drag(_ pointer: PlexampShapePointer) {
+        if let from = pressedAt {
+            guard hypot(pointer.screen.x - from.x, pointer.screen.y - from.y) > 4 else { return }
+            pressedAt = nil
+            turning.hold(pointer)
+            return
+        }
+        turning.drag(pointer)
+    }
+    func release(_ pointer: PlexampShapePointer) {
+        pressedAt = nil
+        if turning.goal == nil { turning.release(pointer) }
+    }
 }

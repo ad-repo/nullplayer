@@ -13,7 +13,7 @@ enum PlexampSkinShape: String, CaseIterable {
     case solid
     /// A record's sleeve that opens and shuts (`PlexampGatefold`).
     case gatefold
-    /// Its layers at depths of their own, seen from where the pointer is (`PlexampDiorama`).
+    /// Its layers cut out in front of a board, turned by hand (`PlexampDiorama`).
     case diorama
     /// Cut into pieces, each left where it is dragged (`PlexampScatter`).
     case scatter
@@ -55,7 +55,7 @@ enum PlexampSkinShape: String, CaseIterable {
     }
 
     /// Whether a plain drag is the shape's own (it turns, folds or moves a piece), so ⌘-drag moves the window, as for the cube.
-    var takesDrags: Bool { isHalved || self == .scatter }
+    var takesDrags: Bool { isHalved || self == .diorama || self == .scatter }
 
     /// Whether the flat player is two halves side by side, the player and its queue, each to go on a face of its own.
     var isHalved: Bool { self == .solid || self == .gatefold }
@@ -101,10 +101,10 @@ enum PlexampSkinShape: String, CaseIterable {
     }
 
     /// Whether its window is no bigger than what is seen while it is still (`PlexampSkinMainView.fitWindow`).
-    var fitsWindow: Bool { self == .gatefold }
+    var fitsWindow: Bool { self == .gatefold || self == .diorama }
 
     /// Whether its shadow is among its meshes, in place of the window's.
-    var drawsShadow: Bool { self == .diorama || self == .scatter }
+    var drawsShadow: Bool { self == .scatter }
 
     /// How often the outline is to be taken again for the shadow; nil for one that changes only with the window's size, or as
     /// the shape moves, which hides the shadow until it is still (`PlexampSkinMainView.settle`): one taken now and then trails behind.

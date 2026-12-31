@@ -141,8 +141,8 @@ final class PlexampGatefold: PlexampTurnedMotion {
             }
             return meshes
         }
-        let left = page(isRight: false, leftMiddle, turn, inside: [(0, -0.5), (0.18, 0), (1, 0)], outside: [(0, -0.2), (0.4, -0.25), (1, -0.4)])
-        let right = page(isRight: true, rightMiddle, turn * hinge, inside: [(0, -0.55), (0.2, -0.04), (1, 0)], outside: [(0, -0.18), (0.6, 0), (1, 0.05)])
+        let left = page(isRight: false, leftMiddle, turn, inside: [(0, -0.42), (0.09, 0), (1, 0)], outside: [(0, -0.2), (0.4, -0.25), (1, -0.4)])
+        let right = page(isRight: true, rightMiddle, turn * hinge, inside: [(0, -0.46), (0.09, -0.04), (1, 0)], outside: [(0, -0.18), (0.6, 0), (1, 0.05)])
         isShowingCover = right.last?.plane == .cover
         let ends = [-h / 2, h / 2].map { y -> SIMD2<Float> in
             let p = eye.place(turn * (rightMiddle - middle + hinge * SIMD3(half / 2, y, 0)))

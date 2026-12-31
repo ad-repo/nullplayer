@@ -55,8 +55,9 @@ final class PlexampScene {
 
     /// `topInset`: the band at the window's top a `safe` node keeps clear of, in the tree's points (on the
     /// desktop the traffic lights'); `padsTop` pads the whole tree clear of it (the queue's column).
+    /// `isOnOwnFace`: the column is a shape's face, so its side margins are alike: beside the player most skins leave out the left one.
     init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double,
-         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false, backdropOnly: Bool = false) {
+         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false, isOnOwnFace: Bool = false, backdropOnly: Bool = false) {
         self.skin = skin
         self.size = size
         self.hoveredEntry = hoveredEntry
@@ -71,6 +72,11 @@ final class PlexampScene {
             if size.height.isFinite { YGNodeStyleSetHeight(y, Float(size.height)) }
             if padsTop, topInset > 0 { Self.addPadding(y, topInset) }
             layout(y, origin: .zero, scene: root)
+            if isOnOwnFace {
+                let side = max(YGNodeLayoutGetPadding(y, YGEdgeLeft), YGNodeLayoutGetPadding(y, YGEdgeRight))
+                for edge in [YGEdgeLeft, YGEdgeRight] { YGNodeStyleSetPadding(y, edge, side) }
+                layout(y, origin: .zero, scene: root)
+            }
             if !padsTop, topInset > 0, Self.clearTopInset(root, inset: topInset) { layout(y, origin: .zero, scene: root) }
             // `step` and `baselineGrid` move texts by margins worked out from this layout; one more lays them out.
             if PlexampBaselines.adjust(root) { layout(y, origin: .zero, scene: root) }

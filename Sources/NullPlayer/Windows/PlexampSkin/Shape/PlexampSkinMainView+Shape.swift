@@ -85,7 +85,6 @@ extension PlexampSkinMainView {
         guard let motion else { return }
         let pointer = event.map(shapePointer)
         if !hasEdgeCursor { if let pointer, motion.grabs(pointer) { NSCursor.resizeLeftRight.set() } else if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() } }
-        if motion.look(pointer) { drawFrame() }
     }
 
     /// Cuts the player up for Scatter by the frame on screen: at first, for another skin or size, and as its layout changes.

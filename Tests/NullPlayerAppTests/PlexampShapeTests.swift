@@ -170,7 +170,6 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(ring.scrub), 0.25, accuracy: 0.02)
         ring.release(top)
         XCTAssertNil(ring.scrub)
-        XCTAssertFalse(PlexampDiorama().press(top), "it has no drag of its own, so the window moves")
     }
 
     /// Its boards leave no holes: not at the hinge between them, nor where a corner's rounding runs to a point.
@@ -232,16 +231,40 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertFalse(try isEdge(under, shut))
     }
 
-    /// From wherever the pointer looks, the player and the queue are found, each where it is drawn, and it comes to rest.
+    /// However it is turned, the player and the queue are found on its front, each where it is drawn, and nothing past them
+    /// on the board; from behind there is the cover alone. It stays as it is left.
     func testEveryControlOfTheDioramaIsReached() throws {
         let set = PlexampDiorama()
-        var moment = PlexampShapeMoment(elapsed: 0.05)
-        moment.column = CGRect(x: 250, y: 0, width: 150, height: 300)
-        for from in [nil, SIMD2(1.0, 1), SIMD2(-1, 1), SIMD2(1, -1), SIMD2(-1, -1)] as [SIMD2<Double>?] {
-            set.look(from: from)
+        let moment = PlexampShapeMoment(elapsed: 0.05)
+        for (x, y) in [(9.0, -24.0), (0, 0), (30, 40), (-30, -40)] {
+            set.turning.go(toX: x, y: y)
             let meshes = (0..<80).map { _ in set.meshes(player: size, moment) }.last!
             XCTAssertEqual(set.meshes(player: size, moment), meshes)
             for x in [20.0, 120, 230, 270, 380] { for y in [10.0, 150, 290] { try assertFound(CGPoint(x: x, y: y), in: meshes) } }
+        }
+        let board = try XCTUnwrap(set.meshes(player: size, moment).first { $0.plane == .backdrop && $0.paint.isPlayer })
+        XCTAssertNil([board].flat(at: try XCTUnwrap([board].shown(CGPoint(x: 200, y: 150)))))
+        set.turning.go(toX: 9, y: -24)
+        XCTAssertFalse(set.isTurnedOver)
+        set.turnOver()
+        XCTAssertTrue(set.isTurnedOver)
+        let back = (0..<80).map { _ in set.meshes(player: size, moment) }.last!
+        XCTAssertEqual(back.last?.plane, .cover)
+        XCTAssertFalse(back.contains { $0.paint == .plane })
+    }
+
+    /// A queue with no left margin beside the player is in the middle of a face of its own.
+    func testTheQueueIsInTheMiddleOfItsFace() throws {
+        let row: [String: Any] = ["type": "box", "style": ["height": 20], "fill": "#ff0000"]
+        let package = try skin("a", root: ["type": "box", "style": ["flex": 1]], below: ["type": "box", "style": ["paddingHorizontal": 24], "styleBeside": ["paddingLeft": 0], "children": [row]])
+        for isHalved in [true, false] {
+            let stage = PlexampSkinStage(skin: package)
+            stage.isHalved = isHalved
+            stage.machine.inputs["beside"] = .bool(true)
+            _ = try XCTUnwrap(stage.planes(window: CGSize(width: 960, height: 540), pixelRatio: 1, isSplit: false))
+            let below = try XCTUnwrap(stage.lastBelow), box = try XCTUnwrap(below.root.children.first).frame
+            XCTAssertEqual(abs(box.minX - (below.size.width - box.maxX)) < 0.6, isHalved, "\(box) in \(below.size)")
+            XCTAssertGreaterThan(below.size.width - box.maxX, 0)
         }
     }
 
@@ -458,7 +481,6 @@ final class PlexampShapeTests: XCTestCase {
             if let turned = motion as? PlexampTurnedMotion { turned.turning.turn(CGVector(dx: 9, dy: frame % 200 < 100 ? 9 : -9), in: 0.02) }
             // Through each fold, turned right round twice at it.
             if let sleeve = motion as? PlexampGatefold { sleeve.bend(from: Double(frame) * 0.45 - 180, by: 0, player: size) }
-            (motion as? PlexampDiorama)?.look(from: SIMD2(frame % 100 < 50 ? 1 : -1, frame < 100 ? 1 : -1))
             for v in motion.meshes(player: size, .init(elapsed: 0.02, aspect: aspect)).flatMap(\.vertices) {
                 past = max(past, -CGFloat(v.shown.x), -CGFloat(v.shown.y), CGFloat(v.shown.x) - window.maxX, CGFloat(v.shown.y) - window.maxY)
             }
@@ -612,7 +634,7 @@ final class PlexampShapeTests: XCTestCase {
         window.contentView = view
         let press = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 300, y: 300), modifierFlags: .command, timestamp: 0,
                                                      windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        for shape in [PlexampSkinShape.solid, .gatefold, .scatter] {
+        for shape in [PlexampSkinShape.solid, .gatefold, .diorama, .scatter] {
             view.shape = shape
             XCTAssertNotNil(view.toolTip)
             let drags = window.drags
@@ -620,7 +642,7 @@ final class PlexampShapeTests: XCTestCase {
             XCTAssertEqual(window.drags, drags + 1, "\(shape)")
             guard case .idle = view.gesture else { return XCTFail("\(shape) took the press") }
         }
-        view.shape = .diorama
+        view.shape = .unboxed
         XCTAssertNil(view.toolTip)
     }
 
@@ -747,8 +769,9 @@ final class PlexampShapeTests: XCTestCase {
         try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
     }
 
-    private func skin(_ name: String, root: [String: Any] = ["type": "box", "style": ["flex": 1]]) throws -> PlexampSkin {
-        let json: [String: Any] = ["format": 0, "name": name, "landscape": "root", "root": root]
+    private func skin(_ name: String, root: [String: Any] = ["type": "box", "style": ["flex": 1]], below: [String: Any]? = nil) throws -> PlexampSkin {
+        var json: [String: Any] = ["format": 0, "name": name, "landscape": "root", "root": root]
+        json["below"] = below
         return try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/\(name).json"), name: name, json: json, root: nil))
     }
 }

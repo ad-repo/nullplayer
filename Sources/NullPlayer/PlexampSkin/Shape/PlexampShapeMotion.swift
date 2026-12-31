@@ -18,8 +18,6 @@ protocol PlexampShapeMotion: AnyObject {
     func press(_ pointer: PlexampShapePointer) -> Bool
     func drag(_ pointer: PlexampShapePointer)
     func release(_ pointer: PlexampShapePointer)
-    /// The pointer moved over the shape, or (nil) left it: true where that changes the shape.
-    func look(_ pointer: PlexampShapePointer?) -> Bool
     /// Where in the track the press has got to, on a part that seeks.
     var scrub: Double? { get }
 
@@ -37,7 +35,6 @@ extension PlexampShapeMotion {
     func press(_ pointer: PlexampShapePointer) -> Bool { false }
     func drag(_ pointer: PlexampShapePointer) {}
     func release(_ pointer: PlexampShapePointer) {}
-    func look(_ pointer: PlexampShapePointer?) -> Bool { false }
     var scrub: Double? { nil }
     var ownRoom: PlexampShapeMargins? { nil }
     func makeRoom(spare: CGFloat) -> Bool { false }
@@ -72,8 +69,6 @@ struct PlexampShapeMoment {
     var elapsed = 0.0
     /// The skin's width by its height, for a shape that takes the skin's own (`PlexampSkin.faceAspect`).
     var aspect = PlexampSkin.plainAspect
-    /// The queue's column of the player as last laid out; nil while it is under the player, or not there.
-    var column: CGRect?
     /// How far through the track, 0 to 1.
     var progress = 0.0
     /// The track's loudness along its length, 0 to 1; empty until it is known, and for a stream.

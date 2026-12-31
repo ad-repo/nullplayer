@@ -26,7 +26,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
     enum ShapeFragment: String, CaseIterable {
         case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
-        case cast = "plexamp_cast_fragment"
+        case cast = "plexamp_cast_fragment", side = "plexamp_side_fragment"
     }
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
@@ -103,6 +103,22 @@ final class PlexampShaderPipelines: @unchecked Sendable {
         fragment float4 plexamp_shape_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             return plane.sample(s, in.flat);
+        }
+        // A cut-out's side: dark, and only of what is solid, as many lie one over another; words, which they would smear, have none:
+        // what isn't by a part some 20 points across. `value`: how far the blur goes past the plane, and 8 points, in planes.
+        fragment float4 plexamp_side_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], texture2d<float> blur [[texture(1)]],
+                                              constant float4 &value [[buffer(0)]]) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            float4 c = plane.sample(s, in.flat);
+            // Most of a player is bare, and each copy is as large as all of it.
+            if (c.a <= 0.5) discard_fragment();
+            float body = 0;
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+                body = max(body, blur.sample(s, (in.flat + float2(x, y) * value.zw + value.xy) / (1 + 2 * value.xy)).a);
+            float a = smoothstep(0.5, 0.9, c.a) * smoothstep(0.58, 0.68, body);
+            // In the blur's colours: a picture's own would repeat in streaks.
+            float4 near = blur.sample(s, (in.flat + value.xy) / (1 + 2 * value.xy));
+            return float4(near.rgb / max(near.a, 0.01) * 0.42 * a, a);
         }
         // `value`: how far the blur goes past the plane, in planes, and 1 for a shadow.
         fragment float4 plexamp_halo_fragment(Corner in [[stage_in]], texture2d<float> backdrop [[texture(0)]],

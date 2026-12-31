@@ -61,12 +61,12 @@ final class PlexampPlanesTests: XCTestCase {
                 }
                 // Each shape a second into its motion, a third of the way through a track that swells three times.
                 let wave = (0..<PlexampSongRing.count).map { 0.5 + 0.3 * sin(Double($0) / 21) + 0.2 * sin(Double($0 * $0)) }
-                let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, column: shaped.layout?.column, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
+                let moment = PlexampShapeMoment(elapsed: 1, aspect: shaped.skin.faceAspect, progress: 0.33, loudness: wave, accent: SIMD3(1, 0.2, 0.33))
                 let shapes = env["PLEXAMP_RENDER_SHAPES"].map { Set($0.split(separator: ",").map(String.init)) }
-                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.gatefold, "Behind"), (.gatefold, "Round"), (.diorama, ""), (.diorama, "Left"), (.diorama, "Right"), (.scatter, ""), (.scatter, "Unboxed")]
+                for (shape, pose) in [(PlexampSkinShape.unboxed, ""), (.songShaped, ""), (.solid, ""), (.solid, "Back"), (.gatefold, ""), (.gatefold, "Shut"), (.gatefold, "Behind"), (.gatefold, "Round"), (.diorama, ""), (.diorama, "Left"), (.diorama, "Back"), (.scatter, ""), (.scatter, "Unboxed")]
                     where shapes?.contains(shape.rawValue) ?? true {
                     let motion = shape.motion()
-                    if pose == "Back" { (motion as? PlexampSolid)?.turnOver() }
+                    if pose == "Back" { motion?.turnOver() }
                     if pose == "Shut" { (motion as? PlexampGatefold)?.turnOver() }
                     if pose == "Behind" { (motion as? PlexampGatefold)?.bend(from: 130, by: 0, player: Self.size) }
                     if pose == "Round" { (motion as? PlexampGatefold)?.turning.go(toX: 10, y: 205) }
@@ -74,14 +74,15 @@ final class PlexampPlanesTests: XCTestCase {
                     scatter?.isUnboxed = pose == "Unboxed"
                     scatter?.cut(areas, skin: name, size: Self.size, left: [])
                     _ = scatter?.makeRoom(spare: 0)
-                    if !pose.isEmpty { (motion as? PlexampDiorama)?.look(from: pose == "Left" ? SIMD2(-1, -1) : SIMD2(1, 1)) }
+                    if pose == "Left" { (motion as? PlexampDiorama)?.turning.go(toX: -12, y: 38) }
                     for _ in 0..<60 { _ = motion?.meshes(player: Self.size, moment) }
                     let meshes = motion?.meshes(player: Self.size, moment) ?? shape.meshes(player: Self.size)
                     let room = scatter?.margins ?? .init(shape.room)
                     let window = CGSize(width: Self.size.width + room.left + room.right, height: Self.size.height + room.top + room.bottom)
                     let own = try stage(), flat = shape.flat(player: Self.size, aspect: shaped.skin.faceAspect), isSplit = !shape.isHalved && !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }
                     own.isHalved = shape.isHalved
-                    guard let planes = isSplit ? planes : own.planes(window: flat, pixelRatio: 1, isSplit: false, hasCover: meshes.contains { $0.plane == .cover }),
+                    (own.topInset, own.hasHostClose) = (PlexampSkinStage.desktopTopInset, false)
+                    guard let planes = own.planes(window: flat, pixelRatio: 1, isSplit: isSplit, hasCover: meshes.contains { $0.plane == .cover }),
                           let surface = state.surface(planes, on: meshes, player: flat, window: window, pixelRatio: 1),
                           let picture = PlexampSkinMainView.picture(surface) else { continue }
                     try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(shape)\(pose).png"))

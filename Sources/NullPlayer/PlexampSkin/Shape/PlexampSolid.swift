@@ -4,48 +4,15 @@ import simd
 
 /// The Solid shape: a thick slab with the player on its front and the queue on its back. It is still until it is turned
 /// by hand or flipped over, and stays as it is left.
-final class PlexampSolid: PlexampTurnedMotion {
+final class PlexampSolid: PlexampFlippedMotion {
     static let room: CGFloat = 72
-    /// The pose it starts in and flips back to, in degrees: turned enough for its side to show.
-    private static let rest = (x: 7.0, y: -26.0)
 
-    var turning = PlexampTurning(x: rest.x, y: rest.y, steepest: 40)
+    init() { super.init(rest: (x: 7, y: -26)) }
 
     /// The slab's size for a player of `size`: `aspect` times as wide as tall, or narrower with its window.
     static func body(_ size: CGSize, aspect: Double) -> CGSize { CGSize(width: min(size.width, (size.height * aspect).rounded()), height: size.height) }
 
-    var turnTitle: String? { "Turn Over" }
-    var isTurnedOver: Bool { cos((turning.goal?.y ?? turning.y) * .pi / 180) < 0 }
-
-    func turnOver() {
-        turning.go(toX: Self.rest.x, y: (((turning.goal?.y ?? turning.y) - Self.rest.y) / 180).rounded() * 180 + 180 + Self.rest.y)
-    }
-
-    /// Where the press began: a drag turns it only once the pointer is 4 points from there, so a double click's flip runs on.
-    private var pressedAt: CGPoint?
-
-    /// A drag turns it, and a double click flips it.
-    func press(_ pointer: PlexampShapePointer) -> Bool {
-        turning.hold(pointer)
-        pressedAt = pointer.screen
-        if pointer.clicks == 2 { turnOver() }
-        return true
-    }
-    func drag(_ pointer: PlexampShapePointer) {
-        if let from = pressedAt {
-            guard hypot(pointer.screen.x - from.x, pointer.screen.y - from.y) > 4 else { return }
-            pressedAt = nil
-            turning.hold(pointer)
-            return
-        }
-        turning.drag(pointer)
-    }
-    func release(_ pointer: PlexampShapePointer) {
-        pressedAt = nil
-        if turning.goal == nil { turning.release(pointer) }
-    }
-
-    func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
+    override func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
         turning.step(moment)
         let body = Self.body(size, aspect: moment.aspect), w = Float(body.width), h = Float(body.height)
         let thick = min(w, h) * 0.12, bevel = thick * 0.22, radius = min(w, h) * 0.09

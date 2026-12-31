@@ -32,7 +32,8 @@ struct PlexampWindowLayout {
         var player = CGRect(origin: .zero, size: window), column: CGRect?
         if isHalved {
             player.size.width /= 2
-            if queueAt.isBeside { column = player.offsetBy(dx: player.width, dy: 0) }
+            // Clear of the hinge and of the face's rounded edge.
+            if queueAt.isBeside { column = player.offsetBy(dx: player.width, dy: 0).insetBy(dx: (player.width * 0.03).rounded(), dy: 0) }
         } else if queueAt.isBeside {
             func width(_ playerScale: CGFloat) -> CGFloat {
                 Self.columnWidth(skin, window, playerScale: playerScale, wholeScale: CGFloat(whole.scale))

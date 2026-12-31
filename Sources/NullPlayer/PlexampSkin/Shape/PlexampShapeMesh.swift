@@ -34,6 +34,8 @@ struct PlexampShapeMesh: Equatable {
         case halo
         /// The shadow of what is on the plane, soft.
         case shadow
+        /// What is on the plane as a dark solid: the sides of a cut-out, many of them one behind another.
+        case side
         /// The soft shadow of a `panel` alone, reaching `haloReach` past it.
         case cast(CGRect, radius: Float)
         /// An area of the flat player, as a face of a solid or a piece: its corners rounded by `radius`, and lit.
@@ -47,7 +49,7 @@ struct PlexampShapeMesh: Equatable {
         var isPlayer: Bool {
             switch self {
             case .plane, .panel: return true
-            case .ground, .halo, .shadow, .cast, .edge, .colour: return false
+            case .ground, .halo, .shadow, .side, .cast, .edge, .colour: return false
             }
         }
         /// Whether it is drawn from the plane blurred, and reaches past it.
@@ -126,9 +128,10 @@ extension [PlexampShapeMesh] {
 
     /// The point of the flat player under a window point, on the mesh drawn last there, and the triangle it is on. With
     /// `held` (a drag), the point is on that triangle, wherever the pointer is, so a seek dragged past the edge or over
-    /// another piece stays with its own part; nil without one, and on the cover, which hides what is under it.
+    /// another piece stays with its own part; nil without one, and on the cover or bare backdrop, which
+    /// no control is on.
     func flat(at point: CGPoint, held: Grip? = nil) -> (point: CGPoint, grip: Grip)? {
-        top(at: point, held: held).flatMap { self[$0.grip.mesh].plane == .cover ? nil : $0 }
+        top(at: point, held: held).flatMap { [.cover, .backdrop].contains(self[$0.grip.mesh].plane) ? nil : $0 }
     }
 
     /// The same, on the cover too: a point of its picture there.

@@ -16,6 +16,8 @@ final class PlexampSkinStage {
     /// Window points at the top kept clear for the window's controls: the desktop's traffic lights
     /// (`desktopTopInset`), 0 without them.
     var topInset: CGFloat = 0
+    /// Whether a skin without a `close` key gets the desktop's (`drawHostClose`): not in a shape, which has no window corner.
+    var hasHostClose = true
     /// The traffic lights' band in Plexamp's window, measured with a probe skin: 28 points, whatever height the
     /// system's own title bar is (32 points on current macOS).
     static let desktopTopInset: CGFloat = 28
@@ -130,7 +132,7 @@ final class PlexampSkinStage {
     /// white down chevron). Only in a window with the traffic lights' band (`topInset`), as on the desktop.
     private func drawHostClose(_ scene: PlexampScene, window: CGSize, _ ctx: CGContext) {
         hostCloseRect = nil
-        guard topInset > 0 else { return }
+        guard topInset > 0, hasHostClose else { return }
         var hasClose = false
         scene.visit { if $0.type == "button", $0.node.properties["action"] as? String == "close" { hasClose = true } }
         guard !hasClose else { return }
@@ -160,7 +162,7 @@ final class PlexampSkinStage {
     }
 
     /// The same frame in planes, for a shape: its backdrop, its player and its queue, each on a clear picture of its own, or
-    /// (`isSplit` false) all on the `whole` one. `hasCover`: and the cover, as big as a half.
+    /// (`isSplit` false) all on the `whole` one. `hasCover`: and the cover, as big as the face it is on.
     func planes(window: CGSize, pixelRatio: Double, isSplit: Bool = true, hasCover: Bool = false) -> PlexampPlanes? {
         var planes = PlexampPlanes()
         let (w, h) = Self.pixels(window, pixelRatio)
@@ -183,7 +185,7 @@ final class PlexampSkinStage {
             // No queue to show: the cover is on its face.
             drawCover(in: CGRect(x: window.width / 2, y: 0, width: window.width / 2, height: window.height), whole.context)
         }
-        if hasCover { planes.add(coverPlane(width: w / 2, height: h), as: .cover) }
+        if hasCover { planes.add(coverPlane(width: isHalved ? w / 2 : w, height: h), as: .cover) }
         return planes
     }
 
@@ -198,7 +200,8 @@ final class PlexampSkinStage {
         return plane
     }
 
-    /// Fills `rect` with the cover, its middle where the shapes differ; dark with none.
+    /// Fills `rect` with the cover, its middle where the shapes differ, and the whole of it over that, darkened, where they
+    /// differ much; dark with none.
     private func drawCover(in rect: CGRect, _ ctx: CGContext) {
         ctx.saveGState()
         defer { ctx.restoreGState() }
@@ -206,13 +209,20 @@ final class PlexampSkinStage {
         ctx.setFillColor(CGColor(gray: 0.12, alpha: 1))
         ctx.fill(rect)
         guard let cover = content.cover, cover.width > 0, cover.height > 0 else { return }
-        let scale = max(rect.width / CGFloat(cover.width), rect.height / CGFloat(cover.height))
-        let size = CGSize(width: CGFloat(cover.width) * scale, height: CGFloat(cover.height) * scale)
+        let fills = [rect.width / CGFloat(cover.width), rect.height / CGFloat(cover.height)].sorted()
         ctx.interpolationQuality = .high
         // Core Graphics draws a picture upright only with y up.
         ctx.translateBy(x: rect.midX, y: rect.midY)
         ctx.scaleBy(x: 1, y: -1)
-        ctx.draw(cover, in: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
+        func draw(_ scale: CGFloat) {
+            let size = CGSize(width: CGFloat(cover.width) * scale, height: CGFloat(cover.height) * scale)
+            ctx.draw(cover, in: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
+        }
+        draw(fills[1])
+        guard fills[1] > fills[0] * 1.25 else { return }
+        ctx.setFillColor(CGColor(gray: 0, alpha: 0.6))
+        ctx.fill(CGRect(x: -rect.width / 2, y: -rect.height / 2, width: rect.width, height: rect.height))
+        draw(fills[0])
     }
 
     /// Lays the faintest black there is under every control, all over it: macOS gives a click on a clear pixel to the
@@ -365,7 +375,7 @@ final class PlexampSkinStage {
         let s = surface.scale
         lastBelow = tree.below.map {
             PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s), content: content,
-                         pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true)
+                         pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true, isOnOwnFace: isHalved)
         }
         belowHeight = 0
         guard let below = lastBelow else { return }
@@ -382,7 +392,7 @@ final class PlexampSkinStage {
     private func paintColumnBackdrop(_ tree: PlexampSkin.Tree, column: CGRect, isSplit: Bool, on surface: Surface) {
         let json = skin.package.json, ctx = surface.cg, s = surface.scale
         let backdrop = (json["queueBackdrop"] as? String) ?? "continue"
-        guard isSplit || backdrop != "own" else { return }
+        guard isSplit || isHalved || backdrop != "own" else { return }
         let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: surface.window.width / s, height: surface.window.height / s),
                                  content: content, pixelRatio: surface.pixelScale, backdropOnly: true)
         // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),
@@ -396,6 +406,8 @@ final class PlexampSkinStage {
         // The scrim is the below tree's own fill and backdropBlur while it's beside, unless that tree has its own.
         let below = tree.below?.properties
         guard backdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil else { return }
+        // The queue's whole face, past the column's margins.
+        let column = isHalved ? CGRect(x: surface.window.width / 2, y: 0, width: surface.window.width / 2, height: surface.window.height) : column
         let blur = (json["queueScrimBlur"] as? NSNumber)?.doubleValue ?? 20
         if blur > 0.01 { renderer.drawBackdropBlur(frame: column, radius: 0, amount: blur, key: "queue scrim", PlexampDrawContext(cg: ctx, pixelScale: surface.pixelScale)) }
         ctx.setFillColor(PlexampRenderer.cg((json["queueScrim"] as? String).flatMap(PlexampColorLiteral.parseString) ?? 0x8000_0000))

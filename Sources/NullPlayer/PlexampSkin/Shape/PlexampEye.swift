@@ -15,10 +15,6 @@ struct PlexampEye {
     /// Whether a surface at `p` facing `normal` is seen from its front.
     func sees(_ p: SIMD3<Float>, facing normal: SIMD3<Float>) -> Bool { simd_dot(normal, SIMD3(0, 0, distance) - p) > 0 }
 
-    /// A shape's room doesn't grow with the player, but how far its corners reach does. Up to this many points on the
-    /// longer side they fit; `fit` is a larger player's share of that.
-    static let fullSize: CGFloat = 960
-    static func fit(_ size: CGSize) -> CGFloat { min(1, fullSize / max(size.width, size.height, 1)) }
     /// The most `points` can be scaled by, about the middle, and stay within `half` a window of it as the eye sees them; 1 where they do.
     func scale(_ points: [SIMD3<Float>], within half: SIMD2<Float>) -> Float {
         points.reduce(1) { most, p in
