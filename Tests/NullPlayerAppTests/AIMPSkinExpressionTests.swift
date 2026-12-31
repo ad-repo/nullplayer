@@ -64,6 +64,15 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertEqual(AIMPSkinExpression.evaluate("2 * (not value) + 1", value: 0), 3)
     }
 
+    /// Comparisons chain left to right, each 0 or 1 against the next: Luminescence's
+    /// `Value1 = Value2 =Value3` shows its playlist's backing (#1383).
+    func testComparisonsChainLeftToRight() {
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value = 2 = 1", value: 2), 1)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value = 2 = 1", value: 3), 0)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value = 2 =0", value: 3), 1)
+        XCTAssertNil(AIMPSkinExpression("value = 2 ="))
+    }
+
     /// A `not` right after an operator binds to its operand alone. Not measured in AIMP: no corpus
     /// skin writes one unbracketed; this pins the parser's fallback, not AIMP's rule.
     func testNotAfterAnOperatorBindsToItsOperand() {

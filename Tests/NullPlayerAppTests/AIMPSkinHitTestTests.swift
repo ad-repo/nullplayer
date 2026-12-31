@@ -26,6 +26,33 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTarget.topmost([options, about], at: CGPoint(x: 285, y: 134))?.name, "About", "no picture: its rect")
     }
 
+    /// A left press on a text with a `PopupMenu` reaches the key under it, a right click the text (J.R
+    /// Black on Black's menu keys, #1379); on one with no key under it, or on a panel, neither passes.
+    @MainActor func testALeftPressGoesThroughALabelToTheKeyUnderIt() throws {
+        func menu(_ x: Int) -> String {
+            #"<property name="PopupMenu" value="pmMain"/><property name="PlaceInfo" margins="\#(x),0,0,0" Size="40,20"/>"#
+        }
+        func key(_ x: Int) -> String {
+            #"<control class="Button" name="Key\#(x)"><properties><property name="Bindings"><link Source="acPlayerPlay" TargetPin="Action"/></property><property name="PlaceInfo" margins="\#(x),0,0,0" Size="40,20"/></properties></control>"#
+        }
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="200,20"/></properties>
+          <controls>\(key(0))\(key(100))
+            <control class="TextDisplay" name="Open"><properties><property name="Caption" value="Open"/>\(menu(0))</properties></control>
+            <control class="TextDisplay" name="Bare"><properties><property name="Caption" value="Bare"/>\(menu(50))</properties></control>
+            <control class="Panel" name="Cover"><properties>\(menu(100))</properties></control>
+          </controls>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 200, height: 20), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        XCTAssertEqual(frame.target(at: CGPoint(x: 20, y: 10))?.name, "Key0")
+        XCTAssertEqual(frame.rightTarget(at: CGPoint(x: 20, y: 10))?.name, "Open")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 70, y: 10))?.kind, .face, "no key under it: the window moves")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 120, y: 10))?.name, "Cover", "a panel covers its key")
+    }
+
     /// A scroll view's own area takes the wheel but no click: a press on its bare face reaches no
     /// target (the window moves), one on a key in it the key.
     func testAClickOnAScrollViewsBareFaceReachesNoTarget() {

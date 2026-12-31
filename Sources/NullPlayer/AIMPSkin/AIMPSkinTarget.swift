@@ -133,6 +133,8 @@ struct AIMPSkinTarget: Equatable, Sendable {
     /// What the wheel does over it, where that is not what a press does (Soot's play/pause steps
     /// its volume counter on the wheel and runs its handlers on a click).
     var wheel: Kind?
+    /// The bare face of a text (`TextDisplay`): a left press goes through it to a key under it (`pressed`).
+    var isLabel = false
 
     init(control: AIMPSkinControl.ID, name: String, kind: Kind, rect: CGRect, mask: AIMPAlphaMask? = nil) {
         self.control = control
@@ -181,6 +183,15 @@ struct AIMPSkinTarget: Equatable, Sendable {
         guard top.isClear(at: point) else { return top }
         let under = hits.dropLast()
         return under.last(where: { !$0.isClear(at: point) }) ?? under.last ?? top
+    }
+
+    /// Of `targets`, the one a left press at `point` reaches: a key under a label rather than the
+    /// label, which has only a right-click (J.R Black on Black's Open, Edit, Options and Help each
+    /// have a text with a `PopupMenu` over their key). With no key there, the label.
+    static func pressed(_ targets: [AIMPSkinTarget], at point: CGPoint) -> AIMPSkinTarget? {
+        guard let top = topmost(targets, at: point), top.isLabel else { return topmost(targets, at: point) }
+        let under = topmost(targets.filter { !$0.isLabel }, at: point)
+        return under.map { $0.kind.movesWindow } == false ? under : top
     }
 
     /// A scroll view's whole area (its wheel), not its bar. Read from a zero thumb, which a bar in a
