@@ -1,11 +1,13 @@
 import AppKit
 
-/// Skins ▸ Favorites ▸ Change Skin with Each Song: a new song changes to another favorite skin. Off by default.
+/// Skins ▸ Change Skin with Each Song: a new song changes to another installed skin, of any family, or only to a
+/// favorite. Off by default.
 /// Main thread only.
 @MainActor
 final class SkinPerSong {
     static let shared = SkinPerSong()
     static let defaultsKey = "changeSkinWithEachSong"
+    static let favoritesOnlyKey = "changeSkinWithEachSongFavoritesOnly"
     /// Long enough that skipping through songs changes the skin once, for the song that stays.
     static let delay: TimeInterval = 1.5
     /// How long after a key press or scrolling in the app the windows are left alone, so a search is not cut off.
@@ -13,7 +15,7 @@ final class SkinPerSong {
 
     enum Decision { case change, wait, skip }
 
-    /// Which favorite a song changes to, stored by number.
+    /// Which skin a song changes to, stored by number.
     enum Order: Int, CaseIterable {
         case off, inOrder, random
 
@@ -29,9 +31,9 @@ final class SkinPerSong {
     private let defaults: UserDefaults
     private var song: String?
     private var pending: Timer?
-    /// The favorites the random order has been through (`SkinFavorites.id`), until it has been through all.
+    /// The skins the random order has been through (`SkinFavorites.id`), until it has been through all.
     private var seen: Set<String> = []
-    /// The favorite last changed to, and the one on screen right after (nil: none): another one if it did not load.
+    /// The skin last changed to, and the one on screen right after (nil: none): another one if it did not load.
     private var last: (pick: String, shown: String?)?
     private var observer: NSObjectProtocol?
 
@@ -43,6 +45,12 @@ final class SkinPerSong {
             defaults.set(newValue.rawValue, forKey: Self.defaultsKey)
             if newValue == .off { cancel() }
         }
+    }
+
+    /// The filter: without it, every installed skin takes part. With it and no favorites, the skin stays.
+    var favoritesOnly: Bool {
+        get { defaults.bool(forKey: Self.favoritesOnlyKey) }
+        set { defaults.set(newValue, forKey: Self.favoritesOnlyKey) }
     }
 
     var isPending: Bool { pending != nil }
@@ -113,28 +121,34 @@ final class SkinPerSong {
 
     /// Without the loader: it would come up over whatever app is in front.
     private func change() {
-        func starred() -> [SkinCatalog.LocalSkin] { SkinFavorites().among(SkinCatalog.localSkins()) }
-        guard let skin = next(order, among: starred()) else { return }
+        guard let skin = next(order, among: candidates(of: SkinCatalog.localSkins())) else { return }
         NSLog("SkinPerSong: changing to %@", skin.name)
         SkinLoadingOverlay.shared.withoutPanel { skin.apply() }
-        changed(to: skin, among: starred())
+        changed(to: skin, among: candidates(of: SkinCatalog.localSkins()))
+    }
+
+    /// The skins a song may change to, in Search Skins' order, family by family.
+    func candidates(of installed: [SkinCatalog.LocalSkin]) -> [SkinCatalog.LocalSkin] {
+        favoritesOnly ? SkinFavorites(defaults: defaults).among(installed) : installed
     }
 
     /// After a change, with the rows as they are then.
-    func changed(to skin: SkinCatalog.LocalSkin, among starred: [SkinCatalog.LocalSkin]) {
-        last = (SkinFavorites.id(skin), Self.shown(among: starred))
+    func changed(to skin: SkinCatalog.LocalSkin, among candidates: [SkinCatalog.LocalSkin]) {
+        last = (SkinFavorites.id(skin), Self.shown(among: candidates))
     }
 
-    private static func shown(among starred: [SkinCatalog.LocalSkin]) -> String? { starred.first(where: \.isShown).map(SkinFavorites.id) }
+    private static func shown(among candidates: [SkinCatalog.LocalSkin]) -> String? {
+        candidates.first(where: \.isShown).map(SkinFavorites.id)
+    }
 
-    /// Nil when the only favorite is on screen already. By `isShown`, not the row's tick: each family
+    /// Nil when the only candidate is on screen already. By `isShown`, not the row's tick: each family
     /// ticks its own last skin, on screen or not. In order steps on from the skin on screen, or from the last
-    /// pick if that did not load. Random goes through every favorite before one comes again.
-    func next(_ order: Order, among starred: [SkinCatalog.LocalSkin]) -> SkinCatalog.LocalSkin? {
-        let shown = Self.shown(among: starred)
+    /// pick if that did not load. Random goes through every candidate before one comes again.
+    func next(_ order: Order, among candidates: [SkinCatalog.LocalSkin]) -> SkinCatalog.LocalSkin? {
+        let shown = Self.shown(among: candidates)
         // One row per id: two Original skins of one name are both ticked, and picking either loads the first.
         var ids: Set<String> = []
-        let skins = starred.filter { ids.insert(SkinFavorites.id($0)).inserted }
+        let skins = candidates.filter { ids.insert(SkinFavorites.id($0)).inserted }
         let others = skins.filter { SkinFavorites.id($0) != shown }
         switch order {
         case .off: return nil
@@ -155,12 +169,14 @@ final class SkinPerSong {
 
 extension ContextMenuBuilder {
     @MainActor
-    static func skinPerSongMenuItem(order: SkinPerSong.Order) -> NSMenuItem {
+    static func skinPerSongMenuItem(_ perSong: SkinPerSong) -> NSMenuItem {
         let menu = NSMenu()
         for choice in SkinPerSong.Order.allCases {
             menu.addItem(skinMenuItem(choice.title, #selector(MenuActions.setSkinPerSong(_:)), representedObject: choice,
-                                      isOn: choice == order))
+                                      isOn: choice == perSong.order))
         }
+        menu.addItem(.separator())
+        menu.addItem(skinMenuItem("Favorites Only", #selector(MenuActions.toggleSkinPerSongFavoritesOnly), isOn: perSong.favoritesOnly))
         let item = NSMenuItem(title: "Change Skin with Each Song", action: nil, keyEquivalent: "")
         item.submenu = menu
         return item
@@ -172,4 +188,6 @@ extension MenuActions {
         guard let order = sender.representedObject as? SkinPerSong.Order else { return }
         SkinPerSong.shared.order = order
     }
+
+    @MainActor @objc func toggleSkinPerSongFavoritesOnly() { SkinPerSong.shared.favoritesOnly.toggle() }
 }

@@ -53,7 +53,6 @@ extension ContextMenuBuilder {
             item.keyEquivalentModifierMask = [.command, .shift]
             menu.addItem(item)
         }
-        menu.addItem(skinPerSongMenuItem(order: SkinPerSong.shared.order))
         if !starred.isEmpty { menu.addItem(.separator()) }
         for skin in starred {
             let row = skin.row.copy() as! NSMenuItem

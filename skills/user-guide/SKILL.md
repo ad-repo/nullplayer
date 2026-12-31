@@ -934,8 +934,9 @@ visual mode.
   **Add/Remove "<skin>"** for the one on screen and **Next / Previous Favorite**. A star is kept by family and
   name: a deleted skin leaves the list and is starred again when a skin of that name, in any letter case, is installed. A look
   without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube; **Cmd+D** beeps there.
-- **Skins > Favorites > Change Skin with Each Song** (**Off** by default) changes to another favorite, **In Order** as **Next
-  Favorite** does or at **Random** (every favorite once before one comes again), about a second and a half after a new
+- **Skins > Change Skin with Each Song** (**Off** by default) changes to another installed skin of any family, **In Order**
+  (Search Skins' order, family by family) or at **Random** (every skin once before one comes again). **Favorites Only** keeps
+  it to the starred ones; without any, the skin stays. The change comes about a second and a half after a new
   song starts, so skipping through songs changes the skin once. It waits while a menu or dialog is open or a mouse button is
   down, and for about 4 seconds after a key press or scrolling in the app. It leaves that song alone when the player is
   hidden, minimized, full screen, on another Space or in Compact, Marble or Tamagotchi Mode, a video plays,

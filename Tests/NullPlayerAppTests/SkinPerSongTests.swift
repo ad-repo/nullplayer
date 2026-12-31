@@ -83,20 +83,46 @@ final class SkinPerSongTests: XCTestCase {
     func testTheMenuTicksTheChoiceKept() throws {
         for order in SkinPerSong.Order.allCases {
             perSong.order = order
-            let menu = try XCTUnwrap(ContextMenuBuilder.skinPerSongMenuItem(order: perSong.order).submenu)
-            XCTAssertEqual(menu.items.map(\.title), ["Off", "In Order", "Random"])
-            XCTAssertEqual(menu.items.filter { $0.state == .on }.map(\.title), [order.title])
+            for only in [false, true] {
+                perSong.favoritesOnly = only
+                let menu = try XCTUnwrap(ContextMenuBuilder.skinPerSongMenuItem(perSong).submenu)
+                XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "---" : $0.title }, ["Off", "In Order", "Random", "---", "Favorites Only"])
+                XCTAssertEqual(menu.items.filter { $0.state == .on }.map(\.title), [order.title] + (only ? ["Favorites Only"] : []))
+            }
         }
     }
 
     func testEachMenuRowSetsItsOrder() throws {
-        let kept = UserDefaults.standard.object(forKey: SkinPerSong.defaultsKey)
-        defer { UserDefaults.standard.set(kept, forKey: SkinPerSong.defaultsKey) }
-        let rows = try XCTUnwrap(ContextMenuBuilder.skinPerSongMenuItem(order: .off).submenu).items
+        let kept = [SkinPerSong.defaultsKey, SkinPerSong.favoritesOnlyKey].map { ($0, UserDefaults.standard.object(forKey: $0)) }
+        defer { kept.forEach { UserDefaults.standard.set($1, forKey: $0) } }
+        let rows = try XCTUnwrap(ContextMenuBuilder.skinPerSongMenuItem(perSong).submenu).items
         for (row, order) in zip(rows, SkinPerSong.Order.allCases).reversed() {
             _ = row.target?.perform(row.action, with: row)
             XCTAssertEqual(SkinPerSong.shared.order, order)
         }
+        let filter = try XCTUnwrap(rows.last), before = SkinPerSong.shared.favoritesOnly
+        for expected in [!before, before] {
+            _ = filter.target?.perform(filter.action, with: filter)
+            XCTAssertEqual(SkinPerSong.shared.favoritesOnly, expected)
+        }
+    }
+
+    func testEverySkinTakesPartUnlessOnlyFavoritesDo() {
+        let skins = rows(["A", "B", "C"], shown: "A")
+        let favorites = SkinFavorites(defaults: UserDefaults(suiteName: suite)!)
+        XCTAssertEqual(perSong.candidates(of: skins).map(\.name), ["A", "B", "C"], "by default, with no favorites")
+        perSong.favoritesOnly = true
+        XCTAssertEqual(perSong.candidates(of: skins).map(\.name), [], "no favorites: the skin stays")
+        favorites.toggle(skins[2])
+        XCTAssertEqual(perSong.candidates(of: skins).map(\.name), ["C"])
+        perSong.favoritesOnly = false
+        XCTAssertEqual(perSong.candidates(of: skins).map(\.name), ["A", "B", "C"])
+    }
+
+    func testTheMenuIsInTheSkinsMenuAfterFavorites() throws {
+        let titles = ContextMenuBuilder.buildMenuBarUIMenu().items.map(\.title)
+        let favorites = try XCTUnwrap(titles.firstIndex(of: "Favorites"))
+        XCTAssertEqual(titles[favorites + 1], "Change Skin with Each Song")
     }
 
     func testWhatAChangeWaitsForAndWhatItSkips() {
@@ -117,7 +143,7 @@ final class SkinPerSongTests: XCTestCase {
     }
 
     /// Every family ticks its own last skin: one of another family is still a change.
-    func testTheNextFavoriteMayBeTickedInItsOwnFamily() {
+    func testTheNextSkinMayBeTickedInItsOwnFamily() {
         func skin(_ name: String, _ mode: PlayerUIMode) -> SkinCatalog.LocalSkin {
             let row = NSMenuItem(title: name, action: nil, keyEquivalent: "")
             row.state = .on
@@ -127,7 +153,7 @@ final class SkinPerSongTests: XCTestCase {
         let shown = skin("Shown", mode), other = skin("Other", mode == .sonique ? .audion : .sonique)
         for order in [.inOrder, .random] as [SkinPerSong.Order] {
             XCTAssertEqual(perSong.next(order, among: [shown, other])?.name, "Other", order.title)
-            XCTAssertNil(perSong.next(order, among: [shown]), "\(order.title): the only favorite is on screen")
+            XCTAssertNil(perSong.next(order, among: [shown]), "\(order.title): the only skin is on screen")
             XCTAssertNil(perSong.next(order, among: []), order.title)
         }
         XCTAssertNil(perSong.next(.off, among: [shown, other]))
@@ -146,7 +172,7 @@ final class SkinPerSongTests: XCTestCase {
         }
     }
 
-    func testInOrderStepsPastAFavoriteThatDoesNotLoad() {
+    func testInOrderStepsPastASkinThatDoesNotLoad() {
         var shown: String? = "A"
         XCTAssertEqual(play(5, ["A", "B", "C"], broken: ["B"], shown: &shown), ["B", "C", "A", "B", "C"])
         shown = "A"
@@ -154,7 +180,7 @@ final class SkinPerSongTests: XCTestCase {
         shown = "A"
         XCTAssertEqual(play(4, ["A", "B", "C"], broken: ["B", "C"], shown: &shown), ["B", "C", "B", "C"], "nothing else loads")
         shown = nil
-        XCTAssertEqual(play(3, ["A", "B", "C"], broken: ["A"], shown: &shown), ["A", "B", "C"], "from a skin without a star")
+        XCTAssertEqual(play(3, ["A", "B", "C"], broken: ["A"], shown: &shown), ["A", "B", "C"], "from a skin without a row")
     }
 
     func testInOrderStepsFromTheSkinTheUserPickedMeanwhile() {
@@ -169,7 +195,7 @@ final class SkinPerSongTests: XCTestCase {
         XCTAssertEqual(play(1, names, broken: [], shown: &shown), ["B"], "back to the skin before the change")
     }
 
-    func testTwoFavoritesOfOneNameAreOneStep() {
+    func testTwoSkinsOfOneNameAreOneStep() {
         var shown: String? = "A"
         XCTAssertEqual(play(4, ["A", "A", "B", "B"], broken: [], shown: &shown), ["B", "A", "B", "A"])
         shown = "A"
@@ -179,8 +205,8 @@ final class SkinPerSongTests: XCTestCase {
         }
     }
 
-    /// Every favorite once, in any order, before one comes again, and never the one on screen.
-    func testRandomGoesThroughEveryFavoriteBeforeARepeat() {
+    /// Every skin once, in any order, before one comes again, and never the one on screen.
+    func testRandomGoesThroughEverySkinBeforeARepeat() {
         let names = ["A", "B", "C", "D", "E", "F"]
         var shown = "A", played = ["A"]
         for _ in 1..<60 {

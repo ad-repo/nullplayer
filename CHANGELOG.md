@@ -12,8 +12,8 @@
 - **Games in Marble Mode.** **⇧⌘G** drops the marbles and starts **Hoops**; again goes to **Bubble Pop**, and then to none. In Hoops you toss a marble
   through a hoop that moves after each basket; off a wall it counts double. In Bubble Pop each bubble more in the
   same toss is worth 100 more. Baskets and pops go off with sparks and big words, under an arcade scoreboard that keeps your hi-score. There is no clock. They are also under **Marble Mode ▸ Game** and in a marble's right-click menu (#1367).
-- **A new skin with each song.** **Skins ▸ Favorites ▸ Change Skin with Each Song** changes to another of your favorite
-  skins, of any family, when a new song starts: **In Order** or **Random**. Off by default (#1364).
+- **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
+  when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
 
 ### Fixes and improvements
 
