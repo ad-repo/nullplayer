@@ -28,6 +28,9 @@
 - **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
 - **Plexamp skins:** swiping to the queue is smooth on heavy skins, where Bleeding Edge drew about 4 frames a second, and pulling
   the player down no longer shows a black bar above it (#1369).
+- **Dials in Plexamp skins turn the right way.** A strip, such as Contact's lens rings, follows a drag along it, where it went
+  the wrong way or didn't move. A ring steps as finely as its skin asks, a click wheel turns from its keys too, and a dial that
+  rates the track does.
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
   behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).

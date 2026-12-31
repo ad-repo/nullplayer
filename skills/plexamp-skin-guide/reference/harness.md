@@ -200,7 +200,7 @@ through its Skins Folder: `oracle_capture.sh` rewrites the worn skin, `~/Plexamp
 (named Oracle), and Plexamp re-applies it within a second. Plexamp's Debug File Server (Settings ›
 Debugging, there since 5.0.2 at the latest) is off, and nothing here uses port 32500's `/debug/…` routes; its companion routes (`/player/timeline/poll`, `/player/playback/pause|seekTo`) answer.
 
-One-time setup in Plexamp, by hand or by clicks posted with `plexamp_click.swift` (it refuses any point
+One-time setup in Plexamp, by hand or by clicks (or a `drag`) posted with `plexamp_click.swift` (it refuses any point
 not on Plexamp's window): open the full-screen player, its ⋯ › Skin… › the picker's ⋯ › Skins Folder… →
 `~/PlexampOracle`, then wear **Oracle**. Never type into Plexamp without a text field or panel focused:
 its keys are shortcuts.

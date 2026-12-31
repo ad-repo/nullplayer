@@ -57,6 +57,8 @@ final class PlexampSkinHost {
     private var queueMoves = 0.0, queueStep = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
+    /// The rating a dial is turning, not written yet.
+    private var steppedRating: (track: UUID, write: Task<Void, Never>)?
     /// How many times the player has come into view, and whether it is in view now (`noteVisibility`).
     private(set) var opens = 0
     private var isSeen = false
@@ -401,6 +403,21 @@ final class PlexampSkinHost {
             do { try await TrackRatingService.shared.setRating(rating, for: track) } catch { self?.ratings[track.id] = nil }
         }
         return true
+    }
+
+    /// A dial's steps of the rating, a star each, from unrated to five. Shown at once, and written once it has stood still: a
+    /// write for each star passed could reach the source out of order.
+    func stepRating(by stars: Int) {
+        guard let track = engine.currentTrack, TrackRatingService.isRateable(track), case .known(let current)? = ratings[track.id] else { return }
+        let now = min(5, max(0, TrackRatingService.stars(fromRating: current ?? 0) + stars))
+        let rating = now == 0 ? nil : TrackRatingService.rating(fromStars: now)
+        guard rating != current else { return }
+        ratings[track.id] = .known(rating)
+        if steppedRating?.track == track.id { steppedRating?.write.cancel() }
+        steppedRating = (track.id, Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
+            do { try await TrackRatingService.shared.setRating(rating, for: track) } catch { self?.ratings[track.id] = nil }
+        })
     }
 
     /// `online`: look one up on the iTunes Store when a local file has none, as the library's background and Now Playing do.

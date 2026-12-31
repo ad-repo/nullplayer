@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
-// paclick <x> <y> [scroll dy]: a click (or a scroll) at a screen point, posted only when that point is on
+// paclick <x> <y> [scroll dy | drag x y [x y ...]]: a click (or a scroll, or a drag on through each point) at a
+// screen point, posted only when that point is on
 // Plexamp's frontmost window, so nothing lands in another app.
 let x = Double(CommandLine.arguments[1])!, y = Double(CommandLine.arguments[2])!
 let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
@@ -21,6 +22,18 @@ usleep(80_000)
 let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: p, mouseButton: .left)!
 down.setIntegerValueField(.mouseEventClickState, value: 1); down.post(tap: .cghidEventTap)
 usleep(60_000)
-let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left)!
+var last = p
+if CommandLine.arguments.count > 5, CommandLine.arguments[3] == "drag" {
+    let ends = CommandLine.arguments.dropFirst(4).map { Double($0)! }
+    for i in stride(from: 0, to: ends.count - 1, by: 2) {
+        let from = last, to = CGPoint(x: ends[i], y: ends[i + 1])
+        for k in 1...20 {
+            last = CGPoint(x: from.x + (to.x - from.x) * Double(k) / 20, y: from.y + (to.y - from.y) * Double(k) / 20)
+            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: last, mouseButton: .left)!.post(tap: .cghidEventTap)
+            usleep(12_000)
+        }
+    }
+}
+let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: last, mouseButton: .left)!
 up.setIntegerValueField(.mouseEventClickState, value: 1); up.post(tap: .cghidEventTap)
 print("paclick: clicked (\(x),\(y))")

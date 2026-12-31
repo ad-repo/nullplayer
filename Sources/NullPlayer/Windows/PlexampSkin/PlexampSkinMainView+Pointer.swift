@@ -39,7 +39,7 @@ extension PlexampSkinMainView {
             gesture = .volume(h)
             host.setVolume(share(p, in: n))
         case "dial":
-            gesture = .dial(h, lastAngle: Self.angle(p, n), turned: 0)
+            gesture = .dial(h, last: p, isTurning: false)
         default:
             gesture = .key(h)
         }
@@ -57,18 +57,16 @@ extension PlexampSkinMainView {
             host.scrubPosition = share(h.local(v), in: h.node)
         case .volume(let h):
             host.setVolume(share(h.local(v), in: h.node))
-        case .dial(let h, let last, let turned):
-            let a = Self.angle(h.local(v), h.node)
-            var d = a - last
-            if d > 0.5 { d -= 1 } else if d < -0.5 { d += 1 }
-            let detent = 1.0 / 30
-            var total = turned + d
-            while abs(total) >= detent {
-                let step = total > 0 ? 1.0 : -1.0
-                total -= step * detent
-                turnDial(h.node, by: step)
-            }
-            gesture = .dial(h, lastAngle: a, turned: total)
+        case .dial(let h, let last, let isTurning):
+            // The way to being a drag isn't turned (measured in Plexamp 5.1.0-beta.6).
+            guard isTurning || isDrag(to: v) else { break }
+            let p = h.local(v)
+            if isTurning { dragDial(h.node, from: last, to: p) } else { dialTurned = 0 }
+            gesture = .dial(h, last: p, isTurning: true)
+        case .key(let h) where h.dial != nil:
+            guard let dial = h.dial, isDrag(to: v) else { break }
+            dialTurned = 0
+            gesture = .dial(Hit(node: dial, local: h.local), last: h.local(v), isTurning: true)
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
@@ -93,33 +91,51 @@ extension PlexampSkinMainView {
         drawFrame()
     }
 
-    /// One detent of a dial: the volume a 32nd, the position 2 s (dial: `targets`, `select`).
-    func turnDial(_ n: PlexampSceneNode, by step: Double) {
-        change { [host] stage in
+    /// Whether a press has moved far enough to be a drag rather than a tap.
+    private func isDrag(to v: NSPoint) -> Bool { pressedAt.map { hypot(v.x - $0.x, v.y - $0.y) >= 3 } ?? false }
+
+    /// A dial dragged from one of its points to another: its turn moves with the pointer, and each whole step does something.
+    private func dragDial(_ n: PlexampSceneNode, from a: CGPoint, to b: CGPoint) {
+        change { [weak self] stage in
+            guard let self else { return }
             let machine = stage.machine
-            machine.inputs["dialTick"] = .float(1)
-            machine.inputs["dialDir"] = .float(step)
-            machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + step)
-            let targets: [String]
-            switch n.node.properties["targets"] {
-            case let list as [String]: targets = list
-            case let one as String: targets = [one]
-            default: targets = ["volume"]
-            }
-            var index = 0
-            if let select = n.node.properties["select"] as? String { index = machine[select].whole }
-            let target = targets.isEmpty ? "volume" : targets[min(max(index, 0), targets.count - 1)]
-            switch target {
-            case "volume": host.setVolume(host.volume + step / 32)
-            case "seek":
-                let duration = machine.inputs["duration"].number
-                if duration > 0 { host.seek(toShare: (machine.inputs["position"].number + step * 2) / duration) }
-            default:
-                if target.hasPrefix("var:") {
-                    let name = String(target.dropFirst(4))
-                    machine[name] = .float(machine[name].number + step)
-                }
-            }
+            let d = PlexampDial(n.node).steps(from: a, to: b, in: n.frame, machine: machine)
+            machine.inputs["dialAt"] = .float(PlexampDial(n.node).at(b, in: n.frame))
+            machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + d)
+            dialTurned += d
+            let whole = dialTurned.rounded(.towardZero)
+            dialTurned -= whole
+            if whole != 0 { step(PlexampDial(n.node), by: whole, machine, previews: true) }
+        }
+    }
+
+    /// A dial turned a whole step by the wheel or VoiceOver.
+    func turnDial(_ n: PlexampSceneNode, by steps: Double) {
+        change { [weak self] stage in
+            let machine = stage.machine
+            machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + steps)
+            self?.step(PlexampDial(n.node), by: steps, machine, previews: false)
+        }
+    }
+
+    /// Whole steps of a dial: the volume a 32nd each, the position 2 s, the rating a star, a variable one. `previews`: the
+    /// position only shows, and is sought as the dial is let go.
+    private func step(_ dial: PlexampDial, by steps: Double, _ machine: PlexampMachine, previews: Bool) {
+        machine.inputs["dialTick"] = .float(1)
+        machine.inputs["dialDir"] = .float(steps > 0 ? 1 : -1)
+        let target = dial.target(machine)
+        switch target {
+        case "volume": host.setVolume(host.volume + steps / 32)
+        case "rate": host.stepRating(by: Int(steps))
+        case "seek":
+            let duration = machine.inputs["duration"].number
+            guard duration > 0 else { return }
+            let share = min(1, max(0, (host.scrubPosition ?? machine.inputs["position"].number / duration) + steps * 2 / duration))
+            if previews { host.scrubPosition = share } else { host.seek(toShare: share) }
+        default:
+            guard target.hasPrefix("var:") else { return }
+            let name = String(target.dropFirst(4)), low = dial.node.number("min", machine: machine), high = dial.node.number("max", machine: machine)
+            machine[name] = .float(min(high ?? .infinity, max(low ?? -.infinity, machine[name].number + steps)))
         }
     }
 
@@ -146,6 +162,12 @@ extension PlexampSkinMainView {
         case .seek(let h):
             host.seek(toShare: share(h.local(v), in: h.node))
             host.scrubPosition = nil
+        case .dial:
+            // After the steps still waiting on a frame.
+            change { [host] _ in
+                if let share = host.scrubPosition { host.seek(toShare: share) }
+                host.scrubPosition = nil
+            }
         case .key(let h) where h.node.frame.contains(h.local(v)):
             activate(h.node, at: h.local(v), viewPoint: v)
         default:
