@@ -133,7 +133,7 @@ struct AIMPSkinTarget: Equatable, Sendable {
     /// What the wheel does over it, where that is not what a press does (Soot's play/pause steps
     /// its volume counter on the wheel and runs its handlers on a click).
     var wheel: Kind?
-    /// The bare face of a text (`TextDisplay`): a left press goes through it to a key under it (`pressed`).
+    /// A text (`TextDisplay`): a left press goes through it to a key under it (`pressed`).
     var isLabel = false
 
     init(control: AIMPSkinControl.ID, name: String, kind: Kind, rect: CGRect, mask: AIMPAlphaMask? = nil) {
@@ -186,8 +186,9 @@ struct AIMPSkinTarget: Equatable, Sendable {
     }
 
     /// Of `targets`, the one a left press at `point` reaches: a key under a label rather than the
-    /// label, which has only a right-click (J.R Black on Black's Open, Edit, Options and Help each
-    /// have a text with a `PopupMenu` over their key). With no key there, the label.
+    /// label, even one with an `Action` of its own (AIMP 5.40: J.R Black on Black's View opens its key's
+    /// menu, not the text's converter, and a click on Antares' track title changes the cassette).
+    /// With no key there, the label.
     static func pressed(_ targets: [AIMPSkinTarget], at point: CGPoint) -> AIMPSkinTarget? {
         guard let top = topmost(targets, at: point), top.isLabel else { return topmost(targets, at: point) }
         let under = topmost(targets.filter { !$0.isLabel }, at: point)

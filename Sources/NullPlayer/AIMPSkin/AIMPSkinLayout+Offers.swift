@@ -102,9 +102,9 @@ extension AIMPSkinLayout {
                     targets += placed.cut.map { Self.clipped([face], to: $0) } ?? [face]
                 }
             }
-            // A text's bare face lets a left press through to a key under it (`AIMPSkinTarget.pressed`).
+            // A text lets a left press through to a key under it (`AIMPSkinTarget.pressed`).
             if control.kind.key?.role == .textDisplay,
-               let index = targets.lastIndex(where: { $0.control == control.id && $0.kind == .face }) { targets[index].isLabel = true }
+               let index = targets.lastIndex(where: { $0.control == control.id }) { targets[index].isLabel = true }
             // Its tooltip shows only where it draws, within what holds it (`cut`), as its clicks do.
             let shown = placed.cut.map { placed.rect.intersection($0) } ?? placed.rect
             let note = AIMPSkinLayout.unavailableNote

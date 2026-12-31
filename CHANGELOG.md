@@ -47,8 +47,8 @@
   - JD_Vifaru opens. One oversized picture kept the whole skin from loading (#1381).
   - The playing title is no longer written over other text in skins that ask for none there, such as Pandemic AIO
     Simple's header (#1385).
-  - Text on a menu button opens the button's menu: Open, Edit, Options and Help in J.R Black on Black, and the equalizer
-    presets in many others. A click on the text only moved the window (#1379).
+  - Text on a menu button opens the button's menu: Open, Edit, Options, View and Help in J.R Black on Black, and the
+    equalizer presets in many others. A click on the text moved the window, or opened Finder on View (#1379).
 - **AIMP skins:** labels and pages stay in their places (#1352):
   - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
     last frequencies of Groover's equalizer.

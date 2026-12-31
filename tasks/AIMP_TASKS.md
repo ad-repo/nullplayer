@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **208**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **209**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -101,6 +101,11 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Seen in the 2026-12-11 pairing on Andro_AIO, Luminescence and Magmatic 2 (`AIMPOracle/pairs/2026-12-11-corpus`).
     `AIMPSkinPainter.drawTime` already picks frame 11 for a `-` but never writes one. Not checked: a display with no
     place to spare for it (`Digits` 5), and the same pin in a text. **Done when** the three clocks match their captures.
+208. **Fixed words bound to the playing track are blank while nothing plays** (seen fixing #1379, 2026-12-31). J.R Black
+    on Black's side list ("OPTIONS", "Main Menu", "Settings") is `TextDisplay`s with a `Template` of `@Lng:75;` and the
+    like and a `FileInfo` binding. Idle, NullPlayer leaves only their icons; AIMP 5.40 shows the words, playing or not.
+    J.R ThunderStorm's list is made the same way. Not checked: what AIMP shows idle for a template that mixes words
+    and `%` fields. **Done when** the list reads the same idle and playing on the live app.
 
 ## P2 — users see it: a few skins, or a less common action
 
