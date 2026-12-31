@@ -49,6 +49,9 @@
 - **The keys work right after changing skins.** Changing to a Winamp Modern skin from another one, to an AIMP skin with
   the playlist, library or equalizer open, or to a Windows Media Player skin with the playlist or equalizer open, left
   the player's keys dead until you clicked the player (#1360).
+- **Sonique skins without a usable equalizer drawer**, such as shockwave: **audio controls** opens NullPlayer's Equalizer,
+  where it did nothing. A stray mark below or beside five of these skins is gone, and with it the gap above windows
+  opened below the player (#1376).
 
 ## 1.2.0
 

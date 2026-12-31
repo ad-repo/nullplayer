@@ -45,7 +45,7 @@ is a regression by definition. `skin-subsystem-blueprint` § *The rule that outr
   standard visualization keys, [visualizations](../visualizations/SKILL.md) § *Standard keys*); playlist and
   library are NullPlayer's windows beside the player; the drawer is the equaliser. **The other skin
   families are the template:** a surface the skin draws itself never gets a NullPlayer window too
-  (NullPlayer's EQ window never opens here; WMP's `revealSkinSurface` is the model). What must look
+  (NullPlayer's EQ window opens only for a skin whose drawer shows no equaliser; WMP's `revealSkinSurface` is the model). What must look
   like Sonique is bounded: the menu screen, status line, progress rings, knob strips and the drawer.
   Locked in `docs/sonique/phase-0-decision-record.md` § *Decisions*; changing it means amending that
   record.
@@ -59,10 +59,12 @@ is a regression by definition. `skin-subsystem-blueprint` § *The rule that outr
 | Shared files | only through a gated seam, recorded in this skill |
 
 - **The equaliser seam:** the shared `SkinSurfaceRouter` (`App/MainWindowProviding.swift`).
-  `SoniqueSkinMainWindowController` conforms and draws `.equalizer` only, so the conformance is the
-  family gate: `WindowManager.routeSkinSurface` sends every Equalizer show and toggle, and
-  `isEqualizerVisible`, to the drawer (`revealEqualizer(toggle:)`); the playlist and library stay
-  NullPlayer's. A mode switch closes NullPlayer's EQ window, so none survives into the family.
+  `SoniqueSkinMainWindowController` conforms and draws `.equalizer` only, and only for a skin whose
+  drawer shows the sliders (`SoniqueSkin.drawsEqualizer`): `WindowManager.routeSkinSurface` then sends
+  every Equalizer show and toggle, and `isEqualizerVisible`, to the drawer (`revealEqualizer(toggle:)`).
+  For the other skins (42 of 535) NullPlayer's EQ window opens. `carryEqualizer` keeps an open
+  equaliser open across a skin switch, and `deferUntilSkinLoads` holds an open until the first skin is
+  up. The playlist and library stay NullPlayer's.
 
 - Never teach another family's types about `.sgf`; never share a loader with another family.
 - Never use another family's artwork as a default. A skin that omits an entry falls back to that
