@@ -32,6 +32,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// The window is being changed round a player that stays where it is: not moved or resized by the user.
     private var isReshaping = false
     private let settingsStore = PlexampSkinSettingsStore()
+    /// The windows' colours being worked out for the cover shown.
+    private let coverStyle = SkinLoadTask(loader: nil)
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
     init() {
@@ -53,6 +55,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         window.contentView = content
         skinView.uiScale = WindowManager.shared.playerScale
         skinView.onKept = { [settingsStore] skin, values in settingsStore.set(values, skin: skin) }
+        skinView.onCover = { [weak self] in self?.matchWindowsToCover() }
         skinView.changeRoom = { [weak self] in self?.changeRoom($0) }
         skinView.onEdges = { [weak self] in self?.edgesDidMove() }
         skinView.onResize = { [weak self] frame in
@@ -109,19 +112,31 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         let isAnother = loadedSkinURL != shown?.url
         loadedSkinURL = shown?.url
         let presented = shown?.skin ?? (try? PlexampSkinDefault.skin()).map(PlexampPresentedSkin.init)
-        let style = presented?.style ?? Self.unskinnedSurfaceStyle
-        if style != surfaceStyle {
-            surfaceStyle = style
-            NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
-        }
+        // Beside a cover the windows keep the last skin's colours for the moment this one's take, not a third set between.
+        if presented == nil || skinView.cover == nil { wear(presented?.style ?? Self.unskinnedSurfaceStyle) }
         if let skin = presented?.skin {
             // The same skin again reads what the old one's last frame and clicks leave in the store.
             skinView.settle()
             settingsStore.apply(to: skin)
         }
         skinView.skin = presented?.skin
+        matchWindowsToCover()
         wearShape()
         if isAnother, let skin = presented?.skin { fitWindow(toPortraitOnly: skin.isPortraitOnly) }
+    }
+
+    private func wear(_ style: SkinnedSurfaceStyle) {
+        guard style != surfaceStyle else { return }
+        surfaceStyle = style
+        NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
+    }
+
+    /// Gives NullPlayer's other windows the colours the skin takes from the cover shown, and from its settings.
+    private func matchWindowsToCover() {
+        guard let package = skinView.skin?.package else { return coverStyle.cancel() }
+        let cover = skinView.cover, settings = settingsStore
+        coverStyle.run({ await Task.detached(priority: .utility) { PlexampSkinPalette.windowStyle(for: package, settings: settings, cover: cover) }.value },
+                       done: { [weak self] in if let style = $0 { self?.wear(style) } }, failed: { _ in })
     }
 
     /// Makes a wide window tall for a portrait-only skin, whose foot a wide one cuts off, and back for the next skin.
@@ -279,6 +294,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         skinView.change { $0.machine[key] = .float(value) }
         skinView.drawFrame()
         settingsStore.set([key: value], skin: skin.name)
+        matchWindowsToCover()
     }
 
     /// Reset to Defaults: every setting back to the skin's own default, the kept choices forgotten.
@@ -292,6 +308,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
             }
         }
         skinView.drawFrame()
+        matchWindowsToCover()
     }
 
     // MARK: - The window's controls

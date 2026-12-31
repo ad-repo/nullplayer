@@ -30,6 +30,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
    `PlexampParser` and `PlexampCompiler` turn the program into closures over a `PlexampMachine`, which holds every
    variable. `PlexampPresentedSkin` adds the colours NullPlayer's other windows wear (`PlexampSkinPalette`: one frame
    drawn at 390×760; the ground is the player's body, the colour at its sides).
+   They are worked out again for each cover and setting, taking only what the cover changes of the skin's own drawing.
 2. **Inputs** (main thread, once a frame): `PlexampSkinHost.update` writes the player's state into the machine's
    inputs and returns a `PlexampSkinContent`: the words, the cover and the queue.
 3. **Frame** (frame thread): `PlexampSkinStage.frame` shares the window between player and queue

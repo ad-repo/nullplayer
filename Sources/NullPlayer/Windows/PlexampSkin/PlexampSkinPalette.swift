@@ -28,7 +28,8 @@ struct PlexampPresentedSkin {
 /// - **selection**: its most vivid colour (its accent), kept apart from the ground.
 ///
 /// The frame is drawn once at a phone's size with no track, so the cover adds nothing of its own, in the
-/// theme the window is in (Light Theme or not).
+/// theme the window is in (Light Theme or not). Beside a cover the skin takes colours from, the windows take them too
+/// (`windowStyle(for:settings:cover:)`).
 /// A skin that cannot be drawn gets `neutral`. `SkinnedSurfaceStyle` runs every foreground through
 /// `legible`, and the ground wears metal where the drawn player is metal (`MetalFinish`).
 enum PlexampSkinPalette {
@@ -45,9 +46,51 @@ enum PlexampSkinPalette {
         return SkinnedSurfaceStyle(roles: roles(drawn: drawn, scene: scene)).wearing(face: drawn)
     }
 
-    static func roles(drawn: CGImage, scene: PlexampScene) -> SkinnedSurfaceRoles {
+    /// The style beside `cover`, with the listener's choices in the skin's settings: what the cover changes of the skin's own
+    /// drawing, and not the cover itself, which is only a picture on most (Wheel's white stays white).
+    ///
+    /// - **ground**: the colour at the player's sides, where the cover moves it (a backdrop made of it);
+    /// - **text**: as the skin now sets it;
+    /// - **selection**: the most vivid colour with the cover's palette given but the cover not drawn, where that moves it.
+    ///
+    /// Off the main thread, on machines of its own.
+    static func windowStyle(for package: PlexampSkinPackage, settings: PlexampSkinSettingsStore, cover: CGImage?) -> SkinnedSurfaceStyle? {
+        func draw(palette: CGImage?, picture: CGImage?) -> (image: CGImage, scene: PlexampScene)? {
+            guard let skin = try? PlexampSkin(package: package) else { return nil }
+            settings.apply(to: skin)
+            let stage = PlexampSkinStage(skin: skin)
+            PlexampSkinHost.applyTheme(to: stage.machine)
+            stage.machine.inputs["artCurrent"] = .bool(palette != nil)
+            stage.content.cover = picture
+            stage.applyPalette(of: palette)
+            guard let image = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return nil }
+            return (image, scene)
+        }
+        guard let plain = draw(palette: nil, picture: nil) else { return nil }
+        let own = roles(drawn: plain.image, scene: plain.scene)
+        guard let cover, let tinted = draw(palette: cover, picture: nil), let whole = draw(palette: cover, picture: cover) else {
+            return SkinnedSurfaceStyle(roles: own).wearing(face: plain.image)
+        }
+        let sides = self.sides(of: whole.image), isMoved = differs(self.sides(of: plain.image), sides)
+        let accent = color(PlexampArtPalette.compute(tinted.image).accent)
+        let isAccented = differs(color(PlexampArtPalette.compute(plain.image).accent), accent)
+        let worn = roles(drawn: whole.image, scene: whole.scene, ground: isMoved ? sides : own.background,
+                         accent: isAccented ? accent : own.selectionBackground)
+        // A ground made of the cover is no metal, however grey the cover.
+        return isMoved ? SkinnedSurfaceStyle(roles: worn) : SkinnedSurfaceStyle(roles: worn).wearing(face: plain.image)
+    }
+
+    /// Whether two colours are told apart at a glance, against how bright they are: a cover's tint of 0.05 is plain on
+    /// Vinyl's dark felt (0.16) and nothing on Raygun's silver (0.79).
+    private static func differs(_ a: NSColor?, _ b: NSColor?) -> Bool {
+        guard let a = a?.usingColorSpace(.sRGB), let b = b?.usingColorSpace(.sRGB) else { return false }
+        let moved = max(abs(a.redComponent - b.redComponent), abs(a.greenComponent - b.greenComponent), abs(a.blueComponent - b.blueComponent))
+        return moved > max(0.02, 0.15 * max(a.brightnessComponent, b.brightnessComponent))
+    }
+
+    static func roles(drawn: CGImage, scene: PlexampScene, ground: NSColor? = nil, accent: NSColor? = nil) -> SkinnedSurfaceRoles {
         let palette = PlexampArtPalette.compute(drawn)
-        let ground = body(of: drawn) ?? color(palette.colors[0])
+        let ground = ground ?? body(of: drawn) ?? color(palette.colors[0])
         var area: [UInt32: CGFloat] = [:]
         var largest: (size: Double, color: UInt32)?
         scene.visit { n in
@@ -59,7 +102,7 @@ enum PlexampSkinPalette {
         let current = largest.map { color($0.color) } ?? text
         let readable = SkinnedSurfaceStyle.legible(preferring: [current, text], on: ground)
         let selection = SkinnedSurfaceStyle.legible(
-            preferring: [color(palette.accent), SkinnedSurfaceStyle.blend(ground, toward: readable, by: 0.35)],
+            preferring: [accent ?? color(palette.accent), SkinnedSurfaceStyle.blend(ground, toward: readable, by: 0.35)],
             on: ground, threshold: 1.3)
         return roles(background: ground, text: text, currentText: current, selection: selection)
     }
@@ -69,13 +112,7 @@ enum PlexampSkinPalette {
     /// console), Haight, Trinitron and Kaleido.
     static func body(of drawn: CGImage) -> NSColor? {
         let whole = SkinnedSurfaceStyle.dominantColor(of: drawn)
-        let w = drawn.width, h = drawn.height, side = Int(Double(w) * 0.06)
-        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return whole }
-        ctx.draw(drawn, in: CGRect(x: 0, y: 0, width: w, height: h))
-        ctx.clear(CGRect(x: side, y: 0, width: w - 2 * side, height: h))
-        guard let sides = ctx.makeImage().flatMap({ SkinnedSurfaceStyle.dominantColor(of: $0) }) else { return whole }
+        guard let sides = sides(of: drawn) else { return whole }
         func chroma(_ c: NSColor) -> CGFloat {
             guard let c = c.usingColorSpace(.sRGB) else { return 0 }
             let v = [c.redComponent, c.greenComponent, c.blueComponent]
@@ -83,6 +120,17 @@ enum PlexampSkinPalette {
         }
         guard let whole, chroma(whole) > chroma(sides) + 0.1 else { return sides }
         return whole
+    }
+
+    /// The dominant colour at the player's sides.
+    private static func sides(of drawn: CGImage) -> NSColor? {
+        let w = drawn.width, h = drawn.height, side = Int(Double(w) * 0.06)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.draw(drawn, in: CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.clear(CGRect(x: side, y: 0, width: w - 2 * side, height: h))
+        return ctx.makeImage().flatMap { SkinnedSurfaceStyle.dominantColor(of: $0) }
     }
 
     private static func color(_ c: UInt32) -> NSColor {

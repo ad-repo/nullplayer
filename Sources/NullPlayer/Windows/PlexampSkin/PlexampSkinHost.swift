@@ -49,7 +49,8 @@ final class PlexampSkinHost {
     private var queueSignature: Int?
     private var queueVersion = 0
     /// The cover shown, and how many times it has become another (`artId`).
-    private var shownCover: CGImage?
+    private(set) var shownCover: CGImage?
+    var onCover: (() -> Void)?
     private var artID = 0
     /// The last track that played, how many times another has taken its place (`queueMoves`) and which way (`queueStep`).
     private var lastEntry: UUID?
@@ -255,7 +256,7 @@ final class PlexampSkinHost {
         // The last cover stays up until the playing track's own has come, or is known not to (skins.md § Inputs: `artCurrent`).
         let key = track.map(Self.coverKey), own = key.flatMap { covers[$0]?.image }
         let missing = key.map { failedCovers[$0]?.online == true } ?? true
-        if own != nil || missing, own !== shownCover { shownCover = own; artID += 1 }
+        if own != nil || missing, own !== shownCover { shownCover = own; artID += 1; onCover?() }
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
         machine.inputs["awake"] = .float(1)

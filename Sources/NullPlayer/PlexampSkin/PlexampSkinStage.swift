@@ -8,7 +8,7 @@ final class PlexampSkinStage {
     let skin: PlexampSkin
     let renderer: PlexampRenderer
     var content = PlexampSkinContent() {
-        didSet { if content.cover !== oldValue.cover { applyPalette() } }
+        didSet { if content.cover !== oldValue.cover { applyPalette(of: content.cover) } }
     }
     /// Window points per skin point before the skin's scale rules: 1 in the harness, the desktop's 0.8 in
     /// the window (`PlexampSkinMetrics.compute`).
@@ -54,14 +54,16 @@ final class PlexampSkinStage {
     init(skin: PlexampSkin, shaders: PlexampShaderRuntime? = PlexampShaderRuntime()) {
         self.skin = skin
         renderer = PlexampRenderer(skin: skin, shaders: shaders)
-        applyPalette()
+        applyPalette(of: nil)
     }
 
     var machine: PlexampMachine { skin.machine }
 
-    private func applyPalette() {
-        machine.cover = PlexampCoverSampler(content.cover)
-        let palette = PlexampArtPalette.compute(content.cover)
+    /// Gives the program the colours of `cover`, whether or not the content draws it (`PlexampSkinPalette` reads a skin by
+    /// the first without the second).
+    func applyPalette(of cover: CGImage?) {
+        machine.cover = PlexampCoverSampler(cover)
+        let palette = PlexampArtPalette.compute(cover)
         for (i, c) in palette.colors.enumerated() { machine.inputs["art\(i)"] = .color(c) }
         machine.inputs["artAccent"] = .color(palette.accent)
         machine.inputs["artAspect"] = .float(palette.aspect)

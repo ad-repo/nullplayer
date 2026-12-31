@@ -39,6 +39,27 @@ final class PlexampSkinPaletteTests: XCTestCase {
         }
     }
 
+    /// The windows take the colours a skin takes from the cover, and not those of a cover it only shows.
+    func testTheWindowsFollowTheCoverAsTheSkinDoes() throws {
+        func package(_ background: String, _ children: [[String: Any]]) -> PlexampSkinPackage {
+            let root: [String: Any] = ["type": "box", "fill": background, "style": ["width": "100%", "height": "100%", "alignItems": "center"], "children": children]
+            return PlexampSkinPackage(url: URL(fileURLWithPath: "/none/skin.json"), name: "PlexampTintTest", json: ["name": "PlexampTintTest", "root": root])
+        }
+        let canvas = try XCTUnwrap(CGContext.premultipliedSRGB(width: 60, height: 60))
+        canvas.setFillColor(CGColor(srgbRed: 0.1, green: 0.6, blue: 0.2, alpha: 1))
+        canvas.fill(CGRect(x: 0, y: 0, width: 60, height: 60))
+        let cover = canvas.makeImage()
+        let settings = PlexampSkinSettingsStore(defaults: try XCTUnwrap(UserDefaults(suiteName: "PlexampTintTest")))
+        func style(_ package: PlexampSkinPackage, _ cover: CGImage?) throws -> SkinnedSurfaceStyle {
+            try XCTUnwrap(PlexampSkinPalette.windowStyle(for: package, settings: settings, cover: cover))
+        }
+        let tinted = package("=art0", []), plain = package("#802020", [["type": "art", "style": ["width": 200, "height": 200]]])
+        let ground = try XCTUnwrap(try style(tinted, cover).background.usingColorSpace(.sRGB))
+        XCTAssertGreaterThan(ground.greenComponent - ground.redComponent, 0.3, "the skin's ground is the cover's green")
+        XCTAssertNotEqual(try style(tinted, nil).background, ground)
+        XCTAssertEqual(try style(plain, cover), try style(plain, nil), "a cover shown as a picture colours no window")
+    }
+
     /// The cover's palette skips its black ground, as Plexamp's does for the oracle's cover (ProbeD: art0
     /// #4b4044 and three dark reds, no black). Against all 47 skins at 960x640 this took the mean from 9.94 to 8.89.
     func testTheArtPaletteSkipsTheCoversBlackGround() throws {
