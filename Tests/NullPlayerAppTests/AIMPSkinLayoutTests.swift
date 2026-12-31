@@ -92,6 +92,20 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
     }
 
+    /// A split view's panes share the rest by their minimums, one with none taking none (M5's Mini Player: its
+    /// seek bar 200, its title 80 and a second title 0; AIMP 5.40 at 780 and 1,410 px, #1384); with none at all, evenly.
+    func testASplitViewsPanesShareByTheirMinimums() throws {
+        func pane(_ width: Int) throws -> AIMPSkinItem.Layout {
+            AIMPSkinItem.Layout(try AIMPTestProject.node(#"<item><properties><property name="SizeMinimal" value="\#(width),0"/></properties></item>"#), parentIsRow: true)
+        }
+        func widths(_ panes: [Int]) throws -> [CGFloat] {
+            AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 560, height: 46), among: try panes.map(pane), vertical: false,
+                                    byMinimum: true, gap: 0).map(\.width)
+        }
+        XCTAssertEqual(try widths([200, 80, 0]), [400, 160, 0])
+        XCTAssertEqual(try widths([0, 0]), [280, 280])
+    }
+
     func testClientsHoldWhatTheyNeed() throws {
         let free = try AIMPTestProject.node(#"<item><properties><property name="Alignment" value="laClient"/></properties></item>"#)
         // LX-tix: a cover and info panel needing 400 px of a 420-px row, beside an empty client.

@@ -97,6 +97,43 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         XCTAssertFalse(try firstIsLeft("LayoutContainer"))
     }
 
+    /// A pane that hides itself follows the others in the order a widening window shows it, and one left no
+    /// room is not drawn: M5's Mini Player writes its seek bar (from 500 px) before its title (from 300), with a
+    /// second title of no minimum beside them (#1384).
+    func testASplitViewSetsItsHidingPanesByWhenTheyShow() throws {
+        func pane(_ name: String, from threshold: Int, _ minimal: String) -> String {
+            item(name, ["Alignment": "laClient", "AutoHide": "True", "AutoHideParentSizeThreshold": "\(threshold)", "SizeMinimal": minimal])
+        }
+        let split = item("Pane", ["Alignment": "laClient"], class: "LayoutSplitView",
+                         pane("Seek", from: 300, "200,0") + pane("Title", from: 200, "100,0") + item("Spare", ["Alignment": "laClient"]))
+        let rects = try XCTUnwrap(AIMPSkinRenderer.frame(skin(split), size: CGSize(width: 600, height: 400), form: "Window",
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState())).namedRects
+        XCTAssertEqual(rects["Title"], CGRect(x: 0, y: 0, width: 200, height: 400))
+        XCTAssertEqual(rects["Seek"], CGRect(x: 200, y: 0, width: 400, height: 400))
+        XCTAssertNil(rects["Spare"])
+    }
+
+    /// iTunes10 (#1377): a deck the user can make taller, with no room for a row of its playlist, opens with
+    /// room for 10; a size they set wins, and a deck that shows a row or gives an
+    /// `InitialSize` opens as before.
+    func testADeckWithNoRoomForItsPlaylistOpensTaller() throws {
+        func opened(_ site: Int, initial: String = "", saved: CGSize? = nil) throws -> CGSize {
+            let main = "<layout><items>\(item("Root", ["Alignment": "laClient"], item("Bar", ["SizeMinimal": "300,150"]) + item("Site", ["Alignment": "laClient", "SizeMinimal": "300,\(site)", "ControlName": "PlaylistFrame"], class: "LayoutDockSite")))</items></layout>"
+            let schema = #"<schema><forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/>\#(initial)</properties></form><form name="PlaylistFrame" master="AIMPMainForm"/></forms></schema>"#
+            let list = #"<items></items><controls><control class="Playlist" name="Rows" link="Playlist"><properties><property name="PlaceInfo" anchors="1,1,1,1" margins="0,0,0,0" Size="300,10"/></properties></control></controls></item>"#
+            var sizing = AIMPSkinSizing()
+            sizing.load(try AIMPSkinLoader.load(data: AIMPTestProject.data([
+                ("AIMPMainForm.xml", main), ("Schema.xml", schema),
+                ("PlaylistFrame.xml", "<layout><items>\(item("List", ["Alignment": "laClient"]).replacingOccurrences(of: "<items></items></item>", with: list))</items></layout>"),
+            ])), form: nil, saved: saved)
+            return sizing.canvas
+        }
+        XCTAssertEqual(try opened(10), CGSize(width: 300, height: 470), "10 rows of 32 px")
+        XCTAssertEqual(try opened(10, saved: CGSize(width: 300, height: 190)).height, 190, "the user's size")
+        XCTAssertEqual(try opened(60).height, 210, "it shows a row")
+        XCTAssertEqual(try opened(10, initial: #"<property name="InitialSize" value="0,220"/>"#).height, 220)
+    }
+
     /// M5's top row: beside its full title (`Full`, which grows), a fallback panel 100 px tall at least
     /// whose one control shows only while the full title does not takes no room, as AIMP 5.40 lays it
     /// out; shown, it takes its share.

@@ -485,7 +485,14 @@ final class AIMPSkinLayout {
             // Laid out in `AlignmentLevel` order, level 0 first (Soot's Prev, PlayPause and Next, written the
             // other way round), or as written where they are a split view's panes: AIMP 5.40 sets
             // AndroEvolution's playlist pane (level 1) left of its file-info pane (level 0).
-            if !item.isSplitView { clients.sort { (layout(of: items[$0]).level, $0) < (layout(of: items[$1]).level, $1) } }
+            // Its panes that hide themselves (`AutoHide`) follow the others in the order a widening window shows
+            // them: M5's Mini Player writes its seek bar (from 500 px) before its title (from 300), and AIMP
+            // 5.40 sets the title first.
+            func place(_ i: Int) -> Double {
+                let laid = layout(of: items[i])
+                return !item.isSplitView ? Double(laid.level) : laid.autoHide ? laid.autoHideThreshold ?? 0 : -1
+            }
+            clients.sort { (place($0), $0) < (place($1), $1) }
             // Each at least what it holds needs (LX-tix's cover beside its 200-px info panel). In a
             // form the user cannot size, where the room holds every one at the size its pictures give
             // it, each starts there: AIMP 5.40 draws Himera's 885-px deck whole beside its 354-px
@@ -505,11 +512,15 @@ final class AIMPSkinLayout {
             let takesRest = zip(clients, usable).contains { $1 == nil && isUnbounded(items[$0], horizontal: horizontal) }
             let limits = takesRest ? usable : []
             let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal, limits: limits,
-                                            minimums: fits ? zip(least, frames).map(max) : least, gap: flow.splitterGap(item))
+                                            minimums: fits ? zip(least, frames).map(max) : least, byMinimum: item.isSplitView,
+                                            gap: flow.splitterGap(item))
             for (i, rect) in zip(clients, shares) { shared[i] = rect }
         }
-        return items.enumerated().map { i, item in
+        // A split view's pane left no room is not drawn: M5's second title and transport keys, beside its first.
+        let roomless = !item.isSplitView ? [] : Set(shared.filter { (horizontal ? $1.width : $1.height) <= 0 }.keys)
+        return items.enumerated().compactMap { i, item in
             if let rect = placed[i] { return (item, rect) }
+            if roomless.contains(i) { return nil }
             // An item laid in what is left, inset by more margin than that has, has no room either,
             // not a flipped rect.
             let rect = layout(of: item).inset(shared[i] ?? free)

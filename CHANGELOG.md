@@ -40,6 +40,10 @@
 - **Bento and Big Bento:** the dividers between the player, the song info and the playlist can be dragged, and
   Big Bento's song info is no longer cut off at the bottom. The song title no longer runs past its display's edge (#1349).
 - **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
+- **AIMP skins:** windows open and size as they should:
+  - iTunes10 and 35 other skins open with room for about ten tracks. They opened too short to show one (#1377).
+  - M5's Mini Player keeps its height, and shows the title once however wide it is (#1384).
+  - LP's window no longer offers to grow taller, which only added empty space. It still gets wider, as in AIMP (#1382).
 - **AIMP skins:** labels and pages stay in their places (#1352):
   - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
     last frequencies of Groover's equalizer.

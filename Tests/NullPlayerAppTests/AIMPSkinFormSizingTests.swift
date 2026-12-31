@@ -24,7 +24,7 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         return try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", main), ("Schema.xml", schema), ("\(name).xml", form)]))
     }
 
-    private func loaded(_ skin: AIMPSkin, _ form: String) -> AIMPSkinSizing {
+    private func loaded(_ skin: AIMPSkin, _ form: String?) -> AIMPSkinSizing {
         var sizing = AIMPSkinSizing()
         sizing.load(skin, form: form)
         return sizing
@@ -214,6 +214,39 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertFalse(across.sizesHeight)
         XCTAssertEqual(across.clamped(CGSize(width: 300, height: 300)), CGSize(width: 300, height: across.minimum.height))
         XCTAssertNil(try tray(width + height).edge)
+    }
+
+    /// A lock on an item inside the start page holds the Mini Player too, down each item one client fills (M5's bar is
+    /// three levels under its page, #1384); one of two clients sharing the row does not.
+    func testALockInsideTheMiniPlayersStartPageHoldsIt() throws {
+        let lock = #"<property name="AllowResizeByHeight" value="False"/>"#
+        func client(_ name: String, _ properties: String = "", _ items: String = "") -> String {
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/>\#(properties)</properties><items>\#(items)</items></item>"#
+        }
+        func tray(_ inside: String) throws -> AIMPSkinSizing {
+            let form = #"<layout><items>\#(client("Root", #"<property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/>"#, inside))</items></layout>"#
+            let schema = #"<schema><forms><form name="TrayControl"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+            return loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([
+                ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#), ("Schema.xml", schema), ("TrayControl.xml", form)])), "TrayControl")
+        }
+        XCTAssertFalse(try tray(client("Item", "", client("Bar", lock))).sizesHeight)
+        XCTAssertTrue(try tray(client("One", lock) + client("Two")).sizesHeight)
+    }
+
+    /// A deck of side panels, one locking its height, sizes only across (LP, #1382); with a client that
+    /// can take the height, both ways.
+    func testASidePanelLockingItsHeightHoldsADeckOfPanels() throws {
+        func deck(_ playlist: String) throws -> AIMPSkinSizing {
+            let form = #"<layout><items><item class="LayoutItem" name="Deck"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties><items>"#
+                + #"<item class="LayoutContainer" name="Playlist"><properties><property name="Alignment" value="\#(playlist)"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/></properties></item>"#
+                + #"<item class="LayoutContainer" name="Cover"><properties><property name="Alignment" value="laLeft"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/><property name="AllowResizeByHeight" value="False"/></properties></item>"#
+                + #"</items></item></items></layout>"#
+            return loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", form)])), nil)
+        }
+        let panels = try deck("laRight")
+        XCTAssertEqual(panels.edge, 5)
+        XCTAssertFalse(panels.sizesHeight)
+        XCTAssertTrue(try deck("laClient").sizesHeight)
     }
 
     /// The start page's first named page decides the lock: an unnamed page that locks both sides, ahead

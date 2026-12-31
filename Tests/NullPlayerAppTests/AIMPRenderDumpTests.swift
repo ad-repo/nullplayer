@@ -476,7 +476,7 @@ enum AIMPSkinProbe {
             // Each companion window, beside the main form: `<skin>-<ext>-<form>.png`, at the size it
             // opens at, refitted as the window refits it once the scripts have set its items' sizes (`AIMPSkinRenderer.scriptedNatural`: Soot's settings window).
             for companion in skin.companions where companion.ownWindow {
-                let size = AIMPSkinRenderer.naturalSize(skin, form: companion.name).map { natural in
+                let size = companion.name == env["AIMP_RENDER_COMPANION"] ? size : AIMPSkinRenderer.naturalSize(skin, form: companion.name).map { natural in
                     let opened = AIMPSkinRenderer.initialSize(skin, form: companion.name, natural: natural) ?? natural
                     return AIMPSkinRenderer.scriptedNatural(skin, form: companion.name, natural: opened, state: settled)
                 }

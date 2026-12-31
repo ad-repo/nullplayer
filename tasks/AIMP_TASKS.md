@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **207**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **210**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203, 209. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -300,12 +300,20 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
     on the live app.
 
+209. **Decks whose filling part locks its height still grow taller** (read from the skins' files landing #1382,
+    2026-12-31; not checked in AIMP). In CYBERWAVE, Nexus and AIMP-Cassette an item that fills the main window
+    (`laClient`: `liMain`'s `liMainContent`, `CommonContainer`'s `MainContainer`) says `AllowResizeByHeight` False.
+    NullPlayer locks a main window only by an AIMP 3.0 root or, as LP needed, by a side panel in a deck of nothing
+    else. Reading every lock at any depth is wrong: it would hold Arc, G.O.A.T. and Black Glass by one small part.
+    **Done when** the three are dragged by the bottom edge in AIMP 5.40 and NullPlayer sizes them the same way.
+
 191. **The Mini Player sizes from its right edge only, and by its start page's locks** (left by
     ad-repo/nullplayer#1161, 2026-12-22). AIMP 5.40 drags Analogue's and AimpModern's by the left edge
     (239 to 539, 596 to 746 wide); NullPlayer's forms size from the right and bottom edges
     (`AIMPSkinSizing.edges`). Its sides are locked as its start page says, whatever page shows:
     Analogue's `tcCoverArt` page locks neither side and still sizes only across. The least and most
-    width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
+    width AIMP allows are unmeasured. M5's did not widen for a drag at either edge in AIMP 5.40 (2026-12-31),
+    though it opens at a saved width; NullPlayer's does. **Done when** the left edge sizes it, the page shown decides the
     locks, and both limits are measured in AIMP 5.40.
 
 204. **A playlist saved to a server gets no tab until the source reloads** (review of #1240, 2026-12-25; read from

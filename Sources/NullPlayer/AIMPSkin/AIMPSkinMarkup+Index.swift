@@ -286,12 +286,19 @@ extension AIMPSkinIndex {
         }
         func miniPlayer(_ name: String) -> Sizing? {
             guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }) else { return nil }
-            var items = [root]
-            if AIMPSkinItem.Layout(root, parentIsRow: true).isTabbedGroup {
-                // Only named pages are tabs, as the tab index counts them (`initialPages`).
-                let pages = (root.child("items")?.children("item") ?? []).filter { $0["name"] != nil }
-                items += [pages.first { AIMPSkinItem.Layout($0, parentIsRow: true).savedShown } ?? pages.first].compactMap { $0 }
+            // The one item that fills `node`: a tabbed group's start page, else its only `laClient` item shown.
+            func filling(_ node: AIMPNode) -> AIMPNode? {
+                let items = (node.child("items")?.children("item") ?? []).map { (node: $0, laid: AIMPSkinItem.Layout($0, parentIsRow: true)) }
+                if AIMPSkinItem.Layout(node, parentIsRow: true).isTabbedGroup {
+                    // Only named pages are tabs, as the tab index counts them (`initialPages`).
+                    let pages = items.filter { $0.node["name"] != nil }
+                    return (pages.first { $0.laid.savedShown } ?? pages.first)?.node
+                }
+                let clients = items.filter { $0.laid.savedShown && $0.laid.dock == .client }
+                return clients.count == 1 ? clients[0].node : nil
             }
+            // Any of them locks the window: M5's height lock is on an item three levels under its start page (#1384).
+            let items = Array(sequence(first: root, next: filling))
             return sized(name, lockItems: items, maximum: AIMPNode.size(root.properties["SizeMaximal"]?.reference))
         }
         var sizing: [String: Sizing] = [:]
@@ -300,6 +307,10 @@ extension AIMPSkinIndex {
         // The root item's value is read as written: one that is not a number reads no sizing.
         let rootEdge = root?.properties["SizingHitTestAreaWidth"]?.reference ?? mainEntry?.properties["SizingHitTestAreaWidth"]?.reference
         sizing[""] = made(rootEdge.flatMap(Double.init).flatMap(Self.sizingEdge))
+        // A deck of nothing but side panels, one locking its height, keeps its own: AIMP 5.40 sizes LP, a 300-px
+        // cover beside its playlist, by its right edge and not its bottom (#1382).
+        let panels = (root?.child("items")?.children("item") ?? []).map { AIMPSkinItem.Layout($0, parentIsRow: true) }
+        sizing[""]?.locksHeight = panels.allSatisfy { $0.dock == .left || $0.dock == .right } && panels.contains(where: \.fixedHeight)
         for companion in companions {
             switch AIMPFormRole(companion.name) {
             case .miniPlayer: sizing[companion.name] = miniPlayer(companion.name)
