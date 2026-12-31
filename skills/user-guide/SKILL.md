@@ -938,7 +938,8 @@ visual mode.
   Favorite** does or at **Random** (every favorite once before one comes again), about a second and a half after a new
   song starts, so skipping through songs changes the skin once. It waits while a menu or dialog is open or a mouse button is
   down, and for about 4 seconds after a key press or scrolling in the app. It leaves that song alone when the player is
-  hidden, minimized, full screen, on another Space or in Compact, Marble or Tamagotchi Mode, or a video plays.
+  hidden, minimized, full screen, on another Space or in Compact, Marble or Tamagotchi Mode, a video plays,
+  or the Visualizations window is cast to a TV.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
   searches every family's installed skins by name; the family menu beside the field narrows every tab but
   Webamp Classic to one family (Original includes Metal). Clicking a card applies that skin exactly as its

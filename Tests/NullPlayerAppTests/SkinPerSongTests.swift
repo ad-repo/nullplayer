@@ -101,13 +101,15 @@ final class SkinPerSongTests: XCTestCase {
 
     func testWhatAChangeWaitsForAndWhatItSkips() {
         func decide(_ blockers: StandInBlockers = [], standsIn: Bool = false, main: Bool = true, space: Bool = true,
-                    busy: Bool = false) -> SkinPerSong.Decision {
-            SkinPerSong.decision(blockers: blockers, standsIn: standsIn, mainIsShown: main, isOnActiveSpace: space, isBusy: busy)
+                    casting: Bool = false, busy: Bool = false) -> SkinPerSong.Decision {
+            SkinPerSong.decision(blockers: blockers, standsIn: standsIn, mainIsShown: main, isOnActiveSpace: space,
+                                 castsVisualization: casting, isBusy: busy)
         }
         XCTAssertEqual(decide(), .change)
         XCTAssertEqual([decide(busy: true), decide(.modal)], [.wait, .wait])
         XCTAssertEqual([decide(standsIn: true), decide(main: false)], [.skip, .skip])
         XCTAssertEqual([decide(space: false), decide(space: false, busy: true)], [.skip, .skip], "on another Space")
+        XCTAssertEqual([decide(casting: true), decide(casting: true, busy: true)], [.skip, .skip], "the Visualizations window is on a TV")
         for blocker in [.noWindows, .compact, .fullScreen, .hidden, .videoPlaying] as [StandInBlockers] {
             XCTAssertEqual(decide(blocker), .skip, "\(blocker)")
             XCTAssertEqual(decide([blocker, .modal], busy: true), .skip, "\(blocker), whatever else goes on")

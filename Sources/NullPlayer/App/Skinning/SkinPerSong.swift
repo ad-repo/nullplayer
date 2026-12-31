@@ -85,7 +85,7 @@ final class SkinPerSong {
         let main = WindowManager.shared.mainWindowController?.window
         switch Self.decision(blockers: WindowStandIn.blockers, standsIn: WindowStandIn.current != nil,
                              mainIsShown: main?.isVisible == true, isOnActiveSpace: main?.isOnActiveSpace == true,
-                             isBusy: Self.isBusy) {
+                             castsVisualization: VisualizationCast.shared.activeDevice != nil, isBusy: Self.isBusy) {
         case .wait: return
         case .skip: cancel()
         case .change:
@@ -95,9 +95,10 @@ final class SkinPerSong {
     }
 
     /// `wait` for what is over in a moment; `skip` this song where a change would bring windows back, or to the
-    /// Space in use, or interrupt.
-    static func decision(blockers: StandInBlockers, standsIn: Bool, mainIsShown: Bool, isOnActiveSpace: Bool, isBusy: Bool) -> Decision {
-        if standsIn || !mainIsShown || !isOnActiveSpace || !blockers.subtracting(.modal).isEmpty { return .skip }
+    /// Space in use, or interrupt: another family's windows replace the Visualizations window, which ends its cast.
+    static func decision(blockers: StandInBlockers, standsIn: Bool, mainIsShown: Bool, isOnActiveSpace: Bool,
+                         castsVisualization: Bool, isBusy: Bool) -> Decision {
+        if standsIn || castsVisualization || !mainIsShown || !isOnActiveSpace || !blockers.subtracting(.modal).isEmpty { return .skip }
         return isBusy || blockers.contains(.modal) ? .wait : .change
     }
 
