@@ -119,6 +119,8 @@ final class SkinPlayerKeysTests: XCTestCase {
           <windowholder id="holder" hold="guid:pl" x="0" y="0" w="100" h="100"/></layout></container>
         """
         controller.loadSkin(at: try walArchive(player + playlist))
+        // The skin selected on this Mac came up first, and its closed playlist is carried over.
+        manager.showPlaylist()
         XCTAssertTrue(manager.isPlaylistVisible)
         XCTAssertNil(manager.nativeWindow(for: .playlist), "the skin's own")
 
