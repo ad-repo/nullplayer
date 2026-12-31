@@ -89,6 +89,15 @@ final class MarbleMode {
         }
     }
 
+    /// The game being played with the marbles. Only marbles have it, and only while they are out.
+    var game: MarbleGameKind? { overlay?.game }
+
+    /// Goes over to `kind`, or with nil to no game. A game drops the marbles if they are not out yet.
+    func play(_ kind: MarbleGameKind?) {
+        if !isActive, kind != nil { drop() }
+        overlay?.setGame(kind)
+    }
+
     /// Tilting a MacBook tilts the marbles' gravity, and moving it blows balloons about. On by default.
     var followsTilt: Bool {
         get { UserDefaults.standard.object(forKey: tiltKey) as? Bool ?? true }
@@ -195,6 +204,8 @@ final class MarbleMode {
 
     private func takeMarblesAway() {
         guard let overlay else { return }
+        // Before the overlay goes: it has to stop the game's scores, which it alone would still take.
+        overlay.setGame(nil)
         self.overlay = nil
         feed?.stop()
         feed = nil
