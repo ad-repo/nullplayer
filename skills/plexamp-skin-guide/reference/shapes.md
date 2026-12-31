@@ -106,7 +106,7 @@ and place in the stack. Pressing one on no control lifts it to the top and drags
   within the player: small and large ones are excluded and the queue's column is not checked, so it does not catch every missing control.
   With the page scrolled into a queue below, the player is whole (`isScrolled`), as the queue lies across the pieces; they go back with the page.
 - **One window** holds them all, not one each: `margins` is the room it has on each side, growing while a piece is dragged and
-  fitted when it is let go, with the player's own frame (and so docking) staying put. A piece goes 480 points out at most.
+  fitted when it is let go, with the player's own frame staying put. A piece goes 480 points out at most.
 - **Where they were left** is kept for each skin (`plexampScatter.<skin>`) by a piece's middle as a share of the player, so it
   holds at another size: a kept offset is brought within reach (`reach`) when it is cut again. The cut is looked over once a second
   and redone only when the layout changed.
@@ -160,6 +160,12 @@ row would be missed between its words and the click go to the app behind. Not un
   as a ghost of the sleeve half open: the shadow is hidden until the meshes are still.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
+- **It docks by what is seen** (`PlexampShapeEdges`): the box round the picture's solid pixels, not the player's frame. It is read once
+  the shape is still after a change the listener made (shape, skin, size, a turn, a piece moved or closed), never with the track, and the
+  windows docked to it follow and are its child windows anew (`carryWindowsDockedAllRound`): one that stayed a child without touching it
+  could hold a drag of the player in place, as it moves along and is snapped to. A macOS window's frame is
+  always a rectangle, so the Scatter's gaps are in the box. Song-shaped docks by the player's
+  frame, which its outline stands out from: docked by the outline's peaks, a window would have a gap to the rest of it.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps. AppKit still moves a docked child
   window with its parent's origin, so `setPlayerFrame` puts each docked window back where it was after the room changes.
 

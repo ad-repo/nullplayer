@@ -605,6 +605,35 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertNil(view.toolTip)
     }
 
+    /// What a shaped player docks by is what is seen of it: its solid part, without its shadow or the clear room.
+    func testTheEdgesItDocksByAreTheOnesSeen() throws {
+        let surface = try XCTUnwrap(IOSurface(properties: [.width: 100, .height: 80, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA]))
+        XCTAssertNil(PlexampSkinMainView.seen(in: surface))
+        surface.lock(options: [], seed: nil)
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self)
+        for y in 5..<75 { for x in 5..<95 { bytes[y * surface.bytesPerRow + x * 4 + 3] = 115 } }
+        for (x, y) in [(20, 30), (60, 12), (71, 50), (40, 66)] { bytes[y * surface.bytesPerRow + x * 4 + 3] = 255 }
+        surface.unlock(options: [], seed: nil)
+        XCTAssertEqual(PlexampSkinMainView.seen(in: surface), CGRect(x: 20, y: 12, width: 52, height: 55))
+    }
+
+    /// Windows docked to any side of the player are found, through one another too, and none that only lie near.
+    func testWhatIsDockedToEachSideIsFound() {
+        func window(_ x: CGFloat, _ y: CGFloat) -> NSWindow {
+            let w = NSWindow(contentRect: NSRect(x: x, y: y, width: 100, height: 50), styleMask: .borderless, backing: .buffered, defer: true)
+            w.isReleasedWhenClosed = false
+            w.orderFront(nil)
+            return w
+        }
+        let player = NSRect(x: 400, y: 300, width: 200, height: 200)
+        let left = window(300, 350), further = window(200, 360), above = window(450, 500), apart = window(290, 440), right = window(600, 350)
+        let all = [left, further, above, apart, right]
+        defer { all.forEach { $0.close() } }
+        XCTAssertEqual(WindowManager.windowsDocked(leftOf: player, among: all, threshold: 3), [left, further])
+        XCTAssertEqual(WindowManager.windowsDocked(above: player, among: all, threshold: 3), [above])
+        XCTAssertEqual(WindowManager.windowsDocked(rightOf: player, among: all, threshold: 3), [right])
+    }
+
     /// Minimize, Shape and the resize corner are one strip at a shaped player's bottom right. `PLEXAMP_STRIP_OUT` writes it.
     func testItsButtonsSitBesideTheResizeCorner() throws {
         let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 480, height: 380))

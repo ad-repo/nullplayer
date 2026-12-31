@@ -43,6 +43,28 @@ extension WindowManager {
         moveSnapTargets(moves)
     }
 
+    /// `carryWindowsDocked` for a player all of whose edges can move with its window in place (a Plexamp shape): what is docked to its
+    /// left and top follows too. Then the player's child windows are those that touch it now. One left a child without touching
+    /// moves with the player and is still there to snap to, which holds a drag of the player in place.
+    func carryWindowsDockedAllRound(_ window: NSWindow, fromDockingFrame old: NSRect) {
+        carryWindowsDocked(window, fromDockingFrame: old)
+        let now = dockingFrame(of: window), candidates = snapTargetWindows().filter { $0 !== window }
+        moveSnapTargets(Self.windowsDocked(leftOf: old, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
+            .map { ($0, now.minX - old.minX, 0) })
+        moveSnapTargets(Self.windowsDocked(above: old, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
+            .map { ($0, 0, now.maxY - old.maxY) })
+        relinkDockedChildWindows()
+    }
+
+    /// `windowsDocked(rightOf:)` and `(below:)` the other way: the same with the desktop turned half round.
+    static func windowsDocked(leftOf frame: NSRect, among windows: [NSWindow], threshold: CGFloat, dockingFrame: (NSWindow) -> NSRect = \.frame) -> [NSWindow] {
+        windowsDocked(rightOf: turned(frame), among: windows, threshold: threshold) { turned(dockingFrame($0)) }
+    }
+    static func windowsDocked(above frame: NSRect, among windows: [NSWindow], threshold: CGFloat, dockingFrame: (NSWindow) -> NSRect = \.frame) -> [NSWindow] {
+        windowsDocked(below: turned(frame), among: windows, threshold: threshold) { turned(dockingFrame($0)) }
+    }
+    private static func turned(_ r: NSRect) -> NSRect { NSRect(x: -r.maxX, y: -r.maxY, width: r.width, height: r.height) }
+
     /// The visible windows among `windows` docked to the right of `frame`, directly or through one
     /// another: a window's left edge within `threshold` of the frame's right edge, the two overlapping
     /// vertically.

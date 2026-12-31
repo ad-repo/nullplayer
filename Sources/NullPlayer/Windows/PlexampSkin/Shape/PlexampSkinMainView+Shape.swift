@@ -3,9 +3,9 @@ import IOSurface
 
 /// The Plexamp player in a shape (`PlexampSkinShape`): how a point of its window becomes one of the flat player, which
 /// everything else in this view works in, and back. In Boxed the two are one.
-extension PlexampSkinMainView: DockingInsetProviding {
-    /// The room round the player, which docking leaves out.
-    var dockingInsets: NSEdgeInsets { NSEdgeInsets(top: margins.top, left: margins.left, bottom: margins.bottom, right: margins.right) }
+extension PlexampSkinMainView {
+    /// The clear room round the player, which its window has more than it.
+    var shapeRoom: NSEdgeInsets { NSEdgeInsets(top: margins.top, left: margins.left, bottom: margins.bottom, right: margins.right) }
     private var margins: PlexampShapeMargins { motion?.ownRoom ?? .init(shape.room) }
 
     /// The size the skin is laid out at, which a shape's halves make another than the player's in the window.
@@ -62,6 +62,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         guard let motion else { return }
         motion.release(shapePointer(event))
         shape.keepSide(of: motion)
+        areEdgesStale = true
         changeRoom { motion.makeRoom(spare: 0) }
     }
 
@@ -92,6 +93,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         let areas = PlexampScatter.areas(of: shown)
         guard !isSame || scatter.differs(from: areas) else { return }
         placePieceClose(nil)
+        if !isSame { areEdgesStale = true }
         scatter.cut(areas, skin: skin.name, size: size, left: PlexampScatter.places(for: skin.name))
         // The corner being dragged keeps the window its own way until it is let go.
         if !inLiveResize { changeRoom { scatter.makeRoom(spare: 0) } }
@@ -104,6 +106,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         placePieceClose(nil)
         motion.turnOver()
         shape.keepSide(of: motion)
+        areEdgesStale = true
         // What was closed is back, and may lie further out.
         changeRoom { motion.makeRoom(spare: 0) }
         drawFrame()

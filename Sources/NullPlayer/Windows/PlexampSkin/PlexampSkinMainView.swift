@@ -97,6 +97,7 @@ final class PlexampSkinMainView: NSView {
             settle()
             // A live runtime of the skin's own: its frames never wait on a shader compiling or running, and no
             // other skin's results are ever in it (pipelines are shared, `PlexampShaderPipelines`).
+            areEdgesStale = true
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             frameState.stage = stage
             lastKept = stage?.machine.kept ?? [:]
@@ -118,6 +119,8 @@ final class PlexampSkinMainView: NSView {
         didSet {
             guard shape != oldValue else { return }
             settle()
+            seenInside = NSEdgeInsets()
+            areEdgesStale = true
             motion = shape.motionAsLeft(player: playerSize)
             gesture = .idle
             // A seek the shape change cancelled leaves no scrub behind (its release never comes).
@@ -137,6 +140,13 @@ final class PlexampSkinMainView: NSView {
     /// The bar and the resize corner a shaped window has in place of a title bar.
     let shapeControls = PlexampShapeControls()
     let shapeShadow = SkinWindowShadow()
+    /// How far inside the player's own edges what is seen of it ends, and whether that is to be read again (`takeEdges`).
+    var seenInside = NSEdgeInsets()
+    var areEdgesStale = false
+    /// The last frame drawn had the shape where the one before had it.
+    private(set) var isShapeStill = false
+    /// The seen edges are another's now: the docked windows follow.
+    var onEdges: (() -> Void)?
     lazy var pieceClose = PlexampPieceClose(target: self, action: #selector(closePiece))
     private var shadowTaken = Date.distantPast
     /// The picture on screen, which a shaped window's shadow takes its outline from.
@@ -202,6 +212,7 @@ final class PlexampSkinMainView: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        areEdgesStale = true
         placeShapeControls()
         // A resize's steps don't wait for a frame while the last picture is near enough their size, stretched until the
         // next is in; the one being drawn may be. Any other change of size is drawn before it shows.
@@ -236,6 +247,8 @@ final class PlexampSkinMainView: NSView {
             guard frameState.isFinished else { return }
             settle()
         }
+        // Here, not in `settle`: that runs in the middle of a change of the window too, which puts the docked windows back.
+        if areEdgesStale, shape != .boxed, !inLiveResize, pictureSize == bounds.size, case .idle = gesture { takeEdges() }
         let asked = actions
         actions = []
         for action in asked { perform(action) }
@@ -391,6 +404,7 @@ final class PlexampSkinMainView: NSView {
             }
         }
         guard let done else { return }
+        isShapeStill = done.shown?.meshes == shown?.meshes
         if let snapshot = done.shown {
             let isMoving = motion != nil && shape.outlineInterval == nil && !shape.drawsShadow && snapshot.meshes != shown?.meshes
             // The picture goes with it, or the old outline would show until the next is in.

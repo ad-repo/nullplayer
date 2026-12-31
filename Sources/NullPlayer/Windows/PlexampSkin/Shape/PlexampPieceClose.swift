@@ -43,6 +43,7 @@ extension PlexampSkinMainView {
         guard let scatter = motion as? PlexampScatter else { return }
         scatter.close(pieceClose.piece)
         scatter.keep()
+        areEdgesStale = true
         changeRoom { scatter.makeRoom(spare: 0) }
         drawFrame()
     }
