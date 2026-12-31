@@ -10,16 +10,17 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         return #"<item class="\#(kind)" name="\#(name)"><properties>\#(written)</properties><items>\#(items)</items></item>"#
     }
 
-    private func skin(_ content: String, initial: String? = nil) throws -> AIMPSkin {
+    private func skin(_ content: String, initial: String? = nil, pictures: [(String, Data)] = []) throws -> AIMPSkin {
         func form(_ content: String) -> String { "<layout><items>\(item("Root", ["Alignment": "laClient"], content))</items></layout>" }
         let size = initial.map { #"<property name="InitialSize" value="\#($0)"/>"# } ?? ""
         let schema = """
         <schema><forms><form name="AIMPMainForm"/><form name="Window" master="AIMPMainForm"><properties>
           <property name="SizingHitTestAreaWidth" value="5"/>\(size)</properties></form></forms></schema>
         """
-        return try AIMPSkinLoader.load(data: AIMPTestProject.data([
+        let text: [(String, String)] = [
             ("AIMPMainForm.xml", form(item("Deck", ["SizeMinimal": "330,170"]))), ("Schema.xml", schema), ("Window.xml", form(content)),
-        ]))
+        ]
+        return try AIMPSkinLoader.load(data: AIMPTestProject.data(text.map { ($0.0, Data($0.1.utf8)) } + pictures))
     }
 
     private func opened(_ content: String, initial: String? = nil) throws -> CGSize {
@@ -117,8 +118,15 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
     /// room for 10; a size they set wins, and a deck that shows a row or gives an
     /// `InitialSize` opens as before.
     func testADeckWithNoRoomForItsPlaylistOpensTaller() throws {
-        func opened(_ site: Int, initial: String = "", saved: CGSize? = nil) throws -> CGSize {
-            let main = "<layout><items>\(item("Root", ["Alignment": "laClient"], item("Bar", ["SizeMinimal": "300,150"]) + item("Site", ["Alignment": "laClient", "SizeMinimal": "300,\(site)", "ControlName": "PlaylistFrame"], class: "LayoutDockSite")))</items></layout>"
+        func opened(_ site: Int, initial: String = "", saved: CGSize? = nil, autoHide: Int? = nil) throws -> CGSize {
+            var siteProperties = ["Alignment": "laClient", "SizeMinimal": "300,\(site)", "ControlName": "PlaylistFrame"]
+            var rootProperties = ["Alignment": "laClient"]
+            // An AutoHide threshold is read across a row and down a column: a column's playlist hides by height.
+            if let autoHide {
+                siteProperties.merge(["AutoHide": "True", "AutoHideParentSizeThreshold": "\(autoHide)"]) { $1 }
+                rootProperties["LayoutDirection"] = "ldVertical"
+            }
+            let main = "<layout><items>\(item("Root", rootProperties, item("Bar", ["SizeMinimal": "300,150"]) + item("Site", siteProperties, class: "LayoutDockSite")))</items></layout>"
             let schema = #"<schema><forms><form name="AIMPMainForm"><properties><property name="SizingHitTestAreaWidth" value="5"/>\#(initial)</properties></form><form name="PlaylistFrame" master="AIMPMainForm"/></forms></schema>"#
             let list = #"<items></items><controls><control class="Playlist" name="Rows" link="Playlist"><properties><property name="PlaceInfo" anchors="1,1,1,1" margins="0,0,0,0" Size="300,10"/></properties></control></controls></item>"#
             var sizing = AIMPSkinSizing()
@@ -132,6 +140,32 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         XCTAssertEqual(try opened(10, saved: CGSize(width: 300, height: 190)).height, 190, "the user's size")
         XCTAssertEqual(try opened(60).height, 210, "it shows a row")
         XCTAssertEqual(try opened(10, initial: #"<property name="InitialSize" value="0,220"/>"#).height, 220)
+        // An AutoHide playlist shows none below its threshold (560 here): 470, the formula's height, leaves it
+        // hidden, so the deck opens at the first row step at which it shows its 10 rows, 566 (within 4x natural).
+        XCTAssertEqual(try opened(10, autoHide: 560).height, 566, "470 leaves it hidden; 566 shows 10 rows")
+    }
+
+    /// A split view's splitter is drawn only between panes it draws: a pane given no room (no minimum, beside
+    /// one that takes the row) reserves no splitter, so the pane drawn takes the whole row.
+    func testASplitViewReservesNoSplitterForAPaneGivenNoRoom() throws {
+        let split = item("Pane", ["Alignment": "laClient", "TextureSplitter": "Splitter"], class: "LayoutSplitView",
+                         item("Wide", ["Alignment": "laClient", "SizeMinimal": "200,0", "Color": "-1"]) + item("Narrow", ["Alignment": "laClient", "Color": "-1"]))
+        let rects = try XCTUnwrap(AIMPSkinRenderer.frame(skin(split, pictures: [("Splitter.img", AIMPTestProject.picture(4, 4))]),
+                                                         size: CGSize(width: 560, height: 46), form: "Window",
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState())).namedRects
+        XCTAssertEqual(rects["Wide"], CGRect(x: 0, y: 0, width: 560, height: 46))
+        XCTAssertNil(rects["Narrow"])
+    }
+
+    /// A pane given a zero slot that its negative `AlignmentMargins` widen keeps its content: beside a growing
+    /// pane it is inset back to 100 px at x 300, not dropped.
+    func testAZeroSlotPaneWidenedByItsMarginsIsStillDrawn() throws {
+        let split = item("Pane", ["Alignment": "laClient"], class: "LayoutSplitView",
+                         item("Grow", ["Alignment": "laClient", "SizeMinimal": "100,50", "Color": "-1"])
+                         + item("Fixed", ["Alignment": "laClient", "Size": "100,50", "AlignmentMargins": "-100,0,0,0", "Color": "-1"]))
+        let rects = try XCTUnwrap(AIMPSkinRenderer.frame(skin(split), size: CGSize(width: 400, height: 50), form: "Window",
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState())).namedRects
+        XCTAssertEqual(rects["Fixed"], CGRect(x: 300, y: 0, width: 100, height: 50))
     }
 
     /// M5's top row: beside its full title (`Full`, which grows), a fallback panel 100 px tall at least

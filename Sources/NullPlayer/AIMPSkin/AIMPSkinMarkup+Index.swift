@@ -289,7 +289,8 @@ extension AIMPSkinIndex {
             // The one item that fills `node`: a tabbed group's start page, else its only `laClient` item shown.
             func filling(_ node: AIMPNode) -> AIMPNode? {
                 let children = (node.child("items")?.children("item") ?? []).map { (node: $0, laid: AIMPSkinItem.Layout($0, parentIsRow: true)) }
-                if AIMPSkinItem.Layout(node, parentIsRow: true).isTabbedGroup {
+                // Only a named group has a start page: an unnamed one shows every shown child (`AIMPSkinAlignment.participants`).
+                if AIMPSkinItem.Layout(node, parentIsRow: true).isTabbedGroup, node["name"] != nil {
                     // Only named pages are tabs, as the tab index counts them (`initialPages`).
                     let pages = children.filter { $0.node["name"] != nil }
                     return (pages.first { $0.laid.savedShown } ?? pages.first)?.node

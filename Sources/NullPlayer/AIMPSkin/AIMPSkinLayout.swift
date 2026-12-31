@@ -470,10 +470,17 @@ final class AIMPSkinLayout {
         }
         let free = CGRect(x: left, y: top, width: across(), height: down())
         var clients = items.indices.filter { placed[$0] == nil && layout(of: items[$0]).room == .shares }
+        // Whether item `i` has room in its slot `rect`: what its content gets once its `AlignmentMargins` are
+        // applied, so a zero slot that negative margins widen still holds its content.
+        func hasRoom(_ i: Int, _ rect: CGRect) -> Bool {
+            let content = layout(of: items[i]).inset(rect)
+            return (horizontal ? content.width : content.height) > 0
+        }
         // A client with nothing to show takes no share of the row beside one that has (RealPlayer
         // 11's empty `EqualizerFrame` held 300 px of its info strip open on the desktop), unless each of
         // those stops at a size of its own: it then takes what they leave. Soot's side pane keeps its
         // version and credits (`SizeMaximal` 19 and 130 tall) at its foot by an empty client over them.
+        var unseen = Set<Int>()
         if clients.count > 1, clients.contains(where: { !isHollow(items[$0], horizontal: horizontal) && isUnbounded(items[$0], horizontal: horizontal) }) {
             for i in clients where isHollow(items[i], horizontal: horizontal) {
                 shared[i] = horizontal ? CGRect(x: free.minX, y: free.minY, width: 0, height: free.height)
@@ -510,13 +517,21 @@ final class AIMPSkinLayout {
             let usable = fixed ? [] : clients.map { usableRoom(items[$0], horizontal: horizontal) }
             let takesRest = zip(clients, usable).contains { $1 == nil && isUnbounded(items[$0], horizontal: horizontal) }
             let limits = takesRest ? usable : []
-            let shares = AIMPSkinAlignment.share(free, among: clients.map { layout(of: items[$0]) }, vertical: !horizontal, limits: limits,
-                                            minimums: fits ? zip(least, frames).map(max) : least, byMinimum: item.isSplitView,
-                                            gap: flow.splitterGap(item))
-            for (i, rect) in zip(clients, shares) { shared[i] = rect }
+            let minimums = fits ? zip(least, frames).map(max) : least
+            func split(_ seats: [Int]) -> [CGRect] {
+                AIMPSkinAlignment.share(free, among: seats.map { layout(of: items[clients[$0]]) }, vertical: !horizontal,
+                                        limits: limits.isEmpty ? [] : seats.map { limits[$0] }, minimums: seats.map { minimums[$0] },
+                                        byMinimum: item.isSplitView, gap: flow.splitterGap(item))
+            }
+            // A split view's pane given no room is not drawn, so it takes no splitter either: the rest share again without it.
+            let all = clients.indices.map { $0 }
+            let first = split(all)
+            let seats = item.isSplitView ? all.filter { hasRoom(clients[$0], first[$0]) } : all
+            for (seat, rect) in zip(seats, seats.count == all.count ? first : split(seats)) { shared[clients[seat]] = rect }
+            unseen = Set(all.map { clients[$0] }).subtracting(seats.map { clients[$0] })
         }
         // A split view's pane left no room is not drawn: M5's second title and transport keys, beside its first.
-        let roomless = !item.isSplitView ? [] : Set(shared.filter { (horizontal ? $1.width : $1.height) <= 0 }.keys)
+        let roomless = !item.isSplitView ? [] : Set(shared.filter { !hasRoom($0.key, $0.value) }.keys).union(unseen)
         return items.enumerated().compactMap { i, slot in
             if let rect = placed[i] { return (slot, rect) }
             if roomless.contains(i) { return nil }

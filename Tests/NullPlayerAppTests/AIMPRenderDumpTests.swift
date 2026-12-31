@@ -17,6 +17,15 @@ final class AIMPRenderDumpTests: XCTestCase {
         }
         AIMPSkinProbe.run(path)
     }
+
+    func testAnExplicitSizeSizesOnlyTheNamedCompanion() {
+        let size = CGSize(width: 800, height: 100)
+        XCTAssertEqual(AIMPSkinProbe.deckSize(size, companion: nil), size)
+        XCTAssertNil(AIMPSkinProbe.deckSize(size, companion: "TrayControl"), "the deck draws at its own size")
+        XCTAssertEqual(AIMPSkinProbe.companionSize("TrayControl", explicit: size, companion: "TrayControl"), size)
+        XCTAssertNil(AIMPSkinProbe.companionSize("Other", explicit: size, companion: "TrayControl"))
+        XCTAssertNil(AIMPSkinProbe.companionSize("TrayControl", explicit: nil, companion: "TrayControl"))
+    }
 }
 
 /// The probe itself: a census block per skin, renders and the state-aware flags.
@@ -203,6 +212,11 @@ enum AIMPSkinProbe {
         runtime.stop()
     }
 
+    /// `AIMP_RENDER_SIZE` sizes the deck only when no companion is named, and a companion only when it is the
+    /// one named; a companion sized nowhere falls back to its natural size, which the caller takes.
+    static func deckSize(_ explicit: CGSize?, companion: String?) -> CGSize? { companion == nil ? explicit : nil }
+    static func companionSize(_ name: String, explicit: CGSize?, companion: String?) -> CGSize? { name == companion ? explicit : nil }
+
     /// Runs and exits when the probe is requested; returns otherwise.
     @MainActor static func run(_ path: String) {
         let env = ProcessInfo.processInfo.environment
@@ -211,6 +225,7 @@ enum AIMPSkinProbe {
             let parts = value.lowercased().split(separator: "x").compactMap { Double($0) }
             return parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : nil
         }
+        let companionOverride = env["AIMP_RENDER_COMPANION"].flatMap { $0.isEmpty ? nil : $0 }
         let item = env["AIMP_RENDER_ITEM"].flatMap { $0.isEmpty ? nil : $0 }
         var state = AIMPSkinState()
         for pair in (env["AIMP_RENDER_PAGES"] ?? "").split(separator: ",") {
@@ -320,7 +335,7 @@ enum AIMPSkinProbe {
             // What the window opens at: its natural size, or the `InitialSize` of one the user sizes;
             // on the pages `AIMP_RENDER_PAGES` turns to (Flo 4K's Mode 2 page, 272x100).
             let natural = AIMPSkinRenderer.naturalSize(skin, item: item, state: state)
-            guard let canvas = size ?? natural.map({ natural in
+            guard let canvas = deckSize(size, companion: companionOverride) ?? natural.map({ natural in
                 item == nil ? AIMPSkinRenderer.initialSize(skin, natural: natural) ?? natural : natural
             }) else {
                 emit("  RENDER NO_SIZE")
@@ -476,7 +491,7 @@ enum AIMPSkinProbe {
             // Each companion window, beside the main form: `<skin>-<ext>-<form>.png`, at the size it
             // opens at, refitted as the window refits it once the scripts have set its items' sizes (`AIMPSkinRenderer.scriptedNatural`: Soot's settings window).
             for companion in skin.companions where companion.ownWindow {
-                let size = companion.name == env["AIMP_RENDER_COMPANION"] ? size : AIMPSkinRenderer.naturalSize(skin, form: companion.name).map { natural in
+                let size = companionSize(companion.name, explicit: size, companion: companionOverride) ?? AIMPSkinRenderer.naturalSize(skin, form: companion.name).map { natural in
                     let opened = AIMPSkinRenderer.initialSize(skin, form: companion.name, natural: natural) ?? natural
                     return AIMPSkinRenderer.scriptedNatural(skin, form: companion.name, natural: opened, state: settled)
                 }

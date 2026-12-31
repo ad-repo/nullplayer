@@ -263,6 +263,21 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertEqual(sizing.edge, 5, "the named page leaves both sides free")
     }
 
+    /// An unnamed tabbed group shows every shown page, so it has no start page: a lock on the first of two
+    /// named clients sharing it does not hold the Mini Player, as no one client fills the group.
+    func testAnUnnamedTabbedGroupHasNoStartPage() throws {
+        let lock = #"<property name="AllowResizeByHeight" value="False"/>"#
+        func client(_ name: String, _ properties: String = "") -> String {
+            #"<item class="LayoutContainer" name="\#(name)"><properties><property name="Alignment" value="laClient"/>\#(properties)</properties></item>"#
+        }
+        let form = #"<layout><items><item class="LayoutTabbedGroup"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/></properties><items>"#
+            + client("One", lock) + client("Two") + #"</items></item></items></layout>"#
+        let schema = #"<schema><forms><form name="TrayControl"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties></form></forms></schema>"#
+        let sizing = loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            ("AIMPMainForm.xml", #"<form name="AIMPMainForm"/>"#), ("Schema.xml", schema), ("TrayControl.xml", form)])), "TrayControl")
+        XCTAssertTrue(sizing.sizesHeight)
+    }
+
     /// A Mini Player whose skin locks its height, with no maximum: Maximize fills the width and keeps the
     /// natural height, as a locked side does everywhere else.
     func testMaximizeKeepsTheLockedHeightOfAMiniPlayer() throws {
