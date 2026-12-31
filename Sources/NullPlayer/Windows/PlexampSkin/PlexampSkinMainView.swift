@@ -50,8 +50,6 @@ final class PlexampSkinMainView: NSView {
         case dial(Hit, lastAngle: Double, turned: Double)
         /// The Song-shaped outline held, to seek by.
         case outline
-        /// The Membrane held, to stretch it and then move the window: both as they were at the press, on the screen.
-        case pull(pointer: NSPoint, origin: NSPoint)
         /// The Solid or the Gatefold held, to turn it: where the pointer was last, on the screen, and when.
         case turn(pointer: NSPoint, at: TimeInterval)
         /// The Gatefold pressed: let go there it opens or shuts, dragged it is turned, or folded by its page's edge.
@@ -65,7 +63,7 @@ final class PlexampSkinMainView: NSView {
         var pressedNode: PlexampSceneNode? {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
-            case .idle, .swipe, .hold, .outline, .pull, .turn, .sleeve, .fold, .piece: return nil
+            case .idle, .swipe, .hold, .outline, .turn, .sleeve, .fold, .piece: return nil
             }
         }
     }

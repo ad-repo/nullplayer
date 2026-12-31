@@ -34,8 +34,6 @@ struct PlexampShapeMesh: Equatable {
         case halo
         /// The shadow of what is on the plane, soft.
         case shadow
-        /// The plane on a soft sheet: its corners rounded by `radius` window points, its rim and its stretches lit.
-        case sheet(radius: Float)
         /// An area of the flat player, as a face of a solid or a piece: its corners rounded by `radius`, and lit.
         case panel(CGRect, radius: Float)
         /// The plane's colours along a solid's side, lit.
@@ -46,7 +44,7 @@ struct PlexampShapeMesh: Equatable {
         /// Whether a point on it is a point of the flat player.
         var isPlayer: Bool {
             switch self {
-            case .plane, .sheet, .panel: return true
+            case .plane, .panel: return true
             case .ground, .halo, .shadow, .edge, .colour: return false
             }
         }

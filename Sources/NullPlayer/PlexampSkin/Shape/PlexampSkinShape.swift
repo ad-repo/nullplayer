@@ -9,8 +9,6 @@ enum PlexampSkinShape: String, CaseIterable {
     case unboxed
     /// Inside an outline that is the track's loudness (`PlexampSongRing`).
     case songShaped
-    /// On a sheet that stretches where it is pulled (`PlexampMembrane`).
-    case membrane
     /// A slab with the queue on its back (`PlexampSolid`).
     case solid
     /// A record's sleeve that opens and shuts (`PlexampGatefold`).
@@ -29,7 +27,6 @@ enum PlexampSkinShape: String, CaseIterable {
         case .boxed: return "Boxed"
         case .unboxed: return "Unboxed"
         case .songShaped: return "Song-shaped"
-        case .membrane: return "Membrane"
         case .solid: return "Solid"
         case .gatefold: return "Gatefold"
         case .diorama: return "Diorama"
@@ -47,7 +44,6 @@ enum PlexampSkinShape: String, CaseIterable {
         case .boxed: return 0
         case .unboxed: return 32
         case .songShaped: return PlexampSongRing.room
-        case .membrane: return PlexampMembrane.room
         case .solid: return PlexampSolid.room
         case .gatefold: return PlexampGatefold.room
         case .diorama: return PlexampDiorama.room
@@ -82,7 +78,7 @@ enum PlexampSkinShape: String, CaseIterable {
         switch self {
         case .boxed: return []
         case .unboxed: return [flat(.player, size, .halo), flat(.queue, size, .halo), flat(.player, size), flat(.queue, size)]
-        case .songShaped, .membrane, .solid, .gatefold, .diorama, .scatter: return motion()?.meshes(player: size, .init()) ?? []
+        case .songShaped, .solid, .gatefold, .diorama, .scatter: return motion()?.meshes(player: size, .init()) ?? []
         #if DEBUG
         case .flat: return [PlexampPlane.Kind.backdrop, .player, .queue].map { flat($0, size) }
         #endif
@@ -93,7 +89,6 @@ enum PlexampSkinShape: String, CaseIterable {
     func motion() -> PlexampShapeMotion? {
         switch self {
         case .songShaped: return PlexampSongRing()
-        case .membrane: return PlexampMembrane()
         case .solid: return PlexampSolid()
         case .gatefold: return PlexampGatefold()
         case .diorama: return PlexampDiorama()

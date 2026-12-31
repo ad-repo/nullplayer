@@ -34,9 +34,6 @@ extension PlexampSkinMainView: DockingInsetProviding {
         if let ring = motion as? PlexampSongRing, host.canSeek, let share = ring.share(at: point, isHeld: false) {
             gesture = .outline
             host.scrubPosition = share
-        } else if let membrane = motion as? PlexampMembrane, let window, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            membrane.grab(viewPoint(event))
-            gesture = .pull(pointer: NSEvent.mouseLocation, origin: window.frame.origin)
         } else if let solid = motion as? PlexampSolid {
             if event.clickCount == 2 { solid.turnOver() } else { gesture = .turn(pointer: NSEvent.mouseLocation, at: event.timestamp) }
         } else if motion is PlexampGatefold {
@@ -113,12 +110,6 @@ extension PlexampSkinMainView: DockingInsetProviding {
             let now = NSEvent.mouseLocation
             scatter.move(i, to: from + SIMD2(Double(now.x - pointer.x), Double(pointer.y - now.y)))
             changeRoom { scatter.makeRoom(spare: 120) }
-        case .pull(let pointer, let origin):
-            // The sheet gives as far as it reaches, then the window comes along.
-            let now = NSEvent.mouseLocation, by = CGVector(dx: now.x - pointer.x, dy: now.y - pointer.y)
-            let share = min(1, PlexampMembrane.reach / max(hypot(by.dx, by.dy), 1))
-            (motion as? PlexampMembrane)?.pull(CGVector(dx: by.dx * share, dy: -by.dy * share))
-            window?.setFrameOrigin(NSPoint(x: origin.x + by.dx * (1 - share), y: origin.y + by.dy * (1 - share)))
         default:
             host.scrubPosition = (motion as? PlexampSongRing)?.share(at: convert(event.locationInWindow, from: nil), isHeld: true)
         }
@@ -127,7 +118,6 @@ extension PlexampSkinMainView: DockingInsetProviding {
     func releaseShape(_ event: NSEvent) {
         if let share = host.scrubPosition { host.seek(toShare: share) }
         host.scrubPosition = nil
-        (motion as? PlexampMembrane)?.letGo()
         if case .turn(_, let at) = gesture { (motion as? PlexampTurnedMotion)?.turning.letGo(after: event.timestamp - at) }
         if case .sleeve = gesture { _ = turnShape() }
         if case .piece = gesture, let scatter = motion as? PlexampScatter {

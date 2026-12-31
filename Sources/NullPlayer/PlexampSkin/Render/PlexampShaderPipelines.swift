@@ -24,7 +24,7 @@ final class PlexampShaderPipelines: @unchecked Sendable {
     private var shapes: [String: MTLRenderPipelineState] = [:]
     /// How a shape's mesh is painted (`PlexampShapeMesh.Paint`): the fragment function's name.
     enum ShapeFragment: String, CaseIterable {
-        case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", sheet = "plexamp_sheet_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
+        case plane = "plexamp_shape_fragment", halo = "plexamp_halo_fragment", panel = "plexamp_panel_fragment", colour = "plexamp_colour_fragment"
     }
 
     /// The pipeline for a shader's source. `background` (a live runtime): a shader not yet built is built on a
@@ -95,19 +95,6 @@ final class PlexampShaderPipelines: @unchecked Sendable {
             // Under 0.03 there is none, as a faint shading over the whole player would get a veil, and any alpha takes clicks.
             float a = 0.8 * (1 - exp(-4 * near)) * smoothstep(0.03, 0.25, near);
             return float4(backdrop.sample(s, in.flat).rgb * a, a);
-        }
-        // `value`: the player's size and its corners' radius, in points. The backdrop's own colours light the rim.
-        fragment float4 plexamp_sheet_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]]) {
-            constexpr sampler s(filter::linear, address::clamp_to_edge);
-            float2 half_size = value.xy / 2, q = abs(in.flat - 0.5) * value.xy - (half_size - value.z);
-            float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - value.z;
-            float a = smoothstep(0.8, -0.8, d);
-            float3 c = plane.sample(s, in.flat).rgb;
-            float rim = smoothstep(-15.0, -1.0, d) * (1 - 0.6 * in.flat.y);
-            // Lit on a dark skin; on a light one, where more light is a white border, shaded.
-            float bright = dot(c, float3(0.3, 0.6, 0.1));
-            c = saturate(c + in.light + rim * ((0.13 + 0.5 * c) * (1 - bright) - 0.14 * bright));
-            return float4(c * a, a);
         }
         // `value`: the panel's middle and half its size, in points; no size, no edge.
         fragment float4 plexamp_panel_fragment(Corner in [[stage_in]], texture2d<float> plane [[texture(0)]], constant float4 &value [[buffer(0)]],

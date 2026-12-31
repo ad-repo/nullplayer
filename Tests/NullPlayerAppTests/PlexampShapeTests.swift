@@ -54,25 +54,6 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(ring.meshes(player: size, moment), ring.meshes(player: size, moment))
     }
 
-    /// The sheet gives where it is pulled, a press still finds the player under it, and let go it comes to rest where it was.
-    func testTheMembraneStretchesAndComesToRest() throws {
-        let membrane = PlexampMembrane(), moment = PlexampShapeMoment(elapsed: 0.1), at = CGPoint(x: 200, y: 150)
-        let rest = membrane.meshes(player: size, moment)
-        XCTAssertEqual(rest, PlexampSkinShape.membrane.meshes(player: size))
-        membrane.grab(at)
-        membrane.pull(CGVector(dx: 40, dy: 0))
-        var pulled = rest
-        for _ in 0..<20 { pulled = membrane.meshes(player: size, moment) }
-        let shown = try XCTUnwrap(pulled.shown(at))
-        XCTAssertGreaterThan(shown.x, PlexampMembrane.room + at.x + 20)
-        let back = try XCTUnwrap(pulled.flat(at: shown)).point
-        XCTAssertEqual(back.x, at.x, accuracy: 0.05)
-        XCTAssertEqual(back.y, at.y, accuracy: 0.05)
-        membrane.letGo()
-        for _ in 0..<150 { pulled = membrane.meshes(player: size, moment) }
-        XCTAssertEqual(pulled, rest)
-    }
-
     /// A press finds the player on the slab's front and the queue on its back, never the one it doesn't show; a flip comes
     /// to rest, and two come back to where it was.
     func testTheSolidShowsTheQueueOnItsBack() throws {

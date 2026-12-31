@@ -77,9 +77,7 @@ what is behind. Drag any part of the skin that isn't a control to move it; with 
 right has minimize, Shape and the corner that resizes. Unboxed is greyed out for a skin that is one picture from
 edge to edge (Bleeding Edge, Splat), and so is Diorama.
 **Song-shaped** puts the player inside an outline made of the playing track's loudness, clockwise from the top; the played
-part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Membrane** makes the player a soft
-sheet: pull it anywhere that isn't a control and it stretches, then the window follows. With macOS's
-Reduce Motion on it doesn't stretch. **Solid** makes the player a thick slab with the queue on its back: drag it to turn it,
+part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Solid** makes the player a thick slab with the queue on its back: drag it to turn it,
 double-click it (or **Shape ▸ Turn Over**, or a skin's own queue key) to flip it. **Gatefold** makes it a record's sleeve, the
 player on the left half and the queue on the right: click it anywhere that isn't a control to shut it to the album's cover,
 and again to open it. Drag the queue page by its outer edge to fold it, left over the player or right round behind it, and drag

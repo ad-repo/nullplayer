@@ -10,7 +10,7 @@ opaque window and the only thing the oracle can judge; everything here leaves it
 | the shapes: name, room round the player, where their meshes go, the listener's choice | `PlexampSkin/Shape/PlexampSkinShape.swift` |
 | a frame in planes: backdrop, player, queue | `PlexampSkinStage.planes`, `PlexampSkin/Shape/PlexampPlanes.swift`, `PlexampPass` |
 | meshes, and the way through them and back | `PlexampSkin/Shape/PlexampShapeMesh.swift` |
-| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampMembrane.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift`, `PlexampTurning.swift`, `PlexampDiorama.swift` |
+| a shape that moves by itself, and what it is told of the music | `PlexampSkin/Shape/PlexampShapeMotion.swift`, `PlexampSongRing.swift`, `PlexampSolid.swift`, `PlexampGatefold.swift`, `PlexampTurning.swift`, `PlexampDiorama.swift` |
 | the planes drawn on the meshes | `PlexampSkin/Shape/PlexampShapeRenderer.swift` |
 | the window, its docking, full screen and saved frame | `PlexampSkinMainWindowController.wearShape`, `playerFrame` |
 | pointer, menus, VoiceOver, shadow | `Windows/PlexampSkin/Shape/PlexampSkinMainView+Shape.swift` |
@@ -56,14 +56,6 @@ and is lit in the cover's accent (`artAccent`).
 A press on the outline where the skin has no control seeks (`share(at:)`, `Gesture.outline`), a drag goes on round it from
 anywhere, and one inside it drags the window.
 
-## Membrane
-
-The whole player in one picture (`PlexampPlane.Kind.whole`, as nothing is parted) on 32 by 32 corners joined by springs,
-stepped 240 times a second of real time. It lies still until it is pulled and comes back to rest exactly. It swelled with the
-bass and swayed at first, as in the mockup: the user disliked a window that shakes to the music (2026-12-30), so no shape
-moves with the beat. A press on no control pulls it: it gives 48 points, then the window comes along
-and it trails behind (`Gesture.pull`). Its rim is lit on a dark skin and shaded on a light one.
-
 ## Solid and Gatefold
 
 Both put the player on one face and the queue on another, so the skin is laid out at `flatSize`, two equal halves
@@ -107,8 +99,9 @@ and place in the stack. Pressing one on no control lifts it to the top and drags
   holds at another size. The cut is looked over once a second and redone only when the layout changed.
 - Shape ▸ Put It Back Together closes them up into the whole player, and Scatter Again sends them back.
 
-Under Reduce Motion no shape moves by itself: the outline changes at once with the track, the sheet lies flat and a press
-drags the window, the slab and the sleeve turn at once.
+Under Reduce Motion no shape moves by itself: the outline changes at once with the track, and the slab and the sleeve turn at once.
+No shape moves with the beat at all: the user dislikes a window that shakes to the music (2026-12-30). Spill and Membrane were
+built and taken out the same day, as weak.
 
 ## Clicks through the clear parts
 
@@ -139,9 +132,9 @@ row would be missed between its words and the click go to the app behind. Not un
 - A drag holds the triangle it began on (`grip`), so a seek pulled past the shape's edge stays at its end.
 - A frame is shown when its planes or its meshes differ from the last's. A shape that moves by itself (`motion`) has to give
   the same meshes twice running once it is still, or the skin never rests.
-- Only `Paint.plane`, `.sheet` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
+- Only `Paint.plane` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.
 - The shadow's outline is taken again when the picture's size changes, and every `outlineInterval` for a shape whose outline
-  moves, or an old one shows through. Where the whole shape moves (Gatefold, Solid, Membrane, Scatter) even that trails behind,
+  moves, or an old one shows through. Where the whole shape moves (Gatefold, Solid, Scatter) even that trails behind,
   as a ghost of the sleeve half open: the shadow is hidden until the meshes are still.
 - The saved frame is the player's, without the room (`frameForPersistence`), as a launch restores it before the skin, and
   so its shape, is loaded.
