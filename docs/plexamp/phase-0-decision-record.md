@@ -45,6 +45,10 @@ work is `tasks/PLEXAMP_TASKS.md`.
   (`scale`, `landscape`, `landscapeAt`). The `below` tree is the skin's queue, scrolled up into inside the
   same window as in Plexamp. It holds only the tracks round the playing one, so the playlist toggle opens
   NullPlayer's playlist window, which holds them all.
+- **A skin's window can take a shape** (the user, 2026-12-30), one for all skins or each its own; Boxed is the default. The two
+  decisions above hold for Boxed, which stays byte-identical, so comparisons with Plexamp desktop stay valid. In a
+  shape the window is clear and borderless, the player keeps its place and size inside it, and Core Graphics still
+  draws the skin, in planes that Metal puts on the shape's meshes (`plexamp-skin-guide/reference/shapes.md`).
 - **No new player behaviour for a skin.** Every action maps to an existing NullPlayer action; an
   action NullPlayer lacks (`dj`, `room`, `speakers` without Sonos) is hidden through its
   `…Control` input set to 2, as the spec lets a host do.

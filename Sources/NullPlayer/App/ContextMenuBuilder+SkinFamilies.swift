@@ -128,7 +128,7 @@ extension ContextMenuBuilder {
     }
 
     /// Every family's skin rows with the family each belongs to, for the families the Skins menu
-    /// lists (`buildUIMenu`): the local list of Skin Search and Favorites. Original and Metal
+    /// lists (`buildUIMenu`): the local list of Skin Search, Favorites and `SkinPerSong`. Original and Metal
     /// come per family here, where `skinRows(for:)` gives them as one list.
     static func allSkinRows() -> [(mode: PlayerUIMode, row: NSMenuItem)] {
         let fileFamilies: [(PlayerUIMode, AppFeature)] = [
@@ -450,6 +450,7 @@ extension ContextMenuBuilder {
                          isOn: UserDefaults.standard.bool(forKey: PlexampSkinHost.besideKey)),
             skinMenuItem("Light Theme", #selector(MenuActions.togglePlexampLightTheme),
                          isOn: UserDefaults.standard.bool(forKey: PlexampSkinHost.lightThemeKey)),
+            PlexampSkinShapeMenu.item(),
             PlexampSkinSettingsMenu.item(),
             removeSkinItem(for: .plexamp),
         ].compactMap { $0 }

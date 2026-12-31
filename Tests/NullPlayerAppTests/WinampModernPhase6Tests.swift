@@ -412,6 +412,18 @@ final class WinampModernPhase6Tests: XCTestCase {
                        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
 
+    @MainActor
+    func testAnUntestedEngineIsWarnedOfOnceAndNotOverASkinASongChangedTo() {
+        func warns(_ verdict: ClassicProProvenanceVerdict = .unrecognized, warned: String? = nil, unattended: Bool = false) -> Bool {
+            WinampModernMainWindowController.warnsOfEngine(verdict, hash: "a", warnedHash: warned, isUnattended: unattended)
+        }
+        XCTAssertTrue(warns())
+        XCTAssertTrue(warns(.treeMismatch, warned: "b"))
+        XCTAssertFalse(warns(.knownGood))
+        XCTAssertFalse(warns(warned: "a"))
+        XCTAssertFalse(warns(unattended: true))
+    }
+
     func testVerdictTreeMatchWins() {
         XCTAssertEqual(ClassicProDigests.verdict(installerDigest: nil,
                                                  engineTreeSHA256: ClassicProKnownGood.engineTreeSHA256),

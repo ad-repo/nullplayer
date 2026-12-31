@@ -69,6 +69,23 @@ by scrolling or the skin's queue key, unless the skin sets its place itself. The
 the whole list, and is the only queue with the built-in skin, which has none. **Light Theme** asks
 for a skin's light colours; a skin made only dark, the built-in one included, stays as it is. **Skin
 Settings** holds the options a skin offers.
+**Shape** (also at the top of the player's right-click menu, in **Windows**, and on the Shape button that appears with the
+pointer over the player (beside the traffic lights in Boxed, in the bottom-right bar of a shaped player); **⌥⌘]** and **⌥⌘[** step through them) gives the skins' windows a shape, one for all of them; with **Same Shape for All Skins** off, each skin keeps
+its own. **Boxed** is the ordinary window. **Unboxed**
+drops the window and the skin's background: its record, keys and words sit on the desktop, and clicks between them go to
+what is behind. Drag any part of the skin that isn't a control to move it; with the pointer over it, a small bar on the
+skin, near its bottom right, has minimize, Shape and a corner that resizes. Any shape is also resized by dragging its own visible edges and corners
+(Gatefold's folding page only by its corners). Unboxed is greyed out for a skin that is one picture from
+edge to edge (Bleeding Edge, Splat), and so is Diorama.
+**Song-shaped** puts the player inside an outline made of the playing track's loudness, clockwise from the top; the played
+part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Solid** makes the player a thick slab with the queue on its back: drag it to turn it,
+double-click it (or **Shape ▸ Turn Over**, or a skin's own queue key) to flip it. **Gatefold** makes it a record's sleeve, the
+player on the left half and the queue on the right: click it anywhere that isn't a control to shut it to the album's cover,
+with the artist and title down its spine (scrolling when long), and again to open it. Drag the queue page by its outer edge to fold it, left over the player or right round behind it (a short drag is enough: let go, it goes on by itself), and folded, drag the outer edge either way to open it. Drag
+anywhere else to turn the whole sleeve. A skin with no queue of its own shows the cover in its place. **Scatter** cuts the player into pieces: drag each
+anywhere, and it stays there for that skin (**Shape ▸ Reset Pieces** puts them all back where they started). Rest the pointer on a piece and click the ✕ on its corner to close it; **Reset Pieces** brings it back. **Shape ▸ Unbox the Pieces** takes the background off them. **Diorama** makes the background a thick board with the
+player and its queue standing out in front of it, and the cover on its back: drag it to turn it, double-click it (or **Shape ▸ Turn Over**) to flip it. The small bar moves any shape; so does
+⌘-drag anywhere on Solid, Gatefold, Diorama and Scatter, where a plain drag does something else.
 NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.
 
@@ -934,12 +951,15 @@ visual mode.
   **Add/Remove "<skin>"** for the one on screen and **Next / Previous Favorite**. A star is kept by family and
   name: a deleted skin leaves the list and is starred again when a skin of that name, in any letter case, is installed. A look
   without a row in a family's list can't be starred: NullPlayer-Silver, the unskinned players and cPro-Cube; **Cmd+D** beeps there.
-- **Skins > Favorites > Change Skin with Each Song** (**Off** by default) changes to another favorite, **In Order** as **Next
-  Favorite** does or at **Random** (every favorite once before one comes again), about a second and a half after a new
+- **Skins > Change Skin with Each Song** (**Off** by default) changes to another installed skin of any family, **In Order**
+  (Search Skins' order, family by family, on from the skin on screen) or at **Random** (every skin once before one comes
+  again, counted afresh after a relaunch). **Favorites Only** keeps
+  it to the starred ones; without any, the skin stays. A look without a row in a family's list, cPro-Cube included, is
+  never changed to, but a song changes from it like from any other. The change comes about a second and a half after a new
   song starts, so skipping through songs changes the skin once. It waits while a menu or dialog is open or a mouse button is
   down, and for about 4 seconds after a key press or scrolling in the app. It leaves that song alone when the player is
-  hidden, minimized, full screen, on another Space or in Compact, Marble or Tamagotchi Mode, a video plays,
-  or the Visualizations window is cast to a TV.
+  hidden, minimized, full screen (the cube's Zen Mode too), on another Space or in Compact, Marble, Balloon or Tamagotchi
+  Mode, a video plays, the Visualizations window is cast to a TV, or you picked another skin since it started.
 - **Skins > Search Skins...** opens a plain window (not skinned, open across skin switches) that
   searches every family's installed skins by name; the family menu beside the field narrows every tab but
   Webamp Classic to one family (Original includes Metal). Clicking a card applies that skin exactly as its

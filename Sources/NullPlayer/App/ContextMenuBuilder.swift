@@ -36,6 +36,7 @@ class ContextMenuBuilder {
         aboutPlaying.isEnabled = hasPlayableInfo
         menu.addItem(aboutPlaying)
         menu.addItem(NSMenuItem.separator())
+        addShapeItem(to: menu)
 
         if includeRepeatShuffle {
             addRepeatShuffleItems(to: menu)
@@ -233,6 +234,7 @@ class ContextMenuBuilder {
             menu.addItem(compactWindow)
             menu.addItem(.separator())
         }
+        addShapeItem(to: menu)
         addModeItems(to: menu)
 
         let alwaysOnTop = NSMenuItem(title: "Always On Top", action: #selector(MenuActions.toggleAlwaysOnTop), keyEquivalent: "")
@@ -363,6 +365,13 @@ class ContextMenuBuilder {
 
         menu.autoenablesItems = false
         return menu
+    }
+
+    /// **Shape ▸** and a separator, while a Plexamp skin is worn: in both window menus, as well as with its family's options.
+    private static func addShapeItem(to menu: NSMenu) {
+        guard let shape = PlexampSkinShapeMenu.item() else { return }
+        menu.addItem(shape)
+        menu.addItem(.separator())
     }
 
     /// **Window Toys ▸**, set apart from what is above and below, in both window menus.
@@ -925,6 +934,7 @@ class ContextMenuBuilder {
         // Below the families and Next/Previous Skin: the MCP `skin` tool fires the first of equally close rows.
         MainActor.assumeIsolated {
             uiMenu.addItem(favoriteSkinsMenuItem(skins: SkinCatalog.localSkins(), favorites: SkinFavorites()))
+            uiMenu.addItem(skinPerSongMenuItem(.shared))
         }
         uiMenu.addItem(.separator())
         let certifiedSkins = NSMenuItem(title: "Browse NullPlayer Certified Skins...",

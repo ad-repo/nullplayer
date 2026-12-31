@@ -169,7 +169,7 @@ final class WindowStandIn {
     }
 
     /// The skin on show, by the row ticked in the Skins menu: the one place that knows it for every family.
-    private static var skin: [String] {
+    static var skin: [String] {
         let mode = WindowManager.shared.uiMode
         // The cube picks a skin per face, which its menu rows do not list.
         let faces = mode == .cube ? CubeState.faceSkinNames : []

@@ -99,6 +99,10 @@ each frame on its own thread (`PlexampSkinMainView`) and shows it at the next di
 1. Headless: six skins (`PLEXAMP_FRAME_SKINS` for others) at 390×760 points, 2x, the clock moving a 30th
    of a second a frame. `PLEXAMP_FRAME_SIZE=960x640` measures the desktop window's size instead, and
    `PLEXAMP_FRAME_COUNT=300` draws that many frames a round, long enough to `sample` (step 3).
+   `PLEXAMP_FRAME_PLANES=1` draws each frame in planes, as a shape has it (`shapes.md`).
+   `PLEXAMP_FRAME_SCROLL=1` measures a swipe into the queue and back (with the queue below: `beside` is off, as a column takes the scroll away). A swipe should cost what a still page does:
+   Bleeding Edge took 247 ms a frame against 24 until layers were bounded on a scrolled page too (`layerArea`).
+   `PLEXAMP_RENDER_SCROLL=400` has the render sweep's queue picture stop partway, where that bound can go wrong.
    `PLEXAMP_FRAME_RESIZE=1` measures a live resize: a size of its own every frame, at a resize's density.
    A window at least as wide as tall has the queue beside the player, as live. Measure with nothing else running.
 
@@ -185,6 +189,8 @@ returns in 0.0003 ms and points at the same memory (measured 2026-12-29), so rea
 | `PlexampCorpusLoadTests` | every skin loads and expands both orientations; every node expression compiles |
 | `PlexampLimitsTests` | a malformed skin (recursion, endless loops, deep nesting, a style naming itself) is refused or cut short, on a 512 KB stack |
 | `PlexampShaderTests` | every corpus shader translates to Metal and compiles; a shader draws its pixels |
+| `PlexampPlanesTests` | every corpus skin draws in planes, and how near they come to Boxed's frame put back together (`PLEXAMP_PLANES <skin> off=… clear=<backdrop>/<player>/<queue>`; `PLEXAMP_RENDER_SKINS` and `PLEXAMP_RENDER_OUT` as the sweep) |
+| `PlexampShapeTests` | a shape's way through its meshes and back, its picture, its window, each skin's choice |
 | `PlexampShadowTests` | a shadowed group drawn with its shadow kept looks as Core Graphics' shadowed transparency layer does |
 
 ## The oracle

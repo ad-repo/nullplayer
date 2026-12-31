@@ -221,7 +221,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func loadDiagnosticPlexampSkinIfRequested() {
         guard windowManager.uiMode == .plexamp,
               let path = UserDefaults.standard.string(forKey: "plexampSkinPath"), path.hasPrefix("/"),
-              let controller = windowManager.mainWindowController as? PlexampSkinMainWindowController else { return }
+              let controller = windowManager.plexampController else { return }
         controller.importSkin(from: URL(fileURLWithPath: path))
     }
 

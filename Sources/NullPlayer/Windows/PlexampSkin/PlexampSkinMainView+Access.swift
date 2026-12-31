@@ -40,7 +40,7 @@ extension PlexampSkinMainView {
                 defer { n.children.forEach { visit($0, inBox: inBox) } }
                 let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume" || n.type == "dial"
                 let rates = PlexampRatingWidget.isOne(n)
-                guard Self.isControl(n), slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
+                guard n.isControl, slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
                 let rowName = n.entry.map { e -> String in
                     let title = PlexampBuiltins.member(e, "title").text, artist = PlexampBuiltins.member(e, "artist").text
                     return artist.isEmpty ? title : "\(title), \(artist)"
@@ -50,7 +50,10 @@ extension PlexampSkinMainView {
                     ?? (rates ? "Rating" : nil) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
                 let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
                 let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
-                guard view.intersects(bounds) else { return }
+                guard view.intersects(CGRect(origin: .zero, size: flatSize)) else { return }
+                // Only what the window shows: a control on a face turned away, or under the Gatefold's cover, has no frame to read from.
+                let mid = CGPoint(x: view.midX, y: view.midY)
+                guard shown.meshes.isEmpty || shown.meshes.shown(mid).flatMap({ shown.meshes.flat(at: $0) }).map({ hypot($0.point.x - mid.x, $0.point.y - mid.y) < 1 }) == true else { return }
                 let key = PlexampRenderer.key(n)
                 let element = accessibilityElements[key] ?? PlexampSkinAccessibilityElement(parent: self)
                 accessibilityElements[key] = element
@@ -82,7 +85,7 @@ extension PlexampSkinMainView {
                         self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
                     }
                 }
-                if let window { element.setAccessibilityFrame(window.convertToScreen(convert(view, to: nil))) }
+                if let window { element.setAccessibilityFrame(window.convertToScreen(convert(shownRect(view), to: nil))) }
                 children.append(element)
             }
             visit(root, inBox: false)
@@ -98,7 +101,8 @@ extension PlexampSkinMainView {
         }
         // Each holds its control, as the frame it was read from is long gone by the press: only those on screen are kept.
         accessibilityElements = accessibilityElements.filter { e in children.contains { $0 === e.value } }
-        return children
+        // The shape's own buttons and corner are subviews, which a view's custom children don't include.
+        return (children as [Any]) + shapeControls.accessibleChildren() + (pieceClose.isHidden ? [] : [pieceClose])
     }
 }
 

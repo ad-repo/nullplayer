@@ -26,10 +26,15 @@ struct PlexampWindowLayout {
     var scale: CGFloat { CGFloat(metrics.scale) }
 
     /// `whole` is the whole window's own metrics, and `queueAt` where the skin asks for its queue: a window too narrow
-    /// for a column has it below.
-    init(skin: PlexampSkin, window: CGSize, zoom: Double, whole: PlexampSkinMetrics, queueAt: PlexampQueuePlace) {
+    /// for a column has it below. `isHalved`: a half each, for a shape's two faces, the queue's empty without one.
+    init(skin: PlexampSkin, window: CGSize, zoom: Double, whole: PlexampSkinMetrics, queueAt: PlexampQueuePlace,
+         isHalved: Bool = false) {
         var player = CGRect(origin: .zero, size: window), column: CGRect?
-        if queueAt.isBeside {
+        if isHalved {
+            player.size.width /= 2
+            // Clear of the hinge and of the face's rounded edge.
+            if queueAt.isBeside { column = player.offsetBy(dx: player.width, dy: 0).insetBy(dx: (player.width * 0.03).rounded(), dy: 0) }
+        } else if queueAt.isBeside {
             func width(_ playerScale: CGFloat) -> CGFloat {
                 Self.columnWidth(skin, window, playerScale: playerScale, wholeScale: CGFloat(whole.scale))
             }

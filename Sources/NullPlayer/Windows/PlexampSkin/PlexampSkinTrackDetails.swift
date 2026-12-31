@@ -26,6 +26,8 @@ final class PlexampSkinTrackDetails {
     private(set) var current = Details()
     /// 64 values 0–1, flat until the track's waveform loads (skins.md § Inputs: `seekprint`).
     private(set) var seekprint = [Double](repeating: 0, count: 64)
+    /// The same, finer, for the Song-shaped outline; empty until then.
+    private(set) var loudness: [Double] = []
     private var trackID: UUID?
     private static let background = DispatchQueue(label: "NullPlayer.PlexampSkin.details", qos: .utility)
     var onChange: (() -> Void)?
@@ -35,6 +37,7 @@ final class PlexampSkinTrackDetails {
         trackID = track?.id
         current = Details()
         seekprint = [Double](repeating: 0, count: 64)
+        loudness = []
         guard let track else { return }
         let id = track.id
         if track.url.isFileURL {
@@ -62,6 +65,7 @@ final class PlexampSkinTrackDetails {
             let snapshot = await WaveformCacheService.shared.loadSnapshot(for: track)
             guard let self, self.trackID == id, !snapshot.samples.isEmpty else { return }
             self.seekprint = Self.seekprint(snapshot.samples)
+            self.loudness = Self.seekprint(snapshot.samples, count: PlexampSongRing.count)
             self.onChange?()
         }
     }

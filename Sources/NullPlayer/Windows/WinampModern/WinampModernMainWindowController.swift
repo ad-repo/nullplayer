@@ -223,14 +223,21 @@ final class WinampModernMainWindowController: NSWindowController, MainWindowProv
 
     /// One-time warning when a skin reads the ClassicPro engine mount and the installed engine is
     /// not the build we test against. Suppressed per engine `contentHash`, so it fires again if the
-    /// user swaps in a different engine but never nags about one they have already accepted.
+    /// user swaps in a different engine but never nags about one they have already accepted. Not over a
+    /// skin a song changed to (`SkinPerSong`): it waits for one the user picks.
     private static let untestedEngineWarnedKey = "winampModernUntestedClassicProEngineWarned"
+
+    static func warnsOfEngine(_ verdict: ClassicProProvenanceVerdict, hash: String, warnedHash: String?,
+                              isUnattended: Bool) -> Bool {
+        verdict != .knownGood && warnedHash != hash && !isUnattended
+    }
 
     private func warnIfEngineUntested(loaded: WinampModernLoadedSkin) {
         guard loaded.vfs.didRead(fromMountRoot: ClassicProEngineStore.logicalMountRoot),
               let info = ClassicProEngineStore.shared.info(),
-              info.provenanceVerdict != .knownGood,
-              UserDefaults.standard.string(forKey: Self.untestedEngineWarnedKey) != info.contentHash
+              Self.warnsOfEngine(info.provenanceVerdict, hash: info.contentHash,
+                                 warnedHash: UserDefaults.standard.string(forKey: Self.untestedEngineWarnedKey),
+                                 isUnattended: SkinLoadingOverlay.shared.hidesPanel)
         else { return }
         UserDefaults.standard.set(info.contentHash, forKey: Self.untestedEngineWarnedKey)
 

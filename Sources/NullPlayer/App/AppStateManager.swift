@@ -696,7 +696,7 @@ class AppStateManager {
             isProjectMVisible: visibility("projectM", wm.isProjectMVisible),
             
             // Window frames
-            mainWindowFrame: wm.mainWindowController?.window.map { NSStringFromRect($0.frame) },
+            mainWindowFrame: wm.mainWindowController?.frameForPersistence.map { NSStringFromRect($0) },
             playlistWindowFrame: wm.playlistWindowController?.window.map { NSStringFromRect($0.frame) },
             equalizerWindowFrame: wm.equalizerWindowController?.window.map { NSStringFromRect($0.frame) },
             plexBrowserWindowFrame: wm.plexBrowserFrameForPersistence.map { NSStringFromRect($0) },

@@ -84,6 +84,9 @@ demos carry none.
   (`PlexampSkin: '…' has problems:`); the skin is worn without them.
 - **A scrolling box its parents don't grow** (Lava's and Liquid's `flex: 1` box in a box without one) still
   shows its rows: Plexamp runs the list to the column's foot, inside its padding, where Yoga alone lays it out empty.
+- **`bleed`** (`PlexampRenderer.growing`): marked on the root it is the root's own fill alone, so Bleeding Edge, which marks
+  nothing else, shows its dark tint in the gap. 21 skins mark none (Flow, Vinyl, Lava) and have their first covering layers grown;
+  until 2026-12-30 they showed black. `testAPulledSkinLeavesNoBlackBar` pulls the corpus.
 - **`"aspectRatio": "art"` sizes a box without `contain` too** (Lucid's, Bleeding Edge's, Stretch's), by the
   cover's shape, or the artist picture's for an `image: "artist"` node; square until one is known.
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as

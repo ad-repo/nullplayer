@@ -8,10 +8,19 @@ import IOSurface
 /// pixels, to tell a skin at rest; and the frame drawn and not yet shown, which the main thread's tick
 /// looks for without waiting (locked).
 final class PlexampFrameState: @unchecked Sendable {
-    typealias Finished = (image: IOSurface?, same: Bool, shown: PlexampFrameSnapshot?, actions: [PlexampAction])
+    typealias Finished = (image: IOSurface?, same: Bool, shown: PlexampFrameSnapshot?, planes: PlexampPlanes?, actions: [PlexampAction])
     var stage: PlexampSkinStage?
-    var lastPixels: CFData?
-    let log = PlexampFrameLog()
+    var lastPixels: [CFData?] = []
+    var lastMeshes: [PlexampShapeMesh] = []
+    /// Made with the first frame a shape is worn for, and tried once: a lazy optional would make it again every frame it failed.
+    private var shapeRenderer: PlexampShapeRenderer?
+    private var isShapeRendererTried = false
+    private var shapes: PlexampShapeRenderer? {
+        if !isShapeRendererTried { isShapeRendererTried = true; shapeRenderer = PlexampShapeRenderer() }
+        return shapeRenderer
+    }
+    let log: PlexampFrameLog
+    init(log: String = "PLEXAMP_LIVE") { self.log = PlexampFrameLog(log) }
     /// The surfaces frames are shown in, reused once the window server is done with one, and the two handed
     /// out last, which may not be on screen yet.
     private var surfaces: [IOSurface] = []
@@ -32,18 +41,29 @@ final class PlexampFrameState: @unchecked Sendable {
     /// sRGB, so the window server matches its colours to the screen's on the GPU. Given a picture, Core
     /// Animation converts and colour-matches it on the main thread as the layer commits (6 ms of a Glass frame).
     func surface(_ image: CGImage) -> IOSurface? {
-        guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return nil }
-        surfaces.removeAll { $0.width != image.width || $0.height != image.height }
-        let surface = surfaces.first { s in !s.isInUse && !handedOut.contains { $0 === s } }
-            ?? makeSurface(width: image.width, height: image.height)
-        guard let surface else { return nil }
-        handedOut = [surface] + handedOut.prefix(1)
+        guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data),
+              let surface = freeSurface(width: image.width, height: image.height) else { return nil }
         surface.lock(options: [], seed: nil)
         defer { surface.unlock(options: [], seed: nil) }
         var source = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: bytes), height: vImagePixelCount(image.height),
                                    width: vImagePixelCount(image.width), rowBytes: image.bytesPerRow)
         var target = vImage_Buffer(data: surface.baseAddress, height: source.height, width: source.width, rowBytes: surface.bytesPerRow)
         guard vImagePermuteChannels_ARGB8888(&source, &target, [2, 1, 0, 3], vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return nil }
+        return surface
+    }
+
+    /// A frame in planes drawn on a shape's meshes, for a window of `window` points round a player of `player`.
+    func surface(_ planes: PlexampPlanes, on meshes: [PlexampShapeMesh], player: CGSize, window: CGSize, pixelRatio: Double) -> IOSurface? {
+        guard let shapes, let surface = freeSurface(width: PlexampValue.pixels((window.width * pixelRatio).rounded()), height: PlexampValue.pixels((window.height * pixelRatio).rounded())),
+              shapes.draw(planes, on: meshes, player: player, window: window, into: surface) else { return nil }
+        return surface
+    }
+
+    private func freeSurface(width: Int, height: Int) -> IOSurface? {
+        surfaces.removeAll { $0.width != width || $0.height != height }
+        guard let surface = surfaces.first(where: { s in !s.isInUse && !handedOut.contains { $0 === s } }) ?? makeSurface(width: width, height: height)
+        else { return nil }
+        handedOut = [surface] + handedOut.prefix(1)
         return surface
     }
 
@@ -58,10 +78,12 @@ final class PlexampFrameState: @unchecked Sendable {
     }
 }
 
-/// With `PLEXAMP_FRAME_LOG` set, the frame thread logs `PLEXAMP_LIVE fps=… ms=…` every two seconds: frames
+/// With `PLEXAMP_FRAME_LOG` set, the frame thread logs `PLEXAMP_LIVE fps=… ms=…` (a shape's frames between the skin's: `PLEXAMP_TURN`) every two seconds: frames
 /// drawn a second and the mean time each took (`plexamp-skin-guide/reference/harness.md` § *Frame cost*).
 final class PlexampFrameLog {
     private let on = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_LOG"] != nil
+    private let name: String
+    init(_ name: String) { self.name = name }
     private var since = CFAbsoluteTimeGetCurrent(), frames = 0, busy = 0.0, dropped = 0
 
     /// A frame drawn in `seconds`; `dropped` when no surface was free to show it in.
@@ -72,7 +94,7 @@ final class PlexampFrameLog {
         if wasDropped { dropped += 1 }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - since >= 2 else { return }
-        NSLog("PLEXAMP_LIVE fps=%.1f ms=%.2f dropped=%d", Double(frames) / (now - since), busy * 1000 / Double(frames), dropped)
+        NSLog("%@ fps=%.1f ms=%.2f dropped=%d", name, Double(frames) / (now - since), busy * 1000 / Double(frames), dropped)
         since = now; frames = 0; busy = 0; dropped = 0
     }
 }

@@ -52,7 +52,8 @@ extension PlexampRenderer {
         let ctx = dc.cg
         let group = Array(children.prefix { Self.isBackdropLayer($0) && Self.keepable($0) })
         let t = ctx.userSpaceToDeviceSpaceTransform
-        guard !group.isEmpty, t.b == 0, t.c == 0, shaders != nil else { return 0 }
+        // On a scrolled page a `fixed` layer lies apart from the rest, and on a pulled one they grow past their areas.
+        guard dc.scroll == 0, dc.pull == 0, !group.isEmpty, t.b == 0, t.c == 0, shaders != nil else { return 0 }
         var area: CGRect?
         for n in group {
             guard let a = layerArea(n, reach: CGFloat((num(n, "blur") ?? 0) * 3), dc) else { return 0 }
