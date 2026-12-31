@@ -754,6 +754,28 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertFalse(view.shownSurface === picture, "with the skin as it is now")
     }
 
+    /// A shape changed while its last frame is still being drawn keeps its own side, not the one of the shape it was.
+    func testASideIsKeptForTheShapeItBelongsTo() throws {
+        let keys = [PlexampSkinShape.solid, .gatefold].map { "plexampShapeTurned." + $0.rawValue }
+        let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, saved) { UserDefaults.standard.set(value, forKey: key) } }
+        UserDefaults.standard.set(true, forKey: keys[1])
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 700, height: 600))
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        view.shape = .solid
+        view.skin = try skin("a")
+        view.drawFrame(waiting: true)
+        view.isShapeStill = false
+        let slow = DispatchSemaphore(value: 0)
+        view.frames.async { slow.wait() }
+        view.drawFrame()
+        slow.signal()
+        view.shape = .gatefold
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: keys[1]), "the Gatefold keeps the side it was closed on")
+    }
+
     /// Still again after a turn, the shape gets its window fitted however slow the skin is.
     func testAWindowIsFittedAfterATurnWithASlowSkin() throws {
         let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 1264, height: 944))

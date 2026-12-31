@@ -119,11 +119,14 @@ final class PlexampSkinMainView: NSView {
 
     /// What the window is shaped like. The window's own part is its controller's (`wearShape`), which sizes it after this.
     var shape = PlexampSkinShape.boxed {
+        willSet {
+            // A frame still on its way is settled while `shape` and `motion` still belong together: its side is kept for the old shape.
+            if newValue != shape { settle() }
+        }
         didSet {
             guard shape != oldValue else { return }
             // Still on its way when the shape changes: the side it was on is kept for the old shape, while `motion` is its.
             if let motion { oldValue.keepSide(of: motion) }
-            settle()
             turns.changed()
             seenInside = NSEdgeInsets()
             areEdgesStale = true
