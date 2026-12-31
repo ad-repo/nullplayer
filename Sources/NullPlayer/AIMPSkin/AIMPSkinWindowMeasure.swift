@@ -591,7 +591,9 @@ extension AIMPSkinRenderer {
         // An `AutoHide` playlist shows none below its threshold, so it is measured again a row taller until it shows
         // them; one that never does within what the window may take opens at the first height.
         let rows = openingRows * tall.row, first = (natural.height + rows - shown).rounded(.up)
-        let height = stride(from: first, through: natural.height * 4, by: tall.row).first { (list($0)?.height ?? 0) >= rows } ?? first
+        // The window's maximum is tested too: a step may stop short of it.
+        let top = natural.height * 4
+        let height = (stride(from: first, through: top, by: tall.row) + [top]).first { (list($0)?.height ?? 0) >= rows } ?? first
         return CGSize(width: natural.width, height: height)
     }
 }

@@ -143,6 +143,8 @@ final class AIMPSkinInitialSizeTests: XCTestCase {
         // An AutoHide playlist shows none below its threshold (560 here): 470, the formula's height, leaves it
         // hidden, so the deck opens at the first row step at which it shows its 10 rows, 566 (within 4x natural).
         XCTAssertEqual(try opened(10, autoHide: 560).height, 566, "470 leaves it hidden; 566 shows 10 rows")
+        // Steps of 32 from 470 stop at 598; the window's maximum, 600 (4x natural), is the only height that shows them.
+        XCTAssertEqual(try opened(10, autoHide: 599).height, 600, "the maximum is tested after the last step")
     }
 
     /// A split view's splitter is drawn only between panes it draws: a pane given no room (no minimum, beside
