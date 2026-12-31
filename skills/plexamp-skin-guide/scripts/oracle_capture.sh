@@ -16,9 +16,9 @@ ORACLE="$HOME/PlexampOracle/oracle"
 SIZES=(${PLEXAMP_ORACLE_SIZES:-960x640 1280x800 640x900})
 TOOLS="${TMPDIR:-/tmp}/plexamp-oracle-tools"; mkdir -p "$TOOLS" "$OUT"
 [ -x "$TOOLS/winid" ] || swiftc -O -o "$TOOLS/winid" "$HERE/plexamp_winid.swift"
-APP="${PLEXAMP_APP:-$HOME/Applications/Plexamp.app}"
+APP="${PLEXAMP_APP:-$(ls -d /Applications/Plexamp.app ~/Applications/Plexamp.app 2>/dev/null | head -1 || true)}"
 if ! pgrep -x Plexamp >/dev/null; then
-  open "$APP" || { echo "ORACLE FAIL: no Plexamp at $APP"; exit 1; }
+  open "$APP" || { echo "ORACLE FAIL: no Plexamp in /Applications or ~/Applications"; exit 1; }
   for _ in $(seq 30); do pgrep -x Plexamp >/dev/null && [ -n "$("$TOOLS/winid" "$(pgrep -x Plexamp | head -1)")" ] && break; sleep 1; done
   sleep 5
 fi
@@ -33,7 +33,8 @@ curl -s -m 4 -H 'X-Plex-Client-Identifier: oracle' "http://127.0.0.1:32500/playe
 
 # What the folder held goes back however this ends.
 KEPT=$(mktemp -d); cp -R "$ORACLE/." "$KEPT/"
-trap 'find "$ORACLE" -mindepth 1 -delete; cp -R "$KEPT/." "$ORACLE/"; rm -rf "$KEPT"' EXIT
+# The copy is removed only once the copy back has worked: a failed restore leaves it where it is.
+trap 'find "$ORACLE" -mindepth 1 -delete && cp -R "$KEPT/." "$ORACLE/" && rm -rf "$KEPT" || echo "ORACLE restore failed: what the folder held is in $KEPT" >&2' EXIT
 
 # The skin as Plexamp's folder takes it: skin.json named Oracle, a bundle's files beside it.
 wear() {
@@ -75,6 +76,7 @@ for name in "${SKINS[@]}"; do
   src="$CORPUS/$name.plexampskin"; [ -f "$src" ] || src="$CORPUS/$name.json"
   [ -f "$src" ] || { echo "ORACLE SKIP $name: not in the corpus"; continue; }
   wear "$src"
+  refused=0
   for s in "${SIZES[@]}"; do
     if [ "$s" = compact ]; then mode Compact; sleep 3; else size "${s%x*}" "${s#*x}"; sleep 2; fi
     screencapture -x -o -l "$(winid)" "$OUT/$name@$s.png"
@@ -83,10 +85,11 @@ for name in "${SKINS[@]}"; do
     if [ "$verdict" = REFUSED ]; then
       [ -x "$TOOLS/ocr" ] || swiftc -O -o "$TOOLS/ocr" "$HERE/../../../scripts/capture_ocr.swift"
       "$TOOLS/ocr" "$TOOLS/refused.png" | cut -f2 | sed 's/^/  Plexamp: /'
-      break
+      refused=1; break
     fi
     [ "$s" = compact ] && { mode Desktop; sleep 2; }
   done
+  if [ "$refused" = 1 ]; then continue; fi   # not a capture: counted in bad, not in skins
   n=$((n + 1)); echo "ORACLE $name captured"
 done
 size 960 640

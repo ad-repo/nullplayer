@@ -49,15 +49,15 @@ for o in SONIQUE AIMP; do
 done
 
 # Plexamp desktop is the Plexamp family's oracle (plexamp-skin-guide/reference/harness.md).
-P=${PLEXAMP_APP:-"$HOME/Applications/Plexamp.app"}
+P=${PLEXAMP_APP:-$(ls -d /Applications/Plexamp.app ~/Applications/Plexamp.app 2>/dev/null | head -1 || true)}
 if [ -d "$P" ]; then
   # Plexamp logs each update check: its channel, and `<installed> -> <newer> available`.
-  v=$(defaults read "$P/Contents/Info" CFBundleShortVersionString)
+  v=$(defaults read "$P/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo unknown)
   u=$(grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" 2>/dev/null | tail -1)
   channel=$(sed -nE 's/.* ([a-z]+) channel.*/\1/p' <<<"$u"); new=$(sed -nE "s/.* $v -> ([^ ]+) available.*/\1/p" <<<"$u")
   [ -f "$HOME/PlexampOracle/oracle/skin.json" ] && s="Oracle skin set up" || s="no Oracle skin (harness.md § The oracle, One-time setup)"
   say HAVE oracle-plexamp "$v, ${channel:-unknown} channel, ${new:+update $new available, }$s, $P"
-else say MISSING oracle-plexamp "no Plexamp at $P"; fi
+else say MISSING oracle-plexamp "no Plexamp in /Applications or ~/Applications"; fi
 
 command -v ffmpeg >/dev/null || [ -x /opt/homebrew/bin/ffmpeg ] \
   && say HAVE ffmpeg "scripts/testdata.sh can generate media" \

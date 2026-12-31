@@ -30,7 +30,8 @@ Only Plexamp's screen, its log and its published documents are evidence: never i
 | Asked for | Does | Ends with |
 |---|---|---|
 | the skill alone, "what's missing" | routes 1 and 2 | a gap report and filed rows; no engine change |
-| `develop <row or level>` | routes 1 to 5 for that work, the user deciding | a PR |
+| `qualify [level]` | route 5 | a verdict on the level, with what stands in its way; no engine change |
+| `develop <row or level>` | routes 1 to 6 for that work, the user deciding | a PR |
 | `auto` | the same for the lowest open level, unattended | a PR ready to merge, or merged if allowed |
 | `auto all` | `auto`, level after level, one PR each | nothing left, or a stop |
 
@@ -40,8 +41,8 @@ Only Plexamp's screen, its log and its published documents are evidence: never i
 2. Ask everything in one go; nothing is asked later:
    - `pre-pr-review`'s two questions for full automation: the changelog entry, and whether merging is allowed;
    - that the run may open, resize and pause Plexamp and launch NullPlayer, with the Mac awake, unlocked and not in use;
-   - if the level needs a newer Plexamp: that the run may update it on its own channel, or, when only a beta has the
-     level, that the user installs the beta before the run starts;
+   - if the level needs a newer Plexamp, that the run may update it, with Beta Updates on if only a beta has the level;
+     if Plexamp can't do that itself, the user installs it before the run starts (`harness.md` § *Updating Plexamp*);
    - `merge-qualification`'s plan, if merging is allowed.
 3. Without leave to merge, `auto all` starts each branch from the last one.
 
@@ -121,21 +122,42 @@ Use once Plexamp has confirmed the skin.
 4. Capture the sweep again and compare with `scripts/png_diff.py --summary`. Plexamp is a fixed reference, so a corpus
    skin that changed is explained or it is a defect.
 5. Compare the level's skins with Plexamp's captures, then try the change in the debug build.
-6. Record the skin under `confirmed` in `state.json`, with Plexamp's version, the date, and the rows of any difference left.
+6. File any difference left, and list its row under the level in `differences` in `state.json`.
 
 **Confirm it took:** the reference tests pass with nothing new in `known`, and `gaps` shows the level's names as `covered`.
 
-## Route 5. Ship
+## Route 5. Qualify
 
-Use when route 4 holds.
+Use after route 4, after Plexamp was updated, and before saying that NullPlayer supports a level. `reviewed` in
+`state.json` says only what was read; `target` is the level being built to; `qualified` holds the verdicts.
+
+1. Capture the reference skins up to the level in Plexamp, and run their tests, keeping both outputs.
+2. Ask for the verdict. It is worked out from those outputs, the spec, the source and the backlog, never typed in.
+
+```bash
+E=$(mktemp -d); G=skills/plexamp-skin-guide/scripts
+PLEXAMP_ORACLE_CORPUS="$PWD/$G/probes" PLEXAMP_ORACLE_SIZES=960x640 $G/oracle_capture.sh "$E/plexamp" $(cd $G/probes && ls l[0-9]*.json | sed 's/\.json//') | tee "$E/capture.log"
+swift test --filter PlexampReferenceSkinTests > "$E/test.log" 2>&1
+python3 -I skills/plexamp-compatibility/scripts/compat.py qualify --evidence "$E"
+```
+
+**Confirm it took:** a `QUALIFY level=… plexamp=… verdict=…` line. `yes` needs every skin good in both players, a skin
+of the level itself, nothing `missing` or `unproven` at or below it, and no open difference. `no` prints what is in the way: each is
+a row, or becomes one. Exit 2 means no verdict; a log older than the code or the skins is refused.
+
+A level is called supported only on a `yes`. A PR that closes one row of a level needs a verdict no worse than before, not a `yes`.
+
+## Route 6. Ship
+
+Use when route 4 holds and route 5 has given its verdict.
 
 1. Close the row into the archive, and update `format.md` and the table in `plexamp-skin-guide` § *What a key does here*.
-2. Move the target level in `format.md` and the decision record only when every row at or below it is closed.
+2. Move `target`, `format.md` and the decision record to the next level only when the present one is qualified.
 3. Run `pre-pr-review` from its § 0, in the mode already chosen; then `merge-qualification` if merging is allowed.
 
-**Confirm it took:** the PR has its **Code quality review** section and says which Plexamp version it was compared with.
+**Confirm it took:** the PR has its **Code quality review** section and gives the `QUALIFY` line.
 
 ## The report
 
-End every run with: the spec's version and ours; gaps by level; rows filed, closed and stopped, with the reasons; which
-skins are confirmed and in which Plexamp; and what was not checked.
+End every run with: the spec's version and ours; gaps by level; rows filed, closed and stopped, with the reasons; the
+`QUALIFY` line and what stands in its way; and what was not checked.

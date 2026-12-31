@@ -113,6 +113,26 @@ final class PlexampRenderSweepTests: XCTestCase {
 
 /// The track, cover and queue every sweep frame shows, so two sweeps differ only by the engine.
 enum PlexampFixture {
+    /// Each `"=…"` among a node's properties and blocks, each runtime `when`, and each `{=…}` in a text.
+    static func forEachExpression(_ node: PlexampNode, _ body: (String, String) -> Void) {
+        func walk(_ label: String, _ value: Any) {
+            switch value {
+            case let s as String:
+                if s.hasPrefix("=") { body(label, String(s.dropFirst())) }
+                if label.hasSuffix("text") { for e in PlexampTemplate.expressions(in: s) { body(label, e) } }
+            case let d as [String: Any]:
+                for (k, v) in d where !["particle", "glyphs", "warp"].contains(k) { walk(label + "." + k, v) }
+            case let a as [Any]:
+                for v in a { walk(label, v) }
+            default:
+                break
+            }
+        }
+        for (k, v) in node.properties where !["particle", "glyphs", "warp"].contains(k) { walk(k, v) }
+        for (k, v) in node.blocks { walk(k, v) }
+        for w in node.when { body("when", PlexampTemplate.whenExpression(w)) }
+    }
+
     static func ensureIcons() throws {
         let url = PlexampIcons.cacheURL
         guard !FileManager.default.fileExists(atPath: url.path) else { return }

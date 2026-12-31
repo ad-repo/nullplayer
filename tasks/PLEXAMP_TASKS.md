@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P66.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P68.
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
 
 Ranked by how many of the 47 corpus skins need it (`reference/format.md` § *What the corpus uses*).
@@ -59,16 +59,18 @@ its mockup before the next one starts.
 
 ## From the reference skins (2026-12-31)
 
-`scripts/probes/l35-nodes.json` worn in Plexamp 5.0.2 and drawn here (`reference/harness.md` § *The reference skins*), 960x640,
-each cell's node 60x60 points unless it says otherwise. The language and layout skins have no difference.
+`scripts/probes/l35-nodes.json` worn in Plexamp 5.0.2 and 5.1.0-beta.6, which draw it alike, and drawn here (`reference/harness.md` § *The reference skins*), 960x640,
+each cell's node 60x60 points unless it says otherwise. `PlexampReferenceSkinTests` holds these cells in `known`, but for `shadow` and `widget_rating`, judged by picture: a fix takes its own out. The language and layout skins have no difference.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
 | P55 | **A path's `trimStart` and `trimEnd` are never read.** The spec trims the drawn path to `trimStart..trimEnd`, 0-1 along it. Cell `path_trim` (0.1 to 0.6 of a star's outline): Plexamp draws half the star, we draw all of it; no source names either key | 2 of 101: `atmosphere`, `delay` | `path_trim` looks as Plexamp's; a unit test of the trimmed length |
 | P56 | **A text in a box taller than its line sits at the top; Plexamp centres it.** Cells `text` (Inter 20, bold): drawn from y 42.5 to 61.2 in Plexamp, 25.0 to 43.8 here; `text_mono` and `text_format` the same. Two more in the same cells: `mono` at 18 is 45.6 points wide for `Ag 09` there and 51.9 here, another face or spacing; and a text with no `weight` is drawn lighter there | 36 of 101 give a text a `height` | the three cells within 1 point of Plexamp's |
 | P57 | **A `button`'s icon and a `spinner` don't fill their node.** Cell `button`: the icon is 51.9 points wide in Plexamp, 20.6 here. Cell `spinner` (`size` 30 in a 60-point `style`): 53.1 there, 26.9 here, so its `style` wins over `size`. The `rating` widget's stars are also 20 points apart there and 16 here, in a 100-point width | `button` with an `icon` and no children 0, `spinner` 4, `widget` 1 | the three cells within 1 point of Plexamp's |
-| P58 | **A `stroke` is drawn inside the box; Plexamp centres it on the edge. A scaled node's shadow falls the wrong way.** Cell `radius_stroke` (4 points): outer width 64.4 there, 59.4 here. Cell `shadow` (`scale` 0.7, `shadowY` 6): in Plexamp the box itself is about 4 points lower and its shadow is even all round; here the box stays and the shadow is below. Try the shadow without `scale` in a cell of its own first: the spec only says the shadow falls by `shadowY` | a `stroke` on a box 79 of 101; `shadow` with `scale` 6 | `radius_stroke` within 0.5 points; `shadow` as Plexamp's, with and without `scale` |
+| P58 | **A `stroke` is drawn inside the box; Plexamp centres it on the edge. A scaled node's shadow falls the wrong way.** Cell `radius_stroke` (4 points): outer width 64.4 there, 59.4 here. Cell `shadow` (`scale` 0.7, `shadowY` 6): in Plexamp the box itself is 3.8 points lower (top 33.1 against 29.4) and its shadow is even all round; here the box stays and the shadow is below. Try the shadow without `scale` in a cell of its own first: the spec only says the shadow falls by `shadowY` | a `stroke` on a box 79 of 101; `shadow` with `scale` 6 | `radius_stroke` within 0.5 points; `shadow` as Plexamp's, with and without `scale` |
 | P59 | **A feedback node's `settle` is not read.** `settle: 3` holds its last frame once 3 seconds have passed since anything it reads last changed. `format.md` said until 2026-12-31 that the spec has no such key; it does, at level 35. Read from the spec and the source, not seen on screen | 6 of 101: `applex-music-v1`, `bleeding-edge`, `silverline`, `splat`, `sublimation`, `tension` | a paused feedback node with `settle` stops changing after its time, by a unit test |
+| P66 | **Most of level 35 is not proven by a reference skin.** `compat.py qualify` on 2026-12-31: 0 names missing at level 35 or below, 219 unproven: named in the engine's source, in no `l35-*.json` cell, so nothing shows that they do anything (P47's `opens` is one). `compat.py gaps --status unproven` lists them, the most used by the corpus first | the counts are in that list | `qualify 35` has no `unproven` line: each name has a cell that is right here and in Plexamp, or a reason under `declined` that the user gave |
+| P67 | **A skin that needs a later level gets no warning.** `docs/plexamp/phase-0-decision-record.md` says it loads "with a warning naming the level"; no source under `PlexampSkin/` holds a level. A skin doesn't state its level, the skins site works it out from what the skin uses, so the warning would need the names each level brought. Read from the source; no such skin was tried | 0 in the corpus | such a skin's load names what it needs, by a unit test; or the user drops the promise from the record |
 
 ## Past level 35
 

@@ -7,11 +7,15 @@ import XCTest
 @MainActor
 final class PlexampReferenceSkinTests: XCTestCase {
     /// Cells the engine is known to get wrong, each with its row in `tasks/PLEXAMP_TASKS.md`.
-    private let known: [String: String] = [:]
+    private let known = [
+        "l35-nodes path_trim": "P55", "l35-nodes text": "P56", "l35-nodes text_mono": "P56",
+        "l35-nodes text_format": "P56", "l35-nodes button": "P57", "l35-nodes spinner": "P57",
+        "l35-nodes radius_stroke": "P58",
+    ]
 
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("../../skills/plexamp-skin-guide/scripts/probes").standardized
-    private static let ground = [0x80, 0x80, 0x80], cell = [0xd8, 0xd8, 0xd8]
+    private static let cell = [0xd8, 0xd8, 0xd8]
 
     private func skins() throws -> [URL] {
         let all = try FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)
@@ -21,14 +25,14 @@ final class PlexampReferenceSkinTests: XCTestCase {
     }
 
     /// The skin after three frames (the `as` nodes' geometry is read a frame late), and its cells: the root's children.
-    private func draw(_ url: URL, _ size: CGSize) throws -> (NSBitmapImageRep, [(name: String, frame: CGRect, checks: Bool)]) {
+    private func draw(_ url: URL, _ size: CGSize, pixelRatio: CGFloat = 1) throws -> (NSBitmapImageRep, [(name: String, frame: CGRect, checks: Bool)]) {
         let skin = try PlexampSkin(url: url)
         let stage = PlexampSkinStage(skin: skin, shaders: PlexampShaderRuntime(live: false))
         PlexampFixture.apply(to: stage)
         var image: CGImage?
         for k in 0..<3 {
             PlexampFixture.advance(stage, frame: k)
-            image = stage.frame(window: size, pixelRatio: 1)
+            image = stage.frame(window: size, pixelRatio: pixelRatio)
         }
         guard case .record(let nodes)? = stage.machine.externals["nodes"] else { throw XCTSkip("no published nodes") }
         let children = (skin.json["root"] as? [String: Any])?["children"] as? [[String: Any]] ?? []
@@ -52,7 +56,7 @@ final class PlexampReferenceSkinTests: XCTestCase {
             let skin = try PlexampSkin(url: url)
             for landscape in [false, true] {
                 try skin.tree(PlexampTreeVariant(landscape: landscape)).root.visit { node in
-                    PlexampCorpusLoadTests.forEachExpression(node) { label, source in
+                    PlexampFixture.forEachExpression(node) { label, source in
                         do { _ = try PlexampSkinProgram.compileExpression(source, machine: skin.machine) } catch {
                             XCTFail("\(url.lastPathComponent) \(node.type).\(label): \(source): \(error)")
                         }
@@ -62,8 +66,8 @@ final class PlexampReferenceSkinTests: XCTestCase {
         }
     }
 
-    /// A checking cell is green; any other has something drawn in it.
-    func testEveryCellIsAsTheSpecSays() throws {
+    /// Each cell is drawn: a checking cell is green, any other has something under its name; where it lies is the next test's.
+    func testEveryCellIsDrawn() throws {
         try PlexampFixture.ensureIcons()
         for url in try skins() {
             let skin = url.deletingPathExtension().lastPathComponent
@@ -84,10 +88,58 @@ final class PlexampReferenceSkinTests: XCTestCase {
                             }
                         }
                     }
-                    if let row = known[name] { XCTAssertFalse(good, "\(name) passes now: close \(row) and take it out of `known`") }
-                    else { XCTAssert(good, "\(name) at \(Int(size.width))x\(Int(size.height))") }
+                    XCTAssert(good, "\(name) at \(Int(size.width))x\(Int(size.height))")
                 }
             }
         }
     }
+    /// What is drawn in a cell lies where Plexamp draws it, to a point. `PLEXAMP_ORACLE_INK=<capture of l35-nodes at
+    /// 960x640>` prints the table below as that capture has it.
+    func testNodesAreWherePlexampDrawsThem() throws {
+        try PlexampFixture.ensureIcons()
+        // Plexamp draws a 960x640 window as 1200x800 of the skin's points; its capture has two pixels to each of its own.
+        let (rep, cells) = try draw(Self.folder.appendingPathComponent("l35-nodes.json"), CGSize(width: 1200, height: 800), pixelRatio: 1.6)
+        if let path = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_INK"] {
+            let capture = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: URL(fileURLWithPath: path))))
+            XCTAssertEqual([capture.pixelsWide, capture.pixelsHigh], [rep.pixelsWide, rep.pixelsHigh])
+            for cell in cells { print("INK \"\(cell.name)\": \(ink(capture, cell.frame)),") }
+        }
+        XCTAssertEqual(Set(Self.plexampInk.keys).subtracting(cells.map(\.name)), [])
+        for cell in cells {
+            guard let theirs = Self.plexampInk[cell.name] else { continue }
+            let ours = ink(rep, cell.frame), name = "l35-nodes \(cell.name)"
+            let good = ours.count == 4 && zip(ours, theirs).allSatisfy { abs($0 - $1) <= 1.3 }
+            if let row = known[name] { XCTAssertFalse(good, "\(name) passes now: take it out of `known`, and close \(row) if it was the last") }
+            else { XCTAssert(good, "\(name): \(ours), in Plexamp \(theirs)") }
+        }
+    }
+
+    /// The left, top, right and bottom of what is drawn under a cell's name, in the skin's points from the cell's corner.
+    private func ink(_ rep: NSBitmapImageRep, _ cell: CGRect) -> [Double] {
+        let k = 1.6, left = Int((cell.minX * k).rounded()), top = Int((cell.minY * k).rounded())
+        var xs: [Int] = [], ys: [Int] = []
+        for y in Int(17.5 * k)..<Int(cell.height * k) - 2 {
+            for x in 2..<Int(cell.width * k) - 2
+            where zip(pixel(rep, CGFloat(left + x), CGFloat(top + y)), Self.cell).contains(where: { abs($0 - $1) > 24 }) {
+                xs.append(x); ys.append(y)
+            }
+        }
+        guard let x0 = xs.min(), let y0 = ys.min(), let x1 = xs.max(), let y1 = ys.max() else { return [] }
+        return [x0, y0, x1 + 1, y1 + 1].map { (Double($0) / k * 10).rounded() / 10 }
+    }
+
+    /// Plexamp 5.0.2 and 5.1.0-beta.6, 2026-12-31. Not the cells that show the track, its rating or the volume,
+    /// nor `shadow`: its box is off (P58), which the bounds of box and shadow together don't show.
+    private static let plexampInk: [String: [Double]] = [
+        "box": [25.0, 20.0, 85.0, 80.0], "radius_stroke": [22.5, 17.5, 87.5, 82.5], "opacity": [25.0, 20.0, 85.0, 80.0],
+        "rotate": [29.4, 24.4, 80.6, 75.6], "translate": [50.0, 28.8, 80.0, 59.4], "rotateY": [30.6, 17.5, 75.0, 83.8],
+        "blur": [33.8, 28.8, 76.3, 71.3], "clip": [25.0, 20.0, 85.0, 80.0],
+        "multiply": [25.0, 20.0, 95.0, 90.0], "screen": [25.0, 20.0, 95.0, 90.0], "difference": [25.0, 20.0, 95.0, 90.0],
+        "backdropBlur": [25.0, 20.0, 60.6, 80.0], "text": [25.0, 42.5, 81.9, 61.9], "text_mono": [25.6, 43.1, 71.9, 58.8],
+        "text_format": [25.6, 45.6, 78.1, 55.0], "icon": [29.4, 20.0, 80.6, 80.0], "path_fill": [30.0, 25.0, 80.0, 72.5],
+        "path_trim": [38.1, 40.0, 81.9, 74.4], "shader_uniform": [25.0, 20.0, 85.0, 80.0], "shader_data": [25.0, 20.0, 85.0, 80.0],
+        "post": [25.0, 20.0, 85.0, 80.0], "feedback": [25.0, 20.0, 55.0, 50.0], "particles_circle": [25.6, 20.6, 84.4, 79.4],
+        "particles_line": [30.0, 23.8, 80.0, 76.3], "button": [28.8, 20.0, 81.3, 80.0], "spinner": [28.1, 28.1, 81.9, 76.9],
+        "dial": [25.0, 20.0, 85.0, 80.0], "repeat": [25.0, 20.0, 85.0, 73.8],
+    ]
 }

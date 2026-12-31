@@ -195,7 +195,7 @@ returns in 0.0003 ms and points at the same memory (measured 2026-12-29), so rea
 
 ## The oracle
 
-Plexamp desktop (`~/Applications/Plexamp.app`; 5.0.2, stable channel, on 2026-12-31) wears each corpus skin
+Plexamp desktop (in `/Applications` or `~/Applications`; 5.1.0-beta.6 on 2026-12-31) wears each corpus skin
 through its Skins Folder: `oracle_capture.sh` rewrites the worn skin, `~/PlexampOracle/oracle/skin.json`
 (named Oracle), and Plexamp re-applies it within a second. Plexamp's Debug File Server (Settings ›
 Debugging, there since 5.0.2 at the latest) is off, and nothing here uses port 32500's `/debug/…` routes; its companion routes (`/player/timeline/poll`, `/player/playback/pause|seekTo`) answer.
@@ -279,24 +279,32 @@ Confirm it took: `ORACLE skins=3 … bad=0`, and a sheet per skin in `cmp` (open
 Plexamp's own error: our engine takes some of what Plexamp refuses (`v.yx.x`, `landscape` read in a program), so a
 skin green here can still be wrong. `RED` is a check that failed there: the cell misreads the spec.
 
-A cell the engine gets wrong goes in `known` in the test with its row; the test fails once it passes, so the row is closed.
+Where each `l35-nodes` cell is drawn is checked against `plexampInk` in the test, measured from Plexamp's own capture:
+
+```bash
+PLEXAMP_ORACLE_INK="$O/plexamp/l35-nodes@960x640.png" swift test --skip-build --filter PlexampReferenceSkinTests | grep '^INK'
+```
+
+A cell the engine draws elsewhere goes in `known` with its row; the test fails once it is right, so the row is closed.
 
 ### Updating Plexamp
 
 A skin of a newer engine level needs a Plexamp that has it: `changes.md` heads each entry with its Plexamp version.
 Plexamp looks for updates on its channel (stable or beta) as it starts, and logs what it finds. Starting it again does not
-install one, and 5.0.2's settings have no switch of channel: a search there for "update" finds nothing.
+install one. The channel is Settings › Software Update › Beta Updates in 5.1; 5.0.2 has no such page.
 
 1. Start Plexamp, wait 10 s, and read what it found.
 
 ```bash
-open -a "$HOME/Applications/Plexamp.app"; sleep 10; grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" | tail -2
+open -b tv.plex.plexamp; sleep 10; grep -h "Autoupdate:" "$HOME/Library/Logs/Plexamp/Plexamp.log" | tail -2
 ```
 
 2. If it says `<a> -> <b> available`, install it from Plexamp's own window: capture the window, find the update button,
    click it with `plexamp_click.swift`. Never replace the app by hand or from another source.
-3. A version only the beta channel has is the user's to install, over or in place of the stable one: it is their own player.
-   Name the version needed and wait. Then do the one-time setup above again if the Oracle skin isn't worn.
+3. A version only the beta channel has needs the user's word first, as it is their own player: then Beta Updates on, or from
+   5.0.2 the user installs the beta. The first start of a downloaded copy asks "Are you sure you want to open it?";
+   that click is the user's. Keep one copy, so nothing opens the other; what is left over is the user's to remove.
+4. If the Oracle skin isn't worn, do the one-time setup above again. It was kept from 5.0.2 to 5.1.0-beta.6.
 
 Confirm it took: `skills/merge-qualification/scripts/preflight.sh | grep oracle-plexamp` shows the new version. Capture the reference skins again.
 

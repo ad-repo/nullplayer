@@ -1,4 +1,5 @@
 {
+  "target": 35,
   "reviewed": "0.41.0",
   "docs": {
     "changes.md": "7508c3f0df1b38fb4ca4900fa15b70366946a2f631ed8a0cd318776e13b8a65e",
@@ -50,25 +51,23 @@
     "action dj": "NullPlayer has no Guest DJ; the key is hidden through djControl",
     "action room": "NullPlayer has no Listen Together; the key is hidden through roomControl"
   },
-  "confirmed": {
-    "l35-language": {
-      "plexamp": "5.0.2",
+  "differences": {
+    "35": [
+      "P55",
+      "P56",
+      "P57",
+      "P58",
+      "P59"
+    ]
+  },
+  "qualified": {
+    "35": {
+      "verdict": "no",
+      "plexamp": "5.1.0-beta.6",
       "date": "2026-12-31",
-      "differences": []
-    },
-    "l35-layout": {
-      "plexamp": "5.0.2",
-      "date": "2026-12-31",
-      "differences": []
-    },
-    "l35-nodes": {
-      "plexamp": "5.0.2",
-      "date": "2026-12-31",
-      "differences": [
-        "P55",
-        "P56",
-        "P57",
-        "P58"
+      "why not": [
+        "219 unproven at level 35 or below",
+        "open differences P55, P56, P57, P58, P59"
       ]
     }
   }

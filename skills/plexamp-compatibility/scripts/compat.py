@@ -4,19 +4,22 @@
     compat.py drift               what the spec changed since the last review; exit 0 current, 1 drift
     compat.py gaps [--status S]   every name the spec lists: missing, unproven, covered or declined
     compat.py accept <version>    moves the reviewed version, once every newer entry has a decision
+    compat.py qualify [level]     the verdict on an engine level, from --evidence; exit 0 qualified, 1 not
     compat.py selftest            the parsing, offline, on a made-up spec
 
 --docs <folder> reads the spec from a folder instead of the site. Exit 2: the check could not be made
 (no network, a table or section that is gone), which is never "no drift" or "no gaps". It finds names,
 not meaning: a name in the engine's source may still do nothing.
 """
-import argparse, hashlib, json, pathlib, re, subprocess, sys, tempfile, urllib.request
+import argparse, datetime, hashlib, json, pathlib, re, subprocess, sys, tempfile, urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 STATE = REPO / "skills/plexamp-compatibility/state.json"
 GUIDE = REPO / "skills/plexamp-skin-guide/scripts"
 ENGINE = [REPO / "Sources/NullPlayer/PlexampSkin", REPO / "Sources/NullPlayer/Windows/PlexampSkin"]
 TASKS = [REPO / "tasks/PLEXAMP_TASKS.md", REPO / "docs/plexamp/backlog-archive.md"]
+PROBES = GUIDE / "probes"
+REFERENCE_TEST = REPO / "Tests/NullPlayerAppTests/PlexampReferenceSkinTests.swift"
 COPIES = pathlib.Path.home() / "Library/Application Support/NullPlayer/PlexampSkinGallery/docs"
 SITE = "https://caldera.homes/music/skins/docs/"
 DOCS = ("changes.md", "skins.md", "language.md")
@@ -121,6 +124,9 @@ def spec_names(docs):
         if level is None:
             said = [v for v, text in history if re.search(rf"`(?:skin\.)?{re.escape(name)}(?:\([^`]*)?`", text)]
             found[kind, name] = number(said[-1])[1] if said else None
+        if found[kind, name] is None and f"skin.{name}" in skins and kind == "function":
+            at = re.search(r"\d+", under(skins.index(f"skin.{name}")))
+            found[kind, name] = int(at[0]) if at else None
     return found
 
 
@@ -164,14 +170,17 @@ def in_skins(kind, name, text):
     return re.search(rf"(?<![\w.]){re.escape(name)}(?![\w.])", text) is not None
 
 
-def reference_text(folder=GUIDE / "probes"):
+def reference_text(folder=PROBES):
     """What the reference skins (l<level>-<area>.json) say; the older probes only measured layout."""
     return "\n".join(p.read_text() for p in sorted(folder.glob("l[0-9]*-*.json")))
 
 
 def corpus_use():
-    """{(kind, name): skins}, from census.py; empty without a corpus."""
+    """{(kind, name): skins}, from census.py; empty, and said so, without a corpus. It only ranks the gaps."""
     run = subprocess.run([sys.executable, "-I", GUIDE / "census.py"], capture_output=True, text=True)
+    if run.returncode:
+        print("COMPAT no corpus counts:", (run.stderr.strip().splitlines() or ["census.py failed"])[-1], file=sys.stderr)
+        return {}
     use = {}
     for line in run.stdout.splitlines():
         label, _, rest = line.partition(": ")
@@ -200,7 +209,7 @@ def drift(docs, state):
     changed = [n for n, d in digests(docs).items() if d != state["docs"].get(n)]
     for version, text in reversed(new):
         print(f"## {version}\n\n{text}\n")
-    print(f"DRIFT reviewed={state['reviewed']} live={entries(docs['changes.md'].decode())[0][0]} "
+    print(f"DRIFT target={state['target']} reviewed={state['reviewed']} live={entries(docs['changes.md'].decode())[0][0]} "
           f"entries={len(new)} changed={','.join(changed) or 'none'}")
     return 1 if new or changed else 0
 
@@ -262,6 +271,48 @@ def accept(docs, state, version):
     return 0
 
 
+def evidence_problems(capture, test, skins):
+    """(Plexamp's version, what is wrong) in the output of oracle_capture.sh and of the reference tests."""
+    total = re.search(r"^ORACLE skins=\d+ .*\bplexamp=(\S+)", capture, re.M)
+    problems = [] if total else ["capture.log has no `ORACLE skins=` line"]
+    for skin in skins:
+        bad = re.search(rf"^ORACLE (BLANK|REFUSED|RED) {re.escape(skin)}@", capture, re.M)
+        if bad: problems.append(f"{skin}: {bad[1]} in Plexamp")
+        elif f"ORACLE {skin} captured" not in capture: problems.append(f"{skin}: not captured in Plexamp")
+    ran = re.findall(r"Executed (\d+) tests?, with (?:\d+ tests? skipped and )?(\d+) failures?", test)
+    if "PlexampReferenceSkinTests" not in test or not any(int(n) for n, _ in ran): problems.append("test.log has no run of PlexampReferenceSkinTests")
+    elif any(int(f) for _, f in ran): problems.append("PlexampReferenceSkinTests failed")
+    return total[1] if total else None, problems
+
+
+def qualify(docs, state, level, folder):
+    """Everything the spec has up to a level is proven by a reference skin that is right here and in Plexamp."""
+    logs = [pathlib.Path(folder) / n for n in ("capture.log", "test.log")]
+    probes = {p.stem: p for p in sorted(PROBES.glob("l[0-9]*-*.json")) if int(re.match(r"l(\d+)", p.stem)[1]) <= level}
+    try: capture, test = (p.read_text() for p in logs)
+    except OSError as error: raise Unusable(error)
+    engine = [p for f in ENGINE for p in f.rglob("*.swift")]
+    for log, sources in zip(logs, (list(probes.values()), [*probes.values(), REFERENCE_TEST, *engine])):
+        late = [p.name for p in sources if p.stat().st_mtime > log.stat().st_mtime]
+        if late: raise Unusable(f"{log.name} is older than {late[0]}: make it again")
+    plexamp, problems = evidence_problems(capture, test, probes)
+    if not any(s.startswith(f"l{level}-") for s in probes): problems.append(f"no reference skin of level {level}")
+    if number(state["reviewed"])[1] < level: problems.append(f"the spec is reviewed only to {state['reviewed']}")
+    rows = list(gap_rows(spec_names(docs), engine_names(), reference_text(), state["declined"], {}))
+    due = {s: [r for r in rows if r[0] == s and (r[2] or 0) <= level] for s in ("missing", "unproven")}
+    problems += [f"{len(names)} {s} at level {level} or below" for s, names in due.items() if names]
+    known = set(re.findall(r'": "(P\d+)"', REFERENCE_TEST.read_text()))
+    listed = {d for at, said in state["differences"].items() if int(at) <= level for d in said}
+    differences = sorted(d for d in known | listed if re.search(rf"^\| {d} \|", TASKS[0].read_text(), re.M))
+    if differences: problems.append("open differences " + ", ".join(differences))
+    print("\n".join(problems))
+    verdict = "no" if problems else "yes"
+    state["qualified"][str(level)] = {"verdict": verdict, "plexamp": plexamp, "date": str(datetime.date.today()), "why not": problems}
+    STATE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n")
+    print(f"QUALIFY level={level} plexamp={plexamp} verdict={verdict}")
+    return 1 if problems else 0
+
+
 def selftest():
     changes = "# Changes\n\n## 0.41.0 (x)\n\n- `player.still` is new.\n\n## 0.35.2 (x)\n\n- a fix\n\n## 0.35.0 (x)\n\n- `album.rating`\n"
     language = ("## Inputs\n\n| Input | Type | What |\n|---|---|---|\n| `playing`, `track.title` | bool | |\n"
@@ -287,6 +338,11 @@ def selftest():
     assert [v for v, _ in newer(docs, {"reviewed": "0.35.0"})] == ["0.41.0", "0.35.2"]
     assert undecided(["0.41.0", "0.35.2"], {"0.41.0": ["P7", "no effect: x"]}, "| P7 | row |") == ["0.35.2: no decision"]
     assert undecided(["1.0.0"], {"1.0.0": ["P8", "later"]}, "| P7 | row |") != []
+    good, ran = "ORACLE l1-a captured\nORACLE skins=1 sizes=1 bad=0 plexamp=5.1.0-beta.6 out=x", "PlexampReferenceSkinTests\n Executed 3 tests, with 0 failures"
+    assert evidence_problems(good, ran, ["l1-a"]) == ("5.1.0-beta.6", [])
+    for capture, test in ((good.replace(" captured", ""), ran), ("ORACLE RED l1-a@960x640\n" + good, ran), ("", ran),
+                          (good, ran.replace("0 failures", "1 failure")), (good, "")):
+        assert evidence_problems(capture, test, ["l1-a"])[1], (capture, test)
     for gone in ("## Inputs", "Actions:"):
         broken = {k: v.replace(gone.encode(), b"Reworded") for k, v in docs.items()}
         try: spec_names(broken)
@@ -298,17 +354,20 @@ def selftest():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("drift", "gaps", "accept", "selftest"))
-    parser.add_argument("version", nargs="?")
+    parser.add_argument("command", choices=("drift", "gaps", "accept", "qualify", "selftest"))
+    parser.add_argument("version", nargs="?", help="accept: a spec version; qualify: an engine level, else the target")
     parser.add_argument("--docs", help="a folder holding " + ", ".join(DOCS))
     parser.add_argument("--status", choices=("missing", "unproven", "covered", "declined"))
+    parser.add_argument("--evidence", help="qualify: a folder holding capture.log and test.log")
     options = parser.parse_args()
-    if (options.command == "accept") != bool(options.version): parser.error("accept, and only accept, takes a version")
+    if options.command == "accept" and not options.version: parser.error("accept takes a version")
+    if options.command == "qualify" and not options.evidence: parser.error("qualify takes --evidence")
     if options.command == "selftest": return selftest()
     try:
         docs, state = read_docs(options.docs), load_state()
         if options.command == "drift": return drift(docs, state)
         if options.command == "gaps": return gaps(docs, state, options.status)
+        if options.command == "qualify": return qualify(docs, state, int(options.version or state["target"]), options.evidence)
         return accept(docs, state, options.version)
     except Unusable as error:
         print(f"COMPAT could not check: {error}", file=sys.stderr)
