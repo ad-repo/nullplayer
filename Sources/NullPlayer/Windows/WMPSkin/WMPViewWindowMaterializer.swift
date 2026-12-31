@@ -92,8 +92,8 @@ final class WMPViewWindowMaterializer: NSObject, NSWindowDelegate {
         if isPlayer {
             window = playerWindow
         } else {
-            // At UI Size from the start: `place` puts its top-left where a window of that size has it,
-            // and one still at the skin's own size grew downward from there, lower at each launch.
+            // At UI Size from the start: `place` puts this window's top-left where it was left, and
+            // one that grew afterwards ended lower on screen, and lower again at each launch.
             let scale = controller?.uiScale ?? 1
             window = WMPSkinWindow(contentRect: NSRect(x: 0, y: 0, width: size.width * scale, height: size.height * scale),
                                    styleMask: [.borderless, .resizable, .miniaturizable],
@@ -120,8 +120,7 @@ final class WMPViewWindowMaterializer: NSObject, NSWindowDelegate {
         presentations[key] = presentation
         order.append(key)
         if !isPlayer {
-            place(presentation, size: size, opener: opener, offset: offset,
-                  storedTopLeft: storedTopLeft)
+            place(presentation, opener: opener, offset: offset, storedTopLeft: storedTopLeft)
         }
         return presentation
     }
@@ -200,25 +199,26 @@ final class WMPViewWindowMaterializer: NSObject, NSWindowDelegate {
     ///
     /// `WINAMP_MODERN_PLACE_TRACE`'s `.wmz` counterpart is `WMP_PLACE_TRACE`; see
     /// `skills/wmp-skin-guide/reference/harness.md`.
-    private func place(_ presentation: WMPViewPresentation, size: NSSize,
+    private func place(_ presentation: WMPViewPresentation,
                        opener: WMPViewPresentation?, offset: CGPoint?,
                        storedTopLeft: CGPoint?) {
         guard !presentation.hasBeenPlaced else { return }
         presentation.hasBeenPlaced = true
         let manager = WindowManager.shared
-        let scale = controller?.uiScale ?? 1
+        let height = presentation.window.frame.height
         var origin: NSPoint?
         if let storedTopLeft {
-            origin = NSPoint(x: storedTopLeft.x, y: storedTopLeft.y - size.height * scale)
+            origin = NSPoint(x: storedTopLeft.x, y: storedTopLeft.y - height)
         } else if let offset, let openerFrame = opener?.window.frame {
             // `openViewRelative`'s offset is in the skin's own pixels from the opener's **top-left**,
             // and macOS measures a frame from its bottom-left — so y is flipped as well as scaled.
             // This is `WinampModernMainWindowController.arrangedOrigin(playerFrame:size:offset:scale:)`
             // applied to a `.wmz` view; `Revert` hangs its EQ under the player and its playlist
             // beside it entirely with this call (W50).
+            let scale = controller?.uiScale ?? 1
             let topLeft = NSPoint(x: openerFrame.minX + offset.x * scale,
                                   y: openerFrame.maxY - offset.y * scale)
-            origin = NSPoint(x: topLeft.x, y: topLeft.y - size.height * scale)
+            origin = NSPoint(x: topLeft.x, y: topLeft.y - height)
         }
         if origin == nil {
             origin = manager.tiledOrigin(for: presentation.window.frame.size,

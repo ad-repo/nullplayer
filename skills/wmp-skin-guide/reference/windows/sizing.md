@@ -256,6 +256,20 @@ size of (first window whose name is "NullPlayer PeppyMeter") to {416, 290}'`, �
 `NullPlayer` domain — `peppyMeterWindowFrame` and its siblings — which is the cheapest way to confirm
 what the app actually wrote before blaming the restore.
 
+### The player's size across a restart, at any UI Size
+
+The saved session gives the player its top-left and nothing else. The size is the one `WMPViewFrameStore`
+has for the view, in the skin's own pixels, and only for a view the user can size; a fixed one opens at
+its own canvas. The saved frame cannot give it: UI Size is in it and goes on again 0.1 s after the frame,
+so a player at 150% grew at every launch, and after the skin's own close button there is no
+presentation left to ask. It is read when the controller is made (`sizeAtLaunch`): the first load starts
+there, before the session is restored, and files the skin's own size.
+
+**Read a window's size through `wornSize`, never as `frame / uiScale`.** AppKit rounds a frame to whole
+points: 115 at 90% is 104 on screen, which divides back to 115.56, and each launch rounded again. A frame
+within a point of `skinSpaceSize` is that size. `setWindowSize` files the exact size it was given.
+Pinned by `Tests/NullPlayerAppTests/WMPPlayerSizeRestoreTests.swift`.
+
 ### The centre stack does not size a `.wmz` window
 
 **A NullPlayer window docked beside the player in `.wmz` keeps the size the user gave it. Nothing
