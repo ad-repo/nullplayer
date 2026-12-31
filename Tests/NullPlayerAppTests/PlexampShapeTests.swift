@@ -337,7 +337,7 @@ final class PlexampShapeTests: XCTestCase {
     }
 
     /// A piece is found where it was dragged, in a window grown for it; the places are kept for the skin, whatever the size,
-    /// and put back together it is whole.
+    /// and scrolled into the queue it is whole.
     func testThePiecesOfTheScatterStayWhereTheyAreLeft() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampScatterTests"))
         defer { defaults.removePersistentDomain(forName: "PlexampScatterTests") }
@@ -371,7 +371,8 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(next.pieces[0].place.by, SIMD2(300, -100))
         XCTAssertEqual(PlexampScatter.places(for: "b", in: defaults), [])
 
-        scatter.turnOver()
+        // A page scrolled into the queue is whole.
+        scatter.isScrolled = true
         for _ in 0..<12 { meshes = scatter.meshes(player: size, moment) }
         XCTAssertEqual(meshes.count, 2)
         try assertFound(CGPoint(x: 300, y: 100), in: meshes)
@@ -380,7 +381,7 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertLessThan(scatter.pieces[0].place.by.x, 1000)
     }
 
-    /// A closed piece is gone, for the next launch too, until they are put back together; the last one can't be closed.
+    /// A closed piece is gone, for the next launch too, until the pieces are reset; the last one can't be closed.
     func testAPieceOfTheScatterCloses() throws {
         let skin = "PlexampShapeTests closing", moment = PlexampShapeMoment(elapsed: 0.05)
         defer { UserDefaults.standard.removeObject(forKey: "plexampScatter." + skin) }
@@ -402,10 +403,14 @@ final class PlexampShapeTests: XCTestCase {
         let next = PlexampScatter()
         next.cut(areas, skin: skin, size: size, left: PlexampScatter.places(for: skin))
         XCTAssertEqual(next.pieces.map(\.place.isClosed), [true, nil])
-        next.turnOver()
-        next.turnOver()
+        next.move(1, to: SIMD2(200, 90))
+        next.reset()
+        next.keep()
         XCTAssertEqual(next.meshes(player: size, moment).count, 4)
-        XCTAssertEqual(PlexampScatter.places(for: skin).map(\.isClosed), [nil, nil])
+        let first = PlexampScatter()
+        first.cut(areas, skin: skin, size: size, left: [])
+        XCTAssertEqual(next.pieces, first.pieces, "where they first lay, still apart")
+        XCTAssertEqual(PlexampScatter.places(for: skin), first.pieces.map(\.place))
     }
 
     /// Unboxed, the pieces are the skin's objects with no background, each still found and closed by itself; a skin that is all background keeps it.
@@ -441,7 +446,7 @@ final class PlexampShapeTests: XCTestCase {
     func testAShapeIsWornAgainAsItWasLeft() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlexampSideTests"))
         defer { defaults.removePersistentDomain(forName: "PlexampSideTests") }
-        for shape in [PlexampSkinShape.solid, .gatefold, .scatter] {
+        for shape in [PlexampSkinShape.solid, .gatefold] {
             let first = try XCTUnwrap(shape.motionAsLeft(player: size, in: defaults))
             XCTAssertFalse(first.isTurnedOver, "\(shape)")
             first.turnOver()
@@ -705,6 +710,8 @@ final class PlexampShapeTests: XCTestCase {
         for shape in [PlexampSkinShape.solid, .gatefold, .diorama, .scatter] {
             view.shape = shape
             XCTAssertNotNil(view.toolTip)
+            view.updateTrackingAreas()
+            XCTAssertTrue(view.trackingAreas.contains { $0.owner !== view }, "the tooltip's own area is left")
             let drags = window.drags
             view.mouseDown(with: press)
             XCTAssertEqual(window.drags, drags + 1, "\(shape)")

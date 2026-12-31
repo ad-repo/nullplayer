@@ -22,6 +22,10 @@ enum PlexampSkinShapeMenu {
         menu.addItem(.separator())
         if let title = controller.shapeTurnTitle {
             menu.addItem(ContextMenuBuilder.skinMenuItem(title, #selector(MenuActions.turnPlexampSkinShape)))
+            menu.addItem(.separator())
+        }
+        if controller.isScattered {
+            menu.addItem(ContextMenuBuilder.skinMenuItem("Reset Pieces", #selector(MenuActions.resetPlexampScatter)))
             if let isOn = controller.scattersUnboxed {
                 menu.addItem(ContextMenuBuilder.skinMenuItem("Unbox the Pieces", #selector(MenuActions.togglePlexampScatterUnboxed), isOn: isOn))
             }

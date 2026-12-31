@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// The Scatter shape: the player cut into its pieces, each left wherever it is dragged, and put back together.
+/// The Scatter shape: the player cut into its pieces, each left wherever it is dragged.
 final class PlexampScatter: PlexampShapeMotion {
     static let room: CGFloat = 40
     /// How far past the player's edges a piece goes: the window grows to hold it.
@@ -10,7 +10,7 @@ final class PlexampScatter: PlexampShapeMotion {
     static let farthest: CGFloat = 480
     /// How far below a piece its shadow lies.
     private static let drop: CGFloat = 5
-    /// Seconds to come apart or together.
+    /// Seconds to go together for a scrolled page, or apart again.
     private static let time = 0.45
 
     /// Where a piece was left. `home` is its middle on the player, as shares of it: what tells the pieces apart from one
@@ -36,7 +36,6 @@ final class PlexampScatter: PlexampShapeMotion {
     private var order: [Int] = []
     /// Those that aren't closed.
     private var open: [Int] { order.filter { pieces[$0].place.isClosed != true } }
-    private var isApart = true
     /// The page is scrolled into a queue below, which the pieces weren't cut for: the player is whole until it is back.
     var isScrolled = false
     private var share = 1.0
@@ -68,14 +67,12 @@ final class PlexampScatter: PlexampShapeMotion {
         keep()
     }
 
-    var turnTitle: String? { isApart ? "Put It Back Together" : "Scatter Again" }
-    var isTurnedOver: Bool { !isApart }
-    /// Put back together it is whole: what was closed is back, and stays when it comes apart again.
-    func turnOver() {
-        isApart.toggle()
-        guard !isApart, (pieces.map(\.place) + away).contains(where: { $0.isClosed == true }) else { return }
-        reopen()
-        keep()
+    /// Every piece where it first lay on this skin, the closed ones too.
+    func reset() {
+        guard let cutFor else { return }
+        let areas = pieces.map(\.area)
+        (pieces, away) = ([], [])
+        cut(areas, skin: cutFor.skin, size: cutFor.size, left: [])
     }
     private func reopen() {
         for i in pieces.indices { pieces[i].place.isClosed = nil }
@@ -173,7 +170,7 @@ final class PlexampScatter: PlexampShapeMotion {
 
     func meshes(player size: CGSize, _ moment: PlexampShapeMoment) -> [PlexampShapeMesh] {
         let step = moment.isStill ? 1 : min(0.05, max(0, moment.elapsed)) / Self.time
-        share = isApart && !isScrolled ? min(1, share + step) : max(0, share - step)
+        share = !isScrolled ? min(1, share + step) : max(0, share - step)
         let left = Double(margins.left), top = Double(margins.top)
         guard share > 0, !pieces.isEmpty else {
             return faces(CGRect(origin: .zero, size: size), radius: 12) { SIMD2(Double($0.x) + left, Double($0.y) + top) }

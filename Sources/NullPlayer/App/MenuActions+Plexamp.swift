@@ -42,6 +42,11 @@ extension MenuActions {
         WindowManager.shared.plexampController?.turnShape()
     }
 
+    /// Reset Pieces: the Scatter's, closed ones too, back where they first lay on the worn skin.
+    @objc func resetPlexampScatter() {
+        WindowManager.shared.plexampController?.resetScatter()
+    }
+
     /// Unbox the Pieces: the Scatter's, with the skin's background or without.
     @objc func togglePlexampScatterUnboxed() {
         WindowManager.shared.plexampController?.toggleScatterUnboxed()

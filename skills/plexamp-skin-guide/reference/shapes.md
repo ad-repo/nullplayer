@@ -129,7 +129,8 @@ and place in the stack. Pressing one on no control lifts it to the top and drags
   skin (`Place.isClosed`), and the last one has none, as there would be nothing left to click.
 - **The shadows** are each piece's own mesh (`Paint.cast`), not `SkinWindowShadow`, which came late and lay apart from the
   pieces. The 16 points they reach take clicks.
-- Shape ▸ Put It Back Together closes them up into the whole player, closed ones too, and Scatter Again sends them back.
+- Shape ▸ Reset Pieces (`reset`) puts this skin's pieces back where they first lay, closed ones too. They stay apart: the player is
+  whole only while the page is scrolled into the queue (`isScrolled`).
 
 Under Reduce Motion no shape moves by itself: the outline changes at once with the track, and the slab and the sleeve turn at once.
 No shape moves with the beat at all: the user dislikes a window that shakes to the music (2026-12-30). Spill and Membrane were
@@ -205,7 +206,7 @@ row would be missed between its words and the click go to the app behind. Not un
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps. AppKit still moves a docked child
   window with its parent's origin, so `setPlayerFrame` puts each docked window back where it was after the room changes.
 
-- The side a shape is left on (the sleeve shut, the slab on its back, the pieces together) is kept for each shape
+- The side a shape is left on (the sleeve shut, the slab on its back) is kept for each shape
   (`plexampShapeTurned.<shape>`, `motionAsLeft`), as each change of shape makes its `motion` anew.
 
 ## Adding a shape

@@ -130,6 +130,17 @@ extension PlexampSkinMainView {
         drawFrame()
     }
 
+    /// Puts the Scatter's pieces back where they first lay, closed ones too.
+    func resetScatter() {
+        guard let scatter = motion as? PlexampScatter else { return }
+        placePieceClose(nil)
+        scatter.reset()
+        scatter.keep()
+        areEdgesStale = true
+        changeRoom { scatter.makeRoom(spare: 0) }
+        drawFrame()
+    }
+
     /// Turns a shape that has another side to it, or back; false where the shape has none.
     func turnShape() -> Bool {
         guard let motion, motion.turnTitle != nil else { return false }
@@ -138,8 +149,6 @@ extension PlexampSkinMainView {
         isShapeStill = false
         shape.keepSide(of: motion)
         areEdgesStale = true
-        // What was closed is back, and may lie further out.
-        changeRoom { motion.makeRoom(spare: 0) }
         drawFrame()
         return true
     }

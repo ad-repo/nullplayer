@@ -177,6 +177,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     var shapeTurnTitle: String? { skinView.motion?.turnTitle }
     func turnShape() { _ = skinView.turnShape() }
+    var isScattered: Bool { skinView.motion is PlexampScatter }
+    func resetScatter() { skinView.resetScatter() }
     var scattersUnboxed: Bool? { skinView.scattersUnboxed }
     func toggleScatterUnboxed() { skinView.toggleScatterUnboxed() }
 
