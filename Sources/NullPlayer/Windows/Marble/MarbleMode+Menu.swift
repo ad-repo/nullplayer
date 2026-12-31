@@ -1,16 +1,23 @@
 import AppKit
 
 extension MarbleMode {
-    /// **Marble Mode ▸**, for the Windows menu and the player's right-click menu.
-    static func menuItem() -> NSMenuItem {
-        let mode = shared
+    /// **Marble Mode ▸** or **Balloon Mode ▸**, for **Window Toys ▸** in the Windows menu and the player's right-click menu.
+    func menuItem() -> NSMenuItem {
+        let item = submenuItem("\(kind.title) Mode", rowsMenu())
+        item.state = isActive ? .on : .off
+        return item
+    }
+
+    /// The rows of that submenu, which the right-click menu of a marble or balloon shows too.
+    func rowsMenu() -> NSMenu {
+        let mode = self
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        let drop = ClosureMenuItem(title: mode.isActive ? "Bring Windows Back" : "Drop Marbles Now") {
+        let drop = ClosureMenuItem(title: mode.isActive ? "Bring Windows Back" : kind.dropTitle) {
             mode.isActive ? WindowStandIn.current?.restore() : mode.drop()
         }
-        drop.keyEquivalent = "m"
+        drop.keyEquivalent = kind.key
         drop.keyEquivalentModifierMask = [.command, .shift]
         drop.isEnabled = mode.isActive || WindowStandIn.canBegin
         menu.addItem(drop)
@@ -21,7 +28,7 @@ extension MarbleMode {
         let now = ClosureMenuItem(title: "Now") { mode.drop() }
         now.isEnabled = !mode.isActive && drop.isEnabled
         idle.addItem(now)
-        for minutes in [0] + idleChoices {
+        for minutes in [0] + Self.idleChoices {
             let title = minutes == 0 ? "Off" : minutes == 1 ? "After 1 Minute" : "After \(minutes) Minutes"
             let item = ClosureMenuItem(title: title) { mode.idleMinutes = minutes }
             item.state = mode.idleMinutes == minutes ? .on : .off
@@ -29,26 +36,28 @@ extension MarbleMode {
         }
         menu.addItem(submenuItem("When Idle", idle))
 
-        let styles = NSMenu()
-        for style in MarbleStyle.allCases {
-            let item = ClosureMenuItem(title: style.title) { mode.style = style }
-            item.state = mode.style == style ? .on : .off
-            styles.addItem(item)
+        menu.addItem(submenuItem("\(kind.title) Style", radioMenu(kind.styles, current: style, title: { $0.title }) { mode.style = $0 }))
+        menu.addItem(submenuItem("\(kind.title) Size", radioMenu(MarbleSize.allCases, current: size, title: { $0.title }) { mode.size = $0 }))
+        if kind.physics.rises {
+            menu.addItem(submenuItem("Inflation", radioMenu(BalloonInflation.allCases, current: inflation, title: { $0.title }) { mode.inflation = $0 }))
+            menu.addItem(submenuItem("Helium Lift", radioMenu(BalloonLift.allCases, current: lift, title: { $0.title }) { mode.lift = $0 }))
         }
-        menu.addItem(submenuItem("Marble Style", styles))
-
-        let sizes = NSMenu()
-        for size in MarbleSize.allCases {
-            let item = ClosureMenuItem(title: size.title) { mode.size = size }
-            item.state = mode.size == size ? .on : .off
-            sizes.addItem(item)
-        }
-        menu.addItem(submenuItem("Marble Size", sizes))
         if MarbleTilt.isAvailable {
-            let tilt = ClosureMenuItem(title: "Tilt With This Mac") { mode.followsTilt.toggle() }
+            let tilt = ClosureMenuItem(title: kind.motionTitle) { mode.followsTilt.toggle() }
             tilt.state = mode.followsTilt ? .on : .off
             menu.addItem(tilt)
         }
-        return submenuItem("Marble Mode", menu)
+        return menu
     }
+}
+
+/// A submenu with a row for each value, the one that is `current` ticked; choosing a row calls `choose` with its value.
+private func radioMenu<T: Equatable>(_ values: [T], current: T, title: (T) -> String, choose: @escaping (T) -> Void) -> NSMenu {
+    let menu = NSMenu()
+    for value in values {
+        let item = ClosureMenuItem(title: title(value)) { choose(value) }
+        item.state = value == current ? .on : .off
+        menu.addItem(item)
+    }
+    return menu
 }
