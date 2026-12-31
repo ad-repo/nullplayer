@@ -77,7 +77,8 @@ the outer quarter of the page where there is no control, the board's side there,
 (`grabs`). With the pages together the player's own free edge does too: with the page behind it, that is the one in reach. 140 points of
 drag fold it all the way at any size (`travel`), or the pointer runs off a laptop's screen; from flat a drag either way opens it.
 Let go, the page goes on by itself to the next of over, open and behind (`rest`), one a drag: left where it was let go, it was hard to open or shut fully.
-Shut, its back has the artist and title down it (`PlexampSpine`, the `spine` plane), on both boards' sides with nothing under them,
+Shut, its back has the artist and title down it (`PlexampSpine`, the `spine` plane), on both boards' sides with only the groove
+between them filled; words too long for it wait two seconds and go by (cut short under Reduce Motion),
 dark on a cover with light edges, and fading in over the last of the fold. Shut or opened, by a drag too, it comes to face the eye, its back in view. A click opens or shuts it, and a double click does the same once. The page nearer the eye is drawn last, told by which side of the
 plane halfway between the two the eye is on. Its room is 152 points, as a wide sleeve on edge and tilted reaches far past the player. The room doesn't
 grow with the player, so the slab is drawn smaller in a pose that would take a corner out of the window (`PlexampEye.scale`), and the sleeve in a large
@@ -180,7 +181,8 @@ row would be missed between its words and the click go to the app behind. Not un
   so its shape, is loaded.
 - **It docks by what is seen** (`PlexampShapeEdges`): the box round the picture's solid pixels, not the player's frame. It is read once
   the shape is still after a change the listener made (shape, skin, size, a turn, a piece moved or closed), never with the track, and the
-  windows docked to it follow and are its child windows anew (`carryWindowsDockedAllRound`): one that stayed a child without touching it
+  windows docked to it follow and are its child windows anew (`movesOfWindowsDockedAllRound`), sliding
+  there (`PlexampDockGlide`): one that stayed a child without touching it
   could hold a drag of the player in place, as it moves along and is snapped to. A macOS window's frame is
   always a rectangle, so the Scatter's gaps are in the box. Song-shaped docks by the player's
   frame, which its outline stands out from: docked by the outline's peaks, a window would have a gap to the rest of it.

@@ -162,8 +162,9 @@ final class PlexampSkinStage {
     }
 
     /// The same frame in planes, for a shape: its backdrop, its player and its queue, each on a clear picture of its own, or
-    /// (`isSplit` false) all on the `whole` one. `hasCover`: and the cover, as big as the face it is on.
-    func planes(window: CGSize, pixelRatio: Double, isSplit: Bool = true, hasCover: Bool = false) -> PlexampPlanes? {
+    /// (`isSplit` false) all on the `whole` one. `hasCover`: and the cover, as big as the face it is on. `spineAt`: and a sleeve's
+    /// spine as it is at that time, or (`isStill`) with nothing moving.
+    func planes(window: CGSize, pixelRatio: Double, isSplit: Bool = true, hasCover: Bool = false, spineAt: TimeInterval? = nil, isStill: Bool = false) -> PlexampPlanes? {
         var planes = PlexampPlanes()
         let (w, h) = Self.pixels(window, pixelRatio)
         var made: Set<PlexampPlane.Kind> = []
@@ -185,7 +186,7 @@ final class PlexampSkinStage {
             // No queue to show: the cover is on its face.
             drawCover(in: CGRect(x: window.width / 2, y: 0, width: window.width / 2, height: window.height), whole.context)
         }
-        if hasCover, isHalved { planes.add(spine.plane(for: window, pixelRatio: pixelRatio, content), as: .spine) }
+        if let spineAt { planes.add(spine.plane(for: window, pixelRatio: pixelRatio, content, at: spineAt, isStill: isStill), as: .spine) }
         if hasCover { planes.add(coverPlane(width: isHalved ? w / 2 : w, height: h), as: .cover) }
         return planes
     }

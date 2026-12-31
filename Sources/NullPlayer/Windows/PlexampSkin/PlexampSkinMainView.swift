@@ -347,6 +347,7 @@ final class PlexampSkinMainView: NSView {
         if let fittedMeshes, fittedMeshes != meshes { unfitWindow() }
         // The whole player in one picture, or parted. In halves it is one, though a sleeve's outside shows neither.
         let isSplit = !shape.isHalved && !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }, hasCover = meshes.contains { $0.plane == .cover }
+        let spineAt = meshes.contains { $0.plane == .spine } ? ProcessInfo.processInfo.systemUptime : nil, isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         content.swipe = swipe
         content.held = held
         stage.content = content
@@ -376,7 +377,7 @@ final class PlexampSkinMainView: NSView {
             guard let stage = state.stage else { return }
             let started = CFAbsoluteTimeGetCurrent()
             let image = meshes.isEmpty ? stage.frame(window: size, pixelRatio: pixelRatio) : nil
-            let planes = meshes.isEmpty ? nil : stage.planes(window: flat, pixelRatio: pixelRatio, isSplit: isSplit, hasCover: hasCover)
+            let planes = meshes.isEmpty ? nil : stage.planes(window: flat, pixelRatio: pixelRatio, isSplit: isSplit, hasCover: hasCover, spineAt: spineAt, isStill: isStill)
             let isDrawn = image != nil || planes != nil
             let pixels = (planes?.pictures ?? [image]).map { $0?.dataProvider?.data }
             let same = isDrawn && pixels.count == state.lastPixels.count && zip(pixels, state.lastPixels).allSatisfy(PlexampRenderer.samePixels)

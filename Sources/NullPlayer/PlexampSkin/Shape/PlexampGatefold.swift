@@ -193,9 +193,10 @@ final class PlexampGatefold: PlexampTurnedMotion {
             }
         }, PlexampShapeMesh.grid(columns: 1, rows: 1))
         /// The track down its back, across both boards' sides: there once they lie together, and fading as they part.
-        func spine() -> PlexampShapeMesh? {
+        /// Under it the groove between their rounded edges is filled, in the colours beside it: it would run through the words.
+        func spine() -> [PlexampShapeMesh] {
             let shown = (abs(Float(fold)) - 160) / 15
-            guard shown > 0 else { return nil }
+            guard shown > 0 else { return [] }
             let outer = fold > 0 ? -bevel : bevel - thick
             // The side towards the player's front first: seen from the hinge, it is on the left.
             let sides: [(Float) -> SIMD3<Float>] = [{ SIMD3(0, $0, outer) }, { pivot + hinge * (SIMD3(0, $0, outer) - pivot) }]
@@ -203,17 +204,24 @@ final class PlexampGatefold: PlexampTurnedMotion {
             let corners = [-reach, reach].flatMap { y in across.map { turn * ($0(y) - middle) } }
             var normal = simd_cross(corners[1] - corners[0], corners[2] - corners[0])
             if simd_dot(normal, corners[0] + corners[3]) < 0 { normal = -normal }
-            guard eye.sees(corners[0], facing: normal) else { return nil }
+            guard eye.sees(corners[0], facing: normal) else { return [] }
+            let face: Float = fold > 0 ? -thick : 0, bend = fold > 0 ? bevel - thick : -bevel
+            let boards: [((SIMD3<Float>) -> SIMD3<Float>, normal: SIMD3<Float>, flat: Float)] = [({ $0 }, SIMD3(1, 0, 0), 8), ({ pivot + hinge * ($0 - pivot) }, hinge * SIMD3(-1, 0, 0), half * 2 - 8)]
+            let fills = boards.map { place, normal, flat in
+                PlexampShapeMesh(.cover, .edge, [-reach, reach].flatMap { y in [bend, face].map { z in
+                    PlexampShapeMesh.Vertex(place: eye.place(turn * (place(SIMD3(0, y, z)) - middle)), flat: SIMD2(flat, y + h / 2), light: PlexampEye.light(simd_normalize(turn * normal)))
+                } }, PlexampShapeMesh.grid(columns: 1, rows: 1))
+            }
             let vertices = zip(corners, [SIMD2<Float>(0, 0), SIMD2(1, 0), SIMD2(0, 1), SIMD2(1, 1)]).map {
                 PlexampShapeMesh.Vertex(place: eye.place($0), flat: $1 * SIMD2(half * 2, h), light: min(1, shown))
             }
-            return PlexampShapeMesh(.spine, .label, vertices, PlexampShapeMesh.grid(columns: 1, rows: 1))
+            return fills + [PlexampShapeMesh(.spine, .label, vertices, PlexampShapeMesh.grid(columns: 1, rows: 1))]
         }
         // The pages mirror each other in the plane halfway between them: the one on the eye's side of it is the nearer.
         let between = turn * (PlexampEye.turn(x: 0, y: fold / 2) * SIMD3(1, 0, 0))
         let isRightNearer = eye.sees(turn * (pivot - middle), facing: between)
         let pages = isRightNearer ? [(left, false), (right, true)] : [(right, true), (left, false)]
         faces = [(false, true)] + pages.flatMap { page in page.0.map { (page.1, $0.plane == .cover) } }
-        return [binding] + pages.flatMap { $0.0 } + [spine()].compactMap { $0 }
+        return [binding] + pages.flatMap { $0.0 } + spine()
     }
 }

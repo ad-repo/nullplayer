@@ -21,6 +21,10 @@ extension WindowManager {
     /// edge than the old: a resize that holds the top-left corner does not move it (an AIMP skin replacing the
     /// 96-pt placeholder deck left the window docked under it over the skin's deck, row 140).
     func carryWindowsDocked(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) {
+        moveSnapTargets(movesOfWindowsDocked(window, fromDockingFrame: oldDockingFrame))
+    }
+
+    private func movesOfWindowsDocked(_ window: NSWindow, fromDockingFrame oldDockingFrame: NSRect) -> [(window: NSWindow, dx: CGFloat, dy: CGFloat)] {
         let newFrame = dockingFrame(of: window)
         let deltaX = newFrame.maxX - oldDockingFrame.maxX
         let deltaY = newFrame.minY - oldDockingFrame.minY
@@ -40,20 +44,25 @@ extension WindowManager {
         for win in right {
             if let i = moves.firstIndex(where: { $0.window === win }) { moves[i].dx = deltaX } else { moves.append((win, deltaX, 0)) }
         }
-        moveSnapTargets(moves)
+        return moves
     }
 
-    /// `carryWindowsDocked` for a player all of whose edges can move with its window in place (a Plexamp shape): what is docked to its
-    /// left and top follows too. Then the player's child windows are those that touch it now. One left a child without touching
-    /// moves with the player and is still there to snap to, which holds a drag of the player in place.
-    func carryWindowsDockedAllRound(_ window: NSWindow, fromDockingFrame old: NSRect) {
-        carryWindowsDocked(window, fromDockingFrame: old)
+    /// What `carryWindowsDocked` would move, and how far, for a player all of whose edges can move with its window in place (a Plexamp
+    /// shape): what is docked to its left and top follows too. Once they are there the player's child windows are to be those that touch
+    /// it (`relinkDockedChildWindows`). One left a child without touching moves with the player and is still there to snap to, which
+    /// holds a drag of the player in place.
+    func movesOfWindowsDockedAllRound(_ window: NSWindow, fromDockingFrame old: NSRect) -> [(window: NSWindow, dx: CGFloat, dy: CGFloat)] {
+        var moves = movesOfWindowsDocked(window, fromDockingFrame: old)
         let now = dockingFrame(of: window), candidates = snapTargetWindows().filter { $0 !== window }
-        moveSnapTargets(Self.windowsDocked(leftOf: old, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
-            .map { ($0, now.minX - old.minX, 0) })
-        moveSnapTargets(Self.windowsDocked(above: old, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:))
-            .map { ($0, 0, now.maxY - old.maxY) })
-        relinkDockedChildWindows()
+        // One reached from two sides follows the right or the bottom one.
+        func add(_ window: NSWindow, dx: CGFloat, dy: CGFloat) {
+            guard let i = moves.firstIndex(where: { $0.window === window }) else { return moves.append((window, dx, dy)) }
+            if moves[i].dx == 0 { moves[i].dx = dx }
+            if moves[i].dy == 0 { moves[i].dy = dy }
+        }
+        for win in Self.windowsDocked(leftOf: old, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:)) { add(win, dx: now.minX - old.minX, dy: 0) }
+        for win in Self.windowsDocked(above: old, among: candidates, threshold: dockThreshold, dockingFrame: dockingFrame(of:)) { add(win, dx: 0, dy: now.maxY - old.maxY) }
+        return moves
     }
 
     /// `windowsDocked(rightOf:)` and `(below:)` the other way: the same with the desktop turned half round.

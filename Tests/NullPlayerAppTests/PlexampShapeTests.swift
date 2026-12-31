@@ -774,6 +774,43 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(edges, 1)
     }
 
+    /// Words that fit a sleeve's spine stay; longer ones wait, go by, and begin again, but not for who wants no motion.
+    func testLongWordsGoByOnTheSpine() throws {
+        let sleeve = CGSize(width: 900, height: 500), round = 60.0
+        func pictures(_ title: String, isStill: Bool = false) throws -> [Data] {
+            let spine = PlexampSpine()
+            var content = PlexampSkinContent()
+            content.fields = ["artist": "Someone", "title": title]
+            return try [100, 101, 103, 104, 104 + round].map { time in
+                let plane = try XCTUnwrap(spine.plane(for: sleeve, pixelRatio: 1, content, at: time, isStill: isStill))
+                return try XCTUnwrap(plane.context.picture()?.dataProvider?.data as Data?)
+            }
+        }
+        XCTAssertEqual(Set(try pictures("Short")).count, 1)
+        let long = String(repeating: "A long title ", count: 9), moving = try pictures(long)
+        XCTAssertEqual(moving[0], moving[1])
+        XCTAssertEqual(Set(moving.dropFirst()).count, 4)
+        XCTAssertEqual(Set(try pictures(long, isStill: true)).count, 1)
+    }
+
+    /// The windows docked to a shape slide the whole way, along with a player that is moved meanwhile, and are told of once.
+    func testDockedWindowsGlideAllTheWay() {
+        let window = NSWindow(contentRect: NSRect(x: 300, y: 300, width: 90, height: 60), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let glide = PlexampDockGlide()
+        var arrivals = 0
+        glide.start([(window, -31, 17)]) { arrivals += 1 }
+        for time in [0.1, 0.25, 0.4] { glide.advance(to: time) }
+        XCTAssertLessThan(window.frame.minX, 300)
+        XCTAssertGreaterThan(window.frame.minX, 269)
+        window.setFrameOrigin(NSPoint(x: window.frame.minX + 50, y: window.frame.minY))
+        XCTAssertEqual(arrivals, 0)
+        glide.finish()
+        glide.finish()
+        XCTAssertEqual(window.frame.origin, NSPoint(x: 319, y: 317))
+        XCTAssertEqual(arrivals, 1)
+    }
+
     /// What a shaped player docks by is what is seen of it: its solid part, without its shadow or the clear room.
     func testTheEdgesItDocksByAreTheOnesSeen() throws {
         let surface = try XCTUnwrap(IOSurface(properties: [.width: 100, .height: 80, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA]))

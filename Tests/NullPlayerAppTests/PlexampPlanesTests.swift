@@ -82,7 +82,8 @@ final class PlexampPlanesTests: XCTestCase {
                     let own = try stage(), flat = shape.flat(player: Self.size, aspect: shaped.skin.faceAspect), isSplit = !shape.isHalved && !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }
                     own.isHalved = shape.isHalved
                     (own.topInset, own.hasHostClose) = (PlexampSkinStage.desktopTopInset, false)
-                    guard let planes = own.planes(window: flat, pixelRatio: 1, isSplit: isSplit, hasCover: meshes.contains { $0.plane == .cover }),
+                    guard let planes = own.planes(window: flat, pixelRatio: 1, isSplit: isSplit, hasCover: meshes.contains { $0.plane == .cover },
+                                                  spineAt: meshes.contains { $0.plane == .spine } ? 0 : nil),
                           let surface = state.surface(planes, on: meshes, player: flat, window: window, pixelRatio: 1),
                           let picture = PlexampSkinMainView.picture(surface) else { continue }
                     try PlexampFixture.writePNG(picture, to: out.appendingPathComponent("\(name)-\(shape)\(pose).png"))

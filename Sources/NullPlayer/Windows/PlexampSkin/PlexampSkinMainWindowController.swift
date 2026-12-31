@@ -24,6 +24,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private(set) var loadedSkinURL: URL?
     /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
     private var lastDockingFrame: NSRect?
+    private let glide = PlexampDockGlide()
     /// The size the window had before a portrait-only skin made it tall, and the tall one it was given: the next skin
     /// with a landscape gets the first back, unless the user has sized the window since.
     private var madeTall: (from: NSSize, to: NSSize)?
@@ -207,8 +208,14 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// The player's seen edges are elsewhere in a window that stayed: what is docked to them goes along.
     private func edgesDidMove() {
         guard let window else { return }
+        glide.finish()
         let manager = WindowManager.shared, now = manager.dockingFrame(of: window)
-        if let lastDockingFrame, lastDockingFrame != now { manager.carryWindowsDockedAllRound(window, fromDockingFrame: lastDockingFrame) }
+        if let lastDockingFrame, lastDockingFrame != now {
+            glide.start(manager.movesOfWindowsDockedAllRound(window, fromDockingFrame: lastDockingFrame)) {
+                manager.relinkDockedChildWindows()
+                manager.postLayoutChangeNotification()
+            }
+        }
         lastDockingFrame = now
     }
 
@@ -342,6 +349,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     func windowDidMove(_ notification: Notification) {
         guard let window, !isReshaping else { return }
+        glide.finish()
         WindowManager.shared.applySnappedPosition(window, to: WindowManager.shared.windowWillMove(window, to: window.frame.origin))
         lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
         // The screen's edge may be a different one now: the shape's controls are kept on the screen where they are placed.
@@ -352,6 +360,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     /// they follow an AIMP deck that grows (`WindowManager.carryWindowsDocked`).
     func windowDidResize(_ notification: Notification) {
         guard let window, !isReshaping else { return }
+        glide.finish()
         let now = WindowManager.shared.dockingFrame(of: window)
         if let lastDockingFrame, lastDockingFrame != now {
             WindowManager.shared.carryWindowsDocked(window, fromDockingFrame: lastDockingFrame)
