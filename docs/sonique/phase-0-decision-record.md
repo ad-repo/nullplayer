@@ -247,7 +247,7 @@ OnePlayer's `verde`.
   oracle's audio controls on shockwave opens its *audio enhancement* screen in the display, which
   NullPlayer does not have (§ *Decisions*), so the window stands in for it.
 - **A drawer that never meets the console, open or closed, is left out**: not drawn, not hit, and no room
-  kept for it. Five skins have such a speck (shockwave, Spider-[X], skin, sonthr, blou_aple). **This
+  kept for it. Five skins have such a speck (shockwave, Spider-[X], skin, sonthr, blou_aple); cell's drawer, left out too, is empty. **This
   differs from the oracle on purpose**: Sonique draws it. It reads as a fault on the desktop, and the
   room for it left up to 300 px between the player and a window opened below.
 - **The drawer is hit only where it is seen.** Its tab and sliders behind the console take no click: the
