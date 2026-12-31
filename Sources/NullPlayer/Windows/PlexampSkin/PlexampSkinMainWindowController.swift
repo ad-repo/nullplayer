@@ -55,9 +55,9 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         window.delegate = self
         window.contentView = content
         skinView.uiScale = WindowManager.shared.playerScale
-        skinView.onKept = { [weak self, settingsStore] skin, values in
+        skinView.onKept = { [weak self, settingsStore] skin, values, byUser in
             settingsStore.set(values, skin: skin)
-            self?.keptChanged()
+            self?.keptChanged(byUser: byUser)
         }
         skinView.host.onCover = { [weak self] in self?.matchWindowsToCover() }
         skinView.changeRoom = { [weak self] in self?.changeRoom($0) }
@@ -139,10 +139,11 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         NotificationCenter.default.post(name: .hostedSurfaceStyleDidChange, object: nil)
     }
 
-    /// A key of the skin's may have changed its colours. Once the values have settled: a skin can move one it keeps with every
-    /// frame, which must not start the work again each time.
-    private func keptChanged() {
+    /// A kept value may have changed its colours. The user's change is matched at once; the program's waits until its values
+    /// have settled, since a skin can move one it keeps with every frame, which must not start the work again each time.
+    private func keptChanged(byUser: Bool) {
         keptTask?.cancel()
+        if byUser { return matchWindowsToCover() }
         keptTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 300_000_000)
             if !Task.isCancelled { self?.matchWindowsToCover() }

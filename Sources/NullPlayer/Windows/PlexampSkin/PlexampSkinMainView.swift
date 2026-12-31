@@ -34,8 +34,9 @@ final class PlexampSkinMainView: NSView {
     private(set) var hovered: PlexampRenderer.ControlKey?
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
-    /// Told the skin's name and its kept variables (`PlexampMachine.kept`) whenever one of them changes.
-    var onKept: ((_ skin: String, _ values: [String: Double]) -> Void)?
+    /// Told the skin's name and its kept variables (`PlexampMachine.kept`) whenever one of them changes, and whether the user's
+    /// change (`change`) made it rather than the program's frame.
+    var onKept: ((_ skin: String, _ values: [String: Double], _ byUser: Bool) -> Void)?
     private var lastKept: [String: Double] = [:]
 
     /// What a press is doing. Each case is one transition's result; `mouseDragged` and `mouseUp` switch on it.
@@ -429,15 +430,15 @@ final class PlexampSkinMainView: NSView {
 
     /// Changes something of the skin's, for the next frame: now, or once the frame being drawn is in.
     func change(_ body: @escaping (PlexampSkinStage) -> Void) {
-        if inFlight { changes.append(body) } else if let stage { body(stage); noteKept(stage) }
+        if inFlight { changes.append(body) } else if let stage { body(stage); noteKept(stage, byUser: true) }
     }
 
     /// With no frame in flight: a key, or the program in the frame just in, may have changed a kept variable.
-    private func noteKept(_ stage: PlexampSkinStage) {
+    private func noteKept(_ stage: PlexampSkinStage, byUser: Bool) {
         let kept = stage.machine.kept
         guard kept != lastKept else { return }
         lastKept = kept
-        onKept?(stage.skin.name, kept)
+        onKept?(stage.skin.name, kept, byUser)
     }
 
     /// Waits for the frame being drawn, if any, and shows it: its picture, its snapshot, whether the skin rests.
@@ -451,7 +452,7 @@ final class PlexampSkinMainView: NSView {
             changes = []
             if let stage {
                 waited.forEach { $0(stage) }
-                noteKept(stage)
+                noteKept(stage, byUser: !waited.isEmpty)
             }
         }
         guard var done else { return }

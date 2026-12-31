@@ -58,6 +58,27 @@ final class PlexampSkinMainWindowTests: XCTestCase {
         XCTAssertGreaterThan(after.redComponent, after.blueComponent)
     }
 
+    /// A key's colour change reaches the other windows while the program moves another kept value on every frame.
+    func testAKeyReachesTheWindowsWhileAnotherKeptValueMovesEveryFrame() async throws {
+        let name = "PlexampKeyBusyTest"
+        defer { UserDefaults.standard.removeObject(forKey: PlexampSkinSettingsStore.key(name)) }
+        let controller = PlexampSkinMainWindowController()
+        controller.prepareForUITeardown()
+        controller.present(try skin(name, ["program": "state float red = 0; state float ticker = 0; void main() { ticker = ticker + 1; }",
+                                           "root": ["type": "box", "style": ["flex": 1], "fill": "=red > 0.5 ? #802020 : #204080"]]), error: nil)
+        let view = try XCTUnwrap(controller.window?.contentView?.subviews.compactMap { $0 as? PlexampSkinMainView }.first)
+        view.change { XCTAssertTrue($0.machine.keep("ticker", 0)) }
+        view.change { XCTAssertTrue($0.machine.keep("red", 1)) }
+        let deadline = Date().addingTimeInterval(3)
+        var after = try XCTUnwrap(controller.surfaceStyle.background.usingColorSpace(.sRGB))
+        while after.redComponent <= after.blueComponent, Date() < deadline {
+            view.drawFrame(waiting: true)
+            try await Task.sleep(nanoseconds: 50_000_000)
+            after = try XCTUnwrap(controller.surfaceStyle.background.usingColorSpace(.sRGB))
+        }
+        XCTAssertGreaterThan(after.redComponent, after.blueComponent)
+    }
+
     /// A skin's missing files and broken shaders are told, and it is worn all the same.
     func testASkinsProblemsAreListedAndItIsStillWorn() throws {
         let broken = try skin("broken", ["landscape": "root", "shaders": ["bad": "half4 main(float2 p) { return nonsense; }"],
