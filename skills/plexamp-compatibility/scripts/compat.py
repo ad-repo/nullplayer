@@ -20,6 +20,7 @@ ENGINE = [REPO / "Sources/NullPlayer/PlexampSkin", REPO / "Sources/NullPlayer/Wi
 TASKS = [REPO / "tasks/PLEXAMP_TASKS.md", REPO / "docs/plexamp/backlog-archive.md"]
 PROBES = GUIDE / "probes"
 REFERENCE_TEST = REPO / "Tests/NullPlayerAppTests/PlexampReferenceSkinTests.swift"
+FIXTURE = REPO / "Tests/NullPlayerAppTests/PlexampFixture.swift"
 COPIES = pathlib.Path.home() / "Library/Application Support/NullPlayer/PlexampSkinGallery/docs"
 SITE = "https://caldera.homes/music/skins/docs/"
 DOCS = ("changes.md", "skins.md", "language.md")
@@ -80,6 +81,25 @@ def ticked(cell):
     return [n for span in re.findall(r"`([^`]+)`", cell) for n in re.findall(r"^[A-Za-z_][\w.]*(?=$|\(|\[|:)", span)]
 
 
+# Shader code, JS words and the values a property lists (`widget: poster seekbar`, `motion: horizontal`), not names.
+SPEC_WORDS = {"let", "for", "in", "of", "uniform", "void", "out", "true", "false", "none", "sans", "serif", "mono", "system",
+              "even", "poster", "seekbar", "titles", "titlesCentered", "buttons", "buttonsCompact", "controls", "controlsExtra",
+              "grabber", "horizontal", "move", "swiped", "roomListener1", "roomListener4"}
+
+
+def properties(cell):
+    """[(name, level text)]: the property names a node's own-properties cell lists, as backticked runs of plain words
+    (`bars gap color`, `trimStart..trimEnd`) or with a value (`settle: 3`). The level is one given in the same clause: the
+    cell's others belong to other properties. It is prose, so a name can be missed; shader code and values are left out."""
+    found = []
+    for span in re.finditer(r"`([^`]+)`", cell):
+        run = re.sub(r"^(\w+): .*", r"\1", span[1])
+        if re.fullmatch(r"[A-Za-z_]\w*(?:(?:\s+|\.\.)[A-Za-z_]\w*)*", run):
+            after = re.match(r"(?:(?!\. |; (?!engine)).)*?(engine\s+level\s+\d+)", cell[span.end():])
+            found += [(n, after[1] if after else "") for n in re.split(r"\.\.|\s+", run) if len(n) > 1 and n not in SPEC_WORDS]
+    return found
+
+
 def spec_names(docs):
     """{(kind, name): level or None}, by where the spec lists each."""
     skins, language = docs["skins.md"].decode(), docs["language.md"].decode()
@@ -103,11 +123,17 @@ def spec_names(docs):
         return heads[-1] if heads else ""
 
     for n in re.findall(r"\bskin\.(?!json\b)([a-zA-Z]\w*)", language): add("function", n, "")
+    keys = []
     for section, header, cells in tables(skins):
         if header[0] == "type":
             for n in ticked(cells[0]): add("node", n, " ".join(cells[:2]))
+            for n, level in properties(cells[2] if len(cells) > 2 else ""):
+                if ("input", n) not in found: add("prop", n, level)   # `volume`: a value the cell names, and already listed
         elif header[:2] == ["On", "Key"]:
+            keys += ticked(cells[1])
             for n in ticked(cells[1]): add("key", n, cells[1] + under(skins.index("| On | Key |")))
+    # The table itself, not the key kind: node properties would keep a kind-level check passing with it gone.
+    if not keys: raise Unusable("the spec's On | Key table is gone or has changed shape")
     for paragraph in re.finditer(r"^Actions: .*(?:\n(?![\n|#]).*)*", skins, re.M):
         # The names stand in the first sentence, outside the brackets that explain them. Only the later lists
         # stand under a heading of their own level.
@@ -279,17 +305,20 @@ def accept(docs, state, version):
     return 0
 
 
-def evidence_problems(capture, test, skins):
-    """(Plexamp's version, what is wrong) in the output of oracle_capture.sh and of the reference tests."""
+def evidence_problems(capture, test, skins, tests):
+    """(Plexamp's version, what is wrong) in the output of oracle_capture.sh and of the reference tests. Each of `tests`
+    must have passed in test.log: a skipped, failed or filtered-out one leaves its cells unchecked."""
     total = re.search(r"^ORACLE skins=\d+ .*\bplexamp=(\S+)", capture, re.M)
     problems = [] if total else ["capture.log has no `ORACLE skins=` line"]
     for skin in skins:
         bad = re.search(rf"^ORACLE (BLANK|REFUSED|RED) {re.escape(skin)}@", capture, re.M)
         if bad: problems.append(f"{skin}: {bad[1]} in Plexamp")
         elif f"ORACLE {skin} captured" not in capture: problems.append(f"{skin}: not captured in Plexamp")
-    ran = re.findall(r"Executed (\d+) tests?, with (?:\d+ tests? skipped and )?(\d+) failures?", test)
-    if "PlexampReferenceSkinTests" not in test or not any(int(n) for n, _ in ran): problems.append("test.log has no run of PlexampReferenceSkinTests")
-    elif any(int(f) for _, f in ran): problems.append("PlexampReferenceSkinTests failed")
+    results = {}
+    for name, outcome in re.findall(r"^Test Case '(.*)' (passed|failed|skipped)", test, re.M):
+        if "PlexampReferenceSkinTests" in name and (found := re.search(r"\b(test\w+)", name)): results[found[1]] = outcome
+    missing = [t for t in tests if results.get(t) != "passed"]
+    if not tests or missing: problems.append("test.log has no passed run of " + (", ".join(missing) or "any test"))
     return total[1] if total else None, problems
 
 
@@ -311,14 +340,17 @@ def qualify(docs, state, level, folder):
     try: capture, test = (p.read_text() for p in logs)
     except OSError as error: raise Unusable(error)
     engine = [p for f in ENGINE for p in f.rglob("*.swift")]
-    for log, sources in zip(logs, (list(probes.values()), [*probes.values(), REFERENCE_TEST, *engine])):
+    for log, sources in zip(logs, (list(probes.values()), [*probes.values(), REFERENCE_TEST, FIXTURE, *engine])):
         late = [p.name for p in sources if p.stat().st_mtime > log.stat().st_mtime]
         if late: raise Unusable(f"{log.name} is older than {late[0]}: make it again")
-    plexamp, problems = evidence_problems(capture, test, probes)
+    tests = re.findall(r"func (test\w+)\(", REFERENCE_TEST.read_text())
+    plexamp, problems = evidence_problems(capture, test, probes, tests)
     if not any(s.startswith(f"l{level}-") for s in probes): problems.append(f"no reference skin of level {level}")
     # The engine level is the spec's minor version: the 0.35.x changes are level 35 (spec_names reads it the same way).
     if number(state["reviewed"])[1] < level: problems.append(f"the spec is reviewed only to {state['reviewed']}")
-    rows = list(gap_rows(spec_names(docs), engine_names(), reference_text(), state["declined"], {}))
+    # Only the reference skins up to this level may cover a name: a higher one was never checked against Plexamp here.
+    covering = "\n".join(p.read_text() for p in probes.values())
+    rows = list(gap_rows(spec_names(docs), engine_names(), covering, state["declined"], {}))
     due = {s: [r for r in rows if r[0] == s and (r[2] or 0) <= level] for s in ("missing", "unproven")}
     problems += [f"{len(names)} {s} at level {level} or below" for s, names in due.items() if names]
     # The known differences are the reference test's cells, keyed `l<level>-<area> <cell>`: each counts up to its level.
@@ -340,7 +372,8 @@ def selftest():
     language = ("## Inputs\n\n| Input | Type | What |\n|---|---|---|\n| `playing`, `track.title` | bool | |\n"
                 "| `album.rating` | int | |\n| `player.still` | bool | |\n\n## The engine's functions\n\n`skin.ease(a, b)`\n\n"
                 "## Strings\n\n| Member | Gives | |\n|---|---|---|\n| `s.lower()` | string | |\n")
-    skins = ("| type | draws |\n| --- | --- |\n| `box` | nothing |\n| `lyrics` | words (engine level 36) |\n\n"
+    skins = ("| type | draws | its own properties |\n| --- | --- | --- |\n| `box` | nothing | |\n| `lyrics` | words (engine level 36) | |\n"
+             "| `path` | a shape | `trimStart..trimEnd`; `settle: 3` holds; `sung` (words; engine level 36) |\n\n| On | Key | |\n|---|---|---|\n| the skin | `lists` | |\n\n"
              "Actions: `toggle prev` (held, `toggle` stops (`never`)), `rate:<n>`\nand `open`.\n\nMore.\n")
     docs = {"changes.md": changes.encode(), "language.md": language.encode(), "skins.md": skins.encode()}
     found = spec_names(docs)
@@ -356,17 +389,25 @@ def selftest():
     status = {n: s for s, _, _, _, n in gap_rows(found, names, text, {"action open": "ours"}, {})}
     assert status == {"playing": "covered", "track.title": "unproven", "album.rating": "missing", "player.still": "missing",
                       "ease": "covered", "s.lower": "unproven", "box": "covered", "lyrics": "missing",
-                      "toggle": "unproven", "prev": "missing", "rate": "missing", "open": "declined"}, status
+                      "toggle": "unproven", "prev": "missing", "rate": "missing", "open": "declined",
+                      "path": "missing", "trimStart": "missing", "trimEnd": "missing", "settle": "missing", "sung": "missing",
+                      "lists": "missing"}, status
+    assert found["prop", "sung"] == 36 and found["prop", "settle"] is None
     assert [v for v, _ in newer(docs, {"reviewed": "0.35.0"})] == ["0.41.0", "0.35.2"]
     assert undecided(["0.41.0", "0.35.2"], {"0.41.0": ["P7", "no effect: x"]}, "| P7 | row |") == ["0.35.2: no decision"]
     assert undecided(["1.0.0"], {"1.0.0": ["P8", "later"]}, "| P7 | row |") != []
     assert open_bugs({"P1", "P3"}, "| P1 | a |\n| P2 | b. **Level 3 bug.** **Blocks qualification** |\n| P4 | c. **Level 5 bug.** |\n| P5 | d |\n", 4) == (["P1", "P2"], ["P2"], ["P3"])
-    good, ran = "ORACLE l1-a captured\nORACLE skins=1 sizes=1 bad=0 plexamp=5.1.0-beta.6 out=x", "PlexampReferenceSkinTests\n Executed 3 tests, with 0 failures"
-    assert evidence_problems(good, ran, ["l1-a"]) == ("5.1.0-beta.6", [])
+    good = "ORACLE l1-a captured\nORACLE skins=1 sizes=1 bad=0 plexamp=5.1.0-beta.6 out=x"
+    ran = ("Test Case '-[NullPlayerAppTests.PlexampReferenceSkinTests testA]' passed (0.1 seconds).\n"
+           "Test Case '-[NullPlayerAppTests.PlexampReferenceSkinTests testB]' passed (0.2 seconds).\n")
+    tests = ["testA", "testB"]
+    assert evidence_problems(good, ran, ["l1-a"], tests) == ("5.1.0-beta.6", [])
     for capture, test in ((good.replace(" captured", ""), ran), ("ORACLE RED l1-a@960x640\n" + good, ran), ("", ran),
-                          (good, ran.replace("0 failures", "1 failure")), (good, "")):
-        assert evidence_problems(capture, test, ["l1-a"])[1], (capture, test)
-    for gone in ("## Inputs", "Actions:"):
+                          (good, ran.replace("testB]' passed", "testB]' skipped")),   # a skipped cell is unchecked
+                          (good, ran.split("\n")[0]),                                  # a filtered run: testB never ran
+                          (good, ran.replace("testA]' passed", "testA]' failed")), (good, "")):
+        assert evidence_problems(capture, test, ["l1-a"], tests)[1], (capture, test)
+    for gone in ("## Inputs", "Actions:", "| On | Key |"):
         broken = {k: v.replace(gone.encode(), b"Reworded") for k, v in docs.items()}
         try: spec_names(broken)
         except Unusable: continue

@@ -39,13 +39,19 @@ final class PlexampReferenceSkinTests: XCTestCase {
             PlexampFixture.advance(stage, frame: k)
             image = stage.frame(window: size, pixelRatio: pixelRatio)
         }
-        guard case .record(let nodes)? = stage.machine.externals["nodes"] else { throw XCTSkip("no published nodes") }
+        // A skin the reference skins are written for publishes its nodes: without them nothing is drawn, which is a failure.
+        guard case .record(let nodes)? = stage.machine.externals["nodes"] else {
+            throw NSError(domain: "PlexampReferenceSkinTests", code: 1, userInfo: [NSLocalizedDescriptionKey: "no published nodes in \(url.lastPathComponent)"])
+        }
         let children = (skin.json["root"] as? [String: Any])?["children"] as? [[String: Any]] ?? []
-        let cells = children.compactMap { child -> (name: String, frame: CGRect, checks: Bool)? in
-            guard let name = child["as"] as? String, !name.hasPrefix("f_"), case .record(let node)? = nodes[name],
-                  let rect = node["rect"]?.components(4) else { return nil }
-            return (name, CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]),
-                    (child["fill"] as? String)?.hasPrefix("=t_") ?? false)
+        var cells: [(name: String, frame: CGRect, checks: Bool)] = []
+        for child in children {
+            guard let name = child["as"] as? String else { XCTFail("a child of \(url.lastPathComponent)'s root has no `as`"); continue }
+            if name.hasPrefix("f_") { continue }
+            guard case .record(let node)? = nodes[name] else { XCTFail("\(name) has no published node"); continue }
+            guard let rect = node["rect"]?.components(4) else { XCTFail("\(name) has no published rect"); continue }
+            cells.append((name, CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3]),
+                          (child["fill"] as? String)?.hasPrefix("=t_") ?? false))
         }
         return (NSBitmapImageRep(cgImage: try XCTUnwrap(image)), cells)
     }

@@ -85,7 +85,7 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
    | Audion | `"audion:Black Bar"` |
    | Sonique | `sonique:BlueEyes` |
    | AIMP | `aimp:soot` |
-   | Plexamp | `plexamp:wheel` |
+   | Plexamp | `plexamp:ipod-nano-4th-generation` |
 
    Add every skin the branch's own rows or commits name.
 5. Show the user the plan. It lists every check, how long it takes, and which ones need a yes.

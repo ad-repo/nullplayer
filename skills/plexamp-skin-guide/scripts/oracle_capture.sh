@@ -35,7 +35,10 @@ curl -s -m 4 -H 'X-Plex-Client-Identifier: oracle' "http://127.0.0.1:32500/playe
 # What the folder held goes back however this ends.
 KEPT=$(mktemp -d); cp -R "$ORACLE/." "$KEPT/"
 # The copy is removed only once the copy back has worked: a failed restore leaves it where it is.
-trap 'find "$ORACLE" -mindepth 1 -delete && cp -R "$KEPT/." "$ORACLE/" && rm -rf "$KEPT" || echo "ORACLE restore failed: what the folder held is in $KEPT" >&2' EXIT
+restore() { find "$ORACLE" -mindepth 1 -delete && cp -R "$KEPT/." "$ORACLE/" && rm -rf "$KEPT" || { echo "ORACLE restore failed: what the folder held is in $KEPT" >&2; return 1; }; }
+RESTORED=0
+# A failed restore fails the run, and a nonzero status the run already had is kept.
+trap 'rc=$?; [ "$RESTORED" = 1 ] || restore || [ "$rc" -ne 0 ] || rc=1; exit "$rc"' EXIT
 
 # The skin as Plexamp's folder takes it: skin.json named Oracle, a bundle's files beside it.
 wear() {
@@ -86,7 +89,9 @@ for name in "${SKINS[@]}"; do
     if [ "$verdict" = REFUSED ]; then
       [ -x "$TOOLS/ocr" ] || swiftc -O -o "$TOOLS/ocr" "$HERE/../../../scripts/capture_ocr.swift"
       "$TOOLS/ocr" "$TOOLS/refused.png" | cut -f2 | sed 's/^/  Plexamp: /'
-      refused=1; break
+      refused=1
+      [ "$s" = compact ] && { mode Desktop; sleep 2; }   # the next skin's Desktop capture must not be Compact
+      break
     fi
     [ "$s" = compact ] && { mode Desktop; sleep 2; }
   done
@@ -94,5 +99,6 @@ for name in "${SKINS[@]}"; do
   n=$((n + 1)); echo "ORACLE $name captured"
 done
 size 960 640
+restore && RESTORED=1 || exit 1
 echo "ORACLE skins=$n sizes=${#SIZES[@]} bad=$bad plexamp=$(defaults read "$APP/Contents/Info" CFBundleShortVersionString) out=$OUT"
 [ "$bad" -eq 0 ]
