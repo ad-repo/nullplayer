@@ -6,10 +6,10 @@ was closed on.
 
 ## Issuing a number
 
-**The next free number is S25.** S1–S10 were issued 2026-10-11, seeded from the family's planning
+**The next free number is S26.** S1–S10 were issued 2026-10-11, seeded from the family's planning
 session, S11 the same day when the default skin was decided, and S12 when S3 split. S13 was issued
 2026-10-17 from the Phase 1 code review. S1–S3 closed
-2026-10-11; S4 and S12 the same day; S5, S6 and S11 2026-10-17, closing Phase 1. S10, S8 and S9 2026-10-18; S14 issued 2026-10-18 from S9. S13 closed 2026-10-18. S14 closed and S15 issued from it 2026-10-18; S15 closed the same day; S16 issued from S7's decisions; S7 closed and S17 issued from it. S16 and S17 closed 2026-10-18, closing Phase 2 and making the family public; S18–S21 issued the same day from the Phase 2 code review; S21, S20, S19 and S18 closed the same day; S22 issued the same day from the branch's second review, and closed the same day. S23 issued 2026-11-09 when the oracle stopped starting. S24 issued and closed 2026-12-20 from issue #1059. Check this file before reusing any number — the live backlog is a list of *open* work
+2026-10-11; S4 and S12 the same day; S5, S6 and S11 2026-10-17, closing Phase 1. S10, S8 and S9 2026-10-18; S14 issued 2026-10-18 from S9. S13 closed 2026-10-18. S14 closed and S15 issued from it 2026-10-18; S15 closed the same day; S16 issued from S7's decisions; S7 closed and S17 issued from it. S16 and S17 closed 2026-10-18, closing Phase 2 and making the family public; S18–S21 issued the same day from the Phase 2 code review; S21, S20, S19 and S18 closed the same day; S22 issued the same day from the branch's second review, and closed the same day. S23 issued 2026-11-09 when the oracle stopped starting. S24 issued and closed 2026-12-20 from issue #1059. S25 issued 2026-12-31 from the second review of #1376. Check this file before reusing any number — the live backlog is a list of *open* work
 and says nothing about which numbers are spent.
 
 ## Closed

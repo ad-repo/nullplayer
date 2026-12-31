@@ -258,4 +258,56 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         controller.mode = .navigator
         XCTAssertFalse(controller.isEqualizerShowing, "closed stays closed")
     }
+
+    /// A switch into Sonique opens the Equalizer only once the skin is up: one that was dragged away from
+    /// the player comes back where it was, at its own size, and a skin with the drawer opens no window.
+    func testSwitchingIntoSoniqueKeepsADetachedEqualizersPlace() async throws {
+        let manager = WindowManager.shared
+        let defaults = UserDefaults.standard
+        let selection = SoniqueSkinImporter().selection
+        let savedMode = defaults.object(forKey: SoniqueSkinMainWindowController.modeKey)
+        let savedSkin = defaults.object(forKey: selection.key)
+        let uiMode = manager.uiMode
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try SoniqueSkinSceneTests.navigatorSGF(drawer: (0, 0, 15, 11)).write(to: folder.appendingPathComponent("tiny.sgf"))
+        try SoniqueSkinSceneTests.navigatorSGF().write(to: folder.appendingPathComponent("drawer.sgf"))
+        SoniqueSkinImporter.debugFolderForTesting = folder
+        defer {
+            manager.teardownModeDependentWindows()
+            manager.uiMode = uiMode
+            defaults.set(savedMode, forKey: SoniqueSkinMainWindowController.modeKey)
+            defaults.set(savedSkin, forKey: selection.key)
+            SoniqueSkinImporter.debugFolderForTesting = nil
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let area = try XCTUnwrap(NSScreen.main).visibleFrame
+
+        for (name, opensWindow) in [("tiny", true), ("drawer", false)] {
+            manager.teardownModeDependentWindows()
+            manager.uiMode = .classic
+            defaults.set(SoniqueSkin.Mode.navigator.rawValue, forKey: SoniqueSkinMainWindowController.modeKey)
+            selection.select(name)
+            manager.showMainWindow()
+            manager.mainWindowController?.window?.setFrameTopLeftPoint(NSPoint(x: area.minX + 20, y: area.maxY - 20))
+            manager.showEqualizer()
+            let classic = try XCTUnwrap(manager.nativeWindow(for: .equalizer))
+            classic.setFrameOrigin(NSPoint(x: area.maxX - classic.frame.width - 60, y: area.minY + 90))
+            let left = classic.frame
+
+            manager.reloadUI(to: .sonique)
+            let controller = try XCTUnwrap(manager.mainWindowController as? SoniqueSkinMainWindowController)
+            XCTAssertNil(manager.nativeWindow(for: .equalizer), "\(name): held until the skin is up")
+            for _ in 0..<500 where controller.loadedSkinURL == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+            XCTAssertEqual(controller.loadedSkinURL?.lastPathComponent, "\(name).sgf")
+
+            let window = manager.nativeWindow(for: .equalizer)
+            XCTAssertEqual(window?.isVisible == true, opensWindow, name)
+            XCTAssertEqual(controller.isEqualizerShowing, !opensWindow, name)
+            guard let window else { continue }
+            XCTAssertEqual(window.frame.minX, left.minX, accuracy: 0.5, name)
+            XCTAssertEqual(window.frame.maxY, left.maxY, accuracy: 0.5, name)
+            XCTAssertFalse(controller.window?.childWindows?.contains(window) == true, "\(name): not docked to the player")
+        }
+    }
 }

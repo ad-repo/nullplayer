@@ -10,6 +10,10 @@ final class SoniqueSkinSceneTests: XCTestCase {
 
     /// `navigator`'s skin, with a drawer of another shape or slide.
     static func navigatorSkin(drawer: (Int, Int, Int, Int) = (0, 0, 120, 60), slide: Int = 50) throws -> SoniqueSkin {
+        try SoniqueSkinLoader.load(data: navigatorSGF(drawer: drawer, slide: slide))
+    }
+
+    static func navigatorSGF(drawer: (Int, Int, Int, Int) = (0, 0, 120, 60), slide: Int = 50) -> Data {
         var entries = SoniqueSkinFixture.complete
         entries[0] = ("/skin.ini", Data("""
             [misc locations]\r\nDRAWER_POS_x=0\r\nDRAWER_POS_y=30\r\n[misc values]\r\nMISC_DRAWER_DISTANCE_TOSLIDE=\(slide)\r
@@ -20,7 +24,7 @@ final class SoniqueSkinSceneTests: XCTestCase {
         entries[1] = ("/jpeg/navigator", SoniqueSkinFixture.jpeg(width: 120, height: 60))
         entries += [("/rgn/nav/drawer", SoniqueSkinFixture.region([drawer])),
                     ("/rgn/nav/dknobamp", SoniqueSkinFixture.region([(100, 5, 110, 15)]))]
-        return try SoniqueSkinLoader.load(data: SoniqueSkinFixture.sgf(entries))
+        return SoniqueSkinFixture.sgf(entries)
     }
 
     /// The sliders sit at x 2–101, y 2–22 of the drawer, and the 40×30 console hides what is behind it.
