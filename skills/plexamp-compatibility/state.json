@@ -57,22 +57,19 @@
       "plexamp": "5.1.0-beta.6",
       "date": "2026-12-31",
       "why not": [
-        "13 missing at level 35 or below",
-        "260 unproven at level 35 or below",
-        "blocked by P68"
+        "9 missing at level 35 or below",
+        "263 unproven at level 35 or below"
       ],
       "open bugs": [
         "P30",
         "P31",
         "P41",
         "P46",
-        "P47",
         "P55",
         "P56",
         "P57",
         "P58",
         "P59",
-        "P68",
         "P69"
       ]
     }
