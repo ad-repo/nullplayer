@@ -32,6 +32,15 @@ extension MarbleMaterial {
 
         """
 
+    /// How far a style's body reaches below the sphere, in radii: the stretch `shape` gives its bottom. Marbles have none.
+    static func reachBelow(_ style: MarbleStyle) -> CGFloat {
+        switch style {
+        case .hotAir: 0.34
+        case .latex: 0.25
+        default: 0
+        }
+    }
+
     private static func shape(_ style: MarbleStyle) -> String {
         let start = """
             float3 unit = normalize(_geometry.position.xyz);
@@ -49,12 +58,12 @@ extension MarbleMaterial {
             """
         // Drawn in to a mouth, over the burner.
         case .hotAir: return start + """
-            _geometry.position.y *= 1.0 + 0.34 * below;
+            _geometry.position.y *= 1.0 + \(reachBelow(.hotAir)) * below;
             _geometry.position.xz *= 1.0 - 0.5 * below * below;
             """
         // Drawn out below its middle.
         default: return start + """
-            _geometry.position.y *= 1.0 + 0.25 * below;
+            _geometry.position.y *= 1.0 + \(reachBelow(.latex)) * below;
             _geometry.position.xz *= 1.0 - 0.14 * below;
             """
         }

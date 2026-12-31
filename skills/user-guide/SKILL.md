@@ -125,7 +125,7 @@ Mac makes a wind that blows them the other way, stronger the faster it moves. Se
 ### Tamagotchi Mode
 
 **Windows ▸ Window Toys ▸ Tamagotchi Mode ▸ Turn Into Tamagotchi**, or the player's right-click menu, in every skin mode. The windows give way
-to one egg: drag it anywhere, right-click for the player's menu, double-click the shell to bring the windows back. It
+to one egg: drag it anywhere, right-click for its menu (the player's own menu is under **NullPlayer** in it), double-click the shell to bring the windows back. It
 hatches after 30 seconds of music, rocking and cracking as it gets there. After that it eats whatever you listen to, as it plays, in the
 mode or out of it; a finished track also cheers it up, and a video feeds it once it ends. Notes are its food, hearts its mood; both run down while it is awake (7:00 to 23:00). With nothing to eat
 for 4 days it is sick, which any meal cures; after 7 it dies. The left button shows its stats, the middle one greets it (or

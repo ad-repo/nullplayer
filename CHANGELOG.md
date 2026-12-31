@@ -5,7 +5,7 @@
 ### New features
 
 - **Balloon Mode.** **Windows ▸ Window Toys ▸ Balloon Mode** (⇧⌘B) turns every open window into a balloon with the window live on its
-  front, which floats to the top of the screen. Toss them around; double-click one and the windows come back. **Balloon
+  front (a still picture with Reduce Motion on; a video stays blank), which floats to the top of the screen. Toss them around; double-click one and the windows come back. **Balloon
   Style** picks Latex, Foil or Hot Air, **Helium Lift** how fast they rise, and **Inflation** how high they
   float, or a different height for each. On Apple silicon MacBooks moving the Mac makes a
   breeze that blows them about in three dimensions, stronger the faster it moves (#1359).

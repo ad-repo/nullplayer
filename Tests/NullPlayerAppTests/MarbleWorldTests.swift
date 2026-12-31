@@ -235,6 +235,18 @@ final class MarbleWorldTests: XCTestCase {
         XCTAssertEqual(world.frame(of: 0).midY, to.y, accuracy: 15)
     }
 
+    /// A balloon's stretched bottom takes a press just under where the shader draws it, and not past it; a foil one has none.
+    func testABalloonsStretchedBottomTakesAPress() {
+        for (style, reach) in [(MarbleStyle.latex, CGFloat(0.25)), (.hotAir, 0.34), (.foil, 0)] {
+            let (world, renderer) = world(1, style: style)
+            step(renderer, seconds: 3)
+            let frame = world.frame(of: 0), r = frame.width / 2
+            func pressed(_ dy: CGFloat) -> Bool { world.marble(at: CGPoint(x: frame.midX, y: frame.midY + dy)) != nil }
+            XCTAssertTrue(pressed(-r * (1 + reach) * 0.97), "\(style) just above its bottom")
+            XCTAssertFalse(pressed(-r * (1 + reach) * 1.05), "\(style) below its bottom")
+        }
+    }
+
     /// A Mac pushed for half a second and stopped: along each axis, at two speeds, and with a gyroscope that does not read 0 at rest.
     func testAMovedMacMakesAWindAsFastAsItMoves() {
         let dt = 0.016, time = 0.5, bias = SIMD3<Double>(-0.04, 0.42, -0.03)

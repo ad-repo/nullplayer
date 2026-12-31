@@ -3,6 +3,14 @@ import XCTest
 
 /// Marble mode's sizes, places and speeds, and when the windows may drop (`MarbleGeometry.swift`).
 final class MarbleGeometryTests: XCTestCase {
+    /// A flat room's walls stand at the edge, so a marble needs only its radius; a balloon's lean from the glass needs more.
+    func testAWallLeaningAwayNeedsMoreRoomForABalloon() {
+        let size = CGSize(width: 1400, height: 800)
+        let flat = MarbleLens(size: size, hasDepth: false), room = MarbleLens(size: size, hasDepth: true)
+        XCTAssertEqual(flat.wallInset(of: 57, halfSpan: flat.middle.x), 57, accuracy: 1e-9)
+        XCTAssertEqual(room.wallInset(of: 57, halfSpan: room.middle.x), 66, accuracy: 0.05)
+    }
+
     func testRadiusGrowsWithTheWindowWithinLimits() {
         let range = MarbleGeometry.radiusRange
         XCTAssertEqual(MarbleGeometry.radius(forWindow: CGSize(width: 40, height: 20), .medium), range.lowerBound)

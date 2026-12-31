@@ -446,11 +446,21 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
 
     /// The marble under a point of the panel, the nearest if two are.
     func marble(at point: CGPoint) -> Int? {
-        lock.withLock { places }.enumerated()
-            .map { (index: $0.offset, scale: $0.element.scale, distance: hypot($0.element.centre.x - point.x, $0.element.centre.y - point.y)) }
-            .filter { $0.distance <= marbles[$0.index].radius * $0.scale }
+        let reach = MarbleMaterial.reachBelow(style)
+        return lock.withLock { places }.enumerated()
+            .map { (index: $0.offset, scale: $0.element.scale, centre: $0.element.centre) }
+            .filter { Self.covers(point, centre: $0.centre, radius: marbles[$0.index].radius * $0.scale, reach: reach) }
+            .map { (index: $0.index, scale: $0.scale, distance: hypot($0.centre.x - point.x, $0.centre.y - point.y)) }
             // The one in front, and of marbles, which are all as near, the closest to the point.
             .min { ($1.scale, $0.distance) < ($0.scale, $1.distance) }?.index
+    }
+
+    /// A sphere, and below its centre the stretch of a balloon's bottom (`reach`, in radii), as an ellipse; upright, as the shader draws it.
+    // ponytail: upright only; a tossed balloon's stretch is not turned with it, so a tumbling one may miss a press on its tail.
+    private static func covers(_ point: CGPoint, centre: CGPoint, radius: CGFloat, reach: CGFloat) -> Bool {
+        let dx = point.x - centre.x, dy = point.y - centre.y
+        let down = dy < 0 ? 1 + reach : 1
+        return dx * dx + (dy / down) * (dy / down) <= radius * radius
     }
 
     func frame(of index: Int) -> CGRect {
@@ -487,9 +497,11 @@ final class MarbleWorld: NSObject, SCNSceneRendererDelegate {
                 turning?.pointer = point
                 return
             }
-            let r = radius + 1
-            hold?.target = CGPoint(x: min(max(point.x + grip.dx, r), size.width - r),
-                                   y: min(max(point.y + grip.dy, Self.floor + r), size.height - r))
+            // Each wall leans from the glass, so a balloon needs more room from it than its radius (`MarbleLens.wallInset`).
+            let across = lens.wallInset(of: radius, halfSpan: lens.middle.x) + 1
+            let up = lens.wallInset(of: radius, halfSpan: lens.middle.y) + 1
+            hold?.target = CGPoint(x: min(max(point.x + grip.dx, across), size.width - across),
+                                   y: min(max(point.y + grip.dy, Self.floor + up), size.height - up))
         }
     }
 

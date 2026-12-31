@@ -44,7 +44,8 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - Gravity's sign is turned (`weight` below 0), so a tilted Mac sends balloons to the highest side.
 - The body is a plain ball. Each style's shape is a geometry shader, which hands the point on the ball on as the varying `ball`. SceneKit puts the surface and
   fragment stages in one function: a local of the same name in both draws magenta, with nothing logged. So the surface stage is in braces; look at the renders. The string or basket is a child of the ball, sized by its
-  scale, with no physics and no hit area. `MarbleWorld` turns the ball upright by itself (`BalloonGeometry.lean`), whatever the body's tumble.
+  scale, with no physics and no hit area. `BalloonFlight.hang` turns the ball upright by itself (`BalloonGeometry.upright`, `righted`), whatever the body's tumble.
+  A press hits the sphere, and below it the stretch (`MarbleMaterial.reachBelow`: latex 0.25, hot air 0.34 of a radius) as an ellipse, upright only (`MarbleWorld.marble(at:)`).
 - The print's art is clear around the picture, so the rubber's colour shows there; the marbles' art has a backdrop.
 
 - **Inflation** takes off part of the lift near a balloon's height (`BalloonGeometry.buoyancy`), along whichever way is up. Below Full the air drifts, so **the drawing
@@ -52,7 +53,8 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 - The hand turns them as it does marbles (a trackball; a flick leaves them spinning). Righting is off until the spin is spent, or it fights the hand.
 - **They have a room with depth** (`MarbleLens`; flat for marbles): the walls lean along the lines of sight, so a balloon against one is seen at the
   screen's edge at any depth, and a weak pull (`BalloonFlight.home`) brings each back to the glass. `MarbleWorld.places` is where each is *seen*; the hand works
-  there and is put back into the world by `lens.placed`.
+  there and is put back into the world by `lens.placed`. The walls lean, so the hand's target stops `MarbleLens.wallInset` (the radius over the lean's cosine)
+  from each edge, not a radius: a balloon held at an edge would otherwise sink into the wall.
 - **The breeze** (`Breeze.swift`, on the user's word 2026-12-30): moving the Mac blows the balloons the other way, in all three directions, at a speed in
   proportion to the Mac's. The accelerometer gives no speed, so its readings less gravity are added up with a leak: a push counts, a steady ride does
   not. The gyroscope (page 0xFF00 usage 9, same driver keys and report layout, in degrees a second; its sign against the accelerometer's axes measured on a

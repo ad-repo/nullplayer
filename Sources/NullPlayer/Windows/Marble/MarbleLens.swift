@@ -21,6 +21,11 @@ struct MarbleLens {
     /// The point of the world at `depth` that is seen at `point` of the screen.
     func placed(_ point: CGPoint, at depth: CGFloat) -> CGPoint { scaled(point, by: 1 / scale(at: depth)) }
 
+    /// How far in from a screen edge a sphere's seen centre must stay, for a sphere of seen `radius` to clear the wall there. The wall
+    /// leans by `atan(halfSpan / distance)` from the glass, so its clearance from the centre is the seen distance times the cosine of that.
+    /// The same at every depth, as the walls are placed to project onto the edges.
+    func wallInset(of radius: CGFloat, halfSpan: CGFloat) -> CGFloat { radius / cos(atan(halfSpan / distance)) }
+
     private func scaled(_ point: CGPoint, by scale: CGFloat) -> CGPoint {
         CGPoint(x: middle.x + (point.x - middle.x) * scale, y: middle.y + (point.y - middle.y) * scale)
     }
