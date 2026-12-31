@@ -61,7 +61,7 @@ final class PlexampSolid: PlexampFlippedMotion {
                         ends.map { end -> (p: SIMD3<Float>, normal: SIMD3<Float>, flat: SIMD2<Float>) in
                             let p = SIMD3(end.at - end.out * ring.inset, side * ring.z)
                             // Just inside the picture's edge.
-                            return (middle + turn * p, turn * simd_normalize(SIMD3(end.out * ring.out, side * (1 - ring.out * ring.out).squareRoot())),
+                            return (middle + turn * p, simd_normalize(turn * SIMD3(end.out * ring.out, side * (1 - ring.out * ring.out).squareRoot())),
                                     flat(end.at - end.out * 4, side))
                         }
                     }
