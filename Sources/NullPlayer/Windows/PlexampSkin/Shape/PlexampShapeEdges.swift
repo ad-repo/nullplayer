@@ -2,10 +2,10 @@ import AppKit
 import IOSurface
 
 /// The edges a shaped player is seen to have, which it docks, snaps and stops at the menu bar by: its window's are clear room.
-extension PlexampSkinMainView: DockingInsetProviding {
+extension PlexampSkinMainView {
     /// How far each side of the window lies outside what is seen; until that is known, outside the player.
     var dockingInsets: NSEdgeInsets {
-        let room = shapeRoom, inside = seenInside
+        let room = windowRoom, inside = seenInside
         return NSEdgeInsets(top: room.top + inside.top, left: room.left + inside.left, bottom: room.bottom + inside.bottom, right: room.right + inside.right)
     }
 
@@ -23,6 +23,7 @@ extension PlexampSkinMainView: DockingInsetProviding {
         // One on its way somewhere has no edges yet.
         guard isShapeStill, let surface = shownSurface, let seen = Self.seen(in: surface) else { return }
         areEdgesStale = false
+        placeShapeControls()
         let point = CGFloat(surface.width) / bounds.width, room = shapeRoom
         seenInside = NSEdgeInsets(top: (seen.minY / point).rounded() - room.top, left: (seen.minX / point).rounded() - room.left,
                                   bottom: ((CGFloat(surface.height) - seen.maxY) / point).rounded() - room.bottom,

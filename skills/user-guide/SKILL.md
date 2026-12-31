@@ -73,8 +73,9 @@ Settings** holds the options a skin offers.
 pointer over the player (beside the traffic lights in Boxed, in the bottom-right bar of a shaped player); **⌥⌘]** and **⌥⌘[** step through them) gives the skins' windows a shape, one for all of them; with **Same Shape for All Skins** off, each skin keeps
 its own. **Boxed** is the ordinary window. **Unboxed**
 drops the window and the skin's background: its record, keys and words sit on the desktop, and clicks between them go to
-what is behind. Drag any part of the skin that isn't a control to move it; with the pointer over it, a small bar at the bottom
-right has minimize, Shape and the corner that resizes. Unboxed is greyed out for a skin that is one picture from
+what is behind. Drag any part of the skin that isn't a control to move it; with the pointer over it, a small bar on the
+skin, near its bottom right, has minimize, Shape and a corner that resizes. Any shape is also resized by dragging its own visible edges and corners
+(Gatefold's folding page only by its corners). Unboxed is greyed out for a skin that is one picture from
 edge to edge (Bleeding Edge, Splat), and so is Diorama.
 **Song-shaped** puts the player inside an outline made of the playing track's loudness, clockwise from the top; the played
 part is lit, and a click or drag on the outline seeks. A radio stream gets a plain ring. **Solid** makes the player a thick slab with the queue on its back: drag it to turn it,
@@ -83,7 +84,7 @@ player on the left half and the queue on the right: click it anywhere that isn't
 and again to open it. Drag the queue page by its outer edge to fold it, left over the player or right round behind it, and drag
 anywhere else to turn the whole sleeve. A skin with no queue of its own shows the cover in its place. **Scatter** cuts the player into pieces: drag each
 anywhere, and it stays there for that skin (**Shape ▸ Put It Back Together** closes them up). Rest the pointer on a piece and click the ✕ on its corner to close it; putting them back together brings it back. **Shape ▸ Unbox the Pieces** takes the background off them. **Diorama** sets the background, the queue and the player at
-depths of their own, and shows them from where the pointer is. The small bar at the bottom right moves any shape; so does
+depths of their own, and shows them from where the pointer is. The small bar moves any shape; so does
 ⌘-drag anywhere on Solid, Gatefold and Scatter, where a plain drag does something else.
 NullPlayer's own windows take their colours from the skin.
 See `skills/plexamp-skin-guide`.

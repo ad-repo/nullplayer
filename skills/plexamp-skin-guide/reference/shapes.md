@@ -168,6 +168,17 @@ row would be missed between its words and the click go to the app behind. Not un
   could hold a drag of the player in place, as it moves along and is snapped to. A macOS window's frame is
   always a rectangle, so the Scatter's gaps are in the box. Song-shaped docks by the player's
   frame, which its outline stands out from: docked by the outline's peaks, a window would have a gap to the rest of it.
+- **A shaped window** (`PlexampFittedWindow`, `fitsWindow`; so far the Gatefold): still, the window is the picture's box and has its real outline,
+  by the window server's private `SLSSetWindowShape`; nothing public does it. The player's view keeps its size and reaches past the window
+  (`PlexampWindowContent.trim`), so nothing is drawn anew. Before a frame with other meshes the window has its room back. Measured:
+  - The outline must touch all four of the window's edges. One that doesn't jumps by its inset when the window moves, and takes no clicks.
+  - Setting the window's size takes the outline off; moving, redrawing and hiding it don't. It takes 0.15 ms.
+  - It is fitted a tick after its edges are read: a docked window let go of in the same turn is still carried along.
+  - The window's content view is `PlexampWindowContent`, not the player's view: what is asked of a content view (`dockingInsets`) it passes on.
+- **Sized by its own edges** (`PlexampShapeResize`): 6 points inside what is seen, 18 at a corner, the opposite side staying. A control or the page that
+  folds keeps an edge, not a corner. Gatefold and Solid keep their proportions. Drags are measured from the press's own place: by the time a big player
+  has its room back, the pointer is on its way.
+- **The strip** (Minimize, Shape, resize) lies on the skin, on the solid place nearest its bottom right (`spot`), and is hidden while the shape is turned.
 - The window is changed under `isReshaping`: a change of shape is not a move, so nothing snaps. AppKit still moves a docked child
   window with its parent's origin, so `setPlayerFrame` puts each docked window back where it was after the room changes.
 

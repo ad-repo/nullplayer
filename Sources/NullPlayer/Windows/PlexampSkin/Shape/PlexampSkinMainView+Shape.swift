@@ -6,6 +6,11 @@ import IOSurface
 extension PlexampSkinMainView {
     /// The clear room round the player, which its window has more than it.
     var shapeRoom: NSEdgeInsets { NSEdgeInsets(top: margins.top, left: margins.left, bottom: margins.bottom, right: margins.right) }
+    /// What the window has of it: less than none where the player's view reaches past a fitted one.
+    var windowRoom: NSEdgeInsets {
+        let trim = (superview as? PlexampWindowContent)?.trim ?? NSEdgeInsets(), room = shapeRoom
+        return NSEdgeInsets(top: room.top - trim.top, left: room.left - trim.left, bottom: room.bottom - trim.bottom, right: room.right - trim.right)
+    }
     private var margins: PlexampShapeMargins { motion?.ownRoom ?? .init(shape.room) }
 
     /// The size the skin is laid out at, which a shape's halves make another than the player's in the window.
@@ -69,9 +74,16 @@ extension PlexampSkinMainView {
     /// The pointer moved over the player, or (nil) left it.
     func lookAtShape(_ event: NSEvent?) {
         placePieceClose(event.map { convert($0.locationInWindow, from: nil) })
+        if let sides = event.flatMap(sides) {
+            cursor(for: sides).set()
+            hasEdgeCursor = true
+        } else if hasEdgeCursor {
+            hasEdgeCursor = false
+            (hovered == nil ? NSCursor.arrow : .pointingHand).set()
+        }
         guard let motion else { return }
         let pointer = event.map(shapePointer)
-        if let pointer, motion.grabs(pointer) { NSCursor.resizeLeftRight.set() } else if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() }
+        if !hasEdgeCursor { if let pointer, motion.grabs(pointer) { NSCursor.resizeLeftRight.set() } else if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() } }
         if motion.look(pointer) { drawFrame() }
     }
 
@@ -157,9 +169,58 @@ extension PlexampSkinMainView {
         }
     }
 
+    /// A shape that is turned or taken apart by hand is on its way somewhere.
+    var isShapeTurning: Bool {
+        guard shape.takesDrags else { return false }
+        if case .shape = gesture { return true }
+        return !isShapeStill
+    }
+
+    /// Puts the bar and the resize corner on the skin: beside it they would give away that the shape is in a window.
     func placeShapeControls() {
         let body = shape.body(player: playerSize, aspect: skin?.faceAspect ?? PlexampSkin.plainAspect)
-        shapeControls.place(round: NSRect(x: margins.left + (playerSize.width - body.width) / 2, y: margins.top + (playerSize.height - body.height) / 2, width: body.width, height: body.height))
+        var end = NSPoint(x: margins.left + (playerSize.width + body.width) / 2, y: margins.top + (playerSize.height + body.height) / 2)
+        if shape != .boxed, pictureSize == bounds.size, let surface = shownSurface {
+            var area = bounds
+            if let window, let screen = window.screen { area = area.intersection(convert(window.convertFromScreen(screen.visibleFrame), from: nil)) }
+            end = Self.spot(for: shapeControls.stripSize, on: surface, view: bounds.size, in: area) ?? end
+        }
+        shapeControls.place(endingAt: end)
+    }
+
+    /// Where in `area` of a view something of `size` is most on what a picture of the view shows, and of such places the nearest to the
+    /// bottom right of what it shows: its bottom right corner. To 4 points.
+    static func spot(for size: CGSize, on surface: IOSurface, view: CGSize, in area: CGRect) -> CGPoint? {
+        guard let seen = seen(in: surface) else { return nil }
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self), stride = surface.bytesPerRow
+        let step: CGFloat = 4, ratio = CGFloat(surface.width) / view.width, columns = Int(view.width / step), rows = Int(view.height / step)
+        // How many cells are shown above and left of each.
+        var sums = [Int](repeating: 0, count: (columns + 1) * (rows + 1))
+        for r in 0..<rows {
+            var row = 0
+            for c in 0..<columns {
+                let x = Int((CGFloat(c) + 0.5) * step * ratio), y = Int((CGFloat(r) + 0.5) * step * ratio)
+                row += bytes[y * stride + x * 4 + 3] > 127 ? 1 : 0
+                sums[(r + 1) * (columns + 1) + c + 1] = sums[r * (columns + 1) + c + 1] + row
+            }
+        }
+        // A cell more on each side: well inside the edge.
+        let w = Int((size.width / step).rounded(.up)) + 2, h = Int((size.height / step).rounded(.up)) + 2
+        let left = max(0, Int((area.minX / step).rounded(.up))), top = max(0, Int((area.minY / step).rounded(.up)))
+        let right = min(columns, Int(area.maxX / step)) - w, bottom = min(rows, Int(area.maxY / step)) - h
+        guard left <= right, top <= bottom else { return nil }
+        var best: (on: Int, off: CGFloat, end: CGPoint)?
+        for r in top...bottom {
+            for c in left...right {
+                let on = sums[(r + h) * (columns + 1) + c + w] - sums[r * (columns + 1) + c + w] - sums[(r + h) * (columns + 1) + c] + sums[r * (columns + 1) + c]
+                let end = CGPoint(x: CGFloat(c + w - 1) * step, y: CGFloat(r + h - 1) * step)
+                let off = hypot(seen.maxX / ratio - end.x, seen.maxY / ratio - end.y)
+                if best.map({ on > $0.on || on == $0.on && off < $0.off }) ?? true { best = (on, off, end) }
+            }
+        }
+        return best?.end
     }
 
     /// A copy of a surface's pixels, for the shadow's outline.

@@ -29,7 +29,7 @@ final class PlexampSkinMainView: NSView {
     /// What the pointer is doing: a press on a control and how it is moved (`PlexampSkinMainView+Pointer`).
     var gesture: Gesture = .idle
     /// The control under the pointer.
-    private var hovered: PlexampRenderer.ControlKey?
+    private(set) var hovered: PlexampRenderer.ControlKey?
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
     /// Told the skin's name and its kept variables (`PlexampMachine.kept`) whenever one of them changes.
@@ -121,6 +121,8 @@ final class PlexampSkinMainView: NSView {
             settle()
             seenInside = NSEdgeInsets()
             areEdgesStale = true
+            fittedMeshes = nil
+            shapeShadow.outlineBounds = nil
             motion = shape.motionAsLeft(player: playerSize)
             gesture = .idle
             // A seek the shape change cancelled leaves no scrub behind (its release never comes).
@@ -147,16 +149,23 @@ final class PlexampSkinMainView: NSView {
     private(set) var isShapeStill = false
     /// The seen edges are another's now: the docked windows follow.
     var onEdges: (() -> Void)?
+    /// The meshes the window is fitted to, while it is, and what gives it another trim (`fitWindow`).
+    var fittedMeshes: [PlexampShapeMesh]?
+    var onTrim: ((NSEdgeInsets) -> Void)?
+    /// Puts the player at a frame its edges were dragged to, on the screen.
+    var onResize: ((NSRect) -> Void)?
+    /// The pointer is on an edge the player is sized by.
+    var hasEdgeCursor = false
     lazy var pieceClose = PlexampPieceClose(target: self, action: #selector(closePiece))
     private var shadowTaken = Date.distantPast
     /// The picture on screen, which a shaped window's shadow takes its outline from.
     private(set) var shownSurface: IOSurface?
     /// The part of the shape the button went down on, for the drag that follows (`viewPoint`).
     var grip: [PlexampShapeMesh].Grip?
-    /// The resize corner is being dragged: a live resize AppKit doesn't know of.
+    /// An edge or the resize corner is being dragged: a live resize AppKit doesn't know of.
     var isDraggingCorner = false {
         didSet {
-            guard !isDraggingCorner else { return }
+            guard !isDraggingCorner else { return unfitWindow() }
             if let motion { changeRoom { motion.makeRoom(spare: 0) } }
             drawFrame()
         }
@@ -223,7 +232,8 @@ final class PlexampSkinMainView: NSView {
     }
 
     /// The window size the frame started last is for, and the one the picture on screen was drawn for.
-    private var drawnSize = CGSize.zero, pictureSize = CGSize.zero
+    private var drawnSize = CGSize.zero
+    private(set) var pictureSize = CGSize.zero
 
     /// Whether a picture drawn for one window size can stand in for another for a frame or two: within a sixth of it.
     nonisolated static func passes(_ picture: CGSize, for size: CGSize) -> Bool {
@@ -248,7 +258,10 @@ final class PlexampSkinMainView: NSView {
             settle()
         }
         // Here, not in `settle`: that runs in the middle of a change of the window too, which puts the docked windows back.
-        if areEdgesStale, shape != .boxed, !inLiveResize, pictureSize == bounds.size, case .idle = gesture { takeEdges() }
+        if shape != .boxed, !inLiveResize, pictureSize == bounds.size, case .idle = gesture {
+            // The window a tick after its edges: one let go of by them is still carried with the window for the rest of that turn.
+            if areEdgesStale { takeEdges() } else if fittedMeshes == nil { fitWindow() }
+        }
         let asked = actions
         actions = []
         for action in asked { perform(action) }
@@ -316,6 +329,7 @@ final class PlexampSkinMainView: NSView {
         let player = playerSize, flat = flatSize
         var content = host.update(stage.machine, window: flat)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
+        if let fittedMeshes, fittedMeshes != meshes { unfitWindow() }
         // The whole player in one picture, or parted. In halves it is one, though a sleeve's outside shows neither.
         let isSplit = !shape.isHalved && !meshes.contains { $0.plane == .whole && $0.paint.isPlayer }, hasCover = meshes.contains { $0.plane == .cover }
         content.swipe = swipe

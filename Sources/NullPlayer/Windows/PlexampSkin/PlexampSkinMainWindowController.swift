@@ -19,6 +19,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     private let importer = PlexampSkinImporter()
     private let skinView = PlexampSkinMainView()
+    private lazy var content = PlexampWindowContent(skinView)
     let skinLoad = SkinLoadTask()
     private(set) var loadedSkinURL: URL?
     /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
@@ -48,11 +49,18 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         window.center()
         super.init(window: window)
         window.delegate = self
-        window.contentView = skinView
+        window.contentView = content
         skinView.uiScale = WindowManager.shared.playerScale
         skinView.onKept = { [settingsStore] skin, values in settingsStore.set(values, skin: skin) }
         skinView.changeRoom = { [weak self] in self?.changeRoom($0) }
         skinView.onEdges = { [weak self] in self?.edgesDidMove() }
+        skinView.onResize = { [weak self] in
+            // What is docked to its edges follows once it is let go (`onEdges`).
+            self?.isReshaping = true
+            self?.setPlayerFrame($0)
+            self?.isReshaping = false
+        }
+        skinView.onTrim = { [weak self] in self?.trimWindow($0) }
         skinView.onMenu = { [weak self] point in self?.showMenu(at: point) }
         reloadSelectedSkin()
     }
@@ -151,8 +159,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     /// The player's part of the window: all of it in Boxed, less the room round it in a shape.
     private var playerFrame: NSRect {
-        get { DockingGeometry.dockingFrame(window?.frame ?? .zero, insets: skinView.shapeRoom) }
-        set { window?.setFrame(DockingGeometry.windowFrame(forDockingFrame: newValue, insets: skinView.shapeRoom), display: true) }
+        get { DockingGeometry.dockingFrame(window?.frame ?? .zero, insets: skinView.windowRoom) }
+        set { window?.setFrame(DockingGeometry.windowFrame(forDockingFrame: newValue, insets: skinView.windowRoom), display: true) }
     }
 
     var wornSkinName: String? { skinView.skin?.name }
@@ -181,6 +189,7 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         let player = playerFrame, isBoxed = shape == .boxed
         isReshaping = true
         lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
+        content.trim = NSEdgeInsets()
         skinView.shape = shape
         // Borderless, as macOS gives every click on a titled window to it, its clear parts too.
         window.styleMask = isBoxed ? Self.boxedStyle : [.borderless, .miniaturizable]
@@ -205,10 +214,12 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
 
     /// Puts the player at `frame` with the room its shape needs now.
     private func setPlayerFrame(_ frame: NSRect) {
-        let room = skinView.shapeRoom
+        let room = skinView.windowRoom
         window?.minSize = NSSize(width: Self.minimumSize.width + room.left + room.right, height: Self.minimumSize.height + room.top + room.bottom)
         // AppKit moves a docked child window with its parent's origin, which a change of room moves: each goes back where it was.
-        let docked = window?.childWindows?.map { ($0, $0.frame) } ?? [], manager = WindowManager.shared, wasSnapping = manager.isSnappingWindow
+        // The shadow finds its own place.
+        let docked = window?.childWindows?.filter { !($0 is SkinShadowWindow) }.map { ($0, $0.frame) } ?? []
+        let manager = WindowManager.shared, wasSnapping = manager.isSnappingWindow
         // Moved there and back, one would snap to an edge it passes.
         manager.isSnappingWindow = true
         defer { manager.isSnappingWindow = wasSnapping }
@@ -222,6 +233,21 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         isReshaping = true
         setPlayerFrame(player)
         isReshaping = false
+    }
+
+    /// Takes `trim` off the window's sides, off the player's view too where that is more than its room, round a player that stays.
+    private func trimWindow(_ trim: NSEdgeInsets) {
+        guard let window, !NSEdgeInsetsEqual(trim, content.trim) else { return }
+        let player = playerFrame
+        isReshaping = true
+        content.trim = trim
+        // The shadow is still the whole view's, and stays as it is.
+        let view = skinView.bounds.size
+        skinView.shapeShadow.outlineBounds = NSEdgeInsetsEqual(trim, NSEdgeInsets()) ? nil : NSRect(x: -trim.left, y: -trim.bottom, width: view.width, height: view.height)
+        setPlayerFrame(player)
+        content.placePlayer()
+        isReshaping = false
+        lastDockingFrame = WindowManager.shared.dockingFrame(of: window)
     }
 
     func windowDidExitFullScreen(_ notification: Notification) { wearShape() }
@@ -348,7 +374,7 @@ private final class PlexampSkinWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        guard let view = contentView as? PlexampSkinMainView, view.shape != .boxed else { return super.constrainFrameRect(frameRect, to: screen) }
+        guard let view = (contentView as? PlexampWindowContent)?.player, view.shape != .boxed else { return super.constrainFrameRect(frameRect, to: screen) }
         let player = DockingGeometry.dockingFrame(frameRect, insets: view.dockingInsets)
         return frameRect.offsetBy(dx: 0, dy: min(0, super.constrainFrameRect(player, to: screen).maxY - player.maxY))
     }
@@ -356,8 +382,9 @@ private final class PlexampSkinWindow: NSWindow {
     /// AppKit's own drag stops the window's top at the menu bar, and with it a shape's player as far below as its clear room
     /// is deep. A shaped window follows the pointer itself; `windowWillMove` keeps the player, not its room, on the screen.
     override func performDrag(with event: NSEvent) {
-        guard let view = contentView as? PlexampSkinMainView, view.shape != .boxed else { return super.performDrag(with: event) }
-        let pointer = NSEvent.mouseLocation, origin = frame.origin, manager = WindowManager.shared
+        guard let view = (contentView as? PlexampWindowContent)?.player, view.shape != .boxed else { return super.performDrag(with: event) }
+        // Where it was pressed: the pointer may be on its way since.
+        let pointer = convertPoint(toScreen: event.locationInWindow), origin = frame.origin, manager = WindowManager.shared
         while let next = nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), next.type == .leftMouseDragged {
             let now = NSEvent.mouseLocation
             manager.applySnappedPosition(self, to: manager.windowWillMove(self, to: NSPoint(x: origin.x + now.x - pointer.x, y: origin.y + now.y - pointer.y)))

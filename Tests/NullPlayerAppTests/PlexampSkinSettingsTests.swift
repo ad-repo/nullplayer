@@ -105,7 +105,7 @@ final class PlexampSkinSettingsTests: XCTestCase {
             let controller = PlexampSkinMainWindowController()
             defer { controller.close() }
             controller.skinLoad.cancel()
-            let view = try XCTUnwrap(controller.window?.contentView as? PlexampSkinMainView)
+            let view = try XCTUnwrap((controller.window?.contentView as? PlexampWindowContent)?.player)
             var kept: [String: Double] = [:]
             view.onKept = { kept = $1 }
             view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/key.json"), name: "Key", json: [

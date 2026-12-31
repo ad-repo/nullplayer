@@ -636,6 +636,79 @@ final class PlexampShapeTests: XCTestCase {
         XCTAssertEqual(PlexampSkinMainView.seen(in: surface), CGRect(x: 20, y: 12, width: 52, height: 55))
     }
 
+    /// A fitted window's outline: a run for each part of a row, equal rows as one, a point wider each way, and it reaches its box's edges.
+    func testAWindowsOutlineIsWhatThePictureShows() throws {
+        let surface = try XCTUnwrap(IOSurface(properties: [.width: 100, .height: 80, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA]))
+        XCTAssertTrue(PlexampSkinMainView.outline(in: surface, width: 50, height: 40).isEmpty)
+        surface.lock(options: [], seed: nil)
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self)
+        for y in 20..<40 { for x in (20..<40).map({ $0 }) + (60..<80).map({ $0 }) { bytes[y * surface.bytesPerRow + x * 4 + 3] = 255 } }
+        for x in 20..<80 { bytes[40 * surface.bytesPerRow + x * 4 + 3] = 1 }
+        surface.unlock(options: [], seed: nil)
+        XCTAssertEqual(PlexampSkinMainView.outline(in: surface, width: 50, height: 40),
+                       [CGRect(x: 9, y: 10, width: 12, height: 10), CGRect(x: 29, y: 10, width: 12, height: 10), CGRect(x: 9, y: 20, width: 32, height: 1)])
+    }
+
+    /// The strip goes on what is seen, as near its bottom right as it is wholly on it, and in the part of the view that is on the screen.
+    func testTheStripsPlaceIsOnTheSkin() throws {
+        let surface = try XCTUnwrap(IOSurface(properties: [.width: 800, .height: 600, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA]))
+        let view = CGSize(width: 400, height: 300), strip = CGSize(width: 80, height: 20), all = CGRect(origin: .zero, size: view)
+        XCTAssertNil(PlexampSkinMainView.spot(for: strip, on: surface, view: view, in: all))
+        surface.lock(options: [], seed: nil)
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self)
+        // A sheet from 40, 40 to 300, 240 with a slanted foot, and a scrap too small for it further out.
+        for y in 80..<480 { for x in 80..<600 where y < 480 - (600 - x) / 10 { bytes[y * surface.bytesPerRow + x * 4 + 3] = 255 } }
+        for y in 500..<520 { for x in 700..<720 { bytes[y * surface.bytesPerRow + x * 4 + 3] = 255 } }
+        surface.unlock(options: [], seed: nil)
+        let end = try XCTUnwrap(PlexampSkinMainView.spot(for: strip, on: surface, view: view, in: all))
+        XCTAssertTrue(CGRect(x: 280, y: 215, width: 20, height: 25).contains(end), "\(end)")
+        let low = try XCTUnwrap(PlexampSkinMainView.spot(for: strip, on: surface, view: view, in: CGRect(x: 0, y: 0, width: 400, height: 150)))
+        XCTAssertTrue(CGRect(x: 280, y: 130, width: 20, height: 20).contains(low), "\(low)")
+    }
+
+    /// The edges and corners of what is seen take hold, an inner edge doesn't, and a drag moves those sides alone.
+    func testAShapeIsSizedByItsOwnEdges() throws {
+        typealias Sides = PlexampSkinMainView.Sides
+        let surface = try XCTUnwrap(IOSurface(properties: [.width: 400, .height: 300, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA]))
+        surface.lock(options: [], seed: nil)
+        let bytes = surface.baseAddress.assumingMemoryBound(to: UInt8.self)
+        // From 40, 40 to 300, 240, with a hole in the middle.
+        for y in 40..<240 { for x in 40..<300 where !(100..<200).contains(x) || !(100..<160).contains(y) { bytes[y * surface.bytesPerRow + x * 4 + 3] = 255 } }
+        surface.unlock(options: [], seed: nil)
+        func sides(_ x: CGFloat, _ y: CGFloat) -> Sides? { PlexampSkinMainView.sides(at: CGPoint(x: x, y: y), on: surface, view: CGSize(width: 400, height: 300)) }
+        XCTAssertEqual(sides(297, 140), Sides(x: 1))
+        XCTAssertEqual(sides(150, 43), Sides(y: -1))
+        XCTAssertEqual(sides(290, 230), Sides(x: 1, y: 1))
+        XCTAssertEqual(sides(45, 52), Sides(x: -1, y: -1))
+        XCTAssertNil(sides(98, 130), "the hole's edge")
+        XCTAssertNil(sides(320, 140), "beside it")
+        XCTAssertNil(sides(250, 140), "well inside")
+
+        // A shut sleeve in the right half of its player.
+        let player = NSRect(x: 100, y: 100, width: 800, height: 400), inside = NSEdgeInsets(top: 20, left: 400, bottom: 40, right: 0)
+        func seen(_ p: NSRect) -> NSRect {
+            let x = p.width / player.width, y = p.height / player.height
+            return NSRect(x: p.minX + 400 * x, y: p.minY + 40 * y, width: p.width - 400 * x, height: p.height - 60 * y)
+        }
+        let wide = seen(PlexampSkinMainView.resized(player, seenInside: inside, by: Sides(x: 1), CGSize(width: 40, height: 9), keepsProportions: false))
+        XCTAssertEqual([wide.minX, wide.maxX, wide.minY, wide.maxY].map { $0.rounded() }, [500, 940, 140, 480])
+        let whole = seen(PlexampSkinMainView.resized(player, seenInside: inside, by: Sides(x: -1, y: -1), CGSize(width: -40, height: 0), keepsProportions: true))
+        for (found, wanted) in zip([whole.minX, whole.maxX, whole.minY, whole.width * 340], [460, 900, 140, whole.height * 400]) { XCTAssertEqual(found, wanted, accuracy: wanted / 100 + 1) }
+        let small = PlexampSkinMainView.resized(player, seenInside: inside, by: Sides(x: 1, y: 1), CGSize(width: -900, height: 900), keepsProportions: true)
+        XCTAssertEqual(small.size, CGSize(width: 480, height: 240))
+    }
+
+    /// In a fitted window the player's view keeps its size and reaches past it, and has the window to itself again after.
+    func testThePlayersViewKeepsItsSizeInAFittedWindow() {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 500, height: 400)), content = PlexampWindowContent(view)
+        content.trim = NSEdgeInsets(top: 40, left: 30, bottom: 20, right: 10)
+        content.setFrameSize(NSSize(width: 460, height: 340))
+        XCTAssertEqual(view.frame, NSRect(x: -30, y: -40, width: 500, height: 400))
+        content.trim = NSEdgeInsets()
+        content.setFrameSize(NSSize(width: 500, height: 400))
+        XCTAssertEqual(view.frame, NSRect(x: 0, y: 0, width: 500, height: 400))
+    }
+
     /// Windows docked to any side of the player are found, through one another too, and none that only lie near.
     func testWhatIsDockedToEachSideIsFound() {
         func window(_ x: CGFloat, _ y: CGFloat) -> NSWindow {
@@ -659,7 +732,7 @@ final class PlexampShapeTests: XCTestCase {
         let controls = PlexampShapeControls()
         controls.add(to: view)
         controls.isShaped = true
-        controls.place(round: NSRect(x: 40, y: 40, width: 400, height: 300))
+        controls.place(endingAt: NSPoint(x: 456, y: 356))
         controls.pointerIsOver(true)
         let corner = try XCTUnwrap(view.subviews.first { $0.accessibilityRole() == .growArea })
         let bar = try XCTUnwrap(view.subviews.compactMap { $0 as? NSStackView }.first)

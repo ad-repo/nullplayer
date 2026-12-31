@@ -100,6 +100,9 @@ enum PlexampSkinShape: String, CaseIterable {
         }
     }
 
+    /// Whether its window is no bigger than what is seen while it is still (`PlexampSkinMainView.fitWindow`).
+    var fitsWindow: Bool { self == .gatefold }
+
     /// Whether its shadow is among its meshes, in place of the window's.
     var drawsShadow: Bool { self == .diorama || self == .scatter }
 

@@ -9,6 +9,10 @@ extension PlexampSkinMainView {
             window?.performDrag(with: event)
             return
         }
+        if let sides = sides(under: event) {
+            resize(by: sides, from: event)
+            return
+        }
         // The host's round close button (`PlexampSkinStage.hostCloseRect`) does what a skin's `close` key does.
         if let r = shown?.hostCloseRect, r.contains(viewPoint(event)) {
             perform(.close)
