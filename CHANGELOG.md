@@ -9,6 +9,9 @@
   Style** picks Latex, Foil or Hot Air, **Helium Lift** how fast they rise, and **Inflation** how high they
   float, or a different height for each. On Apple silicon MacBooks moving the Mac makes a
   breeze that blows them about in three dimensions, stronger the faster it moves (#1359).
+- **Games in Marble Mode.** **⇧⌘G** drops the marbles and starts **Hoops**; again goes to **Bubble Pop**, and then to none. In Hoops you toss a marble
+  through a hoop that moves after each basket; off a wall it counts double. In Bubble Pop each bubble more in the
+  same toss is worth 100 more. Baskets and pops go off with sparks and big words, under an arcade scoreboard that keeps your hi-score. There is no clock. They are also under **Marble Mode ▸ Game** and in a marble's right-click menu (#1367).
 
 ### Fixes and improvements
 

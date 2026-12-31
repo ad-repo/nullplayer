@@ -19,6 +19,11 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     /// Follows the pointer and the Dock. Polled: a window that ignores the mouse is told nothing about it, and
     /// nothing announces the Dock.
     private var pointerWatch: Timer?
+    /// The game on the marbles, from the moment it is set. The world applies it a frame later, on the render thread.
+    private(set) var game: MarbleGameKind?
+    /// Counts the games set here, so that a score from a game before (still on its way to the main queue) is dropped.
+    private var session = 0
+    private let scoreboard = MarbleScoreboard()
 
     init(screen: NSScreen, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize, menu: @escaping () -> NSMenu,
          onDoubleClick: @escaping () -> Void) {
@@ -54,6 +59,24 @@ final class MarbleOverlay: NSPanel, StandInPanel {
                 #if DEBUG
                 NSLog("Marble: at rest, rendering paused")
                 #endif
+            }
+        }
+        world.onScore = { [weak self] scored, score, award, session in
+            DispatchQueue.main.async {
+                // Earned whatever is on the screen now, so it is kept even if the game was ended before this arrived.
+                if score > scored.best { scored.best = score }
+                guard let self else { return }
+                // Only the game on the screen shows it. One from an earlier game of the same kind is just the record to beat;
+                // the game's own is not told here, or it could not be seen to beat it.
+                guard session == self.session else {
+                    if scored == self.game { self.scoreboard.setRecord(scored.best) }
+                    return
+                }
+                self.scoreboard.show(score)
+                #if DEBUG
+                NSLog("Marble: %@ %d, %@", scored.title, score, award)
+                #endif
+                self.announce("\(award), score \(score)")
             }
         }
         followDock()
@@ -95,6 +118,28 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     func setInflation(_ inflation: BalloonInflation) {
         world.setInflation(inflation, drifting: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         marbleView.isRunning = true
+    }
+
+    /// Starts a game from nothing, or with nil ends the one there.
+    func setGame(_ kind: MarbleGameKind?) {
+        game = kind
+        session += 1
+        world.setGame(kind, session: session)
+        marbleView.isRunning = true
+        guard let kind else {
+            scoreboard.stop()
+            return scoreboard.removeFromSuperlayer()
+        }
+        scoreboard.frame = CGRect(x: 0, y: area.height - MarbleScoreboard.height, width: area.width, height: MarbleScoreboard.height)
+        scoreboard.begin(width: area.width, scale: backingScaleFactor, record: kind.best, hint: kind.hint,
+                         isCalm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        marbleView.layer?.addSublayer(scoreboard)
+        announce("\(kind.title). \(kind.hint)")
+    }
+
+    private func announce(_ text: String) {
+        NSAccessibility.post(element: self, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
     /// In scene units a second.
@@ -202,6 +247,8 @@ private final class MarbleView: SCNView {
         let point = convert(event.locationInWindow, from: nil)
         // One button at a time.
         guard !world.isHolding, let marble = world.marble(at: point) else { return }
+        // The panel leaves the app in front as it is, and the shortcuts (⇧⌘M, ⇧⌘G) would go on going there.
+        NSApp.activate(ignoringOtherApps: true)
         world.grab(marble, at: point, turning: turning)
         gestureButton = event.buttonNumber
         gestureStart = point
