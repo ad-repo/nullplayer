@@ -87,10 +87,25 @@ final class MarbleGameTests: XCTestCase {
         XCTAssertEqual(fall(game, through: hoop), "+200 BANK SHOT!")
     }
 
+    /// The turn came in the frame before: the marble is 10.6 from the wall now, and the next frame has it going out at 18.4.
+    func testAWallBankCountsAfterTheTurn() {
+        XCTAssertTrue(GameGeometry.bounces(before: CGVector(dx: -3.398, dy: 0), after: CGVector(dx: 18.414, dy: 0),
+                                           at: CGPoint(x: 50.602, y: 400), radius: 40, in: size))
+    }
+
     func testATurnInMidAirIsNoBankShot() throws {
         let (game, hoop) = try hoops { CGPoint(x: $0.x, y: $0.y - 300) }
         put(game, marble(700, 600))
         for x in [660, 690] as [CGFloat] { _ = game.step([marble(x, 600)], elapsed: 1.0 / 60) }
+        XCTAssertEqual(fall(game, through: hoop), "+100 SWISH!")
+    }
+
+    /// A resize moves the marbles, which the way from where they were is not: nothing is scored by it, and the toss goes on.
+    func testAResizeScoresNothingAndKeepsTheToss() throws {
+        let (game, hoop) = try hoops { CGPoint(x: $0.x, y: $0.y - 300) }
+        put(game, marble(hoop.x, hoop.y + 10))
+        game.resize(radius: 20)
+        XCTAssertNil(game.step([marble(hoop.x, hoop.y - 50)], elapsed: 1.0 / 60).award)
         XCTAssertEqual(fall(game, through: hoop), "+100 SWISH!")
     }
 
@@ -175,11 +190,24 @@ final class MarbleGameTests: XCTestCase {
         let game = BubblesGame(size: size, radius: 40)
         _ = game.step([marble(700, 40)], elapsed: 1.0 / 60)
         for toss in 1...2 {
-            let bubble = game.bubbles.first { $0.wait == nil }!
-            // From just outside it, so that no other is in the way.
-            let start = CGPoint(x: bubble.centre.x, y: bubble.centre.y - game.radius(of: bubble) - 41)
+            let index = game.bubbles.firstIndex { $0.wait == nil }!
+            let bubble = game.bubbles[index], r = game.radius(of: bubble)
+            // From just outside it, from a side where no other bubble is on the way, so that none else pops.
+            func way(_ d: CGVector) -> (start: CGPoint, end: CGPoint) {
+                (CGPoint(x: bubble.centre.x + d.dx * (r + 41), y: bubble.centre.y + d.dy * (r + 41)),
+                 CGPoint(x: bubble.centre.x + d.dx * (r + 38), y: bubble.centre.y + d.dy * (r + 38)))
+            }
+            let clear = [CGVector(dx: 0, dy: -1), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0), CGVector(dx: 1, dy: 0)].first { d in
+                let (start, end) = way(d)
+                return game.bubbles.indices.allSatisfy { other in
+                    other == index || game.bubbles[other].wait != nil
+                        || !GameGeometry.hitsBubble(from: start, to: end, centre: game.bubbles[other].centre, reach: game.radius(of: game.bubbles[other]) + 40)
+                }
+            }
+            XCTAssertNotNil(clear, "no side is clear of the other bubbles")
+            let (start, end) = way(clear ?? CGVector(dx: 0, dy: -1))
             game.toss(0, from: start)
-            _ = game.step([marble(start.x, start.y + 3)], elapsed: 0)
+            _ = game.step([marble(end.x, end.y)], elapsed: 0)
             XCTAssertEqual(game.score, toss * 100)
         }
     }
@@ -191,6 +219,68 @@ final class MarbleGameTests: XCTestCase {
             XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -2, dy: -2)
                 .contains(CGRect(x: bubble.centre.x, y: bubble.centre.y, width: 0, height: 0).insetBy(dx: -game.radius(of: bubble), dy: -game.radius(of: bubble))))
         }
+    }
+
+    /// Reduce Motion: a popped bubble is gone at once, and comes back at full size without animating.
+    func testBubblesDoNotAnimateWithReduceMotion() {
+        let game = BubblesGame(size: size, radius: 40, isCalm: true)
+        _ = game.step([marble(700, 40)], elapsed: 1.0 / 60)
+        game.toss(0, from: CGPoint(x: 700, y: -5000))
+        pop(1, in: game)
+        let index = game.bubbles.firstIndex { $0.wait != nil }!
+        XCTAssertTrue(game.bubbles[index].node.isHidden)
+        XCTAssertFalse(game.bubbles[index].node.hasActions)
+        for _ in 0..<120 { _ = game.step([marble(700, 40)], elapsed: 1.0 / 60) }
+        let shown = game.bubbles[index].node
+        XCTAssertNil(game.bubbles[index].wait)
+        XCTAssertFalse(shown.isHidden)
+        XCTAssertEqual(shown.scale.x, 1)
+        XCTAssertFalse(shown.hasActions)
+    }
+
+    /// A resize that makes a bubble bigger puts a bubble that is up back on the screen, where drift would not while the marbles rest.
+    func testABubbleResizedBigStaysOnTheScreen() {
+        let game = BubblesGame(size: size, radius: 20)
+        _ = game.step([], elapsed: 1.0 / 60)
+        game.resize(radius: 150)
+        for bubble in game.bubbles where bubble.wait == nil {
+            let r = game.radius(of: bubble)
+            XCTAssertGreaterThanOrEqual(bubble.centre.x - r, 0)
+            XCTAssertLessThanOrEqual(bubble.centre.x + r, size.width)
+            XCTAssertGreaterThanOrEqual(bubble.centre.y - r, 0)
+            XCTAssertLessThanOrEqual(bubble.centre.y + r, size.height)
+        }
+    }
+
+    /// A bubble that drifts onto a marble, which is outside it where it was and inside it where it is, still pops.
+    func testABubbleDriftingTowardsAMovingMarbleStillPops() {
+        let game = BubblesGame(size: size, radius: 40)
+        _ = game.step([], elapsed: 1.0 / 60)
+        let bubble = game.bubbles[0], r = game.radius(of: bubble)
+        let speed = hypot(bubble.velocity.dx, bubble.velocity.dy), dt: CGFloat = 1.0 / 60
+        let way = CGVector(dx: bubble.velocity.dx / speed, dy: bubble.velocity.dy / speed)
+        // Just outside the bubble where it is, and inside it once it has drifted this frame.
+        let ahead = r + 40 + speed * dt / 2
+        let start = CGPoint(x: bubble.centre.x + way.dx * ahead, y: bubble.centre.y + way.dy * ahead)
+        let end = CGPoint(x: bubble.centre.x + bubble.velocity.dx * dt, y: bubble.centre.y + bubble.velocity.dy * dt)
+        game.toss(0, from: start)
+        _ = game.step([marble(end.x, end.y)], elapsed: dt)
+        XCTAssertNotNil(game.bubbles[0].wait, "the bubble it drifted onto was not popped")
+    }
+
+    /// A marble that was tossed and has come to rest scores nothing when a bubble drifts onto it.
+    func testABubbleDriftingOntoAMarbleAtRestScoresNothing() {
+        let game = BubblesGame(size: size, radius: 40)
+        _ = game.step([], elapsed: 1.0 / 60)
+        let bubble = game.bubbles[0], reach = game.radius(of: bubble) + 40
+        let speed = hypot(bubble.velocity.dx, bubble.velocity.dy), dt: CGFloat = 1.0 / 60
+        let ahead = reach + speed * dt / 2
+        let place = CGPoint(x: bubble.centre.x + bubble.velocity.dx / speed * ahead, y: bubble.centre.y + bubble.velocity.dy / speed * ahead)
+        game.toss(0, from: place)
+        _ = game.step([marble(place.x, place.y)], elapsed: dt)
+        let after = game.bubbles[0].centre
+        XCTAssertLessThan(hypot(after.x - place.x, after.y - place.y), reach, "the bubble did not reach the marble")
+        XCTAssertEqual(game.score, 0)
     }
 
     // MARK: - In the world
@@ -261,9 +351,12 @@ final class MarbleGameTests: XCTestCase {
     func testATossInTheWorldScores() {
         let (world, renderer) = world(1)
         step(renderer, seconds: 6)
-        world.setGame(.bubbles)
-        var score = 0
-        world.onScore = { _, new, _ in score = new }
+        world.setGame(.bubbles, session: 3)
+        var score = 0, sessions = Set<Int>()
+        world.onScore = { _, new, _, session in
+            score = new
+            sessions.insert(session)
+        }
         for _ in 0..<12 where score == 0 {
             step(renderer, seconds: 0.5)
             let frame = world.frame(of: 0), start = CGPoint(x: frame.midX, y: frame.midY)
@@ -279,6 +372,7 @@ final class MarbleGameTests: XCTestCase {
             step(renderer, seconds: 3)
         }
         XCTAssertGreaterThan(score, 0)
+        XCTAssertEqual(sessions, [3], "a score names the game it was set in")
     }
 
     /// The rim's ends are solid, and a marble as large as they come falls between them.

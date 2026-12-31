@@ -18,6 +18,7 @@ final class BubblesGame: MarbleGame {
 
     let node = SCNNode()
     private let effects: GameEffects
+    private let isCalm: Bool
     private(set) var score = 0
     private(set) var bubbles: [Bubble]
     private let size: CGSize
@@ -28,6 +29,7 @@ final class BubblesGame: MarbleGame {
 
     init(size: CGSize, radius: CGFloat, isCalm: Bool = false) {
         effects = GameEffects(size: size, isCalm: isCalm)
+        self.isCalm = isCalm
         self.size = size
         self.radius = radius
         bubbles = (0..<Self.count).map { index in
@@ -53,6 +55,14 @@ final class BubblesGame: MarbleGame {
     func resize(radius: CGFloat) {
         self.radius = radius
         fit()
+        // The marbles were moved by the resize: no sweep may run from where they were.
+        last = [:]
+        // A bubble that is up stays on the screen at its new size, as drift would not bring it back while the marbles rest.
+        for index in bubbles.indices where bubbles[index].wait == nil {
+            let r = self.radius(of: bubbles[index]), x = columns(r), y = rows(r), c = bubbles[index].centre
+            bubbles[index].centre = CGPoint(x: min(max(c.x, x.lowerBound), x.upperBound), y: min(max(c.y, y.lowerBound), y.upperBound))
+            put(bubbles[index])
+        }
     }
 
     private func fit() {
@@ -64,16 +74,21 @@ final class BubblesGame: MarbleGame {
     }
 
     func step(_ marbles: [GameMarble], elapsed: TimeInterval) -> (award: String?, isBusy: Bool) {
+        let before = bubbles.map(\.centre), wasUp = bubbles.map { $0.wait == nil }
         for index in bubbles.indices { drift(index, clearOf: marbles, elapsed: elapsed) }
         var points = 0, longest = 0
         for (index, marble) in marbles.enumerated() {
             let start = last[index] ?? marble.centre
             last[index] = marble.centre
             if marble.isHeld { pops[index] = nil }
-            guard var popped = pops[index] else { continue }
+            // One that lies still hits nothing, whatever drifts onto it.
+            guard var popped = pops[index], hypot(marble.centre.x - start.x, marble.centre.y - start.y) > 0.2 else { continue }
             for hit in bubbles.indices where bubbles[hit].wait == nil {
+                // The way is the marble's against the bubble's, both as they moved this frame.
+                let centre = bubbles[hit].centre, was = wasUp[hit] ? before[hit] : centre
                 let reach = radius(of: bubbles[hit]) + marble.radius
-                guard GameGeometry.hitsBubble(from: start, to: marble.centre, centre: bubbles[hit].centre, reach: reach) else { continue }
+                let from = CGPoint(x: start.x - was.x, y: start.y - was.y), to = CGPoint(x: marble.centre.x - centre.x, y: marble.centre.y - centre.y)
+                guard GameGeometry.hitsBubble(from: from, to: to, centre: .zero, reach: reach) else { continue }
                 popped += 1
                 pop(hit, combo: popped)
                 points += popped * 100
@@ -126,8 +141,12 @@ final class BubblesGame: MarbleGame {
         shown.removeAllActions()
         shown.isHidden = false
         shown.opacity = 1
-        shown.scale = SCNVector3(0.01, 0.01, 1)
-        shown.runAction(.scale(to: 1, duration: 0.25))
+        if isCalm {
+            shown.scale = SCNVector3(1, 1, 1)
+        } else {
+            shown.scale = SCNVector3(0.01, 0.01, 1)
+            shown.runAction(.scale(to: 1, duration: 0.25))
+        }
     }
 
     /// The `combo`th of its toss: each is louder than the one before.
@@ -143,7 +162,11 @@ final class BubblesGame: MarbleGame {
         bubbles[index].wait = Self.regrowth
         let shown = bubbles[index].node
         shown.removeAllActions()
-        shown.runAction(.group([.scale(to: 1.4, duration: 0.15), .fadeOut(duration: 0.15)]))
+        if isCalm {
+            shown.isHidden = true
+        } else {
+            shown.runAction(.group([.scale(to: 1.4, duration: 0.15), .fadeOut(duration: 0.15)]))
+        }
     }
 
     private static let heat: [NSColor] = [.cyan, .green, .yellow, .orange, NSColor(srgbRed: 1, green: 0.3, blue: 0.2, alpha: 1), .magenta]

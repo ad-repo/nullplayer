@@ -79,7 +79,12 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
   height let in 18%, these 41%.
 - To the physics the hoop is two static balls, the rim's ends in the marbles' plane. They are built anew at each place: a body moved there would hit what it
   meets at that speed. Bubbles have no body.
-- A bank shot is read from the marble's own turn beside a wall, with no contact delegate.
+- A bank shot is read from the marble's own turn beside a wall, with no contact delegate. The turn may come in the frame before the
+  one that shows it, so both moves count towards how near the wall it was (`GameGeometry.bounces`).
+- A bubble is hit on the marble's way against the bubble's own drift. A marble that lies still hits nothing, whatever drifts onto it.
+- A resize moves the marbles: each game forgets their last places (no crossing or sweep runs across the jump), and a bubble that is up is put back on the screen.
+- Reduce Motion: a bubble pops and comes back with no animation (`isCalm`), and Hoops' net and rim stay still; the words stay.
+- Each score carries the session it was set in (`setGame(_:session:)`): the hi-score is kept whatever is on the screen, and the display takes only the current session's.
 - A test that puts a marble somewhere steps it there twice, or the jump reads as a bank shot.
 
 ## The live pictures

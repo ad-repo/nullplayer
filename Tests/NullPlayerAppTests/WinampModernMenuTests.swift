@@ -54,8 +54,12 @@ final class WinampModernMenuTests: XCTestCase {
     /// A toy's right-click menu starts with its own rows, and keeps the player's menu one level down.
     /// The games are for marbles. Their rows are never greyed out for want of marbles: ⇧⌘G would then fail on a menu built before the drop.
     func testOnlyMarblesHaveGames() throws {
+        // A window to drop, and no marbles yet: the drop is allowed, so the game rows must be enabled.
+        SoundEffectWindowController.show(.flanger)
+        defer { SoundEffectWindowController.openWindows.forEach { $0.close() } }
         let rows = MarbleMode.shared.rowsMenu().items
-        for title in ["Next Game", "Game"] { XCTAssertEqual(try XCTUnwrap(rows.first { $0.title == title }).isEnabled, rows[0].isEnabled) }
+        XCTAssertTrue(try XCTUnwrap(rows.first).isEnabled, "a drop is allowed")
+        for title in ["Next Game", "Game"] { XCTAssertTrue(try XCTUnwrap(rows.first { $0.title == title }).isEnabled, title) }
         XCTAssertFalse(MarbleMode.balloons.rowsMenu().items.contains { $0.title.contains("Game") })
     }
 

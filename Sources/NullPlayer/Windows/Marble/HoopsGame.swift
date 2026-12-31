@@ -45,6 +45,8 @@ final class HoopsGame: MarbleGame {
 
     func resize(radius: CGFloat) {
         self.radius = radius
+        // The marbles were moved by the resize: no crossing may be counted from where they were.
+        last = [:]
         guard let hoop else { return }
         let x = columns, y = rows
         build(at: CGPoint(x: min(max(hoop.x, x.lowerBound), x.upperBound), y: min(max(hoop.y, y.lowerBound), y.upperBound)))
@@ -55,8 +57,13 @@ final class HoopsGame: MarbleGame {
         var points = 0, isBanked = false, isClean = false
         for (index, marble) in marbles.enumerated() {
             let before = last[index]
-            guard !marble.isHeld, let before else {
+            guard !marble.isHeld else {
                 tosses[index] = nil
+                last[index] = (marble.centre, .zero)
+                continue
+            }
+            guard let before else {
+                // Nothing to measure from after a resize: this frame scores nothing, and the toss goes on.
                 last[index] = (marble.centre, .zero)
                 continue
             }

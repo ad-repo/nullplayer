@@ -19,9 +19,10 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     /// Follows the pointer and the Dock. Polled: a window that ignores the mouse is told nothing about it, and
     /// nothing announces the Dock.
     private var pointerWatch: Timer?
-    /// The game on the marbles, from the moment it is set. The world applies it a frame later, on the render thread; a score
-    /// from the game before is dropped here.
+    /// The game on the marbles, from the moment it is set. The world applies it a frame later, on the render thread.
     private(set) var game: MarbleGameKind?
+    /// Counts the games set here, so that a score from a game before (still on its way to the main queue) is dropped.
+    private var session = 0
     private let scoreboard = MarbleScoreboard()
 
     init(screen: NSScreen, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize, menu: @escaping () -> NSMenu,
@@ -60,12 +61,13 @@ final class MarbleOverlay: NSPanel, StandInPanel {
                 #endif
             }
         }
-        world.onScore = { [weak self] scored, score, award in
+        world.onScore = { [weak self] scored, score, award, session in
             DispatchQueue.main.async {
-                // One from the game before this one may still have been on its way.
-                guard let self, self.game == scored else { return }
-                self.scoreboard.show(score)
+                // Earned whatever is on the screen now, so it is kept even if the game was ended before this arrived.
                 if score > scored.best { scored.best = score }
+                // Only the game on the screen shows it.
+                guard let self, session == self.session else { return }
+                self.scoreboard.show(score)
                 #if DEBUG
                 NSLog("Marble: %@ %d, %@", scored.title, score, award)
                 #endif
@@ -116,7 +118,8 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     /// Starts a game from nothing, or with nil ends the one there.
     func setGame(_ kind: MarbleGameKind?) {
         game = kind
-        world.setGame(kind)
+        session += 1
+        world.setGame(kind, session: session)
         marbleView.isRunning = true
         guard let kind else {
             scoreboard.stop()

@@ -69,11 +69,13 @@ enum GameGeometry {
     }
 
     /// Whether a marble that went `before` in one frame and `after` in the next came off a side or the top of `size` in between.
+    /// The turn may have come in the frame before, with the marble going out again as far as `after`, so both moves count
+    /// towards how near the wall it was.
     static func bounces(before: CGVector, after: CGVector, at centre: CGPoint, radius: CGFloat, in size: CGSize) -> Bool {
-        func near(_ gap: CGFloat, _ speed: CGFloat) -> Bool { gap - radius < abs(speed) + 4 }
-        return (before.dx < 0 && after.dx > 0 && near(centre.x, before.dx))
-            || (before.dx > 0 && after.dx < 0 && near(size.width - centre.x, before.dx))
-            || (before.dy > 0 && after.dy < 0 && near(size.height - centre.y, before.dy))
+        func near(_ gap: CGFloat, _ speed: CGFloat) -> Bool { gap - radius < speed + 4 }
+        return (before.dx < 0 && after.dx > 0 && near(centre.x, abs(before.dx) + abs(after.dx)))
+            || (before.dx > 0 && after.dx < 0 && near(size.width - centre.x, abs(before.dx) + abs(after.dx)))
+            || (before.dy > 0 && after.dy < 0 && near(size.height - centre.y, abs(before.dy) + abs(after.dy)))
     }
 
     /// A random place in `x` and `y` that `isFree`, or the last one tried on a crowded screen.
