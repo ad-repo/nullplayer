@@ -9,12 +9,17 @@ final class MarbleScoreboard: CALayer {
     /// The digits run up to the score rather than jump there.
     private var shown = 0, target = 0, record = 0, step = 1
     private var run: Timer?
+    /// Reduce Motion: the digits jump rather than run, and the score does not bump.
+    private var isCalm = false
     private static let red = NSColor(srgbRed: 1, green: 0.25, blue: 0.3, alpha: 1)
 
+    /// Whether the digits are running up to a score now.
+    var isCounting: Bool { run?.isValid ?? false }
+
     /// A new game: nothing scored, `record` to beat, and `hint` for what to do.
-    func begin(width: CGFloat, scale: CGFloat, record: Int, hint: String) {
-        run?.invalidate()
-        (shown, target, self.record) = (0, 0, record)
+    func begin(width: CGFloat, scale: CGFloat, record: Int, hint: String, isCalm: Bool) {
+        stop()
+        (shown, target, self.record, self.isCalm) = (0, 0, record, isCalm)
         quietly {
             let middle = width / 2, column: CGFloat = 220
             for (index, label) in labels.enumerated() {
@@ -43,7 +48,7 @@ final class MarbleScoreboard: CALayer {
         target = total
         step = max((total - shown) / 12, 1)
         quietly { write(total > record && record > 0 ? "NEW HI-SCORE!" : "", 16, .systemYellow, on: message) }
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        guard !isCalm else {
             shown = total
             return quietly(draw)
         }
@@ -60,6 +65,12 @@ final class MarbleScoreboard: CALayer {
         }
         RunLoop.main.add(timer, forMode: .common)
         run = timer
+    }
+
+    /// Stops the digits running on, for when the scoreboard leaves the marbles' view.
+    func stop() {
+        run?.invalidate()
+        run = nil
     }
 
     private func draw() {

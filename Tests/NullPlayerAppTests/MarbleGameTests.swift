@@ -35,6 +35,8 @@ final class MarbleGameTests: XCTestCase {
         XCTAssertTrue(GameGeometry.hitsBubble(from: CGPoint(x: 300, y: 500), to: CGPoint(x: 700, y: 500), centre: centre, reach: 50))
         XCTAssertFalse(GameGeometry.hitsBubble(from: CGPoint(x: 300, y: 560), to: CGPoint(x: 700, y: 560), centre: centre, reach: 50))
         XCTAssertFalse(GameGeometry.hitsBubble(from: CGPoint(x: 510, y: 500), to: CGPoint(x: 700, y: 500), centre: centre, reach: 50))
+        let still = CGPoint(x: 460, y: 500)
+        XCTAssertFalse(GameGeometry.hitsBubble(from: still, to: still, centre: centre, reach: 50), "a bubble drifted onto a marble at rest")
     }
 
     // MARK: - Hoops
@@ -116,6 +118,21 @@ final class MarbleGameTests: XCTestCase {
             step(renderer, seconds: GameEffects.length + 0.2)
             XCTAssertEqual(effects.node.childNodes.count, 0)
         }
+    }
+
+    /// The digits run on only while the scoreboard is up: stopping it ends their timer, and Reduce Motion never starts one.
+    func testTheScoreboardStopsCountingWhenItLeaves() {
+        let board = MarbleScoreboard()
+        board.begin(width: size.width, scale: 2, record: 0, hint: "Toss", isCalm: false)
+        board.show(500)
+        XCTAssertTrue(board.isCounting)
+        board.stop()
+        XCTAssertFalse(board.isCounting)
+
+        let calm = MarbleScoreboard()
+        calm.begin(width: size.width, scale: 2, record: 0, hint: "Toss", isCalm: true)
+        calm.show(500)
+        XCTAssertFalse(calm.isCounting)
     }
 
     func testScoresHaveSixDigits() {

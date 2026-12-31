@@ -1,17 +1,6 @@
 import AppKit
 import SceneKit
 
-/// The games' lettering: Silkscreen, the pixel font the app comes with.
-enum ArcadeFont {
-    private static let descriptor: CTFontDescriptor? = BundleHelper.url(forResource: "Silkscreen-Regular", withExtension: "ttf", subdirectory: "Fonts")
-        .flatMap { CTFontManagerCreateFontDescriptorsFromURL($0 as CFURL) as? [CTFontDescriptor] }?.first
-
-    /// Its pixels are whole at multiples of 8.
-    static func font(_ size: CGFloat) -> NSFont {
-        descriptor.map { CTFontCreateWithFontDescriptor($0, size, nil) as NSFont } ?? .monospacedSystemFont(ofSize: size, weight: .heavy)
-    }
-}
-
 /// What a score sets off: sparks, a shock ring and words that jump up. Each piece takes itself away within `length`. Render thread only; in points.
 final class GameEffects {
     static let length: TimeInterval = 0.9
@@ -62,7 +51,7 @@ final class GameEffects {
     func rush(at centre: CGPoint, halfWidth: CGFloat, colour: NSColor) {
         guard !isCalm else { return }
         for index in 0..<9 {
-            let streak = plane(1, colour: colour)
+            let streak = plane(MarbleWorld.scale, colour: colour)
             streak.scale = SCNVector3(0.04, halfWidth * .random(in: 0.5...1.1) / MarbleWorld.scale, 1)
             let x = centre.x + halfWidth * 0.8 * (CGFloat(index) / 4 - 1)
             streak.position = place(CGPoint(x: x, y: centre.y + halfWidth * 0.7), 2.6)
@@ -79,7 +68,7 @@ final class GameEffects {
     func shout(_ words: String, at centre: CGPoint, height: CGFloat, colour: NSColor) {
         guard let picture = Self.lettering(words, height: height, colour: colour) else { return }
         let width = CGFloat(picture.width) / 2, tall = CGFloat(picture.height) / 2
-        let sign = plane(1, colour: .white, picture: picture)
+        let sign = plane(MarbleWorld.scale, colour: .white, picture: picture)
         (sign.geometry as? SCNPlane)?.width = width / MarbleWorld.scale
         (sign.geometry as? SCNPlane)?.height = tall / MarbleWorld.scale
         // On the screen, and below the scoreboard.
@@ -101,8 +90,9 @@ final class GameEffects {
 
     private func place(_ point: CGPoint, _ z: CGFloat) -> SCNVector3 { SCNVector3(point.x / MarbleWorld.scale, point.y / MarbleWorld.scale, z) }
 
+    /// A square `side` points across, `MarbleWorld.scale` for one scene unit.
     private func plane(_ side: CGFloat, colour: NSColor, picture: CGImage? = nil) -> SCNNode {
-        let length = side == 1 ? 1 : side / MarbleWorld.scale
+        let length = side / MarbleWorld.scale
         let shape = SCNPlane(width: length, height: length), material = SCNMaterial()
         material.lightingModel = .constant
         material.diffuse.contents = picture ?? colour

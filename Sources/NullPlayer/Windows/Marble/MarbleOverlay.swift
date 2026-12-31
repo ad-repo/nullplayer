@@ -19,7 +19,9 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     /// Follows the pointer and the Dock. Polled: a window that ignores the mouse is told nothing about it, and
     /// nothing announces the Dock.
     private var pointerWatch: Timer?
-    private var game: MarbleGameKind?
+    /// The game on the marbles, from the moment it is set. The world applies it a frame later, on the render thread; a score
+    /// from the game before is dropped here.
+    private(set) var game: MarbleGameKind?
     private let scoreboard = MarbleScoreboard()
 
     init(screen: NSScreen, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize, menu: @escaping () -> NSMenu,
@@ -116,9 +118,13 @@ final class MarbleOverlay: NSPanel, StandInPanel {
         game = kind
         world.setGame(kind)
         marbleView.isRunning = true
-        guard let kind else { return scoreboard.removeFromSuperlayer() }
+        guard let kind else {
+            scoreboard.stop()
+            return scoreboard.removeFromSuperlayer()
+        }
         scoreboard.frame = CGRect(x: 0, y: area.height - MarbleScoreboard.height, width: area.width, height: MarbleScoreboard.height)
-        scoreboard.begin(width: area.width, scale: backingScaleFactor, record: kind.best, hint: kind.hint)
+        scoreboard.begin(width: area.width, scale: backingScaleFactor, record: kind.best, hint: kind.hint,
+                         isCalm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         marbleView.layer?.addSublayer(scoreboard)
         announce("\(kind.title). \(kind.hint)")
     }

@@ -30,7 +30,8 @@ window, showing that window live. Off by default (When Idle ▸ Off). It knows n
 | `MarbleLens.swift` | From the world to the screen and back: flat, or with depth for the balloons |
 | `MarbleGame.swift` | The games: `MarbleGameKind` (names, order), the `MarbleGame` protocol, `GameGeometry` |
 | `HoopsGame.swift`, `BubblesGame.swift` | One game each: its targets, rules and looks |
-| `GameEffects.swift` | What a score sets off: sparks, shock ring, streaks, words; the arcade lettering (`ArcadeFont`, Silkscreen) |
+| `GameEffects.swift` | What a score sets off: sparks, shock ring, streaks, words |
+| `ArcadeFont.swift` | The games' lettering, Silkscreen |
 | `MarbleScoreboard.swift` | The arcade scoreboard over the marbles: rolling digits, hi-score |
 | `DockShape.swift` | Where the Dock is: `poll()`, called once a frame |
 

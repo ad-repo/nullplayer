@@ -12,7 +12,7 @@ final class HoopsGame: MarbleGame {
     private(set) var score = 0
     /// The hoop's middle; nil until the first frame, which has the marbles to keep clear of.
     private(set) var hoop: CGPoint?
-    /// Half its width inside, by the largest marble's radius, whatever the marble size. At 2 the game was too hard (the user, 2026-12-30).
+    /// Half its width inside, by the largest marble's radius, whatever the marble size. 2 was too hard in playtesting.
     var halfWidth: CGFloat { radius * 3.5 }
 
     private struct Toss {
@@ -95,8 +95,9 @@ final class HoopsGame: MarbleGame {
     private func move(clearOf marbles: [GameMarble]) {
         let old = hoop, reach = halfWidth + pipe * 2
         build(at: GameGeometry.place(x: columns, y: rows) { place in
-            old.map { hypot($0.x - place.x, $0.y - place.y) > 200 } ?? true
-                && marbles.allSatisfy { hypot($0.centre.x - place.x, $0.centre.y - place.y) > reach + $0.radius }
+            let farFromOld = (old.map { hypot($0.x - place.x, $0.y - place.y) > 200 }) ?? true
+            let clearOfMarbles = marbles.allSatisfy { hypot($0.centre.x - place.x, $0.centre.y - place.y) > reach + $0.radius }
+            return farFromOld && clearOfMarbles
         })
         stand.opacity = 0
         stand.runAction(.fadeIn(duration: 0.15))
@@ -115,20 +116,25 @@ final class HoopsGame: MarbleGame {
         effects.shout("+\(points)", at: CGPoint(x: hoop.x, y: hoop.y + halfWidth * 0.9 - 20), height: 40, colour: hot)
         guard !isCalm else { return }
         // The net is dragged down by the marble and whips back; the rim gives and springs.
-        func net(_ wide: CGFloat, _ long: CGFloat, _ time: TimeInterval) -> SCNAction {
-            .customAction(duration: time) { [from = Box(SCNVector3(1, 1, 1))] node, now in
-                if now == 0 { from.value = node.scale }
+        // Each stretch starts where the last ended (width, then length; the depth goes with the width).
+        func stretch(from: CGSize, to: CGSize, time: TimeInterval) -> SCNAction {
+            .customAction(duration: time) { node, now in
                 let share = now / time, ease = share * (2 - share)
-                node.scale = SCNVector3(from.value.x + (wide - from.value.x) * ease, from.value.y + (long - from.value.y) * ease, from.value.z + (wide - from.value.z) * ease)
+                let wide = from.width + (to.width - from.width) * ease
+                node.scale = SCNVector3(wide, from.height + (to.height - from.height) * ease, wide)
             }
         }
-        self.net.runAction(.sequence([net(0.72, 1.75, 0.13), net(1.18, 0.6, 0.12), net(0.92, 1.25, 0.11), net(1.04, 0.92, 0.1), net(1, 1, 0.1)]))
+        let stretches = [CGSize(width: 0.72, height: 1.75), CGSize(width: 1.18, height: 0.6), CGSize(width: 0.92, height: 1.25),
+                         CGSize(width: 1.04, height: 0.92), CGSize(width: 1, height: 1)]
+        let times: [TimeInterval] = [0.13, 0.12, 0.11, 0.1, 0.1]
+        var from = CGSize(width: 1, height: 1)
+        var steps: [SCNAction] = []
+        for (to, time) in zip(stretches, times) {
+            steps.append(stretch(from: from, to: to, time: time))
+            from = to
+        }
+        self.net.runAction(.sequence(steps))
         rim.runAction(.sequence([.moveBy(x: 0, y: -0.14, z: 0, duration: 0.07), .moveBy(x: 0, y: 0.2, z: 0, duration: 0.09), .moveBy(x: 0, y: -0.06, z: 0, duration: 0.08)]))
-    }
-
-    private final class Box {
-        var value: SCNVector3
-        init(_ value: SCNVector3) { self.value = value }
     }
 
     /// Built anew each time: a body that is moved there in one step would hit what it meets as hard as it went.
