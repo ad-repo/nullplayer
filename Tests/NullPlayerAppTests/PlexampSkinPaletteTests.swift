@@ -3,14 +3,22 @@ import XCTest
 
 /// P11: NullPlayer's windows wear colours read from the Plexamp skin on screen.
 final class PlexampSkinPaletteTests: XCTestCase {
+    /// The style a skin file's window wears with its settings at their defaults.
+    private func windowStyle(ofSkinAt url: URL, cover: CGImage? = nil) throws -> SkinnedSurfaceStyle {
+        let suite = "PlexampPaletteTest"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        return PlexampSkinPalette.windowStyle(for: try PlexampSkin(url: url).package, settings: PlexampSkinSettingsStore(defaults: defaults), cover: cover)
+    }
+
     func testTwoSkinsGiveDifferentLegibleStyles() throws {
         let folder = PlexampCorpus.folder
         guard FileManager.default.fileExists(atPath: folder.appendingPathComponent("wheel.json").path),
               FileManager.default.fileExists(atPath: folder.appendingPathComponent("amp.json").path) else {
             throw XCTSkip("no Plexamp corpus")
         }
-        let wheel = PlexampSkinPalette.windowStyle(for: try PlexampSkin(url: folder.appendingPathComponent("wheel.json")))
-        let amp = PlexampSkinPalette.windowStyle(for: try PlexampSkin(url: folder.appendingPathComponent("amp.json")))
+        let wheel = try windowStyle(ofSkinAt: folder.appendingPathComponent("wheel.json"))
+        let amp = try windowStyle(ofSkinAt: folder.appendingPathComponent("amp.json"))
         XCTAssertNotEqual(wheel, PlexampSkinPalette.neutral)
         XCTAssertNotEqual(amp, PlexampSkinPalette.neutral)
         XCTAssertNotEqual(wheel, amp)
@@ -34,7 +42,7 @@ final class PlexampSkinPaletteTests: XCTestCase {
             throw XCTSkip("no Plexamp corpus")
         }
         for url in [nano, gba] {
-            let ground = PlexampSkinPalette.windowStyle(for: try PlexampSkin(url: url)).background.usingColorSpace(.sRGB)!
+            let ground = try windowStyle(ofSkinAt: url).background.usingColorSpace(.sRGB)!
             XCTAssertGreaterThan(ground.blueComponent - ground.redComponent, 0.3, "\(url.lastPathComponent) wears its blue")
         }
     }
@@ -49,15 +57,24 @@ final class PlexampSkinPaletteTests: XCTestCase {
         canvas.setFillColor(CGColor(srgbRed: 0.1, green: 0.6, blue: 0.2, alpha: 1))
         canvas.fill(CGRect(x: 0, y: 0, width: 60, height: 60))
         let cover = canvas.makeImage()
-        let settings = PlexampSkinSettingsStore(defaults: try XCTUnwrap(UserDefaults(suiteName: "PlexampTintTest")))
-        func style(_ package: PlexampSkinPackage, _ cover: CGImage?) throws -> SkinnedSurfaceStyle {
-            try XCTUnwrap(PlexampSkinPalette.windowStyle(for: package, settings: settings, cover: cover))
+        let suite = "PlexampTintTest"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let settings = PlexampSkinSettingsStore(defaults: defaults)
+        func style(_ package: PlexampSkinPackage, _ cover: CGImage?) -> SkinnedSurfaceStyle {
+            PlexampSkinPalette.windowStyle(for: package, settings: settings, cover: cover)
         }
         let tinted = package("=art0", []), plain = package("#802020", [["type": "art", "style": ["width": 200, "height": 200]]])
-        let ground = try XCTUnwrap(try style(tinted, cover).background.usingColorSpace(.sRGB))
+        let ground = try XCTUnwrap(style(tinted, cover).background.usingColorSpace(.sRGB))
         XCTAssertGreaterThan(ground.greenComponent - ground.redComponent, 0.3, "the skin's ground is the cover's green")
-        XCTAssertNotEqual(try style(tinted, nil).background, ground)
-        XCTAssertEqual(try style(plain, cover), try style(plain, nil), "a cover shown as a picture colours no window")
+        XCTAssertNotEqual(style(tinted, nil).background, ground)
+        XCTAssertEqual(style(plain, cover), style(plain, nil), "a cover shown as a picture colours no window")
+        // A colour the listener chose in the skin's settings.
+        var chosen = package("=red > 0.5 ? #802020 : #204080", [])
+        chosen.json["settings"] = [["key": "red", "type": "bool", "label": "Red", "default": 0]]
+        let before = style(chosen, nil).background
+        settings.set(["red": 1], skin: chosen.name)
+        XCTAssertNotEqual(style(chosen, nil).background, before)
     }
 
     /// The cover's palette skips its black ground, as Plexamp's does for the oracle's cover (ProbeD: art0

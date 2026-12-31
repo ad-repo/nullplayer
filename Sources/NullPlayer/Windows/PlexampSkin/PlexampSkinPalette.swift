@@ -1,8 +1,8 @@
 import AppKit
 import Metal
 
-/// A Plexamp skin as the window presents it: the skin, and the style NullPlayer's own windows wear
-/// beside it, worked out as it loads (off the main thread, before any view holds the skin).
+/// A Plexamp skin as the window presents it: the skin, and the style NullPlayer's own windows wear beside it
+/// with no cover, worked out as it loads (off the main thread, before any view holds the skin).
 struct PlexampPresentedSkin {
     let skin: PlexampSkin
     let style: SkinnedSurfaceStyle
@@ -14,7 +14,7 @@ struct PlexampPresentedSkin {
         self.skin = skin
         let shaders = MTLCreateSystemDefaultDevice().map { PlexampShaderPipelines.shared.warm(skin, device: $0) } ?? []
         problems = skin.fileProblems() + shaders
-        style = PlexampSkinPalette.windowStyle(for: skin)
+        style = PlexampSkinPalette.windowStyle(for: skin.package, settings: PlexampSkinSettingsStore(), cover: nil)
     }
 }
 
@@ -38,14 +38,6 @@ enum PlexampSkinPalette {
     /// The size the player is drawn at to be read: the phone shape every skin is written for first.
     static let sampleSize = CGSize(width: 390, height: 760)
 
-    static func windowStyle(for skin: PlexampSkin) -> SkinnedSurfaceStyle {
-        let stage = PlexampSkinStage(skin: skin)
-        // In the theme the window draws it in (`PlexampSkinHost`): Canon's paper is cream only in the light one.
-        PlexampSkinHost.applyTheme(to: stage.machine)
-        guard let drawn = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return neutral }
-        return SkinnedSurfaceStyle(roles: roles(drawn: drawn, scene: scene)).wearing(face: drawn)
-    }
-
     /// The style beside `cover`, with the listener's choices in the skin's settings: what the cover changes of the skin's own
     /// drawing, and not the cover itself, which is only a picture on most (Wheel's white stays white).
     ///
@@ -53,20 +45,15 @@ enum PlexampSkinPalette {
     /// - **text**: as the skin now sets it;
     /// - **selection**: the most vivid colour with the cover's palette given but the cover not drawn, where that moves it.
     ///
-    /// Off the main thread, on machines of its own.
-    static func windowStyle(for package: PlexampSkinPackage, settings: PlexampSkinSettingsStore, cover: CGImage?) -> SkinnedSurfaceStyle? {
+    /// Off the main thread, on machines of its own. A skin that cannot be drawn gets `neutral`, and so does a cancelled task,
+    /// whose style is worn by nobody.
+    static func windowStyle(for package: PlexampSkinPackage, settings: PlexampSkinSettingsStore, cover: CGImage?) -> SkinnedSurfaceStyle {
         func draw(palette: CGImage?, picture: CGImage?) -> (image: CGImage, scene: PlexampScene)? {
-            guard let skin = try? PlexampSkin(package: package) else { return nil }
+            guard !Task.isCancelled, let skin = try? PlexampSkin(package: package) else { return nil }
             settings.apply(to: skin)
-            let stage = PlexampSkinStage(skin: skin)
-            PlexampSkinHost.applyTheme(to: stage.machine)
-            stage.machine.inputs["artCurrent"] = .bool(palette != nil)
-            stage.content.cover = picture
-            stage.applyPalette(of: palette)
-            guard let image = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return nil }
-            return (image, scene)
+            return render(skin, palette: palette, picture: picture)
         }
-        guard let plain = draw(palette: nil, picture: nil) else { return nil }
+        guard let plain = draw(palette: nil, picture: nil) else { return neutral }
         let own = roles(drawn: plain.image, scene: plain.scene)
         guard let cover, let tinted = draw(palette: cover, picture: nil), let whole = draw(palette: cover, picture: cover) else {
             return SkinnedSurfaceStyle(roles: own).wearing(face: plain.image)
@@ -78,6 +65,18 @@ enum PlexampSkinPalette {
                          accent: isAccented ? accent : own.selectionBackground)
         // A ground made of the cover is no metal, however grey the cover.
         return isMoved ? SkinnedSurfaceStyle(roles: worn) : SkinnedSurfaceStyle(roles: worn).wearing(face: plain.image)
+    }
+
+    /// The frame of `skin` at the sample size, in the theme the window draws it in (`PlexampSkinHost`): Canon's paper is cream
+    /// only in the light one.
+    private static func render(_ skin: PlexampSkin, palette: CGImage?, picture: CGImage?) -> (image: CGImage, scene: PlexampScene)? {
+        let stage = PlexampSkinStage(skin: skin)
+        PlexampSkinHost.applyTheme(to: stage.machine)
+        stage.machine.inputs["artCurrent"] = .bool(palette != nil)
+        stage.content.cover = picture
+        stage.applyPalette(of: palette)
+        guard let image = stage.frame(window: sampleSize, pixelRatio: 1), let scene = stage.lastScene else { return nil }
+        return (image, scene)
     }
 
     /// Whether two colours are told apart at a glance, against how bright they are: a cover's tint of 0.05 is plain on

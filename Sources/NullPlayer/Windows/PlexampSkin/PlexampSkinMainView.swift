@@ -35,9 +35,6 @@ final class PlexampSkinMainView: NSView {
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
     /// Told the skin's name and its kept variables (`PlexampMachine.kept`) whenever one of them changes.
-    /// The cover drawn, and a call once it is another.
-    var cover: CGImage? { host.shownCover }
-    var onCover: (() -> Void)? { didSet { host.onCover = onCover } }
     var onKept: ((_ skin: String, _ values: [String: Double]) -> Void)?
     private var lastKept: [String: Double] = [:]
 
