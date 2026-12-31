@@ -26,15 +26,19 @@ extension PlexampSkinMainView {
     func viewPoint(_ event: NSEvent) -> NSPoint {
         let point = convert(event.locationInWindow, from: nil)
         guard let meshes = shown?.meshes, !meshes.isEmpty else { return point }
-        // A drag that leaves the shape goes on along the part it began on.
+        // A drag that leaves the shape goes on along the part it began on (`takeGrip`).
         let isDrag = event.type == .leftMouseDragged || event.type == .leftMouseUp
-        let found = meshes.flat(at: point, held: isDrag ? grip : nil)
-        if event.type == .leftMouseDown { grip = found?.grip }
-        return found?.point ?? Self.nowhere
+        return meshes.flat(at: point, held: isDrag ? grip : nil)?.point ?? Self.nowhere
+    }
+
+    /// A press takes hold of the part of the shape under it, which the drag that follows keeps.
+    func takeGrip(_ event: NSEvent) {
+        grip = shown?.meshes.flat(at: convert(event.locationInWindow, from: nil), held: nil)?.grip
     }
 
     private func shapePointer(_ event: NSEvent) -> PlexampShapePointer {
         let point = convert(event.locationInWindow, from: nil)
+        // Not from the event's place in the window: the window grows as a piece is dragged, and an event queued before that would be off by as much.
         return PlexampShapePointer(point: point, screen: NSEvent.mouseLocation, time: event.timestamp, clicks: event.type == .leftMouseDown ? event.clickCount : 1,
                                    on: shown?.meshes.top(at: point).map { ($0.grip.mesh, $0.point) }, player: playerSize, canSeek: host.canSeek)
     }

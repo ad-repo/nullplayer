@@ -192,10 +192,14 @@ final class PlexampScatter: PlexampShapeMotion {
             }, PlexampShapeMesh.grid(columns: 1, rows: 1))
         }
         if showsObjects {
-            return [PlexampPlane.Kind.player, .queue].map { mesh(.halo, area, down: 0, $0) } + [.player, .queue].map { mesh(.plane, area, down: 0, $0) }
+            let made = [PlexampPlane.Kind.player, .queue].map { mesh(.halo, area, down: 0, $0) } + [.player, .queue].map { mesh(.plane, area, down: 0, $0) }
+            assert(made.count == perPiece, "piece(ofMesh:) counts \(perPiece) meshes a piece")
+            return made
         }
         let reach = PlexampShapeMesh.haloReach
-        return [mesh(.cast(area, radius: radius), area.insetBy(dx: -reach, dy: -reach), down: Self.drop), mesh(.panel(area, radius: radius), area, down: 0)]
+        let made = [mesh(.cast(area, radius: radius), area.insetBy(dx: -reach, dy: -reach), down: Self.drop), mesh(.panel(area, radius: radius), area, down: 0)]
+        assert(made.count == perPiece, "piece(ofMesh:) counts \(perPiece) meshes a piece")
+        return made
     }
 
     // MARK: - Where the pieces were left
@@ -252,12 +256,15 @@ extension PlexampScatter {
             found.append(r.intersection(player))
         }
         // What lies on another is one piece with it.
-        while let (i, j) = pair(found, where: { area($0.intersection($1)) > min(area($0), area($1)) * 0.15 }) { join(&found, i, j) }
+        func joinOverlaps() {
+            while let (i, j) = pair(found, where: { area($0.intersection($1)) > min(area($0), area($1)) * 0.15 }) { join(&found, i, j) }
+        }
+        joinOverlaps()
         while found.count > most {
             let i = found.indices.min { area(found[$0]) < area(found[$1]) }!
             let j = found.indices.filter { $0 != i }.min { area(found[$0].union(found[i])) - area(found[$0]) < area(found[$1].union(found[i])) - area(found[$1]) }!
             join(&found, min(i, j), max(i, j))
-            while let (i, j) = pair(found, where: { area($0.intersection($1)) > min(area($0), area($1)) * 0.15 }) { join(&found, i, j) }
+            joinOverlaps()
         }
         // What such a layer shows between the pieces, Baize's table or Amrta's cover, is a piece too; the plain ground beside a cover is not.
         while hasLayer, found.count < most + 2, let gap = largestGap(in: player, between: found), area(gap) > whole * 0.12, gap.width > player.width * 0.45, gap.height > 60 { found.append(gap) }

@@ -11,7 +11,7 @@ enum PlexampSkinShapeMenu {
 
     /// Nil while no skin is worn, and where Boxed is the only shape there is.
     static func menu() -> NSMenu? {
-        guard let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController,
+        guard let controller = WindowManager.shared.plexampController,
               let skin = controller.wornSkinName, let chosen = controller.chosenShape else { return nil }
         let menu = NSMenu()
         for shape in PlexampSkinShape.allCases {

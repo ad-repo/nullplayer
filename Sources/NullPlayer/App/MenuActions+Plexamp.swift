@@ -19,7 +19,7 @@ extension MenuActions {
         // The window style is read from a frame drawn in the theme, and that frame is drawn through the skin's own
         // machine, which the live view is drawing with. Recomputing it in place would race that view, so the skin
         // is loaded afresh (off the main thread) instead of only the palette being redone.
-        (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.reloadSelectedSkin()
+        WindowManager.shared.plexampController?.reloadSelectedSkin()
     }
 
     @objc func loadPlexampSkinFromFile() { PlexampSkinMainWindowController.loadSkinFromFile() }
@@ -33,24 +33,24 @@ extension MenuActions {
     /// A Shape row: its `representedObject` is the shape's raw value.
     @objc func setPlexampSkinShape(_ sender: NSMenuItem) {
         guard let shape = (sender.representedObject as? String).flatMap(PlexampSkinShape.init),
-              let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController else { return }
+              let controller = WindowManager.shared.plexampController else { return }
         controller.chooseShape(shape)
     }
 
     /// Turn Over, Close the Sleeve: the worn shape's other side.
     @objc func turnPlexampSkinShape() {
-        (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.turnShape()
+        WindowManager.shared.plexampController?.turnShape()
     }
 
     /// Unbox the Pieces: the Scatter's, with the skin's background or without.
     @objc func togglePlexampScatterUnboxed() {
-        (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.toggleScatterUnboxed()
+        WindowManager.shared.plexampController?.toggleScatterUnboxed()
     }
 
     /// Next Shape and Previous Shape: its `representedObject` is 1 or -1.
     @objc func stepPlexampSkinShape(_ sender: NSMenuItem) {
         guard let step = sender.representedObject as? Int,
-              let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController,
+              let controller = WindowManager.shared.plexampController,
               let skin = controller.wornSkinName, let worn = controller.chosenShape else { return }
         controller.chooseShape(worn.neighbour(step, for: skin))
     }
@@ -64,12 +64,12 @@ extension MenuActions {
     /// A Skin Settings row: its `representedObject` is the setting's key and the value it sets.
     @objc func setPlexampSkinSetting(_ sender: NSMenuItem) {
         guard let pick = sender.representedObject as? [String: Double], let (key, value) = pick.first,
-              let controller = WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController else { return }
+              let controller = WindowManager.shared.plexampController else { return }
         controller.setSkinSetting(key, to: value)
     }
 
     @objc func resetPlexampSkinSettings() {
-        (WindowManager.shared.mainWindowController as? PlexampSkinMainWindowController)?.resetSkinSettings()
+        WindowManager.shared.plexampController?.resetSkinSettings()
     }
 
     /// The skins site, where people's skins are shared as `.plexampskin` downloads.

@@ -121,7 +121,8 @@ and place in the stack. Pressing one on no control lifts it to the top and drags
   fitted when it is let go, with the player's own frame staying put. A piece goes 480 points out at most.
 - **Where they were left** is kept for each skin (`plexampScatter.<skin>`) by a piece's middle as a share of the player, so it
   holds at another size: a kept offset is brought within reach (`reach`) when it is cut again. The cut is looked over once a second
-  and redone only when the layout changed.
+  and redone only when the layout changed. Measured 2026-12-31 over the 101 corpus skins (debug build, `areas(of:)`): 0.4 ms a cut on average,
+  3.1 ms at worst, at most 10 pieces, so it is not cached.
 - **Unbox the Pieces** in the Shape menu (`isUnboxed`) shows each piece as Unboxed does: its objects in their halo, no background, no
   shadow. One choice for every skin; Bleeding Edge and Splat keep theirs, being all background.
 - **Closing one:** the piece under the pointer has a ✕ on its top right corner (`PlexampPieceClose`). It stays closed for that
@@ -169,8 +170,8 @@ row would be missed between its words and the click go to the app behind. Not un
 - **A slow skin doesn't hold the shape up** (`PlexampTurns`): at a tick that finds the skin's frame still being drawn, a shape turned by hand is
   drawn alone, with the skin as last painted, and that frame's own picture is dropped when it is in. Measured on Apollonian (18 ms a frame,
   debug build): the shape at 58 fps, the skin at 50. Holding the skin still instead was tried and disliked. `PLEXAMP_FRAME_LOG` logs these as `PLEXAMP_TURN`.
-- Reading the outline and the strip's place takes some 80 and 150 ms in a debug build, so both are read once for a still shape
-  (`readOutline`, `controlsPlaced`), and never as it is grabbed.
+- Reading the outline takes some 80 ms (an earlier measure) and the strip's place (`spot`) some 6 ms in a debug build (measured 2026-12-31 at 960×640), so both are read once for a still shape
+  (`readOutline`, `controlsPlaced`), and never as it is grabbed. A window moved by a drag re-reads the strip's place only if its place changed (`onlyIfMoved`).
 - A frame is shown when its planes or its meshes differ from the last's. A shape that moves by itself (`motion`) has to give
   the same meshes twice running once it is still, or the skin never rests.
 - Only `Paint.plane` and `.panel` lead the pointer to the player (`isPlayer`); grounds, halos and lines are passed over.

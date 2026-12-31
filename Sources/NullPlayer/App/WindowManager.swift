@@ -7519,7 +7519,7 @@ class WindowManager {
         return ModeDependentLayoutSnapshot(
             // A shaped Plexamp player's window is its player with the room round it: the player is what a switch keeps.
             main: snap(mainWindowController?.window?.isVisible == true, mainWindowController?.window,
-                       frame: (mainWindowController as? PlexampSkinMainWindowController)?.frameForPersistence),
+                       frame: plexampController?.frameForPersistence),
             playlist: snap(isPlaylistVisible || held(playlistWindowController?.window), playlistWindowController?.window),
             equalizer: snap(isEqualizerVisible || held(equalizerWindow), equalizerWindow),
             // Library stores its position frame for restoration after the rebuild.

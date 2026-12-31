@@ -5,6 +5,7 @@ import AppKit
 /// `gesture` is made here, in one place per event.
 extension PlexampSkinMainView {
     override func mouseDown(with event: NSEvent) {
+        takeGrip(event)
         if shape.takesDrags, event.modifierFlags.contains(.command) {
             window?.performDrag(with: event)
             return

@@ -54,7 +54,7 @@ final class PlexampFrameState: @unchecked Sendable {
 
     /// A frame in planes drawn on a shape's meshes, for a window of `window` points round a player of `player`.
     func surface(_ planes: PlexampPlanes, on meshes: [PlexampShapeMesh], player: CGSize, window: CGSize, pixelRatio: Double) -> IOSurface? {
-        guard let shapes, let surface = freeSurface(width: Int((window.width * pixelRatio).rounded()), height: Int((window.height * pixelRatio).rounded())),
+        guard let shapes, let surface = freeSurface(width: PlexampValue.pixels((window.width * pixelRatio).rounded()), height: PlexampValue.pixels((window.height * pixelRatio).rounded())),
               shapes.draw(planes, on: meshes, player: player, window: window, into: surface) else { return nil }
         return surface
     }
