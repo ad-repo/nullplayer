@@ -331,4 +331,17 @@ private final class PlexampSkinWindow: NSWindow {
         let player = DockingGeometry.dockingFrame(frameRect, insets: insets)
         return frameRect.offsetBy(dx: 0, dy: min(0, super.constrainFrameRect(player, to: screen).maxY - player.maxY))
     }
+
+    /// AppKit's own drag stops the window's top at the menu bar, and with it a shape's player as far below as its clear room
+    /// is deep. A shaped window follows the pointer itself; `windowWillMove` keeps the player, not its room, on the screen.
+    override func performDrag(with event: NSEvent) {
+        guard let insets = (contentView as? PlexampSkinMainView)?.dockingInsets, insets.top > 0 else { return super.performDrag(with: event) }
+        let pointer = NSEvent.mouseLocation, origin = frame.origin, manager = WindowManager.shared
+        while let next = nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), next.type == .leftMouseDragged {
+            let now = NSEvent.mouseLocation
+            manager.applySnappedPosition(self, to: manager.windowWillMove(self, to: NSPoint(x: origin.x + now.x - pointer.x, y: origin.y + now.y - pointer.y)))
+        }
+        // The release went to this loop, not to the manager's monitor.
+        manager.windowDidFinishDragging(self)
+    }
 }

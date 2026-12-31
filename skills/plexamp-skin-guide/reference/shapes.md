@@ -128,6 +128,8 @@ row would be missed between its words and the click go to the app behind. Not un
 
 - A shape that answers a plain drag itself (`takesDrags`) moves by ⌘-drag, over its controls too, and says so in a tooltip,
   as the ClassicPro cube does (`cube-mode`).
+- `PlexampSkinWindow.performDrag` moves a shaped window itself: AppKit's drag stops the window's clear top at the menu bar,
+  152 points short for a Gatefold.
 - Everything in `PlexampSkinMainView` works in the **flat player's** points. `viewPoint` brings a pointer event in,
   `shownPoint` and `shownRect` go out, for a menu's place or an accessibility frame. A `convert(event…)` anywhere else is
   a bug in a shape.
