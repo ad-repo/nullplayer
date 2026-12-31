@@ -113,6 +113,279 @@ final class MarbleWorldTests: XCTestCase {
         }
     }
 
+    /// Balloons rise, gather under the menu bar string down, and let the drawing pause; one thrown down comes back up.
+    func testBalloonsRiseAndComeToRest() {
+        let (world, renderer) = world(4, style: .latex)
+        var rests = 0
+        world.onRest = { _ in rests += 1 }
+        step(renderer, seconds: 20)
+        XCTAssertGreaterThan(rests, 0, "rendering never pauses")
+        func assertUp(_ when: String) {
+            for index in 0..<4 {
+                XCTAssertGreaterThan(world.frame(of: index).maxY, size.height - 30, "balloon \(index) is not at the top \(when)")
+            }
+        }
+        assertUp("after the release")
+        world.setMarbleSize(.small)
+        step(renderer, seconds: 10)
+        assertUp("after a new size")
+        let from = CGPoint(x: world.frame(of: 0).midX, y: world.frame(of: 0).midY)
+        world.grab(0, at: from)
+        world.drag(to: CGPoint(x: from.x, y: 100))
+        step(renderer, seconds: 1)
+        XCTAssertLessThan(world.frame(of: 0).midY, 150, "the hand does not hold it")
+        world.release()
+        step(renderer, seconds: 15)
+        assertUp("after being let go")
+    }
+
+    func testAWindCarriesBalloonsAndTheyRiseAgain() {
+        let (world, renderer) = world(2, style: .latex)
+        step(renderer, seconds: 10)
+        let before = world.frame(of: 0).midX
+        // 3 units, 300 points, a second.
+        world.setWind([3, 0, 0])
+        step(renderer, seconds: 2)
+        let blown = world.frame(of: 0).midX - before
+        XCTAssertGreaterThan(blown, 200)
+        XCTAssertLessThan(blown, 600, "faster than the wind")
+        world.setWind([0, -12, 0])
+        step(renderer, seconds: 1)
+        XCTAssertLessThan(world.frame(of: 0).midY, size.height * 0.6)
+        world.setWind(.zero)
+        var rests = 0
+        world.onRest = { _ in rests += 1 }
+        step(renderer, seconds: 15)
+        XCTAssertGreaterThan(world.frame(of: 0).maxY, size.height - 30)
+        XCTAssertGreaterThan(rests, 0, "rendering never pauses")
+    }
+
+    /// SceneKit draws a ball whose shader does not compile in plain magenta, and logs nothing.
+    func testEveryStylesShaderCompiles() throws {
+        for style in MarbleStyle.allCases {
+            let (world, renderer) = world(1, style: style)
+            step(renderer, seconds: 0.5)
+            let image = renderer.snapshot(atTime: clock, with: size, antialiasingMode: .none)
+            let pixels = try XCTUnwrap(image.tiffRepresentation.flatMap(NSBitmapImageRep.init))
+            let frame = world.frame(of: 0), scale = CGFloat(pixels.pixelsWide) / size.width
+            let colour = try XCTUnwrap(pixels.colorAt(x: Int(frame.midX * scale), y: Int((size.height - frame.midY + frame.height * 0.35) * scale))?.usingColorSpace(.sRGB))
+            XCTAssertFalse(colour.redComponent > 0.9 && colour.blueComponent > 0.9 && colour.greenComponent < 0.2, "\(style)")
+        }
+    }
+
+    /// The helium setting: more of it, faster up, and still at rest there.
+    func testMoreHeliumLiftsFaster() {
+        var arrivals: [TimeInterval] = []
+        for lift in BalloonLift.allCases {
+            let (world, renderer) = world(1, style: .latex)
+            world.setLift(lift.scale)
+            var rests = 0
+            world.onRest = { _ in rests += 1 }
+            step(renderer, seconds: 15)
+            XCTAssertGreaterThan(rests, 0, "\(lift) never rests")
+            // Let go of still and low down: the release at the start gives each a random push.
+            let top = world.frame(of: 0)
+            world.grab(0, at: CGPoint(x: top.midX, y: top.midY))
+            world.drag(to: CGPoint(x: 700, y: 100))
+            step(renderer, seconds: 2)
+            world.release()
+            let start = clock
+            var arrival: TimeInterval?
+            step(renderer, seconds: 15) { if world.frame(of: 0).maxY > self.size.height - 10 { arrival = arrival ?? self.clock - start } }
+            arrivals.append(arrival ?? .infinity)
+        }
+        XCTAssertLessThan(arrivals[0], 12)
+        XCTAssertGreaterThan(arrivals[0], arrivals[1] * 1.5)
+        XCTAssertGreaterThan(arrivals[1], arrivals[2] * 1.3)
+    }
+
+    /// Air blowing into the screen takes the balloons with it, smaller, and out of it bigger; after, they are back at the glass. On screen all along.
+    func testBalloonsMoveInDepth() {
+        let (world, renderer) = world(5, style: .latex)
+        step(renderer, seconds: 10)
+        let bounds = CGRect(origin: .zero, size: size), full = world.frame(of: 0).width
+        func blow(_ z: Double) -> CGFloat {
+            world.setWind([0, 0, z])
+            step(renderer, seconds: 2) {
+                for index in 0..<5 {
+                    let frame = world.frame(of: index)
+                    XCTAssertTrue(bounds.contains(CGPoint(x: frame.midX, y: frame.midY)), "\(frame)")
+                }
+            }
+            defer { world.setWind(.zero); step(renderer, seconds: 10) }
+            return world.frame(of: 0).width / full
+        }
+        XCTAssertLessThan(blow(-12), 0.8)
+        XCTAssertEqual(world.frame(of: 0).width / full, 1, accuracy: 0.05)
+        XCTAssertGreaterThan(blow(12), 1.1)
+        XCTAssertGreaterThan(world.frame(of: 0).maxY, size.height - 40)
+    }
+
+    /// The one in front takes the press, and the hand moves it as far as the pointer at any depth.
+    func testTheHandHoldsABalloonInDepth() {
+        let (world, renderer) = world(1, style: .latex)
+        world.setWind([0, -4, -12])
+        step(renderer, seconds: 2)
+        let frame = world.frame(of: 0), to = CGPoint(x: 1100, y: 300)
+        XCTAssertEqual(world.marble(at: CGPoint(x: frame.midX, y: frame.midY)), 0)
+        world.grab(0, at: CGPoint(x: frame.midX, y: frame.midY))
+        world.drag(to: to)
+        step(renderer, seconds: 1.5)
+        XCTAssertEqual(world.frame(of: 0).midX, to.x, accuracy: 15)
+        XCTAssertEqual(world.frame(of: 0).midY, to.y, accuracy: 15)
+    }
+
+    /// A balloon's stretched bottom takes a press just under where the shader draws it, and not past it; a foil one has none.
+    func testABalloonsStretchedBottomTakesAPress() {
+        for (style, reach) in [(MarbleStyle.latex, CGFloat(0.25)), (.hotAir, 0.34), (.foil, 0)] {
+            let (world, renderer) = world(1, style: style)
+            step(renderer, seconds: 3)
+            let frame = world.frame(of: 0), r = frame.width / 2
+            func pressed(_ dy: CGFloat) -> Bool { world.marble(at: CGPoint(x: frame.midX, y: frame.midY + dy)) != nil }
+            XCTAssertTrue(pressed(-r * (1 + reach) * 0.97), "\(style) just above its bottom")
+            XCTAssertFalse(pressed(-r * (1 + reach) * 1.05), "\(style) below its bottom")
+        }
+    }
+
+    /// A Mac pushed for half a second and stopped: along each axis, at two speeds, and with a gyroscope that does not read 0 at rest.
+    func testAMovedMacMakesAWindAsFastAsItMoves() {
+        let dt = 0.016, time = 0.5, bias = SIMD3<Double>(-0.04, 0.42, -0.03)
+        func gust(_ peak: SIMD3<Double>) -> (strongest: SIMD3<Double>, turnedRound: Bool, after: SIMD3<Double>) {
+            var breeze = Breeze(), strongest = SIMD3<Double>.zero, turnedRound = false, last = SIMD3<Double>.zero
+            for frame in 0..<500 {
+                let t = Double(frame) * dt - 1
+                // Speed is a hump, peak * sin²; its slope is the acceleration, which the sensor reads the other way.
+                let a = (0...time).contains(t) ? peak * .pi / time * sin(2 * .pi * t / time) : .zero
+                last = breeze.add([0.02, 0.19, -0.98] - a / 9.81, turning: bias, elapsed: dt)
+                if simd_length(last) > simd_length(strongest) { strongest = last }
+                if simd_dot(last, peak) > 0 { turnedRound = true }
+            }
+            return (strongest, turnedRound, last)
+        }
+        for axis in [SIMD3<Double>(1, 0, 0), [0, 1, 0], [0, 0, 1]] {
+            let slow = gust(axis * 0.3), fast = gust(axis * 0.9)
+            XCTAssertLessThan(simd_dot(slow.strongest, axis), -0.6 * 0.3 * Breeze.strength)
+            XCTAssertEqual(simd_length(slow.strongest + axis * simd_length(slow.strongest)), 0, accuracy: 0.01, "off its axis")
+            XCTAssertEqual(simd_length(fast.strongest) / simd_length(slow.strongest), 3, accuracy: 0.05)
+            XCTAssertFalse(slow.turnedRound)
+            XCTAssertEqual(slow.after, .zero)
+        }
+        XCTAssertEqual(simd_length(gust([20, 0, 0]).strongest), Breeze.maximum, accuracy: 1e-9)
+    }
+
+    /// Tipped back by 30 degrees in half a second: the gyroscope says so, and there is only the little air the turn itself sweeps past.
+    func testATurnedMacIsNotTakenForAPushedOne() {
+        func strongest(hasGyroscope: Bool) -> Double {
+            var breeze = Breeze(), angle = 0.0, most = 0.0
+            for frame in 0..<300 {
+                let rate = (60..<91).contains(frame) ? Double.pi / 3 : 0
+                angle += rate * 0.016
+                // About x, the front edge stays put and the back rises: gravity swings towards the user.
+                let wind = breeze.add([0, -sin(angle), -cos(angle)], turning: hasGyroscope ? [rate * 180 / .pi, 0, 0] : .zero, elapsed: 0.016)
+                most = max(most, simd_length(wind))
+            }
+            return most / Breeze.strength
+        }
+        // The room's middle, 0.32 m off, at a radian a second.
+        XCTAssertLessThan(strongest(hasGyroscope: true), 0.4)
+        XCTAssertGreaterThan(strongest(hasGyroscope: false), 1)
+    }
+
+    /// Less full they float lower, at any lift, each at its own height when mixed; the air moves them about, and without it they rest.
+    func testInflationSetsHowHighBalloonsFloat() {
+        func heights(_ inflation: BalloonInflation, lift: BalloonLift = .medium, drifting: Bool = false) -> [CGFloat] {
+            let (world, renderer) = world(4, style: .latex)
+            world.setLift(lift.scale)
+            world.setInflation(inflation, drifting: drifting)
+            step(renderer, seconds: 18)
+            var rests = 0
+            world.onRest = { _ in rests += 1 }
+            step(renderer, seconds: 6)
+            XCTAssertEqual(rests == 0, drifting, "\(inflation) \(lift)")
+            return (0..<4).map {
+                let frame = world.frame(of: $0)
+                return (frame.midY - frame.height / 2) / (size.height - frame.height)
+            }
+        }
+        for lift in BalloonLift.allCases {
+            for (inflation, expected) in [(BalloonInflation.high, 0.75), (.half, 0.5), (.low, 0.25)] as [(BalloonInflation, CGFloat)] {
+                for height in heights(inflation, lift: lift) { XCTAssertEqual(height, expected, accuracy: 0.05, "\(inflation) \(lift)") }
+            }
+        }
+        for height in heights(.half, drifting: true) { XCTAssertEqual(height, 0.5, accuracy: 0.1) }
+        let mixed = heights(.mixed).sorted()
+        for (lower, higher) in zip(mixed, mixed.dropFirst()) { XCTAssertGreaterThan(higher - lower, 0.05) }
+        XCTAssertGreaterThan(mixed[3] - mixed[0], 0.35)
+    }
+
+    /// Changed while they are up and at rest, they go to the new height; "up" is a tilted Mac's.
+    func testANewInflationMovesRestingBalloons() {
+        let (world, renderer) = world(1, style: .latex)
+        step(renderer, seconds: 12)
+        world.setInflation(.low, drifting: false)
+        step(renderer, seconds: 12)
+        XCTAssertLessThan(world.frame(of: 0).midY, size.height * 0.4)
+        world.setGravity([-1, 0, 0])
+        step(renderer, seconds: 15)
+        XCTAssertLessThan(world.frame(of: 0).midX, size.width * 0.4)
+        world.setInflation(.full, drifting: false)
+        step(renderer, seconds: 15)
+        XCTAssertGreaterThan(world.frame(of: 0).maxX, size.width - 30)
+    }
+
+    /// Turned like a marble: it follows the pointer and stays so while held, spins on after a flick, and rights itself at the end.
+    func testTheHandTurnsABalloon() throws {
+        let (world, renderer) = world(1, style: .latex)
+        step(renderer, seconds: 10)
+        let body = try XCTUnwrap(world.scene.rootNode.childNodes.first { $0.physicsBody?.type == .dynamic })
+        let ball = try XCTUnwrap(body.childNodes.first)
+        /// Where the picture faces: z is to the viewer.
+        func front() -> SIMD3<Float> { (body.presentation.simdOrientation * ball.simdOrientation).act([0, 0, 1]) }
+        XCTAssertGreaterThan(front().z, 0.98)
+
+        let frame = world.frame(of: 0), middle = CGPoint(x: frame.midX, y: frame.midY)
+        world.grab(0, at: middle, turning: true)
+        // A radius to the right is a radian.
+        for part in 1...20 {
+            world.drag(to: CGPoint(x: middle.x + frame.width / 2 * CGFloat(part) / 20, y: middle.y))
+            step(renderer, seconds: 1.0 / 60)
+        }
+        step(renderer, seconds: 0.1)
+        XCTAssertEqual(front().x, Float(sin(1.0)), accuracy: 0.12)
+        step(renderer, seconds: 1.5)
+        XCTAssertEqual(front().x, Float(sin(1.0)), accuracy: 0.12, "it does not stay as it is held")
+        XCTAssertEqual(world.frame(of: 0).midX, middle.x, accuracy: 6, "it left its place")
+
+        for part in 1...8 {
+            world.drag(to: CGPoint(x: middle.x + frame.width / 2 + CGFloat(part) * 20, y: middle.y))
+            step(renderer, seconds: 1.0 / 60)
+        }
+        world.release()
+        var turned: Float = 0, last = front(), rests = 0
+        step(renderer, seconds: 1) {
+            let now = front()
+            turned += acos(min(1, simd_dot(now, last)))
+            last = now
+        }
+        XCTAssertGreaterThan(turned, 2 * .pi, "a flick does not leave it spinning")
+        world.onRest = { _ in rests += 1 }
+        step(renderer, seconds: 25)
+        XCTAssertGreaterThan(front().z, 0.98, "it does not face the viewer again")
+        XCTAssertGreaterThan(rests, 0, "rendering never pauses")
+    }
+
+    func testABalloonHangsStringDownAndTrailsIt() throws {
+        func top(lift: SIMD3<Double>, velocity: SIMD3<Double> = .zero) throws -> SIMD3<Double> {
+            try XCTUnwrap(BalloonGeometry.upright(lift: lift, velocity: velocity)).act([0, 1, 0])
+        }
+        for way in [SIMD3<Double>(0, 1, 0), [1, 0, 0], [0, 0, 1], [0, -1, 0]] {
+            XCTAssertEqual(simd_length(try top(lift: way * 7) - way), 0, accuracy: 1e-6)
+        }
+        XCTAssertGreaterThan(try top(lift: [0, 7, 0], velocity: [3, 0, 0]).x, 0.1)
+        XCTAssertLessThan(try top(lift: [0, 7, 0], velocity: [0, 0, -3]).z, -0.1)
+        XCTAssertNil(BalloonGeometry.upright(lift: .zero, velocity: [3, 0, 0]))
+    }
+
     /// Resting marbles roll to the side a tilted Mac puts lowest, and to the top of one held upside down.
     func testMarblesFollowGravity() {
         let (world, renderer) = world(3)
@@ -458,6 +731,12 @@ final class MarbleWorldTests: XCTestCase {
             let image = renderer.snapshot(atTime: clock, with: size, antialiasingMode: .multisampling4X)
             let png = NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!
             try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(style.rawValue).png"))
+            guard style.kind == .balloon else { continue }
+            world.setWind([4, -3, -9])
+            step(renderer, seconds: 1)
+            let blown = renderer.snapshot(atTime: clock, with: size, antialiasingMode: .multisampling4X)
+            try NSBitmapImageRep(data: blown.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(style.rawValue)-blown.png"))
         }
     }
 }

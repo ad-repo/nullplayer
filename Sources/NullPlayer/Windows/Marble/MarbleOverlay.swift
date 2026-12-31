@@ -20,7 +20,8 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     /// nothing announces the Dock.
     private var pointerWatch: Timer?
 
-    init(screen: NSScreen, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize, onDoubleClick: @escaping () -> Void) {
+    init(screen: NSScreen, windows: [MarbleWindow], style: MarbleStyle, marbleSize: MarbleSize, menu: @escaping () -> NSMenu,
+         onDoubleClick: @escaping () -> Void) {
         // Down to the screen's very edge: the Dock, which draws over this panel, is a block in the scene.
         var area = screen.frame
         area.size.height = screen.visibleFrame.maxY - area.minY
@@ -28,7 +29,7 @@ final class MarbleOverlay: NSPanel, StandInPanel {
         world = MarbleWorld(size: area.size, windows: windows.map {
             MarbleWindow(title: $0.title, frame: $0.frame.offsetBy(dx: -area.minX, dy: -area.minY), picture: $0.picture)
         }, style: style, marbleSize: marbleSize)
-        marbleView = MarbleView(world: world, size: area.size, onDoubleClick: onDoubleClick)
+        marbleView = MarbleView(world: world, size: area.size, noun: style.kind.rawValue, contextMenu: menu, onDoubleClick: onDoubleClick)
         super.init(contentRect: area, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isOpaque = false
@@ -37,7 +38,7 @@ final class MarbleOverlay: NSPanel, StandInPanel {
         level = .floating
         hidesOnDeactivate = false
         ignoresMouseEvents = true
-        title = "NullPlayer — Marbles"
+        title = "NullPlayer — \(style.kind.title)s"
         contentView = marbleView
     }
 
@@ -80,8 +81,25 @@ final class MarbleOverlay: NSPanel, StandInPanel {
     }
 
     /// Gravity as the screen has it, in g: (0, -1, 0) for an upright one.
-    func setGravity(_ gravity: SIMD3<Double>) {
-        world.setGravity(gravity)
+    func setGravity(_ gravity: SIMD3<Double>, seat: Double = 0) {
+        world.setGravity(gravity, seat: seat)
+        marbleView.isRunning = true
+    }
+
+    /// How strongly the balloons rise, 1 being as `BallPhysics` has it.
+    func setLift(_ lift: CGFloat) {
+        world.setLift(lift)
+        marbleView.isRunning = true
+    }
+
+    func setInflation(_ inflation: BalloonInflation) {
+        world.setInflation(inflation, drifting: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        marbleView.isRunning = true
+    }
+
+    /// In scene units a second.
+    func setWind(_ wind: SIMD3<Double>) {
+        world.setWind(wind)
         marbleView.isRunning = true
     }
 
@@ -122,11 +140,15 @@ final class MarbleOverlay: NSPanel, StandInPanel {
 /// Draws the world and turns presses into grabs.
 private final class MarbleView: SCNView {
     private let world: MarbleWorld
+    private let noun: String
+    private let contextMenu: () -> NSMenu
     private let onDoubleClick: () -> Void
-    private lazy var marbleButtons = world.titles.indices.map { MarbleButton(index: $0, world: world, view: self, press: onDoubleClick) }
+    private lazy var marbleButtons = world.titles.indices.map { MarbleButton(index: $0, noun: noun, world: world, view: self, press: onDoubleClick, showMenu: contextMenu) }
 
-    init(world: MarbleWorld, size: CGSize, onDoubleClick: @escaping () -> Void) {
+    init(world: MarbleWorld, size: CGSize, noun: String, contextMenu: @escaping () -> NSMenu, onDoubleClick: @escaping () -> Void) {
         self.world = world
+        self.noun = noun
+        self.contextMenu = contextMenu
         self.onDoubleClick = onDoubleClick
         super.init(frame: NSRect(origin: .zero, size: size), options: nil)
         backgroundColor = .clear
@@ -152,6 +174,7 @@ private final class MarbleView: SCNView {
 
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2, world.marble(at: convert(event.locationInWindow, from: nil)) != nil { return onDoubleClick() }
+        if event.modifierFlags.contains(.control) { return NSMenu.popUpContextMenu(contextMenu(), with: event, for: self) }
         grab(with: event, turning: event.modifierFlags.contains(.option))
     }
 
@@ -159,15 +182,21 @@ private final class MarbleView: SCNView {
 
     override func mouseUp(with event: NSEvent) { letGo(with: event) }
 
-    /// The right button turns a marble where it stands; so does ⌥, for a trackpad.
+    /// The right button turns a marble where it stands; so does ⌥, for a trackpad. Pressed and let go in place, it opens the menu.
     override func rightMouseDown(with event: NSEvent) { grab(with: event, turning: true) }
 
     override func rightMouseDragged(with event: NSEvent) { drag(with: event) }
 
-    override func rightMouseUp(with event: NSEvent) { letGo(with: event) }
+    override func rightMouseUp(with event: NSEvent) {
+        let isClick = event.buttonNumber == gestureButton && !hasDragged
+        letGo(with: event)
+        if isClick { NSMenu.popUpContextMenu(contextMenu(), with: event, for: self) }
+    }
 
     /// The button whose gesture is under way. Another button's drag or release is not this gesture's.
     private var gestureButton: Int?
+    /// Where it began, and whether it has left there: a hand is never quite still through a click.
+    private var gestureStart = CGPoint.zero, hasDragged = false
 
     private func grab(with event: NSEvent, turning: Bool) {
         let point = convert(event.locationInWindow, from: nil)
@@ -175,13 +204,17 @@ private final class MarbleView: SCNView {
         guard !world.isHolding, let marble = world.marble(at: point) else { return }
         world.grab(marble, at: point, turning: turning)
         gestureButton = event.buttonNumber
+        gestureStart = point
+        hasDragged = false
         isRunning = true
         NSCursor.closedHand.push()
     }
 
     private func drag(with event: NSEvent) {
         guard event.buttonNumber == gestureButton else { return }
-        world.drag(to: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        if hypot(point.x - gestureStart.x, point.y - gestureStart.y) > 4 { hasDragged = true }
+        world.drag(to: point)
     }
 
     private func letGo(with event: NSEvent) {
@@ -206,15 +239,17 @@ private final class MarbleButton: NSAccessibilityElement {
     private let world: MarbleWorld
     private weak var view: NSView?
     private let press: () -> Void
+    private let showMenu: () -> NSMenu
 
-    init(index: Int, world: MarbleWorld, view: NSView, press: @escaping () -> Void) {
+    init(index: Int, noun: String, world: MarbleWorld, view: NSView, press: @escaping () -> Void, showMenu: @escaping () -> NSMenu) {
         self.index = index
         self.world = world
         self.view = view
         self.press = press
+        self.showMenu = showMenu
         super.init()
         setAccessibilityRole(.button)
-        setAccessibilityLabel("\(world.titles[index]) marble")
+        setAccessibilityLabel("\(world.titles[index]) \(noun)")
         setAccessibilityHelp("Brings the windows back")
         setAccessibilityParent(view)
     }
@@ -227,5 +262,10 @@ private final class MarbleButton: NSAccessibilityElement {
     override func accessibilityPerformPress() -> Bool {
         press()
         return true
+    }
+
+    override func accessibilityPerformShowMenu() -> Bool {
+        let frame = accessibilityFrame()
+        return showMenu().popUp(positioning: nil, at: CGPoint(x: frame.midX, y: frame.midY), in: nil)
     }
 }

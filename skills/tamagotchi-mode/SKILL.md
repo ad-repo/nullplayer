@@ -5,7 +5,7 @@ description: Tamagotchi mode — every NullPlayer window gives way to one egg on
 
 # Tamagotchi mode
 
-**Windows ▸ Tamagotchi Mode ▸ Turn Into Tamagotchi**, and the player's right-click menu, in every skin family. It knows
+**Windows ▸ Window Toys ▸ Tamagotchi Mode ▸ Turn Into Tamagotchi** (⇧⌘T), and the player's right-click menu, in every skin family. It knows
 no family; keep it so. Tamagotchi is Bandai's trademark: every user-facing use of the name is `TamagotchiMode.title` or the
 menu item beside it, so it can be changed in one go.
 
@@ -16,7 +16,7 @@ menu item beside it, so it can be changed in one go.
 | `PetPack.swift` | Pets as folders: reading, checking and adding them |
 | `PetScreen.swift` | The LCD: what the pet is seen doing (`PetActivity`), meters, stats. Its VoiceOver label is the activity, or the stats page's lines |
 | `PetOverlay.swift` | The panel, the shell, the buttons |
-| `TamagotchiMode.swift`, `+Menu` | Entering and leaving, settings (`tamagotchiPet`, `tamagotchiLCDLook`, `tamagotchiSize`, `tamagotchiOrigin`), the menu |
+| `TamagotchiMode.swift`, `+Menu` | Entering and leaving, settings (`tamagotchiPet`, `tamagotchiLCDLook`, `tamagotchiSize`, `tamagotchiOrigin`), the menu; `rowsMenu()` is the rows the pet's right-click menu shows too |
 
 The windows are hidden and brought back by `Windows/WindowStandIn.swift`, shared with `marble-mode`, whose skill has its traps.
 

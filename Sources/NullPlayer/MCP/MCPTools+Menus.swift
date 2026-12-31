@@ -68,7 +68,8 @@ enum MCPMenu {
         menu.delegate?.menuNeedsUpdate?(menu)
         // Only a menu's top level picks a branch (the Skins menu's family on screen); deeper, a
         // ticked submenu means something else (the cube's face in front), and every face is live.
-        let picksABranch = prefix.isEmpty && menu.items.contains { $0.submenu != nil && $0.state == .on }
+        // Window Toys' tick says only that one is on: the rows beside it are as live as ever.
+        let picksABranch = prefix.isEmpty && menu.items.contains { $0.submenu != nil && $0.state == .on && $0.title != WindowToys.title }
         var result: [Entry] = []
         for item in menu.items where !item.isSeparatorItem && !item.isHidden {
             let title = item.title.trimmingCharacters(in: .whitespaces)
