@@ -57,6 +57,8 @@ final class PlexampSceneNode {
     var links: [PlexampTextLink] = []
     /// The words between credited artists, in UTF-16.
     var joins: [Range<Int>] = []
+    /// Where each of `links` was drawn this frame (`PlexampRenderer.drawText`), for the pointer to hit: empty until it is drawn.
+    var drawnLinks: [(link: Int, rect: CGRect)] = []
     var textColor: UInt32 = 0xFFFF_FFFF
     var yoga: YGNodeRef?
     /// A `contain` node's children are laid out again inside the box it fits (`skins.md` § `contain`), and a held list of
@@ -363,6 +365,7 @@ final class PlexampScene {
         style.wrapsEvenly = node.properties["wrap"] as? String == "even"
         style.fallback = node.properties["fallback"] as? String
         scene.textStyle = style
+        scene.drawnLinks = []
         // Plexamp drops the spaces at both ends, as an empty field leaves them (`scripts/probes/spaces.json`).
         func filled(_ content: PlexampSkinContent) -> String {
             node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words).trimmingCharacters(in: .whitespacesAndNewlines)

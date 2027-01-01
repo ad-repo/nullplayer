@@ -36,7 +36,12 @@ extension PlexampRenderer {
         let now = machine.inputs["realTime"].number, key = Self.key(n)
         if appearing.count > 512 { appearing.removeAll() }
         func begun() -> Appearing {
-            let rel = n.queueIndex == nil ? n.entryKey ?? 0 : n.entry.map { PlexampBuiltins.member($0, "rel").whole } ?? 0
+            // A queue's or library list's entry ranks by its `rel`, its distance from the playing one; any other by its key.
+            let rel: Int
+            switch n.source {
+            case .queue?, .album?: rel = n.entry.map { PlexampBuiltins.member($0, "rel").whole } ?? 0
+            default: rel = n.entryKey ?? 0
+            }
             return Appearing(seen: now, turn: appearing.values.filter { $0.isEntry && $0.seen == now }.count,
                              order: rel > 0 ? 2 * rel - 1 : -2 * rel, isEntry: n.entryKey != nil)
         }

@@ -68,7 +68,8 @@ extension PlexampRenderer {
         ctx.restoreGState()
     }
 
-    /// The text at `runs`, each link in its own colour, the words between artists fainter.
+    /// The text at `runs`, each link in its own colour, the words between artists fainter. A link's pass is clipped to the band of its own line (`linkPlaces`), so a
+    /// neighbouring line, a line-height away, keeps the text's colour.
     func drawLinked(_ n: PlexampSceneNode, ink: UInt32, _ layout: PlexampTextLayout, _ runs: [(rect: CGRect, align: String)], _ ctx: CGContext) {
         func draw() { for run in runs { layout.draw(in: ctx, rect: run.rect, align: run.align) } }
         let colored = linkPlaces(n).compactMap { place in linkColor(n, place.link).map { (rect: place.rect, color: $0) } }
@@ -76,14 +77,14 @@ extension PlexampRenderer {
         ctx.saveGState()
         if !colored.isEmpty {
             ctx.addRect(ctx.boundingBoxOfClipPath)
-            for c in colored { ctx.addRect(c.rect.insetBy(dx: 0, dy: -layout.lineHeight)) }
+            for c in colored { ctx.addRect(c.rect) }
             ctx.clip(using: .evenOdd)
         }
         draw()
         ctx.restoreGState()
         for c in colored {
             ctx.saveGState()
-            ctx.clip(to: c.rect.insetBy(dx: 0, dy: -layout.lineHeight))
+            ctx.clip(to: c.rect)
             ctx.setFillColor(Self.cg(c.color))
             draw()
             ctx.restoreGState()

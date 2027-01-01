@@ -844,6 +844,8 @@ final class PlexampRenderer {
         let layout = n.textLayout
         let ink = color(n, "color") ?? 0xFFFF_FFFF
         ctx.saveGState()
+        // Where the links are drawn, with the states this draw has (a scroll's speed may wait on `hovered`): the pointer hits them there.
+        if !n.links.isEmpty { n.drawnLinks = linkPlaces(n) }
         let overflow = Double(layout.size.width - frame.width)
         if overflow > 0.5 { ctx.clip(to: frame.insetBy(dx: 0, dy: -layout.lineHeight)) }
         if !n.links.isEmpty { drawLinkChip(n, ink: ink, ctx) }
