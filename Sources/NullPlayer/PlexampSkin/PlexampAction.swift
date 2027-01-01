@@ -20,6 +20,8 @@ enum PlexampAction: Equatable {
     case lyrics
     /// The playing track's album or artist page.
     case showAlbum, showArtist
+    /// The page of one of the playing track's artists.
+    case showCredit(String)
     /// The page of what the queue plays from.
     case showPlayingFrom
     /// A screen of the library put up; a step back, or the picked entry left; a play key for the picked entry.

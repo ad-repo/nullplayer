@@ -8,6 +8,8 @@ extension PlexampRenderer {
         var turn: Int
         /// How far its entry is from the playing one: that one first, then the next, the one before and outwards.
         var order: Int
+        /// Whether it is an entry of a repeat: only those wait for each other, so the rest never hold them.
+        var isEntry = false
         var ready: Double?
         /// Its pictures never came.
         var isLate = false
@@ -35,7 +37,8 @@ extension PlexampRenderer {
         if appearing.count > 512 { appearing.removeAll() }
         func begun() -> Appearing {
             let rel = n.queueIndex == nil ? n.entryKey ?? 0 : n.entry.map { PlexampBuiltins.member($0, "rel").whole } ?? 0
-            return Appearing(seen: now, turn: appearing.values.filter { $0.seen == now }.count, order: rel > 0 ? 2 * rel - 1 : -2 * rel)
+            return Appearing(seen: now, turn: appearing.values.filter { $0.isEntry && $0.seen == now }.count,
+                             order: rel > 0 ? 2 * rel - 1 : -2 * rel, isEntry: n.entryKey != nil)
         }
         var state = appearing[key] ?? begun()
         // Outside a repeat it waits again for each new track's.
@@ -47,9 +50,14 @@ extension PlexampRenderer {
         appearing[key] = state
         guard var start = state.ready else { return 0 }
         if n.entryKey != nil, !state.isLate {
-            let group = appearing.values.filter { $0.seen == state.seen }, last = group.map { $0.ready ?? .infinity }.max() ?? start
+            // One pass over the entries first drawn with this one: the last to come, and how many start before it.
+            var last = -Double.infinity, before = 0
+            for other in appearing.values where other.isEntry && other.seen == state.seen {
+                last = max(last, other.ready ?? .infinity)
+                if (other.order, other.turn) < (state.order, state.turn) { before += 1 }
+            }
             start = max(start, min(last, state.seen + seconds("together", 1.5)))
-            start += seconds("stagger", 0) * Double(group.filter { ($0.order, $0.turn) < (state.order, state.turn) }.count)
+            start += seconds("stagger", 0) * Double(before)
         }
         let x = min(1, max(0, (now - start) / max(0.01, seconds("fade", 0.3))))
         appearing[key]?.isShown = x == 1

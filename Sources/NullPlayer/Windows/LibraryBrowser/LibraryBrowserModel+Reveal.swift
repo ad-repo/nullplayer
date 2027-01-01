@@ -171,6 +171,13 @@ extension LibraryBrowserModel {
         reveal(album ? target : .init(artist: target.artist))
     }
 
+    /// One of a playing track's several artists, by name, on the source the track came from.
+    func reveal(artist: String, of track: Track) {
+        guard let source = playingTrackRevealTarget(track)?.source else { return }
+        if currentSource != source { currentSource = source }
+        reveal(.init(artist: .init(id: nil, name: artist)))
+    }
+
     /// The row of a file the library has scanned, by its URL; nil for one it has not.
     private func localRevealTarget(url: URL) -> RevealTarget? {
         MediaLibraryStore.shared.track(forURL: url).flatMap(localRevealTarget)

@@ -28,8 +28,10 @@ extension PlexampRenderer {
 
     /// The red a row pulled `pull` points aside uncovers.
     private func drawTrash(behind row: CGRect, pull: CGFloat, isArmed: Bool, _ ctx: CGContext) {
-        let gap: CGFloat = 4, pill = CGRect(x: row.maxX - pull + gap, y: row.minY + gap, width: pull - 2 * gap, height: row.height - 2 * gap)
-        guard pull > 2 * gap, pill.height > 0 else { return }
+        // What the row has uncovered of its own place: never more than the row is wide, however far it is pulled.
+        let gap: CGFloat = 4, reveal = min(pull, row.width)
+        let pill = CGRect(x: row.maxX - reveal + gap, y: row.minY + gap, width: reveal - 2 * gap, height: row.height - 2 * gap)
+        guard reveal > 2 * gap, pill.height > 0 else { return }
         let corner = min(12, pill.width / 2, pill.height / 2)
         ctx.addPath(CGPath(roundedRect: pill, cornerWidth: corner, cornerHeight: corner, transform: nil))
         ctx.setFillColor(CGColor(srgbRed: 233 / 255, green: 91 / 255, blue: 67 / 255, alpha: 1))

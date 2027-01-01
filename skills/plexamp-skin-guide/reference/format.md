@@ -165,7 +165,9 @@ demos carry none.
   `icon` draws nothing in Plexamp, so Groen Scherm has no play key there; ours draws the action's own icon, on purpose (probes in 5.1.0-beta.6).
 - **A text's `links`** (`PlexampTextLinks`, `PlexampRenderer+Links`): a `glyphs` program's `link` is the field's own number, not its place in the text:
   title 1, album 2, year 3, `{albumYear}`'s album 4 and year 5, artists from 6. The chip is as tall as the type, whatever the `lineHeight`. Plain words between two fields
-  aren't dimmed. `{year}` stays plain here, as NullPlayer has no page of a year's albums, and `{artist}` is one link, as from a host without credits.
+  aren't dimmed. `{year}` stays plain here, as NullPlayer has no page of a year's albums, and `{artist}`
+  is a link for each credited artist: those the server lists (Jellyfin, Emby, OpenSubsonic; `PlexampSkinTrackDetails.artists`), else as the local library splits the tag (`ArtistSplitter`),
+  else one. Jellyfin's and Emby's `Track` names the first artist only, so a skin shows all of them, "A, B & C". Plexamp's `link` for the second artist wasn't measured; 6 here, as the first's.
 - **A queue's row is swiped whether or not it holds a key.** What it uncovers is a pill 4 points inside the gap, `rgb(233, 91, 67)`; with `"swiped": "none"` the row's opacity is
   1 − 0.8 × the share it is pulled. Of two lists of the queue, Plexamp moves only the one pressed; ours moves both.
 - **`stagger` counts across all the skin's repeats**: the playing entries of each list first, then the next of each. Entries whose pictures never came all start when `wait` is up.

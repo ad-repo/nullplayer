@@ -21,6 +21,8 @@ final class PlexampSkinTrackDetails {
         var bitrate = 0
         /// The length as the server keeps it (Plexamp shows this, not the decoded length); 0 unknown.
         var duration: Double = 0
+        /// Its artists, one by one, where the source lists them.
+        var artists: [String] = []
     }
 
     private(set) var current = Details()
@@ -90,24 +92,24 @@ final class PlexampSkinTrackDetails {
         }
         if let id = track.subsonicId, let client = SubsonicManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
             return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.suffix,
-                        sampleRate: s.samplingRate, bitrate: s.bitRate, duration: s.duration)
+                        sampleRate: s.samplingRate, bitrate: s.bitRate, duration: s.duration, artists: s.artists)
         }
         if let id = track.jellyfinId, let client = JellyfinManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
             return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.contentType,
-                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration)
+                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration, artists: s.artists)
         }
         if let id = track.embyId, let client = EmbyManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
             return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.contentType,
-                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration)
+                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration, artists: s.artists)
         }
         return nil
     }
 
     /// A server song's details, from the fields the Subsonic, Jellyfin and Emby song records share.
     private static func song(year: Int?, track: Int?, discNumber: Int?, codec: String?, sampleRate: Int?, bitrate: Int?,
-                             duration: Int) -> Details {
+                             duration: Int, artists: [String]) -> Details {
         Details(year: year ?? 0, trackNumber: track ?? 0, discNumber: discNumber ?? 0, codec: codecName(codec),
-                sampleRate: sampleRate ?? 0, bitrate: bitrate ?? 0, duration: Double(duration))
+                sampleRate: sampleRate ?? 0, bitrate: bitrate ?? 0, duration: Double(duration), artists: artists)
     }
 
     /// A local file's codec, bit depth and sample rate from AudioToolbox, or nil for a file it can't open

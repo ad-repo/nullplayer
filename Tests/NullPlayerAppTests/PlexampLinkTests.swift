@@ -45,7 +45,7 @@ final class PlexampLinkTests: XCTestCase {
         let words = n.textWords as NSString
         XCTAssertEqual(n.links.map { words.substring(with: NSRange($0.range)) }, ["SLOW WEATHER", "THE TIDEWATER BAND", "COASTLINE"], "a year has no page here")
         XCTAssertEqual(n.links.map(\.field.rawValue), [1, 6, 4], "`link`, as Plexamp numbers them")
-        XCTAssertEqual(n.links.map(\.field.action), [.showAlbum, .showArtist, .showAlbum])
+        XCTAssertEqual(n.links.map(\.action), [.showAlbum, .showArtist, .showAlbum])
         XCTAssertTrue(n.isControl, "for its links, though its words do nothing")
         XCTAssertEqual(n.cursor, "pointer")
     }
@@ -63,6 +63,26 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try firstText(empty).links, [])
     }
 
+    func testEachCreditedArtistIsALinkAndTheWordsBetweenAreFainter() throws {
+        let white: [String: Any] = ["links": ["color": "#ff0000", "joinOpacity": 0.5], "case": "none"]
+        func artists(_ artist: String, _ credits: [String], _ more: [String: Any] = [:]) throws -> (PlexampSkinStage, PlexampSceneNode) {
+            let stage = try self.stage([text("by {artist}", white.merging(more) { $1 })])
+            stage.content.fields["artist"] = PlexampTextLink.line(artist, credits: credits)
+            stage.content.credits = credits
+            try draw(stage)
+            return (stage, try firstText(stage))
+        }
+        let (stage, n) = try artists("Simon & Garfunkel feat. Ada", ["Simon & Garfunkel", "Ada"])
+        XCTAssertEqual(n.links.map(\.action), [.showCredit("Simon & Garfunkel"), .showCredit("Ada")])
+        XCTAssertEqual(n.links.map(\.field.number), [6, 6])
+        XCTAssertEqual(n.joins.map { (n.textWords as NSString).substring(with: NSRange($0)) }, [" feat. "])
+        XCTAssertEqual(stage.renderer.joinColor(n, ink: 0xFFFF_FFFF), 0x80FF_FFFF)
+        XCTAssertEqual(try artists("Ada", ["Ada", "Bo", "Cy"]).1.textWords, "by Ada, Bo & Cy", "a source that names the first alone")
+        XCTAssertEqual(try artists("Drake ft. Future", []).1.links.map(\.action), [.showCredit("Drake"), .showCredit("Future")], "as the local library reads it")
+        XCTAssertEqual(try artists("Simon & Garfunkel", []).1.links.map(\.action), [.showArtist], "no credits: one link")
+        XCTAssertEqual(try artists("Another", ["Ada", "Bo"]).1.links.map(\.action), [.showArtist], "another track's credits")
+    }
+
     func testWhatTheQueuePlaysFromIsALinkWhenItHasAPage() throws {
         for opens in [true, false] {
             let stage = try stage([text("from {playingFrom.title}", ["links": true])])
@@ -71,7 +91,15 @@ final class PlexampLinkTests: XCTestCase {
             try draw(stage)
             let n = try firstText(stage)
             XCTAssertEqual(n.textWords, "from Night Drive")
-            XCTAssertEqual(n.links.map(\.field.action), opens ? [.showPlayingFrom] : [], "a station stays plain")
+            XCTAssertEqual(n.links.map(\.action), opens ? [.showPlayingFrom] : [], "a station stays plain")
+        }
+    }
+
+    func testTheSpacesAtATextsEndsAreDropped() throws {
+        for links in [true, false] {
+            let stage = try stage([text("{guestDjName} by  {artist}  ", ["links": links])])
+            try draw(stage)
+            XCTAssertEqual(try firstText(stage).textWords, "by  The Tidewater Band")
         }
     }
 
@@ -147,6 +175,17 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try x(32.1, held: false), -35, accuracy: 0.01)
     }
 
+    /// `linkOfCharacters` has one entry per scalar of the words, and the title's characters hold the title's link.
+    func testLinkOfCharactersGivesEachScalarItsLink() throws {
+        let stage = try stage([text("x{title}y", ["links": true])])
+        try draw(stage)
+        let n = try firstText(stage), table = n.linkOfCharacters()
+        XCTAssertEqual(table.count, n.textWords.unicodeScalars.count)
+        XCTAssertNil(table[0])
+        XCTAssertEqual(table[1], 0)
+        XCTAssertNil(table[table.count - 1])
+    }
+
     func testANodesOwnCursorComesFirst() throws {
         let stage = try stage([["type": "button", "action": "next", "cursor": "default"], ["type": "box", "drag": true], ["type": "box", "cursor": "grabbing"],
                                ["type": "box"]])
@@ -156,11 +195,11 @@ final class PlexampLinkTests: XCTestCase {
 
     /// The red behind a swiped row is a pill 4 points in from what the row has uncovered; `"swiped": "none"` fades the row.
     func testASwipedRowUncoversThePillOrFades() throws {
-        func swiped(_ more: [String: Any]) throws -> NSBitmapImageRep {
+        func swiped(_ more: [String: Any], x: Double = -75) throws -> NSBitmapImageRep {
             let list: [String: Any] = ["type": "repeat", "of": "queue", "from": "current", "count": 2, "style": ["position": "absolute", "left": 50, "top": 0, "width": 300],
                                        "item": ["type": "box", "fill": "#ffffff", "style": ["width": 300, "height": 50]]]
             let stage = try stage([list.merging(more) { $1 }])
-            stage.content.swipe = (index: 3, x: -75, width: 300)
+            stage.content.swipe = (index: 3, x: x, width: 300)
             return try draw(stage)
         }
         let red = try swiped([:])
@@ -168,10 +207,29 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try rgb(red, 277, 75), [0, 0, 0], "the gap beside the row")
         XCTAssertEqual(try rgb(red, 300, 52), [0, 0, 0], "and over the pill")
         XCTAssertEqual(try rgb(red, 20, 75), [255, 255, 255], "the row isn't cut at its list's edge")
+        let pulled = try swiped([:], x: -400)
+        XCTAssertEqual(try rgb(pulled, 30, 90), [0, 0, 0], "no red left of the row's own place, however far it is pulled")
+        XCTAssertEqual(try rgb(pulled, 60, 90), [233, 91, 67])
         let faded = try swiped(["swiped": "none"])
         XCTAssertEqual(try rgb(faded, 300, 75), [0, 0, 0])
         XCTAssertEqual(try rgb(faded, 200, 75)[0], 204, accuracy: 1)
         XCTAssertEqual(try rgb(faded, 200, 25)[0], 255)
+    }
+
+    /// A node outside a repeat that waits for a picture that isn't in does not hold back the entries placed with it.
+    func testAPictureOutsideARepeatDoesNotHoldItsEntries() throws {
+        let item: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "item", "appear": ["fade": 0.01, "stagger": 1], "style": ["width": 20, "height": 20]]
+        let art: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "art", "style": ["position": "absolute", "left": 200, "top": 200, "width": 20, "height": 20]]
+        let stage = try stage([art, ["type": "repeat", "of": "queue", "from": -1, "count": 3, "item": item]])
+        stage.content.cover = nil
+        stage.machine.inputs["artCurrent"] = .bool(false)
+        func shown(_ t: Double) throws -> [Bool] {
+            stage.machine.inputs["realTime"] = .float(t)
+            let image = try draw(stage)
+            return try [10, 30, 50].map { try rgb(image, 10, $0)[0] > 128 }
+        }
+        _ = try shown(20)
+        XCTAssertEqual(try shown(20.5), [false, true, false])
     }
 
     /// Entries placed together start `stagger` apart, the playing one first, then the next, then the one before.

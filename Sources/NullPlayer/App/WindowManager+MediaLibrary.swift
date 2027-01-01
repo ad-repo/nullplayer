@@ -8,6 +8,12 @@ extension WindowManager {
         plexBrowserWindowController?.reveal(track, album: album)
     }
 
+    /// The same, on one of a track's several artists.
+    func showInMediaLibrary(artist: String, of track: Track) {
+        bringUpMediaLibrary()
+        plexBrowserWindowController?.reveal(artist: artist, of: track)
+    }
+
     /// The same, on the playlist the queue was loaded from.
     func showInMediaLibrary(_ playlist: QueuePlaylist) {
         bringUpMediaLibrary()

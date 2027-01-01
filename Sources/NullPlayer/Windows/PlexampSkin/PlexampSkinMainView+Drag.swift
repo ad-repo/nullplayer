@@ -57,7 +57,11 @@ extension PlexampSkinMainView {
     func holdNode(_ h: Hit, at v: NSPoint) {
         let d = PlexampNodeDrag(h, at: v)
         gesture = .drag(d)
-        if h.node.node.properties["cursor"] == nil { NSCursor.closedHand.set() }
+        // A drag's open look closes while it is held; a look the skin set itself (other than an open hand) stays.
+        switch h.node.cursor {
+        case nil, "grab"?, "grabbing"?: NSCursor.closedHand.set()
+        default: break
+        }
         change { $0.machine.inputs["drag"] = .record(d.record(at: v, node: $0.published(h.node))) }
     }
 

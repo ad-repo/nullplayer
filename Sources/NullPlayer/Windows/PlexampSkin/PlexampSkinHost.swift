@@ -294,7 +294,7 @@ final class PlexampSkinHost {
         machine.inputs["awake"] = .float(1)
         machine.inputs["beside"] = .bool(UserDefaults.standard.bool(forKey: Self.besideKey))
         machine.inputs["hasBattery"] = .bool(false)
-        machine.inputs["track"] = .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
+        machine.inputs["track"] = .record(["title": .string(track?.title ?? ""), "artist": .string(PlexampTextLink.line(track?.artist ?? "", credits: library.artists)),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
                               "number": .float(Double(library.trackNumber)), "disc": .float(Double(library.discNumber))])
         owners.setInputs(machine)
@@ -341,11 +341,12 @@ final class PlexampSkinHost {
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         content.cover = shownCover
+        content.credits = library.artists
         content.playingFromOpens = playingFrom.kind == "playlist"
         let remaining = max(0, m.duration - m.position), from = playingFrom
         let rate = PlexampSkinTrackDetails.bitrate(m.bitrate), hz = PlexampSkinTrackDetails.sampleRate(m.sampleRate)
         content.fields = [
-            "title": track?.title ?? "", "artist": track?.artist ?? "", "album": track?.album ?? "",
+            "title": track?.title ?? "", "artist": PlexampTextLink.line(track?.artist ?? "", credits: library.artists), "album": track?.album ?? "",
             "albumYear": PlexampSkinTrackDetails.albumYear(album: track?.album ?? "", year: library.year),
             "year": library.year > 0 ? String(library.year) : "",
             "trackNumber": library.trackNumber > 0 ? String(library.trackNumber) : "",
@@ -637,6 +638,9 @@ final class PlexampSkinHost {
         case .showPlayingFrom:
             guard engine.currentTrack?.isRadioOrigin != true, let playlist = engine.queuePlaylist else { return false }
             WindowManager.shared.showInMediaLibrary(playlist)
+        case .showCredit(let name):
+            guard let track = engine.currentTrack else { return false }
+            WindowManager.shared.showInMediaLibrary(artist: name, of: track)
         case .showAlbum, .showArtist:
             guard let track = engine.currentTrack else { return false }
             WindowManager.shared.showInMediaLibrary(track, album: action == .showAlbum)
