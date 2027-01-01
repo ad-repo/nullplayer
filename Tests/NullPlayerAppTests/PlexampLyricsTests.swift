@@ -33,36 +33,46 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertEqual(line.sung(plain.lines[1], in: "Line 1").map(\.lit), [0])
     }
 
-    /// Lyrics whose server couldn't be asked come once it answers, with the same song still on; a song known to have none isn't asked about again.
-    func testAFailedLookupIsTriedAgainAndASettledOneIsNot() async throws {
-        var asked = 0, answer = LyricsLookup.failed
-        let lyrics = PlexampSkinLyrics(ask: { _ in asked += 1; return answer })
+    private static let song = Track(url: URL(fileURLWithPath: "/song.mp3"), title: "Song", duration: 60)
+
+    /// Follows the song, waits for its lookup, and reads the lyrics line as the skin shows it.
+    private func followAndShow(_ lyrics: PlexampSkinLyrics, _ machine: PlexampMachine) async -> Double {
+        lyrics.follow(Self.song, duration: 60, onChange: nil)
+        _ = await lyrics.lookup?.value
+        lyrics.follow(Self.song, duration: 60, onChange: nil)
+        var content = PlexampSkinContent()
+        lyrics.show(at: 11, machine, &content)
+        return machine.inputs["lyrics"].number
+    }
+
+    /// Lyrics whose server couldn't be asked are asked again once the retry is due, with the same song still on.
+    func testAFailedLookupIsAskedAgainOnceTheRetryIsDue() async throws {
+        var asked = 0, answer = LyricsLookup.failed, now = Date()
+        let lyrics = PlexampSkinLyrics(ask: { _ in asked += 1; return answer }, clock: { now })
         lyrics.isRead = true
-        let song = Track(url: URL(fileURLWithPath: "/song.mp3"), title: "Song", duration: 60), machine = PlexampMachine()
-        func follow(after seconds: TimeInterval) async -> Double {
-            lyrics.follow(song, duration: 60, at: Date(timeIntervalSinceNow: seconds), onChange: nil)
-            for _ in 0..<20 { await Task.yield() }
-            lyrics.follow(song, duration: 60, onChange: nil)
-            var content = PlexampSkinContent()
-            lyrics.show(at: 11, machine, &content)
-            return machine.inputs["lyrics"].number
-        }
-        _ = await follow(after: 0)
-        _ = await follow(after: 30)
+        let machine = PlexampMachine()
+        _ = await followAndShow(lyrics, machine)
+        now.addTimeInterval(30)
+        _ = await followAndShow(lyrics, machine)
         XCTAssertEqual(asked, 1, "not at every frame")
+        now.addTimeInterval(31)
         answer = .found(Lyrics.parse(Self.lines))
-        let shown = await follow(after: 61)
+        let shown = await followAndShow(lyrics, machine)
         XCTAssertEqual(asked, 2)
         XCTAssertEqual(shown, 1)
+    }
 
-        answer = .absent
-        let other = PlexampSkinLyrics(ask: { _ in asked += 1; return answer })
-        other.isRead = true
-        for seconds in [0.0, 61, 200] {
-            other.follow(song, duration: 60, at: Date(timeIntervalSinceNow: seconds), onChange: nil)
-            for _ in 0..<20 { await Task.yield() }
+    /// A song known to have no lyrics is not asked about again.
+    func testASettledLookupIsNotAskedAgain() async throws {
+        var asked = 0, now = Date()
+        let lyrics = PlexampSkinLyrics(ask: { _ in asked += 1; return .absent }, clock: { now })
+        lyrics.isRead = true
+        let machine = PlexampMachine()
+        for _ in 0..<3 {
+            _ = await followAndShow(lyrics, machine)
+            now.addTimeInterval(61)
         }
-        XCTAssertEqual(asked, 3)
+        XCTAssertEqual(asked, 1)
     }
 
     // MARK: - On a stage

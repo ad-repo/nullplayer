@@ -29,9 +29,7 @@ enum LyricsProvider {
         NotificationCenter.default.post(name: answersForgotten, object: nil)
     }
 
-    static func lyrics(for track: Track) async -> Lyrics? { await answer(for: track).lyrics }
-
-    /// The same, telling a track with none from one whose sources couldn't be asked.
+    /// The track's lyrics and how the lookup settled: a track with none is told from one whose sources couldn't be asked.
     static func answer(for track: Track) async -> LyricsLookup {
         if let cached = cache[track.id] { return cached }
         if let lookup = pending[track.id] { return await lookup.value }
