@@ -28,7 +28,7 @@ final class AIMPSkinMultiplexerTests: XCTestCase {
         let result = { AIMPSkinDataflow(skin: skin, host: host, state: state).value("Pick", "Result") }
         XCTAssertEqual(result(), 200, "Switch 1: Value1, the length")
         state.script["Mode"].counter = 1
-        XCTAssertEqual(result(), 150, "Switch 2: Value2, what is left")
+        XCTAssertEqual(result(), -150, "Switch 2: Value2, what is left, counted down")
         state.script["Mode"].counter = 2
         XCTAssertEqual(result(), 0, "Switch 3: no Value3")
     }

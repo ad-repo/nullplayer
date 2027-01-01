@@ -249,6 +249,21 @@ final class AIMPSkinFormSizingTests: XCTestCase {
         XCTAssertTrue(try deck("laClient").sizesHeight)
     }
 
+    /// One item filling the deck and locking both sides holds the window (CYBERWAVE, Nexus; AIMP 5.40);
+    /// locking one side does not.
+    func testAClientLockingBothSidesHoldsTheDeck() throws {
+        func deck(_ locks: [String]) throws -> AIMPSkinSizing {
+            let locked = locks.map { #"<property name="AllowResizeBy\#($0)" value="False"/>"# }.joined()
+            let form = #"<layout><items><item class="LayoutContainer" name="Deck"><properties><property name="SizingHitTestAreaWidth" value="5"/></properties><items>"#
+                + #"<item class="LayoutItem" name="Main"><properties><property name="Alignment" value="laClient"/><property name="SizeMinimal" value="100,50"/><property name="Color" value="-1"/>\#(locked)</properties></item>"#
+                + #"</items></item></items></layout>"#
+            return loaded(try AIMPSkinLoader.load(data: AIMPTestProject.data([("AIMPMainForm.xml", form)])), nil)
+        }
+        let visible = NSRect(x: 0, y: 0, width: 100, height: 50), corner = NSPoint(x: 99, y: 49)
+        XCTAssertNil(try deck(["Width", "Height"]).edges(at: corner, visible: visible, scale: 1))
+        XCTAssertNotNil(try deck(["Width"]).edges(at: corner, visible: visible, scale: 1))
+    }
+
     /// The start page's first named page decides the lock: an unnamed page that locks both sides, ahead
     /// of a named one that locks neither, leaves the Mini Player sizable (the tab index's filter, #1161).
     func testAnUnnamedPageDoesNotChooseTheMiniPlayersStartPage() throws {

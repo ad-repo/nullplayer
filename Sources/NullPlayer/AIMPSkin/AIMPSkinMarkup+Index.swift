@@ -284,6 +284,14 @@ extension AIMPSkinIndex {
                 locks(page) == 0 && page.descendants().contains { $0["class"] == "VisualDisplay" }
             }
         }
+        /// The only `laClient` item shown in `node`.
+        func soleClient(_ node: AIMPNode) -> AIMPNode? {
+            let clients = (node.child("items")?.children("item") ?? []).filter {
+                let laid = AIMPSkinItem.Layout($0, parentIsRow: true)
+                return laid.savedShown && laid.dock == .client
+            }
+            return clients.count == 1 ? clients[0] : nil
+        }
         func miniPlayer(_ name: String) -> Sizing? {
             guard let root = forms[name]?.descendants().first(where: { $0.tag == "item" }) else { return nil }
             // The one item that fills `node`: a tabbed group's start page, else its only `laClient` item shown.
@@ -295,8 +303,7 @@ extension AIMPSkinIndex {
                     let pages = children.filter { $0.node["name"] != nil }
                     return (pages.first { $0.laid.savedShown } ?? pages.first)?.node
                 }
-                let clients = children.filter { $0.laid.savedShown && $0.laid.dock == .client }
-                return clients.count == 1 ? clients[0].node : nil
+                return soleClient(node)
             }
             // Any of them locks the window: M5's height lock is on an item three levels under its start page (#1384).
             let items = Array(sequence(first: root, next: filling))
@@ -312,6 +319,12 @@ extension AIMPSkinIndex {
         // cover beside its playlist, by its right edge and not its bottom (#1382).
         let panels = (root?.child("items")?.children("item") ?? []).map { AIMPSkinItem.Layout($0, parentIsRow: true) }
         sizing[""]?.locksHeight = panels.allSatisfy { $0.dock == .left || $0.dock == .right } && panels.contains(where: \.fixedHeight)
+        // One item filling the deck and locking both sides holds the window: AIMP 5.40 moves CYBERWAVE and Nexus by
+        // their edges, never sizes them.
+        if let client = root.flatMap(soleClient).map({ AIMPSkinItem.Layout($0, parentIsRow: true) }), client.fixedWidth, client.fixedHeight {
+            sizing[""]?.locksWidth = true
+            sizing[""]?.locksHeight = true
+        }
         for companion in companions {
             switch AIMPFormRole(companion.name) {
             case .miniPlayer: sizing[companion.name] = miniPlayer(companion.name)

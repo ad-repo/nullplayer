@@ -92,7 +92,8 @@ struct AIMPSkinHostState: Sendable {
         case .clockFlash: return Double(Int(feedback.clock * 2) % 2)
         case .tracksStarted: return Double(player.tracksStarted)
         case .tracksFinished: return Double(player.tracksFinished)
-        case .remaining: return Double(max(0, player.durationSeconds - player.elapsedSeconds))
+        // Negative, as AIMP counts it down: 5.40 writes it `-00:50` in a clock and through `%time` alike.
+        case .remaining: return Double(min(0, player.elapsedSeconds - player.durationSeconds))
         case .sleepTimer: return Double(player.sleepTimerSeconds)
         case .sleepTimerOn: return player.sleepTimerOn ? 1 : 0
         // A timed timer's only: one set to the end of the track or queue has no seconds to blink by.

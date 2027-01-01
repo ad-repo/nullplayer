@@ -17,6 +17,8 @@ final class AIMPSkinTemplateTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;:;Z)", host: host, value: 7_500), "125:00")
         XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;Z)", host: host, value: 159), "2:39", "M5's wave-bar times")
         XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;.;)", host: host, value: 159), "02.39")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(MS;:;)", host: host, value: -50), "-00:50", "Ace of Hz's time left")
+        XCTAssertEqual(AIMPSkinTemplate.format("%time(HMS;:;Z)", host: host, value: -7_500), "-2:05:00")
     }
 
     /// A `%` that names no field is itself: AIMP 5.40 writes the volume of Moocie, Platitude and

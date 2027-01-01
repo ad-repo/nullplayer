@@ -106,8 +106,10 @@ extension AIMPSkinPainter {
     /// the last by `-indent`. A one-digit display of a one-frame image is a picture the value picks.
     func drawDigits(_ image: AIMPSkinImage?, value: Double, digits: AIMPControlClass.Digits, in rect: CGRect) {
         guard let image else { return }
-        let number = max(0, AIMPSkinFormat.integer(value))
         let size = image.frameSize, indent = CGFloat(digits.indent), declared = min(digits.places ?? 0, Self.mostPlaces)
+        // In its `Digits` a number loses its sign: AIMP 5.40 writes Acubens' and Kantaris' time left, split
+        // into single digits, `00:50`.
+        let signed = AIMPSkinFormat.integer(value), number = declared > 0 ? signed.magnitude : UInt(max(0, signed))
         // No `Digits`: as many as the box holds, the number to the right, the places before it
         // blank when the strip has a blank (TEAC CD-RW890's VOLUME and minutes: three in 57 px,
         // 13 frames, the last blank); a counter's higher places roll off. A box one digit wide is a
@@ -154,16 +156,23 @@ extension AIMPSkinPainter {
         return grown(control, to: CGSize(width: width, height: rect.height), in: rect)
     }
 
+    /// `[-]HH:MM:SS`, the longest form `places` hold: a time counted down gives up its hours, then its
+    /// minus. AIMP 5.40 writes 50 s left `-00:50` in AimpPotPlayer's eight places (a length `00:01:00`)
+    /// and in Andro AIO's six, and `00:50` in RealPlayer 10's five.
+    static func timeText(_ seconds: Int, places: Int) -> String {
+        let sign = AIMPSkinFormat.sign(seconds), left = Int(clamping: seconds.magnitude)
+        let short = String(format: "%02d:%02d", (left / 60) % 100, left % 60)
+        let long = String(format: "%02d:%02d:%02d", (left / 3600) % 100, (left / 60) % 60, left % 60)
+        return [sign + long, sign + short].first { $0.count <= places } ?? short
+    }
+
     /// A 13-frame strip: digits 0–9, then the separator, the minus and a blank. `Digits` places show
     /// the seconds as [-]MM:SS, right-aligned, `IndentBetweenDigits` apart (Denon's -4 packs six 20-px
     /// glyphs into its 100-px box).
     func drawTime(_ image: AIMPSkinImage?, seconds: Int, digits: AIMPControlClass.Digits, colons: Bool, in rect: CGRect) {
         guard let image else { return }
-        // Eight places or more hold hours too (GREEX's sleep timer, `00:00:00`).
-        let text = (digits.places ?? 0) >= 8
-            ? String(format: "%02d:%02d:%02d", (seconds / 3600) % 100, (seconds / 60) % 60, seconds % 60)
-            : String(format: "%02d:%02d", (seconds / 60) % 100, seconds % 60)
         let places = Self.timePlaces(digits)
+        let text = Self.timeText(seconds, places: places)
         let glyphs = Array(String(repeating: " ", count: max(0, places - text.count)) + text)
         let size = image.frameSize
         paintCells(image, Self.strip(size: size, from: rect.minX, step: size.width + CGFloat(digits.indent), y: rect.minY, count: glyphs.count)) {

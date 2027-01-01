@@ -41,8 +41,13 @@ enum AIMPSkinFormat {
         }.joined(separator: separator)
     }
 
-    /// `m:ss`, the minutes uncapped.
-    static func minutes(_ seconds: Int) -> String { joined([seconds / 60, seconds % 60], padFirst: false) }
+    /// `[-]m:ss`, the minutes uncapped.
+    static func minutes(_ seconds: Int) -> String {
+        sign(seconds) + joined([abs(seconds / 60), abs(seconds % 60)], padFirst: false)
+    }
+
+    /// The minus of a time counted down (`TrackPositionRemaining`), else nothing.
+    static func sign(_ seconds: Int) -> String { seconds < 0 ? "-" : "" }
 
     /// A typed time, `m:ss`, `h:mm:ss` or plain seconds, as seconds; nil for anything else.
     static func seconds(_ text: String) -> TimeInterval? {

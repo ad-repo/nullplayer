@@ -63,6 +63,7 @@ final class AIMPSkinDataflowTests: XCTestCase {
         XCTAssertEqual(pin("acOptionShutdown", "Checked"), 1, "the scheduler key is lit")
         XCTAssertEqual(pin("prvPlayingFileInfo", "Source"), 1)
         XCTAssertEqual(AIMPSkinDataflow.text(of: 900, read: AIMPSkinSource("prvSleepTime", "Time", names: .init())), "15:00")
+        XCTAssertEqual(AIMPSkinDataflow.text(of: -50, read: AIMPSkinSource("prvPlayerState", "TrackPositionRemaining", names: .init())), "-0:50")
     }
 
     /// `prvPlayerState.Action` as a value is on while a track plays or is paused, as AIMP 5.40 shows

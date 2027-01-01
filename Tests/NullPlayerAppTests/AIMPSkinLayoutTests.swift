@@ -582,6 +582,14 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try text(#"<property name="Template" value="%T"/>"#), AIMPSkinPlayerSnapshot.probe.title)
     }
 
+    /// A time counted down gives up its hours, then its minus, to fit its places (AIMP 5.40: AimpPotPlayer's
+    /// eight, Andro AIO's six, RealPlayer 10's five).
+    func testATimeLeftFitsItsPlaces() {
+        XCTAssertEqual([9, 8, 6, 5].map { AIMPSkinPainter.timeText(-50, places: $0) }, ["-00:00:50", "-00:50", "-00:50", "00:50"])
+        XCTAssertEqual([8, 6].map { AIMPSkinPainter.timeText(60, places: $0) }, ["00:01:00", "01:00"])
+        XCTAssertEqual(AIMPSkinPainter.timeText(0, places: 6), "00:00", "nothing playing")
+    }
+
     /// A time display hides its colons while its `Flashing` reads non-zero, the blink phase of what it
     /// is bound to, as AIMP 5.40 blinks them: 8-bit v21's `SleepTime` on the odd seconds of a sleep
     /// timer's countdown (`02:59:57`, `02 59 56`), steady with none; Glass_AIMP's clock twice a second.
