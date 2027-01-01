@@ -194,9 +194,9 @@ final class PlexampQueueTests: XCTestCase {
 
     /// Every skin of the corpus with its queue beside the player can scroll 50 songs.
     func testEverySkinsColumnScrolls() throws {
-        var stuck: [String] = []
+        var stuck: [String] = [], checked = 0
         for url in try PlexampCorpus.skinURLs() {
-            guard let skin = try? PlexampSkin(url: url) else { continue }
+            let skin = try PlexampSkin(url: url)
             let stage = PlexampSkinStage(skin: skin, shaders: nil)
             PlexampFixture.apply(to: stage)
             stage.content.queue = (0..<50).map { .init(title: "\($0)", artist: "A", album: "B", duration: 60, rating: -1, albumID: 1, artistID: 1, cover: nil) }
@@ -205,8 +205,10 @@ final class PlexampQueueTests: XCTestCase {
             // LP counts its album's songs in its program, which the next frame lays out.
             for _ in 0..<3 { _ = stage.frame(window: CGSize(width: 1_280, height: 800), pixelRatio: 0.5) }
             guard stage.layout?.column != nil, stage.scrollsBox != nil else { continue }
+            checked += 1
             if stage.columnScrollMax == 0 { stuck.append(skin.name) }
         }
+        XCTAssertGreaterThan(checked, 0, "no corpus skin has a queue column with a scrolling box, so nothing was checked")
         XCTAssertEqual(stuck, [])
     }
 

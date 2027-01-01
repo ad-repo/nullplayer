@@ -105,7 +105,9 @@ enum PlexampOracleFixture {
         let m = stage.machine
         m.inputs["playing"] = .bool(false)
         // PLEXAMP_ORACLE_PALETTE: `art0` to `art3` and the accent as `rrggbb`, comma-separated, in place of ours (P30): what is left isn't the palette's.
-        let palette = (ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_PALETTE"] ?? "").split(separator: ",").compactMap { UInt32($0, radix: 16) }
+        let paletteText = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_PALETTE"] ?? ""
+        let palette = paletteText.split(separator: ",").compactMap { UInt32($0, radix: 16) }
+        if !paletteText.isEmpty { XCTAssertEqual(palette.count, 5, "PLEXAMP_ORACLE_PALETTE is five hex colours: \(paletteText)") }
         for (name, c) in zip(["0", "1", "2", "3", "Accent"], palette) {
             for whose in ["art", "artist"] { m.inputs[whose + name] = .color(0xFF00_0000 | c) }
         }

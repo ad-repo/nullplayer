@@ -294,15 +294,12 @@ final class PlexampSkinStage {
         }
         guard let tree = try? skin.tree(variant) else { return false }
         let pixelScale = pixelRatio * layout.metrics.scale
+        let yoga = PlexampYogaConfig(pixelRatio: pixelScale)
         let scene = PlexampFrameClock.measure("scene") {
             PlexampScene(skin: skin, tree: tree.root, size: layout.metrics.layoutSize, content: content, pixelRatio: pixelScale,
-                         hoveredEntry: hoveredEntry, topInset: topInset / layout.scale, listViews: listViews)
+                         hoveredEntry: hoveredEntry, topInset: topInset / layout.scale, listViews: listViews, yogaConfig: yoga)
         }
-        let windowSize = CGSize(width: window.width / layout.scale, height: window.height / layout.scale)
-        let hasWideBackdrop = layout.column != nil && queueBackdrop != "own"
-        if hasWideBackdrop {
-            scene.takeBackdrop(of: windowBackdrop(tree, windowSize, pixelRatio: pixelScale), at: layout.player.origin.applying(.init(scaleX: -1 / layout.scale, y: -1 / layout.scale)))
-        }
+        let ownBackdrop = placeColumnBackdrop(tree, in: scene, layout, window: window, isSplit: isSplit, pixelScale: pixelScale, yoga: yoga)
         // The lists' eases run on this frame's clock, which the draw below starts too late for.
         renderer.motion.beginFrame(now: machine.inputs["realTime"].number)
         holdLyrics(scene)
@@ -314,11 +311,7 @@ final class PlexampSkinStage {
         }
         guard let backdrop = surface(.backdrop), let player = surface(.player) else { return false }
         if let column = layout.column {
-            // Behind a queue with a ground of its own too, in planes: a shape can show the backdrop past the column.
-            if !hasWideBackdrop, isSplit || isHalved {
-                let whole = windowBackdrop(tree, windowSize, pixelRatio: pixelScale)
-                backdrop.region(at: .zero) { renderer.draw(whole, content: content, in: backdrop.cg, pixelScale: pixelScale, pass: .columnBackdrop) }
-            }
+            if let ownBackdrop { paintOwnBackdrop(ownBackdrop, column: column, on: backdrop) }
             paintPlayer(scene, at: layout.player.origin, backdrop: isSplit ? backdrop : nil, on: player)
             paintScrim(tree, column: column, on: backdrop)
             guard let queue = surface(.queue) else { return false }
@@ -434,8 +427,36 @@ final class PlexampSkinStage {
     private var queueBackdrop: String { (skin.package.json["queueBackdrop"] as? String) ?? "continue" }
 
     /// The player's backdrop alone, laid out for the whole window (`size`, in the skin's points).
-    private func windowBackdrop(_ tree: PlexampSkin.Tree, _ size: CGSize, pixelRatio: Double) -> PlexampScene {
-        PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelRatio, backdropOnly: true, listViews: listViews)
+    private func windowBackdrop(_ tree: PlexampSkin.Tree, _ size: CGSize, pixelRatio: Double, yoga: PlexampYogaConfig) -> PlexampScene {
+        PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelRatio, backdropOnly: true,
+                     listViews: listViews, yogaConfig: yoga)
+    }
+
+    /// The column's backdrop, built once for the whole window and its library rows placed: taken into `scene` where the column
+    /// shows the backdrop (`queueBackdrop` not `own`), else returned to be drawn under the player in planes (`isSplit` or
+    /// `isHalved`: a shape can show the backdrop past the column). Nil where there is no column, or nothing to draw.
+    private func placeColumnBackdrop(_ tree: PlexampSkin.Tree, in scene: PlexampScene, _ layout: PlexampWindowLayout, window: CGSize,
+                                     isSplit: Bool, pixelScale: Double, yoga: PlexampYogaConfig) -> PlexampScene? {
+        let takes = queueBackdrop != "own"
+        guard layout.column != nil, takes || isSplit || isHalved else { return nil }
+        let size = CGSize(width: window.width / layout.scale, height: window.height / layout.scale)
+        let whole = windowBackdrop(tree, size, pixelRatio: pixelScale, yoga: yoga)
+        placeLibraryRows(whole)
+        guard takes else { return whole }
+        scene.takeBackdrop(of: whole, at: layout.player.origin.applying(.init(scaleX: -1 / layout.scale, y: -1 / layout.scale)))
+        return nil
+    }
+
+    /// The backdrop under the column of a queue with no ground of its own to show through it, drawn only near the column: the
+    /// player draws its own backdrop over the rest, as Plexamp does (the oracle), so drawing this one under it too cost a
+    /// window-wide blend a frame. 120 points is measured: this one shows through the player's edge that far (Contact 0.1
+    /// worse against Plexamp clipped at the column), and a wider blur's reach is kept whole.
+    private func paintOwnBackdrop(_ whole: PlexampScene, column: CGRect, on surface: Surface) {
+        let ctx = surface.cg
+        ctx.saveGState()
+        ctx.clip(to: column.insetBy(dx: -max(120, renderer.blurReach(whole)), dy: 0))
+        surface.region(at: .zero) { renderer.draw(whole, content: content, in: ctx, pixelScale: surface.pixelScale, pass: .columnBackdrop) }
+        ctx.restoreGState()
     }
 
     /// The scrim behind the queue's column: the below tree's own fill and backdropBlur while it's beside, unless that tree has its own.
@@ -492,6 +513,14 @@ final class PlexampSkinStage {
         return marked ?? repeatNode
     }
 
+    /// Whether a column's scrolling box runs to the column's foot, inside its padding, as Plexamp shows all three cases: a list
+    /// with no scrolling box; one its parents give no height (Lava's and Liquid's `flex: 1` box in a parent that doesn't grow
+    /// lays out empty); and one whose rows reach past the column's foot (Canon's, with no `flex`, which then had none past its
+    /// end to scroll to).
+    private static func runsToFoot(_ box: PlexampSceneNode, _ frame: CGRect, in below: PlexampScene) -> Bool {
+        box.node.properties["scrolls"] as? Bool != true || frame.height < 1 || frame.maxY > below.size.height
+    }
+
     /// Bounds the column's scroll by its rows and keeps the row `follow` names in view, gliding there when
     /// it changes, not while the listener scrolls nor for 3 s after (skins.md § `follow`).
     private func scrollColumn(_ below: PlexampScene) {
@@ -501,10 +530,7 @@ final class PlexampSkinStage {
             return
         }
         var frame = box.frame
-        // A list with no scrolling box, one its parents give no height (Lava's and Liquid's `flex: 1` box in a parent that
-        // doesn't grow lays out empty) and one as tall as its rows (Canon's, with no `flex`, which then had none past its end to
-        // scroll to) run to the column's foot, inside its padding, as Plexamp shows all three.
-        if box.node.properties["scrolls"] as? Bool != true || frame.height < 1 || frame.maxY > below.size.height {
+        if Self.runsToFoot(box, frame, in: below) {
             frame.size.height = max(0, below.size.height - below.footPadding - frame.minY)
         }
         scrollsBox = (box.node, frame)

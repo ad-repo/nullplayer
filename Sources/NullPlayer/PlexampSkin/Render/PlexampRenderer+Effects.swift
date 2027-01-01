@@ -33,15 +33,19 @@ extension PlexampRenderer {
     /// the skin's clock, so a trail holds still while the music is paused.
     private var frameSteps: Double { machine.inputs["dt"].number * 60 }
 
+    /// The last frame of a node that was resized: one that `persist`s takes it stretched into its new frame (Marble pours its
+    /// sheet once a track, and lost it with every new size of the window); any other starts afresh, as its frame no longer lines up.
+    private func carried(_ last: CGImage, into frame: CGRect, _ n: PlexampSceneNode, _ dc: PlexampDrawContext, scale: Double) -> CGImage? {
+        guard n.node.properties["persist"] as? Bool == true else { return nil }
+        return offscreen(frame, dc, scale: scale) { $0.cg.draw(flipped: last, in: frame) }
+    }
+
     func drawFeedback(_ n: PlexampSceneNode, frame: CGRect, shape: CGPath, radius: CGFloat, _ dc: PlexampDrawContext) {
         let density = density(n, dc)
         let key = slot(n, dc)
         let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
-        // A resized node starts afresh, as its last frame no longer lines up with it, but one that persists takes it stretched:
-        // Marble pours its sheet once a track, and lost it with every new size of the window.
         let previous = effects.frames[key].flatMap { last in
-            last.width == w && last.height == h ? last
-                : n.node.properties["persist"] as? Bool == true ? offscreen(frame, dc, scale: density) { $0.cg.draw(flipped: last, in: frame) } : nil
+            last.width == w && last.height == h ? last : carried(last, into: frame, n, dc, scale: density)
         }
         if let previous, isSettled(n, key: key) { return clipped(dc, shape, radius) { $0.draw(previous, in: frame) } }
         var base: CGImage?

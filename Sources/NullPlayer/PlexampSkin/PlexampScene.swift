@@ -96,6 +96,18 @@ struct PlexampDrawnMove {
     }
 }
 
+/// The Yoga config a frame's trees are made with, one per pixel ratio. Every scene that holds its nodes keeps it alive.
+final class PlexampYogaConfig {
+    let ref: YGConfigRef
+
+    init(pixelRatio: Double) {
+        ref = YGConfigNew()
+        YGConfigSetPointScaleFactor(ref, Float(pixelRatio))
+    }
+
+    deinit { YGConfigFree(ref) }
+}
+
 /// A frame's tree: built from a skin's tree for its window, every runtime `when` decided, each repeat
 /// given its entries, each text set, then laid out by Yoga.
 final class PlexampScene {
@@ -117,9 +129,7 @@ final class PlexampScene {
     private(set) var libraryRows: [String: Range<Int>] = [:]
     private let listViews: [String: PlexampListView]
     private var yogaNodes: [YGNodeRef] = []
-    /// The scene `takeBackdrop` took layers of: it owns their layout nodes.
-    private var widened: PlexampScene?
-    private let config: YGConfigRef
+    private let yogaConfig: PlexampYogaConfig
 
     /// The queue entry whose row the pointer is over (`item.hovered`).
     private let hoveredEntry: Int?
@@ -132,14 +142,13 @@ final class PlexampScene {
     /// `isOnOwnFace`: the column is a shape's face, so its side margins are alike: beside the player most skins leave out the left one.
     init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double,
          hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false, isOnOwnFace: Bool = false, backdropOnly: Bool = false,
-         listViews: [String: PlexampListView] = [:]) {
+         listViews: [String: PlexampListView] = [:], yogaConfig: PlexampYogaConfig? = nil) {
         self.skin = skin
         self.size = size
         self.hoveredEntry = hoveredEntry
         self.backdropOnly = backdropOnly
         self.listViews = listViews
-        config = YGConfigNew()
-        YGConfigSetPointScaleFactor(config, Float(pixelRatio))
+        self.yogaConfig = yogaConfig ?? PlexampYogaConfig(pixelRatio: pixelRatio)
         root = PlexampSceneNode(node: tree, entry: nil)
         noteListReads(tree, entry: nil)   // the rest are noted as their parents are built
         build(root, content: content)
@@ -206,11 +215,10 @@ final class PlexampScene {
 
     deinit {
         for n in yogaNodes { YGNodeFree(n) }
-        YGConfigFree(config)
     }
 
     private func newYoga(_ scene: PlexampSceneNode) -> YGNodeRef {
-        let y = YGNodeNewWithConfig(config)!
+        let y = YGNodeNewWithConfig(yogaConfig.ref)!
         yogaNodes.append(y)
         YGNodeSetContext(y, Unmanaged.passUnretained(scene).toOpaque())
         return y
@@ -489,6 +497,7 @@ final class PlexampScene {
     /// Puts `whole`'s backdrop, laid out for the whole window, in this one's place, `offset` from where it lies there: beside its
     /// queue Plexamp draws the player's ground and each layer that covers it the window's size, each still in its turn among
     /// the player's own nodes (Apollonian's rings are centred in the window, Phosphor's scanlines lie over the keys).
+    /// `whole` must be built with this scene's `yogaConfig`: its nodes move here, and this scene keeps the config they need.
     func takeBackdrop(of whole: PlexampScene, at offset: CGPoint) {
         let layers = Dictionary(whole.root.children.filter(PlexampRenderer.isBackdropLayer).map { (ObjectIdentifier($0.node), $0) }) { first, _ in first }
         func move(_ n: PlexampSceneNode) {
@@ -498,7 +507,8 @@ final class PlexampScene {
         layers.values.forEach(move)
         root.children = root.children.map { layers[ObjectIdentifier($0.node)] ?? $0 }
         root.frame = CGRect(origin: offset, size: whole.size)
-        widened = whole
+        yogaNodes += whole.yogaNodes
+        whole.yogaNodes = []
     }
 
     /// Every scene node, painter's order.

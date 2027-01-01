@@ -28,7 +28,7 @@ struct PlexampWindowLayout {
     /// `whole` is the whole window's own metrics, and `queueAt` where the skin asks for its queue: a window too narrow
     /// for a column has it below. `isHalved`: a half each, for a shape's two faces, the queue's empty without one.
     init(skin: PlexampSkin, window: CGSize, zoom: Double, whole: PlexampSkinMetrics, queueAt: PlexampQueuePlace,
-         isHalved: Bool = false, topInset: CGFloat = 0) {
+         isHalved: Bool = false, topInset: CGFloat) {
         var player = CGRect(origin: .zero, size: window), column: CGRect?
         if isHalved {
             player.size.width /= 2
