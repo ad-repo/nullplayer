@@ -30,7 +30,6 @@ final class PlexampSkinAudioTests: XCTestCase {
         XCTAssertGreaterThan(f.bands.x, 1.5, "bass jumps over its long-run average")
         XCTAssertLessThan(f.bands.z, 1, "treble falls below its own")
         XCTAssertTrue(f.bandBeats[0])
-        XCTAssertEqual(f.waveL.map(abs).max() ?? 0, 1, accuracy: 0.05, "the wave is scaled to its recent peak")
         XCTAssertLessThanOrEqual(f.fft.max() ?? 0, 1)
     }
 
@@ -56,5 +55,24 @@ final class PlexampSkinAudioTests: XCTestCase {
         let paused = CACurrentMediaTime()
         _ = audio.take(now: paused + 1)
         XCTAssertEqual(audio.take(now: paused + 1.02).attack.x, 0, "paused, they read 0")
+    }
+
+    /// A scope moves at the music's pace: the chunks of one 100 ms tap buffer are read one after another, where the last
+    /// of them stood still until the next buffer (#1386).
+    func testTheWaveMovesOnBetweenBuffers() {
+        let audio = PlexampSkinAudio()
+        audio.process(left: tone(1_000, amplitude: 0.5), right: tone(1_000, amplitude: 0.5), sampleRate: 44_100)
+        let fed = CACurrentMediaTime()
+        for k in 1...7 {
+            let chunk = [UInt8](repeating: UInt8(128 + 9 * k), count: 576)
+            audio.wave.receive(left: chunk, right: WaveformPlayout.silence, sampleRate: 44_100, at: fed)
+        }
+        let frames = (0..<6).map { audio.take(now: fed + Double($0) / 60) }
+        for (a, b) in zip(frames, frames.dropFirst()) {
+            XCTAssertGreaterThan(b.waveL[0], a.waveL[0], "every frame shows audio the one before did not")
+        }
+        XCTAssertEqual(frames[0].waveL[0], 9.0 / 127 / 0.5, accuracy: 0.01, "scaled to the recent peak")
+        XCTAssertEqual(frames[5].waveR, [Double](repeating: 0, count: 576), "each channel its own")
+        XCTAssertEqual(audio.take(now: fed + 1).waveL, [Double](repeating: 0, count: 576), "paused, it is flat")
     }
 }

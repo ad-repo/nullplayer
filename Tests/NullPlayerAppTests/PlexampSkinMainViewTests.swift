@@ -168,4 +168,19 @@ final class PlexampSkinMainViewTests: XCTestCase {
         occlusionChanged(second)
         XCTAssertEqual(opens(), 1, "still in view")
     }
+
+    /// A skin rests after a second of frames that drew nothing new, not after the two alike a blocky analyzer draws
+    /// in the middle of a song (#1386).
+    func testASkinRestsAfterASecondOfFramesAlike() throws {
+        let view = try view(program: "state float n; void main() { n += 1.0; }", key: key([:]))
+        func drawn(ticks: Int) -> Double {
+            for _ in 0..<ticks { view.tick(); view.frames.sync {} }
+            var n = 0.0
+            view.settle()
+            view.change { n = $0.machine["n"].number }
+            return n
+        }
+        XCTAssertGreaterThanOrEqual(drawn(ticks: 30), 30, "still at the display's rate")
+        XCTAssertEqual(drawn(ticks: 200), Double(PlexampSkinMainView.restFrames), accuracy: 4, "then it rests")
+    }
 }

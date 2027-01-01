@@ -315,9 +315,9 @@ final class PlexampSkinMainView: NSView {
             drawFrame()
             return
         }
-        // A skin can stop drawing (skins.md § *What a skin costs*): after two frames that came out the same,
+        // A skin can stop drawing (skins.md § *What a skin costs*): after a second of frames that came out the same,
         // draw a few times a second to notice what changes on its own, at once for anything the host says.
-        if restingFrames >= 2, !needsFrame, Date().timeIntervalSince(lastDrawn) < Self.restInterval { return }
+        if restingFrames >= Self.restFrames, !needsFrame, Date().timeIntervalSince(lastDrawn) < Self.restInterval { return }
         drawFrame()
     }
 
@@ -330,6 +330,9 @@ final class PlexampSkinMainView: NSView {
     /// The display link's: 60 frames a second at most.
     nonisolated static let tickInterval: TimeInterval = 1.0 / 60
     static let restInterval: TimeInterval = 0.25
+    /// A second of them. Fewer stall a skin in the middle of a song: an analyzer of whole blocks (Starline Terminal's) often comes
+    /// out the same a few frames running (#1386).
+    nonisolated static let restFrames = 60
     /// The queue row a repeat drew for `index`, in skin points.
     func rowFrame(_ index: Int) -> CGRect? {
         var frame: CGRect?
@@ -421,7 +424,7 @@ final class PlexampSkinMainView: NSView {
             if isDrawn, same || surface != nil { (state.lastPixels, state.lastMeshes) = (pixels, meshes) }
             state.finish((surface, same, PlexampFrameSnapshot(stage, meshes: meshes), planes, stage.machine.takeActions()))
             let spent = CFAbsoluteTimeGetCurrent() - started
-            state.log.note(spent, dropped: !same && isDrawn && surface == nil)
+            state.log.note(spent, dropped: !same && isDrawn && surface == nil, same: same)
             // One that missed its tick isn't left to wait for the one after, or a frame a hair over a tick runs at half the rate.
             if spent > Self.tickInterval { DispatchQueue.main.async { self?.showLateFrame() } }
         }

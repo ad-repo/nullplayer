@@ -4,7 +4,7 @@ import QuartzCore
 
 /// The audio a skin reads (`language.md` § *Inputs*): each channel's level since the last frame, the
 /// newest wave, MilkDrop's spectrum and its three bands, the beats and the overload. Fed the tap's
-/// full-rate stereo buffers (`.audioStereoPCMFullDataUpdated`, before the volume) on the audio thread;
+/// full-rate stereo buffers (`.audioStereoPCMFullDataUpdated`, before the volume) on the audio thread, and `wave` its own feed;
 /// a frame takes what has gathered since the last one.
 ///
 /// ponytail: `fft` comes from the shared 2048-point `PCMSpectrum`, its 1024 bins paired into 512
@@ -28,6 +28,10 @@ final class PlexampSkinAudio {
 
     private let lock = NSLock()
     private let spectrum = PCMSpectrum()
+    /// The wave, at the music's own pace: every 576 samples of it (`.audioWaveform576DataUpdated`), each while it sounds. The
+    /// tap's buffers come ten times a second, and a wave taken from them stood still and jumped (#1386).
+    /// ponytail: its samples are 8-bit, so a very quiet passage, scaled up to fill the range, shows their steps.
+    let wave = WaveformPlayout()
     private var frame = Frame()
     private var sumL = 0.0, sumR = 0.0, count = 0
     private var immediate = SIMD3<Double>(repeating: 0)
@@ -71,14 +75,7 @@ final class PlexampSkinAudio {
         sumL += Double(squaresL); sumR += Double(squaresR); count += n
         frame.peak = max(frame.peak, Double(max(maxL, maxR)))
 
-        // The newest 576 frames, scaled to the recent peak so they fill their range at any loudness.
         wavePeak = max(Double(max(maxL, maxR)), wavePeak * exp(-dt / 1.5))
-        let scale = 1 / max(wavePeak, 0.01)
-        let start = n - min(n, 576)
-        for i in 0..<min(n, 576) {
-            frame.waveL[i] = Double(left[start + i]) * scale
-            frame.waveR[i] = Double(right[start + i]) * scale
-        }
         guard mags.count >= 1024 else { return }
 
         var top = 0.0
@@ -120,7 +117,7 @@ final class PlexampSkinAudio {
     }
 
     /// What has gathered since the last frame (main thread): the levels and beats since then, the
-    /// latest wave, spectrum and bands. A frame drawn before the next buffer holds the last reading
+    /// wave sounding now, the latest spectrum and bands. A frame drawn before the next buffer holds the last reading
     /// without its beats; with no buffer for `silenceAfter` (paused), everything reads 0.
     func take(now: TimeInterval = CACurrentMediaTime()) -> Frame {
         lock.lock(); defer { lock.unlock() }
@@ -146,6 +143,10 @@ final class PlexampSkinAudio {
             out.peak = 0
         }
         out.attack = easeAttack(now)
+        // Scaled to the recent peak, so the wave fills its range at any loudness.
+        let heard = wave.samples(at: now), scale = 1 / (127 * max(wavePeak, 0.01))
+        func scaled(_ samples: [UInt8]) -> [Double] { samples.map { ((Double($0) - 128) * scale).clamped(-1, 1) } }
+        (out.waveL, out.waveR) = (scaled(heard.left), scaled(heard.right))
         return out
     }
 
