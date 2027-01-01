@@ -1,0 +1,224 @@
+{
+ "format": 0,
+ "name": "Axis",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "all": {
+   "of": "albums",
+   "sort": "title"
+  },
+  "shelf": {
+   "of": "albums",
+   "by": "artist"
+  }
+ },
+ "program": "state float moves, rel, held, lid, sx, sy;\nvoid onDrag(Drag g) { moves += 1.0; }\nvoid onRelease(Drag g) { rel += 1.0; }\nvoid main() { if (drag.held) { held += 1.0; lid = float(drag.id); sx = drag.pos.x - drag.start.x; sy = drag.pos.y - drag.start.y; } }\n",
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "repeat",
+    "of": "lists.all",
+    "browse": true,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 80,
+     "width": 240,
+     "height": 300
+    },
+    "item": {
+     "type": "text",
+     "text": "{item.title}",
+     "size": 14,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 30
+     }
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#60206040",
+    "drag": 1,
+    "axis": "x",
+    "as": "over",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 80,
+     "width": 240,
+     "height": 300
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#206020",
+    "drag": 2,
+    "axis": "x",
+    "as": "alone",
+    "style": {
+     "position": "absolute",
+     "left": 320,
+     "top": 80,
+     "width": 240,
+     "height": 140
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#604020",
+    "drag": 3,
+    "as": "free",
+    "style": {
+     "position": "absolute",
+     "left": 320,
+     "top": 240,
+     "width": 240,
+     "height": 140
+    }
+   },
+   {
+    "type": "text",
+    "text": "moves {=moves} rel {=rel} held {=held > 0.0 ? 1.0 : 0.0} id {=lid}",
+    "size": 15,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 80,
+     "width": 560,
+     "height": 22
+    }
+   },
+   {
+    "type": "text",
+    "text": "d {=sx} {=sy} at {=lists.all.at}",
+    "size": 15,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 104,
+     "width": 560,
+     "height": 22
+    }
+   },
+   {
+    "type": "text",
+    "text": "discs {=album.discs} tracks {=album.tracks} dur {=album.duration} year {=album.year}",
+    "size": 15,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 150,
+     "width": 560,
+     "height": 22
+    }
+   },
+   {
+    "type": "text",
+    "text": "albums {=artist.albums} ra {=album.rating} rb {=artist.rating} r {=rating}",
+    "size": 15,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 174,
+     "width": 560,
+     "height": 22
+    }
+   },
+   {
+    "type": "rating",
+    "size": 20,
+    "color": "#ffcc00",
+    "track": "#555555",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 204,
+     "width": 200,
+     "height": 24
+    }
+   },
+   {
+    "type": "rating",
+    "size": 20,
+    "color": "#ffcc00",
+    "track": "#555555",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 234,
+     "width": 200,
+     "height": 24
+    },
+    "for": "album"
+   },
+   {
+    "type": "rating",
+    "size": 20,
+    "color": "#ffcc00",
+    "track": "#555555",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 264,
+     "width": 200,
+     "height": 24
+    },
+    "for": "artist"
+   },
+   {
+    "type": "text",
+    "text": "from {playingFrom.title} / {=playingFrom.kind}",
+    "size": 15,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 300,
+     "width": 560,
+     "height": 22
+    }
+   },
+   {
+    "type": "text",
+    "text": "{title} / {album} / {artist}",
+    "size": 15,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 324,
+     "width": 560,
+     "height": 22
+    }
+   },
+   {
+    "type": "text",
+    "text": "shelf {=lists.shelf.length} {=lists.shelf.state}",
+    "size": 15,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 620,
+     "top": 348,
+     "width": 560,
+     "height": 22
+    }
+   }
+  ]
+ }
+}

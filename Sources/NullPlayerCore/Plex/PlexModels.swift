@@ -221,6 +221,7 @@ public struct PlexAlbum: Identifiable, Equatable {
     public var userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
     public var viewCount: Int? = nil   // Times played
     public var lastViewedAt: Date? = nil
+    public var titleSort: String? = nil  // Only when it isn't the title
 
     public var formattedDuration: String {
         guard let duration = duration else { return "" }
@@ -255,6 +256,8 @@ public struct PlexTrack: Identifiable, Equatable {
     public let parentYear: Int?        // Album release year
     public let ratingCount: Int?       // Last.fm scrobble count (global popularity)
     public var userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
+    public var viewCount: Int? = nil   // Times played
+    public var lastViewedAt: Date? = nil
 
     public init(
         id: String,
@@ -902,6 +905,9 @@ public struct PlexMetadataDTO: Decodable {
     public let albumCount: Int?        // Some Plex servers return albumCount directly for artists
     public let media: [PlexMediaDTO]?
     public let genre: [PlexTagDTO]?
+    public let style: [PlexTagDTO]?
+    public let mood: [PlexTagDTO]?
+    public let titleSort: String?      // Only when it isn't the title
     public let studio: String?
     public let contentRating: String?  // MPAA/TV rating
     // Playlist-specific fields
@@ -947,8 +953,8 @@ public struct PlexMetadataDTO: Decodable {
         case year, thumb, art, duration, addedAt, updatedAt
         case originallyAvailableAt, leafCount, childCount, albumCount
         case media = "Media"
-        case genre = "Genre"
-        case studio, contentRating
+        case genre = "Genre", style = "Style", mood = "Mood"
+        case titleSort, studio, contentRating
         case playlistType, smart, composite, content
         case parentYear, ratingCount, userRating, viewCount, lastViewedAt
         case extraType, subtype
@@ -991,12 +997,13 @@ public struct PlexMetadataDTO: Decodable {
             originallyAvailableAt: nil,
             userRating: userRating,
             viewCount: viewCount,
-            lastViewedAt: lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            lastViewedAt: lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            titleSort: titleSort
         )
     }
     
     public func toTrack() -> PlexTrack {
-        PlexTrack(
+        var track = PlexTrack(
             id: ratingKey,
             key: key,
             title: title,
@@ -1017,6 +1024,9 @@ public struct PlexMetadataDTO: Decodable {
             ratingCount: ratingCount,
             userRating: userRating
         )
+        track.viewCount = viewCount
+        track.lastViewedAt = lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        return track
     }
     
     public func toMovie() -> PlexMovie {
@@ -1272,6 +1282,8 @@ public struct PlexStreamDTO: Decodable {
 
 public struct PlexTagDTO: Decodable {
     public let tag: String
+    /// What asks the library for what has it: `style=123`.
+    public let filter: String?
 }
 
 /// External ID reference (IMDB, TMDB, TVDB, etc.)

@@ -72,6 +72,8 @@ final class PlexampSkin {
     lazy var readsLyrics = mentions(#"[lL]yrics|\{\s*(line|next|prev)\b|"of"\s*:\s*"words"|\bline(p|Age)\b"#, skipping: ["name", "author", "description"])
     /// Whether its queue's rows say how often or when they were last played.
     lazy var readsPlays = mentions(#"\.(plays|lastPlayed)\b"#)
+    /// Whether it asks about the playing album or artist, or rates one.
+    lazy var readsOwners = mentions(#"\b(album|artist)\.(discs|tracks|duration|year|rating|albums)\b|\brate(Album|Artist)\b|"for"\s*:\s*"(album|artist)"#)
     private func mentions(_ pattern: String, skipping: Set<String> = []) -> Bool {
         let json = package.json.filter { !skipping.contains($0.key) }
         let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)

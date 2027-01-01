@@ -33,6 +33,8 @@ final class PlexampSkinMainView: NSView {
     var gesture: Gesture = .idle
     /// The node two fingers are on, how far apart they are against where they began, and when they last moved.
     var pinch: (hit: Hit, scale: Double, at: TimeInterval)?
+    /// A trackpad's swipe with hold of a node: where it began, how many points it has gone, and what ends it.
+    var swiped: (from: NSPoint, by: CGFloat, rest: Timer?)?
     /// The part of a step a dial has been dragged since its last whole one.
     var dialTurned = 0.0
     /// The control under the pointer.
@@ -129,6 +131,7 @@ final class PlexampSkinMainView: NSView {
             host.library.requests = skin?.lists ?? [:]
             host.library.screenRequests = skin?.screens ?? [:]
             host.readsPlays = skin?.readsPlays ?? false
+            host.owners.isRead = skin?.readsOwners ?? false
             turns.changed()
             lastKept = stage?.machine.kept ?? [:]
             shown = nil

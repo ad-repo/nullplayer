@@ -23,11 +23,33 @@ final class PlexampLibraryTests: XCTestCase {
         let added = try await titles(["of": "albums", "sort": "added"])
         XCTAssertEqual(added, ["Other", "A", "B", "C"])
         let byArtist = try await titles(["of": ["moods", "albums"], "by": "artist", "sort": "year"])
-        XCTAssertEqual(byArtist, ["A", "B", "C"], "oldest first, those without a year last")
+        XCTAssertEqual(byArtist, ["C", "A", "B"], "those without a year first, then the oldest")
+        let unsorted = try await titles(["of": "albums"]), newest = try await titles(["of": "albums", "by": "artist"])
+        XCTAssertEqual(unsorted, ["A", "B", "C", "Other"])
+        XCTAssertEqual(newest, ["B", "A", "C"], "an artist's newest first")
         let moods = try await titles(["of": "moods"])
         XCTAssertNil(moods, "can't be had, which is not the same as empty")
         let similar = try await titles(["of": "albums", "similar": "album"])
         XCTAssertNil(similar, "only Plex knows what sounds alike")
+    }
+
+    /// The order Plexamp 5.1.0-beta.6 gives the same titles.
+    func testTitlesSortWithoutTheirArticlesAndByTheirNumbers() {
+        func order(_ titles: [String]) -> [String] { PlexampSkinLibrary.sorted(titles.map { album($0, "A", nil) }, by: "title").map(\.title) }
+        XCTAssertEqual(order(["Vertikal", "The Long Road North", "Eternal Kingdom", "A Dawn To Fear", "Cult of Luna", "The Beyond", "Live at the Scala"]),
+                       ["The Beyond", "Cult of Luna", "A Dawn To Fear", "Eternal Kingdom", "Live at the Scala", "The Long Road North", "Vertikal"])
+        XCTAssertEqual(order(["1000 Homo DJs", "7 Seconds", "3rd Bass", "400 Blows"]), ["3rd Bass", "7 Seconds", "400 Blows", "1000 Homo DJs"])
+        var filed = album("The The", "A", nil)
+        filed.sortTitle = "Zed"
+        XCTAssertEqual(PlexampSkinLibrary.sorted([filed, album("Yes", "A", nil)], by: "title").map(\.title), ["Yes", "The The"], "the server's own place for it")
+    }
+
+    func testAPickedTagAsksForWhatHasIt() async throws {
+        let all = [album("A", "Cult", 1984), album("B", "Pelican", 2019)]
+        var tag = Item.group(.tag, "Doom", of: [])
+        tag.fetchMembers = { [all[1]] }
+        let found = try await PlexampSkinLibrary.make(request(["of": "albums", "by": "picked"]), playing: nil, picks: [tag], from: all)
+        XCTAssertEqual(found?.map(\.title), ["B"])
     }
 
     private func songs(_ titles: [String], of album: Item, genre: String? = nil) -> Item {

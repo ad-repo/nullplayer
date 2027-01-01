@@ -15,6 +15,11 @@ enum PlexampRatingState {
     }
 }
 
+/// Whose rating a key or a `rating` node is for (skins.md § Actions: `rate`, `rateAlbum`, `rateArtist`).
+enum PlexampRated: String {
+    case track, album, artist
+}
+
 /// A rating key's action on the track's rating, 0–10 as the app keeps it (`TrackRatingService`), nil
 /// unrated (skins.md § Actions).
 enum PlexampSkinRating {

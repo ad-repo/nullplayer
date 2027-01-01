@@ -77,7 +77,9 @@ struct PlexampLibraryList {
         func id(_ name: String) -> Double { name.isEmpty ? 0 : PlexampBuiltins.stableHash(name) }
         return .record([
             "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.album),
-            "year": e.year.map { .int($0) } ?? .string(""), "tracks": e.tracks > 0 ? .int(e.tracks) : .string(""), "rating": .int(e.rating),
+            "year": .int(e.year ?? 0), "tracks": .int(e.tracks), "rating": .int(e.rating),
+            // A template's word for one that isn't known is none.
+            "year.words": .string(e.year.map(String.init) ?? ""), "tracks.words": .string(e.tracks > 0 ? String(e.tracks) : ""),
             "albumId": .float(id(e.album)), "artistId": .float(id(e.artist)),
             "kind": .int(e.kind), "index": .int(drawn), "rel": .int(rel), "at": .float(at ?? Double(rel)), "count": .int(count),
             "current": .bool(index == current), "ready": .bool(true), "hovered": .bool(false), "appear": .float(1),

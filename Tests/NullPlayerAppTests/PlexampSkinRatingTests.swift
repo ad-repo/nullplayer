@@ -19,7 +19,7 @@ final class PlexampSkinRatingTests: XCTestCase {
     func testAKeysActionIsReadOnce() throws {
         let read: [(String, PlexampAction?)] = [
             ("toggle", .toggle), ("prev", .previous), ("skipBack", .skipBack), ("cast", .outputs), ("speakers", .outputs),
-            ("play", .playEntry(7)), ("rate", .stepRating), ("showAlbum", .showAlbum), ("showArtist", .showArtist), ("rate:6", .setRating(6)), ("rate:x", nil),
+            ("play", .playEntry(7)), ("rate", .stepRating(.track)), ("rateAlbum", .stepRating(.album)), ("rateArtist", .stepRating(.artist)), ("rateAlbum:8", .setRating(8, .album)), ("showAlbum", .showAlbum), ("showArtist", .showArtist), ("rate:6", .setRating(6, .track)), ("rate:x", nil),
             ("flip:vizOn", .flip("vizOn")), ("set:tab=2", .set("tab", 2)), ("set:tab", nil), ("cycle:mode=3", .cycle("mode", 3)),
             ("dj", nil), ("", nil), ("other:thing", nil),
         ]
@@ -35,5 +35,29 @@ final class PlexampSkinRatingTests: XCTestCase {
         XCTAssertEqual(m.kept, ["mode": 0, "on": 1])
         XCTAssertTrue(m.change(.set("mode", .nan)))
         XCTAssertEqual(m.kept["mode"], 0, "never a NaN")
+    }
+
+    /// The playing album's and artist's: read once per track, shown at once, written in order and put back when that fails.
+    @MainActor
+    func testAnAlbumsRatingIsSteppedOnlyOnceItIsKnown() async throws {
+        let owners = PlexampSkinOwners()
+        owners.isRead = true
+        owners.find = { _ in
+            .init(facts: .init(discs: [1, 1, 2], year: 1987, duration: 600, albums: 4), rated: [.album: ({ _ in throw URLError(.notConnectedToInternet) }, 6)])
+        }
+        XCTAssertFalse(owners.rate(.album, PlexampSkinRating.stepped), "not known yet")
+        let found = expectation(description: "found")
+        owners.follow(Track(url: URL(fileURLWithPath: "/a.mp3"), title: "a"), onChange: { found.fulfill() })
+        await fulfillment(of: [found], timeout: 5)
+        let m = try PlexampSkinProgram.makeMachine(program: "", library: nil, settings: [], published: [])
+        func read(_ head: String, _ name: String) -> Double { owners.setInputs(m); return PlexampBuiltins.member(m.inputs[head], name).number }
+        XCTAssertEqual(["discs", "tracks", "year", "duration", "rating"].map { read("album", $0) }, [2, 3, 1987, 600, 6])
+        XCTAssertEqual(["albums", "rating"].map { read("artist", $0) }, [4, -1])
+        XCTAssertFalse(owners.rate(.artist, PlexampSkinRating.stepped), "the artist's couldn't be read")
+        XCTAssertTrue(owners.rate(.album, PlexampSkinRating.stepped))
+        XCTAssertEqual(read("album", "rating"), 8)
+        for _ in 0..<200 where read("album", "rating") == 8 { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(read("album", "rating"), 6, "put back: the source didn't take it")
+        XCTAssertFalse(PlexampSkinOwners.isReachable(Track(url: URL(string: "http://plexamp-test.invalid/a")!, title: "a", plexRatingKey: "42", plexServerId: "another")))
     }
 }

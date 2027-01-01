@@ -61,6 +61,7 @@ extension PlexampSkinStage {
             var view = listViews[name] ?? PlexampListView()
             view.measure(pitch: pitch, extent: length(list.frame), count: content.lists[name]?.entries.count ?? 0)
             listViews[name] = view
+            list.scrolled = view.page < 1 ? (view.share, view.page) : nil
             let by = CGFloat(index) * pitch - view.offset
             for row in list.children { row.move(by: isAcross ? 0 : by, across: isAcross ? by : 0) }
         }

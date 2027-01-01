@@ -22,6 +22,8 @@
 - **Your library in Plexamp skins.** Skins that list albums now do, such as Wii Music Channel: the latest added, more by the artist
   playing and, on Plex, what sounds like the album playing. Skins can list artists, songs and genres too, and have library pages you go
   into and back out of, with a key or Escape. Shelves of covers slide under the wheel, a trackpad or a drag, and have scroll bars. They come from the library the browser shows; click one to open it there (#1392).
+  On Plex they can go by style and mood and show artists like the one playing, and a skin can list every song. Skins show the playing album's and
+  artist's own numbers and stars, and its keys rate them (#1418).
 - **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
   Sounds** turns them off (#1418).
 - **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,

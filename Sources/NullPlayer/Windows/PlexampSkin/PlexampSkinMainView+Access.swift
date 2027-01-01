@@ -91,7 +91,7 @@ extension PlexampSkinMainView {
                     element.press = { [weak self] in
                         guard let self else { return }
                         // A press has no star under it: one more star, as a skin's one rating key does.
-                        if rates { self.perform(.stepRating); return }
+                        if rates { self.perform(.stepRating(.track)); return }
                         self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
                     }
                 }

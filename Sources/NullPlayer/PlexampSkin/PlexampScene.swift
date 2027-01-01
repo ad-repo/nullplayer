@@ -31,6 +31,8 @@ final class PlexampSceneNode {
     var isOutOfReach: Bool { outOfList || outOfScreen }
     /// Its control isn't taken now (`PlexampNode.controlState`): a press on it does nothing, and it looks it unless it is an entry's.
     var isDisabled = false
+    /// How far the list it holds is scrolled, and how much of it shows, while that isn't all of it (`PlexampRenderer.drawScrollBar`).
+    var scrolled: (share: CGFloat, page: CGFloat)?
     /// How far its `stroke`, centred on its edge, paints past its frame.
     var strokeReach: CGFloat = 0
     /// Which entry it stands for, for what is kept of it from frame to frame: nil outside a repeat's item.

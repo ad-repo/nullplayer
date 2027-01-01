@@ -5,6 +5,7 @@ import AppKit
 /// `gesture` is made here, in one place per event.
 extension PlexampSkinMainView {
     override func mouseDown(with event: NSEvent) {
+        endSwipe()
         takeGrip(event)
         if shape.takesDrags, event.modifierFlags.contains(.command) {
             window?.performDrag(with: event)
@@ -30,7 +31,8 @@ extension PlexampSkinMainView {
         let n = h.node, p = h.local(viewPoint(event))
         pressedAt = viewPoint(event)
         pressedTime = ProcessInfo.processInfo.systemUptime
-        if h.isDrag {
+        // Over a list it may yet be the list's: the way it goes says (`mouseDragged`).
+        if h.isDrag, !(h.node.dragsAcross && browseList(at: pressedAt ?? .zero) != nil) {
             holdNode(h, at: pressedAt ?? .zero)
             drawFrame()
             return
@@ -92,6 +94,11 @@ extension PlexampSkinMainView {
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
             // A list of lyrics or of the library scrolls from wherever in it the press was, a key too, by the drag's distance so far.
             if isDrag(to: v), let list = browseList(at: pressedAt ?? v) {
+                if let from = pressedAt, abs(v.x - from.x) > abs(v.y - from.y), let across = acrossDrag(at: from) {
+                    holdNode(across, at: from)
+                    if case .drag(let d) = gesture { moveNode(d, to: v) }
+                    break
+                }
                 browse(list, from: pressedAt ?? v, to: v)
                 gesture = .browse(list, last: v)
                 break
@@ -224,7 +231,7 @@ extension PlexampSkinMainView {
     func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
         guard !n.isDisabled else { return }
         if PlexampRatingWidget.isOne(n) {
-            if let star = PlexampRatingWidget.star(at: p, in: n.frame, scale: shown?.layout.scale ?? 1) { perform(.setRating(star * 2)) }
+            if let star = PlexampRatingWidget.star(at: p, in: n.frame, scale: shown?.layout.scale ?? 1) { perform(.setRating(star * 2, .track)) }
             return
         }
         if n.node.properties["role"] as? String == "button" {
@@ -277,6 +284,7 @@ extension PlexampSkinMainView {
         let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial?.node
         // A list of lyrics or of the library takes the wheel unless a volume key or a dial is under the pointer; looked up only then.
         let isLevel = under?.node.type == "volume" || dial != nil
+        if !isLevel, swipe(event, at: v) { return drawFrame() }
         let list = isLevel ? nil : browseList(at: v)
         switch under?.node.type {
         case "volume":

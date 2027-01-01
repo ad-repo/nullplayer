@@ -1,0 +1,249 @@
+{
+ "format": 0,
+ "name": "Bars",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "all": {
+   "of": "albums",
+   "sort": "title"
+  },
+  "tall": {
+   "of": "albums",
+   "sort": "year"
+  },
+  "shelf": {
+   "of": "albums",
+   "by": "artist"
+  },
+  "wide": {
+   "of": "artists",
+   "sort": "title"
+  },
+  "few": {
+   "of": "tracks",
+   "by": "album"
+  },
+  "hid": {
+   "of": "artists"
+  }
+ },
+ "root": {
+  "type": "box",
+  "fill": "#000000",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "box",
+    "fill": "#181818",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 80,
+     "width": 200,
+     "height": 300
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.all",
+    "browse": true,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 80,
+     "width": 200,
+     "height": 300
+    },
+    "item": {
+     "type": "box",
+     "fill": "#303060",
+     "style": {
+      "height": 30,
+      "flexShrink": 0,
+      "marginBottom": 2
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 14,
+       "color": "#ffffff",
+       "lines": 1
+      }
+     ]
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#181818",
+    "style": {
+     "position": "absolute",
+     "left": 280,
+     "top": 80,
+     "width": 200,
+     "height": 640
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.tall",
+    "browse": true,
+    "style": {
+     "position": "absolute",
+     "left": 280,
+     "top": 80,
+     "width": 200,
+     "height": 640
+    },
+    "item": {
+     "type": "box",
+     "fill": "#303060",
+     "style": {
+      "height": 30,
+      "flexShrink": 0,
+      "marginBottom": 2
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 14,
+       "color": "#ffffff",
+       "lines": 1
+      }
+     ]
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#181818",
+    "style": {
+     "position": "absolute",
+     "left": 520,
+     "top": 80,
+     "width": 200,
+     "height": 300
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.shelf",
+    "browse": true,
+    "style": {
+     "position": "absolute",
+     "left": 520,
+     "top": 80,
+     "width": 200,
+     "height": 300
+    },
+    "item": {
+     "type": "box",
+     "fill": "#303060",
+     "style": {
+      "height": 30,
+      "flexShrink": 0,
+      "marginBottom": 2
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 14,
+       "color": "#ffffff",
+       "lines": 1
+      }
+     ]
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#181818",
+    "style": {
+     "position": "absolute",
+     "left": 760,
+     "top": 80,
+     "width": 400,
+     "height": 100
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.wide",
+    "browse": true,
+    "style": {
+     "position": "absolute",
+     "left": 760,
+     "top": 80,
+     "width": 400,
+     "height": 100,
+     "flexDirection": "row"
+    },
+    "item": {
+     "type": "box",
+     "fill": "#306030",
+     "style": {
+      "width": 80,
+      "flexShrink": 0,
+      "marginRight": 4
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 11,
+       "color": "#ffffff",
+       "lines": 2
+      }
+     ]
+    }
+   },
+   {
+    "type": "box",
+    "fill": "#181818",
+    "style": {
+     "position": "absolute",
+     "left": 760,
+     "top": 220,
+     "width": 300,
+     "height": 600
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.few",
+    "browse": true,
+    "style": {
+     "position": "absolute",
+     "left": 760,
+     "top": 220,
+     "width": 300,
+     "height": 500
+    },
+    "item": {
+     "type": "box",
+     "fill": "#303060",
+     "style": {
+      "height": 30,
+      "flexShrink": 0,
+      "marginBottom": 2
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 14,
+       "color": "#ffffff",
+       "lines": 1
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

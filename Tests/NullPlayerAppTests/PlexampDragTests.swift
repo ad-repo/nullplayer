@@ -49,6 +49,7 @@ final class PlexampDragTests: XCTestCase {
                 box(20, 500, 60, 40, ["drag": true, "translateX": 200]),
                 box(400, 410, 200, 40, ["drag": 5, "dragSeek": "=self.w / 1000"]),
                 box(20, 560, 60, 40, key("unseen").merging(["opacity": 0, "translateX": 120]) { $1 }),
+                box(480, 200, 120, 40, ["drag": 6, "axis": "x"]),
                 // Last drawn, so `self` is this 300-point box for every node drawn before it.
                 box(600, 560, 300, 30, [:]),
             ] as [Any]] as [String: Any],
@@ -121,6 +122,34 @@ final class PlexampDragTests: XCTestCase {
         // `translateX` is `=self.w - 100`: 0 on this 100-point key, where a 300-point box drawn after it would give 200.
         try press(CGPoint(x: 700, y: 520))
         XCTAssertEqual(try value("shiftedN"), 1)
+    }
+
+    /// A sideways swipe holds a node with `axis` from its second event until it rests; no other scroll does, nor another node's.
+    func testASidewaysSwipeDragsANodeWithAnAxis() throws {
+        func scroll(_ p: CGPoint, across: Int32, up: Int32 = 0) throws {
+            let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
+            let wheel = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: up, wheel2: across, wheel3: 0))
+            let at = window.convertPoint(toScreen: view.convert(NSPoint(x: layout.player.minX + p.x * s, y: layout.player.minY + p.y * s), to: nil))
+            wheel.location = CGPoint(x: at.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - at.y)
+            let event = try XCTUnwrap(NSEvent(cgEvent: wheel))
+            try XCTSkipUnless(event.window == nil, "the event found a window of its own")
+            view.scrollWheel(with: event)
+            view.drawFrame(waiting: true)
+        }
+        try scroll(CGPoint(x: 540, y: 220), across: 2, up: 20)
+        try scroll(CGPoint(x: 800, y: 130), across: 20)
+        XCTAssertNil(view.swiped, "one that goes up, and a node without an axis")
+        try scroll(CGPoint(x: 540, y: 220), across: 6)
+        XCTAssertEqual(try value("heldId"), 0, "the first only takes hold")
+        try scroll(CGPoint(x: 540, y: 220), across: 18)
+        XCTAssertEqual(try value("heldId"), 6)
+        view.endSwipe()
+        view.drawFrame(waiting: true)
+        XCTAssertEqual(try value("u"), 0.7, accuracy: 0.001, "24 points along its 120")
+        XCTAssertEqual(try value("released"), 1)
+        try press(CGPoint(x: 540, y: 220), to: CGPoint(x: 564, y: 220))
+        XCTAssertEqual(try value("released"), 2, "the mouse drags it too")
+        XCTAssertEqual(try value("u"), 0.7, accuracy: 0.001)
     }
 
     func testAKeyTooFaintToDrawIsPressedWhereItWouldBe() throws {

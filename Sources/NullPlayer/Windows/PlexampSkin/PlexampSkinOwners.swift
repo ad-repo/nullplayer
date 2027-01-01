@@ -1,0 +1,198 @@
+import Foundation
+import NullPlayerCore
+
+/// The playing track's album and artist as a skin asks for them (language.md § *Inputs*: `album.discs`… and
+/// `artist.albums`), and their ratings, which its `rateAlbum` and `rateArtist` keys change. Looked up once per track, and
+/// only for a skin that reads them: a server needs up to four requests.
+@MainActor
+final class PlexampSkinOwners {
+    struct Facts: Equatable {
+        var discs = 0, tracks = 0, year = 0
+        /// Seconds.
+        var duration = 0.0
+        /// The library's albums by the artist.
+        var albums = 0
+
+        /// `discs`: each of its songs' disc numbers.
+        init(discs: [Int?] = [], year: Int? = nil, duration: Double = 0, albums: Int = 0) {
+            self.discs = discs.isEmpty ? 0 : max(1, Set(discs.compactMap { $0 }).count)
+            (tracks, self.year, self.duration, self.albums) = (discs.count, year ?? 0, duration, albums)
+        }
+    }
+
+    /// What is known of both. One whose rating couldn't be read isn't in `rated`, so a key can't step from a guess.
+    struct Found {
+        var facts = Facts()
+        var rated: [PlexampRated: (write: (Int?) async throws -> Void, rating: Int?)] = [:]
+    }
+
+    /// Whether the worn skin reads any of it.
+    var isRead = false
+    private(set) var found = Found()
+    /// Looks a track's up; a test gives its own.
+    var find: (Track) async throws -> Found = PlexampSkinOwners.find
+    private var track: Track?
+    /// The last write, which the next one waits for: two quick presses reach the source in their order.
+    private var writing: Task<Void, Never>?
+
+    func follow(_ now: Track?, onChange: (() -> Void)?) {
+        let now = isRead ? now : nil
+        guard now?.id != track?.id else { return }
+        // The next song of an album keeps what is shown until its own has come.
+        if now == nil || now?.album != track?.album || now?.artist != track?.artist { found = Found() }
+        track = now
+        guard let now else { return }
+        Task { [weak self, find] in
+            guard let found = try? await find(now), let self, self.track?.id == now.id else { return }
+            self.found = found
+            onChange?()
+        }
+    }
+
+    /// What a program reads of them; a rating is -1 unrated or not known.
+    func setInputs(_ machine: PlexampMachine) {
+        let f = found.facts
+        func rating(_ owner: PlexampRated) -> PlexampValue { .int(PlexampSkinRating.input(found.rated[owner]?.rating)) }
+        machine.inputs["album"] = .record(["discs": .int(f.discs), "tracks": .int(f.tracks), "year": .int(f.year), "duration": .float(f.duration), "rating": rating(.album)])
+        machine.inputs["artist"] = .record(["albums": .int(f.albums), "rating": rating(.artist)])
+    }
+
+    /// A rating key: shown at once and written to the source, and put back if that fails. False while the rating isn't known.
+    func rate(_ owner: PlexampRated, _ change: (Int?) -> Int?) -> Bool {
+        guard let held = found.rated[owner], let track, Self.isReachable(track) else { return false }
+        let id = track.id
+        let rating = change(held.rating)
+        guard rating != held.rating else { return true }
+        found.rated[owner]?.rating = rating
+        writing = Task { [weak self, writing] in
+            await writing?.value
+            do { try await held.write(rating) } catch {
+                if let self, self.track?.id == id, self.found.rated[owner]?.rating == rating { self.found.rated[owner]?.rating = held.rating }
+            }
+        }
+        return true
+    }
+
+    // MARK: - Sources
+
+    /// Whether a server's track is the connected server's: on another one its id is another item's.
+    static func isReachable(_ t: Track) -> Bool {
+        func isSame(_ id: String?, _ connected: String?) -> Bool { id == nil || id == connected }
+        if t.plexRatingKey != nil { return isSame(t.plexServerId, PlexManager.shared.currentServer?.id) }
+        if t.subsonicId != nil { return isSame(t.subsonicServerId, SubsonicManager.shared.currentServer?.id) }
+        if t.jellyfinId != nil { return isSame(t.jellyfinServerId, JellyfinManager.shared.currentServer?.id) }
+        return t.embyId == nil || isSame(t.embyServerId, EmbyManager.shared.currentServer?.id)
+    }
+
+    private static func find(_ track: Track) async throws -> Found {
+        guard isReachable(track) else { return Found() }
+        if let key = track.plexRatingKey { return try await plex(key) }
+        if let id = track.subsonicId { return try await subsonic(id) }
+        if let id = track.jellyfinId { return try await jellyfin(id) }
+        if let id = track.embyId { return try await emby(id) }
+        guard track.url.isFileURL else { return Found() }
+        let url = track.url
+        return await Task.detached { local(url) }.value
+    }
+
+    private nonisolated static func local(_ url: URL) -> Found {
+        guard let song = MediaLibrary.shared.findTrack(byURL: url) else { return Found() }
+        let store = MediaLibraryStore.shared, tag = song.albumArtist ?? ""
+        var made = Found()
+        if let album = song.album, !album.isEmpty {
+            let id = "\(tag)|\(album)", songs = store.tracksForAlbum(id)
+            made.facts = Facts(discs: songs.map(\.discNumber), year: songs.compactMap(\.year).min(), duration: songs.reduce(0) { $0 + $1.duration })
+            made.rated[.album] = ({ MediaLibrary.shared.setAlbumRating(albumId: id, rating: $0) }, MediaLibrary.shared.albumRating(for: id))
+        }
+        if let artist = tag.isEmpty ? song.artist : tag, !artist.isEmpty {
+            made.facts.albums = store.albumsForArtist(artist).count
+            made.rated[.artist] = ({ MediaLibrary.shared.setArtistRating(artistId: artist, rating: $0) }, MediaLibrary.shared.artistRating(for: artist))
+        }
+        return made
+    }
+
+    private static func plex(_ key: String) async throws -> Found {
+        guard let client = PlexManager.shared.serverClient, let song = try await client.fetchTrackDetails(trackID: key) else { return Found() }
+        let album = song.parentKey?.plexItemID, artist = song.grandparentKey?.plexItemID
+        async let songs = album.asyncMap { try await client.fetchTracks(forAlbum: $0) } ?? []
+        async let albums = artist.asyncMap { try await client.fetchAlbums(forArtist: $0) } ?? []
+        async let items = client.fetchTrackDetails(trackIDs: [album, artist].compactMap { $0 })
+        var made = try await Found(facts: Facts(discs: songs.map(\.parentIndex), year: song.parentYear, duration: songs.reduce(0) { $0 + $1.durationInSeconds },
+                                                albums: albums.count))
+        for item in try await items {
+            made.rated[item.id == album ? .album : .artist] = (write(stand(plex: item.id)), item.userRating.map { Int($0) })
+        }
+        return made
+    }
+
+    private static func subsonic(_ id: String) async throws -> Found {
+        guard let client = SubsonicManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
+        var made = Found(), artistID = song.artistId
+        if let id = song.albumId {
+            let (album, songs) = try await client.fetchAlbum(id: id)
+            made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: Double(album.duration))
+            made.rated[.album] = (write(stand(subsonic: id)), album.userRating.map { $0 * 2 })
+            artistID = album.artistId ?? artistID
+        }
+        if let id = artistID {
+            let (artist, albums) = try await client.fetchArtist(id: id)
+            made.facts.albums = albums.count
+            made.rated[.artist] = (write(stand(subsonic: id)), artist.userRating.map { $0 * 2 })
+        }
+        return made
+    }
+
+    private static func jellyfin(_ id: String) async throws -> Found {
+        guard let client = JellyfinManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
+        var made = Found(), artistID = song.artistId
+        if let id = song.albumId {
+            let (album, songs) = try await client.fetchAlbum(id: id)
+            made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: songs.reduce(0) { $0 + Double($1.duration) })
+            artistID = album.artistId ?? artistID
+            try await made.read(.album, of: stand(jellyfin: id))
+        }
+        if let id = artistID {
+            made.facts.albums = try await client.fetchAlbums(forArtistID: id).count
+            try await made.read(.artist, of: stand(jellyfin: id))
+        }
+        return made
+    }
+
+    private static func emby(_ id: String) async throws -> Found {
+        guard let client = EmbyManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
+        var made = Found(), artistID = song.artistId
+        if let id = song.albumId {
+            let (album, songs) = try await client.fetchAlbum(id: id)
+            made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: songs.reduce(0) { $0 + Double($1.duration) })
+            artistID = album.artistId ?? artistID
+            try await made.read(.album, of: stand(emby: id))
+        }
+        if let id = artistID {
+            made.facts.albums = try await client.fetchAlbums(forArtistID: id).count
+            try await made.read(.artist, of: stand(emby: id))
+        }
+        return made
+    }
+
+    /// The servers rate any item by its id, so an album or an artist goes as a track of it.
+    fileprivate nonisolated static func write(_ item: Track) -> (Int?) async throws -> Void {
+        { try await TrackRatingService.shared.setRating($0, for: item) }
+    }
+
+    private static func stand(plex: String? = nil, subsonic: String? = nil, jellyfin: String? = nil, emby: String? = nil) -> Track {
+        Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: plex, subsonicId: subsonic, jellyfinId: jellyfin, embyId: emby)
+    }
+}
+
+private extension PlexampSkinOwners.Found {
+    mutating func read(_ owner: PlexampRated, of item: Track) async throws {
+        rated[owner] = (PlexampSkinOwners.write(item), try await TrackRatingService.shared.readRating(for: item))
+    }
+}
+
+private extension Optional {
+    func asyncMap<T>(_ transform: (Wrapped) async throws -> T) async rethrows -> T? {
+        guard let self else { return nil }
+        return try await transform(self)
+    }
+}

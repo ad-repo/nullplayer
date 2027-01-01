@@ -88,6 +88,40 @@ extension PlexampSkinMainView {
         }
     }
 
+    /// The node with `"axis": "x"` under a view point, whatever lies over or under it.
+    func acrossDrag(at v: NSPoint) -> Hit? { hit(v, on: \.dragsAcross) }
+
+    /// A sideways swipe of a trackpad drags a node with `"axis": "x"`, a point of the skin's for each it scrolls, until it has
+    /// rested a moment; its first event only takes hold (measured in Plexamp 5.1.0-beta.6). False for any other scroll.
+    func swipe(_ event: NSEvent, at v: NSPoint) -> Bool {
+        let by = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.scrollingDeltaX * 12
+        if let swiped {
+            guard case .drag(let d) = gesture else { endSwipe(); return false }
+            self.swiped = (swiped.from, swiped.by + by, swiped.rest)
+            moveNode(d, to: NSPoint(x: swiped.from.x + (swiped.by + by) * (shown?.layout.scale ?? 1), y: swiped.from.y))
+        } else {
+            guard case .idle = gesture, abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY), let h = acrossDrag(at: v) else { return false }
+            holdNode(h, at: v)
+            swiped = (v, by, nil)
+        }
+        swiped?.rest?.invalidate()
+        let rest = Timer(timeInterval: 0.15, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.endSwipe() } }
+        RunLoop.main.add(rest, forMode: .common)
+        swiped?.rest = rest
+        return true
+    }
+
+    /// Lets go of the node a swipe has hold of.
+    func endSwipe() {
+        guard let swiped else { return }
+        swiped.rest?.invalidate()
+        self.swiped = nil
+        guard case .drag(let d) = gesture else { return }
+        gesture = .idle
+        releaseNode(d, at: NSPoint(x: swiped.from.x + swiped.by * (shown?.layout.scale ?? 1), y: swiped.from.y))
+        drawFrame()
+    }
+
     /// A held drag's `velocity` falls to 0 once the pointer has stopped, though no drag event comes to say so.
     func refreshHeldVelocity(_ stage: PlexampSkinStage) {
         guard case .drag(let d) = gesture, case .record(var r) = stage.machine.inputs["drag"] else { return }

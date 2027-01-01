@@ -188,7 +188,7 @@ final class PlexampSkinHostTests: XCTestCase {
         play([rated])
         let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
         _ = host.update(machine, window: CGSize(width: 960, height: 640))
-        XCTAssertFalse(host.perform(.stepRating, menuAt: { _ in }, queue: {}))
+        XCTAssertFalse(host.perform(.stepRating(.track), menuAt: { _ in }, queue: {}))
     }
 
     /// Nor after a read that failed (no server here): "not known" is not "unrated", so a star would write over the real one.
@@ -196,7 +196,7 @@ final class PlexampSkinHostTests: XCTestCase {
         play([Track(url: URL(string: "http://plexamp-test.invalid/rated.mp3")!, title: "rated", jellyfinId: "42", jellyfinServerId: "none")])
         let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
         try await run(host, machine, frames: 20)
-        XCTAssertFalse(host.perform(.stepRating, menuAt: { _ in }, queue: {}))
+        XCTAssertFalse(host.perform(.stepRating(.track), menuAt: { _ in }, queue: {}))
         XCTAssertEqual(machine.inputs["rating"], .int(-1))
     }
 
