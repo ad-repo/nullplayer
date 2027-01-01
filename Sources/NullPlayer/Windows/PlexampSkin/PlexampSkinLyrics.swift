@@ -10,13 +10,20 @@ final class PlexampSkinLyrics {
     /// Whether the skin reads them (`PlexampSkin.readsLyrics`): for no other are they looked up.
     var isRead = false
     private var track: Track?
-    private var found: Lyrics?
-    private var lookup: Task<Void, Never>?
+    private(set) var lookup: Task<Void, Never>?
+    /// The answer once the lookup settles (nil while it runs), and when it did. A failed one is asked again `retry` seconds on.
+    private var settled: (answer: LyricsLookup, at: Date)?
     /// `found` as a skin reads it, and the track's length it was made for.
     private var made: (lyrics: PlexampLyrics?, duration: Double)?
     private var observer: NSObjectProtocol?
+    static let retry: TimeInterval = 60
+    private let ask: @MainActor (Track) async -> LyricsLookup
+    private let clock: () -> Date
 
-    init() {
+    init(ask: @escaping @MainActor (Track) async -> LyricsLookup = { await LyricsProvider.answer(for: $0) },
+         clock: @escaping () -> Date = { Date() }) {
+        self.ask = ask
+        self.clock = clock
         observer = NotificationCenter.default.addObserver(forName: LyricsProvider.answersForgotten, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.forget() }
         }
@@ -27,22 +34,32 @@ final class PlexampSkinLyrics {
         if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
+    private var found: Lyrics? { settled?.answer.lyrics }
+
     private func forget() {
         lookup?.cancel()
-        (track, found, lookup, made) = (nil, nil, nil, nil)
+        (track, lookup, settled, made) = (nil, nil, nil, nil)
     }
 
-    /// Looks the track's lyrics up once, and only for a skin that reads any.
+    /// A new track, or a failed answer that is `retry` seconds old.
+    private func isDue(for now: Track?) -> Bool {
+        if now?.id != track?.id { return true }
+        guard let settled, case .failed = settled.answer else { return false }
+        return clock().timeIntervalSince(settled.at) >= Self.retry
+    }
+
+    /// Looks the track's lyrics up once, and again a while after its sources couldn't be asked; only for a skin that reads any.
     func follow(_ now: Track?, duration: Double, onChange: (() -> Void)?) {
         guard isRead else { return }
-        if now?.id != track?.id {
+        if isDue(for: now) {
             forget()
             track = now
             if let now {
-                lookup = Task { [weak self] in
-                    let answer = await LyricsProvider.lyrics(for: now)
+                lookup = Task { [weak self, ask] in
+                    let answer = await ask(now)
                     guard !Task.isCancelled, let self else { return }
-                    (self.found, self.made) = (answer, nil)
+                    self.settled = (answer, self.clock())
+                    self.made = nil
                     onChange?()
                 }
             }

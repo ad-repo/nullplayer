@@ -84,7 +84,7 @@ final class LyricsWindowView: AuxiliarySurfaceView {
         show(nil, message: track == nil ? "Nothing playing" : "Looking for lyrics…")
         guard let track else { return }
         loadTask = Task { @MainActor [weak self] in
-            let lyrics = await LyricsProvider.lyrics(for: track)
+            let lyrics = await LyricsProvider.answer(for: track).lyrics
             guard let self, !Task.isCancelled, self.loadedTrack?.id == track.id else { return }
             self.show(lyrics, message: lyrics == nil ? "No lyrics found" : nil)
             // A miss is not a success: reopening the window asks again (a settled miss is cached).
