@@ -94,12 +94,35 @@ extension PlexampSkinMainView {
                         if rates { self.perform(.stepRating(.track)); return }
                         // A text that is a link from end to end has no plain words to press.
                         // Its `onTap` first, as a click on it does; the link's action then.
-                        if let link = n.links.first, link.range == 0..<n.textWords.utf16.count { self.runOnTap(n); self.perform(link.field.action); return }
+                        if let link = n.links.first, link.range == 0..<n.textWords.utf16.count { self.runOnTap(n); self.perform(link.action); return }
                         self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
                     }
                 }
                 if let window { element.setAccessibilityFrame(window.convertToScreen(convert(shownRect(view), to: nil))) }
                 children.append(element)
+                // Each link of a text is a target of its own, read by its words and pressed as a click on it is. A text that is one
+                // link end to end keeps its one element, which does that already.
+                guard !n.links.isEmpty, !(n.links.count == 1 && n.links[0].range == 0..<n.textWords.utf16.count) else { return }
+                for place in shown.linkPlaces(of: n) {
+                    let r = place.rect.applying(placement)
+                    let linkView = NSRect(x: origin.x + r.minX * s, y: origin.y + (r.minY - scroll) * s, width: r.width * s, height: r.height * s)
+                    guard linkView.intersects(CGRect(origin: .zero, size: flatSize)) else { continue }
+                    // Below every key a node has: an entry is a row's index, never negative.
+                    let linkKey = PlexampRenderer.ControlKey(node: ObjectIdentifier(n.node), entry: -2 - place.link)
+                    let link = accessibilityElements[linkKey] ?? PlexampSkinAccessibilityElement(parent: self)
+                    accessibilityElements[linkKey] = link
+                    link.setAccessibilityLabel(n.links[place.link].words)
+                    link.setAccessibilityEnabled(!n.isDisabled)
+                    link.setAccessibilityRole(.button)
+                    link.step = nil
+                    link.press = { [weak self] in
+                        guard let self else { return }
+                        self.runOnTap(n)
+                        self.perform(place.action)
+                    }
+                    if let window { link.setAccessibilityFrame(window.convertToScreen(convert(shownRect(linkView), to: nil))) }
+                    children.append(link)
+                }
             }
             visit(root, .identity)
         }

@@ -45,7 +45,7 @@ final class PlexampLinkTests: XCTestCase {
         let words = n.textWords as NSString
         XCTAssertEqual(n.links.map { words.substring(with: NSRange($0.range)) }, ["SLOW WEATHER", "THE TIDEWATER BAND", "COASTLINE"], "a year has no page here")
         XCTAssertEqual(n.links.map(\.field.rawValue), [1, 6, 4], "`link`, as Plexamp numbers them")
-        XCTAssertEqual(n.links.map(\.field.action), [.showAlbum, .showArtist, .showAlbum])
+        XCTAssertEqual(n.links.map(\.action), [.showAlbum, .showArtist, .showAlbum])
         XCTAssertTrue(n.isControl, "for its links, though its words do nothing")
         XCTAssertEqual(n.cursor, "pointer")
     }
@@ -61,6 +61,38 @@ final class PlexampLinkTests: XCTestCase {
         empty.content.fields["album"] = ""
         try draw(empty)
         XCTAssertEqual(try firstText(empty).links, [])
+    }
+
+    func testEachCreditedArtistIsALinkAndTheWordsBetweenAreFainter() throws {
+        let white: [String: Any] = ["links": ["color": "#ff0000", "joinOpacity": 0.5], "case": "none"]
+        func artists(_ artist: String, _ credits: [String], _ more: [String: Any] = [:]) throws -> (PlexampSkinStage, PlexampSceneNode) {
+            let stage = try self.stage([text("by {artist}", white.merging(more) { $1 })])
+            stage.content.fields["artist"] = PlexampTextLink.line(artist, credits: credits)
+            stage.content.credits = credits
+            try draw(stage)
+            return (stage, try firstText(stage))
+        }
+        let (stage, n) = try artists("Simon & Garfunkel feat. Ada", ["Simon & Garfunkel", "Ada"])
+        XCTAssertEqual(n.links.map(\.action), [.showCredit("Simon & Garfunkel"), .showCredit("Ada")])
+        XCTAssertEqual(n.links.map(\.field.number), [6, 6])
+        XCTAssertEqual(n.joins.map { (n.textWords as NSString).substring(with: NSRange($0)) }, [" feat. "])
+        XCTAssertEqual(stage.renderer.joinColor(n, ink: 0xFFFF_FFFF), 0x80FF_FFFF)
+        XCTAssertEqual(try artists("Ada", ["Ada", "Bo", "Cy"]).1.textWords, "by Ada, Bo & Cy", "a source that names the first alone")
+        XCTAssertEqual(try artists("Drake ft. Future", []).1.links.map(\.action), [.showArtist], "Plex has this as one artist")
+        XCTAssertEqual(try artists("Simon & Garfunkel", []).1.links.map(\.action), [.showArtist], "no credits: one link")
+        XCTAssertEqual(try artists("Another", ["Ada", "Bo"]).1.links.map(\.action), [.showArtist], "another track's credits")
+    }
+
+    func testWhatTheQueuePlaysFromIsALinkWhenItHasAPage() throws {
+        for opens in [true, false] {
+            let stage = try stage([text("from {playingFrom.title}", ["links": true])])
+            stage.content.fields["playingFrom.title"] = "Night Drive"
+            stage.content.playingFromOpens = opens
+            try draw(stage)
+            let n = try firstText(stage)
+            XCTAssertEqual(n.textWords, "from Night Drive")
+            XCTAssertEqual(n.links.map(\.action), opens ? [.showPlayingFrom] : [], "a station stays plain")
+        }
     }
 
     func testTheSpacesAtATextsEndsAreDropped() throws {

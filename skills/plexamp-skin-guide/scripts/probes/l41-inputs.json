@@ -309,6 +309,38 @@
       ]
      }
     ]
+   },
+   {
+    "type": "box",
+    "as": "playing_from_key",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "playing_from_key",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "button",
+      "action": "showPlayingFrom",
+      "label": "showPlayingFrom",
+      "fill": "#c02020",
+      "style": {
+       "width": 60,
+       "height": 60
+      }
+     }
+    ]
    }
   ]
  }

@@ -103,6 +103,7 @@ struct SubsonicSong: Identifiable, Equatable {
     let starred: Date?           // Date when starred
     let playCount: Int?
     var userRating: Int?         // User rating [1-5], nil if unrated
+    var artists: [String] = []   // Every credited artist, by name (OpenSubsonic servers)
     
     var formattedDuration: String {
         let minutes = duration / 60
@@ -453,6 +454,9 @@ struct SongDTO: Decodable {
     let playCount: Int?
     let userRating: Int?
     
+    struct Credit: Decodable { let name: String? }
+    let artists: [Credit]?
+
     func toSong() -> SubsonicSong {
         SubsonicSong(
             id: id,
@@ -478,7 +482,8 @@ struct SongDTO: Decodable {
             created: parseDate(created),
             starred: parseDate(starred),
             playCount: playCount,
-            userRating: userRating
+            userRating: userRating,
+            artists: artists?.compactMap(\.name) ?? []
         )
     }
 }

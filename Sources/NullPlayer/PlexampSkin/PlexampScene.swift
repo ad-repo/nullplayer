@@ -55,6 +55,8 @@ final class PlexampSceneNode {
     var textWords = ""
     /// The names in them that open a page; none in a repeat's item, whose words aren't the playing track's.
     var links: [PlexampTextLink] = []
+    /// The words between credited artists, in UTF-16.
+    var joins: [Range<Int>] = []
     /// Where each of `links` was drawn this frame (`PlexampRenderer.drawText`), for the pointer to hit: empty until it is drawn.
     var drawnLinks: [(link: Int, rect: CGRect)] = []
     var textColor: UInt32 = 0xFFFF_FFFF
@@ -371,9 +373,9 @@ final class PlexampScene {
         let words: String
         if node.hasLinks, scene.entry == nil {
             var marked = content
-            marked.fields = PlexampTextLink.marking(content.fields)
+            marked.fields = PlexampTextLink.marking(content.fields, playingFrom: content.playingFromOpens, credits: content.credits)
             // In the case it is shown in, which the links' places are counted in.
-            (words, scene.links) = PlexampTextLink.split(PlexampText.shown(filled(marked), style))
+            (words, scene.links, scene.joins) = PlexampTextLink.split(PlexampText.shown(filled(marked), style))
         } else {
             words = filled(content)
         }

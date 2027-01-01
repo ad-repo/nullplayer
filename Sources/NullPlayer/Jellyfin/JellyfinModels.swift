@@ -101,6 +101,7 @@ struct JellyfinSong: Identifiable, Equatable {
     let isFavorite: Bool
     let playCount: Int?
     var userRating: Int?         // 0-100 scale, nil if unrated
+    var artists: [String] = []   // Every credited artist, by name
     
     var formattedDuration: String {
         let minutes = duration / 60
@@ -386,7 +387,8 @@ struct JellyfinItemDTO: Decodable {
             created: parseJellyfinDate(DateCreated),
             isFavorite: UserData?.IsFavorite ?? false,
             playCount: UserData?.PlayCount,
-            userRating: UserData?.Rating != nil ? Int(UserData!.Rating!) : nil
+            userRating: UserData?.Rating != nil ? Int(UserData!.Rating!) : nil,
+            artists: Artists ?? []
         )
     }
 

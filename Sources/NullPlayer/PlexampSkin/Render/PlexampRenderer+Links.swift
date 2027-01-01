@@ -13,13 +13,15 @@ extension PlexampRenderer {
 
     /// Where each of a text's links is, by its place in `links`: as wide as its words and as tall as the type, a rect for each
     /// line it is on and for each copy of a text that loops.
-    func linkPlaces(_ n: PlexampSceneNode) -> [(link: Int, rect: CGRect)] {
+    func linkPlaces(_ n: PlexampSceneNode) -> [(link: Int, rect: CGRect)] { places(of: n.links.map(\.range), in: n).map { ($0.index, $0.rect) } }
+
+    private func places(of ranges: [Range<Int>], in n: PlexampSceneNode) -> [(index: Int, rect: CGRect)] {
         let layout = n.textLayout
         return textRuns(n, layout, frame: n.frame).flatMap { run in
-            layout.lines.enumerated().flatMap { number, line -> [(link: Int, rect: CGRect)] in
+            layout.lines.enumerated().flatMap { number, line -> [(index: Int, rect: CGRect)] in
                 let start = layout.start(of: line, number: number, in: run.rect, align: run.align), shown = PlexampTextLayout.words(of: line)
-                return n.links.enumerated().compactMap { i, link in
-                    let part = link.range.clamped(to: shown)
+                return ranges.enumerated().compactMap { i, range in
+                    let part = range.clamped(to: shown)
                     guard !part.isEmpty else { return nil }
                     let a = CTLineGetOffsetForStringIndex(line, part.lowerBound, nil), b = CTLineGetOffsetForStringIndex(line, part.upperBound, nil)
                     return abs(b - a) < 0.5 ? nil : (i, CGRect(x: start.x + min(a, b), y: start.y - layout.ascent,
@@ -43,6 +45,12 @@ extension PlexampRenderer {
         return (hover ?? linkValue(n, "color")).flatMap(PlexampNode.color)
     }
 
+    /// The colour of the words between credited artists.
+    func joinColor(_ n: PlexampSceneNode, ink: UInt32) -> UInt32 {
+        let share = min(1, max(0, linkValue(n, "joinOpacity")?.numeral ?? 0.6))
+        return UInt32((Double(ink >> 24) * share).rounded()) << 24 | ink & 0xFF_FFFF
+    }
+
     /// The chip behind the link the pointer is on.
     func drawLinkChip(_ n: PlexampSceneNode, ink: UInt32, _ ctx: CGContext) {
         guard let hovered = hoveredLink(in: n) else { return }
@@ -60,11 +68,12 @@ extension PlexampRenderer {
         ctx.restoreGState()
     }
 
-    /// The text at `runs`, each link in its own colour. A link's pass is clipped to the band of its own line (`linkPlaces`), so a
+    /// The text at `runs`, each link in its own colour, the words between artists fainter. A link's pass is clipped to the band of its own line (`linkPlaces`), so a
     /// neighbouring line, a line-height away, keeps the text's colour.
-    func drawLinked(_ n: PlexampSceneNode, _ layout: PlexampTextLayout, _ runs: [(rect: CGRect, align: String)], _ ctx: CGContext) {
+    func drawLinked(_ n: PlexampSceneNode, ink: UInt32, _ layout: PlexampTextLayout, _ runs: [(rect: CGRect, align: String)], _ ctx: CGContext) {
         func draw() { for run in runs { layout.draw(in: ctx, rect: run.rect, align: run.align) } }
         let colored = linkPlaces(n).compactMap { place in linkColor(n, place.link).map { (rect: place.rect, color: $0) } }
+            + (n.joins.isEmpty ? [] : places(of: n.joins, in: n).map { (rect: $0.rect, color: joinColor(n, ink: ink)) })
         ctx.saveGState()
         if !colored.isEmpty {
             ctx.addRect(ctx.boundingBoxOfClipPath)

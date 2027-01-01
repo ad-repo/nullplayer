@@ -31,6 +31,9 @@ struct PlexampFrameSnapshot {
     /// What the link at `p` does, as the frame that drew it has it.
     func action(at p: CGPoint, in n: PlexampSceneNode) -> PlexampAction? { links[PlexampRenderer.key(n)]?.first { $0.rect.contains(p) }?.action }
 
+    /// Each of a text's links as this frame drew it: its index in `n.links`, its rect in the node's frame, and its action.
+    func linkPlaces(of n: PlexampSceneNode) -> [(link: Int, rect: CGRect, action: PlexampAction)] { links[PlexampRenderer.key(n)] ?? [] }
+
     /// A node's `label` or `action`, as written or as this frame worked it out.
     func text(_ key: String, of n: PlexampSceneNode) -> String? {
         words[PlexampRenderer.key(n)]?[key] ?? n.node.properties[key] as? String
@@ -75,7 +78,7 @@ struct PlexampFrameSnapshot {
                     // None for a text this frame had no need to draw again, as in a `feedback` that has settled.
                     if n.drawnLinks.isEmpty { stage.renderer.bind(n) }
                     let places = n.drawnLinks.isEmpty ? stage.renderer.linkPlaces(n) : n.drawnLinks
-                    links[PlexampRenderer.key(n)] = places.map { ($0.link, $0.rect, n.links[$0.link].field.action) }
+                    links[PlexampRenderer.key(n)] = places.map { ($0.link, $0.rect, n.links[$0.link].action) }
                 }
                 for key in ["label", "action"] where (n.node.properties[key] as? String)?.hasPrefix("=") == true {
                     stage.renderer.bind(n)

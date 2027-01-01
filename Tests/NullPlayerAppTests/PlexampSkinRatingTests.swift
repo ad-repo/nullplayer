@@ -19,7 +19,7 @@ final class PlexampSkinRatingTests: XCTestCase {
     func testAKeysActionIsReadOnce() throws {
         let read: [(String, PlexampAction?)] = [
             ("toggle", .toggle), ("prev", .previous), ("skipBack", .skipBack), ("cast", .outputs), ("speakers", .outputs),
-            ("play", .playEntry(7)), ("rate", .stepRating(.track)), ("rateAlbum", .stepRating(.album)), ("rateArtist", .stepRating(.artist)), ("rateAlbum:8", .setRating(8, .album)), ("showAlbum", .showAlbum), ("showArtist", .showArtist), ("rate:6", .setRating(6, .track)), ("rate:x", nil),
+            ("play", .playEntry(7)), ("rate", .stepRating(.track)), ("rateAlbum", .stepRating(.album)), ("rateArtist", .stepRating(.artist)), ("rateAlbum:8", .setRating(8, .album)), ("showAlbum", .showAlbum), ("showArtist", .showArtist), ("showPlayingFrom", .showPlayingFrom), ("rate:6", .setRating(6, .track)), ("rate:x", nil),
             ("flip:vizOn", .flip("vizOn")), ("set:tab=2", .set("tab", 2)), ("set:tab", nil), ("cycle:mode=3", .cycle("mode", 3)),
             ("dj", nil), ("", nil), ("other:thing", nil),
         ]

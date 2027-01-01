@@ -26,7 +26,9 @@
   artist's own numbers and stars, and its keys rate them (#1418).
 - **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
   Sounds** turns them off (#1418).
-- **Names in Plexamp skins are links.** Click the artist, the title or the album in skins such as Shelf to open it in the library. A long title that
+- **Plexamp skins up to engine level 41** (Plexamp 5.1.0-beta.6) are supported; it was level 35 (#1418).
+- **Names in Plexamp skins are links.** Click the artist, the title or the album in skins such as Shelf to open it in the library. Where a song lists its artists one by one (local files, Subsonic, Jellyfin, Emby), each opens their own; Plex keeps "A feat. B" as one name. Skins that name the playlist you are playing open it
+  the same way, and those that show how often a song was played now know it for a server's songs. A long title that
   slides holds still while the pointer is on it. Swiping a song out of the queue now works on every skin's list and looks as it does in Plexamp (#1418).
 - **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
   when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
