@@ -747,6 +747,299 @@
       ]
      }
     ]
+   },
+   {
+    "type": "box",
+    "as": "held_back",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "held_back",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "anchor": 0.4,
+        "order": "reversed"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "held_back_some",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "held_back_some",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "anchor": 0.4,
+        "order": "reversed",
+        "from": -1,
+        "count": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "plain_back",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "plain_back",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "order": "reversed",
+        "from": -1,
+        "count": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "browse_back",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "browse_back",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "browse": true,
+        "order": "reversed"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "words_back",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "words_back",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "words",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "anchor": 0.4,
+        "order": "reversed",
+        "from": -1,
+        "count": 4
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "sung_links",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "sung_links",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "{artist}: {line}",
+        "size": 13,
+        "lines": 5,
+        "color": "#202020",
+        "sung": "#c02020",
+        "links": {
+         "color": "#0040ff"
+        }
+       }
+      ]
+     }
+    ]
    }
   ]
  }
