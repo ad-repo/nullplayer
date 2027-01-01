@@ -29,7 +29,8 @@ extension PlexampSceneNode {
 
     /// The node's `drag` number, 1 for `true`; nil for one a drag doesn't take hold of (language.md § *Drags*).
     var dragID: Int? {
-        (node.properties["drag"] as? NSNumber).map(\.intValue).flatMap { $0 >= 1 ? $0 : nil }
+        if isOutOfReach { return nil }
+        return (node.properties["drag"] as? NSNumber).map(\.intValue).flatMap { $0 >= 1 ? $0 : nil }
     }
 
     /// Whether a press on it does something, as a control or a drag.
