@@ -49,10 +49,12 @@ extension PlexampRenderer {
     /// rest moved away from and fades in, and one that goes slides on out and fades away. A repeat whose item
     /// reads `item.at` places its entries itself, and `"animate": false` turns it off.
     func drawRepeat(_ n: PlexampSceneNode, _ kids: [PlexampSceneNode], in dc: PlexampDrawContext) {
+        // The stage moves a list that holds its line, as one (`holdLyrics`).
+        if n.node.holdsLyrics { return kids.forEach { draw($0, in: dc) } }
         let ctx = dc.cg
         let id = ObjectIdentifier(n.node)
         var rows: [Int: PlexampSceneNode] = [:]
-        for k in kids { rows[k.queueIndex ?? 0] = k }
+        for k in kids { rows[k.entryKey ?? 0] = k }
         let previous = listMotion.lastRows[id] ?? [:]
         listMotion.lastRows[id] = rows
         guard let move = PlexampMotionTiming.repeatMove(n.node), let item = n.node.item, !item.readsItemAt, !previous.isEmpty else {
@@ -90,7 +92,7 @@ extension PlexampRenderer {
         let fades = n.node.properties["crossfade"] as? Bool != false
         for l in leavers { let p = progress(l.start); drawFaded(l.node, dx: 0, dy: l.to * CGFloat(p), alpha: fades ? 1 - p : 1) }
         for k in kids {
-            let q = k.queueIndex ?? 0
+            let q = k.entryKey ?? 0
             if let g = glides[q] {
                 let p = progress(g.start)
                 drawFaded(k, dx: g.from.x * CGFloat(1 - p), dy: g.from.y * CGFloat(1 - p), alpha: 1)

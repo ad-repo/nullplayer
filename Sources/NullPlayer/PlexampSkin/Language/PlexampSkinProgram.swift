@@ -8,7 +8,8 @@ enum PlexampSkinProgram {
     /// item program's own inputs, which the program's functions read when an item program calls them
     /// (`language.md` § *Inputs*). A program's own variable of the same name wins.
     static let externals: Set<String> = ["nodes", "item", "self", "i", "n", "x", "y", "rad", "ang", "nw", "nh",
-                                         "nx", "ny", "w", "wn", "c", "link", "linkHovered"]
+                                         "nx", "ny", "w", "wn", "c", "link", "linkHovered",
+                                         "wordProgress", "wordAge", "wordRel", "letterProgress", "letterAge"]
 
     static func makeMachine(program: String?, library: String?, settings: [PlexampSkinSetting], published: [String]) throws -> PlexampMachine {
         let machine = PlexampMachine()

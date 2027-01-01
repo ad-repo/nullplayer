@@ -28,7 +28,7 @@ final class PlexampRenderer {
 
     /// `entry` is the queue index for a node in a repeat's item, -1 outside one.
     static func key(_ n: PlexampSceneNode) -> ControlKey {
-        ControlKey(node: ObjectIdentifier(n.node), entry: n.queueIndex ?? -1)
+        ControlKey(node: ObjectIdentifier(n.node), entry: n.entryKey ?? -1)
     }
 
     /// The control the pointer is over, and the one held down (`hovered`, `pressed`: in a control and
@@ -106,7 +106,7 @@ final class PlexampRenderer {
         // `item.at`: the entry's place, eased from its old one to its new as the list moves, one track per
         // entry whichever repeat of the list draws it (skins.md § `repeat`).
         if case .record(var fields) = entry, let rel = fields["rel"], let move = repeatMove {
-            let key = PlexampMotion.Key(node: ObjectIdentifier(motion), entry: n.queueIndex ?? 0, property: "item.at")
+            let key = PlexampMotion.Key(node: ObjectIdentifier(motion), entry: n.entryKey ?? 0, property: "item.at")
             fields["at"] = motion.ease(key, to: .float(rel.number), seconds: move.seconds, curve: move.curve)
             entry = .record(fields)
         }
@@ -853,6 +853,11 @@ final class PlexampRenderer {
         let overflow = Double(layout.size.width - frame.width)
         if overflow > 0.5 { ctx.clip(to: frame.insetBy(dx: 0, dy: -layout.lineHeight)) }
         ctx.setFillColor(Self.cg(ink))
+        if let sung = n.sung {
+            PlexampSungText(n, sung, ink: ink, sungInk: color(n, "sung"), machine: machine).draw(layout, in: frame, ctx)
+            ctx.restoreGState()
+            return
+        }
         if let source = n.node.properties["glyphs"] as? String, let program = n.node.itemProgram(source, machine: machine) {
             PlexampGlyphs.draw(layout, words: n.textWords, program: program, rect: frame, align: n.textStyle.align,
                                machine: machine, in: ctx)

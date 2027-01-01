@@ -1,0 +1,261 @@
+{
+ "format": 0,
+ "name": "Reference 37 Lyrics key",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "program": "out bool t_lyrics_on;\nout bool t_lyrics_control;\nvoid main() {\n  t_lyrics_on = !(lyricsOn && lyricsControl == 2);\n  t_lyrics_control = lyricsControl == 0 || lyricsControl == 2;\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "lyrics_on",
+    "fill": "=t_lyrics_on ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lyrics_on",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lyrics_control",
+    "fill": "=t_lyrics_control ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lyrics_control",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lyrics_key",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lyrics_key",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "button",
+        "action": "lyrics",
+        "label": "Lyrics",
+        "style": {
+         "width": 120,
+         "height": 60,
+         "alignItems": "center",
+         "justifyContent": "center"
+        },
+        "children": [
+         {
+          "type": "text",
+          "text": "{=lyricsOn ? \"Hide\" : \"Show\"}",
+          "size": 16,
+          "color": "#202020"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "ends",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "ends",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "anchor": 0.5,
+        "ends": 0
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "ends_kept_clear",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "ends_kept_clear",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "anchor": 0.5,
+        "ends": 0.2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "ends_off",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "ends_off",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lyrics",
+        "item": {
+         "type": "text",
+         "text": "{item.text}",
+         "size": 11,
+         "lines": 3,
+         "color": "#202020",
+         "sung": "#c02020"
+        },
+        "style": {
+         "flex": 1
+        },
+        "anchor": 0.5,
+        "ends": false
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

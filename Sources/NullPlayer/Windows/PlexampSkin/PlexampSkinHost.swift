@@ -69,6 +69,7 @@ final class PlexampSkinHost {
     /// How fast each peak is falling, in heights a second.
     private var peakFalls = [Double](repeating: 0, count: 64)
     private let details = PlexampSkinTrackDetails()
+    let lyrics = PlexampSkinLyrics()
     /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
     var loudness: [Double] { details.loudness }
     /// The volume `mute` put aside, given back by the next `mute`.
@@ -174,10 +175,12 @@ final class PlexampSkinHost {
     /// Fills the machine's inputs and returns the content for one frame.
     func update(_ machine: PlexampMachine, window: CGSize) -> PlexampSkinContent {
         let m = moment()
+        lyrics.follow(engine.currentTrack, duration: m.duration, onChange: onContentChange)
         let realDt = setClocks(machine, m)
         setInputs(machine, m, window: window)
         updateBands(machine, realDt: realDt)
-        let content = content(m)
+        var content = content(m)
+        lyrics.show(at: m.position, machine, &content)
         loadPictures(m)
         machine.queueEntry = { content.record($0) }
         return content
@@ -556,6 +559,7 @@ final class PlexampSkinHost {
                 engine.volume = 0
             }
         case .equalizer: WindowManager.shared.toggleEqualizer()
+        case .lyrics: lyrics.toggle()
         case .playEntry(let index):
             guard engine.playlist.indices.contains(index) else { return false }
             engine.playTrack(at: index)
@@ -584,6 +588,11 @@ final class PlexampSkinHost {
     func seek(toShare share: Double) {
         guard canSeek else { return }
         engine.seek(to: share * engine.duration)
+    }
+
+    func seek(toSeconds seconds: Double) {
+        guard canSeek else { return }
+        engine.seek(to: seconds)
     }
 
     func setVolume(_ share: Double) { engine.volume = Float(min(1, max(0, share))) }

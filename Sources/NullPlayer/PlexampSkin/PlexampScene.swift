@@ -8,8 +8,16 @@ final class PlexampSceneNode {
     let node: PlexampNode
     /// The entry, as `item` reads it, for a node inside a repeat's item.
     let entry: PlexampValue?
-    /// The entry's place in the queue; nil outside a repeat's item.
+    /// The entry's place in the queue; nil outside a queue repeat's item.
     let queueIndex: Int?
+    /// The line or word of the lyrics it stands for; nil outside a lyrics repeat's item.
+    let lyric: PlexampLyricEntry?
+    /// A row of a held list that lies outside it: drawn, but a press there isn't its.
+    var isOutOfReach = false
+    /// Which entry it stands for, for what is kept of it from frame to frame: nil outside a repeat's item.
+    var entryKey: Int? { queueIndex ?? lyric?.key }
+    /// A text's words as they are sung, with a `sung`, `eachWord` or `glyphs` to show it.
+    var sung: [PlexampLyricsMoment.Sung]?
     var children: [PlexampSceneNode] = []
     var frame: CGRect = .zero
     /// A text node's words, set for this frame.
@@ -18,15 +26,17 @@ final class PlexampSceneNode {
     var textWords = ""
     var textColor: UInt32 = 0xFFFF_FFFF
     var yoga: YGNodeRef?
-    /// A `contain` node's children are laid out again inside the box it fits (`skins.md` § `contain`).
+    /// A `contain` node's children are laid out again inside the box it fits (`skins.md` § `contain`), and a held list of
+    /// lyrics's (`holdsLyrics`) as tall as they are.
     fileprivate var innerRoot: YGNodeRef?
     /// How the node was moved as it was drawn (`PlexampRenderer.applyTransform`), or would have been (`placeUndrawn`).
     var drawnMove: PlexampDrawnMove?
 
-    init(node: PlexampNode, entry: PlexampValue?) {
+    init(node: PlexampNode, entry: PlexampValue?, lyric: PlexampLyricEntry? = nil) {
         self.node = node
         self.entry = entry
-        queueIndex = entry.map { PlexampBuiltins.member($0, "queueIndex").whole }
+        self.lyric = lyric
+        queueIndex = lyric == nil ? entry.map { PlexampBuiltins.member($0, "queueIndex").whole } : nil
     }
 
     var type: String { node.type }
@@ -60,6 +70,8 @@ final class PlexampScene {
     let size: CGSize
     /// The padding at the foot of the tree, in its points: where a list running to the column's foot stops.
     var footPadding: CGFloat { root.yoga.map { CGFloat(YGNodeLayoutGetPadding($0, YGEdgeBottom)) } ?? 0 }
+    /// The lists of lyrics that hold the line being sung in its place (`PlexampSkinStage.holdLyrics`).
+    private(set) var lyricLists: [PlexampSceneNode] = []
     private var yogaNodes: [YGNodeRef] = []
     private let config: YGConfigRef
 
@@ -153,6 +165,9 @@ final class PlexampScene {
 
     /// Whether a node shows: its runtime `when`s all hold for its entry.
     func shows(_ node: PlexampNode, entry: PlexampValue?) -> Bool {
+        // A key the player has nothing for leaves the layout (skins.md § *Transport controls*): its `…Control` is 2.
+        if node.type == "button", let action = node.properties["action"] as? String, node.properties["keepPlace"] as? Bool != true,
+           skin.machine.inputs[action + "Control"].number == 2 { return false }
         guard !node.when.isEmpty else { return true }
         let machine = skin.machine
         if let entry { machine.externals["item"] = entry }
@@ -189,17 +204,24 @@ final class PlexampScene {
 
         var kids: [PlexampSceneNode] = []
         if scene.type == "repeat", let item = scene.node.item {
-            for entry in entries(scene.node, content: content) where shows(item, entry: entry) {
-                kids.append(PlexampSceneNode(node: item, entry: entry))
+            if scene.node.listsLyrics {
+                for (entry, lyric) in lyricEntries(scene.node, content: content) where shows(item, entry: entry) {
+                    kids.append(PlexampSceneNode(node: item, entry: entry, lyric: lyric))
+                }
+                if scene.node.holdsLyrics { lyricLists.append(scene) }
+            } else {
+                for entry in entries(scene.node, content: content) where shows(item, entry: entry) {
+                    kids.append(PlexampSceneNode(node: item, entry: entry))
+                }
             }
         } else {
             for child in scene.node.children where (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
-                kids.append(PlexampSceneNode(node: child, entry: scene.entry))
+                kids.append(PlexampSceneNode(node: child, entry: scene.entry, lyric: scene.lyric))
             }
         }
         scene.children = kids
         let parent: YGNodeRef
-        if scene.node.properties["contain"] as? Bool == true {
+        if scene.node.properties["contain"] as? Bool == true || scene.node.holdsLyrics {
             let inner = newYoga(scene)
             PlexampYogaStyle.apply(scene.node.style, to: inner, inner: true)
             scene.innerRoot = inner
@@ -246,41 +268,47 @@ final class PlexampScene {
         style.align = (node.properties["align"] as? String) ?? "left"
         style.lines = node.lineLimit(machine: machine)
         style.textCase = node.properties["case"] as? String
+        style.minSize = node.number("minSize", machine: machine)
+        style.wrapsEvenly = node.properties["wrap"] as? String == "even"
         scene.textStyle = style
         let words = node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words)
         let color = node.color("color", machine: machine) ?? 0xFFFF_FFFF
         scene.textWords = words
         scene.textColor = color
         scene.text = nil
+        scene.sung = sung(scene, content: content)
     }
 
     /// The entries a repeat draws (`skins.md` § `repeat`: `from`, `count`, `order`).
     private func entries(_ node: PlexampNode, content: PlexampSkinContent) -> [PlexampValue] {
         guard (node.properties["of"] as? String ?? "queue") == "queue" else { return [] }
         let machine = skin.machine
-        let current = content.current ?? 0
-        var start = current + 1
-        var end = content.positions.upperBound
+        // Only the loaded entries can be drawn.
+        let indices = Self.places(node, current: content.current ?? 0, within: content.positions, machine: machine)
+        return indices.enumerated().map { drawn, index in
+            let entry = content.record(index, drawnAt: drawn, count: indices.count)
+            return index == hoveredEntry ? PlexampBuiltins.setMember(entry, "hovered", .bool(true)) : entry
+        }
+    }
+
+    /// The places of a list `node` draws, in order, as its `from`, `count` and `order` have it round the `current` one.
+    static func places(_ node: PlexampNode, current: Int, within all: Range<Int>, machine: PlexampMachine) -> [Int] {
+        var start = current + 1, end = all.upperBound
         switch node.properties["from"] {
         case "current" as String: start = current
         case "start" as String: start = 0
         case "previous" as String: start = 0; end = current
-        case "next" as String, nil: start = current + 1
         case let n as NSNumber: start = current + n.intValue
         case let s as String where s.hasPrefix("="):
             start = current + (node.value("from", machine: machine)?.whole ?? 0)
         default: break
         }
-        // Only the loaded entries can be drawn.
-        start = max(start, content.positions.lowerBound)
-        var indices = Array(start..<max(start, min(end, content.positions.upperBound)))
+        start = max(start, all.lowerBound)
+        var indices = Array(start..<max(start, min(end, all.upperBound)))
         if node.properties["from"] as? String == "previous" { indices.reverse() }
         if let count = node.number("count", machine: machine) { indices = Array(indices.prefix(max(0, PlexampValue.whole(count)))) }
         if node.properties["order"] as? String == "reversed" { indices.reverse() }
-        return indices.enumerated().map { drawn, index in
-            let entry = content.record(index, drawnAt: drawn, count: indices.count)
-            return index == hoveredEntry ? PlexampBuiltins.setMember(entry, "hovered", .bool(true)) : entry
-        }
+        return indices
     }
 
     // MARK: - Layout
@@ -295,6 +323,12 @@ final class PlexampScene {
         let frame = CGRect(x: origin.x + CGFloat(YGNodeLayoutGetLeft(y)), y: origin.y + CGFloat(YGNodeLayoutGetTop(y)),
                            width: CGFloat(YGNodeLayoutGetWidth(y)), height: CGFloat(YGNodeLayoutGetHeight(y)))
         scene.frame = frame
+        if let inner = scene.innerRoot, scene.node.holdsLyrics {
+            YGNodeStyleSetWidth(inner, Float(frame.width))
+            YGNodeCalculateLayout(inner, Float(frame.width), .nan, YGDirectionLTR)
+            for kid in scene.children { place(kid, origin: frame.origin) }
+            return
+        }
         if let inner = scene.innerRoot {
             let fitted = PlexampYogaStyle.contained(frame, style: scene.node.style, properties: scene.node.properties,
                                                     pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: skin.machine))

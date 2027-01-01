@@ -20,6 +20,7 @@ struct PlexampParticle: Equatable {
 /// frame; with `persist` each item keeps its own across frames (`language.md` § *Items*).
 final class PlexampItemProgram {
     private let item: PlexampCompiledFunction
+    private let source: String
     private let recordIndex: Int
     private let helpers = PlexampFunctionTable()
     /// The carries' slots in the machine and their declared starting values.
@@ -43,7 +44,7 @@ final class PlexampItemProgram {
                 try compiler.declareGlobals(d)
                 for v in d.variables { if let slot = machine.globalSlots[v.name] { carries.append((slot, machine.storage[slot])) } }
             case .function(let f) where f.name == "item":
-                index = f.parameters.firstIndex { ["Particle", "Glyph", "WarpPoint"].contains($0.type) } ?? 2
+                index = f.parameters.firstIndex { ["Particle", "Glyph", "WarpPoint", "Word"].contains($0.type) } ?? 2
                 item = try compiler.compileFunction(f)
             case .function(let f):
                 helpers.compiled[f.name] = try compiler.compileFunction(f)
@@ -51,9 +52,14 @@ final class PlexampItemProgram {
         }
         guard let item else { throw PlexampSyntaxError(message: "an item program has no item()", position: .init(line: 1, column: 1)) }
         self.item = item
+        self.source = source
         recordIndex = index
         self.carries = carries
     }
+
+    /// What a glyph's or a word's `field` is where the program left it alone: `plain`, or 0 in one that sets it for others
+    /// (measured in Plexamp 5.1.0-beta.6).
+    func unset(_ field: String, _ plain: Double) -> Double { source.contains(".\(field)") ? 0 : plain }
 
     /// Starts a frame: every carry at its declared value.
     func begin(_ machine: PlexampMachine) {

@@ -14,6 +14,7 @@ extension PlexampSceneNode {
 
     /// Whether a press on it does anything.
     var isControl: Bool {
+        if isLyricRow { return true }
         switch type {
         case "button", "seek", "seekprint", "volume", "dial": return true
         case "text": return !textAction.isEmpty
@@ -21,6 +22,9 @@ extension PlexampSceneNode {
         default: return node.properties["role"] as? String == "button"
         }
     }
+
+    /// A whole entry of a list of lyrics the listener scrolls: a tap goes to it.
+    var isLyricRow: Bool { lyric?.isBrowsed == true && !isOutOfReach }
 
     /// The node's `drag` number, 1 for `true`; nil for one a drag doesn't take hold of (language.md § *Drags*).
     var dragID: Int? {

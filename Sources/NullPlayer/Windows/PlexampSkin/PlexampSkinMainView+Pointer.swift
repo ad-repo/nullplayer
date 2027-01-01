@@ -23,10 +23,9 @@ extension PlexampSkinMainView {
             pressShape(event)
             return
         }
-        // A double click's second press on a list row that plays on press. Only a queue's rows carry an entry
-        // (`PlexampScene.entries`: a list of any other `of` is empty, so NullPlayer's Related lists have none): the
+        // A double click's second press on a list row that plays on press. Only a queue's rows do: the
         // first press played the row and the queue moved under the pointer, so this one would play another.
-        let playsOnPress = h.node.entry != nil
+        let playsOnPress = h.node.queueIndex != nil
         if event.clickCount > 1, playsOnPress { return }
         let n = h.node, p = h.local(viewPoint(event))
         pressedAt = viewPoint(event)
@@ -75,6 +74,10 @@ extension PlexampSkinMainView {
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
+            if h.node.isLyricRow {
+                if isDrag(to: v), let list = lyricList(at: pressedAt ?? v) { gesture = .lyrics(list, last: v) }
+                break
+            }
             guard let shown, let index = h.node.queueIndex, let start = pressedAt else { break }
             let s = shown.layout.scale
             let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
@@ -88,6 +91,9 @@ extension PlexampSkinMainView {
                   index > WindowManager.shared.audioEngine.currentIndex else { break }
             let dx = (v.x - start.x) / shown.layout.scale
             gesture = .swipe(index: index, x: Double(min(0, dx)), width: width)
+        case .lyrics(let list, let last):
+            browse(list, by: (v.y - last.y) / (shown?.layout.scale ?? 1))
+            gesture = .lyrics(list, last: v)
         case .drag(let d):
             moveNode(d, to: v)
         case .hold(let index, _):
@@ -174,6 +180,12 @@ extension PlexampSkinMainView {
             }
         }
         let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
+        // A tap on a line goes to it, and the list back to the music; so does a `play` key in one that isn't scrolled.
+        if let lyric = n.lyric, written == "play" || written.isEmpty && n.isLyricRow {
+            host.seek(toSeconds: lyric.line.start)
+            change { $0.browsing = nil }
+            return
+        }
         guard let action = PlexampAction(key: written, queueIndex: n.queueIndex) else { return }
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }
@@ -211,6 +223,8 @@ extension PlexampSkinMainView {
             if step != 0 { host.setVolume(host.volume + step / 32) }
         case _ where dial != nil:
             if step != 0, let dial { change { [host] in host.turnDial(PlexampDial(dial.node), by: step, $0.machine, previews: false) } }
+        case _ where lyricList(at: v) != nil:
+            lyricList(at: v).map { browse($0, by: (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale) }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,
@@ -218,6 +232,8 @@ extension PlexampSkinMainView {
         }
         drawFrame()
     }
+
+    private func browse(_ list: PlexampSceneNode, by delta: CGFloat) { change { $0.browse(list, by: delta) } }
 
     /// Scrolls what is under `v`: the queue's column, or the page into the queue below. A trackpad (`pulls`) going past
     /// either end rubber-bands the player. A mouse wheel where nothing scrolls is the volume, 5% a step.

@@ -48,10 +48,13 @@ final class PlexampSkin {
 
     lazy var words = PlexampSkinWords(json: package.json)
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
-    lazy var readsSelf: Bool = {
+    lazy var readsSelf = mentions(#"\bself\b"#)
+    /// Whether it shows the lyrics or asks about them: for no other are they looked up.
+    lazy var readsLyrics = mentions(#"[lL]yrics|\{(line|next|prev)\b|\bline(p|Age)\b"#)
+    private func mentions(_ pattern: String) -> Bool {
         let text = String(decoding: (try? JSONSerialization.data(withJSONObject: package.json)) ?? Data(), as: UTF8.self)
-        return text.range(of: #"\bself\b"#, options: .regularExpression) != nil
-    }()
+        return text.range(of: pattern, options: .regularExpression) != nil
+    }
     var name: String { package.name }
     var json: [String: Any] { package.json }
 
@@ -91,7 +94,7 @@ final class PlexampSkin {
     }
 
     /// The engine level this engine is written to (`plexamp-skin-guide`).
-    static let engineLevel = 35
+    static let engineLevel = 37
 
     /// What a skin published for a later level says it needs; nil for one this engine should know, or that states no level.
     static func laterLevel(_ json: [String: Any]) -> String? {

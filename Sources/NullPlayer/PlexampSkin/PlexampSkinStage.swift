@@ -48,6 +48,9 @@ final class PlexampSkinStage {
     var columnScrolledAt: Date?
     /// The column's scrolling box: its tree node, and its frame in the column's skin points.
     private(set) var scrollsBox: (node: PlexampNode, frame: CGRect)?
+    /// The lyrics scrolled by the listener, and each list's rows and how far the last frame moved them (`holdLyrics`).
+    var browsing: Browsing?
+    var lyricRows: [ObjectIdentifier: (rows: PlexampLyricRows, offset: CGFloat)] = [:]
     private var followTarget: Int?
     private var followGoal: CGFloat?
 
@@ -277,6 +280,7 @@ final class PlexampSkinStage {
         if layout.column != nil { scroll = 0 }
         let variant = setWindowInputs(layout)
         PlexampFrameClock.measure("program") {
+            updateBrowsing()
             machine.beginFrame()
             machine.runMain()
         }
@@ -286,6 +290,7 @@ final class PlexampSkinStage {
             PlexampScene(skin: skin, tree: tree.root, size: layout.metrics.layoutSize, content: content, pixelRatio: pixelScale,
                          hoveredEntry: hoveredEntry, topInset: topInset / layout.scale)
         }
+        holdLyrics(scene)
         lastScene = scene
         publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
         func surface(_ kind: PlexampPlane.Kind) -> Surface? {
@@ -392,6 +397,7 @@ final class PlexampSkinStage {
         }
         belowHeight = 0
         guard let below = lastBelow else { return }
+        holdLyrics(below)
         scrollColumn(below)
         publish(below, origin: CGPoint(x: column.minX / s, y: column.minY / s), merging: true)
         let box = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
@@ -436,6 +442,7 @@ final class PlexampSkinStage {
             needsBelow ? tree.below.map { PlexampScene(skin: skin, tree: $0, size: CGSize(width: size.width, height: .nan),
                                                        content: content, pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry) } : nil
         }
+        if let below { holdLyrics(below) }
         if let below { belowHeight = below.contentHeight } else if !hasBelow { belowHeight = 0 }
         scroll = min(max(0, scroll), belowHeight)
         scrollsBox = nil

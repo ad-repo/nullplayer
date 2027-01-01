@@ -24,6 +24,8 @@ struct PlexampSkinContent {
     var queueStart = 0
     /// The playing entry's position in the queue; nil with nothing playing.
     var current: Int?
+    /// The track's timed lyrics at this moment; nil with none.
+    var lyrics: PlexampLyricsMoment?
     /// The positions loaded.
     var positions: Range<Int> { queueStart..<queueStart + queue.count }
 

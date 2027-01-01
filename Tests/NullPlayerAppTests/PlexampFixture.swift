@@ -14,14 +14,14 @@ enum PlexampFixture {
                 if s.hasPrefix("=") { body(label, String(s.dropFirst())) }
                 if label.hasSuffix("text") { for e in PlexampTemplate.expressions(in: s) { body(label, e) } }
             case let d as [String: Any]:
-                for (k, v) in d where !["particle", "glyphs", "warp"].contains(k) { walk(label + "." + k, v) }
+                for (k, v) in d where !["particle", "glyphs", "eachWord", "warp"].contains(k) { walk(label + "." + k, v) }
             case let a as [Any]:
                 for v in a { walk(label, v) }
             default:
                 break
             }
         }
-        for (k, v) in node.properties where !["particle", "glyphs", "warp"].contains(k) { walk(k, v) }
+        for (k, v) in node.properties where !["particle", "glyphs", "eachWord", "warp"].contains(k) { walk(k, v) }
         for (k, v) in node.blocks { walk(k, v) }
         for w in node.when { body("when", PlexampTemplate.whenExpression(w)) }
     }

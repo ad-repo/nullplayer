@@ -13,6 +13,9 @@ struct PlexampTextStyle: Hashable {
     /// At most this many lines, the last cut with an ellipsis.
     var lines = 1
     var textCase: String?
+    /// The smallest it is set to show all its words, and whether its lines are made alike (skins.md § `text`).
+    var minSize: Double?
+    var wrapsEvenly = false
 }
 
 /// The faces a skin names (`font`): the open-licensed faces the decision record bundles
@@ -107,8 +110,11 @@ final class PlexampTextLayout {
     let ascent: CGFloat
     let descent: CGFloat
     let size: CGSize
+    /// Some of its words didn't fit.
+    let isCut: Bool
 
-    init(lines: [CTLine], lineHeight: CGFloat, ascent: CGFloat, descent: CGFloat, size: CGSize) {
+    init(lines: [CTLine], lineHeight: CGFloat, ascent: CGFloat, descent: CGFloat, size: CGSize, isCut: Bool = false) {
+        self.isCut = isCut
         self.lines = lines
         self.lineHeight = lineHeight
         self.ascent = ascent
@@ -119,17 +125,20 @@ final class PlexampTextLayout {
     /// The first line's baseline, from the text's top.
     var firstBaseline: CGFloat { (lineHeight - ascent - descent) / 2 + ascent }
 
+    /// Where a line begins, on its baseline, in a text drawn at `rect`.
+    func start(of line: CTLine, number i: Int, in rect: CGRect, align: String) -> CGPoint {
+        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line))
+        let x = align == "center" ? rect.midX - width / 2 : align == "right" ? rect.maxX - width : rect.minX
+        return CGPoint(x: x, y: rect.minY + CGFloat(i) * lineHeight + firstBaseline)
+    }
+
     /// Draws into a flipped context (y down) at `rect`, each line aligned in it.
     /// The type takes the context's fill colour.
     func draw(in context: CGContext, rect: CGRect, align: String) {
         context.saveGState()
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         for (i, line) in lines.enumerated() {
-            let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line))
-            var x = rect.minX
-            if align == "center" { x = rect.midX - width / 2 } else if align == "right" { x = rect.maxX - width }
-            let baseline = rect.minY + CGFloat(i) * lineHeight + firstBaseline
-            context.textPosition = CGPoint(x: x, y: baseline)
+            context.textPosition = start(of: line, number: i, in: rect, align: align)
             CTLineDraw(line, context)
         }
         context.restoreGState()
@@ -144,9 +153,14 @@ enum PlexampText {
     /// Lets go of every text set, as a font of one of them has changed.
     static func forget() { cacheLock.withLock { cache.removeAll() } }
 
+    /// `string` as `style` sets it.
+    static func shown(_ string: String, _ style: PlexampTextStyle) -> String {
+        let text = string.replacingOccurrences(of: "\n", with: " ") // as Plexamp draws it
+        return style.textCase == "upper" ? text.uppercased() : style.textCase == "lower" ? text.lowercased() : text
+    }
+
     static func attributed(_ string: String, _ style: PlexampTextStyle) -> NSAttributedString {
-        var text = string.replacingOccurrences(of: "\n", with: " ") // as Plexamp draws it
-        if style.textCase == "upper" { text = text.uppercased() } else if style.textCase == "lower" { text = text.lowercased() }
+        let text = shown(string, style)
         let font = PlexampFonts.font(style)
         var attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
@@ -185,16 +199,58 @@ enum PlexampText {
         cacheLock.lock()
         if let hit = cache[key] { cacheLock.unlock(); return hit }
         cacheLock.unlock()
+        let result = fitted(string, style, maxWidth: maxWidth) ?? set(string, style, maxWidth: maxWidth)
+        cacheLock.lock()
+        if cache.count > 4_000 { cache.removeAll() }
+        cache[key] = result
+        cacheLock.unlock()
+        return result
+    }
+
+    /// A text with a `minSize` or an even `wrap`, set at the size and the width those give; nil for any other.
+    private static func fitted(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout? {
+        guard let maxWidth, style.minSize != nil || style.wrapsEvenly else { return nil }
+        var plain = style
+        (plain.minSize, plain.wrapsEvenly) = (nil, false)
+        var made = set(string, plain, maxWidth: maxWidth)
+        if let least = style.minSize, made.isCut, least < style.size {
+            // The largest whole size that shows all of it, or else the smallest (measured in Plexamp 5.1.0-beta.6).
+            let height = style.lineHeight.map { $0 / style.size }
+            while made.isCut, plain.size > least {
+                plain.size = max(least, plain.size.rounded(.up) - 1)
+                plain.lineHeight = height.map { $0 * plain.size }
+                made = set(string, plain, maxWidth: maxWidth)
+            }
+            // One line stands where it would at its own size.
+            if style.lines <= 1 {
+                let full = set(string, style, maxWidth: maxWidth)
+                made = PlexampTextLayout(lines: made.lines, lineHeight: full.lineHeight, ascent: full.ascent, descent: full.descent,
+                                         size: CGSize(width: made.size.width, height: full.lineHeight), isCut: made.isCut)
+            }
+        }
+        if style.wrapsEvenly, made.lines.count > 1, !made.isCut {
+            // The narrowest that takes no more lines.
+            var (low, high) = (maxWidth / CGFloat(made.lines.count) * 0.5, maxWidth)
+            while high - low > 1 {
+                let middle = (low + high) / 2, tried = set(string, plain, maxWidth: middle)
+                if tried.lines.count == made.lines.count, !tried.isCut { (high, made) = (middle, tried) } else { low = middle }
+            }
+        }
+        return made
+    }
+
+    private static func set(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout {
         let attributed = attributed(string, style)
         let font = PlexampFonts.font(style)
         let ascent = CTFontGetAscent(font), descent = CTFontGetDescent(font), leading = CTFontGetLeading(font)
-        let lineHeight = style.lineHeight.map { CGFloat($0) } ?? (ascent + descent + leading).rounded(.up)
+        let lineHeight = style.lineHeight.map { CGFloat($0) } ?? ascent + descent + leading
         let typesetter = CTTypesetterCreateWithAttributedString(attributed)
         var lines: [CTLine] = []
         let length = attributed.length
         var start = 0
         let text = attributed.string as NSString
         let limit = max(style.lines, 1)
+        var isCut = false
         while start < length, lines.count < limit {
             let width = maxWidth.map { Double(max($0, 1)) } ?? 1e7
             var count = CTTypesetterSuggestLineBreak(typesetter, start, width)
@@ -204,6 +260,7 @@ enum PlexampText {
             var line = CTTypesetterCreateLine(typesetter, CFRange(location: start, length: isLast ? length - start : count))
             let run = CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line)
             if isLast || (maxWidth != nil && run > width + 0.5) {
+                isCut = true
                 let ellipsis = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributed.attributes(at: max(0, length - 1), effectiveRange: nil)))
                 line = CTLineCreateTruncatedLine(line, width, .end, ellipsis) ?? line
             }
@@ -212,12 +269,7 @@ enum PlexampText {
         }
         if lines.isEmpty { lines = [CTLineCreateWithAttributedString(attributed)] }
         let widest = lines.map { CGFloat(CTLineGetTypographicBounds($0, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth($0)) }.max() ?? 0
-        let result = PlexampTextLayout(lines: lines, lineHeight: lineHeight, ascent: ascent, descent: descent,
-                                       size: CGSize(width: ceil(widest), height: lineHeight * CGFloat(lines.count)))
-        cacheLock.lock()
-        if cache.count > 4_000 { cache.removeAll() }
-        cache[key] = result
-        cacheLock.unlock()
-        return result
+        return PlexampTextLayout(lines: lines, lineHeight: lineHeight, ascent: ascent, descent: descent,
+                                 size: CGSize(width: ceil(widest), height: lineHeight * CGFloat(lines.count)), isCut: isCut)
     }
 }
