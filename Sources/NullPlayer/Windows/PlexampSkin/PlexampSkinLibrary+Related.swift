@@ -71,7 +71,7 @@ extension PlexampSkinLibrary {
         func item(_ song: PlexTrack) -> Item? {
             PlexManager.shared.convertToTrack(song).map {
                 var item = Item.song($0, year: song.parentYear, rating: song.userRating.map { Int($0) } ?? -1, plays: .init(count: song.viewCount ?? 0, last: song.lastViewedAt))
-                item.artistTrack = .artist($0.artist, thumb: song.grandparentThumb, server: $0.plexServerId)
+                item.artistTrack = Item.artist($0.artist, thumb: song.grandparentThumb, server: $0.plexServerId)
                 return item
             }
         }

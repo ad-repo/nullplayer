@@ -264,7 +264,10 @@ final class PlexampSkinLibrary {
         }
         for (name, held) in items where asked.contains(name) || PlexampNode.isRecommendation(name) {
             let rows = (drawn[name] ?? 0..<0).clamped(to: 0..<held.count)
-            for i in covered[name] ?? 0..<0 where !rows.contains(i) { (lists[name]?.entries[i].cover, lists[name]?.entries[i].artistCover) = (nil, nil) }
+            for i in covered[name] ?? 0..<0 where !rows.contains(i) {
+                lists[name]?.entries[i].cover = nil
+                lists[name]?.entries[i].artistCover = nil
+            }
             covered[name] = rows
             for i in rows {
                 guard let track = held[i].track else { continue }
