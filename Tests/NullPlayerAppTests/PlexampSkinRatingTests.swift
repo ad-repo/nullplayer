@@ -60,4 +60,24 @@ final class PlexampSkinRatingTests: XCTestCase {
         XCTAssertEqual(read("album", "rating"), 6, "put back: the source didn't take it")
         XCTAssertFalse(PlexampSkinOwners.isReachable(Track(url: URL(string: "http://plexamp-test.invalid/a")!, title: "a", plexRatingKey: "42", plexServerId: "another")))
     }
+
+    /// A failed write is put back on the album even when the next track of it has come before the write failed.
+    @MainActor
+    func testAFailedAlbumRatingIsPutBackWhenTheTrackHasMovedOnWithinTheAlbum() async throws {
+        let owners = PlexampSkinOwners()
+        owners.isRead = true
+        let first = Track(url: URL(fileURLWithPath: "/1.mp3"), title: "1", artist: "A", album: "B")
+        let second = Track(url: URL(fileURLWithPath: "/2.mp3"), title: "2", artist: "A", album: "B")
+        owners.find = { track in
+            guard track.id == first.id else { throw URLError(.notConnectedToInternet) }
+            return .init(rated: [.album: ({ _ in throw URLError(.notConnectedToInternet) }, 6)])
+        }
+        let shown = expectation(description: "first found")
+        owners.follow(first, onChange: { shown.fulfill() })
+        await fulfillment(of: [shown], timeout: 5)
+        XCTAssertTrue(owners.rate(.album, { _ in 8 }))
+        owners.follow(second, onChange: nil)
+        for _ in 0..<200 where owners.found.rated[.album]?.rating != 6 { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(owners.found.rated[.album]?.rating, 6, "put back on the album the write was for")
+    }
 }

@@ -98,7 +98,7 @@ extension PlexampSkinLibrary {
         return made
     }
 
-    /// Every song of the library; nil for a source that has no list of them.
+    /// Every song of the library, cut to `most`; nil for a source that has no list of them.
     // ponytail: Subsonic, Jellyfin and Emby aren't asked for theirs (PLEXAMP_TASKS P80).
     private static func wholeLibrarySongs(sort: String?, most: Int, from all: [Item]) async throws -> [Item]? {
         guard case .localAlbum? = all.first?.playable else { return try await plexSongs(sort: sort, most: most, from: all) }
@@ -106,8 +106,13 @@ extension PlexampSkinLibrary {
             let songs = MediaLibrary.shared.tracksSnapshot.map { t in
                 Item.song(t.toTrack(), year: t.year, rating: t.rating ?? -1, plays: .init(count: t.playCount, last: t.lastPlayed), added: t.dateAdded.timeIntervalSince1970)
             }
-            return Array(sorted(songs, by: sort).prefix(most))
+            return leadingSongs(songs, sort: sort, most: most)
         }.value
+    }
+
+    /// The first `most` of a library's songs in the order `sort` names, title order when it names none: the songs are cut before a list sorts them.
+    nonisolated static func leadingSongs(_ songs: [Item], sort: String?, most: Int) -> [Item] {
+        Array(sorted(songs, by: sort ?? "title").prefix(most))
     }
 
     /// One kind of entry of one thing, from the albums at hand; nil where that can't be had: only Plex's styles and moods are (`plexTags`).
@@ -179,7 +184,12 @@ extension PlexampSkinLibrary {
             }
         // One without a year comes first, as in Plexamp.
         case "year": return items.sorted { ($0.year ?? 0) < ($1.year ?? 0) }
-        case "newest": return sorted(items, by: "title").enumerated().sorted { ($1.element.year ?? 0, $0.offset) < ($0.element.year ?? 0, $1.offset) }.map(\.element)
+        case "newest":
+            // Newest year first; a year's items keep the title order they came in, which their offsets record.
+            return sorted(items, by: "title").enumerated().sorted { a, b in
+                let (x, y) = (a.element.year ?? 0, b.element.year ?? 0)
+                return x != y ? x > y : a.offset < b.offset
+            }.map(\.element)
         case "rating": return items.sorted { $0.rating > $1.rating }
         case "plays": return items.sorted { $0.plays.count > $1.plays.count }
         case "played": return items.sorted { $0.plays.last ?? .distantPast > $1.plays.last ?? .distantPast }

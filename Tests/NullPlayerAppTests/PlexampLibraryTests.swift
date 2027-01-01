@@ -33,6 +33,12 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertNil(similar, "only Plex knows what sounds alike")
     }
 
+    /// A library's songs are cut to the first N in title order when the list names no sort, not the first N the database gives.
+    func testAWholeLibraryCutWithoutASortKeepsTheFirstTitles() {
+        let songs = ["Zed", "Alpha", "Mid"].map { Item.song(Track(url: URL(fileURLWithPath: "/\($0).mp3"), title: $0), year: nil) }
+        XCTAssertEqual(PlexampSkinLibrary.leadingSongs(songs, sort: nil, most: 2).map(\.title), ["Alpha", "Mid"])
+    }
+
     /// The order Plexamp 5.1.0-beta.6 gives the same titles.
     func testTitlesSortWithoutTheirArticlesAndByTheirNumbers() {
         func order(_ titles: [String]) -> [String] { PlexampSkinLibrary.sorted(titles.map { album($0, "A", nil) }, by: "title").map(\.title) }

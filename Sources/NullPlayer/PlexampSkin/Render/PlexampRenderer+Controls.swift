@@ -64,10 +64,15 @@ extension PlexampRenderer {
         ctx.fillPath()
     }
 
+    /// The rating a node shows: its list entry's, else its owner's input, else the track's. An entry's wins whatever the node's `for`.
+    private func ratingValue(for owner: PlexampRated, _ n: PlexampSceneNode) -> Double {
+        guard let source = n.entry ?? (owner == .track ? nil : machine.inputs[owner.rawValue]) else { return machine.inputs["rating"].number }
+        return PlexampBuiltins.member(source, "rating").number
+    }
+
     func drawRating(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
         let owner = (n.node.properties["for"] as? String).flatMap(PlexampRated.init) ?? .track
-        let rating = (n.entry ?? (owner == .track ? nil : machine.inputs[owner.rawValue])).map { PlexampBuiltins.member($0, "rating").number }
-            ?? machine.inputs["rating"].number
+        let rating = ratingValue(for: owner, n)
         guard rating > 0 else { return }
         let style = Int(machine.inputs["ratingStyle"].number)
         let lit = color(n, "color") ?? 0xFFFF_FFFF

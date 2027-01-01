@@ -60,14 +60,17 @@ final class PlexampSkinOwners {
     /// A rating key: shown at once and written to the source, and put back if that fails. False while the rating isn't known.
     func rate(_ owner: PlexampRated, _ change: (Int?) -> Int?) -> Bool {
         guard let held = found.rated[owner], let track, Self.isReachable(track) else { return false }
-        let id = track.id
+        // The album or artist the rating is for: the next track of it keeps what is shown, so that is what a failure must still find.
+        let (album, artist) = (track.album, track.artist)
         let rating = change(held.rating)
         guard rating != held.rating else { return true }
         found.rated[owner]?.rating = rating
         writing = Task { [weak self, writing] in
             await writing?.value
             do { try await held.write(rating) } catch {
-                if let self, self.track?.id == id, self.found.rated[owner]?.rating == rating { self.found.rated[owner]?.rating = held.rating }
+                if let self, let now = self.track, (now.album, now.artist) == (album, artist), self.found.rated[owner]?.rating == rating {
+                    self.found.rated[owner]?.rating = held.rating
+                }
             }
         }
         return true
@@ -114,8 +117,14 @@ final class PlexampSkinOwners {
     private static func plex(_ key: String) async throws -> Found {
         guard let client = PlexManager.shared.serverClient, let song = try await client.fetchTrackDetails(trackID: key) else { return Found() }
         let album = song.parentKey?.plexItemID, artist = song.grandparentKey?.plexItemID
-        async let songs = album.asyncMap { try await client.fetchTracks(forAlbum: $0) } ?? []
-        async let albums = artist.asyncMap { try await client.fetchAlbums(forArtist: $0) } ?? []
+        async let songs = { () async throws -> [PlexTrack] in
+            guard let album else { return [] }
+            return try await client.fetchTracks(forAlbum: album)
+        }()
+        async let albums = { () async throws -> [PlexAlbum] in
+            guard let artist else { return [] }
+            return try await client.fetchAlbums(forArtist: artist)
+        }()
         async let items = client.fetchTrackDetails(trackIDs: [album, artist].compactMap { $0 })
         var made = try await Found(facts: Facts(discs: songs.map(\.parentIndex), year: song.parentYear, duration: songs.reduce(0) { $0 + $1.durationInSeconds },
                                                 albums: albums.count))
@@ -187,12 +196,5 @@ final class PlexampSkinOwners {
 private extension PlexampSkinOwners.Found {
     mutating func read(_ owner: PlexampRated, of item: Track) async throws {
         rated[owner] = (PlexampSkinOwners.write(item), try await TrackRatingService.shared.readRating(for: item))
-    }
-}
-
-private extension Optional {
-    func asyncMap<T>(_ transform: (Wrapped) async throws -> T) async rethrows -> T? {
-        guard let self else { return nil }
-        return try await transform(self)
     }
 }
