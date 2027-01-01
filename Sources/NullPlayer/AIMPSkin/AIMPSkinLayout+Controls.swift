@@ -154,9 +154,14 @@ extension AIMPSkinLayout {
     /// it is centred: FLAT DARK's track-info lines (a 44-px box drawn "Psyc") and its player bar's
     /// title, centred over its seek bar.
     ///
+    /// A time display is at least as wide as its digits (`AIMPSkinPainter.timeRect`).
+    ///
     /// Any other keeps its box, a fixed label too, and ends a longer text in "..." (AIMP 5.40, on test
     /// labels and Groover's frequency row).
     func autoSized(_ rect: CGRect, _ control: AIMPSkinControl, margins: AIMPSkinImage.Margins? = nil) -> CGRect {
+        if case .time(let digits) = control.kind {
+            return AIMPSkinPainter.timeRect(control, digits, image: flow.image(control.picture), in: rect)
+        }
         guard control.kind.key?.role == .textDisplay else { return rect }
         let text = control.text, name = control.name ?? ""
         guard text.sizesHeight || text.sizesWidth else { return rect }
@@ -660,6 +665,8 @@ extension AIMPSkinLayout {
                    y: control.flipY ? rect.minY + rect.maxY - own.maxY : own.minY, width: own.width, height: own.height)
         } ?? rect
         var target = AIMPSkinTarget(control: control.id, name: name, kind: press, rect: hitRect, mask: hitMask)
+        // A text lets a left press through to a key under it (`AIMPSkinTarget.pressed`).
+        target.isLabel = key.role == .textDisplay
         target.pixels = pixels
         target.holdAction = input.holdAction
         target.longClick = input.longClick

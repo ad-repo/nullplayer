@@ -92,6 +92,23 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(stacked.map(\.minY), [0, 100], "under ldVertical one above another")
     }
 
+    /// A split view's panes share the rest by their minimums, one with none taking none (M5's Mini Player: its
+    /// seek bar 200, its title 80 and a second title 0; AIMP 5.40 at 780 and 1,410 px, #1384); with none at all, evenly.
+    func testASplitViewsPanesShareByTheirMinimums() throws {
+        func pane(_ width: Int, maximum: Int? = nil) throws -> AIMPSkinItem.Layout {
+            let cap = maximum.map { #"<property name="SizeMaximal" value="\#($0),0"/>"# } ?? ""
+            return AIMPSkinItem.Layout(try AIMPTestProject.node(#"<item><properties><property name="SizeMinimal" value="\#(width),0"/>\#(cap)</properties></item>"#), parentIsRow: true)
+        }
+        func widths(_ panes: [(Int, Int?)]) throws -> [CGFloat] {
+            AIMPSkinAlignment.share(CGRect(x: 0, y: 0, width: 560, height: 46), among: try panes.map { try pane($0.0, maximum: $0.1) }, vertical: false,
+                                    byMinimum: true, gap: 0).map(\.width)
+        }
+        XCTAssertEqual(try widths([(200, nil), (80, nil), (0, nil)]), [400, 160, 0])
+        XCTAssertEqual(try widths([(0, nil), (0, nil)]), [280, 280])
+        // A capped pane's surplus goes to the rest, but not to one with no minimum: it takes none.
+        XCTAssertEqual(try widths([(200, 300), (0, nil)]), [300, 0])
+    }
+
     func testClientsHoldWhatTheyNeed() throws {
         let free = try AIMPTestProject.node(#"<item><properties><property name="Alignment" value="laClient"/></properties></item>"#)
         // LX-tix: a cover and info panel needing 400 px of a 420-px row, beside an empty client.
@@ -525,6 +542,44 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try look(eqEnabled: false).value, 0, "off: the key out")
         XCTAssertEqual(try look(eqEnabled: true).value, 1, "on: the key latched")
         XCTAssertEqual(try look(eqEnabled: false).target, .action(.equalizerSwitch))
+    }
+
+    /// A time display whose `Size` is narrower than its digits is as wide as them, the side it is
+    /// anchored to staying put (Luminescence's `Time_2`, one digit wide and anchored right, #1383).
+    @MainActor func testATimeDisplayGrowsAwayFromItsAnchors() throws {
+        func rect(_ anchors: String, _ margins: String, width: Int = 10) throws -> CGRect? {
+            let skin = try AIMPScriptFixtures.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main">
+              <properties><property name="SizeMinimal" value="200,20"/></properties>
+              <controls><control class="TimeDisplay" name="Clock"><properties>
+                <property name="Skin" value="Digits"/><property name="Digits" value="6"/>
+                <property name="PlaceInfo" anchors="\(anchors)" margins="\(margins)" Size="\(width),12"/></properties></control></controls>
+            </item></items></layout>
+            """, files: [("Digits.img", AIMPTestProject.picture(10, 12, frames: 13))])
+            return AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: .init(), state: .init()))
+                .tree(size: CGSize(width: 200, height: 20))?.offers.namedRects["Clock"]
+        }
+        XCTAssertEqual(try rect("0,1,1,0", "150,0,40,0"), CGRect(x: 100, y: 0, width: 60, height: 12), "its right margin kept")
+        XCTAssertEqual(try rect("1,1,0,0", "20,0,0,0"), CGRect(x: 20, y: 0, width: 60, height: 12))
+        XCTAssertEqual(try rect("1,1,0,0", "20,0,0,0", width: 90), CGRect(x: 20, y: 0, width: 90, height: 12), "wider: as written")
+    }
+
+    /// A `FileInfo` display with neither a `Template` nor a `TextFormat` shows nothing (Pandemic AIO
+    /// Simple's header, #1385).
+    @MainActor func testAFileDisplayWithNoTemplateShowsNothing() throws {
+        func text(_ template: String) throws -> String {
+            let skin = try AIMPScriptFixtures.skin(form: """
+            <layout><items><item class="LayoutContainer" name="Main"><controls><control class="TextDisplay" name="Title"><properties>
+              <property name="Bindings"><link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="DisplayValue"/></property>\(template)
+              <property name="PlaceInfo" margins="0,0,0,0" Size="90,12"/></properties></control></controls></item></items></layout>
+            """)
+            var host = AIMPSkinHostState(player: .probe)
+            host.player.playState = .playing
+            let flow = AIMPSkinDataflow(skin: skin, host: host, state: .init())
+            return flow.displayText(try XCTUnwrap(skin.index.form(nil)?.items.first?.controls.first))
+        }
+        XCTAssertEqual(try text(""), "")
+        XCTAssertEqual(try text(#"<property name="Template" value="%T"/>"#), AIMPSkinPlayerSnapshot.probe.title)
     }
 
     /// A time display hides its colons while its `Flashing` reads non-zero, the blink phase of what it

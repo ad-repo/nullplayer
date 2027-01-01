@@ -47,7 +47,10 @@ struct AIMPSkinFrame: Sendable {
     /// point here is in skin pixels.
     var scale: CGFloat = 1
 
-    func target(at point: CGPoint) -> AIMPSkinTarget? { AIMPSkinTarget.topmost(targets, at: point) }
+    /// What a left press at `point` reaches, and what lights under the pointer.
+    func target(at point: CGPoint) -> AIMPSkinTarget? { AIMPSkinTarget.pressed(targets, at: point) }
+    /// What a right click at `point` reaches: a label's own menu, whatever is under it.
+    func rightTarget(at point: CGPoint) -> AIMPSkinTarget? { AIMPSkinTarget.topmost(targets, at: point) }
     /// The tooltip of the control a click at `point` reaches (`target`), shaped as its picture is:
     /// Aurorae's dial is five keys on one 170-px square (shuffle, repeat, previous, play, next),
     /// and the whole square said "Next track", the topmost. Over a key with none, none: never the

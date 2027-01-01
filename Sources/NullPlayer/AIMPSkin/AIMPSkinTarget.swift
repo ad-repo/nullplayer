@@ -87,6 +87,15 @@ struct AIMPSkinTarget: Equatable, Sendable {
             }
         }
 
+        /// A key: a press on it acts, so a label's click goes through to it (`pressed`). Sliders, knobs,
+        /// lists, scroll bars and panels are not keys.
+        var isKey: Bool {
+            switch self {
+            case .action, .handler, .hold, .menu, .maximize, .counter, .toggle, .setValue, .page, .playlistStep, .playlistTabStep: return true
+            default: return false
+            }
+        }
+
         /// A press on it moves the window: a `face`, or a playlist's tab, which takes a double click.
         var movesWindow: Bool {
             switch self {
@@ -133,6 +142,8 @@ struct AIMPSkinTarget: Equatable, Sendable {
     /// What the wheel does over it, where that is not what a press does (Soot's play/pause steps
     /// its volume counter on the wheel and runs its handlers on a click).
     var wheel: Kind?
+    /// A text (`TextDisplay`): a left press goes through it to a key under it (`pressed`).
+    var isLabel = false
 
     init(control: AIMPSkinControl.ID, name: String, kind: Kind, rect: CGRect, mask: AIMPAlphaMask? = nil) {
         self.control = control
@@ -181,6 +192,19 @@ struct AIMPSkinTarget: Equatable, Sendable {
         guard top.isClear(at: point) else { return top }
         let under = hits.dropLast()
         return under.last(where: { !$0.isClear(at: point) }) ?? under.last ?? top
+    }
+
+    /// Of `targets`, the one a left press at `point` reaches: a key under a label rather than the
+    /// label, even one with an `Action` of its own (AIMP 5.40: J.R Black on Black's View opens its key's
+    /// menu, not the text's converter, and a click on Antares' track title changes the cassette).
+    /// With no key there, the label; a clear one drawn over it does not count.
+    static func pressed(_ targets: [AIMPSkinTarget], at point: CGPoint) -> AIMPSkinTarget? {
+        let top = topmost(targets, at: point)
+        guard let top, top.isLabel, let index = targets.lastIndex(of: top),
+              let under = topmost(targets[..<index].filter { !$0.isLabel }, at: point), under.kind.isKey else {
+            return top
+        }
+        return under
     }
 
     /// A scroll view's whole area (its wheel), not its bar. Read from a zero thumb, which a bar in a

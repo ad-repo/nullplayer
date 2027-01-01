@@ -2,7 +2,7 @@ import XCTest
 @testable import NullPlayer
 
 /// One crafted skin per loading limit (`AIMPSkinPolicy`, `AM0002`–`AM0009`, `AM0013`): each is refused with its
-/// code, cheaply, before the work the limit guards against. The script, layout and dataflow limits
+/// code, cheaply, before the work the limit guards against (a picture past `imageSide` is left out). The script, layout and dataflow limits
 /// have their own (`AIMPSkinScriptTests`, `AIMPSkinModelTests`: the step, depth, text and expression
 /// limits; a dock site naming its own form; a concatenator ladder).
 final class AIMPSkinHostileInputTests: XCTestCase {
@@ -87,9 +87,16 @@ final class AIMPSkinHostileInputTests: XCTestCase {
         refused(Data(file), .inflatedTooLarge)
     }
 
-    /// AM0006: a picture whose frames are wider than `imageSide`.
-    func testAnImageTooWideIsRefused() {
-        refused(AIMPTestProject.data([Self.form, ("Wide.img", Self.acl(width: AIMPSkinPolicy.imageSide + 1, height: 1))]), .imageTooLarge)
+    /// AM0006: a picture whose frames are wider than `imageSide` is left out, and the skin loads
+    /// (JD_Vifaru's 85,536 px slider picture, #1381).
+    func testAnImageTooWideIsLeftOut() throws {
+        let side = AIMPSkinPolicy.imageSide
+        let skin = try AIMPSkinLoader.load(data: AIMPTestProject.data([
+            Self.form, ("Fits.img", Self.acl(width: side, height: 1)), ("Wide.img", Self.acl(width: side + 1, height: 1)),
+        ]))
+        XCTAssertNil(skin.images["wide.img"])
+        XCTAssertNotNil(skin.images["fits.img"], "exactly the limit")
+        XCTAssertEqual(skin.findings.map(\.code), [.imageTooLarge])
     }
 
     /// AM0007: a picture whose frames each fit, but whose pixels together pass the budget.
