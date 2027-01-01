@@ -18,7 +18,7 @@ final class PlexampLibraryTests: XCTestCase {
         // The song names a guest; its album's artist counts.
         let playing = Playing(album: "b", artist: "Cult feat. Guest")
         func titles(_ json: [String: Any]) async throws -> [String]? {
-            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: [], from: all)?.map(\.title)
+            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: [], from: all)?.items.map(\.title)
         }
         let added = try await titles(["of": "albums", "sort": "added"])
         XCTAssertEqual(added, ["Other", "A", "B", "C"])
@@ -70,7 +70,7 @@ final class PlexampLibraryTests: XCTestCase {
         var tag = Item.group(.tag, "Doom", of: [])
         tag.fetchMembers = { [all[1]] }
         let found = try await PlexampSkinLibrary.make(request(["of": "albums", "by": "picked"]), playing: nil, picks: [tag], from: all)
-        XCTAssertEqual(found?.map(\.title), ["B"])
+        XCTAssertEqual(found?.items.map(\.title), ["B"])
     }
 
     private func songs(_ titles: [String], of album: Item, genre: String? = nil) -> Item {
@@ -85,7 +85,7 @@ final class PlexampLibraryTests: XCTestCase {
                    songs(["p1"], of: album("P", "Pelican", 2019), genre: "Metal")]
         let playing = Playing(album: "B", artist: "Cult", song: "b2", genre: "Metal")
         func made(_ json: [String: Any], picks: [Item] = []) async throws -> [Item]? {
-            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: picks, from: all)
+            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: picks, from: all)?.items
         }
         let artists = try await made(["of": "artists"])
         XCTAssertEqual(artists?.map(\.title), ["Cult", "Pelican"])
@@ -174,7 +174,7 @@ final class PlexampLibraryTests: XCTestCase {
         let now = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 2)))
         let all = [album("Never", "A", nil), album("Old", "A", nil, played: now - 48 * 86400), album("New", "A", nil, played: now - 3 * 3600)]
         let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: nil, picks: [], from: all)
-        XCTAssertEqual(sorted?.map(\.title), ["New", "Old", "Never"])
+        XCTAssertEqual(sorted?.items.map(\.title), ["New", "Old", "Never"])
         // As measured in Plexamp 5.1.0-beta.6: three hours ago was yesterday, by the calendar.
         func read(_ last: Date?) -> [String?] {
             let f = PlexampPlays(count: 1, last: last).fields(now: now)
@@ -323,7 +323,7 @@ final class PlexampLibraryTests: XCTestCase {
     func testARandomListIsWholeUntilItIsCut() async throws {
         let all = (0..<201).map { album("Album \($0)", "Cult", nil) }
         let made = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "random"]), playing: nil, picks: [], from: all)
-        XCTAssertEqual(made?.count, 201, "a browsed random list is all of them; the app cuts one that isn't browsed at 200")
+        XCTAssertEqual(made?.items.count, 201, "a browsed random list is all of them; the app cuts one that isn't browsed at 200")
     }
 
     func testAnAlbumWithoutAnAlbumArtistIsByItsTracks() {

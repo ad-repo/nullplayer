@@ -76,6 +76,8 @@ final class PlexampSkinHost {
     private var plays: [UUID: PlexampPlays] = [:]
     /// When a track's plays are to be read again.
     private var playsDue: [UUID: Date] = [:]
+    /// The tracks whose plays are being read now, so one is not read twice over.
+    private var playsReading: Set<UUID> = []
     private var playsObserver: NSObjectProtocol?
     /// How long a server has to count a play before it is asked. Not measured.
     private static let serverCounts: TimeInterval = 5
@@ -406,9 +408,9 @@ final class PlexampSkinHost {
     /// The tracks' plays, each read while it is in the queue, one after another: 0 and never until then, and read again once
     /// it has been played (`playHasEnded`) or a while after a read that couldn't be made (`ratingRetry`).
     private func loadPlays(_ tracks: [Track]) {
-        let due = tracks.filter { playsDue[$0.id].map { $0 <= Date() } ?? (plays[$0.id] == nil) }
+        let due = tracks.filter { !playsReading.contains($0.id) && (playsDue[$0.id].map { $0 <= Date() } ?? (plays[$0.id] == nil)) }
         guard !due.isEmpty else { return }
-        for t in due { plays[t.id] = plays[t.id] ?? PlexampPlays(); playsDue[t.id] = nil }
+        for t in due { plays[t.id] = plays[t.id] ?? PlexampPlays(); playsDue[t.id] = nil; playsReading.insert(t.id) }
         // The library's reads don't wait behind a server that stalls; the servers' go one after another.
         for batch in [due.filter { $0.url.isFileURL }, due.filter { !$0.url.isFileURL }] where !batch.isEmpty {
             Task { [weak self] in
@@ -416,6 +418,7 @@ final class PlexampSkinHost {
                     let held: PlexampPlays?
                     do { held = try await PlexampPlays.read(track) ?? PlexampPlays() } catch { held = nil }
                     guard let self else { return }
+                    self.playsReading.remove(track.id)
                     if let held { self.plays[track.id] = held } else { self.playsDue[track.id] = Date() + Self.ratingRetry }
                     self.onContentChange?()
                 }
@@ -426,7 +429,8 @@ final class PlexampSkinHost {
     /// A track's plays as last read.
     func plays(of track: Track) -> PlexampPlays? { plays[track.id] }
 
-    /// The player has just recorded that the playing track ended: its plays are read again, in every row it has. A server is
+    /// The player has just recorded that the playing track ended, and is still on it, as a notification from the main thread reaches
+    /// this before its `post` returns: its plays are read again, in every row it has. A server is
     /// given a moment, as it is told of the play at the same time.
     private func playHasEnded() {
         guard let ended = engine.currentTrack else { return }

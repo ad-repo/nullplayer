@@ -53,8 +53,10 @@ extension PlexampSkinLibrary {
     /// The library's artists in the server's order, each with its albums at hand: some have none, only songs on others'.
     static func plexArtists(from all: [Item]) async throws -> [Item]? {
         guard let (client, library) = plex(all) else { return nil }
-        let manager = PlexManager.shared, byArtist = Dictionary(grouping: all) { $0.plexArtist ?? "" }
+        let manager = PlexManager.shared
         let artists = manager.isContentPreloaded && !manager.cachedArtists.isEmpty ? manager.cachedArtists : try await client.fetchAllArtists(libraryID: library)
+        // Over the whole library, so off the main actor, as `wholeLibrarySongs` does.
+        let byArtist = await Task.detached { Dictionary(grouping: all) { $0.plexArtist ?? "" } }.value
         return artists.map { .group(.artist, $0.title, of: byArtist[$0.id] ?? [], id: "artist|\($0.id)") }
     }
 
