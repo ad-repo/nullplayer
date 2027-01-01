@@ -1,0 +1,15 @@
+{
+ "format": 0, "name": "Related lists", "author": { "name": "NullPlayer reference" }, "scale": false, "landscape": "root",
+ "root": { "type": "box", "fill": "#ffffff", "style": { "flex": 1, "padding": 12, "flexDirection": "row", "gap": 16 }, "children": [
+  { "type": "box", "style": { "width": 300 }, "children": [
+   { "type": "text", "text": "similar {similarTracks.length}", "size": 14, "color": "#000000" },
+   { "type": "repeat", "of": "similarTracks", "count": 24, "item": { "type": "text", "text": "{item.similarity} {item.title} / {item.artist}", "size": 11, "lines": 1, "color": "#202020" } } ] },
+  { "type": "box", "style": { "width": 300 }, "children": [
+   { "type": "text", "text": "related {relatedTracks.length}, rows {relatedTracks.0.length} {relatedTracks.1.length} {relatedTracks.2.length}", "size": 14, "color": "#000000" },
+   { "type": "repeat", "of": "relatedTracks", "count": 24, "item": { "type": "text", "text": "{item.artist} / {item.title}", "size": 11, "lines": 1, "color": "#202020" } } ] },
+  { "type": "box", "style": { "width": 290 }, "children": [
+   { "type": "text", "text": "row 0", "size": 14, "color": "#000000" },
+   { "type": "repeat", "of": "relatedTracks", "group": 0, "count": 12, "item": { "type": "text", "text": "{item.sameArtist} {item.title}", "size": 11, "lines": 1, "color": "#202020" } },
+   { "type": "text", "text": "row 1", "size": 14, "color": "#000000" },
+   { "type": "repeat", "of": "relatedTracks", "group": 1, "count": 12, "item": { "type": "text", "text": "{item.artist} / {item.title}", "size": 11, "lines": 1, "color": "#202020" } } ] } ] }
+}
