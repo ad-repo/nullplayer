@@ -71,6 +71,16 @@ final class PlexampLinkTests: XCTestCase {
         }
     }
 
+    /// A link's words lose their spaces at the ends too, and the link moves in with them.
+    func testALinkLosesTheSpacesAtItsEnds() throws {
+        let stage = try stage([text("{artist}", ["links": true])])
+        stage.content.fields["artist"] = "  Artist  "
+        try draw(stage)
+        let n = try firstText(stage)
+        XCTAssertEqual(n.textWords, "Artist")
+        XCTAssertEqual(n.links.map(\.range), [0..<6])
+    }
+
     func testACutLinkEndsBeforeItsEllipsis() throws {
         let stage = try stage([text("{title}", ["links": true, "style": ["position": "absolute", "left": 0, "top": 0, "width": 70, "height": 30]])])
         try draw(stage)
@@ -154,6 +164,32 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertNil(table[table.count - 1])
     }
 
+    /// Counted by scalar, not by character or UTF-16 unit: a combining mark and an emoji (two UTF-16 units) each take one entry.
+    func testLinkOfCharactersCountsScalarsAfterACombiningMarkAndAnEmoji() throws {
+        let stage = try stage([text("x{title}y", ["links": true])])
+        stage.content.fields["title"] = "e\u{301}\u{1F600}"
+        try draw(stage)
+        let n = try firstText(stage)
+        XCTAssertEqual(n.textWords, "xe\u{301}\u{1F600}y")
+        XCTAssertEqual(n.linkOfCharacters(), [nil, 0, 0, 0, nil])
+    }
+
+    /// A link on the first of two lines recolours only its own line: the plain word on the line below stays white.
+    func testALinkWrappedOntoItsOwnLineDoesNotRecolourTheLineBelow() throws {
+        let style: [String: Any] = ["position": "absolute", "left": 10, "top": 10, "width": 80, "height": 60, "lineHeight": 30]
+        let stage = try stage([text("{title} tail", ["links": ["color": "#ff0000"], "lines": 2, "style": style])])
+        stage.content.fields["title"] = "Alpha"
+        let image = try draw(stage)
+        func reds(_ yRange: Range<Int>) throws -> Int {
+            try yRange.reduce(0) { count, y in try (10..<90).reduce(count) { c, x in
+                let p = try rgb(image, CGFloat(x), CGFloat(y))
+                return p[0] > 200 && p[1] < 100 && p[2] < 100 ? c + 1 : c
+            } }
+        }
+        XCTAssertGreaterThan(try reds(10..<40), 0, "the link's own line is red")
+        XCTAssertEqual(try reds(40..<70), 0, "the line below is plain")
+    }
+
     func testANodesOwnCursorComesFirst() throws {
         let stage = try stage([["type": "button", "action": "next", "cursor": "default"], ["type": "box", "drag": true], ["type": "box", "cursor": "grabbing"],
                                ["type": "box"]])
@@ -204,6 +240,66 @@ final class PlexampLinkTests: XCTestCase {
     func testEntriesAppearInTurnFromThePlayingOne() throws {
         let item: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "item", "appear": ["fade": 0.01, "stagger": 1], "style": ["width": 20, "height": 20]]
         let stage = try stage([["type": "repeat", "of": "queue", "from": -1, "count": 3, "item": item]])
+        func shown(_ t: Double) throws -> [Bool] {
+            stage.machine.inputs["realTime"] = .float(t)
+            let image = try draw(stage)
+            return try [10, 30, 50].map { try rgb(image, 10, $0)[0] > 128 }
+        }
+        _ = try shown(20)
+        XCTAssertEqual(try shown(20.5), [false, true, false])
+        XCTAssertEqual(try shown(21.5), [false, true, true])
+        XCTAssertEqual(try shown(22.5), [true, true, true])
+    }
+
+    /// A press takes its link's action from the frame that drew the link, so a key kept from the frame before, with fewer links,
+    /// still finds the right one.
+    func testAPressTakesItsLinkFromTheFrameThatDrewIt() throws {
+        let stage = try stage([text("{artist} {album}", ["links": true, "action": ""])])
+        stage.content.fields["artist"] = "Mira"
+        stage.content.fields["album"] = ""
+        try draw(stage)
+        let before = try firstText(stage)
+        XCTAssertEqual(before.links.map(\.field), [.artist])
+        stage.content.fields["album"] = "Beta"
+        try draw(stage)
+        let after = try firstText(stage)
+        XCTAssertEqual(after.links.map(\.field), [.artist, .album])
+        let snapshot = try XCTUnwrap(PlexampFrameSnapshot(stage))
+        let album = try XCTUnwrap(after.drawnLinks.first { $0.link == 1 }?.rect)
+        XCTAssertEqual(snapshot.action(at: CGPoint(x: album.midX, y: album.midY), in: before), .showAlbum)
+    }
+
+    /// A text whose picture was kept, so that this frame didn't draw it, is pressed all the same.
+    func testALinkThatWasNotDrawnAgainIsStillHit() throws {
+        let stage = try stage([text("{artist}", ["links": true])])
+        try draw(stage)
+        let n = try firstText(stage), place = try XCTUnwrap(n.drawnLinks.first?.rect)
+        n.drawnLinks = []
+        XCTAssertEqual(try XCTUnwrap(PlexampFrameSnapshot(stage)).action(at: CGPoint(x: place.midX, y: place.midY), in: n), .showArtist)
+    }
+
+    /// A linked text that slides under the pointer is hit where the hovered slide drew its link, not where a resting one would put it.
+    func testALinkIsHitWhereTheHoveredSlideDrawsIt() throws {
+        let style: [String: Any] = ["position": "absolute", "left": 0, "top": 0, "width": 120, "height": 30]
+        let stage = try stage([text("{title} plain words that run on past the box", ["links": true, "scroll": "loop", "scrollPause": 1,
+                                                                                        "scrollSpeed": "=hovered ? 50 : 25", "style": style])])
+        stage.content.fields["title"] = "Ok"
+        stage.machine.inputs["realTime"] = .float(3)
+        try draw(stage)
+        let key = PlexampRenderer.key(try firstText(stage))
+        stage.renderer.hoveredControl = key
+        try draw(stage)
+        let n = try firstText(stage)
+        let drawn = try XCTUnwrap(n.drawnLinks.first { $0.link == 0 }?.rect)
+        let snapshot = try XCTUnwrap(PlexampFrameSnapshot(stage))
+        XCTAssertEqual(snapshot.link(at: CGPoint(x: drawn.midX, y: drawn.midY), in: n), 0)
+    }
+
+    /// A library list's rows rank by their distance from the playing one, as a queue's do: 10 (playing), 11, then 9.
+    func testLibraryRowsAppearInTurnFromThePlayingOne() throws {
+        let item: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "item", "appear": ["fade": 0.01, "stagger": 1], "style": ["width": 20, "height": 20]]
+        let stage = try stage([["type": "repeat", "of": "lists.all", "from": -1, "count": 3, "item": item]])
+        stage.content.lists["all"] = PlexampLibraryList(state: .ready, entries: (0..<15).map { .init(title: "Album \($0)", cover: PlexampFixture.cover) }, current: 10)
         func shown(_ t: Double) throws -> [Bool] {
             stage.machine.inputs["realTime"] = .float(t)
             let image = try draw(stage)

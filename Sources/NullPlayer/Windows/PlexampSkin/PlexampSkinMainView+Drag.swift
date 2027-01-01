@@ -78,7 +78,11 @@ extension PlexampSkinMainView {
 
     /// Lets go: the player seeks where `dragSeek` has it and plays or pauses as `dragPlay` says, if it was moved.
     func releaseNode(_ d: PlexampNodeDrag, at v: NSPoint) {
-        NSCursor.openHand.set()
+        // The open hand a drag without a cursor of its own wears; any other cursor the skin gave it is back at once.
+        switch d.hit.node.cursor {
+        case nil, "grab"?, "grabbing"?: NSCursor.openHand.set()
+        default: pointerCursor(at: v).set()
+        }
         change { [host, weak self] stage in
             let seek = d.isMoved ? Self.number("dragSeek", d, stage) : nil, play = d.isMoved ? Self.number("dragPlay", d, stage) : nil
             var r = d.record(at: v, node: stage.published(d.hit.node))
