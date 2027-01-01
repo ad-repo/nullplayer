@@ -78,14 +78,6 @@ enum SoniqueSkinControl: Hashable {
         case back, modeUp, modeUpTwice, modeDown, modeDownTwice, help, minimize, close
     }
 
-    /// The EQ slider that a drawer slider or a point of the curve sets; nil for any other control.
-    var eqIndex: Int? {
-        switch self {
-        case .eqSlider(let index), .eqPoint(let index): return index
-        default: return nil
-        }
-    }
-
     /// A press that does something; a region with no action (the display, the rings) is chassis.
     /// The drawer's amp, balance and pitch knobs are disabled (decision record Amendment 4): they
     /// set the preamp, balance and playback speed with nothing on screen saying so, and a skin can
@@ -123,8 +115,6 @@ extension SoniqueSkinScene {
         var smallDrawer: SoniqueSmallDrawer?
         /// The navigator's drawer, slid out.
         var navDrawerOpen = false
-        /// Whether an EQ slider pulls its neighbours along (Sonique's *spline tension*, on unless turned off).
-        var splineTension = true
         /// What the navigator's display shows.
         var navScreen: SoniqueSkinNavScreen = .menu
         /// The effect the visual mode screen's panel names.

@@ -132,8 +132,7 @@
   the playlist, library or equalizer open, or to a Windows Media Player skin with the playlist or equalizer open, left
   the player's keys dead until you clicked the player (#1360).
 - **Sonique skins have their audio enhancement screen.** **audio controls** and **Windows ▸ Equalizer** open it in the
-  player's display: a curve you drag, an on/off box, the presets and *spline tension*, which pulls the neighbouring
-  sliders along, the drawer's too. It is on at first, as in Sonique. Skins without a usable equalizer drawer, such as
+  player's display: a curve you drag, an on/off box and the presets. Skins without a usable equalizer drawer, such as
   shockwave, had no equalizer at all. A stray mark below or beside five skins is gone, and with it the gap above windows
   opened below the player. The unseen part of a drawer behind the player no longer takes clicks meant for the buttons
   over it, such as isff9's open, repeat and shuffle (#1376).

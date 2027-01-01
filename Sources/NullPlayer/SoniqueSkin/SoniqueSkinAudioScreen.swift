@@ -8,12 +8,12 @@ extension SoniqueSkinScene {
     /// top-left, the box and the row stand on its bottom. Cut to the display like every screen.
     ///
     /// Two things differ from Sonique's. The graph is dragged, where Sonique's only shows the sliders'
-    /// curve: 42 of 535 corpus skins have no slider to drag. And its *save* is left out: NullPlayer's
-    /// equaliser keeps no presets of the user's own.
+    /// curve: 42 of 535 corpus skins have no slider to drag. And its *spline tension* and *save* are left
+    /// out: NullPlayer's equaliser has neither.
     enum AudioScreen {
         typealias Rect = SoniqueSkinRegion.Rect
 
-        enum Item: Hashable, CaseIterable { case enabled, tension, presets, reset, presetName, previousPreset, nextPreset }
+        enum Item: Hashable, CaseIterable { case enabled, presets, reset, presetName, previousPreset, nextPreset }
 
         // From the display's top-left.
         static let title = [titleWord("audio", x: 45, spacing: -1), titleWord("enhancement:", x: 89, spacing: -1.25)]
@@ -27,9 +27,6 @@ extension SoniqueSkinScene {
         // From the display's bottom-left.
         static let box = Rect(left: 26, top: -69, right: 34, bottom: -61)
         static let enabledLabel = label("equalizer enabled", x: 37, baseline: -63)
-        /// The *spline tension* box and label stand this far under the first.
-        static let boxPitch = 15
-        static let tensionLabel = label("spline tension", x: 37, baseline: -63 + boxPitch)
         static let rowBaseline = -17
         /// Where Sonique's row reads *load save reset*.
         static let rowLabels = [label("presets", x: 32, baseline: rowBaseline), label("reset", x: 82, baseline: rowBaseline)]
@@ -45,7 +42,6 @@ extension SoniqueSkinScene {
         /// What each item's press hits, from the display's bottom-left.
         static let hits: [(item: Item, rect: Rect)] = [
             (.enabled, Rect(left: 23, top: -73, right: 132, bottom: -58)),
-            (.tension, Rect(left: 23, top: -58, right: 116, bottom: -43)),
             (.presets, Rect(left: 29, top: -28, right: 77, bottom: -14)),
             (.reset, Rect(left: 79, top: -28, right: 114, bottom: -14)),
             (.presetName, nameSlot),
@@ -118,18 +114,6 @@ extension SoniqueSkinScene {
             return equalizerGraph.map { 1 - Double(y - $0.top) / Double($0.bottom - $0.top) }
         default:
             return nil
-        }
-    }
-
-    /// The equaliser with one slider moved to `value` from `start`, where the press found it. With *spline
-    /// tension* on, the five sliders either side are drawn towards the value too, by a share that falls away
-    /// with the square of the distance: real Sonique to the pixel of its graph, in eight drags on k2 (up,
-    /// down, half way, at the edge, over a curve, and back). Always from `start`, so a drag back undoes itself.
-    static func equalizer(from start: [Double], moving index: Int, to value: Double, tension: Bool) -> [Double] {
-        let target = min(1, max(0, value)), reach = tension ? 6 : 1
-        return start.enumerated().map { slider, old in
-            let near = 1 - Double(min(reach, abs(slider - index))) / Double(reach)
-            return old + near * near * (target - old)
         }
     }
 

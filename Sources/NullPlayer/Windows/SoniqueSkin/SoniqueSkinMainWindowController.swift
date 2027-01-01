@@ -9,7 +9,6 @@ import UniformTypeIdentifiers
 /// frame keeps its top-left corner.
 final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProviding, NSWindowDelegate {
     static let modeKey = "soniqueSkinMode"
-    static let splineTensionKey = "soniqueSplineTension"
     /// The window's size until the first skin is presented, which sizes it to its mode.
     static let placeholderSize = NSSize(width: 400, height: 300)
 
@@ -54,11 +53,6 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         window.contentView = skinView
         skinView.state.mode = UserDefaults.standard.string(forKey: Self.modeKey).flatMap(SoniqueSkin.Mode.init(rawValue:)) ?? .navigator
         skinView.onCommand = { [weak self] control in MainActor.assumeIsolated { self?.perform(control) } }
-        skinView.state.splineTension = UserDefaults.standard.object(forKey: Self.splineTensionKey) as? Bool ?? true
-        skinView.onEqualizer = { [weak self] values, moved in
-            MainActor.assumeIsolated { SoniqueSkinAudioEngineHost.setEqualizer(values, moved: moved, WindowManager.shared.audioEngine) }
-            self?.refreshHostState()
-        }
         skinView.onDial = { [weak self] control, value in
             MainActor.assumeIsolated { SoniqueSkinAudioEngineHost.setDial(control, to: value, WindowManager.shared.audioEngine) }
             self?.refreshHostState()
@@ -214,9 +208,6 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
             skinView.popUp(ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false), under: control)
         case .menu(.audio): showAudioScreen()
         case .audio(.enabled): engine.setEQEnabled(!engine.isEQEnabled())
-        case .audio(.tension):
-            skinView.state.splineTension.toggle()
-            UserDefaults.standard.set(skinView.state.splineTension, forKey: Self.splineTensionKey)
         case .audio(.presets), .audio(.presetName): skinView.popUp(presetMenu(for: engine), under: control)
         case .audio(.reset): EQPreset.flat.apply(to: engine)
         case .audio(.previousPreset): SoniqueSkinAudioEngineHost.stepEQPreset(by: -1, engine)

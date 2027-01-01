@@ -125,7 +125,6 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertEqual(hit(screen, 35 + 19 * 13 + 5, 48), .eqPoint(19), "just outside still takes the end line")
         XCTAssertNil(hit(screen, 35, 165), "below the graph")
         XCTAssertEqual(hit(screen, 40, 183), .audio(.enabled))
-        XCTAssertEqual(hit(screen, 40, 198), .audio(.tension))
         XCTAssertEqual(hit(screen, 45, 230), .audio(.presets))
         XCTAssertEqual(hit(screen, 100, 230), .audio(.reset))
         XCTAssertEqual(hit(screen, 150, 230), .audio(.presetName))
@@ -191,27 +190,6 @@ final class SoniqueSkinSceneTests: XCTestCase {
             path.applyWithBlock { ends.append($0.pointee.points[$0.pointee.type == .moveToPoint ? 0 : 2]) }
             XCTAssertEqual(ends.map(\.y), eq.map { CGFloat(graph.top) + 0.5 + 100 * CGFloat(1 - $0) })
         }
-    }
-
-    /// *Spline tension* against real Sonique (k2, read off its graph, whose 100 px are the whole range): a
-    /// slider dragged to the top from level, then one five along dragged to the bottom over that curve.
-    func testSplineTensionPullsTheNeighboursAsSoniqueDoes() {
-        let level = [Double](repeating: 0.5, count: 20)
-        let px = { (values: [Double]) in values.map { ($0 - 0.5) * 100 } }
-        func assertClose(_ values: [Double], _ measured: [Double], from first: Int, line: UInt = #line) {
-            for (offset, want) in measured.enumerated() { XCTAssertEqual(px(values)[first + offset], want, accuracy: 1.5, line: line) }
-        }
-        let up = SoniqueSkinScene.equalizer(from: level, moving: 10, to: 1, tension: true)
-        assertClose(up, [0, 0.5, 2, 6.5, 13.5, 23, 36, 50, 34.5, 22, 12.5, 6, 2, 0.5, 0], from: 3)
-        let down = SoniqueSkinScene.equalizer(from: up, moving: 15, to: 0, tension: true)
-        assertClose(down, [47, 25, 4, -15.5, -33, -49, -34, -21.5, -11.5], from: 10)
-        // Half way up, at the end of the row, and past the top, which stops at it.
-        assertClose(SoniqueSkinScene.equalizer(from: level, moving: 10, to: 0.8, tension: true), [30, 21.5, 13.5, 8, 3.5, 1.5], from: 10)
-        assertClose(SoniqueSkinScene.equalizer(from: level, moving: 0, to: 1.7, tension: true), [50, 34.5, 22, 12.5, 6, 2, 0.5, 0], from: 0)
-        // Off, the slider moves alone.
-        var alone = level
-        alone[10] = 1
-        XCTAssertEqual(SoniqueSkinScene.equalizer(from: level, moving: 10, to: 1, tension: false), alone)
     }
 
     func testAnotherScreenHasNoMenuItemsAndABackBall() throws {

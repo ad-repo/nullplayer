@@ -85,17 +85,15 @@ extension SoniqueSkinPainter {
         context.strokePath()
         context.setLineWidth(1)
 
-        for (row, on) in [host.eqEnabled, scene.state.splineTension].enumerated() {
-            let box = Screen.box.offset(x, bottom + row * Screen.boxPitch).cgRect.insetBy(dx: 0.5, dy: 0.5)
-            context.stroke(box)
-            guard on else { continue }
+        let box = Screen.box.offset(x, bottom).cgRect.insetBy(dx: 0.5, dy: 0.5)
+        context.stroke(box)
+        if host.eqEnabled {
             // The cross reaches a pixel past the box.
             let cross = box.insetBy(dx: -1, dy: -1)
             context.strokeLineSegments(between: [CGPoint(x: cross.minX, y: cross.minY), CGPoint(x: cross.maxX, y: cross.maxY),
                                                  CGPoint(x: cross.minX, y: cross.maxY), CGPoint(x: cross.maxX, y: cross.minY)])
         }
         text(Screen.enabledLabel.offset(x, bottom))
-        text(Screen.tensionLabel.offset(x, bottom))
 
         presetTab(x, bottom)
         // An item of the row lights in the curve's colour while it is pressed.
