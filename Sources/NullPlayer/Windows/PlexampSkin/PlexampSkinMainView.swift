@@ -141,6 +141,9 @@ final class PlexampSkinMainView: NSView {
             shown = nil
             actions = []
             gesture = .idle
+            // A swipe held on the last skin is over, and the place it would have sought to with it.
+            endSwipe()
+            host.scrubPosition = nil
             pinch = nil
             hovered = nil
             accessibilityElements = [:]
@@ -607,7 +610,7 @@ final class PlexampSkinMainView: NSView {
     /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
     /// the queue's column, or under the player once the page is scrolled into it, the queue's.
     /// `isTarget`: what to look for in place of a control.
-    /// `byDrag`: a node `isTarget` names is found by its drag reach too, as a drag takes hold of it, rotated or not.
+    /// `byDrag`: a node `isTarget` names is found by its drag reach alone, as a drag takes hold of it, rotated or not.
     func hit(_ v: NSPoint, on isTarget: ((PlexampSceneNode) -> Bool)? = nil, byDrag: Bool = false) -> Hit? {
         guard let shown else { return nil }
         let s = shown.layout.scale
@@ -651,13 +654,12 @@ final class PlexampSkinMainView: NSView {
             guard let scene else { return nil }
             let at = (base(v), base(v))
             // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
-            let control = search(scene.root, at, []) { (isTarget?($0) ?? $0.isControl) && $0.frame.contains($1.tap) }
+            let control = byDrag ? nil : search(scene.root, at, []) { (isTarget?($0) ?? $0.isControl) && $0.frame.contains($1.tap) }
                 ?? search(scene.root, at, []) { isTarget == nil && $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }
             // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
             guard let hit = control ?? search(scene.root, at, [], { (isTarget == nil || byDrag) && $0.dragID != nil && (isTarget?($0) ?? true) && $0.dragReach.contains($1.drag) }),
                   let node = hit.path.last else { return nil }
-            // A node found as a drag is held by its drag's place, even under a view point its tap frame holds (`byDrag`).
-            let isDrag = control == nil || byDrag
+            let isDrag = control == nil
             return Hit(node: node, dial: hit.dial.map { (node: $0.node, local: local($0.node, above: $0.above, isDrag: false)) },
                        isDrag: isDrag, skin: base, local: local(node, above: Array(hit.path.dropLast()), isDrag: isDrag))
         }

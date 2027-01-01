@@ -269,6 +269,27 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try shown(20.5), [false, true, false])
     }
 
+    /// A skin that has shown hundreds of waiting entries keeps those on screen: only the ones no longer drawn are forgotten.
+    func testEntriesOnScreenStayWhenOldOnesAreForgotten() throws {
+        let item: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "item", "appear": ["fade": 1], "style": ["width": 20, "height": 20]]
+        let stage = try stage([["type": "repeat", "of": "queue", "from": -1, "count": 3, "item": item]])
+        func shown(_ t: Double) throws -> [Bool] {
+            stage.machine.inputs["realTime"] = .float(t)
+            let image = try draw(stage)
+            return try [10, 30, 50].map { try rgb(image, 10, $0)[0] > 128 }
+        }
+        _ = try shown(20)
+        XCTAssertEqual(try shown(25), [true, true, true])
+        let gone = NSObject()
+        for i in 0..<600 { stage.renderer.appearing[.init(node: ObjectIdentifier(gone), entry: i)] = .init(seen: 1, turn: 0, order: 0) }
+        XCTAssertEqual(try shown(25.1), [true, true, true])
+        // One more entry comes into the list: it waits, they don't, and those gone are let go of.
+        let old = try XCTUnwrap(stage.renderer.appearing.keys.first { $0.node != ObjectIdentifier(gone) })
+        stage.renderer.appearing[old] = nil
+        XCTAssertEqual(try shown(25.2).filter { $0 }.count, 2)
+        XCTAssertEqual(stage.renderer.appearing.count, 3)
+    }
+
     /// Entries placed together start `stagger` apart, the playing one first, then the next, then the one before.
     func testEntriesAppearInTurnFromThePlayingOne() throws {
         let item: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "item", "appear": ["fade": 0.01, "stagger": 1], "style": ["width": 20, "height": 20]]
