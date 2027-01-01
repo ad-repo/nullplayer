@@ -53,12 +53,10 @@
   },
   "qualified": {
     "35": {
-      "verdict": "no",
+      "verdict": "yes",
       "plexamp": "5.1.0-beta.6",
       "date": "2027-01-01",
-      "why not": [
-        "18 unproven at level 35 or below"
-      ],
+      "why not": [],
       "open bugs": [
         "P30",
         "P31"

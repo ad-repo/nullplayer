@@ -114,7 +114,7 @@ final class PlexampControlTests: XCTestCase {
         let skin = try skin([key, dial, broken], program: "state float on;",
                             files: ["sounds/a.wav": wav, "sounds/b.wav": wav, "sounds/c.wav": wav, "sounds/text.wav": Data("no".utf8)])
         var played: [UInt32] = []
-        view.sounds.play = { played.append($0) }
+        view.sounds.playSound = { played.append($0) }
         wear(skin)
         try drag(CGPoint(x: 70, y: 130), CGPoint(x: 70, y: 130))
         XCTAssertEqual(Set(played).count, 2, "down and up, a sound each")
@@ -218,6 +218,16 @@ final class PlexampControlTests: XCTestCase {
         let middle = try frame(10.72, current: 1)
         XCTAssertEqual(try (41..<100).filter { try red(middle, 20, $0) > 8 }, [], "nothing leaves or comes from below")
         XCTAssertGreaterThan(try (0..<300).filter { try red(middle, $0, 20) > 200 }.first ?? 0, 41, "the red one is on its way")
+    }
+
+    /// A leaf that falls with its shadow moves alone: what is drawn after it stays where it is laid out.
+    func testAShadowMovesItsOwnNodeOnly() throws {
+        let stage = PlexampSkinStage(skin: try skin([
+            ["type": "box", "fill": "#ff0000", "shadow": "#0000ff", "shadowX": 10, "shadowY": 0, "style": at(0, 0, 20, 20)],
+            ["type": "box", "fill": "#ff0000", "style": at(50, 0, 20, 20)]]))
+        let image = try stage.frame(window: CGSize(width: 100, height: 40), pixelRatio: 1)
+        XCTAssertEqual(try [5, 15, 25].map { try red(image, $0, 10) }, [0, 255, 255], "the first is 10 points over")
+        XCTAssertEqual(try [45, 55, 65, 75].map { try red(image, $0, 10) }, [0, 255, 255, 0], "the second where it was")
     }
 
     /// `waitFor`: nothing until the playing track's own cover is in, every time the track changes.

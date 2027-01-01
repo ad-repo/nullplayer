@@ -16,14 +16,16 @@ func refuseUnlessOnPlexamp(_ p: CGPoint) {
 }
 let p = CGPoint(x: x, y: y)
 refuseUnlessOnPlexamp(p)
-// Every point of a drag, twenty to each end, checked before the button goes down.
+// A drag's moves to each of its points: 20, or PACLICK_STEPS.
+let steps = max(1, Int(ProcessInfo.processInfo.environment["PACLICK_STEPS"] ?? "") ?? 20)
+// Every point of a drag checked before the button goes down.
 var path: [CGPoint] = []
 if CommandLine.arguments.count > 3, CommandLine.arguments[3] == "drag" {
     let words = CommandLine.arguments.dropFirst(4), ends = words.compactMap(Double.init).filter(\.isFinite)
     guard !ends.isEmpty, ends.count == words.count, ends.count % 2 == 0 else { print("paclick: refused: a drag takes x y pairs"); exit(1) }
     for i in stride(from: 0, to: ends.count, by: 2) {
         let from = path.last ?? p
-        path += (1...20).map { CGPoint(x: from.x + (ends[i] - from.x) * Double($0) / 20, y: from.y + (ends[i + 1] - from.y) * Double($0) / 20) }
+        path += (1...steps).map { CGPoint(x: from.x + (ends[i] - from.x) * Double($0) / Double(steps), y: from.y + (ends[i + 1] - from.y) * Double($0) / Double(steps)) }
     }
     path.forEach(refuseUnlessOnPlexamp)
 }

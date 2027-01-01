@@ -10,8 +10,8 @@ final class PlexampEffectsStore {
     /// What each `feedback` node with `settle` last read, since when, and the names it reads (`isSettled`).
     var settling: [String: (reading: PlexampSettleReading, since: Double)] = [:]
     var settleNames: [ObjectIdentifier: [String]] = [:]
-    /// Each picture with a `focus: face` and its face.
-    var face: (image: CGImage, found: CGRect?)?
+    /// Each picture with a `focus: face` and its face, by picture: the pictures on screen at once all keep theirs.
+    var faces: [ObjectIdentifier: (image: CGImage, found: CGRect?)] = [:]
     /// Each shadowed group's last layer, the shadow it was cast with, and that shadow alone (`drawShadowed`).
     var shadows: [String: (layer: CGContext, shadow: PlexampShadow, cast: CGContext)] = [:]
     /// The bytes the shadows hold: each layer's and each cast's.

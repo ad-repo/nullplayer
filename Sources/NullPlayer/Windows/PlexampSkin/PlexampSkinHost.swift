@@ -474,8 +474,7 @@ final class PlexampSkinHost {
 
     /// Whole steps of a dial, for its target: the volume a 32nd each, the position 2 s, the rating a star, a variable one.
     /// `previews`: a drag, which moves `dialTurn` itself, and whose position only shows until the dial is let go
-    /// (`PlexampSkinMainView`).
-    /// Whether the steps came to an end of what it turns, or were already there.
+    /// (`PlexampSkinMainView`). Returns whether the steps came to an end of what it turns, or were already there.
     @discardableResult
     func turnDial(_ dial: PlexampDial, by steps: Double, _ machine: PlexampMachine, previews: Bool) -> Bool {
         if !previews { machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + steps) }

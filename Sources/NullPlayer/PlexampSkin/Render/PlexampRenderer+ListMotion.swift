@@ -90,26 +90,25 @@ extension PlexampRenderer {
         arrivals = arrivals.filter { now - $0.value.start < move.seconds }
         leavers = leavers.filter { now - $0.start < move.seconds }
         listMotion.gliding[id] = glides; listMotion.arriving[id] = arrivals; listMotion.leaving[id] = leavers
-        func drawFaded(_ k: PlexampSceneNode, dx: CGFloat, dy: CGFloat, alpha: Double) {
+        func drawFaded(_ k: PlexampSceneNode, by offset: CGVector, alpha: Double) {
             ctx.saveGState()
-            ctx.translateBy(x: dx, y: dy)
+            ctx.translateBy(x: offset.dx, y: offset.dy)
             if alpha < 0.998 { dc.transparencyLayer(opacity: alpha) { drawSwiped(k, in: $0) } } else { drawSwiped(k, in: dc) }
             ctx.restoreGState()
         }
-        func drawFaded(_ k: PlexampSceneNode, by along: CGFloat, alpha: Double) {
-            drawFaded(k, dx: isAcross ? along : 0, dy: isAcross ? 0 : along, alpha: alpha)
-        }
+        /// A shift of `along` points, across the list or down it.
+        func axis(_ along: CGFloat) -> CGVector { isAcross ? CGVector(dx: along, dy: 0) : CGVector(dx: 0, dy: along) }
         // `crossfade: false` (a cover flow): a place's new entry shows at once, and the one it showed doesn't fade.
         let fades = n.node.properties["crossfade"] as? Bool != false
-        for l in leavers { let p = progress(l.start); drawFaded(l.node, by: l.to * CGFloat(p), alpha: fades ? 1 - p : 1) }
+        for l in leavers { let p = progress(l.start); drawFaded(l.node, by: axis(l.to * CGFloat(p)), alpha: fades ? 1 - p : 1) }
         for k in kids {
             let q = k.entryKey ?? 0
             if let g = glides[q] {
                 let p = progress(g.start)
-                drawFaded(k, dx: g.from.x * CGFloat(1 - p), dy: g.from.y * CGFloat(1 - p), alpha: 1)
+                drawFaded(k, by: CGVector(dx: g.from.x * CGFloat(1 - p), dy: g.from.y * CGFloat(1 - p)), alpha: 1)
             } else if let a = arrivals[q] {
                 let p = progress(a.start)
-                drawFaded(k, by: a.from * CGFloat(1 - p), alpha: fades ? p : 1)
+                drawFaded(k, by: axis(a.from * CGFloat(1 - p)), alpha: fades ? p : 1)
             } else {
                 drawSwiped(k, in: dc)
             }

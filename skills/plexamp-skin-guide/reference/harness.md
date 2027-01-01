@@ -332,5 +332,5 @@ The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours,
 `PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same
 way (`PLEXAMP_ORACLE_CORPUS=… swift test --filter PlexampOracleRenderTests`) for a box-by-box comparison.
 What the later ones measured: `text-width` (tracking, `scroll`, `glyphs`), `shadow` and `knobs` (which nodes fall with their shadow, and a dial's wheel),
-`knob-sizes` (a knob's drag). `plexamp_click.swift` presses, drags and scrolls (`<x> <y> scroll <dy> [dx]`) in them, and
+`knob-sizes` (a knob's drag). `plexamp_click.swift` presses, drags and scrolls (`<x> <y> scroll <dy> [dx]`; a drag in 20 moves, or `PACLICK_STEPS`) in them, and
 `oracle_ink.py <skin.json> <capture>` gives where each cell of `l35-nodes` or `l35-fixes` is drawn in a capture.

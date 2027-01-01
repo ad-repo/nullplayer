@@ -184,7 +184,7 @@ final class PlexampRenderer {
             fades = spec.fade
         }
         var opacity = (num(n, "opacity") ?? 1) * (fades ? entrance : 1)
-        if let wanted = n.node.properties["waitFor"] { opacity *= appearShare(n, waitFor: wanted as? [String] ?? [wanted as? String ?? ""]) }
+        if n.node.properties["waitFor"] != nil { opacity *= appearShare(n, waitFor: n.node.waitsFor) }
         if isDisabled, !n.node.readsDisabled { opacity *= 0.35 }
         guard opacity > 0.002, n.frame.width.isFinite else { return }
         let frame = n.frame
@@ -860,8 +860,13 @@ final class PlexampRenderer {
     private func faceCrop(_ n: PlexampSceneNode, _ image: CGImage, _ frame: CGRect) -> CGRect? {
         guard n.node.properties["focus"] as? String == "face", n.node.value("image", machine: machine)?.text == "artist",
               frame.width > 0, frame.height > 0 else { return nil }
-        if effects.face?.image !== image { effects.face = (image, PlexampFace.biggest(in: image)) }
-        guard let face = effects.face?.found else { return nil }
+        let key = ObjectIdentifier(image)
+        // ponytail: cleared when more than 8 pictures are kept; a cover that has left the screen is found again if it comes back.
+        if effects.faces[key] == nil {
+            if effects.faces.count >= 8 { effects.faces = [:] }
+            effects.faces[key] = (image, PlexampFace.biggest(in: image))
+        }
+        guard let face = effects.faces[key]?.found else { return nil }
         return PlexampFace.crop(CGSize(width: image.width, height: image.height), aspect: frame.width / frame.height, face: face,
                                 zoom: num(n, "zoom") ?? 1, margin: num(n, "margin") ?? 1.8)
     }

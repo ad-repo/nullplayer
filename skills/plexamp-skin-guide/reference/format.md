@@ -160,7 +160,7 @@ demos carry none.
   one drawing (a fill alone, a stroke alone, a text, an icon) moves by `shadowX` and `shadowY` with its shadow, which then shows only round it. The spec doesn't say so (`PlexampRenderer.fallsWithShadow`).
 - **A blended node and its shadow blend as one picture**, the node over the shadow.
 - **A `stroke` is centred on the edge**, half of it outside the box.
-- **A `knob`** takes 200 skin points of drag for its whole range, whatever its size; the first 3 or 4 aren't counted. **Over a dial**, a wheel up is +1 whatever `reverse` says; sideways to the right is +1, or −1 with `reverse`.
+- **A `knob`** takes 200 skin points of drag for its whole range, whatever its size. The first mouse move that makes it a drag isn't counted, however long: 80 window points take 0.47 in 20 moves, 0.25 in two and nothing in one. **Over a dial**, a wheel up is +1 whatever `reverse` says; sideways to the right is +1, or −1 with `reverse`.
 - **A `shuffle` or `repeat` key that is off** is at 0.4 of its colour.
 - **`tiltX` and `tiltY` on the desktop** fail even `abs(tiltX) <= 1.0` in 5.1.0-beta.6; ours are 0.
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
