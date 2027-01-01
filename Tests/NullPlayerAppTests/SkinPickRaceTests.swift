@@ -1,8 +1,9 @@
 import XCTest
 @testable import NullPlayer
 
-/// The skin picked last is the one remembered, whatever import or removal was still running when it was picked: in each
-/// family whose importer selects (Plexamp's is in `PlexampSkinImporterTests`; AIMP's leaves it to its caller).
+/// The skin picked last is the one remembered, whatever import or removal was still running when it
+/// was picked, in each family whose importer selects. Plexamp's is in `PlexampSkinImporterTests`;
+/// AIMP's leaves the selection to its caller.
 @MainActor
 final class SkinPickRaceTests: XCTestCase {
     private var root: URL!
@@ -54,28 +55,36 @@ final class SkinPickRaceTests: XCTestCase {
         try await expectKept(importer.selection) { _ = try await importer.importSkin(from: source) }
     }
 
-    /// The shared half, for Audion, Sonique, AIMP and Plexamp.
-    func testARemovalResetsOnlyWhenNothingIsPicked() {
-        let importer = AIMPSkinImporter(directoryURL: root.appendingPathComponent("skins"), defaults: defaults)
-        let controller = AIMPSkinMainWindowController(importer: importer, store: AIMPSkinStore(defaults: defaults), loader: nil)
-        defer { controller.prepareForUITeardown() }
-        importer.selection.select("Newer")
-        controller.skinWasRemoved()
-        XCTAssertEqual(importer.selection.name, "Newer")
-        importer.selection.forget("Newer")
-        controller.skinWasRemoved()
+    /// A removal reports that it cleared the selection only when the removed skin was the selected one,
+    /// so the menu resets the player for that case alone (the shared path; WMP has its own).
+    func testARemovalClearsTheSelectionOnlyWhenItWasThatSkin() async throws {
+        let importer = SoniqueSkinImporter(directoryURL: root.appendingPathComponent("skins"), defaults: defaults)
+        let deck = root.appendingPathComponent("Deck.sgf")
+        let other = root.appendingPathComponent("Other.sgf")
+        try SoniqueSkinFixture.sgf(SoniqueSkinFixture.complete).write(to: deck)
+        try SoniqueSkinFixture.sgf(SoniqueSkinFixture.complete).write(to: other)
+        try await importer.importSkin(from: deck)
+        try await importer.importSkin(from: other)
+        let clearedDeck = try await importer.removeSkin(named: "Deck")
+        XCTAssertFalse(clearedDeck)
+        XCTAssertEqual(importer.selection.name, "Other")
+        let clearedOther = try await importer.removeSkin(named: "Other")
+        XCTAssertTrue(clearedOther)
         XCTAssertNil(importer.selection.name)
     }
 
-    func testAWMPRemovalResetsOnlyWhenNothingIsPicked() {
+    func testAWMPRemovalClearsTheSelectionOnlyWhenItWasThatSkin() async throws {
         let importer = WMPSkinImporter(directoryURL: root.appendingPathComponent("skins"), defaults: defaults)
-        let controller = WMPMainWindowController(importer: importer)
-        defer { controller.prepareForUITeardown() }
-        importer.selection.select("Newer")
-        controller.skinWasRemoved()
-        XCTAssertEqual(importer.selection.name, "Newer")
-        importer.resetSelection()
-        controller.skinWasRemoved()
+        for name in ["Deck", "Other"] {
+            try await importer.importSkin(from: WMPSkinTestSupport.makeArchive([
+                WMPTestArchiveEntry("skin.wms", data: Data("<THEME><VIEW id=\"one\" width=\"10\" height=\"10\"/></THEME>".utf8))
+            ], filename: name + ".wmz"))
+        }
+        let clearedDeck = try await importer.removeSkin(named: "Deck")
+        XCTAssertFalse(clearedDeck)
+        XCTAssertEqual(importer.selection.name, "Other")
+        let clearedOther = try await importer.removeSkin(named: "Other")
+        XCTAssertTrue(clearedOther)
         XCTAssertNil(importer.selection.name)
     }
 }

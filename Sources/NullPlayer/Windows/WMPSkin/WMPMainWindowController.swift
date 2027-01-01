@@ -1000,11 +1000,6 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         reloadSelectedSkin(switching: true)
     }
 
-    /// After a removal, which clears the selection if it was that skin: one picked since stays.
-    func skinWasRemoved() {
-        if importer.selection.name == nil { resetToUnskinned() }
-    }
-
     func resetToUnskinned() {
         loadTask?.cancel()
         importer.resetSelection()

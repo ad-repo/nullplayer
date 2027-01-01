@@ -95,10 +95,12 @@ struct AudionFaceImporter {
         return AudionInstalledFace(name: name, url: destination)
     }
 
-    /// Deletes an installed face off the main thread; removing the selected one clears the selection.
-    func removeFace(named name: String) async throws {
+    /// Deletes an installed face off the main thread; removing the selected one clears the selection; returns whether it did.
+    /// On the main actor, as picks are: none can land between that check and what the caller does about it.
+    @discardableResult @MainActor
+    func removeFace(named name: String) async throws -> Bool {
         guard let face = face(named: name) else { throw AudionFaceImportError.notInstalled(name) }
         try await folder.remove(face.url)
-        selection.forget(name)
+        return selection.forget(name)
     }
 }

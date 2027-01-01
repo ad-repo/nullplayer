@@ -162,9 +162,9 @@ protocol SkinFileMainWindow: NSWindowController, SkinSizedMainWindow {
 protocol SkinFileImporting {
     var folder: SkinInstallFolder { get }
     var selection: SkinSelection { get }
-    /// Deletes the installed skin of that name, clearing the selection if it was that one. Asked
-    /// from the Skins menu, on the main thread.
-    @MainActor func removeSkin(named name: String) async throws
+    /// Deletes the installed skin of that name, clearing the selection if it was that one, and
+    /// returns whether it did. Asked from the Skins menu, on the main thread.
+    @discardableResult @MainActor func removeSkin(named name: String) async throws -> Bool
 }
 
 extension SkinFileMainWindow {
@@ -214,11 +214,6 @@ extension SkinFileMainWindow {
     func selectSkin(named name: String) {
         skinSelection.select(name)
         reloadSelectedSkin(switching: true)
-    }
-
-    /// After a removal, which clears the selection if it was that skin: one picked since stays.
-    func skinWasRemoved() {
-        if skinSelection.name == nil { resetToUnskinned() }
     }
 
     func resetToUnskinned() {
