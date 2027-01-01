@@ -434,6 +434,44 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(titles(), ["One", "Two"])
     }
 
+    func testAPickedListRefreshedWhileBackAtItsPickFillsAgainWhenPickedAgain() async throws {
+        let store = MediaLibraryStore.shared, dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        store.close(); store.open(at: dir.appendingPathComponent("library.sqlite"))
+        defer { store.close(); try? FileManager.default.removeItem(at: dir) }
+        func add(_ album: String, _ artist: String) {
+            store.upsertTracks([(track: LibraryTrack(url: URL(fileURLWithPath: "/music/\(album).mp3"), title: album, artist: artist, album: album, albumArtist: artist), sig: nil)])
+        }
+        add("One", "X")
+        add("Two", "Y")
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": "albums", "by": "picked"])]
+        (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+        func titles() -> [String]? { library.items["mine"]?.map(\.title) }
+        func follow(until done: () -> Bool) async throws {
+            for _ in 0..<200 where !done() {
+                (library.source, library.sourceReadAt) = (.local, Date())
+                library.follow(nil, onChange: nil)
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
+        library.pick(.group(.artist, "X", of: [album("One", "X", nil)]), in: "artists")
+        try await follow { titles() == ["One"] }
+        XCTAssertEqual(titles(), ["One"])
+        // Back out of the pick, then the library changes and its lists are made again with no pick.
+        _ = library.back()
+        library.changedAt = Date() - PlexampSkinLibrary.settles - 1
+        for _ in 0..<30 {
+            library.follow(nil, onChange: nil)
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(titles(), ["One"], "what it held stays until it is made again")
+        // Picked again: the list must fill for X, not stay as the refresh left it.
+        library.pick(.group(.artist, "X", of: [album("One", "X", nil)]), in: "artists")
+        try await follow { titles() == ["One"] }
+        XCTAssertEqual(titles(), ["One"], "the refreshed list is not read again for the same pick")
+    }
+
     func testATrackListHoldsWhileItsSongsChangeWithinAGenre() throws {
         let library = PlexampSkinLibrary()
         library.requests = ["mine": try request(["of": "genres", "by": "track"])]

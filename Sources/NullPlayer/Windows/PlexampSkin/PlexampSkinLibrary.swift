@@ -128,8 +128,16 @@ final class PlexampSkinLibrary {
             changedAt = nil
             library?.cancel()
             library = nil
-            // What they hold stays until they are made again.
-            for name in madeFor.keys { start(name, onChange) }
+            // What they hold stays until they are made again; one whose pick has gone, until it is asked for again.
+            for (name, made) in madeFor {
+                let now = requests[name].flatMap(key).map { $0 + (browsed.contains(name) ? "|whole" : "") }
+                if now == made { start(name, onChange) } else {
+                    loads[name]?.cancel()
+                    reading.remove(name)
+                    replacing[name] = nil
+                    madeFor[name] = nil
+                }
+            }
         }
         let opensList = upScreen.flatMap { screenRequests[$0]?.opens }
         for name in asked.union(opensList.map { [$0] } ?? []) {
