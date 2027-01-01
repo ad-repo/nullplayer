@@ -94,7 +94,7 @@ final class PlexampSkin {
     }
 
     /// The engine level this engine is written to (`plexamp-skin-guide`).
-    static let engineLevel = 37
+    static let engineLevel = 35
 
     /// What a skin published for a later level says it needs; nil for one this engine should know, or that states no level.
     static func laterLevel(_ json: [String: Any]) -> String? {

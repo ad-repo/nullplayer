@@ -277,7 +277,7 @@ skin for one mistake. `PlexampReferenceSkinTests` draws them with no corpus; Ple
 ```bash
 swift test --filter PlexampReferenceSkinTests
 P="$PWD/skills/plexamp-skin-guide/scripts/probes"; O=/tmp/plexamp-ref; mkdir -p "$O"
-PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-language l35-layout l35-nodes
+PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-language l35-layout l35-nodes l36-lyrics l37-lyrics-key
 PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 PLEXAMP_ORACLE_RENDER_OUT="$O/ours" swift test --skip-build --filter PlexampOracleRenderTests
 python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$O/plexamp" "$O/ours" "$O/cmp"
 ```
@@ -285,6 +285,9 @@ python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$O/plexamp" "$O/
 Confirm it took: `ORACLE skins=3 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
 Plexamp's own error: our engine takes some of what Plexamp refuses (`v.yx.x`, `landscape` read in a program), so a
 skin green here can still be wrong. `RED` is a check that failed there: the cell misreads the spec.
+
+The two lyrics skins need Plexamp on a track with timed lyrics, with its lyrics put up by `l37-lyrics-key`'s key, or most of their cells are
+empty. Put the track, its place and the key back after.
 
 Where each `l35-nodes` cell is drawn is checked against `plexampInk` in the test, measured from Plexamp's own capture:
 

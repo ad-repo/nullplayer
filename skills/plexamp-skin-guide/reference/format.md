@@ -108,6 +108,19 @@ demos carry none.
   `drag` node, or under one, keeps its press, and a drag from it moves nothing. What a node holds outside its box is no part of it.
 - **`opens` counts a covered window coming back into view too**, beside hidden and minimized ones, and not another app
   coming to the front (measured in 5.1.0-beta.6; `PlexampSkinHost.noteVisibility`).
+- **Lyrics** (`PlexampLyrics`, `PlexampSkinStage+Lyrics`, `PlexampSungText`), measured in 5.1.0-beta.6 with a song timed by the line:
+  - Without timed lyrics `lyricsControl` is 2, `line` -1 and `lineAge` the song's position; `{line}` is the title, `{next}` the artist.
+  - A list's `from` is next, as a queue's; 0 is the line being sung. One that leaves that line out begins at its own first line.
+  - A list isn't clipped to its box, and PS2 Crystal Clock's lines run over its status text in Plexamp too.
+  - The ready-made view is bold, holds its line 0.38 down, and fades: 1 for the line being sung, then 0.49, 0.36, 0.23, 0.10.
+  - Scrolling one list scrolls every list of lyrics, and with the music paused it stays where it was left.
+  - A line timed whole is one word to `eachWord` (`n` is 1), turned and sized as one block; a partly `lit` one is swept along each of its rows at once.
+  - Not seen in Plexamp: a song timed by the word, for which the spec alone was followed.
+- **A field a `glyphs` or `eachWord` program sets for some letters or words only is 0 in the others**, a colour clear (`PlexampItemProgram.unset`).
+  A letter's `scale` scales its share of the line too, from the baseline, and `rotate` turns it about where it stands there.
+- **`minSize` takes the largest whole size that fits**, and a text of one line keeps the baseline and height of its full size.
+- **A line is as tall as its face says, unrounded**: Inter at 21 is 25.4 points.
+- **A key whose `…Control` is 2 leaves the layout**, unless it says `keepPlace` (`PlexampScene.shows`). `disabled` is P74.
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
   `relatedTracks.length`; NullPlayer has no recommendations, so each is empty and its repeat draws nothing.
 

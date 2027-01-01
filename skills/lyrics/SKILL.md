@@ -83,6 +83,7 @@ is untouched.
   Lyrics window (`AIMPAction.lyricsShow`, traced as `LyricsFrame.Visible`) and lights while it is open
   (`AIMPSkinPlayerSnapshot.lyricsVisible`). One docked in the deck (Telos's `LyricsForm`) stays the
   deck's to show.
+- **Plexamp: a skin draws the lyrics itself**, from the same provider (`PlexampSkinLyrics`), timed ones only. The Lyrics window is not involved.
 - **AIMP: the skin's lyrics displays show the lyrics.** `prvPlayingFileInfo.LiveLyrics` is the whole
   text, a line to a line; `LiveLyricsCurrentLine` the timed line sung now (empty for untimed lyrics);
   each reads 1 as a number while it has text (`AIMPSkinSource.lyrics`). A display's `%v` is that text.
