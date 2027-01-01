@@ -23,7 +23,8 @@
   playing and, on Plex, what sounds like the album playing. Skins can list artists, songs and genres too, and have library pages you go
   into and back out of, with a key or Escape. Shelves of covers slide under the wheel, a trackpad or a drag, and have scroll bars. They come from the library the browser shows; click one to open it there (#1392).
   On Plex they can go by style and mood and show artists like the one playing, and a skin can list every song. Skins show the playing album's and
-  artist's own numbers and stars, and its keys rate them (#1418).
+  artist's own numbers and stars, and its keys rate them (#1418). Skins with a Related page, such as Hard Bop and Metronome, fill it on
+  Plex: songs that sound like the one playing, and songs by its artist and similar ones, with keys to queue them (#1431).
 - **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
   Sounds** turns them off (#1418).
 - **Plexamp skins up to engine level 41** (Plexamp 5.1.0-beta.6) are supported; it was level 35 (#1418).
