@@ -13,9 +13,7 @@ final class PlexampSkinMainView: NSView {
     /// Touched only here and in `change`, with no frame in flight.
     private var stage: PlexampSkinStage?
     /// The frame on screen, for the pointer, accessibility and the menus.
-    var shown: PlexampFrameSnapshot? {
-        didSet { letGoPressOfScreenGone() }
-    }
+    var shown: PlexampFrameSnapshot?
     /// What the main thread changes of the skin while a frame is being drawn, for when it is in.
     private var changes: [(PlexampSkinStage) -> Void] = []
     /// What the skin's program asked for, done by the next tick.
@@ -493,6 +491,8 @@ final class PlexampSkinMainView: NSView {
                 waited.forEach { $0(stage) }
                 noteKept(stage, byUser: !waited.isEmpty)
             }
+            // After the queued changes, which may have held the press again: a press whose screen is gone is let go last.
+            letGoPressOfScreenGone()
         }
         guard var done else { return }
         turns.planes = done.planes

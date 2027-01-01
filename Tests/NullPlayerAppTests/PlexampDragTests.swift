@@ -157,6 +157,28 @@ final class PlexampDragTests: XCTestCase {
         view.mouseUp(with: try mouse(.leftMouseUp, CGPoint(x: 70, y: 70)))
     }
 
+    func testAQueuedDragUpdateDoesNotHoldAFreedDrag() throws {
+        // A drag update queued behind the frame that takes its screen away runs after the press is let go: it must not hold the node.
+        let node: [String: Any] = ["type": "box", "drag": true, "screen": "page", "style": ["position": "absolute", "left": 40, "top": 40, "width": 60, "height": 60]]
+        let skin: [String: Any] = ["format": 0, "name": "Held", "landscape": "root", "screens": ["page": ["seconds": 0.4]],
+                                   "root": ["type": "box", "style": ["width": "100%", "height": "100%"], "children": [node]]]
+        view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/held.json"), name: "Held", json: skin, root: nil))
+        view.host.library.showScreen("page")
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+        view.mouseDown(with: try mouse(.leftMouseDown, CGPoint(x: 70, y: 70)))
+        view.mouseDragged(with: try mouse(.leftMouseDragged, CGPoint(x: 75, y: 70)))
+        view.drawFrame(waiting: true)
+        XCTAssertTrue(view.host.library.back())
+        view.drawFrame()
+        view.mouseDragged(with: try mouse(.leftMouseDragged, CGPoint(x: 80, y: 70)))
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+        guard case .record(let r) = try XCTUnwrap(view.skin).machine.inputs["drag"] else { return XCTFail("no drag record") }
+        XCTAssertEqual(r["held"]?.truth, false, "a drag whose screen has left is no longer held, queued update or not")
+        view.mouseUp(with: try mouse(.leftMouseUp, CGPoint(x: 80, y: 70)))
+    }
+
     func testADraggableNodeIsOnAPieceWhereItIsDrawn() throws {
         // The unpainted drag box is laid out at x 20 and drawn 200 points right: its piece must cover where it is drawn.
         let shown = try XCTUnwrap(view.shown), layout = shown.layout, s = layout.scale
