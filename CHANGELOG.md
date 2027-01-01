@@ -30,6 +30,8 @@
 - **Window Toys.** Marble Mode, Balloon Mode and Tamagotchi Mode are together under **Windows ▸ Window Toys**, and in the player's
   right-click menu, with the one that is on ticked. ⇧⌘T now turns the player into the Tamagotchi. Right-click a marble, a balloon
   or the egg for its own menu; the player's menu is under **NullPlayer** there (#1359).
+- **Winamp Modern skins:** the mute button in Quinto Black CT and GrayZ brings the sound back on the second click, where it stayed
+  at 0 (#1412).
 - **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
 - **Plexamp skins:** swiping to the queue is smooth on heavy skins, where Bleeding Edge drew about 4 frames a second, and pulling
   the player down no longer shows a black bar above it (#1369).
