@@ -39,6 +39,9 @@
   let it go, or lifts off to pause. Other skins with parts to drag answer the mouse too (#1390).
 - **Keys in Plexamp skins are pressed where they are drawn.** In Amp Hero and other skins that shrink or move their keys, a click
   landed on another key or on none (#1389).
+- **Plexamp skins no longer stutter while music plays.** Starline Terminal's analyzer and blinking cursor stalled for up to a third of a
+  second at a time, as the skin was taken to be standing still. Other skins with a blocky or slow display run smoothly too. A skin's scope
+  now follows the music, where it stood still between ten updates a second (#1386).
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
   behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).

@@ -104,10 +104,11 @@ final class PlexampSkinHost {
 
     private static let consumerID = "plexampSkin"
 
-    /// The tap's full-rate stereo buffers, analysed where they are posted (the audio thread): only
-    /// `PlexampSkinAudio`'s lock is touched there, never the main actor.
+    /// The tap's full-rate stereo buffers and its 576-sample waves, taken where they are posted (the audio thread): only
+    /// `PlexampSkinAudio`'s and the wave tap's locks are touched there, never the main actor.
     init() {
         WindowManager.shared.audioEngine.addFullStereoConsumer(Self.consumerID)
+        audio.wave.start()
         let audio = audio
         audioObserver = NotificationCenter.default.addObserver(forName: .audioStereoPCMFullDataUpdated, object: nil,
                                                                queue: nil) { note in
@@ -129,6 +130,7 @@ final class PlexampSkinHost {
     isolated deinit {
         for observer in [audioObserver, ratingObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
         WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID)
+        audio.wave.stop()
     }
 
     /// `beside` (skins.md § Inputs): the listener's Side by side, which Plexamp's desktop window grants only
@@ -507,11 +509,12 @@ final class PlexampSkinHost {
             machine.inputs["peaks"] = .array(peaks)
             machine.inputs["peakmax"] = .float(peaks.max() ?? 0)
         }
-        let f = audio.take()
+        let now = ProcessInfo.processInfo.systemUptime
+        let f = audio.take(now: now), wave = audio.waves(at: now)
         machine.inputs["levelL"] = .float(f.levelL)
         machine.inputs["levelR"] = .float(f.levelR)
-        machine.inputs["waveL"] = .array(f.waveL)
-        machine.inputs["waveR"] = .array(f.waveR)
+        machine.inputs["waveL"] = .array(wave.left)
+        machine.inputs["waveR"] = .array(wave.right)
         machine.inputs["fft"] = .array(f.fft)
         for (i, name) in ["bass", "mid", "treb"].enumerated() {
             machine.inputs[name] = .float(f.bands[i])

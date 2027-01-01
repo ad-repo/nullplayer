@@ -84,17 +84,20 @@ final class PlexampFrameLog {
     private let on = ProcessInfo.processInfo.environment["PLEXAMP_FRAME_LOG"] != nil
     private let name: String
     init(_ name: String) { self.name = name }
-    private var since = CFAbsoluteTimeGetCurrent(), frames = 0, busy = 0.0, dropped = 0
+    private var since = CFAbsoluteTimeGetCurrent(), frames = 0, busy = 0.0, dropped = 0, same = 0, longest = 0.0, last = 0.0
 
-    /// A frame drawn in `seconds`; `dropped` when no surface was free to show it in.
-    func note(_ seconds: Double, dropped wasDropped: Bool = false) {
+    /// A frame drawn in `seconds`; `dropped` when no surface was free to show it in, `same` when it came out like the last.
+    func note(_ seconds: Double, dropped wasDropped: Bool = false, same isSame: Bool = false) {
         guard on else { return }
+        if isSame { same += 1 }
         frames += 1
         busy += seconds
         if wasDropped { dropped += 1 }
         let now = CFAbsoluteTimeGetCurrent()
+        if last > 0 { longest = max(longest, now - last) }
+        last = now
         guard now - since >= 2 else { return }
-        NSLog("%@ fps=%.1f ms=%.2f dropped=%d", name, Double(frames) / (now - since), busy * 1000 / Double(frames), dropped)
-        since = now; frames = 0; busy = 0; dropped = 0
+        NSLog("%@ fps=%.1f ms=%.2f dropped=%d same=%d gap=%.0f", name, Double(frames) / (now - since), busy * 1000 / Double(frames), dropped, same, longest * 1000)
+        since = now; frames = 0; busy = 0; dropped = 0; same = 0; longest = 0
     }
 }
