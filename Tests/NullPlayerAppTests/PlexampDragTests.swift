@@ -151,6 +151,8 @@ final class PlexampDragTests: XCTestCase {
         }
         XCTAssertFalse(beyond.isEmpty, "the rotated bar is found past its unrotated frame")
         XCTAssertNil(view.acrossDrag(at: at(100, 100)))
+        // Inside its unrotated frame too, the bar is held as a drag, so its `uv` is read where it is drawn, not where the tap frame puts it.
+        XCTAssertEqual(view.acrossDrag(at: at(200, 605))?.isDrag, true)
     }
 
     /// A swipe releases where its points put the node, though UI Size changed while it was held: the scale it began at.

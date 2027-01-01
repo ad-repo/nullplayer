@@ -173,6 +173,30 @@ final class PlexampSkinRatingTests: XCTestCase {
         XCTAssertEqual(shownAlbumRating(owners), 8, "the save landed first; the lookup's 6 is older")
     }
 
+    /// A save sent for one server's album lands after a track of another server with the same names has begun: the rating
+    /// shown is that server's, and the save leaves it alone.
+    @MainActor
+    func testASaveOfAnotherServersAlbumDoesNotReplaceTheOneShown() async throws {
+        let owners = PlexampSkinOwners()
+        owners.isRead = true
+        let first = Track(url: URL(fileURLWithPath: "/1.mp3"), title: "1", artist: "A", album: "B", plexRatingKey: "1")
+        let second = Track(url: URL(fileURLWithPath: "/2.mp3"), title: "2", artist: "A", album: "B", plexRatingKey: "2", plexServerId: "other")
+        owners.find = { track in
+            if track.title == "2" { return .init(rated: [.album: ({ _ in }, 2)]) }
+            return .init(rated: [.album: ({ _ in try await Task.sleep(nanoseconds: 200_000_000) }, 6)])
+        }
+        let landed = expectation(description: "first found")
+        owners.follow(first, onChange: { landed.fulfill() })
+        await fulfillment(of: [landed], timeout: 5)
+        XCTAssertTrue(owners.rate(.album, { _ in 8 }))
+        let again = expectation(description: "second found")
+        owners.follow(second, onChange: { again.fulfill() })
+        await fulfillment(of: [again], timeout: 5)
+        XCTAssertEqual(shownAlbumRating(owners), 2, "the other server's rating is shown, not the save of the first server")
+        try await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertEqual(owners.found.rated[.album]?.rating, 2, "and the first server's save, answered later, does not replace it")
+    }
+
     /// A skin reads the playing album or artist where its text says so, spaced or given by a part's `with`.
     func testASkinReadsTheOwnersItAsksAbout() throws {
         func reads(_ root: String, parts: String = "{}") throws -> Bool {
@@ -186,6 +210,9 @@ final class PlexampSkinRatingTests: XCTestCase {
         let part = #"{ "rate": { "type": "rating", "for": "$who" } }"#
         XCTAssertTrue(try reads(#"{ "type": "box", "children": [ { "use": "rate", "with": { "who": "artist" } } ] }"#, parts: part))
         XCTAssertFalse(try reads(#"{ "type": "box", "children": [ { "use": "rate", "with": { "who": "track" } } ] }"#, parts: part))
+        // A part's `when` that asks about the album once its `with` fills it in: the raw text names no album.
+        XCTAssertTrue(try reads(#"{ "type": "box", "children": [ { "use": "gate", "with": { "who": "album" } } ] }"#,
+                                parts: #"{ "gate": { "type": "box", "when": "=$who.tracks > 0" } }"#))
     }
 
     /// The album's rating as a skin reads it: the listener's while one is waiting to be answered, else the server's.

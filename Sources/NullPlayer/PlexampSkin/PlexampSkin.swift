@@ -77,17 +77,11 @@ final class PlexampSkin {
     /// Whether its queue's rows say how often or when they were last played.
     lazy var readsPlays = mentions(#"\.(plays|lastPlayed)\b"#)
     /// Whether it asks about the playing album or artist, or rates one: in its text, and in its expanded nodes, where a `$name` is
-    /// filled in (`"for": "$who"` with `"with": {"who": "album"}`).
+    /// filled in (`"for": "$who"` with `"with": {"who": "album"}`), in any of their values, `when` conditions included.
     lazy var readsOwners = mentions(Self.ownersPattern) || anyNode { node in
-        node.properties["for"].flatMap { $0 as? String }.map { ["album", "artist"].contains($0) } == true
-            || node.properties.values.contains { ($0 as? String).map(Self.asksOwners) == true }
+        Self.matches(Self.ownersPattern, [node.properties, node.blocks, node.style, node.when])
     }
     private static let ownersPattern = #"\b(album|artist)\s*\.\s*(discs|tracks|duration|year|rating|albums)\b|\brate(Album|Artist)\b|"for"\s*:\s*"(album|artist)""#
-    /// Compiled once: every text of every node is read against it.
-    private static let ownersRegex = try? NSRegularExpression(pattern: ownersPattern)
-    private static func asksOwners(_ text: String) -> Bool {
-        ownersRegex?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
-    }
     private func mentions(_ pattern: String, skipping: Set<String> = []) -> Bool {
         Self.matches(pattern, package.json.filter { !skipping.contains($0.key) })
     }

@@ -55,7 +55,7 @@ final class PlexampSkinOwners {
         let now = isRead ? now : nil
         guard now?.id != track?.id else { return }
         // The next song of an album keeps what is shown until its own has come, but not its writes (`settled`).
-        if now == nil || now?.album != track?.album || now?.artist != track?.artist {
+        if now == nil || now?.album != track?.album || now?.artist != track?.artist || Self.server(of: now) != Self.server(of: track) {
             found = Found()
             pending = [:]
             epoch += 1
@@ -111,6 +111,9 @@ final class PlexampSkinOwners {
     }
 
     // MARK: - Sources
+
+    /// The server a track's item is on: the same names on another server are another album or artist.
+    private static func server(of t: Track?) -> String? { t?.plexServerId ?? t?.subsonicServerId ?? t?.jellyfinServerId ?? t?.embyServerId }
 
     /// Whether a server's track is the connected server's: on another one its id is another item's.
     static func isReachable(_ t: Track) -> Bool {
@@ -224,9 +227,12 @@ final class PlexampSkinOwners {
     /// The servers rate any item by its id, so an album or an artist goes as a track of it. Sent only while the server it came from
     /// is the connected one: a rating key means nothing on another, and a write queued before a switch would reach it.
     nonisolated static func write(_ item: Track) -> (Int?) async throws -> Void {
-        {
-            guard await isReachable(item) else { throw URLError(.notConnectedToInternet) }
-            try await TrackRatingService.shared.setRating($0, for: item)
+        { rating in
+            // The check and the client `setRating` picks are read in one main-actor turn, with no suspension between them.
+            try await Task { @MainActor in
+                guard isReachable(item) else { throw URLError(.notConnectedToInternet) }
+                try await TrackRatingService.shared.setRating(rating, for: item)
+            }.value
         }
     }
 

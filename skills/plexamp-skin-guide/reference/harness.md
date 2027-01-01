@@ -280,7 +280,7 @@ skin for one mistake. `PlexampReferenceSkinTests` draws them with no corpus; Ple
    `main()` and `"fill": "=t_<name> ? #00ff00 : #ff0000"`; any other is judged by picture. Take the expected value from
    the spec, never from our output, and copy no skin's or document's content.
    Two scripts write the cells that are many and alike; edit the script and run it again, not the JSON:
-   `reference_proofs.py` makes `l35-inputs`, `l35-keys`, `l35-props` and `l35-prose` (a cell for each name), `reference_cells.py <file>` makes `l35-fixes`.
+   `reference_proofs.py` makes `l35-inputs`, `l35-keys`, `l35-props` and `l35-prose` (a cell for each name) and `l38-proofs`; `reference_cells.py <file>` makes `l35-fixes`.
 2. Draw it here, then wear it in Plexamp.
 
 ```bash
