@@ -300,7 +300,7 @@ final class PlexampSkinLibrary {
         // A recommendation's play queues it, as a tap in the Related tab does, and it says so from then on.
         let recommended = PlexampNode.isRecommendation(list), verb = recommended && key == "play" ? "addToQueue" : key
         guard perform(verb, on: item, in: list) else { return false }
-        if recommended, verb == "addToQueue" || verb == "playNext" { noteQueued(id) }
+        if recommended, verb == "addToQueue" || verb == "playNext" { noteQueued(item) }
         return true
     }
 

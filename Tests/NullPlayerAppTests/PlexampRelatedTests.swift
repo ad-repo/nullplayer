@@ -61,9 +61,22 @@ final class PlexampRelatedTests: XCTestCase {
         let name = PlexampNode.recommendation("similarTracks")
         let first = await content(library, track("Now"))
         XCTAssertEqual(first.lists[name]?.entries.map(\.added), [false, false])
-        library.noteQueued(song("Near").id)
+        library.noteQueued(song("Near"))
         let next = await content(library, track("Next"))
         XCTAssertEqual(next.lists[name]?.entries.map(\.added), [true, false])
+    }
+
+    /// A rating key is only unique within its server: a song queued from one server doesn't mark the same key on another.
+    func testASongQueuedFromOneServerDoesNotMarkTheSameKeyOnAnother() async {
+        func plex(_ server: String) -> Item {
+            .song(Track(url: URL(fileURLWithPath: "/same.mp3"), title: "Same", artist: "A", duration: 61, plexRatingKey: "123", plexServerId: server), year: nil)
+        }
+        let library = PlexampSkinLibrary()
+        library.findRecommendations = { _ in .init(similar: [(plex("b"), 90)], rows: []) }
+        library.readsRecommendations = true
+        library.noteQueued(plex("a"))
+        let next = await content(library, track("Next"))
+        XCTAssertEqual(next.lists[PlexampNode.recommendation("similarTracks")]?.entries.map(\.added), [false])
     }
 
     /// Asked once a song, and not at all for a skin that reads none; a press on an entry that has gone does nothing.
@@ -81,6 +94,14 @@ final class PlexampRelatedTests: XCTestCase {
         XCTAssertEqual(asked, ["Now", "Next"])
         XCTAssertTrue(library.perform("play", on: name, 0, id: "gone"))
         XCTAssertFalse(library.perform("fly", on: name, 0, id: "gone"), "a key that isn't an entry's")
+    }
+
+    /// A repeat may name its list by a substituted part (`"of": "similar$suffix"`), which only the expanded nodes show.
+    func testASkinReadsTheListsItNamesByASubstitution() throws {
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/s.json"), name: "s", json: ["name": "s", "scale": ["fit": [600, 600]],
+            "parts": ["shelf": ["type": "repeat", "of": "similar$suffix", "item": ["type": "box"]]],
+            "root": ["type": "box", "children": [["use": "shelf", "with": ["suffix": "Tracks"]]]]]))
+        XCTAssertTrue(skin.readsRecommendations)
     }
 
     func testADistanceReadsAsThePercentageOfTheTab() {
