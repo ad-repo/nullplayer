@@ -35,7 +35,7 @@ enum PlexampBaselines {
             if n.type == "text" {
                 let text = n.textLayout, base = first(n, text) + pushed
                 var delta: CGFloat = 0
-                if let step = number(n.node.properties["step"]), n.textStyle.lineHeight != nil, let above {
+                if let step = number(n.node.properties["step"]), let above {
                     delta = above + step - base
                 } else if !settling, let (g, top) = grid {
                     let b = base - top

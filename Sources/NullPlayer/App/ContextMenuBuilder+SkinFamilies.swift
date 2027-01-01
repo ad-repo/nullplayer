@@ -442,6 +442,8 @@ extension ContextMenuBuilder {
     // MARK: - Plexamp skins
 
     static func buildPlexampSkinsMenu() -> NSMenu {
+        // Read below before any Plexamp skin is worn, so the menu registers them itself.
+        PlexampSkinHost.registerDefaults()
         let options = [
             skinMenuItem("Load Skin...", #selector(MenuActions.loadPlexampSkinFromFile)),
             skinMenuItem("Get More Skins...", #selector(MenuActions.getMorePlexampSkins)),

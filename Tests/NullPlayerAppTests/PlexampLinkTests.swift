@@ -1,0 +1,179 @@
+import AppKit
+import XCTest
+@testable import NullPlayer
+
+/// A text's `links`, a node's `cursor`, and how a queue's rows are swiped and appear. Numbers are Plexamp 5.1.0-beta.6's, measured
+/// with `probes/links.json`, `swiped.json` and `stagger.json`.
+@MainActor
+final class PlexampLinkTests: XCTestCase {
+    private func stage(_ children: [[String: Any]], program: String = "") throws -> PlexampSkinStage {
+        var json: [String: Any] = ["format": 0, "name": "Links", "scale": false, "landscape": "root",
+                                   "root": ["type": "box", "style": ["width": "100%", "height": "100%"], "children": children]]
+        if !program.isEmpty { json["program"] = program }
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/links.json"), name: "Links", json: json, root: nil, files: [:]))
+        let stage = PlexampSkinStage(skin: skin)
+        PlexampFixture.apply(to: stage)
+        return stage
+    }
+
+    private func text(_ words: String, _ more: [String: Any] = [:]) -> [String: Any] {
+        ["type": "text", "text": words, "size": 20, "color": "#ffffff", "style": ["position": "absolute", "left": 10, "top": 10, "width": 380, "height": 30]]
+            .merging(more) { $1 }
+    }
+
+    @discardableResult
+    private func draw(_ stage: PlexampSkinStage) throws -> NSBitmapImageRep {
+        NSBitmapImageRep(cgImage: try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 300), pixelRatio: 1)))
+    }
+
+    private func rgb(_ image: NSBitmapImageRep, _ x: CGFloat, _ y: CGFloat) throws -> [Int] {
+        let c = try XCTUnwrap(image.colorAt(x: Int(x), y: Int(y)))
+        return [c.redComponent, c.greenComponent, c.blueComponent].map { Int(($0 * 255).rounded()) }
+    }
+
+    private func firstText(_ stage: PlexampSkinStage) throws -> PlexampSceneNode {
+        var found: PlexampSceneNode?
+        stage.lastScene?.visit { if found == nil, $0.type == "text" { found = $0 } }
+        return try XCTUnwrap(found)
+    }
+
+    func testThePlayingTracksNamesAreLinks() throws {
+        let stage = try stage([text("{title} by {artist}[ on {albumYear}] {year}", ["links": true, "case": "upper", "action": ""])])
+        try draw(stage)
+        let n = try firstText(stage)
+        XCTAssertEqual(n.textWords, "SLOW WEATHER BY THE TIDEWATER BAND ON COASTLINE (2019) 2019")
+        let words = n.textWords as NSString
+        XCTAssertEqual(n.links.map { words.substring(with: NSRange($0.range)) }, ["SLOW WEATHER", "THE TIDEWATER BAND", "COASTLINE"], "a year has no page here")
+        XCTAssertEqual(n.links.map(\.field.rawValue), [1, 6, 4], "`link`, as Plexamp numbers them")
+        XCTAssertEqual(n.links.map(\.field.action), [.showAlbum, .showArtist, .showAlbum])
+        XCTAssertTrue(n.isControl, "for its links, though its words do nothing")
+        XCTAssertEqual(n.cursor, "pointer")
+    }
+
+    func testOnlyATextThatAsksHasLinks() throws {
+        let item: [String: Any] = ["type": "text", "text": "{title}", "size": 12, "links": true]
+        for node in [text("{title}"), text("{title}", ["links": false]), ["type": "repeat", "of": "queue", "count": 1, "item": item]] {
+            let stage = try stage([node])
+            try draw(stage)
+            XCTAssertEqual(try firstText(stage).links, [])
+        }
+        let empty = try stage([text("{album}", ["links": true])])
+        empty.content.fields["album"] = ""
+        try draw(empty)
+        XCTAssertEqual(try firstText(empty).links, [])
+    }
+
+    func testACutLinkEndsBeforeItsEllipsis() throws {
+        let stage = try stage([text("{title}", ["links": true, "style": ["position": "absolute", "left": 0, "top": 0, "width": 70, "height": 30]])])
+        try draw(stage)
+        let n = try firstText(stage), line = try XCTUnwrap(n.textLayout.lines.first)
+        XCTAssertTrue(n.textLayout.isCut)
+        XCTAssertLessThan(try XCTUnwrap(stage.renderer.linkPlaces(n).first).rect.maxX, n.textLayout.width(of: line) - 8)
+    }
+
+    func testTheLinkUnderThePointerWearsItsChip() throws {
+        let stage = try stage([text("{title} by {artist}", ["links": ["chip": "#0000ff", "pad": 6, "radius": 0, "color": "#00ff00", "hoverColor": "#ff0000"]])])
+        try draw(stage)
+        let n = try firstText(stage), places = stage.renderer.linkPlaces(n)
+        XCTAssertEqual(places.map(\.link), [0, 1])
+        let shown = try XCTUnwrap(PlexampFrameSnapshot(stage)), title = places[0].rect
+        XCTAssertEqual(shown.link(at: CGPoint(x: title.midX, y: title.midY), in: n), 0)
+        XCTAssertNil(shown.link(at: CGPoint(x: title.maxX + 8, y: title.midY), in: n), "the words between")
+        stage.renderer.hoveredControl = PlexampRenderer.key(n)
+        stage.renderer.hoveredLink = 0
+        let image = try draw(stage)
+        XCTAssertEqual(try rgb(image, title.minX - 4, title.midY), [0, 0, 255], "`pad` past the words")
+        XCTAssertEqual(try rgb(image, title.maxX + 9, title.minY + 1), [0, 0, 0])
+        func inks(_ r: CGRect) throws -> (red: Int, green: Int) {
+            var out = (red: 0, green: 0)
+            for x in Int(r.minX)..<Int(r.maxX) { for y in Int(r.minY)..<Int(r.maxY) {
+                let c = try rgb(image, CGFloat(x), CGFloat(y))
+                if c[0] > 200 { out.red += 1 }
+                if c[1] > 200 { out.green += 1 }
+            } }
+            return out
+        }
+        XCTAssertGreaterThan(try inks(title).red, 20)
+        XCTAssertEqual(try inks(title).green, 0)
+        XCTAssertGreaterThan(try inks(places[1].rect).green, 20)
+    }
+
+    func testAGlyphsProgramReadsItsLink() throws {
+        let source = "void item(int i, int n, out Glyph p) { p.dy = linkHovered > 0.5 ? 100.0 : link == 6 ? 200.0 : 0.0; }"
+        let stage = try stage([text("{title} by {artist}", ["links": ["chip": "none"], "glyphs": source])], program: "void main() { }")
+        try draw(stage)
+        let n = try firstText(stage), rects = stage.renderer.linkPlaces(n).map(\.rect)
+        stage.renderer.hoveredControl = PlexampRenderer.key(n)
+        stage.renderer.hoveredLink = 0
+        let image = try draw(stage)
+        func inked(_ r: CGRect) throws -> Bool {
+            try (Int(r.minX)..<Int(r.maxX)).contains { x in try (Int(r.minY)..<Int(r.maxY)).contains { try rgb(image, CGFloat(x), CGFloat($0))[0] > 128 } }
+        }
+        XCTAssertFalse(try inked(rects[0]))
+        XCTAssertTrue(try inked(rects[0].offsetBy(dx: 0, dy: 100)), "the hovered name")
+        XCTAssertTrue(try inked(rects[1].offsetBy(dx: 0, dy: 200)), "the artist's")
+        XCTAssertTrue(try inked(CGRect(x: rects[0].maxX, y: rects[0].minY, width: rects[1].minX - rects[0].maxX, height: rects[0].height)), "the plain words")
+    }
+
+    /// It stops under the pointer, and let go waits its pause and goes on from there.
+    func testASlidingTextHoldsStillUnderThePointer() throws {
+        let stage = try stage([text("{title} by {artist} on {album}", ["links": true, "scroll": "loop", "scrollPause": 1, "scrollSpeed": 10,
+                                                                     "style": ["position": "absolute", "left": 0, "top": 0, "width": 60, "height": 30]])])
+        func x(_ t: Double, held: Bool) throws -> Double {
+            stage.machine.inputs["realTime"] = .float(t)
+            let n = try stage.lastScene.map { _ in try firstText(stage) }
+            stage.renderer.hoveredControl = held ? n.map(PlexampRenderer.key) : nil
+            try draw(stage)
+            return Double(try XCTUnwrap(stage.renderer.linkPlaces(firstText(stage)).first).rect.minX)
+        }
+        XCTAssertEqual(try x(20, held: false), 0, accuracy: 0.01)
+        XCTAssertEqual(try x(23, held: false), -20, accuracy: 0.01)
+        XCTAssertEqual(try x(23.5, held: true), -25, accuracy: 0.01)
+        XCTAssertEqual(try x(30, held: true), -25, accuracy: 0.01)
+        XCTAssertEqual(try x(30.1, held: false), -25, accuracy: 0.01)
+        XCTAssertEqual(try x(31.1, held: false), -25, accuracy: 0.01)
+        XCTAssertEqual(try x(32.1, held: false), -35, accuracy: 0.01)
+    }
+
+    func testANodesOwnCursorComesFirst() throws {
+        let stage = try stage([["type": "button", "action": "next", "cursor": "default"], ["type": "box", "drag": true], ["type": "box", "cursor": "grabbing"],
+                               ["type": "box"]])
+        try draw(stage)
+        XCTAssertEqual(stage.lastScene?.root.children.map(\.cursor), ["default", "grab", "grabbing", nil])
+    }
+
+    /// The red behind a swiped row is a pill 4 points in from what the row has uncovered; `"swiped": "none"` fades the row.
+    func testASwipedRowUncoversThePillOrFades() throws {
+        func swiped(_ more: [String: Any]) throws -> NSBitmapImageRep {
+            let list: [String: Any] = ["type": "repeat", "of": "queue", "from": "current", "count": 2, "style": ["position": "absolute", "left": 50, "top": 0, "width": 300],
+                                       "item": ["type": "box", "fill": "#ffffff", "style": ["width": 300, "height": 50]]]
+            let stage = try stage([list.merging(more) { $1 }])
+            stage.content.swipe = (index: 3, x: -75, width: 300)
+            return try draw(stage)
+        }
+        let red = try swiped([:])
+        XCTAssertEqual(try rgb(red, 285, 90), [233, 91, 67])
+        XCTAssertEqual(try rgb(red, 277, 75), [0, 0, 0], "the gap beside the row")
+        XCTAssertEqual(try rgb(red, 300, 52), [0, 0, 0], "and over the pill")
+        XCTAssertEqual(try rgb(red, 20, 75), [255, 255, 255], "the row isn't cut at its list's edge")
+        let faded = try swiped(["swiped": "none"])
+        XCTAssertEqual(try rgb(faded, 300, 75), [0, 0, 0])
+        XCTAssertEqual(try rgb(faded, 200, 75)[0], 204, accuracy: 1)
+        XCTAssertEqual(try rgb(faded, 200, 25)[0], 255)
+    }
+
+    /// Entries placed together start `stagger` apart, the playing one first, then the next, then the one before.
+    func testEntriesAppearInTurnFromThePlayingOne() throws {
+        let item: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "item", "appear": ["fade": 0.01, "stagger": 1], "style": ["width": 20, "height": 20]]
+        let stage = try stage([["type": "repeat", "of": "queue", "from": -1, "count": 3, "item": item]])
+        func shown(_ t: Double) throws -> [Bool] {
+            stage.machine.inputs["realTime"] = .float(t)
+            let image = try draw(stage)
+            return try [10, 30, 50].map { try rgb(image, 10, $0)[0] > 128 }
+        }
+        _ = try shown(20)
+        XCTAssertEqual(try shown(20.5), [false, true, false])
+        XCTAssertEqual(try shown(21.5), [false, true, true])
+        XCTAssertEqual(try shown(22.5), [true, true, true])
+    }
+}

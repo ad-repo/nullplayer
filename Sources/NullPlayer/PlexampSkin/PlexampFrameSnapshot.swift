@@ -22,6 +22,12 @@ struct PlexampFrameSnapshot {
     /// The `label` and `action` a node writes as an expression, worked out for this frame.
     private let words: [PlexampRenderer.ControlKey: [String: String]]
 
+    /// Where the links of each text that has some are drawn.
+    private let links: [PlexampRenderer.ControlKey: [(link: Int, rect: CGRect)]]
+
+    /// Which of a text's links is at `p`.
+    func link(at p: CGPoint, in n: PlexampSceneNode) -> Int? { links[PlexampRenderer.key(n)]?.first { $0.rect.contains(p) }?.link }
+
     /// A node's `label` or `action`, as written or as this frame worked it out.
     func text(_ key: String, of n: PlexampSceneNode) -> String? {
         words[PlexampRenderer.key(n)]?[key] ?? n.node.properties[key] as? String
@@ -59,8 +65,13 @@ struct PlexampFrameSnapshot {
         progress = machine.inputs["progress"].number
         settings = Dictionary(stage.skin.settings.map { ($0.key, machine[$0.key].number) }, uniquingKeysWith: { $1 })
         var words: [PlexampRenderer.ControlKey: [String: String]] = [:]
+        var links: [PlexampRenderer.ControlKey: [(link: Int, rect: CGRect)]] = [:]
         for scene in [scene, stage.lastBelow].compactMap({ $0 }) {
             scene.visit { n in
+                if !n.links.isEmpty {
+                    stage.renderer.bind(n)
+                    links[PlexampRenderer.key(n)] = stage.renderer.linkPlaces(n)
+                }
                 for key in ["label", "action"] where (n.node.properties[key] as? String)?.hasPrefix("=") == true {
                     stage.renderer.bind(n)
                     words[PlexampRenderer.key(n), default: [:]][key] = n.node.value(key, machine: machine)?.text ?? ""
@@ -68,5 +79,6 @@ struct PlexampFrameSnapshot {
             }
         }
         self.words = words
+        self.links = links
     }
 }

@@ -8,6 +8,7 @@ extension PlexampSceneNode {
         if let action = node.properties["action"] as? String { return action }
         let text = (node.properties["text"] as? String) ?? ""
         if text.contains("{end}") { return "endFormat" }
+        if !links.isEmpty { return "menu" }
         if ["{title}", "{artist}", "{album}", "{albumYear}"].contains(where: text.contains) { return "menu" }
         return ""
     }
@@ -18,7 +19,7 @@ extension PlexampSceneNode {
         if isLyricRow || node.scrollBarList != nil { return true }
         switch type {
         case "button", "seek", "seekprint", "volume", "dial": return true
-        case "text": return !textAction.isEmpty
+        case "text": return !textAction.isEmpty || !links.isEmpty
         case "widget": return PlexampRatingWidget.isOne(self)
         default: return node.properties["role"] as? String == "button"
         }
@@ -53,6 +54,12 @@ extension PlexampSceneNode {
 
     /// Whether it takes only sideways drags where a list lies under it, and a trackpad's sideways swipes (`"axis": "x"`).
     var dragsAcross: Bool { dragID != nil && node.properties["axis"] as? String == "x" }
+
+    /// The pointer's look over it (skins.md: `cursor`): its own, or else a control's or a drag's; nil to leave it to what it is in.
+    var cursor: String? {
+        if isOutOfReach { return nil }
+        return node.properties["cursor"] as? String ?? (isControl ? "pointer" : dragID != nil ? "grab" : nil)
+    }
 
     /// Whether a press on it does something, as a control or a drag.
     var takesPress: Bool { isControl || dragID != nil }

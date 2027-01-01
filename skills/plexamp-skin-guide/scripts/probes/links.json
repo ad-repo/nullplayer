@@ -1,0 +1,137 @@
+{
+ "format": 0,
+ "name": "Links",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "text",
+    "text": "{artist} on {album}",
+    "size": 24,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 90,
+     "width": 800,
+     "height": 36
+    },
+    "links": true
+   },
+   {
+    "type": "text",
+    "text": "{title} / {albumYear} / {year}",
+    "size": 24,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 150,
+     "width": 800,
+     "height": 36
+    },
+    "links": true
+   },
+   {
+    "type": "text",
+    "text": "{artist} on {album}",
+    "size": 24,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 210,
+     "width": 800,
+     "height": 36
+    },
+    "links": {
+     "chip": "#ff0000",
+     "radius": 0,
+     "pad": 6,
+     "color": "#00ff00",
+     "hoverColor": "#ffff00",
+     "joinOpacity": 1.0
+    }
+   },
+   {
+    "type": "text",
+    "text": "{artist} on {album}",
+    "size": 24,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 270,
+     "width": 800,
+     "height": 36
+    },
+    "links": {
+     "chip": "none"
+    }
+   },
+   {
+    "type": "text",
+    "text": "{title} on {artist} on {album} on {year}",
+    "size": 24,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 330,
+     "width": 800,
+     "height": 36
+    },
+    "links": true,
+    "glyphs": "void item(int i, int n, out Glyph p) { p.dy = 3.0 * float(link); }"
+   },
+   {
+    "type": "text",
+    "text": "{artist} on {album}",
+    "size": 24,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 390,
+     "width": 800,
+     "height": 36
+    },
+    "links": true,
+    "glyphs": "void item(int i, int n, out Glyph p) { p.dy = linkHovered > 0.5 ? -8.0 : 0.0; p.alpha = link == 1 ? 1.0 : link == 2 ? 0.6 : 0.3; }"
+   },
+   {
+    "type": "text",
+    "text": "{title} then {artist} on {album} once more",
+    "size": 24,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 450,
+     "width": 300,
+     "height": 36
+    },
+    "links": {
+     "chip": "=#ff0000"
+    },
+    "scroll": "loop"
+   }
+  ]
+ },
+ "program": "state float z = 0.0;\nvoid update() { z = time; }"
+}

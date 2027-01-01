@@ -65,7 +65,7 @@ extension PlexampRenderer {
         let previous = listMotion.lastRows[id] ?? [:]
         listMotion.lastRows[id] = rows
         guard let move = PlexampMotionTiming.repeatMove(n.node), let item = n.node.item, !item.readsItemAt, !previous.isEmpty else {
-            kids.forEach { drawSwiped($0, in: dc) }
+            kids.forEach { drawSwiped($0, of: n, in: dc) }
             return
         }
         let now = machine.inputs["realTime"].number
@@ -94,7 +94,7 @@ extension PlexampRenderer {
         func drawFaded(_ k: PlexampSceneNode, by offset: CGVector, alpha: Double) {
             ctx.saveGState()
             ctx.translateBy(x: offset.dx, y: offset.dy)
-            if alpha < 0.998 { dc.transparencyLayer(opacity: alpha) { drawSwiped(k, in: $0) } } else { drawSwiped(k, in: dc) }
+            if alpha < 0.998 { dc.transparencyLayer(opacity: alpha) { drawSwiped(k, of: n, in: $0) } } else { drawSwiped(k, of: n, in: dc) }
             ctx.restoreGState()
         }
         /// A shift of `along` points, across the list or down it.
@@ -111,7 +111,7 @@ extension PlexampRenderer {
                 let p = progress(a.start)
                 drawFaded(k, by: axis(a.from * CGFloat(1 - p)), alpha: fades ? p : 1)
             } else {
-                drawSwiped(k, in: dc)
+                drawSwiped(k, of: n, in: dc)
             }
         }
     }

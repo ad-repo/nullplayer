@@ -9,8 +9,8 @@
 
 --docs <folder> reads the spec from a folder instead of the site. Exit 2: the check could not be made
 (no network, a table or section that is gone), which is never "no drift" or "no gaps". It finds names,
-not meaning: a name in the engine's source may still do nothing. A node's own keys are read from prose, so some can be
-missed: read the node's row in skins.md as well.
+not meaning: a name in the engine's source may still do nothing. A node's own keys are read from prose, in code there only, so
+some can be missed: read the node's row in skins.md as well.
 """
 import argparse, datetime, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, urllib.request
 
@@ -88,6 +88,18 @@ SPEC_WORDS = {"let", "for", "in", "of", "uniform", "void", "out", "true", "false
               "grabber", "horizontal", "move", "swiped", "roomListener1", "roomListener4"}
 
 
+# Keys of the prose's examples that are a package's, a `with`'s or a skin's own, and what only a phone, a TV or a party has.
+PROSE_WORDS = {"already", "atlas", "board", "cells", "down", "error", "glyph", "key", "op", "options", "skin", "thud", "vals", "value", "marginTop",
+               "focusRing", "grabber", "pool", "styleTv"}
+
+
+def prose_keys(text):
+    """Property names the prose gives in code: `"links": true`, `cursor: pointer | grab`. The tables name no more than some."""
+    spans = re.findall(r"`([^`\n]+)`", re.sub(r"^```.*?^```", "", text, flags=re.S | re.M))
+    found = {n for s in spans for n in re.findall(r'"([A-Za-z]\w*)"\s*:', s) + re.findall(r"^([a-z]\w*): [^ /]", s)}
+    return sorted(found - PROSE_WORDS - (SPEC_WORDS - {"swiped"}))   # a repeat's own key too, not just a value
+
+
 def properties(cell):
     """[(name, level text)]: the property names a node's own-properties cell lists, as backticked runs of plain words
     (`bars gap color`, `trimStart..trimEnd`) or with a value (`settle: 3`). The level is one given in the same clause: the
@@ -133,6 +145,9 @@ def spec_names(docs):
         elif header[:2] == ["On", "Key"]:
             keys += ticked(cells[1])
             for n in ticked(cells[1]): add("key", n, cells[1] + under(skins.index("| On | Key |")))
+    known = {n for _, n in found}
+    for n in prose_keys(skins):
+        if n not in known: add("prop", n, "")
     # The table itself, not the key kind: node properties would keep a kind-level check passing with it gone.
     if not keys: raise Unusable("the spec's On | Key table is gone or has changed shape")
     for paragraph in re.finditer(r"^Actions: .*(?:\n(?![\n|#]).*)*", skins, re.M):

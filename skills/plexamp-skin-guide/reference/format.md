@@ -159,7 +159,14 @@ demos carry none.
 - **A `shuffle` or `repeat` button without children is 44 by 44 points**, whatever its `size`; a `width` or `height` in its style replaces that side.
   On, it has a dot under its icon (`shuffle`, `repeat`, `repeat-one`); seen on shuffle alone. Any other button without children and without an
   `icon` draws nothing in Plexamp, so Groen Scherm has no play key there; ours draws the action's own icon, on purpose (probes in 5.1.0-beta.6).
-- **Each `step` is from the line above where it ends up** (`PlexampBaselines`), and `safe` adds the inset to the node's own padding, `paddingVertical` too.
+- **A text's `links`** (`PlexampTextLinks`, `PlexampRenderer+Links`): a `glyphs` program's `link` is the field's own number, not its place in the text:
+  title 1, album 2, year 3, `{albumYear}`'s album 4 and year 5, artists from 6. The chip is as tall as the type, whatever the `lineHeight`. Plain words between two fields
+  aren't dimmed. `{year}` stays plain here, as NullPlayer has no page of a year's albums, and `{artist}` is one link, as from a host without credits.
+- **A queue's row is swiped whether or not it holds a key.** What it uncovers is a pill 4 points inside the gap, `rgb(233, 91, 67)`; with `"swiped": "none"` the row's opacity is
+  1 − 0.8 × the share it is pulled. Of two lists of the queue, Plexamp moves only the one pressed; ours moves both.
+- **`stagger` counts across all the skin's repeats**: the playing entries of each list first, then the next of each. Entries whose pictures never came all start when `wait` is up.
+- **A `glyphs` program does nothing in Plexamp in a skin with no `program`**; ours runs it.
+- **Each `step` is from the line above where it ends up** (`PlexampBaselines`), needs no `lineHeight`, and no `baselineGrid` moves that text again, and `safe` adds the inset to the node's own padding, `paddingVertical` too.
 - **A dotted name** (`player.playing`) is the plain input's slot, resolved as the program compiles (`PlexampCompiler.isPlayer`). `player.track.title` is refused, as in Plexamp.
 - **A text that slides is laid out whole**, past its box (`PlexampSceneNode.measure`): cut to it, nothing was left to slide.
 - **A field a `glyphs` or `eachWord` program sets for some letters or words only is 0 in the others**, a colour clear (`PlexampItemProgram.unset`).
