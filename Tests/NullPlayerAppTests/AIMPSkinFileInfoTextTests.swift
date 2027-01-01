@@ -35,6 +35,7 @@ final class AIMPSkinFileInfoTextTests: XCTestCase {
         XCTAssertEqual(try text(expression: nil, playState: .paused), "01")
         XCTAssertEqual(try text(expression: nil, format: "I %IN", playState: .stopped), "", "SplashX's %E I %S: its words go too")
         XCTAssertEqual(try text(expression: nil, format: "Main Menu", playState: .stopped), "Main Menu", "no field: words")
+        XCTAssertEqual(try text(expression: nil, format: "%Up(Main Menu)", playState: .stopped), "MAIN MENU", "a call names no field: words")
         XCTAssertEqual(try text(expression: nil, format: "50% off", playState: .stopped), "50% off", "a % naming no field is words")
     }
 

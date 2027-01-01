@@ -246,7 +246,7 @@ speaker cones). A control with no size is not grown.
 | `BlurredGlass` | what is drawn under it so far, blurred by `BlurLevel` (0–100), inside its skin's `MaskFrame` (on the control's `Skin` or its resource), tinted by its `Color` |
 | `SpectrogramDisplay` | the spectrum over the last seconds (`AIMPSkinSpectrogram`): newest at the right edge (`FlipHorizontally`: left), 33.5 px a second; frequency up from the bottom (`FlipVertically`: down) on AIMP's scale (100 Hz 1.8% up, 1 kHz 17.4%, 10 kHz 75.5%, the top near 22 kHz); `ColorBackground` blended toward `ColorContent` by level, over its `Skin`. Its link makes no difference (Dark's `LevelL` panels show the same). The runtime keeps 30 s of the 75-band spectrum, only for a skin with one |
 | `PageSelector` | a cell a frame wide for each page of the group its `Action` link's `Pages` names, from its top left; the shown page's in frame 1, the rest frame 0; a click on a cell shows its page (M5, Red Bias, A4, Soot) |
-| `DigitsDisplay` | `Digits` frames of a digit strip (0–9 first), zero-padded, stepped by frame width + `IndentBetweenDigits`; value from the `DisplayValue` binding and its `Expression`. One digit of a one-frame image is a plain picture (Vega's cassette sticker) |
+| `DigitsDisplay` | `Digits` frames of a digit strip (0–9 first), zero-padded, stepped by frame width + `IndentBetweenDigits`; a number below zero shows its magnitude, the minus not a digit, as AIMP 5.40 writes it in declared `Digits` (without them not captured, row 211; `AIMPSkinPainter.digitsNumber`, #1404); value from the `DisplayValue` binding and its `Expression`. One digit of a one-frame image is a plain picture (Vega's cassette sticker) |
 | `Rating` | five frames of its star picture (fewer if the strip is too narrow, at least one), stepped by frame width + `IndentBetweenFrames` (negative overlaps: MESS v1.1's 38-px stars at -10, five in 150 px), frame 1 up to the `DisplayValue` rating, frame 0 after; `Visibility` from `MarkAvailable`, true while a local file plays, rated or not (as AIMP marks any file it plays; a stream or server track shows none) |
 
 A double click on the slider or knob of an effect, the speed or the pitch puts it back to its default in every
@@ -780,7 +780,7 @@ Times, as AIMP 5.40 writes them (measured on a test skin, 2026-12-14): `%time(HM
 `hh:mm:ss` and `%time(MS;:;)` `mm:ss` (minutes uncapped: `125:00`), every field two digits or more;
 `Z` in the third part drops zero hours and the leading zero (`0:12`, `2:05:00`); the time left takes a
 minus (`-00:50`, Ace of Hz). While nothing plays, a `prvPlayingFileInfo` template naming a field is blank,
-words and all (SplashX's `%E I %S`), and one naming none is shown (J.R Black on Black's `@Lng:75;`). A playlist's length
+words and all (SplashX's `%E I %S`), and one naming none is shown (J.R Black on Black's `@Lng:75;`), a call over plain words (`%Up(Main Menu)`) too. A playlist's length
 read-out is `dd:hh:mm:ss` (`00:00:01:00`, `01:03:05:05`); its group header `m:ss`, `h:mm:ss`, or
 from a day `d:hh:mm:ss` (`AIMPSkinFormat.days`, `length`).
 

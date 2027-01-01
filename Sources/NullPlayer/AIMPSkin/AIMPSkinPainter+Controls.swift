@@ -107,9 +107,7 @@ extension AIMPSkinPainter {
     func drawDigits(_ image: AIMPSkinImage?, value: Double, digits: AIMPControlClass.Digits, in rect: CGRect) {
         guard let image else { return }
         let size = image.frameSize, indent = CGFloat(digits.indent), declared = min(digits.places ?? 0, Self.mostPlaces)
-        // In its `Digits` a number loses its sign: AIMP 5.40 writes Acubens' and Kantaris' time left, split
-        // into single digits, `00:50`.
-        let signed = AIMPSkinFormat.integer(value), number = declared > 0 ? signed.magnitude : UInt(max(0, signed))
+        let number = Self.digitsNumber(value)
         // No `Digits`: as many as the box holds, the number to the right, the places before it
         // blank when the strip has a blank (TEAC CD-RW890's VOLUME and minutes: three in 57 px,
         // 13 frames, the last blank); a counter's higher places roll off. A box one digit wide is a
@@ -126,6 +124,11 @@ extension AIMPSkinPainter {
             glyphs[$0].wholeNumberValue ?? blank ?? 0
         }
     }
+
+    /// The number a digit strip writes for `value`, declared places or inferred alike: its magnitude, the minus
+    /// of a time counted down (`AIMPSkinHostState`) not a digit. AIMP 5.40 writes Acubens' and Kantaris' time
+    /// left, split into single digits, `00:50`; with no `Digits` declared it is not captured (row 211).
+    static func digitsNumber(_ value: Double) -> UInt { AIMPSkinFormat.integer(value).magnitude }
 
     /// `count` cells of `size` on the row at `y`, the first at `x` and each `step` past the last.
     static func strip(size: CGSize, from x: CGFloat, step: CGFloat, y: CGFloat, count: Int) -> [CGRect] {

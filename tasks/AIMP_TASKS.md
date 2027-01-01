@@ -305,10 +305,10 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Fantasy, Kangean, Kubeba and UrbanStyle the width, Moocie the height; NullPlayer sizes them both ways. **Done when**
     each is dragged by both edges in AIMP 5.40 (inside its visible edge: a press on the clear border reaches the window
     behind) and NullPlayer sizes it the same way.
-211. **A number below zero in a digit display with no `Digits` reads 0** (seen fixing #1404, 2026-12-31). Himera 1.1's
+211. **A number below zero in a digit display reads without its minus** (seen fixing #1404, 2026-12-31). Himera 1.1's
     preamp and tone read-outs (`Value/100`, `Value-15`) and Hitachi DA-1000's equalizer levels (`Value DIV 100`) go
-    below zero, and `AIMPSkinPainter.drawDigits` writes 0. Hitachi lights a minus of its own only between 0 and -1, so
-    AIMP likely writes the minus itself below that (frame 11 of the strip). **Done when** one is captured below zero in
+    below zero, and `AIMPSkinPainter.digitsNumber` writes their magnitude with no minus. Hitachi lights a minus of its
+    own only between 0 and -1, so AIMP likely writes the minus itself below that (frame 11 of the strip). **Done when** one is captured below zero in
     AIMP 5.40 and NullPlayer draws the same.
 212. **RealPlayer 10's slash sits 4 px too far right** (seen fixing #1404, 2026-12-31). Between the elapsed and the
     remaining time in the green bar, it touches the remaining time; AIMP 5.40 draws it midway
