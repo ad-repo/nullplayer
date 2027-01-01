@@ -30,9 +30,13 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[3] == "drag" {
     path.forEach(refuseUnlessOnPlexamp)
 }
 if CommandLine.arguments.count > 4, CommandLine.arguments[3] == "scroll" {
-    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(CommandLine.arguments[4])!,
-                    wheel2: CommandLine.arguments.count > 5 ? Int32(CommandLine.arguments[5])! : 0, wheel3: 0)!
-    e.location = p; e.post(tap: .cghidEventTap); exit(0)
+    for _ in 0..<(ProcessInfo.processInfo.environment["PACLICK_STEPS"] == nil ? 1 : steps) {
+        let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(CommandLine.arguments[4])!,
+                        wheel2: CommandLine.arguments.count > 5 ? Int32(CommandLine.arguments[5])! : 0, wheel3: 0)!
+        e.location = p; e.post(tap: .cghidEventTap)
+        usleep(12_000)
+    }
+    exit(0)
 }
 CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
 usleep(80_000)

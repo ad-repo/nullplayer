@@ -91,7 +91,7 @@ extension PlexampSkinMainView {
                     element.press = { [weak self] in
                         guard let self else { return }
                         // A press has no star under it: one more star, as a skin's one rating key does.
-                        if rates { self.perform(.stepRating); return }
+                        if rates { self.perform(.stepRating(.track)); return }
                         // A text that is a link from end to end has no plain words to press.
                         // Its `onTap` first, as a click on it does; the link's action then.
                         if let link = n.links.first, link.range == 0..<n.textWords.utf16.count { self.runOnTap(n); self.perform(link.field.action); return }

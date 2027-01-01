@@ -56,6 +56,7 @@ extension PlexampRenderer {
             ctx.saveGState()
             ctx.clip(to: n.frame)
             kids.forEach { draw($0, in: dc) }
+            drawScrollBar(n, ctx)
             return ctx.restoreGState()
         }
         let id = ObjectIdentifier(n.node)

@@ -207,7 +207,8 @@ Debugging, there since 5.0.2 at the latest) is off, and nothing here uses port 3
 One-time setup in Plexamp, by hand or by clicks (or a `drag`) posted with `plexamp_click.swift` (it refuses any point
 not on Plexamp's window): open the full-screen player, its ⋯ › Skin… › the picker's ⋯ › Skins Folder… →
 `~/PlexampOracle`, then wear **Oracle**. Never type into Plexamp without a text field or panel focused:
-its keys are shortcuts.
+its keys are shortcuts. The script wears a plain colour first and stops if it doesn't show, and a reference capture without
+its skin's background is `AWAY`, which `qualify` refuses; look at one capture all the same.
 
 1. Put both players in one state: the same album, paused at the same place, the same volume.
 
@@ -279,18 +280,18 @@ skin for one mistake. `PlexampReferenceSkinTests` draws them with no corpus; Ple
    `main()` and `"fill": "=t_<name> ? #00ff00 : #ff0000"`; any other is judged by picture. Take the expected value from
    the spec, never from our output, and copy no skin's or document's content.
    Two scripts write the cells that are many and alike; edit the script and run it again, not the JSON:
-   `reference_proofs.py` makes `l35-inputs`, `l35-keys`, `l35-props` and `l35-prose` (a cell for each name), `reference_cells.py <file>` makes `l35-fixes`.
+   `reference_proofs.py` makes `l35-inputs`, `l35-keys`, `l35-props` and `l35-prose` (a cell for each name) and `l38-proofs`; `reference_cells.py <file>` makes `l35-fixes`.
 2. Draw it here, then wear it in Plexamp.
 
 ```bash
 swift test --filter PlexampReferenceSkinTests
 P="$PWD/skills/plexamp-skin-guide/scripts/probes"; O=/tmp/plexamp-ref; mkdir -p "$O"
-PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-fixes l35-inputs l35-keys l35-language l35-layout l35-nodes l35-props l35-prose l36-lyrics l37-lyrics-key l38-lists l38-places l38-moves l39-names l41-inputs
+PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-fixes l35-inputs l35-keys l35-language l35-layout l35-nodes l35-props l35-prose l36-lyrics l37-lyrics-key l38-lists l38-places l38-moves l38-proofs l39-names l41-inputs
 PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 PLEXAMP_ORACLE_RENDER_OUT="$O/ours" swift test --skip-build --filter PlexampOracleRenderTests
 python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$O/plexamp" "$O/ours" "$O/cmp"
 ```
 
-Confirm it took: `ORACLE skins=15 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
+Confirm it took: `ORACLE skins=16 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
 Plexamp's own error: our engine takes some of what Plexamp refuses (`v.yx.x`, `landscape` read in a program), so a
 skin green here can still be wrong. `RED` is a check that failed there: the cell misreads the spec.
 
@@ -341,5 +342,6 @@ The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours,
 `PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same
 way (`PLEXAMP_ORACLE_CORPUS=… swift test --filter PlexampOracleRenderTests`) for a box-by-box comparison.
 What the later ones measured: `text-width` (tracking, `scroll`, `glyphs`), `shadow` and `knobs` (which nodes fall with their shadow, and a dial's wheel),
-`knob-sizes` (a knob's drag). `plexamp_click.swift` presses, drags and scrolls (`<x> <y> scroll <dy> [dx]`; a drag in 20 moves, or `PACLICK_STEPS`) in them, and
+`knob-sizes` (a knob's drag), `axis` (a swipe over a list), `scroll-bars` (Plexamp's own bars) and `list-sorts` (twelve lists and what order each comes in).
+`plexamp_click.swift` presses, drags and scrolls (`<x> <y> scroll <dy> [dx]`; a drag in 20 moves, or `PACLICK_STEPS`, which repeats a scroll too) in them, and
 `oracle_ink.py <skin.json> <capture>` gives where each cell of `l35-nodes` or `l35-fixes` is drawn in a capture.

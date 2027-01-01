@@ -33,6 +33,9 @@ final class PlexampSkinMainView: NSView {
     var gesture: Gesture = .idle
     /// The node two fingers are on, how far apart they are against where they began, and when they last moved.
     var pinch: (hit: Hit, scale: Double, at: TimeInterval)?
+    /// A trackpad's swipe with hold of a node: where it began, how many points it has gone, what ends it, and the layout scale the
+    /// node was held at, which its points are taken at (as `Hit.skin` keeps it) whatever the scale is by the time they are.
+    var swiped: (from: NSPoint, by: CGFloat, rest: Timer?, scale: CGFloat)?
     /// The part of a step a dial has been dragged since its last whole one.
     var dialTurned = 0.0
     /// The control under the pointer.
@@ -132,6 +135,7 @@ final class PlexampSkinMainView: NSView {
             host.library.requests = skin?.lists ?? [:]
             host.library.screenRequests = skin?.screens ?? [:]
             host.readsPlays = skin?.readsPlays ?? false
+            host.owners.isRead = skin?.readsOwners ?? false
             turns.changed()
             lastKept = stage?.machine.kept ?? [:]
             shown = nil
@@ -603,7 +607,8 @@ final class PlexampSkinMainView: NSView {
     /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
     /// the queue's column, or under the player once the page is scrolled into it, the queue's.
     /// `isTarget`: what to look for in place of a control.
-    func hit(_ v: NSPoint, on isTarget: ((PlexampSceneNode) -> Bool)? = nil) -> Hit? {
+    /// `byDrag`: a node `isTarget` names is found by its drag reach too, as a drag takes hold of it, rotated or not.
+    func hit(_ v: NSPoint, on isTarget: ((PlexampSceneNode) -> Bool)? = nil, byDrag: Bool = false) -> Hit? {
         guard let shown else { return nil }
         let s = shown.layout.scale
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
@@ -649,9 +654,10 @@ final class PlexampSkinMainView: NSView {
             let control = search(scene.root, at, []) { (isTarget?($0) ?? $0.isControl) && $0.frame.contains($1.tap) }
                 ?? search(scene.root, at, []) { isTarget == nil && $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }
             // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
-            guard let hit = control ?? search(scene.root, at, [], { isTarget == nil && $0.dragID != nil && $0.dragReach.contains($1.drag) }),
+            guard let hit = control ?? search(scene.root, at, [], { (isTarget == nil || byDrag) && $0.dragID != nil && (isTarget?($0) ?? true) && $0.dragReach.contains($1.drag) }),
                   let node = hit.path.last else { return nil }
-            let isDrag = control == nil
+            // A node found as a drag is held by its drag's place, even under a view point its tap frame holds (`byDrag`).
+            let isDrag = control == nil || byDrag
             return Hit(node: node, dial: hit.dial.map { (node: $0.node, local: local($0.node, above: $0.above, isDrag: false)) },
                        isDrag: isDrag, skin: base, local: local(node, above: Array(hit.path.dropLast()), isDrag: isDrag))
         }

@@ -119,11 +119,16 @@ demos carry none.
 - **The library's lists** (`PlexampLibraryList`, `PlexampSkinLibrary`), compared with 5.1.0-beta.6 wearing Wii Music Channel (`l38-lists.json`):
   - They hold what the library browser's source has (the user's choice), where Plexamp has the playing track's. Internet Radio and YouTube have none.
   - The playing album is found by its name and artist, so a local file finds its album on a server. `by` the artist means the album's, not a song's guest.
-  - `similar` is the server's `/library/metadata/<album>/nearest`, in its order: the same artist's albums are in it. Only Plex has it; elsewhere `state` is 3.
+  - `similar` is the server's `/library/metadata/<album or artist>/nearest`, in its order whatever `sort` says: the album itself comes first. Only Plex has it; elsewhere `state` is 3.
+  - Without a `sort` a library goes by title, an artist's albums newest first, an artist's songs by title and an album's in its order. Titles go by the
+    server's `titleSort`, else without "The", "A" and "An", their numbers as numbers; `year` has those without one first (`probes/list-sorts.json`).
+  - `{=item.year}` is 0 and `{item.year}` nothing for an album without one.
   - The whole library is fetched once per source. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
 - **Artists, songs, genres, picks and screens** (`PlexampLibraryItem.swift`, `PlexampSkinLibrary+Places.swift`, `l38-places.json`), each step clicked in 5.1.0-beta.6:
-  - Artists and genres are made from the albums, so an artist with no album isn't there, and an artist's picture is an album's cover. Songs are
-    fetched with the album or artist they are of, 200 or so; a library's every song, `similar` artists, styles and moods can't be had (`state` 3).
+  - Artists are made from the albums, so an artist with no album isn't there, and an artist's picture is an album's cover. Songs are
+    fetched with the album or artist they are of, 200 or so; a library's are its first 200, 5,000 when browsed, where Plexamp has them all.
+  - Styles, moods and several genres an album are Plex's (`PlexServerClient+Tags`), each asked for its albums as it is picked. Another source has genres alone,
+    one an album, and only Plex and the local library have a list of every song; the rest read `state` 3.
   - Another entry picked of a list already gone into takes the place of that pick and of all since. Back gives the words, the cover and the
     `by` `picked` lists of the one gone back to; past the last they stay as they were.
   - A list takes the last pick it can be of: an album picked leaves its artist's albums as they are. Before any pick its `state` is 0.
@@ -134,9 +139,17 @@ demos carry none.
   - With `inset` it runs from that entry to as many short of the last; `scroll` is 0 to 1 between those, and `page` its box over the whole list.
   - Of `count` entries half are either side of where it is, so a shelf at its start draws only the right half. `item.index` is 0 for a list's first row in view.
   - Of two places to scroll one list from, both showing, Plexamp uses the first's `step` and a swipe picks nothing; ours uses the one under the pointer. With one showing, as the spec has it, they agree.
+  - **Plexamp draws a bar of its own over a browsed list** with more than shows, in window points at any scale: 7 wide at its right or 17 tall at its foot,
+    white at 0.1 and its thumb at 0.3 more, the thumb no shorter than 17 (`PlexampRenderer.drawScrollBar`, `probes/scroll-bars.json`).
+  - **A `drag` node with `axis: "x"`** is moved by a trackpad's sideways swipe, over a list too: the first event takes hold, then a skin point for each point
+    scrolled, at any scale, until it has rested 0.15 s. A node without `axis` isn't (`probes/axis.json`). With the mouse over a list Plexamp never gives it the drag; ours
+    does when it goes sideways, as ours follows a list with the mouse too.
   - A scroll bar pressed beside its thumb puts the thumb's middle there; gripped, the thumb keeps its place under the pointer.
   - A mouse drag moves no list in Plexamp on the desktop; ours follows it. `moving` stays 0 under Plexamp's wheel; ours is 1 until the list is let be.
   - Not measured: how long a shelf waits and how fast it goes to its entry, `stretch`, and a pinch's numbers, for which the spec alone was followed.
+- **`album.*`, `artist.*`, `rateAlbum`, `rateArtist` and a `rating`'s `for`** (`PlexampSkinOwners`, `l38-proofs.json`): asked for once a track, and only for a skin that reads them.
+  `artist.albums` is as many as the artist's list has; a rating is -1 unrated, and its stars then draw nothing in Plexamp, as ours. A key does nothing until the rating
+  has been read, nor for a song of a server that isn't the connected one. Never press one in Plexamp: it writes to the library.
 - **Plays** (`PlexampPlays`, `l41-inputs.json`): `lastPlayed` counts days by the calendar, so three hours ago can be 1, while `{item.lastPlayed}`
   says "3 hours ago"; 48 days are "2 months ago" and 330 "a year ago". Measured in 5.1.0-beta.6, with the same albums read alike in both.
   A local file's and album's plays are read from `play_events` (unskipped, by `track_url`), as playback records them; the queue reads a row once, so a count doesn't move while the skin is on.
@@ -171,7 +184,7 @@ demos carry none.
 - **A `shuffle` or `repeat` key that is off** is at 0.4 of its colour.
 - **`tiltX` and `tiltY` on the desktop** fail even `abs(tiltX) <= 1.0` in 5.1.0-beta.6; ours are 0.
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
-  `relatedTracks.length`; NullPlayer has no recommendations, so each is empty and its repeat draws nothing.
+  `relatedTracks.length`; each is empty here and its repeat draws nothing (P86).
 
 ## What the corpus uses
 

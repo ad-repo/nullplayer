@@ -23,11 +23,54 @@ final class PlexampLibraryTests: XCTestCase {
         let added = try await titles(["of": "albums", "sort": "added"])
         XCTAssertEqual(added, ["Other", "A", "B", "C"])
         let byArtist = try await titles(["of": ["moods", "albums"], "by": "artist", "sort": "year"])
-        XCTAssertEqual(byArtist, ["A", "B", "C"], "oldest first, those without a year last")
+        XCTAssertEqual(byArtist, ["C", "A", "B"], "those without a year first, then the oldest")
+        let unsorted = try await titles(["of": "albums"]), newest = try await titles(["of": "albums", "by": "artist"])
+        XCTAssertEqual(unsorted, ["A", "B", "C", "Other"])
+        XCTAssertEqual(newest, ["B", "A", "C"], "an artist's newest first")
         let moods = try await titles(["of": "moods"])
         XCTAssertNil(moods, "can't be had, which is not the same as empty")
         let similar = try await titles(["of": "albums", "similar": "album"])
         XCTAssertNil(similar, "only Plex knows what sounds alike")
+    }
+
+    /// A library's songs are cut to the first N in title order when the list names no sort, not the first N the database gives.
+    func testAWholeLibraryCutWithoutASortKeepsTheFirstTitles() {
+        let songs = ["Zed", "Alpha", "Mid"].map { Item.song(Track(url: URL(fileURLWithPath: "/\($0).mp3"), title: $0), year: nil) }
+        XCTAssertEqual(PlexampSkinLibrary.leadingSongs(songs, sort: nil, most: 2).map(\.title), ["Alpha", "Mid"])
+    }
+
+    /// The order Plexamp 5.1.0-beta.6 gives the same titles.
+    func testTitlesSortWithoutTheirArticlesAndByTheirNumbers() {
+        func order(_ titles: [String]) -> [String] { PlexampSkinLibrary.sorted(titles.map { album($0, "A", nil) }, by: "title").map(\.title) }
+        XCTAssertEqual(order(["Vertikal", "The Long Road North", "Eternal Kingdom", "A Dawn To Fear", "Cult of Luna", "The Beyond", "Live at the Scala"]),
+                       ["The Beyond", "Cult of Luna", "A Dawn To Fear", "Eternal Kingdom", "Live at the Scala", "The Long Road North", "Vertikal"])
+        XCTAssertEqual(order(["1000 Homo DJs", "7 Seconds", "3rd Bass", "400 Blows"]), ["3rd Bass", "7 Seconds", "400 Blows", "1000 Homo DJs"])
+        var filed = album("The The", "A", nil)
+        filed.sortTitle = "Zed"
+        XCTAssertEqual(PlexampSkinLibrary.sorted([filed, album("Yes", "A", nil)], by: "title").map(\.title), ["Yes", "The The"], "the server's own place for it")
+    }
+
+    /// A style and a genre of one title are two lists, so the one asked for is not the other's (a picked entry's cache key is its id).
+    func testTwoTagsOfOneTitleAreTwoEntries() {
+        let style = PlexampSkinLibrary.tag(PlexServerClient.Tag(title: "Ambient", kind: .style, key: "1"), bySong: false, from: [])
+        let genre = PlexampSkinLibrary.tag(PlexServerClient.Tag(title: "Ambient", kind: .genre, key: "2"), bySong: false, from: [])
+        XCTAssertNotEqual(style.id, genre.id)
+    }
+
+    /// A song's server title sort places it, not its display title: the server put "Alpha" first, as its titleSort.
+    func testASongsServerTitleSortPlacesIt() {
+        var zebra = Item.song(Track(url: URL(fileURLWithPath: "/z.mp3"), title: "Zebra"), year: nil)
+        zebra.sortTitle = "Alpha"
+        let beta = Item.song(Track(url: URL(fileURLWithPath: "/b.mp3"), title: "Beta"), year: nil)
+        XCTAssertEqual(PlexampSkinLibrary.sorted([beta, zebra], by: "title").map(\.title), ["Zebra", "Beta"])
+    }
+
+    func testAPickedTagAsksForWhatHasIt() async throws {
+        let all = [album("A", "Cult", 1984), album("B", "Pelican", 2019)]
+        var tag = Item.group(.tag, "Doom", of: [])
+        tag.fetchMembers = { [all[1]] }
+        let found = try await PlexampSkinLibrary.make(request(["of": "albums", "by": "picked"]), playing: nil, picks: [tag], from: all)
+        XCTAssertEqual(found?.map(\.title), ["B"])
     }
 
     private func songs(_ titles: [String], of album: Item, genre: String? = nil) -> Item {
@@ -161,6 +204,8 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(file.count, 2)
         XCTAssertEqual(try XCTUnwrap(file.last).timeIntervalSince1970, (now - 50).timeIntervalSince1970, accuracy: 0.001)
         XCTAssertEqual(store.playTotals(forURL: URL(fileURLWithPath: "/music/none.mp3")).count, 0)
+        let songs = store.localSongPlayTotals()
+        XCTAssertEqual([songs["file:///music/a.mp3"]?.count, songs["file:///music/b.mp3"]?.count], [2, 1], "a song's plays, skipped ones not")
         let album = try XCTUnwrap(store.localAlbumPlayTotals()["X|Al"])
         XCTAssertEqual(album.count, 3)
         XCTAssertEqual(try XCTUnwrap(album.last).timeIntervalSince1970, (now - 10).timeIntervalSince1970, accuracy: 0.001)

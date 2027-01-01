@@ -1598,6 +1598,27 @@ final class MediaLibraryStore {
         }
     }
 
+    /// Every local file's plays, keyed by its URL as `play_events` records it, from one grouped read.
+    func localSongPlayTotals() -> [String: (count: Int, last: Date?)] {
+        guard let db = db else { return [:] }
+        do {
+            var totals: [String: (count: Int, last: Date?)] = [:]
+            for row in try db.prepare("""
+                SELECT track_url, count(*), max(played_at)
+                FROM play_events
+                WHERE track_url IS NOT NULL AND skipped = 0
+                GROUP BY track_url
+                """) {
+                guard let url = row[0] as? String else { continue }
+                totals[url] = (Int(row[1] as? Int64 ?? 0), (row[2] as? Double).map { Date(timeIntervalSince1970: $0) })
+            }
+            return totals
+        } catch {
+            NSLog("MediaLibraryStore: localSongPlayTotals failed: %@", error.localizedDescription)
+            return [:]
+        }
+    }
+
     var analyticsConnection: Connection? { db }
 
     func updateTrackRating(trackId: UUID, rating: Int?) {

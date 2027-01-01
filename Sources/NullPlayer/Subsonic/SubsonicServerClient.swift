@@ -277,7 +277,8 @@ class SubsonicServerClient {
             albumCount: artistDTO.albumCount ?? 0,
             coverArt: artistDTO.coverArt,
             artistImageUrl: artistDTO.artistImageUrl,
-            starred: parseDate(artistDTO.starred)
+            starred: parseDate(artistDTO.starred),
+            userRating: artistDTO.userRating
         )
         
         let albums = artistDTO.album?.map { $0.toAlbum() } ?? []

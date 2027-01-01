@@ -59,11 +59,15 @@ final class PlexampSkin {
         return made?.value(machine).truth ?? false
     }
     /// Whether any of its trees has a key that closes the player, showing or not.
-    lazy var hasCloseKey: Bool = (0..<8).contains { bits in
-        guard let tree = try? tree(PlexampTreeVariant(landscape: bits & 1 > 0, regular: bits & 2 > 0, wantsBeside: bits & 4 > 0)) else { return false }
-        var found = false
-        for root in [tree.root, tree.below].compactMap({ $0 }) { root.visit { if $0.properties["action"] as? String == "close" { found = true } } }
-        return found
+    lazy var hasCloseKey = anyNode { $0.properties["action"] as? String == "close" }
+    /// Whether any of its trees' nodes passes `test`, in any variant of the layout.
+    private func anyNode(_ test: (PlexampNode) -> Bool) -> Bool {
+        (0..<8).contains { bits in
+            guard let tree = try? tree(PlexampTreeVariant(landscape: bits & 1 > 0, regular: bits & 2 > 0, wantsBeside: bits & 4 > 0)) else { return false }
+            var found = false
+            for root in [tree.root, tree.below].compactMap({ $0 }) { root.visit { if test($0) { found = true } } }
+            return found
+        }
     }
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
     lazy var readsSelf = mentions(#"\bself\b"#)
@@ -72,8 +76,16 @@ final class PlexampSkin {
     lazy var readsLyrics = mentions(#"[lL]yrics|\{\s*(line|next|prev)\b|"of"\s*:\s*"words"|\bline(p|Age)\b"#, skipping: ["name", "author", "description"])
     /// Whether its queue's rows say how often or when they were last played.
     lazy var readsPlays = mentions(#"\.(plays|lastPlayed)\b"#)
+    /// Whether it asks about the playing album or artist, or rates one: in its text, and in its expanded nodes, where a `$name` is
+    /// filled in (`"for": "$who"` with `"with": {"who": "album"}`), in any of their values, `when` conditions included.
+    lazy var readsOwners = mentions(Self.ownersPattern) || anyNode { node in
+        Self.matches(Self.ownersPattern, [node.properties, node.blocks, node.style, node.when])
+    }
+    private static let ownersPattern = #"\b(album|artist)\s*\.\s*(discs|tracks|duration|year|rating|albums)\b|\brate(Album|Artist)\b|"for"\s*:\s*"(album|artist)""#
     private func mentions(_ pattern: String, skipping: Set<String> = []) -> Bool {
-        let json = package.json.filter { !skipping.contains($0.key) }
+        Self.matches(pattern, package.json.filter { !skipping.contains($0.key) })
+    }
+    private static func matches(_ pattern: String, _ json: Any) -> Bool {
         let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)
         return text.range(of: pattern, options: .regularExpression) != nil
     }

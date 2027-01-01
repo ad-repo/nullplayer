@@ -12,7 +12,7 @@ enum PlexampAction: Equatable {
     /// A queue entry played, by its place in the queue.
     case playEntry(Int)
     /// One more star, or a rating of 0–10 set or cleared.
-    case stepRating, setRating(Int)
+    case stepRating(PlexampRated), setRating(Int, PlexampRated)
     /// The time's end shown as the time left or the whole length.
     case endFormat
     case menu, outputs, queue, signalPath, close
@@ -34,9 +34,9 @@ enum PlexampAction: Equatable {
             case "show": self = .show(parts[1])
             case _ where parts[1] == "picked" && ["play", "playNext", "addToQueue", "menu", "open"].contains(parts[0]): self = .picked(parts[0])
             case "flip": self = .flip(parts[1])
-            case "rate":
-                guard let n = Int(parts[1]) else { return nil }
-                self = .setRating(n)
+            case "rate", "rateAlbum", "rateArtist":
+                guard let n = Int(parts[1]), let rated = Self.rated(parts[0]) else { return nil }
+                self = .setRating(n, rated)
             case "set", "cycle":
                 guard pair.count == 2, let n = Double(pair[1]) else { return nil }
                 self = parts[0] == "set" ? .set(pair[0], n) : .cycle(pair[0], n)
@@ -56,7 +56,6 @@ enum PlexampAction: Equatable {
         case "mute": self = .mute
         case "eq": self = .equalizer
         case "play": self = .playEntry(queueIndex ?? 0)
-        case "rate": self = .stepRating
         case "endFormat": self = .endFormat
         case "menu": self = .menu
         case "cast", "speakers": self = .outputs
@@ -68,9 +67,13 @@ enum PlexampAction: Equatable {
         case "unpick": self = .unpick
         case "showAlbum": self = .showAlbum
         case "showArtist": self = .showArtist
-        default: return nil
+        default:
+            guard let rated = Self.rated(text) else { return nil }
+            self = .stepRating(rated)
         }
     }
+
+    private static func rated(_ key: String) -> PlexampRated? { ["rate": .track, "rateAlbum": .album, "rateArtist": .artist][key] }
 }
 
 extension PlexampMachine {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes the level 35 reference skins that prove names rather than drawing (reference/harness.md § The reference skins):
+"""Writes the reference skins that prove names rather than drawing (reference/harness.md § The reference skins):
 
-    reference_proofs.py            probes/l35-inputs.json, l35-keys.json, l35-props.json and l35-prose.json
+    reference_proofs.py            probes/l35-inputs.json, l35-keys.json, l35-props.json, l35-prose.json and l38-proofs.json
 
 Each condition holds for any track, playing or paused, on the desktop with no room, party or guest DJ: it is the range or
 the relation language.md gives the name, so a name the engine lacks, or fills with another kind of value, is red."""
@@ -162,6 +162,45 @@ def props():
                 program="state float a; state float b; state int pick;\nvoid main() { }\n")
 
 
+def library():
+    """Level 38: the playing album and artist, a list's entries and keys, a screen's, and a drag over a list. No key is pressed."""
+    checks = {
+        "album_counts": "album.discs >= 0 && (album.tracks == 0) == (album.discs == 0) && album.tracks >= album.discs",
+        "album_length": "album.duration >= 0.0 && (album.tracks > 0 || album.duration == 0.0)",
+        "album_year": "album.year >= 0", "artist_albums": "artist.albums >= 0 && (album.tracks == 0 || artist.albums > 0)",
+        "owner_ratings": "album.rating >= -1 && album.rating <= 10 && artist.rating >= -1 && artist.rating <= 10",
+        "found_tracks": "similarTracks.length >= 0 && relatedTracks.length >= 0 && discoverTracks.length >= 0",
+    }
+    cells = [cell(n, 112, 26, [label(n)], f"=t_{n} ? #00ff00 : #ff0000", paddingTop=8, paddingLeft=4) for n in checks]
+
+    def key(action, **more):
+        return {"type": "button", "action": action, "label": action, "fill": "#c02020", "style": {"width": 24, "height": 24}, **more}
+
+    def made(name, *nodes, **style):
+        return cell(name, 150, 92, [label(name, height=16, marginTop=4), *nodes], alignItems="center", **style)
+
+    def entries(item, **more):
+        return {"type": "repeat", "of": "lists.mine", "count": 2, "item": item, "style": {"width": 130, "height": 60}, **more}
+    line = {"flexDirection": "row", "gap": 4, "height": 26}
+    shelf = {"type": "box", "browse": "lists.mine", "step": 40, "fill": "#a0a0a0", "style": {"width": 130, "height": 28, "marginTop": 2}}
+    cells += [
+        made("entry_keys", entries({"type": "box", "style": line, "children": [key(a) for a in ("play", "playNext", "addToQueue", "open")]})),
+        made("picked_keys", {"type": "box", "style": line, "children": [key(a) for a in ("play:picked", "playNext:picked", "addToQueue:picked")]},
+             {"type": "box", "style": line, "children": [key(a) for a in ("show:page", "back", "unpick")]}),
+        made("rate_keys", {"type": "box", "style": line, "children": [key(a) for a in ("rateAlbum", "rateAlbum:8", "rateArtist", "rateArtist:8")]}),
+        made("entry_tracks", entries({"type": "text", "size": 11, "color": "#202020", "lines": 1, "text": "{item.title} {item.year}[ · {item.tracks}]"})),
+        made("shelves", {**shelf, "snap": False}, {**shelf, "picks": True}),
+        made("drag_across", {"type": "box", "drag": True, "axis": "x", "fill": "#2060c0", "style": {"width": 60, "height": 60}}),
+        {**made("f_owner_stars", *({"type": "rating", "for": who, "size": 12, "color": "#c02020", "track": "#808080"} for who in ("album", "artist")))},
+        {**made("f_found", *({"type": "repeat", "of": of, "count": 1, "item": {"type": "text", "text": "{item.title}", "size": 11, "color": "#202020", "lines": 1}}
+                             for of in ("similarTracks", "relatedTracks", "discoverTracks")))},
+    ]
+    return skin("Reference 38 Proofs", cells, lists={"mine": {"of": "albums", "by": "artist", "sort": "title"}}, screens={"page": {"seconds": 0.4}},
+                program="".join(f"out bool t_{n};\n" for n in checks)
+                + 'void onTap(Tap t) { if (picked.depth > 0) { skin.back(); } else { skin.show("page"); skin.play(); } }\n'
+                + "void main() {\n" + "".join(f"  t_{n} = {c};\n" for n, c in checks.items()) + "}\n")
+
+
 def prose():
     """The names skins.md gives in its prose only, and the queue's column: `below` beside the player."""
     box = lambda w, h, fill="#c02020", **k: {"type": "box", "fill": fill, "style": {"width": w, "height": h}, **k}
@@ -204,6 +243,11 @@ def atlas():
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
+def write(name, made):
+    (PROBES / f"{name}.json").write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n")
+    print(name, len(made["root"]["children"]), "cells")
+
+
 if __name__ == "__main__":
     (PROBES / ATLAS).parent.mkdir(exist_ok=True)
     (PROBES / ATLAS).write_bytes(atlas())
@@ -212,5 +256,5 @@ if __name__ == "__main__":
         out.setnchannels(1); out.setsampwidth(2); out.setframerate(44100)
         out.writeframes(b"".join(struct.pack("<h", int(6000 * (1 - i / 882) * (1 if i // 22 % 2 else -1))) for i in range(882)))
     for name, made in (("inputs", inputs()), ("keys", keys()), ("props", props()), ("prose", prose())):
-        (PROBES / f"l35-{name}.json").write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n")
-        print(f"l35-{name}", len(made["root"]["children"]), "cells")
+        write(f"l35-{name}", made)
+    write("l38-proofs", library())

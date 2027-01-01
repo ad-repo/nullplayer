@@ -53,6 +53,26 @@ final class PlexampShelfTests: XCTestCase {
         XCTAssertEqual(settled(try XCTUnwrap(stage.listViews["all"])).at, 4, accuracy: 0.001)
     }
 
+    /// Plexamp's own bar over a browsed list: 7 points wide at its right, in the window's points, and none when all of it shows.
+    func testABrowsedListWithMoreThanShowsHasABar() throws {
+        let list = #"{ "type": "repeat", "of": "lists.all", "browse": true, "count": 10, "style": { "width": 300, "height": 200 }, "item": { "type": "box", "style": { "height": 20 } } }"#
+        func pixel(_ stage: PlexampSkinStage, _ x: Int, _ y: Int) throws -> UInt8 {
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 600, height: 600), pixelRatio: 1))
+            let cut = try XCTUnwrap(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)))
+            var out = [UInt8](repeating: 0, count: 4)
+            let c = try XCTUnwrap(CGContext(data: &out, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            c.draw(cut, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return out[0]
+        }
+        let long = try stage(list, entries: 40), short = try stage(list, entries: 5)
+        for s in [long, short] { try draw(s) }
+        let thumb = try pixel(long, 296, 20), track = try pixel(long, 296, 150), beside = try pixel(long, 290, 20)
+        XCTAssertGreaterThan(thumb, track)
+        XCTAssertGreaterThan(track, beside)
+        XCTAssertEqual(try pixel(short, 296, 20), try pixel(short, 290, 20), "no bar")
+    }
+
     func testAShelfThatDoesNotSnapStaysWhereItIsLeft() throws {
         let stage = try stage(shelf(#", "snap": false"#), entries: 100)
         try draw(stage)

@@ -52,6 +52,9 @@ extension PlexampSceneNode {
         return (node.properties["drag"] as? NSNumber).map(\.intValue).flatMap { $0 >= 1 ? $0 : nil }
     }
 
+    /// Whether it takes only sideways drags where a list lies under it, and a trackpad's sideways swipes (`"axis": "x"`).
+    var dragsAcross: Bool { dragID != nil && node.properties["axis"] as? String == "x" }
+
     /// The pointer's look over it (skins.md: `cursor`): its own, or else a control's or a drag's; nil to leave it to what it is in.
     var cursor: String? {
         if isOutOfReach { return nil }

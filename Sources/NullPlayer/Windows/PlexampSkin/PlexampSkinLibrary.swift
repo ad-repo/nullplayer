@@ -44,7 +44,10 @@ final class PlexampSkinLibrary {
     private var loads: [String: Task<Void, Never>] = [:]
     private var covered: [String: Range<Int>] = [:]
     /// The most a list that isn't browsed holds.
-    static let most = 200
+    nonisolated static let most = 200
+    /// The most of a whole library's songs one that is browsed holds.
+    // ponytail: read at once; Plexamp reads on as the listener gets there, however many there are.
+    private static let mostSongs = 5000
 
     isolated deinit {
         library?.cancel()
@@ -113,8 +116,8 @@ final class PlexampSkinLibrary {
         func part(_ by: String) -> String? {
             switch by {
             case "picked": return request.of.lazy.compactMap { Self.pick(for: $0, in: self.picks.map(\.item)) }.first.map { "picked|" + $0.id }
-            // A song's genre is all the list holds of it, so another song of it is the same list.
-            case "track": return "\(by)|\(now.genre)"
+            // Without its id a song's genre is all the list holds of it, so another song of it is the same list.
+            case "track": return "\(by)|\(now.plexKey.isEmpty ? now.genre : now.plexKey)"
             default: return "\(by)|\(now.artist)|\(now.album)"
             }
         }
@@ -127,7 +130,8 @@ final class PlexampSkinLibrary {
         let playing = playing
         do {
             guard let source else { return }
-            let made = try await Self.make(request, playing: playing, picks: picks.map(\.item), from: whole(source))
+            let made = try await Self.make(request, playing: playing, picks: picks.map(\.item), from: whole(source),
+                                           songs: browsed.contains(name) ? Self.mostSongs : Self.most)
             guard !Task.isCancelled else { return }
             guard let made else {
                 items[name] = nil
@@ -234,7 +238,7 @@ final class PlexampSkinLibrary {
             return all.map { a in
                 Item(id: a.id, title: a.title, artist: a.parentTitle ?? "", year: a.year, tracks: a.trackCount,
                       rating: a.userRating.map { Int($0.rounded()) } ?? -1, plays: .init(count: a.viewCount ?? 0, last: a.lastViewedAt), added: a.addedAt?.timeIntervalSince1970 ?? 0,
-                      genre: a.genre, playable: .plexAlbum(a),
+                      genre: a.genre, playable: .plexAlbum(a), sortTitle: a.titleSort ?? a.title,
                       track: standIn(a.title, a.parentTitle) { .init(url: $0, title: $1, artist: $2, album: $1, plexRatingKey: a.id, plexServerId: server, artworkThumb: a.thumb) })
             }
         case .subsonic(let server):

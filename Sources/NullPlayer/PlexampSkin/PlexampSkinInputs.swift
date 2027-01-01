@@ -47,6 +47,8 @@ struct PlexampSkinInputs {
         t.append(("playingFrom", .record(["title": .string(""), "kind": .string("")])))
         t.append(("track", .record(["title": .string(""), "artist": .string(""), "album": .string(""),
                                     "addedBy": .string(""), "dj": .string(""), "number": .float(0), "disc": .float(0)])))
+        t.append(("album", .record(["discs": .int(0), "tracks": .int(0), "year": .int(0), "duration": .float(0), "rating": .int(-1)])))
+        t.append(("artist", .record(["albums": .int(0), "rating": .int(-1)])))
         t.append(("drag", .record(["held": .bool(false), "ended": .bool(false), "id": .int(0), "node": .node(-1),
                                    "pos": .vector(.zero, 2), "start": .vector(.zero, 2), "uv": .vector(.zero, 2),
                                    "velocity": .vector(.zero, 2)])))
@@ -57,7 +59,7 @@ struct PlexampSkinInputs {
     static func player(reducedMotion: Bool) -> PlexampValue { .record(["reducedMotion": .bool(reducedMotion), "guestDj": .string("")]) }
     static let dotted: Set<String> = ["reducedMotion", "guestDj"]
     /// Those with a dot already, which `player.` doesn't go before (Plexamp 5.1.0-beta.6 refuses `player.track.title`).
-    static let undotted: Set<String> = ["player", "playingFrom", "lists", "picked", "screens", "track", "drag"]
+    static let undotted: Set<String> = ["player", "playingFrom", "lists", "picked", "screens", "track", "album", "artist", "drag"]
 
     static let slots: [String: Int] = {
         var s: [String: Int] = [:]

@@ -19,6 +19,10 @@ extension PlexampSkinLibrary {
         /// What the play keys queue; an artist has its albums instead, and a genre, which has them too, only opens.
         var playable = LibraryPlayable.tracks([])
         var members: [Item] = []
+        /// Asks the server for them, of a tag it is only known to have.
+        var fetchMembers: (() async throws -> [Item])?
+        /// Its place among titles, where its source gives one of its own.
+        var sortTitle: String?
         /// A track that stands for it, which has its cover and its place in the browser; made with the album, off the main thread.
         let track: Track?
 
@@ -38,15 +42,15 @@ extension PlexampSkinLibrary {
         }
 
         /// An artist or a genre, from its albums.
-        static func group(_ kind: Kind, _ title: String, of albums: [Item]) -> Item {
-            Item(kind: kind, id: "\(kind)|\(title)", title: title, artist: kind == .artist ? title : "", year: nil, tracks: 0, rating: -1,
+        static func group(_ kind: Kind, _ title: String, of albums: [Item], id: String? = nil) -> Item {
+            Item(kind: kind, id: id ?? "\(kind)|\(title)", title: title, artist: kind == .artist ? title : "", year: nil, tracks: 0, rating: -1,
                  plays: .init(count: albums.reduce(0) { $0 + $1.plays.count }, last: albums.compactMap(\.plays.last).max()),
                  added: albums.map(\.added).max() ?? 0, members: albums, track: kind == .artist ? albums.first { $0.track != nil }?.track : nil)
         }
 
-        static func song(_ t: Track, year: Int?) -> Item {
+        static func song(_ t: Track, year: Int?, rating: Int = -1, plays: PlexampPlays = .init(), added: Double = 0) -> Item {
             Item(kind: .track, id: t.plexRatingKey ?? t.url.absoluteString, title: t.title, artist: t.artist ?? "", album: t.album ?? "", year: year,
-                 tracks: 0, rating: -1, plays: .init(), added: 0, genre: t.genre, playable: .tracks([t]), track: t)
+                 tracks: 0, rating: rating, plays: plays, added: added, genre: t.genre, playable: .tracks([t]), track: t)
         }
 
         var entry: PlexampLibraryList.Entry {
@@ -57,36 +61,64 @@ extension PlexampSkinLibrary {
     /// The playing song, by its names.
     struct Playing: Equatable {
         var album = "", artist = "", song = "", genre = ""
+        /// Its id on the Plex server the browser shows; empty for any other song.
+        var plexKey = ""
 
         init(album: String, artist: String, song: String = "", genre: String = "") { (self.album, self.artist, self.song, self.genre) = (album, artist, song, genre) }
-        init(_ t: Track) { self.init(album: t.album ?? "", artist: t.artist ?? "", song: t.title, genre: t.genre ?? "") }
+        @MainActor
+        init(_ t: Track) {
+            self.init(album: t.album ?? "", artist: t.artist ?? "", song: t.title, genre: t.genre ?? "")
+            if let key = t.plexRatingKey, PlexampSkinOwners.isReachable(t) { plexKey = key }
+        }
     }
 
     // MARK: - What a list holds
 
     /// The entries of a list: the first of its `by` with anything in it, each with the first of its `of`; nil for one that can't be had here.
-    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item], from all: [Item]) async throws -> [Item]? {
+    /// `songs`: the most it takes of a whole library's.
+    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item], from all: [Item], songs: Int = most) async throws -> [Item]? {
         let current = place(of: playing, in: all).map { all[$0] }
-        if let similar = request.similar {
-            // ponytail: only albums like an album; similar artists aren't asked of Plex, so that list reads unavailable (PLEXAMP_TASKS P62).
-            guard request.of.contains("albums"), similar == "album", let current, case .plexAlbum = current.playable,
-                  let client = PlexManager.shared.serverClient else { return nil }
-            let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            return try await client.fetchAlbums(similarTo: current.id, limit: most).compactMap { byID[$0.id] }
-        }
+        if request.similar != nil { return try await plexSimilar(request, to: current, from: all) }
         var made: [Item]?
         for by in request.by.isEmpty ? [""] : request.by {
             for kind in request.of {
-                guard let found = try await entries(kind, by: by, playing: playing, current: current, picks: picks, from: all) else { continue }
-                made = sorted(found, by: request.sort)
+                let found: [Item]?
+                if kind == "tracks", by.isEmpty {
+                    found = try await wholeLibrarySongs(sort: request.sort, most: songs, from: all)
+                } else if let tags = try await plexTags(kind, by: by, playing: playing, current: current, pick: pick(for: kind, in: picks), from: all) {
+                    found = tags
+                } else {
+                    found = try await entries(kind, by: by, playing: playing, current: current, picks: picks, from: all)
+                }
+                guard let found else { continue }
+                made = sorted(found, by: request.sort ?? order(of: kind, by: by, pick: pick(for: kind, in: picks)))
                 if !found.isEmpty { return made }
             }
         }
         return made
     }
 
-    /// One kind of entry of one thing; nil where that can't be had: no source's styles or moods are read, nor every song of a library.
-    // ponytail: a song's or an album's one genre, as the sources' models keep it, where Plex can have several.
+    /// Every song of the library, cut to `most`; nil for a source that has no list of them.
+    // ponytail: Subsonic, Jellyfin and Emby aren't asked for theirs (PLEXAMP_TASKS P80).
+    private static func wholeLibrarySongs(sort: String?, most: Int, from all: [Item]) async throws -> [Item]? {
+        guard case .localAlbum? = all.first?.playable else { return try await plexSongs(sort: sort, most: most, from: all) }
+        return await Task.detached {
+            // A song's plays are what `play_events` records: playback writes no others.
+            let plays = MediaLibraryStore.shared.localSongPlayTotals()
+            let songs = MediaLibrary.shared.tracksSnapshot.map { t in
+                let total = plays[t.url.absoluteString]
+                return Item.song(t.toTrack(), year: t.year, rating: t.rating ?? -1, plays: .init(count: total?.count ?? 0, last: total?.last), added: t.dateAdded.timeIntervalSince1970)
+            }
+            return leadingSongs(songs, sort: sort, most: most)
+        }.value
+    }
+
+    /// The first `most` of a library's songs in the order `sort` names, title order when it names none: the songs are cut before a list sorts them.
+    nonisolated static func leadingSongs(_ songs: [Item], sort: String?, most: Int) -> [Item] {
+        Array(sorted(songs, by: sort ?? "title").prefix(most))
+    }
+
+    /// One kind of entry of one thing, from the albums at hand; nil where that can't be had: only Plex's styles and moods are (`plexTags`).
     private static func entries(_ kind: String, by: String, playing: Playing?, current: Item?, picks: [Item], from all: [Item]) async throws -> [Item]? {
         if by == "track" {
             guard kind == "genres", let genre = playing?.genre else { return nil }
@@ -102,16 +134,14 @@ extension PlexampSkinLibrary {
         case "album": albums = current.map { [$0] } ?? []
         case "picked":
             guard let pick = pick(for: kind, in: picks) else { return [] }
-            albums = pick.kind == .album ? [pick] : pick.members
+            albums = pick.kind == .album ? [pick] : try await pick.fetchMembers?() ?? pick.members
         default: return nil
         }
         switch kind {
         case "albums": return albums
         case "artists": return groups(.artist, albums) { $0.artist }
         case "genres": return groups(.tag, albums) { $0.genre ?? "" }
-        case "tracks":
-            guard !by.isEmpty else { return nil }
-            return try await Item.songs(of: albums, most: most)
+        case "tracks": return try await Item.songs(of: albums, most: most)
         default: return nil
         }
     }
@@ -132,16 +162,37 @@ extension PlexampSkinLibrary {
     private static func groups(_ kind: Item.Kind, _ albums: [Item], name: (Item) -> String) -> [Item] {
         Dictionary(grouping: albums.filter { !name($0).isEmpty }) { name($0).lowercased() }.values
             .map { .group(kind, name($0[0]), of: $0) }
-            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            .sorted { LibraryTextSorter.areInOrder($0.title, $1.title, ascending: true) }
     }
 
     private static func same(_ a: String, _ b: String) -> Bool { a.caseInsensitiveCompare(b) == .orderedSame }
 
-    static func sorted(_ items: [Item], by sort: String?) -> [Item] {
+    /// The order of a list that names none, as in Plexamp 5.1.0-beta.6: titles, an artist's newest albums first, and the rest as they
+    /// come (an album's songs, and groups, which are in order already).
+    private static func order(of kind: String, by: String, pick: Item?) -> String? {
+        let isArtist = by == "artist" || by == "picked" && pick?.kind == .artist
+        switch kind {
+        case "albums": return isArtist ? "newest" : "title"
+        case "tracks": return isArtist || by.isEmpty ? "title" : nil
+        default: return nil
+        }
+    }
+
+    nonisolated static func sorted(_ items: [Item], by sort: String?) -> [Item] {
         switch sort {
         case "added": return items.sorted { $0.added > $1.added }
-        case "title": return items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-        case "year": return items.sorted { ($0.year ?? .max) < ($1.year ?? .max) }
+        case "title":
+            return items.sorted { a, b in
+                LibraryTextSorter.compare(a.sortTitle ?? LibraryTextSorter.normalized(a.title), b.sortTitle ?? LibraryTextSorter.normalized(b.title), ignoreLeadingArticles: false) == .orderedAscending
+            }
+        // One without a year comes first, as in Plexamp.
+        case "year": return items.sorted { ($0.year ?? 0) < ($1.year ?? 0) }
+        case "newest":
+            // Newest year first; a year's items keep the title order they came in, which their offsets record.
+            return sorted(items, by: "title").enumerated().sorted { a, b in
+                let (x, y) = (a.element.year ?? 0, b.element.year ?? 0)
+                return x != y ? x > y : a.offset < b.offset
+            }.map(\.element)
         case "rating": return items.sorted { $0.rating > $1.rating }
         case "plays": return items.sorted { $0.plays.count > $1.plays.count }
         case "played": return items.sorted { $0.plays.last ?? .distantPast > $1.plays.last ?? .distantPast }

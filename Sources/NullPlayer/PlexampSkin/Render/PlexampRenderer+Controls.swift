@@ -64,8 +64,15 @@ extension PlexampRenderer {
         ctx.fillPath()
     }
 
+    /// The rating a node shows: its list entry's, else its owner's input, else the track's. An entry's wins whatever the node's `for`.
+    private func ratingValue(for owner: PlexampRated, _ n: PlexampSceneNode) -> Double {
+        guard let source = n.entry ?? (owner == .track ? nil : machine.inputs[owner.rawValue]) else { return machine.inputs["rating"].number }
+        return PlexampBuiltins.member(source, "rating").number
+    }
+
     func drawRating(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
-        let rating = n.entry.map { PlexampBuiltins.member($0, "rating").number } ?? machine.inputs["rating"].number
+        let owner = (n.node.properties["for"] as? String).flatMap(PlexampRated.init) ?? .track
+        let rating = ratingValue(for: owner, n)
         guard rating > 0 else { return }
         let style = Int(machine.inputs["ratingStyle"].number)
         let lit = color(n, "color") ?? 0xFFFF_FFFF
@@ -90,6 +97,25 @@ extension PlexampRenderer {
             ctx.addPath(star); ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
             ctx.restoreGState()
         }
+    }
+
+    /// The bar Plexamp draws of its own along a browsed list with more than shows: at its right or its foot, in the window's
+    /// points whatever the skin's scale (measured in Plexamp 5.1.0-beta.6).
+    func drawScrollBar(_ n: PlexampSceneNode, _ ctx: CGContext) {
+        guard let (share, page) = n.scrolled else { return }
+        let point = 1 / max(windowScale, 0.01), least = 17 * point, f = n.frame, isAcross = n.node.browsesAcross
+        let width = isAcross ? least : 7 * point, length = isAcross ? f.width : f.height
+        let thumb = min(length, max(least, length * page)), at = share * (length - thumb)
+        func bar(_ start: CGFloat, _ length: CGFloat, white alpha: CGFloat) {
+            let r = isAcross ? CGRect(x: f.minX + start, y: f.maxY - width, width: length, height: width)
+                : CGRect(x: f.maxX - width, y: f.minY + start, width: width, height: length)
+            let radius = min(width, length) / 2
+            ctx.addPath(CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            ctx.setFillColor(CGColor(gray: 1, alpha: alpha))
+            ctx.fillPath()
+        }
+        bar(0, length, white: 0.1)
+        bar(at, thumb, white: 0.3)
     }
 
     private static func star(in r: CGRect) -> CGPath {

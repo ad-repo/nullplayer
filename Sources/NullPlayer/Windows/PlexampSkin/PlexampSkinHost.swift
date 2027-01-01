@@ -70,6 +70,7 @@ final class PlexampSkinHost {
     private var peakFalls = [Double](repeating: 0, count: 64)
     private let details = PlexampSkinTrackDetails()
     let lyrics = PlexampSkinLyrics()
+    let owners = PlexampSkinOwners()
     /// Whether the skin reads how often its rows were played, and that by track.
     var readsPlays = false
     private var plays: [UUID: PlexampPlays] = [:]
@@ -154,6 +155,7 @@ final class PlexampSkinHost {
         let track = engine.currentTrack
         details.onChange = onContentChange
         details.follow(track)
+        owners.follow(track, onChange: onContentChange)
         let library = details.current
         // The server's length where it keeps one, as Plexamp shows it, else the decoded one.
         let duration = track == nil ? 0 : library.duration > 0 ? library.duration : max(0, engine.duration.isFinite ? engine.duration : 0)
@@ -295,6 +297,7 @@ final class PlexampSkinHost {
         machine.inputs["track"] = .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
                               "number": .float(Double(library.trackNumber)), "disc": .float(Double(library.discNumber))])
+        owners.setInputs(machine)
         machine.inputs["playingFrom"] = .record(["title": .string(playingFrom.title), "kind": .string(playingFrom.kind)])
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
         for hidden in ["roomControl", "djControl"] { machine.inputs[hidden] = .int(2) }
@@ -460,6 +463,10 @@ final class PlexampSkinHost {
         return true
     }
 
+    private func rate(_ rated: PlexampRated, _ change: (Int?) -> Int?) -> Bool {
+        rated == .track ? rate(change) : owners.rate(rated, change)
+    }
+
     /// How long a dial's step of the rating waits for the dial to stop: longer than the pause between two of its steps.
     private static let ratingSettle = Duration.seconds(0.6)
 
@@ -618,8 +625,8 @@ final class PlexampSkinHost {
         case .playEntry(let index):
             guard engine.playlist.indices.contains(index) else { return false }
             engine.playTrack(at: index)
-        case .stepRating: return rate(PlexampSkinRating.stepped)
-        case .setRating(let n): return rate { PlexampSkinRating.set(n, current: $0) }
+        case .stepRating(let rated): return rate(rated, PlexampSkinRating.stepped)
+        case .setRating(let n, let rated): return rate(rated) { PlexampSkinRating.set(n, current: $0) }
         case .endFormat: UserDefaults.standard.set(!showsRemaining, forKey: Self.endFormatKey)
         case .menu: menuAt(nil)
         case .outputs: menuAt(ContextMenuBuilder.buildOutputDevicesMenu())

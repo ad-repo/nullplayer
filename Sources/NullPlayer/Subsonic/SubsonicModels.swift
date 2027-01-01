@@ -47,6 +47,7 @@ struct SubsonicArtist: Identifiable, Equatable {
     let coverArt: String?        // Cover art ID for artwork URL
     let artistImageUrl: String?  // Direct URL to artist image (Navidrome)
     let starred: Date?           // Date when starred (favorited)
+    var userRating: Int? = nil     // User rating [1-5], nil if unrated or not asked for
     var indexLetter: String? = nil // The index bucket letter from getArtists (e.g. "T" for "The Atlas Moth")
 }
 
@@ -275,6 +276,7 @@ struct SubsonicArtistResponse: Decodable {
         let artistImageUrl: String?
         let albumCount: Int?
         let starred: String?
+        let userRating: Int?
         let album: [AlbumDTO]?
     }
 }
