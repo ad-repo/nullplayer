@@ -58,7 +58,7 @@ final class PlexampSkinLanguageTests: XCTestCase {
         out int half;
         void main() {
             color local[2];
-            inks[1] = #e4571b; inks[2] = float4(0.0, 1.0, 0.0, 1.0); counts[0] = 7; flags[1] = true; v[1] = 0.5;
+            inks[1] = #e4571b; inks[2] = float4(0.0, 1.0, 0.0, 1.0); counts[0] = 7; counts[1] = 2000000001; flags[1] = true; v[1] = 0.5;
             local[0] = inks[1];
             ink = local[0]; mixed = skin.mixc(inks[1], #e4571b, 0.5); half = counts[0] / 2;
         }
@@ -68,6 +68,7 @@ final class PlexampSkinLanguageTests: XCTestCase {
         XCTAssertEqual(m["mixed"], .color(0xFFE4_571B))
         XCTAssertEqual(try eval("inks[2]", m), .color(0xFF00_FF00), "a float4 packs itself")
         XCTAssertEqual(m["half"], .int(3), "an int divides as one")
+        XCTAssertEqual(try eval("counts[1]", m), .int(2_000_000_001), "kept whole")
         XCTAssertEqual(try eval("flags[1] == true", m), .bool(true))
         XCTAssertEqual(try eval("v[1]", m), .float(0.5))
     }
