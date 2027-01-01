@@ -28,6 +28,8 @@
 - **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).
 - **Plexamp skins:** swiping to the queue is smooth on heavy skins, where Bleeding Edge drew about 4 frames a second, and pulling
   the player down no longer shows a black bar above it (#1369).
+- **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
+  behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).
 - **Plexamp skins remember what you switch with their buttons.** In many skins, buttons that change the skin itself, such
   as one that shows the cover in place of the plots or picks a colour scheme, now stay as you left them after a restart

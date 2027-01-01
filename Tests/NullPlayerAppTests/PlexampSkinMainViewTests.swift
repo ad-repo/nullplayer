@@ -124,4 +124,48 @@ final class PlexampSkinMainViewTests: XCTestCase {
             view.drawFrame(waiting: true)
         }
     }
+
+    /// `opens` goes up each time the player comes into view in its window (shown, restored, uncovered), and follows the view
+    /// to another window. A test process gets no occlusion change from the window server, so it is posted here.
+    func testOpensCountsEachTimeThePlayerComesIntoItsWindow() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 960, height: 640))
+        let skin = try PlexampSkinDefault.skin()
+        view.skin = skin
+        func opens() -> Int {
+            view.drawFrame(waiting: true)
+            return skin.machine.inputs["opens"].whole
+        }
+        func window() -> NSWindow {
+            let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        func showAndAwait(_ window: NSWindow) throws {
+            window.orderFront(nil)
+            let end = Date() + 2
+            while !window.occlusionState.contains(.visible), Date() < end { RunLoop.main.run(until: Date() + 0.01) }
+            try XCTSkipUnless(window.occlusionState.contains(.visible), "no window server to show a window in this run")
+        }
+        func occlusionChanged(_ window: NSWindow) {
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        }
+        let first = window(), second = window()
+        defer { first.orderOut(nil); second.orderOut(nil) }
+
+        first.contentView = view
+        XCTAssertEqual(opens(), 0, "hidden in its window yet")
+        second.contentView = view
+        XCTAssertEqual(opens(), 0, "moved to a window that is not shown")
+
+        // The window it left no longer counts, though it is shown.
+        try showAndAwait(first)
+        occlusionChanged(first)
+        XCTAssertEqual(opens(), 0, "the window it left")
+
+        try showAndAwait(second)
+        occlusionChanged(second)
+        XCTAssertEqual(opens(), 1)
+        occlusionChanged(second)
+        XCTAssertEqual(opens(), 1, "still in view")
+    }
 }
