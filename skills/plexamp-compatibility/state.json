@@ -55,7 +55,7 @@
     "35": {
       "verdict": "no",
       "plexamp": "5.1.0-beta.6",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "why not": [
         "9 missing at level 35 or below",
         "263 unproven at level 35 or below"
@@ -73,7 +73,8 @@
         "P69",
         "P71",
         "P72",
-        "P73"
+        "P73",
+        "P74"
       ]
     }
   }
