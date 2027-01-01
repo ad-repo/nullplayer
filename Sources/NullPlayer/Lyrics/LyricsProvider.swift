@@ -29,18 +29,21 @@ enum LyricsProvider {
         NotificationCenter.default.post(name: answersForgotten, object: nil)
     }
 
-    static func lyrics(for track: Track) async -> Lyrics? {
-        if let cached = cache[track.id] { return cached.lyrics }
-        if let lookup = pending[track.id] { return await lookup.value.lyrics }
+    static func lyrics(for track: Track) async -> Lyrics? { await answer(for: track).lyrics }
+
+    /// The same, telling a track with none from one whose sources couldn't be asked.
+    static func answer(for track: Track) async -> LyricsLookup {
+        if let cached = cache[track.id] { return cached }
+        if let lookup = pending[track.id] { return await lookup.value }
         let generation = cacheGeneration
         let lookup = Task { await resolve(track) }
         pending[track.id] = lookup
         let answer = await lookup.value
         if pending[track.id] == lookup { pending[track.id] = nil }
-        if case .failed = answer { return nil }
-        guard generation == cacheGeneration else { return answer.lyrics }
+        if case .failed = answer { return answer }
+        guard generation == cacheGeneration else { return answer }
         cache[track.id] = answer
-        return answer.lyrics
+        return answer
     }
 
     private static func resolve(_ track: Track) async -> LyricsLookup {

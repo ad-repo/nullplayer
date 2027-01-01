@@ -15,8 +15,13 @@ final class PlexampSkinLyrics {
     /// `found` as a skin reads it, and the track's length it was made for.
     private var made: (lyrics: PlexampLyrics?, duration: Double)?
     private var observer: NSObjectProtocol?
+    /// When the sources couldn't be asked, which is tried again `retry` seconds on.
+    private var failedAt: Date?
+    static let retry: TimeInterval = 60
+    private let ask: @MainActor (Track) async -> LyricsLookup
 
-    init() {
+    init(ask: @escaping @MainActor (Track) async -> LyricsLookup = { await LyricsProvider.answer(for: $0) }) {
+        self.ask = ask
         observer = NotificationCenter.default.addObserver(forName: LyricsProvider.answersForgotten, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.forget() }
         }
@@ -29,20 +34,21 @@ final class PlexampSkinLyrics {
 
     private func forget() {
         lookup?.cancel()
-        (track, found, lookup, made) = (nil, nil, nil, nil)
+        (track, found, lookup, made, failedAt) = (nil, nil, nil, nil, nil)
     }
 
-    /// Looks the track's lyrics up once, and only for a skin that reads any.
-    func follow(_ now: Track?, duration: Double, onChange: (() -> Void)?) {
+    /// Looks the track's lyrics up once, and again a while after its sources couldn't be asked; only for a skin that reads any.
+    func follow(_ now: Track?, duration: Double, at date: Date = Date(), onChange: (() -> Void)?) {
         guard isRead else { return }
-        if now?.id != track?.id {
+        if now?.id != track?.id || failedAt.map({ date.timeIntervalSince($0) >= Self.retry }) == true {
             forget()
             track = now
             if let now {
-                lookup = Task { [weak self] in
-                    let answer = await LyricsProvider.lyrics(for: now)
+                lookup = Task { [weak self, ask] in
+                    let answer = await ask(now)
                     guard !Task.isCancelled, let self else { return }
-                    (self.found, self.made) = (answer, nil)
+                    (self.found, self.made) = (answer.lyrics, nil)
+                    if case .failed = answer { self.failedAt = Date() }
                     onChange?()
                 }
             }

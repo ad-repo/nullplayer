@@ -33,6 +33,38 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertEqual(line.sung(plain.lines[1], in: "Line 1").map(\.lit), [0])
     }
 
+    /// Lyrics whose server couldn't be asked come once it answers, with the same song still on; a song known to have none isn't asked about again.
+    func testAFailedLookupIsTriedAgainAndASettledOneIsNot() async throws {
+        var asked = 0, answer = LyricsLookup.failed
+        let lyrics = PlexampSkinLyrics(ask: { _ in asked += 1; return answer })
+        lyrics.isRead = true
+        let song = Track(url: URL(fileURLWithPath: "/song.mp3"), title: "Song", duration: 60), machine = PlexampMachine()
+        func follow(after seconds: TimeInterval) async -> Double {
+            lyrics.follow(song, duration: 60, at: Date(timeIntervalSinceNow: seconds), onChange: nil)
+            for _ in 0..<20 { await Task.yield() }
+            lyrics.follow(song, duration: 60, onChange: nil)
+            var content = PlexampSkinContent()
+            lyrics.show(at: 11, machine, &content)
+            return machine.inputs["lyrics"].number
+        }
+        _ = await follow(after: 0)
+        _ = await follow(after: 30)
+        XCTAssertEqual(asked, 1, "not at every frame")
+        answer = .found(Lyrics.parse(Self.lines))
+        let shown = await follow(after: 61)
+        XCTAssertEqual(asked, 2)
+        XCTAssertEqual(shown, 1)
+
+        answer = .absent
+        let other = PlexampSkinLyrics(ask: { _ in asked += 1; return answer })
+        other.isRead = true
+        for seconds in [0.0, 61, 200] {
+            other.follow(song, duration: 60, at: Date(timeIntervalSinceNow: seconds), onChange: nil)
+            for _ in 0..<20 { await Task.yield() }
+        }
+        XCTAssertEqual(asked, 3)
+    }
+
     // MARK: - On a stage
 
     private func stage(_ list: String, at time: Double, text: String = PlexampLyricsTests.lines) throws -> PlexampSkinStage {
