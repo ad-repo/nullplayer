@@ -21,9 +21,6 @@ struct PlexampFrameSnapshot {
     let settings: [String: Double]
     /// The `label` and `action` a node writes as an expression, worked out for this frame.
     private let words: [PlexampRenderer.ControlKey: [String: String]]
-    /// The nodes drawn moved from where layout put them, and how (`PlexampRenderer.applyTransform`).
-    private let moves: [ObjectIdentifier: Move]
-    private struct Move { var by: CGPoint, turns: CGFloat, scale: CGFloat }
 
     /// A node's `label` or `action`, as written or as this frame worked it out.
     func text(_ key: String, of n: PlexampSceneNode) -> String? {
@@ -33,10 +30,17 @@ struct PlexampFrameSnapshot {
     /// From where layout put `n` and all in it to where a press finds them. A drag follows a `rotate`; a tap doesn't, and lands
     /// on a turned key's box as it lies unturned (both measured in Plexamp 5.1.0-beta.6).
     func placement(of n: PlexampSceneNode, turned: Bool) -> CGAffineTransform {
-        guard let m = moves[ObjectIdentifier(n)] else { return .identity }
-        return CGAffineTransform(translationX: n.frame.midX + m.by.x, y: n.frame.midY + m.by.y)
-            .rotated(by: turned ? m.turns * 2 * .pi : 0).scaledBy(x: m.scale, y: m.scale)
-            .translatedBy(x: -n.frame.midX, y: -n.frame.midY)
+        n.drawnMove?.transform(about: n.frame, turned: turned) ?? .identity
+    }
+
+    /// Each node with the placement it is drawn through, its ancestors' included, root first.
+    func visitPlaced(_ body: (PlexampSceneNode, CGAffineTransform) -> Void) {
+        func walk(_ n: PlexampSceneNode, _ above: CGAffineTransform) {
+            let t = placement(of: n, turned: false).concatenating(above)
+            body(n, t)
+            n.children.forEach { walk($0, t) }
+        }
+        walk(scene.root, .identity)
     }
 
     /// The last frame `stage` drew; nil before its first.
@@ -55,22 +59,14 @@ struct PlexampFrameSnapshot {
         progress = machine.inputs["progress"].number
         settings = Dictionary(stage.skin.settings.map { ($0.key, machine[$0.key].number) }, uniquingKeysWith: { $1 })
         var words: [PlexampRenderer.ControlKey: [String: String]] = [:]
-        var moves: [ObjectIdentifier: Move] = [:]
         for scene in [scene, stage.lastBelow].compactMap({ $0 }) {
             scene.visit { n in
                 for key in ["label", "action"] where (n.node.properties[key] as? String)?.hasPrefix("=") == true {
-                    machine.externals["item"] = n.entry ?? .void
+                    stage.renderer.bind(n)
                     words[PlexampRenderer.key(n), default: [:]][key] = n.node.value(key, machine: machine)?.text ?? ""
-                }
-                if ["translateX", "translateY", "rotate", "scale"].contains(where: { n.node.properties[$0] != nil }) {
-                    machine.externals["item"] = n.entry ?? .void
-                    func number(_ key: String) -> CGFloat? { n.node.number(key, machine: machine).map { CGFloat($0) } }
-                    moves[ObjectIdentifier(n)] = Move(by: CGPoint(x: number("translateX") ?? 0, y: number("translateY") ?? 0),
-                                                      turns: number("rotate") ?? 0, scale: number("scale") ?? 1)
                 }
             }
         }
         self.words = words
-        self.moves = moves
     }
 }

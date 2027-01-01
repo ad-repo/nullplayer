@@ -147,6 +147,7 @@ final class PlexampSkinMainView: NSView {
             outlining?.cancel()
             shapeShadow.outlineBounds = nil
             motion = shape.motionAsLeft(player: playerSize)
+            if case .drag = gesture { change { PlexampNodeDrag.cancel($0.machine) } }
             gesture = .idle
             // A seek the shape change cancelled leaves no scrub behind (its release never comes).
             host.scrubPosition = nil

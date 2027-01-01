@@ -44,6 +44,13 @@ struct PlexampNodeDrag {
         r["ended"] = .bool(false)
         machine.inputs["drag"] = .record(r)
     }
+
+    /// A drag a shape change cancels is no longer held. Its release never comes, so `onRelease` does not run for it.
+    static func cancel(_ machine: PlexampMachine) {
+        guard case .record(var r) = machine.inputs["drag"] else { return }
+        (r["held"], r["id"], r["node"]) = (.bool(false), .int(0), .node(-1))
+        machine.inputs["drag"] = .record(r)
+    }
 }
 
 extension PlexampSkinMainView {
@@ -88,7 +95,7 @@ extension PlexampSkinMainView {
     }
 
     private static func number(_ key: String, _ d: PlexampNodeDrag, _ stage: PlexampSkinStage) -> Double? {
-        stage.machine.externals["item"] = d.hit.node.entry ?? .void
+        stage.renderer.bind(d.hit.node)
         return d.hit.node.node.number(key, machine: stage.machine)
     }
 }
