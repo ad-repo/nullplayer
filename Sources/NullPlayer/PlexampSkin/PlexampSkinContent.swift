@@ -55,7 +55,8 @@ struct PlexampSkinContent {
     static let swipeArms = 0.4
 
     /// The entry at a position as the language reads it (`queue[i]` and a repeat's `item`).
-    func record(_ index: Int, drawnAt drawn: Int = 0, count: Int = 0) -> PlexampValue {
+    /// `plays`: whether the skin reads the rows' plays (`PlexampSkin.readsPlays`), which cost a calendar each row.
+    func record(_ index: Int, drawnAt drawn: Int = 0, count: Int = 0, plays: Bool = false) -> PlexampValue {
         guard let e = entry(at: index) else {
             return .record(["albumId": .float(0), "artistId": .float(0), "rating": .float(-1), "title": .string(""),
                             "artist": .string(""), "album": .string(""), "addedBy": .string("")].merging(PlexampPlays().fields()) { $1 })
@@ -76,6 +77,6 @@ struct PlexampSkinContent {
             "swipe": .float(swiped.share), "swipeX": .float(swiped.x), "swipeArmed": .bool(swiped.share <= -Self.swipeArms),
             "held": .bool(held?.index == index),
             "queueIndex": .int(index),
-        ].merging(e.plays.fields()) { $1 })
+        ].merging(plays ? e.plays.fields() : [:]) { $1 })
     }
 }

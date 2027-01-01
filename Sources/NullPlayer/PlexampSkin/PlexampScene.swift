@@ -331,7 +331,7 @@ final class PlexampScene {
         // Only the loaded entries can be drawn.
         let indices = Self.places(node, current: content.current ?? 0, within: content.positions, machine: machine)
         return indices.enumerated().map { drawn, index in
-            let entry = content.record(index, drawnAt: drawn, count: indices.count)
+            let entry = content.record(index, drawnAt: drawn, count: indices.count, plays: skin.readsPlays)
             return index == hoveredEntry ? PlexampBuiltins.setMember(entry, "hovered", .bool(true)) : entry
         }
     }
@@ -368,7 +368,7 @@ final class PlexampScene {
             let held = libraryRows[name] ?? first..<last + 1
             libraryRows[name] = min(held.lowerBound, first)..<max(held.upperBound, last + 1)
         }
-        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count), i, list.entries[i].id) }
+        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count, plays: skin.readsPlays), i, list.entries[i].id) }
     }
 
     /// Notes the lists a node reads: one that shows, or that waits for its own list alone (language.md § *When it loads*).
@@ -424,7 +424,7 @@ final class PlexampScene {
 extension PlexampSceneNode {
     fileprivate func measure(width: CGFloat?) -> YGSize {
         // A text that slides is set whole, however narrow its box: what runs past the box is what there is to slide.
-        let layout = PlexampText.layout(textWords, textStyle, maxWidth: node.properties["scroll"] is String ? nil : width)
+        let layout = PlexampText.layout(textWords, textStyle, maxWidth: node.scrolls ? nil : width)
         text = layout
         return YGSize(width: Float(width.map { min(layout.size.width, $0) } ?? layout.size.width), height: Float(layout.size.height))
     }

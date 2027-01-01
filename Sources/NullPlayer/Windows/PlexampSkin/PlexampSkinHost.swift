@@ -189,7 +189,8 @@ final class PlexampSkinHost {
             return self?.covers[Self.coverKey($0)]?.image
         }
         loadPictures(m)
-        machine.queueEntry = { content.record($0) }
+        let plays = readsPlays
+        machine.queueEntry = { content.record($0, plays: plays) }
         return content
     }
 

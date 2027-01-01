@@ -210,4 +210,12 @@ final class PlexampQueueTests: XCTestCase {
         content.swipe = (index: 2, x: -60, width: 300)
         XCTAssertFalse(PlexampBuiltins.member(content.record(2), "swipeArmed").truth, "a fifth: not yet")
     }
+
+    /// A row carries its plays only for a skin that reads them (`PlexampSkin.readsPlays`), as each row costs a calendar to make.
+    func testARowHasItsPlaysOnlyWhenTheSkinReadsThem() {
+        var content = PlexampSkinContent()
+        content.queue = [PlexampSkinContent.Entry(title: "t", plays: PlexampPlays(count: 3, last: nil))]
+        XCTAssertEqual(PlexampBuiltins.member(content.record(0), "plays").whole, 0)
+        XCTAssertEqual(PlexampBuiltins.member(content.record(0, plays: true), "plays").whole, 3)
+    }
 }

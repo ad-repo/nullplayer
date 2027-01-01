@@ -40,7 +40,7 @@ struct PlexampLibraryList {
     var current = -1
 
     /// The entry as `item` reads it.
-    func record(_ index: Int, drawnAt drawn: Int, count: Int) -> PlexampValue {
+    func record(_ index: Int, drawnAt drawn: Int, count: Int, plays: Bool = false) -> PlexampValue {
         let e = entries[index], rel = index - max(0, current)
         return .record([
             "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.title),
@@ -48,7 +48,7 @@ struct PlexampLibraryList {
             "albumId": .float(PlexampBuiltins.stableHash(e.title)), "artistId": .float(PlexampBuiltins.stableHash(e.artist)),
             "kind": .int(2), "index": .int(drawn), "rel": .int(rel), "at": .float(Double(rel)), "count": .int(count),
             "current": .bool(index == current), "ready": .bool(true), "hovered": .bool(false), "appear": .float(1),
-        ].merging(e.plays.fields()) { $1 })
+        ].merging(plays ? e.plays.fields() : [:]) { $1 })
     }
 
     /// What `lists.<name>` reads, `view` being how far it is scrolled.
