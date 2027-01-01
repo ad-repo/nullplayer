@@ -63,6 +63,14 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try firstText(empty).links, [])
     }
 
+    func testTheSpacesAtATextsEndsAreDropped() throws {
+        for links in [true, false] {
+            let stage = try stage([text("{guestDjName} by  {artist}  ", ["links": links])])
+            try draw(stage)
+            XCTAssertEqual(try firstText(stage).textWords, "by  The Tidewater Band")
+        }
+    }
+
     func testACutLinkEndsBeforeItsEllipsis() throws {
         let stage = try stage([text("{title}", ["links": true, "style": ["position": "absolute", "left": 0, "top": 0, "width": 70, "height": 30]])])
         try draw(stage)
