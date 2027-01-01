@@ -45,6 +45,13 @@ final class CenterStackWindowTests: XCTestCase {
 
     /// The stack orders are permutations, so a new feature joins them by existing — the repair, the
     /// UI Size reflow and Snap To Default never skip it.
+    /// The Classic stack repairs run over Classic, Cube and `.wal` windows only; a family with its own
+    /// runtime keeps its skin-owned window's size.
+    func testOnlyClassicCubeAndWalRunTheClassicStackRepair() {
+        XCTAssertEqual(PlayerUIControllerFamily.allCases.filter(\.repairsClassicStack),
+                       [.classic, .winampModern, .cube])
+    }
+
     func testStackOrdersCoverEveryKindOnce() {
         XCTAssertEqual(Feature.stackOrder.count, Feature.allCases.count)
         XCTAssertEqual(Set(Feature.stackOrder), Set(Feature.allCases))

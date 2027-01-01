@@ -5913,31 +5913,11 @@ class WindowManager {
         return max(min(height, available), mainFrame.height)
     }
 
-    /// Whether the Classic stack repairs, this self-heal and the one after a relaunch
-    /// (`AppStateManager`), run over the player that is up.
-    ///
-    /// **A `.wmz` window's size is the skin's, and this repair is Classic's floor (W213).**
-    /// `isRunningModernUI` answers false for the WMP controller, so the whole Classic stack
-    /// repair ran over a borderless skin window — and its first act is to grow the main window
-    /// to `Skin.mainWindowSize.height`, which is Classic's, not the one the `.wmz` authored.
-    /// Reported 2026-09-17 as a bar spectrum hanging off the bottom of `circle`: its 192x82
-    /// player came back **192x145** on the mouse-up of the first click, because `mouseDown` on
-    /// bare artwork is a window drag and `windowDidFinishDragging` calls this. The strip was the
-    /// skin's own `<EFFECTS height="jscript:vMain.height">` growing into the 63 px that were
-    /// never the skin's. This is `WMP_TASKS.md` W217's G4 arriving through a second door (that
-    /// row was filed as W196 and renumbered for an ID collision); the gate is the mode, per
-    /// CLAUDE.md, and Classic, Original and `.wal` reach this exactly as before.
-    /// An Audion face's size is the face's for the same reason, so the gate is `bringsOwnRuntime`.
-    ///
-    /// The repair after a relaunch lacked the gate, and gave an Equalizer docked under a Plexamp skin
-    /// the player's width, 344 to 960 (P70).
-    var repairsClassicStack: Bool { !isRunningModernUI && !runningControllerFamily.bringsOwnRuntime }
-
     /// Classic-only runtime self-heal for near-docked center-stack gaps/width drift.
     /// Keeps modern mode untouched and only adjusts windows that match classic near-dock rules.
     @discardableResult
     private func tightenClassicCenterStackIfNeeded() -> Bool {
-        guard repairsClassicStack else { return false }
+        guard runningControllerFamily.repairsClassicStack else { return false }
         guard !isTighteningClassicCenterStack else { return false }
         guard let mainWindow = mainWindowController?.window else { return false }
 
