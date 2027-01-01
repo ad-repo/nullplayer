@@ -54,6 +54,8 @@ final class PlexampSkinStage {
     /// How far each library list is scrolled, and those the last frame's nodes and program read (`noteLists`).
     var listViews: [String: PlexampListView] = [:]
     var askedLists: Set<String> = []
+    /// The entries the last frame drew of each.
+    var libraryRows: [String: Range<Int>] = [:]
     private var followTarget: Int?
     private var followGoal: CGFloat?
 
@@ -420,7 +422,8 @@ final class PlexampSkinStage {
         let backdrop = (json["queueBackdrop"] as? String) ?? "continue"
         guard isSplit || isHalved || backdrop != "own" else { return }
         let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: surface.window.width / s, height: surface.window.height / s),
-                                 content: content, pixelRatio: surface.pixelScale, backdropOnly: true)
+                                 content: content, pixelRatio: surface.pixelScale, backdropOnly: true, listViews: listViews)
+        placeLibraryRows(whole)
         // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),
         // so drawing this one under it too cost a window-wide blend a frame. 120 points is measured: this one
         // shows through the player's edge that far (Contact 0.1 worse against Plexamp clipped at the column),

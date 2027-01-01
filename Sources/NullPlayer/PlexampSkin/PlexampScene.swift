@@ -93,6 +93,8 @@ final class PlexampScene {
     /// The library's lists the listener scrolls (`PlexampSkinStage.placeLibraryRows`), and every one something showing reads.
     private(set) var libraryLists: [PlexampSceneNode] = []
     private(set) var listsRead: Set<String> = []
+    /// From the first to the last entry drawn of each list: whose covers are wanted.
+    private(set) var libraryRows: [String: Range<Int>] = [:]
     private let listViews: [String: PlexampListView]
     private var yogaNodes: [YGNodeRef] = []
     private let config: YGConfigRef
@@ -244,7 +246,7 @@ final class PlexampScene {
                 }
             }
         } else {
-            for child in scene.node.children { noteLists(child, entry: scene.entry) }
+            for child in scene.node.children { noteListReads(child, entry: scene.entry) }
             for child in scene.node.children where (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
                 kids.append(PlexampSceneNode(node: child, entry: scene.entry, source: scene.source))
             }
@@ -349,11 +351,15 @@ final class PlexampScene {
         let all = list.entries.indices
         let shown = node.browsesLibrary ? Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
             : Self.places(node, current: max(0, list.current), from: 0, within: all, machine: skin.machine)
+        if let first = shown.min(), let last = shown.max() {
+            let held = libraryRows[name] ?? first..<last + 1
+            libraryRows[name] = min(held.lowerBound, first)..<max(held.upperBound, last + 1)
+        }
         return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count), i) }
     }
 
     /// Notes the lists a node reads: one that shows, or that waits for its own list alone (language.md § *When it loads*).
-    private func noteLists(_ node: PlexampNode, entry: PlexampValue?) {
+    private func noteListReads(_ node: PlexampNode, entry: PlexampValue?) {
         let names = skin.listsRead(in: node.listText)
         guard !names.isSubset(of: listsRead) else { return }
         let machine = skin.machine

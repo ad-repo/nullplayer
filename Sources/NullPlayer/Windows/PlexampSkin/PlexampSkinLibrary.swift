@@ -15,32 +15,31 @@ final class PlexampSkinLibrary {
         /// Larger is later.
         let added: Double
         let playable: LibraryPlayable
-        /// A track that stands for it, which has its cover and its place in the browser.
-        let track: @MainActor () -> Track?
+        /// A track that stands for it, which has its cover and its place in the browser; made with the album, off the main thread.
+        let track: Track?
     }
 
     /// The worn skin's lists; another skin's start over, but not the library they are made from.
     var requests: [String: PlexampListRequest] = [:] {
         didSet { if requests != oldValue { forgetLists() } }
     }
-    /// The lists the last frame read, and how far each is scrolled.
+    /// The lists the last frame read, those the listener scrolls, and the entries it drew of each.
     var asked: Set<String> = []
-    var views: [String: PlexampListView] = [:]
+    var browsed: Set<String> = []
+    var drawn: [String: Range<Int>] = [:]
     /// Tracks standing for the albums whose covers show, which the host keeps.
     private(set) var inView: [Track] = []
 
-    private var source: LibraryBrowserSource?
-    private var sourceReadAt = Date.distantPast
+    var source: LibraryBrowserSource?
+    var sourceReadAt = Date.distantPast
     private var playing: (title: String, artist: String)?
     private var library: Task<[Album], Error>?
-    private var lists: [String: PlexampLibraryList] = [:]
-    private var albums: [String: [Album]] = [:]
+    var lists: [String: PlexampLibraryList] = [:]
+    var albums: [String: [Album]] = [:]
     /// What each list was made for: another artist or album makes it another list.
     private var madeFor: [String: String] = [:]
     private var loads: [String: Task<Void, Never>] = [:]
     private var covered: [String: Range<Int>] = [:]
-    /// By album id: a local album's is read from the store.
-    private var standIns: [String: Track] = [:]
     /// The most a list that isn't browsed holds.
     private static let most = 200
 
@@ -63,7 +62,7 @@ final class PlexampSkinLibrary {
             let now = LibraryBrowserSource.restored()
             if now != source {
                 library?.cancel()
-                (source, library, standIns) = (now, nil, [:])
+                (source, library) = (now, nil)
                 forgetLists()
             }
         }
@@ -75,10 +74,12 @@ final class PlexampSkinLibrary {
         guard hasLibrary else { return }
         for name in asked {
             guard let request = requests[name] else { continue }
-            let key = self.key(request)
+            // One that is browsed holds more.
+            let key = self.key(request) + (browsed.contains(name) ? "|whole" : "")
             guard madeFor[name] != key else { continue }
             (madeFor[name], covered[name]) = (key, nil)
-            lists[name] = PlexampLibraryList(state: .loading)
+            // The albums go with the list: until the load ends, show must not index the list's entries with them.
+            (albums[name], lists[name]) = (nil, PlexampLibraryList(state: .loading))
             loads[name]?.cancel()
             loads[name] = Task { [weak self] in await self?.load(name, request, onChange) }
         }
@@ -103,14 +104,13 @@ final class PlexampSkinLibrary {
                 onChange?()
                 return
             }
-            let held = views[name] == nil ? Array(made.prefix(Self.most)) : made
+            let held = browsed.contains(name) ? made : Array(made.prefix(Self.most))
             albums[name] = held
             lists[name] = PlexampLibraryList(state: held.isEmpty ? .empty : .ready, entries: held.map {
                 .init(title: $0.title, artist: $0.artist, year: $0.year, tracks: $0.tracks, rating: $0.rating, plays: $0.plays)
             }, current: Self.place(of: self.playing, in: held) ?? -1)
         } catch {
             guard !Task.isCancelled else { return }
-            library = nil
             albums[name] = nil
             lists[name] = PlexampLibraryList(state: .unavailable)
             onChange?()
@@ -125,7 +125,10 @@ final class PlexampSkinLibrary {
     private func whole(_ source: LibraryBrowserSource) async throws -> [Album] {
         let task = library ?? Task { try await Self.fetch(source) }
         library = task
-        return try await task.value
+        do { return try await task.value } catch {
+            library = nil
+            throw error
+        }
     }
 
     // MARK: - What a list holds
@@ -174,14 +177,11 @@ final class PlexampSkinLibrary {
         content.hasLibrary = hasLibrary
         inView = []
         for (name, held) in albums where asked.contains(name) {
-            let rows = views[name]?.rows(of: held.count) ?? {
-                let middle = max(0, lists[name]?.current ?? 0)
-                return max(0, middle - 15)..<min(held.count, middle + 30)
-            }()
+            let rows = (drawn[name] ?? 0..<0).clamped(to: 0..<held.count)
             for i in covered[name] ?? 0..<0 where !rows.contains(i) { lists[name]?.entries[i].cover = nil }
             covered[name] = rows
             for i in rows {
-                guard let track = standIn(held[i]) else { continue }
+                guard let track = held[i].track else { continue }
                 inView.append(track)
                 let image = cover(track)
                 // Only when it changes: the drawn frame holds the list, so a write copies it.
@@ -191,13 +191,6 @@ final class PlexampSkinLibrary {
         content.lists = lists
     }
 
-    private func standIn(_ album: Album) -> Track? {
-        if let held = standIns[album.id] { return held }
-        let track = album.track()
-        standIns[album.id] = track
-        return track
-    }
-
     // MARK: - Keys
 
     /// Does what the key of an entry says (language.md § *The library*); false for one that isn't an entry's.
@@ -205,7 +198,7 @@ final class PlexampSkinLibrary {
         guard let album = albums[list].flatMap({ $0.indices.contains(index) ? $0[index] : nil }) else { return false }
         switch key {
         case "open":
-            if let track = standIn(album) { WindowManager.shared.showInMediaLibrary(track, album: true) }
+            if let track = album.track { WindowManager.shared.showInMediaLibrary(track, album: true) }
         case "play": TrackVerb.playAndReplaceQueue.run(album.playable)
         case "playNext": TrackVerb.playNext.run(album.playable)
         case "addToQueue": TrackVerb.addToQueue.run(album.playable)
@@ -231,7 +224,7 @@ final class PlexampSkinLibrary {
                 return store.albumSummaries(limit: .max, offset: 0, sort: .dateAddedDesc).enumerated().map { i, a in
                     let album = NullPlayer.Album(id: a.id, name: a.name, artist: a.artist, year: a.year, tracks: [])
                     return Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.trackCount, rating: ratings[a.id] ?? -1,
-                                 plays: 0, added: Double(-i), playable: .localAlbum(album)) { store.tracksForAlbum(a.id).first?.toTrack() }
+                                 plays: 0, added: Double(-i), playable: .localAlbum(album), track: store.tracksForAlbum(a.id).first?.toTrack())
                 }
             }.value
         case .plex(let server):
@@ -241,36 +234,32 @@ final class PlexampSkinLibrary {
             return all.map { a in
                 Album(id: a.id, title: a.title, artist: a.parentTitle ?? "", year: a.year, tracks: a.trackCount,
                       rating: a.userRating.map { Int($0.rounded()) } ?? -1, plays: 0, added: a.addedAt?.timeIntervalSince1970 ?? 0,
-                      playable: .plexAlbum(a)) {
-                    standIn(a.title, a.parentTitle) { .init(url: $0, title: $1, artist: $2, album: $1, plexRatingKey: a.id, plexServerId: server, artworkThumb: a.thumb) }
-                }
+                      playable: .plexAlbum(a),
+                      track: standIn(a.title, a.parentTitle) { .init(url: $0, title: $1, artist: $2, album: $1, plexRatingKey: a.id, plexServerId: server, artworkThumb: a.thumb) })
             }
         case .subsonic(let server):
             let manager = SubsonicManager.shared
             try connected(manager.serverClient != nil && manager.currentServer?.id == server)
             return try await manager.fetchAlbums().map { a in
                 Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.songCount, rating: a.userRating.map { $0 * 2 } ?? -1,
-                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .subsonicAlbum(a)) {
-                    standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, subsonicId: a.id, subsonicServerId: server, artworkThumb: a.coverArt) }
-                }
+                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .subsonicAlbum(a),
+                      track: standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, subsonicId: a.id, subsonicServerId: server, artworkThumb: a.coverArt) })
             }
         case .jellyfin(let server):
             let manager = JellyfinManager.shared
             try connected(manager.serverClient != nil && manager.currentServer?.id == server)
             return try await manager.fetchAlbums().map { a in
                 Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.songCount, rating: -1,
-                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .jellyfinAlbum(a)) {
-                    standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, jellyfinId: a.id, jellyfinServerId: server, artworkThumb: a.artworkItemId) }
-                }
+                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .jellyfinAlbum(a),
+                      track: standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, jellyfinId: a.id, jellyfinServerId: server, artworkThumb: a.artworkItemId) })
             }
         case .emby(let server):
             let manager = EmbyManager.shared
             try connected(manager.serverClient != nil && manager.currentServer?.id == server)
             return try await manager.fetchAlbums().map { a in
                 Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.songCount, rating: -1,
-                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .embyAlbum(a)) {
-                    standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, embyId: a.id, embyServerId: server, artworkThumb: a.primaryImageItemId ?? a.id) }
-                }
+                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .embyAlbum(a),
+                      track: standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, embyId: a.id, embyServerId: server, artworkThumb: a.primaryImageItemId ?? a.id) })
             }
         }
     }

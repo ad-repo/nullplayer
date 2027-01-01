@@ -7,7 +7,7 @@ final class PlexampLibraryTests: XCTestCase {
 
     private func album(_ title: String, _ artist: String, _ year: Int?, added: Double = 0) -> Album {
         Album(id: "\(artist)|\(title)", title: title, artist: artist, year: year, tracks: 1, rating: -1, plays: 0, added: added,
-              playable: .tracks([]), track: { nil })
+              playable: .tracks([]), track: Track(url: URL(fileURLWithPath: "/\(title).mp3"), title: title, artist: artist, album: title))
     }
 
     private func request(_ json: [String: Any]) throws -> PlexampListRequest { try XCTUnwrap(PlexampListRequest(json)) }
@@ -81,5 +81,34 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(try asked(other), ["other"])
         XCTAssertEqual(try asked(#"{ "type": "box", "when": "=lists.available > 5", "children": [\#(other)] }"#), [])
         XCTAssertEqual(try asked(#"{ "type": "box", "when": "=lists.all.state == 1 && playing" }"#), ["all"], "it waits for its own list")
+    }
+
+    func testAListMadeForAnotherArtistLoadsAgainWithoutTheOldAlbums() throws {
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": "albums", "by": "artist"])]
+        (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+        func playing(_ title: String, _ artist: String) -> Track { Track(url: URL(fileURLWithPath: "/\(title).mp3"), title: title, artist: artist, album: title) }
+        library.follow(playing("B", "Cult"), onChange: nil)
+        library.albums["mine"] = [album("B", "Cult", 1987), album("A", "Cult", 1984)]
+        library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [.init(title: "B"), .init(title: "A")], current: 0)
+        library.drawn = ["mine": 0..<2]
+        // Another artist's track makes the list another one: it is loading, and what it showed goes with it.
+        library.follow(playing("Z", "Pelican"), onChange: nil)
+        var content = PlexampSkinContent()
+        library.show(&content) { _ in nil }
+        XCTAssertEqual(content.lists["mine"]?.state, .loading)
+        XCTAssertEqual(content.lists["mine"]?.entries.count, 0)
+    }
+
+    func testTheWindowIsToldWhatIsDrawnAndWhatIsBrowsed() throws {
+        let list = #"{ "type": "repeat", "of": "lists.all", "count": 10, "item": { "type": "box", "style": { "height": 10 } } }"#
+        let plain = try stage(list, albums: 500)
+        plain.content.lists["all"]?.current = 400
+        _ = try draw(plain)
+        XCTAssertEqual(plain.libraryRows, ["all": 0..<10], "it begins at its first entry, wherever the one playing is")
+        XCTAssertTrue(plain.listViews.isEmpty)
+        let browsed = try stage(list.replacingOccurrences(of: #""count": 10"#, with: #""browse": true"#), albums: 0)
+        _ = try draw(browsed)
+        XCTAssertEqual(Array(browsed.listViews.keys), ["all"], "known before its first entries, so all of them are loaded")
     }
 }

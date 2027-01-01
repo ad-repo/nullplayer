@@ -50,10 +50,8 @@ final class PlexampSkinMainView: NSView {
         case swipe(index: Int, x: Double, width: Double)
         /// A queue row held and dragged to a new place: its queue index and how far it is moved, in points.
         case hold(index: Int, y: Double)
-        /// A list of lyrics dragged up or down: where the pointer last was.
-        case lyrics(PlexampSceneNode, last: NSPoint)
-        /// One of the library's.
-        case library(PlexampSceneNode, last: NSPoint)
+        /// A list of lyrics or of the library dragged up or down: where the pointer last was.
+        case browse(PlexampSceneNode, last: NSPoint)
         case seek(Hit)
         case volume(Hit)
         /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
@@ -68,7 +66,7 @@ final class PlexampSkinMainView: NSView {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
-            case .idle, .swipe, .hold, .lyrics, .library, .shape: return nil
+            case .idle, .swipe, .hold, .browse, .shape: return nil
             }
         }
     }
@@ -383,7 +381,8 @@ final class PlexampSkinMainView: NSView {
         refreshHeldVelocity(stage)
         let player = playerSize, flat = flatSize
         host.library.asked = stage.askedLists
-        host.library.views = stage.listViews
+        host.library.browsed = Set(stage.listViews.keys)
+        host.library.drawn = stage.libraryRows
         var content = host.update(stage.machine, window: flat)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
         if let fittedMeshes, fittedMeshes != meshes { unfitWindow() }
@@ -539,11 +538,8 @@ final class PlexampSkinMainView: NSView {
 
     // MARK: - Hit testing
 
-    /// The list of lyrics under a view point that the listener can scroll.
-    func lyricList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLyrics })?.node }
-
-    /// The library's list under a view point that the listener can scroll.
-    func libraryList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLibrary })?.node }
+    /// The list of lyrics, or of the library, under a view point that the listener can scroll.
+    func browseList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLyrics || $0.node.browsesLibrary })?.node }
 
     /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
     /// the queue's column, or under the player once the page is scrolled into it, the queue's.
