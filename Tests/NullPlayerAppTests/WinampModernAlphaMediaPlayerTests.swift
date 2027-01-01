@@ -36,7 +36,7 @@ final class WinampModernAlphaMediaPlayerTests: XCTestCase {
     /// against what was last announced, so it must see this level as already told.
     func testSetVolumeRecordsTheLevelItAnnounced() throws {
         let (runtime, _) = try makeRuntime()
-        _ = try runtime.invokeSystem(method: "setvolume", arguments: [.integer(51)], program: Self.emptyProgram())
+        try runtime.withSimulatedEventForTesting { try setVolume(to: 51, in: runtime) }
         XCTAssertEqual(runtime.announcedVolume.level, WinampModernScriptRuntime.volumeLevel(runtime.host.volume))
     }
 
@@ -68,25 +68,64 @@ final class WinampModernAlphaMediaPlayerTests: XCTestCase {
     func testAHandlersLastVolumeIsAnnouncedAndOneSetInsideTheAnnouncementIsNot() throws {
         let (runtime, button) = try makeRuntime()
         runtime.recordsDispatchedEventsForTesting = true
-        func announced() -> [Int32] {
-            runtime.dispatchedSystemEventsForTesting.filter { $0.event == "onvolumechanged" }
-                .compactMap { $0.arguments.first?.integerValue }
-        }
         bind(click: setVolume(2) + setVolume(3) + [step(33)],
              volumeChanged: [step(2)] + setVolume(4) + [step(33)],
              integers: [40, 90, 120], to: button, in: runtime)
 
         try runtime.dispatch(object: button, event: "onleftclick")
-        XCTAssertEqual(announced(), [90])
+        XCTAssertEqual(announced(in: runtime), [90])
         XCTAssertEqual(runtime.host.volume, 120.0 / 255, accuracy: 0.001)
         runtime.announceVolumeIfChanged()
-        XCTAssertEqual(announced(), [90], "the window's poll does not announce it either")
+        XCTAssertEqual(announced(in: runtime), [90], "the window's poll does not announce it either")
+    }
 
-        _ = try runtime.invokeSystem(method: "setvolume", arguments: [.integer(51)], program: Self.emptyProgram())
-        XCTAssertEqual(announced(), [90, 51], "outside a handler there is nothing to wait for")
+    /// A handler that opens a popup menu keeps the window's poll running. A volume the user moves
+    /// meanwhile is announced by the poll, and the handler's older level must not follow it.
+    func testAVolumeMovedWhileTheHandlerRunsReplacesTheOneItSet() throws {
+        let (runtime, _) = try makeRuntime()
+        runtime.recordsDispatchedEventsForTesting = true
+        try runtime.withSimulatedEventForTesting {
+            try setVolume(to: 40, in: runtime)
+            runtime.announceVolumeIfChanged()
+            XCTAssertEqual(announced(in: runtime), [], "the poll leaves the handler's own level waiting")
+            runtime.host.volume = 150.0 / 255
+            runtime.announceVolumeIfChanged()
+        }
+        XCTAssertEqual(announced(in: runtime), [150])
+
+        try runtime.withSimulatedEventForTesting {
+            runtime.host.volume = 200.0 / 255
+            runtime.announceVolumeIfChanged()
+            try setVolume(to: 60, in: runtime)
+        }
+        XCTAssertEqual(announced(in: runtime), [150, 200, 60], "one set after the poll still goes out")
+    }
+
+    /// The same when the handler calls `System.onVolumeChanged` itself and that sets another level.
+    func testAVolumeSetByADirectOnVolumeChangedReplacesTheOneWaiting() throws {
+        let (runtime, button) = try makeRuntime()
+        bind(click: [step(33)], volumeChanged: [step(2)] + setVolume(2) + [step(33)],
+             integers: [120], to: button, in: runtime)
+        runtime.recordsDispatchedEventsForTesting = true
+        try runtime.withSimulatedEventForTesting {
+            try setVolume(to: 40, in: runtime)
+            _ = try runtime.invokeSystem(method: "onvolumechanged", arguments: [.integer(7)],
+                                         program: Self.emptyProgram())
+        }
+        XCTAssertEqual(announced(in: runtime), [7])
+        XCTAssertEqual(runtime.announcedVolume.level, 120)
     }
 
     // MARK: - Fixtures
+
+    private func setVolume(to level: Int32, in runtime: WinampModernScriptRuntime) throws {
+        _ = try runtime.invokeSystem(method: "setvolume", arguments: [.integer(level)], program: Self.emptyProgram())
+    }
+
+    private func announced(in runtime: WinampModernScriptRuntime) -> [Int32] {
+        runtime.dispatchedSystemEventsForTesting.filter { $0.event == "onvolumechanged" }
+            .compactMap { $0.arguments.first?.integerValue }
+    }
 
     private func step(_ opcode: UInt8, _ argument: MakiInstructionArgument = .none) -> MakiInstruction {
         MakiInstruction(opcode: opcode, argument: argument, byteOffset: 0)

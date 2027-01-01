@@ -630,12 +630,18 @@ Announced from inside the call, the flag was not set yet: the skin took its own 
 the volume and forgot it was muted, and the next click saved 0 as the level to restore. GrayZ's handler
 stores `getVolume()` the same way (B381). `announceOwnVolumeChange` keeps the level until the outermost
 dispatch has unwound. It keeps only the last one: a probe handler calling `setVolume(40); setVolume(90)`
-gets one `onVolumeChanged` in Winamp 5.9.2, with 90. A `setVolume` from inside `onVolumeChanged` is still
-not announced, which differs from Winamp (B501).
+gets one `onVolumeChanged` in Winamp 5.9.2, with 90. A volume moved by anything else meanwhile
+(the poll keeps running under a popup menu the handler opened) takes the waiting one's place.
+A `setVolume` from inside `onVolumeChanged` is still not announced, which differs from Winamp (B501).
 
 `setVolume` also posts the level to the volume sliders (`onPostedPosition`), and that stays synchronous,
 inside the call. Called from a handler, the sliders' scripts therefore hear of it before
 `onVolumeChanged`. The order of the two in Winamp has not been measured.
+
+The calling handler has also ended by then, so its re-entrancy guard no longer covers `onVolumeChanged`.
+A slider whose `onSetPosition` calls `setVolume`, in a skin whose `onVolumeChanged` calls that slider's
+`setPosition`, goes round once more: the second `setVolume` is not announced (B501), but it can land a
+step lower if the skin's own conversion rounds down.
 
 **Script events callable as methods.** A script may invoke one of its own handlers directly to reuse
 it (`slidercb.onSetPosition(slidercb.getPosition())`). Only events with a known arity are callable —

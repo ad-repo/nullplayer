@@ -105,7 +105,7 @@ final class WinampModernPhase41Tests: XCTestCase {
         XCTAssertEqual(events(runtime, "oneqbandchanged").count, 10)
     }
 
-    /// `System.setEqBand` announces itself, exactly as `setVolume` does — and the funnel's
+    /// `System.setEqBand` announces itself, inside the call — and the funnel's
     /// change-only rule is what keeps a handler that writes the band it was just told about from
     /// being told about its own write a second time.
     func testAScriptsOwnWriteIsAnnouncedOnce() throws {

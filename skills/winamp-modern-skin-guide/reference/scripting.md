@@ -963,7 +963,7 @@ else, so before Phase 41 those readouts followed the skin's own drag and no othe
 
 `WinampModernScriptRuntime.refreshEqualizerState()` is the single funnel and it dispatches **only what
 changed**. Everything comes through it — the skin's slider drag, `System.setEqBand`/`setEqPreamp`
-(which announce themselves as `setVolume` does), the skin's preset menu, `EQ_AUTO`, every
+(which announce themselves inside the call, where `setVolume` waits for the handler to end), the skin's preset menu, `EQ_AUTO`, every
 playback-state hook, and a 1 Hz safety poll beside `refreshBoundText`. The poll is what catches the
 routes nothing calls back on: a preset applied from the menu bar, the classic equalizer window's
 sliders, a restored session. As with `onTextChanged`, the first observation announces rather than

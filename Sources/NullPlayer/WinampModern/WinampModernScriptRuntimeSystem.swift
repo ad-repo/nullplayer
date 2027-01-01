@@ -285,7 +285,7 @@ extension WinampModernScriptRuntime {
         table.add("setvolume", 1) { runtime, call in
             let level = Int32(UInt8(truncatingIfNeeded: call.arguments[0].integerValue))
             runtime.host.volume = Double(level) / 255
-            runtime.announceOwnVolumeChange(level)
+            runtime.announceOwnVolumeChange()
             runtime.postPosition(level, to: .volume)
             return .null
         }
@@ -550,9 +550,9 @@ extension WinampModernScriptRuntime {
         table.add("seteqband", 2) { runtime, call in
             runtime.hooks.equalizerBandSetterRequested?(Int(call.arguments[0].integerValue),
                                                         Int(call.arguments[1].integerValue))
-            // The change is what a skin listens for, exactly as `setVolume` announces itself. The
-            // funnel dispatches only on a real change, so a handler that writes the band it was just
-            // told about stops there rather than recursing.
+            // The change is what a skin listens for. It is announced inside the call, where `setVolume`
+            // waits for the handler to end. The funnel dispatches only on a real change, so a handler
+            // that writes the band it was just told about stops there rather than recursing.
             runtime.refreshEqualizerState()
             return .null
         }

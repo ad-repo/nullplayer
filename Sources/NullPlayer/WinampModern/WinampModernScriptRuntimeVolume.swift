@@ -1,28 +1,31 @@
 import Foundation
 
-/// The volume as the scripts were last told it, 0…255, and the level a skin's own `setVolume` has still
-/// to be told of.
+/// The volume as the scripts know it, 0…255, and whether a skin's own `setVolume` has still to be
+/// announced.
 struct WinampModernAnnouncedVolume {
     /// −1 before the first. One per skin, and written by `setVolume` as well as by the window's poll:
     /// when only the poll kept it, a skin's own `setVolume` was announced a second time on the next tick.
     /// Alpha Media Player X5's mute takes an `onVolumeChanged` it did not expect as the user moving the
     /// volume, and un-muted.
     private(set) var level: Int32 = -1
-    private var pending: Int32?
+    private var pending = false
 
-    /// Records the level and answers whether it moved.
+    /// Records the level and answers whether it moved. A move ends the wait of an older `setVolume`:
+    /// its level is no longer the volume.
     @discardableResult
     mutating func record(_ level: Int32) -> Bool {
-        defer { self.level = level }
-        return self.level != level
+        guard self.level != level else { return false }
+        self.level = level
+        pending = false
+        return true
     }
 
-    /// Keeps a level to announce later. A newer one replaces it.
-    mutating func hold(_ level: Int32) { pending = level }
+    /// Leaves the recorded level to be announced later.
+    mutating func hold() { pending = true }
 
     mutating func takePending() -> Int32? {
-        defer { pending = nil }
-        return pending
+        defer { pending = false }
+        return pending ? level : nil
     }
 }
 
@@ -43,13 +46,10 @@ extension WinampModernScriptRuntime {
     ///
     /// A `setVolume` inside `onVolumeChanged` is not announced. Winamp 5.9.2 does announce it (B501);
     /// doing so here needs a bound, or two handlers that set the volume in turn would go round forever.
-    func announceOwnVolumeChange(_ level: Int32) {
-        // From `host.volume`, not `level`, so the poll's reading of the same volume compares equal after
-        // a float round trip.
+    func announceOwnVolumeChange() {
         announcedVolume.record(Self.volumeLevel(host.volume))
         guard !isDispatching(event: Self.volumeChangedEvent) else { return }
-        announcedVolume.hold(level)
-        if !isDispatchingEvent { announcePendingVolume() }
+        announcedVolume.hold()
     }
 
     func announcePendingVolume() {
