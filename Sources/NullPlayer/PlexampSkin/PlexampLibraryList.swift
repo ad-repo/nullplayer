@@ -59,7 +59,7 @@ struct PlexampLibraryList {
         /// 0 to 10, -1 unrated.
         var rating = -1
         var plays = PlexampPlays()
-        var cover: CGImage?
+        var cover: CGImage?, artistCover: CGImage?
         /// A song's, in seconds; 0 when it isn't said.
         var duration = 0.0
         /// How alike a recommendation sounds to the song playing, 0 to 100; -1 for any other entry.

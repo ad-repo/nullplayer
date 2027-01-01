@@ -73,6 +73,11 @@ final class PlexampSkinHost {
     let owners = PlexampSkinOwners()
     /// Whether the skin reads how often its rows were played, and that by track.
     var readsPlays = false
+    /// Whether the worn skin shows an artist's picture (`PlexampSkin.readsArtistPicture`).
+    var readsArtistPicture = false
+    private var artist: Track?
+    private var artistCover: CGImage?, shownArtist: CGImage?
+    private var artistArtID = 0
     private var plays: [UUID: PlexampPlays] = [:]
     /// When a track's plays are to be read again.
     private var playsDue: [UUID: Date] = [:]
@@ -305,6 +310,7 @@ final class PlexampSkinHost {
         if own != nil || missing, own !== shownCover { shownCover = own; artID += 1; onCover?() }
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
+        setArtist(machine, track)
         machine.inputs["awake"] = .float(1)
         machine.inputs["beside"] = .bool(UserDefaults.standard.bool(forKey: Self.besideKey))
         machine.inputs["hasBattery"] = .bool(false)
@@ -359,6 +365,7 @@ final class PlexampSkinHost {
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         content.cover = shownCover
+        content.artistCover = artistCover
         content.credits = library.artists
         content.playingFromOpens = playingFromPlaylist != nil
         let remaining = max(0, m.duration - m.position), from = playingFrom
@@ -447,6 +454,23 @@ final class PlexampSkinHost {
         guard count > 0 else { return 0..<0 }
         let i = min(max(current, 0), count - 1)
         return max(0, i - reach)..<min(count, i + reach + 1)
+    }
+
+    /// The playing artist's picture, held as the cover is: the last one until theirs has come, or is known not to. A track
+    /// stands for it, as for an album's cover, so it loads and is kept as covers are.
+    private func setArtist(_ machine: PlexampMachine, _ track: Track?) {
+        artist = nil
+        if readsArtistPicture, let track, let thumb = details.current.artistThumb, let url = URL(string: "nullplayer-artist:") {
+            artist = Track(url: url, title: track.artist ?? "", plexServerId: track.plexServerId, artworkThumb: thumb)
+        }
+        let own = artist.flatMap { covers[Self.coverKey($0)]?.image }
+        let missing = artist.map { failedCovers[Self.coverKey($0)] != nil } ?? (!readsArtistPicture || track == nil || details.isRead)
+        if own != nil || missing { artistCover = own }
+        let shown = artistCover ?? shownCover
+        if shown !== shownArtist { shownArtist = shown; artistArtID += 1 }
+        machine.inputs["artistArtId"] = .int(artistArtID)
+        machine.inputs["artistArtCurrent"] = .bool(own != nil || missing && machine.inputs["artCurrent"].truth)
+        if let artist { loadCover(artist, online: false) }
     }
 
     /// One picture per cover, not per track: an album's tracks share their server's thumb.
@@ -577,7 +601,7 @@ final class PlexampSkinHost {
                 // Past 96 pictures, those the queue no longer loads go; never the one shown.
                 if self.covers.count > 96 {
                     let loaded = Self.loadedPositions(count: self.engine.playlist.count, current: self.engine.currentIndex)
-                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 } + self.library.inView + self.related.inView).map(Self.coverKey))
+                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack, self.artist].compactMap { $0 } + self.library.inView + self.related.inView).map(Self.coverKey))
                     self.covers = self.covers.filter { keep.contains($0.key) }
                 }
                 // An album's files each hold a copy of its cover: a copy is the same picture, not another (`artId`).

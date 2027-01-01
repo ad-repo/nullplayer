@@ -10,7 +10,7 @@ struct PlexampSettleReading: Equatable {
     }
     let values: [PlexampValue]
     let parts: [Part]
-    let cover: ObjectIdentifier?
+    let cover: ObjectIdentifier?, artist: ObjectIdentifier?
 }
 
 /// skins.md § `feedback`: `settle: 3` holds its last frame once 3 seconds have passed since anything it reads last changed.
@@ -26,7 +26,8 @@ extension PlexampRenderer {
             m.children.forEach(add)
         }
         add(n)
-        let reading = PlexampSettleReading(values: names.map { machine[$0] }, parts: parts, cover: content.cover.map(ObjectIdentifier.init))
+        let reading = PlexampSettleReading(values: names.map { machine[$0] }, parts: parts, cover: content.cover.map(ObjectIdentifier.init),
+                                           artist: content.artistCover.map(ObjectIdentifier.init))
         let now = machine.inputs["realTime"].number
         guard let last = effects.settling[key], last.reading == reading, last.since <= now else {
             effects.settling[key] = (reading, now)

@@ -17,6 +17,26 @@ final class PlexampNodeDrawingTests: XCTestCase {
         return (0..<image.height).filter { (rep.colorAt(x: x, y: $0)?.redComponent ?? 0) > 0.5 }
     }
 
+    /// The artist's picture and its colours are the artist's, and the cover's for one without a picture.
+    func testAnArtistsPictureIsTheirsAndElseTheCover() throws {
+        let stage = PlexampSkinStage(skin: try skin(["type": "art", "image": "artist", "style": ["width": 100, "height": 100]]))
+        XCTAssertTrue(stage.skin.readsArtistPicture)
+        XCTAssertFalse(try skin(["type": "art"]).readsArtistPicture)
+        func plain(_ color: NSColor) throws -> CGImage {
+            let c = try XCTUnwrap(CGContext.premultipliedSRGB(width: 20, height: 20))
+            c.setFillColor(color.cgColor)
+            c.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
+            return try XCTUnwrap(c.makeImage())
+        }
+        func isRed() throws -> Bool { try lit(try XCTUnwrap(stage.frame(window: CGSize(width: 100, height: 100), pixelRatio: 1)), x: 50).contains(50) }
+        stage.content.cover = try plain(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        XCTAssertFalse(try isRed())
+        XCTAssertEqual(stage.machine.inputs["artist0"], stage.machine.inputs["art0"])
+        stage.content.artistCover = try plain(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        XCTAssertTrue(try isRed())
+        XCTAssertNotEqual(stage.machine.inputs["artist0"], stage.machine.inputs["art0"])
+    }
+
     func testASpectrumIsBarsWithTheirPeakCaps() throws {
         let stage = PlexampSkinStage(skin: try skin(["type": "spectrum", "bars": 2, "gap": 20, "color": "#ff0000",
                                                     "style": ["width": 100, "height": 103]]))
