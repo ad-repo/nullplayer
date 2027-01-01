@@ -28,11 +28,7 @@ extension PlexampNode {
     }
 
     func number(_ key: String, machine: PlexampMachine) -> Double? {
-        guard let v = value(key, machine: machine) else { return nil }
-        switch v {
-        case .void, .string: return nil
-        default: return v.number
-        }
+        value(key, machine: machine)?.numeral
     }
 
     func color(_ key: String, machine: PlexampMachine) -> UInt32? {

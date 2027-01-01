@@ -212,6 +212,15 @@ enum PlexampCoercion {
         }
     }
 
+    /// An array's element, kept as a number, as its declared type: a `color` one is its packed colour again.
+    static func element(_ value: PlexampValue, of type: String) -> PlexampValue {
+        switch type {
+        case "color": return .color(UInt32(PlexampValue.clean(value.number).clamped(0, Double(UInt32.max))))
+        case "int", "bool": return coerce(value, to: type)
+        default: return value
+        }
+    }
+
     static func coerce(_ value: PlexampValue, to type: String) -> PlexampValue {
         switch type {
         case "float", "half":

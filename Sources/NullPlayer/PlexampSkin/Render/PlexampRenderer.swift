@@ -142,12 +142,7 @@ final class PlexampRenderer {
         return n.node.value(key, machine: machine)
     }
 
-    func num(_ n: PlexampSceneNode, _ key: String) -> Double? {
-        guard let v = value(n, key) else { return nil }
-        if case .string = v { return nil }
-        if case .void = v { return nil }
-        return v.number
-    }
+    func num(_ n: PlexampSceneNode, _ key: String) -> Double? { value(n, key)?.numeral }
 
     func color(_ n: PlexampSceneNode, _ key: String) -> UInt32? { value(n, key).flatMap(PlexampNode.color) }
 
@@ -485,6 +480,11 @@ final class PlexampRenderer {
         let bounds = PlexampSliderHandle.subtreeReach(of: n)
         var flattened = dc
         flattened.flattening = n
+        // One too large for a picture (Hard Bop's 6000-point title line) is drawn coarser, not left out. The pixel a side
+        // spared is for `offscreen`'s rounding up.
+        let side = Double(max(bounds.width, bounds.height)), area = Double(bounds.width * bounds.height)
+        guard side > 0, area > 0 else { return }
+        flattened.pixelScale = min(dc.pixelScale, Double(PlexampValue.pictureSide - 1) / side, (Double(PlexampValue.pictureArea) / area).squareRoot() * 0.999)
         guard let flat = offscreen(bounds, flattened, { self.draw(n, in: $0) }) else { return }
         let corners = [CGPoint(x: bounds.minX, y: bounds.minY), CGPoint(x: bounds.maxX, y: bounds.minY),
                        CGPoint(x: bounds.maxX, y: bounds.maxY), CGPoint(x: bounds.minX, y: bounds.maxY)]
@@ -503,7 +503,7 @@ final class PlexampRenderer {
         let box = CGRect(x: xs.min()!.rounded(.down), y: ys.min()!.rounded(.down),
                          width: xs.max()!.rounded(.up) - xs.min()!.rounded(.down), height: ys.max()!.rounded(.up) - ys.min()!.rounded(.down))
             .intersection(ctx.boundingBoxOfClipPath.applying(toDevice).integral)
-        let s = CGFloat(dc.pixelScale)
+        let s = CGFloat(flattened.pixelScale)
         // A bitmap's device space runs down from its top left, as a picture's rows do: an output pixel is the
         // device's (box.minX + x, box.minY + y), and the flat picture's corners are its pixels'.
         let out = device.map { CGPoint(x: $0.x - box.minX, y: $0.y - box.minY) }
@@ -616,7 +616,7 @@ final class PlexampRenderer {
     func offscreen(_ frame: CGRect, _ dc: PlexampDrawContext, scale: Double? = nil, _ body: (PlexampDrawContext) -> Void) -> CGImage? {
         let scale = scale ?? dc.pixelScale
         let w = PlexampValue.pixels((frame.width * scale).rounded(.up)), h = PlexampValue.pixels((frame.height * scale).rounded(.up))
-        guard w > 0, h > 0, w * h < 16_000_000, let c = CGContext.premultipliedSRGB(width: w, height: h) else { return nil }
+        guard PlexampValue.picture(w, h), let c = CGContext.premultipliedSRGB(width: w, height: h) else { return nil }
         c.translateBy(x: 0, y: CGFloat(h))
         c.scaleBy(x: scale, y: -scale)
         c.translateBy(x: -frame.minX, y: -frame.minY)
@@ -646,8 +646,7 @@ final class PlexampRenderer {
     func uniform(_ n: PlexampSceneNode, _ name: String) -> (value: PlexampValue, given: Bool) {
         if let raw = (n.node.properties["uniforms"] as? [String: Any])?[name],
            let v = Self.bound(raw, machine) ?? n.node.value("uniforms." + name, raw: raw, machine: machine) {
-            // A number written as words (Blades 360's `"metal": "1"`) is the number.
-            if case .string(let s) = v, let number = Double(s), number.isFinite { return (.float(number), true) }
+            if case .string = v, let number = v.numeral { return (.float(number), true) }
             return (v, true)
         }
         return (machine[name], false)
@@ -765,7 +764,7 @@ final class PlexampRenderer {
         if let hit = pictures[path] { return hit }
         guard let data = try? skin.package.file(path, limit: 64 * 1_024 * 1_024),
               let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.width * image.height <= 16_000_000 else { return nil }
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil), PlexampValue.picture(image.width, image.height) else { return nil }
         pictures[path] = image
         return image
     }
@@ -815,7 +814,7 @@ final class PlexampRenderer {
         guard t.b == 0, t.c == 0 else { return image }
         let device = rect.applying(t)
         let w = PlexampValue.pixels(device.width.rounded()), h = PlexampValue.pixels(device.height.rounded())
-        guard w > 0, h > 0, w * h < 16_000_000 else { return image }
+        guard PlexampValue.picture(w, h) else { return image }
         let key = Resampled(source: ObjectIdentifier(image), width: w, height: h)
         if let hit = resampledPictures[key], hit.source === image { return hit.image }
         guard let c = CGContext.premultipliedSRGB(width: w, height: h) else { return image }

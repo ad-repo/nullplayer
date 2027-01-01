@@ -32,6 +32,16 @@ enum PlexampValue: Equatable {
         }
     }
 
+    /// A property's number: one written as words (Blades 360's `"metal": "1"`, Vice Neon's `"o2": "0.0"`) is the number, and
+    /// other words are none.
+    var numeral: Double? {
+        switch self {
+        case .void: return nil
+        case .string(let s): return Double(s).flatMap { $0.isFinite ? $0 : nil }
+        default: return number
+        }
+    }
+
     var truth: Bool {
         switch self {
         case .bool(let b): return b
@@ -91,6 +101,13 @@ enum PlexampValue: Equatable {
 
     /// A side of a picture in pixels, from a size a skin gave: never negative, and two of them multiply safely.
     static func pixels(_ v: Double) -> Int { v.isFinite ? Int(v.clamped(0, 1e9)) : 0 }
+
+    /// Whether a picture this many pixels a side can be made: Metal stops the app past 16,384 a side, and 16 million in
+    /// all is the most a skin's picture takes.
+    static func picture(_ width: Int, _ height: Int) -> Bool {
+        width > 0 && height > 0 && max(width, height) <= pictureSide && width * height <= pictureArea
+    }
+    static let pictureSide = 16_384, pictureArea = 16_000_000
 
     /// Division by zero is zero and NaN never sticks (language.md § *What a program can't do*).
     static func clean(_ v: Double) -> Double { v.isFinite ? v : 0 }

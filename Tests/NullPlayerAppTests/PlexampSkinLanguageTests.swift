@@ -46,6 +46,32 @@ final class PlexampSkinLanguageTests: XCTestCase {
         }
     }
 
+    /// An array's element is of its declared type: Hard Bop keeps its inks in a `color` array, and read back as numbers
+    /// they all drew white (#1388).
+    func testAnArraysElementKeepsItsType() throws {
+        let m = try machine("""
+        state color inks[3];
+        state int counts[2];
+        state bool flags[2];
+        state float3 v;
+        out color ink, mixed;
+        out int half;
+        void main() {
+            color local[2];
+            inks[1] = #e4571b; inks[2] = float4(0.0, 1.0, 0.0, 1.0); counts[0] = 7; flags[1] = true; v[1] = 0.5;
+            local[0] = inks[1];
+            ink = local[0]; mixed = skin.mixc(inks[1], #e4571b, 0.5); half = counts[0] / 2;
+        }
+        """)
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["ink"], .color(0xFFE4_571B))
+        XCTAssertEqual(m["mixed"], .color(0xFFE4_571B))
+        XCTAssertEqual(try eval("inks[2]", m), .color(0xFF00_FF00), "a float4 packs itself")
+        XCTAssertEqual(m["half"], .int(3), "an int divides as one")
+        XCTAssertEqual(try eval("flags[1] == true", m), .bool(true))
+        XCTAssertEqual(try eval("v[1]", m), .float(0.5))
+    }
+
     /// The same for a node's numbers: a repeat's `count` and `from`, particles, a size.
     func testHugeNodeNumbersDraw() throws {
         let huge = "=pow(10.0, 30.0)"
