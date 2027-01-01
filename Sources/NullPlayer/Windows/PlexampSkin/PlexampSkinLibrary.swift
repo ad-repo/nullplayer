@@ -31,6 +31,8 @@ final class PlexampSkinLibrary {
     private(set) var inView: [Track] = []
 
     var source: LibraryBrowserSource?
+    /// The library within `source` that the lists came from: picking another one in the browser keeps the source.
+    var sourceLibrary: String?
     var sourceReadAt = Date.distantPast
     private var playing: (title: String, artist: String)?
     private var library: Task<[Album], Error>?
@@ -59,10 +61,10 @@ final class PlexampSkinLibrary {
         // Read from the defaults, so not every frame.
         if Date().timeIntervalSince(sourceReadAt) > 1 {
             sourceReadAt = Date()
-            let now = LibraryBrowserSource.restored()
-            if now != source {
+            let now = LibraryBrowserSource.restored(), nowLibrary = Self.libraryID(of: now)
+            if now != source || nowLibrary != sourceLibrary {
                 library?.cancel()
-                (source, library) = (now, nil)
+                (source, sourceLibrary, library) = (now, nowLibrary, nil)
                 forgetLists()
             }
         }
@@ -87,6 +89,15 @@ final class PlexampSkinLibrary {
 
     private var hasLibrary: Bool { source.map { $0 != .radio && $0 != .youtube } ?? false }
 
+    /// The Plex library or Subsonic music folder a source's albums come from, which the browser changes without the source.
+    private static func libraryID(of source: LibraryBrowserSource) -> String? {
+        switch source {
+        case .plex: return PlexManager.shared.currentLibrary?.id
+        case .subsonic: return SubsonicManager.shared.currentMusicFolder?.id
+        default: return nil
+        }
+    }
+
     private func key(_ request: PlexampListRequest) -> String {
         if let similar = request.similar { return "\(similar)|\(playing?.artist ?? "")|\(playing?.title ?? "")" }
         return request.by.isEmpty ? "" : "by|\(playing?.artist ?? "")|\(playing?.title ?? "")"
@@ -107,7 +118,7 @@ final class PlexampSkinLibrary {
             let held = browsed.contains(name) ? made : Array(made.prefix(Self.most))
             albums[name] = held
             lists[name] = PlexampLibraryList(state: held.isEmpty ? .empty : .ready, entries: held.map {
-                .init(title: $0.title, artist: $0.artist, year: $0.year, tracks: $0.tracks, rating: $0.rating, plays: $0.plays)
+                .init(id: $0.id, title: $0.title, artist: $0.artist, year: $0.year, tracks: $0.tracks, rating: $0.rating, plays: $0.plays)
             }, current: Self.place(of: self.playing, in: held) ?? -1)
         } catch {
             guard !Task.isCancelled else { return }
@@ -157,9 +168,15 @@ final class PlexampSkinLibrary {
         case "year": return albums.sorted { ($0.year ?? .max) < ($1.year ?? .max) }
         case "rating": return albums.sorted { $0.rating > $1.rating }
         case "plays": return albums.sorted { $0.plays > $1.plays }
-        case "random": return Array(albums.shuffled().prefix(most))
+        case "random": return albums.shuffled()
         default: return albums
         }
+    }
+
+    /// An album's artist: its album-artist tag, else the artist of the track that stands for it (local files often have no album-artist tag).
+    nonisolated static func albumArtist(_ tagged: String?, _ track: Track?) -> String {
+        if let tagged, !tagged.isEmpty { return tagged }
+        return track?.artist ?? ""
     }
 
     /// Where the playing album is: one of its name by its artist, else the only one of its name.
@@ -194,8 +211,10 @@ final class PlexampSkinLibrary {
     // MARK: - Keys
 
     /// Does what the key of an entry says (language.md § *The library*); false for one that isn't an entry's.
-    func perform(_ key: String, on list: String, _ index: Int) -> Bool {
-        guard let album = albums[list].flatMap({ $0.indices.contains(index) ? $0[index] : nil }) else { return false }
+    func perform(_ key: String, on list: String, _ index: Int, id: String) -> Bool {
+        guard ["open", "play", "playNext", "addToQueue", "menu"].contains(key) else { return false }
+        // A press held across a reload is for the album it was pressed on; if that has gone, it does nothing.
+        guard let album = albums[list].flatMap({ $0.indices.contains(index) ? $0[index] : nil }), album.id == id else { return true }
         switch key {
         case "open":
             if let track = album.track { WindowManager.shared.showInMediaLibrary(track, album: true) }
@@ -206,7 +225,7 @@ final class PlexampSkinLibrary {
             let menu = NSMenu()
             TrackVerb.addMenuItems(to: menu, for: album.playable)
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        default: return false
+        default: break
         }
         return true
     }
@@ -223,8 +242,9 @@ final class PlexampSkinLibrary {
                 let store = MediaLibraryStore.shared, ratings = store.albumRatings()
                 return store.albumSummaries(limit: .max, offset: 0, sort: .dateAddedDesc).enumerated().map { i, a in
                     let album = NullPlayer.Album(id: a.id, name: a.name, artist: a.artist, year: a.year, tracks: [])
-                    return Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.trackCount, rating: ratings[a.id] ?? -1,
-                                 plays: 0, added: Double(-i), playable: .localAlbum(album), track: store.tracksForAlbum(a.id).first?.toTrack())
+                    let track = store.tracksForAlbum(a.id).first?.toTrack()
+                    return Album(id: a.id, title: a.name, artist: albumArtist(a.artist, track), year: a.year, tracks: a.trackCount, rating: ratings[a.id] ?? -1,
+                                 plays: 0, added: Double(-i), playable: .localAlbum(album), track: track)
                 }
             }.value
         case .plex(let server):

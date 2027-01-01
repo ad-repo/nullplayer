@@ -23,7 +23,8 @@ struct PlexampLibraryList {
     enum State: Int { case unasked = -1, loading, ready, empty, unavailable }
 
     struct Entry {
-        var title = "", artist = ""
+        /// The album's id in its source: a row the listener presses is for this album, whatever the list holds by then.
+        var id = "", title = "", artist = ""
         var year: Int?
         /// 0 when the source doesn't say.
         var tracks = 0
@@ -86,9 +87,15 @@ struct PlexampListView {
         return first..<min(count, max(first, Int((offset + height) / pitch) + 2))
     }
 
-    /// Takes the size of a list as laid out; one that got shorter is held to its end.
+    /// Takes the size of a list as laid out.
     mutating func measure(pitch: CGFloat, height: CGFloat, count: Int) {
-        (self.pitch, self.height, self.count) = (pitch, height, count)
+        (self.pitch, self.height) = (pitch, height)
+        hold(count: count)
+    }
+
+    /// Takes the length of a list; one that got shorter is held to its end. Before its rows are chosen, as a list with none laid out is never measured.
+    mutating func hold(count: Int) {
+        self.count = count
         offset = min(offset, furthest)
     }
 

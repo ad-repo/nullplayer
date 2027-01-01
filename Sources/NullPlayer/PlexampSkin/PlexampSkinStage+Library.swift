@@ -8,6 +8,8 @@ extension PlexampSkinStage {
         var fields: [String: PlexampValue] = ["available": .int(content.hasLibrary ? 1 : 0)]
         for name in skin.lists.keys { fields[name] = (content.lists[name] ?? PlexampLibraryList()).input(listViews[name]) }
         machine.inputs["lists"] = .record(fields)
+        // Before the rows are chosen: a list that got shorter shows its end, and one with no rows laid out is never measured.
+        for name in skin.lists.keys { listViews[name]?.hold(count: content.lists[name]?.entries.count ?? 0) }
     }
 
     /// The lists to have loaded: those a showing node reads, and those the program does or whose own `when` says so.
@@ -31,7 +33,7 @@ extension PlexampSkinStage {
     /// Moves the rows of each `browse` list of `scene` to where the listener has scrolled them.
     func placeLibraryRows(_ scene: PlexampScene) {
         for list in scene.libraryLists {
-            guard let name = list.node.libraryList, let first = list.children.first, case .album(_, let index)? = first.source else { continue }
+            guard let name = list.node.libraryList, let first = list.children.first, case .album(_, let index, _)? = first.source else { continue }
             let pitch = list.children.count > 1 ? list.children[1].frame.minY - first.frame.minY : first.frame.height
             guard pitch > 0 else { continue }
             var view = listViews[name] ?? PlexampListView()

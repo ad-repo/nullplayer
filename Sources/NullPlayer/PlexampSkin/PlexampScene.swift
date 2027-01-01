@@ -7,7 +7,7 @@ import Foundation
 enum PlexampRowSource {
     case queue(Int)
     case lyric(PlexampLyricEntry)
-    case album(list: String, index: Int)
+    case album(list: String, index: Int, id: String)
 
     /// What a row's parts carry: a line of lyrics without the row's own tap (`PlexampLyricEntry.inside`).
     var inside: PlexampRowSource { if case .lyric(let entry) = self { return .lyric(entry.inside) } else { return self } }
@@ -33,7 +33,7 @@ final class PlexampSceneNode {
         case .queue(let index): return index
         case .lyric(let entry): return entry.key
         // Past any queue's.
-        case .album(_, let index): return 1 << 40 + index
+        case .album(_, let index, _): return 1 << 40 + index
         case nil: return nil
         }
     }
@@ -122,6 +122,7 @@ final class PlexampScene {
         config = YGConfigNew()
         YGConfigSetPointScaleFactor(config, Float(pixelRatio))
         root = PlexampSceneNode(node: tree, entry: nil)
+        noteListReads(tree, entry: nil)   // the rest are noted as their parents are built
         build(root, content: content)
         if let y = root.yoga {
             YGNodeStyleSetWidth(y, Float(size.width))
@@ -233,14 +234,16 @@ final class PlexampScene {
 
         var kids: [PlexampSceneNode] = []
         if scene.type == "repeat", let item = scene.node.item {
+            // The item's own reads come before any entry is shown, which a `when` of its may wait on.
+            noteListReads(item, entry: nil)
             if scene.node.listsLyrics {
                 for (entry, lyric) in lyricEntries(scene.node, content: content) where shows(item, entry: entry) {
                     kids.append(PlexampSceneNode(node: item, entry: entry, source: .lyric(lyric)))
                 }
                 if scene.node.holdsLyrics { lyricLists.append(scene) }
             } else if let name = scene.node.libraryList {
-                for (entry, index) in libraryEntries(scene.node, name, content: content) where shows(item, entry: entry) {
-                    kids.append(PlexampSceneNode(node: item, entry: entry, source: .album(list: name, index: index)))
+                for (entry, index, id) in libraryEntries(scene.node, name, content: content) where shows(item, entry: entry) {
+                    kids.append(PlexampSceneNode(node: item, entry: entry, source: .album(list: name, index: index, id: id)))
                 }
                 if scene.node.browsesLibrary { libraryLists.append(scene) }
             } else {
@@ -349,7 +352,7 @@ final class PlexampScene {
 
     /// The entries of a library's list a repeat draws: those in view of one that is scrolled, else as a queue's, from its first
     /// unless it says.
-    private func libraryEntries(_ node: PlexampNode, _ name: String, content: PlexampSkinContent) -> [(PlexampValue, Int)] {
+    private func libraryEntries(_ node: PlexampNode, _ name: String, content: PlexampSkinContent) -> [(PlexampValue, Int, String)] {
         guard let list = content.lists[name] else { return [] }
         let all = list.entries.indices
         let shown = node.browsesLibrary ? Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
@@ -358,7 +361,7 @@ final class PlexampScene {
             let held = libraryRows[name] ?? first..<last + 1
             libraryRows[name] = min(held.lowerBound, first)..<max(held.upperBound, last + 1)
         }
-        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count), i) }
+        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count), i, list.entries[i].id) }
     }
 
     /// Notes the lists a node reads: one that shows, or that waits for its own list alone (language.md § *When it loads*).

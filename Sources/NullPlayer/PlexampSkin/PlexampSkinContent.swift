@@ -34,7 +34,7 @@ struct PlexampSkinContent {
 
     /// The picture of the entry a row stands for.
     func cover(of row: PlexampRowSource?) -> CGImage? {
-        guard case .album(let list, let index)? = row else {
+        guard case .album(let list, let index, _)? = row else {
             if case .queue(let position)? = row { return entry(at: position)?.cover }
             return entry(at: 0)?.cover
         }

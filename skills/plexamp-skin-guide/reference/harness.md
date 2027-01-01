@@ -290,6 +290,8 @@ The two lyrics skins need Plexamp on a track with timed lyrics, with its lyrics 
 empty. Put the track, its place and the key back after. `PlexampOracleRenderTests` supplies no lyrics (`PlexampOracleFixture.apply`), so its
 `ours` cells for those two skins are empty too: the headless comparison does not check lyric rendering; only a live capture of both players in
 the same state does.
+Nor does it supply library lists, so `l38-lists`'s `ours` cells for the albums are empty where Plexamp's are populated: compare them only on a live
+capture of the same library and track, or give the fixture matching list data.
 
 Where each `l35-nodes` cell is drawn is checked against `plexampInk` in the test, measured from Plexamp's own capture:
 
