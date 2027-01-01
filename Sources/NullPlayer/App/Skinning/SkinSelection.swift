@@ -12,8 +12,11 @@ struct SkinSelection {
 
     func reset() { defaults.removeObject(forKey: key) }
 
-    /// After `name` is removed: the selection, if it was that skin, is cleared.
-    func forget(_ name: String) {
-        if self.name == name { reset() }
+    /// After `name` is removed: the selection, if it was that skin, is cleared; returns whether it was.
+    @discardableResult
+    func forget(_ name: String) -> Bool {
+        guard self.name == name else { return false }
+        reset()
+        return true
     }
 }

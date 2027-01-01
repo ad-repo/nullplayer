@@ -854,18 +854,17 @@ extension MenuActions {
 
     private func removeWMPSkin(named name: String) {
         let importer = WMPSkinImporter()
-        Task {
+        Task { @MainActor in
             do {
-                try await importer.removeSkin(named: name)
-                await MainActor.run {
-                    // The skin's per-skin effects-slot settings go with it; a later re-import
-                    // starts from the app's defaults rather than inheriting a stale record.
-                    WMPVisualizationSettingsStore(defaults: importer.defaults).forget(skin: name)
-                    (WindowManager.shared.mainWindowController as? WMPMainWindowController)?.resetToUnskinned()
-                    NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil)
-                }
+                let cleared = try await importer.removeSkin(named: name)
+                // The skin's per-skin effects-slot settings go with it; a later re-import
+                // starts from the app's defaults rather than inheriting a stale record.
+                WMPVisualizationSettingsStore(defaults: importer.defaults).forget(skin: name)
+                // Reset only when the removal cleared the selection: a pick made while it ran stays.
+                if cleared { (WindowManager.shared.mainWindowController as? WMPMainWindowController)?.resetToUnskinned() }
+                NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil)
             } catch {
-                _ = await MainActor.run { NSAlert(error: error).runModal() }
+                NSAlert(error: error).runModal()
             }
         }
     }

@@ -73,6 +73,8 @@ struct WMPSkinImporter {
         return installed.url
     }
 
+    /// Installs a `.wmz` and selects it unless the caller has cancelled it, as a newer pick does: the
+    /// install is kept, the selection is not written.
     @discardableResult
     func importSkin(from sourceURL: URL) async throws -> WMPInstalledSkin {
         let ext = sourceURL.pathExtension.lowercased()
@@ -104,6 +106,7 @@ struct WMPSkinImporter {
             try await folder.commit(sourceURL, to: destination, suffix: ".wmz") { _ = try await loader.load(from: $0) }
             return WMPInstalledSkin(name: name, url: destination)
         }.value
+        try Task.checkCancellation()
         selection.select(name)
         return installed
     }
@@ -124,13 +127,16 @@ struct WMPSkinImporter {
 
     /// Removes one installed archive off-main. Removing the selected skin also clears its view
     /// identity so the active WMP controller can recover to the app-authored unskinned player.
-    func removeSkin(named name: String) async throws {
+    /// Returns whether it cleared the selection, on the main actor, as picks are: none can land between
+    /// that check and what the caller does about it.
+    @discardableResult @MainActor
+    func removeSkin(named name: String) async throws -> Bool {
         guard let skin = installedSkins().first(where: {
             $0.name.caseInsensitiveCompare(name) == .orderedSame
         }) else { throw WMPSkinImportError.selectionMissing(name) }
         try await folder.remove(skin.url)
-        if selection.name?.caseInsensitiveCompare(skin.name) == .orderedSame {
-            resetSelection()
-        }
+        let cleared = selection.name?.caseInsensitiveCompare(skin.name) == .orderedSame
+        if cleared { resetSelection() }
+        return cleared
     }
 }

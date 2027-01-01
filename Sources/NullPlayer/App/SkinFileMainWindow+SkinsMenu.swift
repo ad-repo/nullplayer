@@ -46,8 +46,8 @@ extension SkinFileMainWindow {
     static func removeInstalledSkin(named name: String) {
         Task { @MainActor in
             do {
-                try await importer().removeSkin(named: name)
-                shown?.resetToUnskinned()
+                // Reset only when the removal cleared the selection: a pick made while it ran stays.
+                if try await importer().removeSkin(named: name) { shown?.resetToUnskinned() }
                 NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil)
             } catch {
                 NSAlert(error: error).runModal()
@@ -75,5 +75,5 @@ extension AIMPSkinMainWindowController {
 }
 
 extension AudionFaceImporter: SkinFileImporting {
-    func removeSkin(named name: String) async throws { try await removeFace(named: name) }
+    func removeSkin(named name: String) async throws -> Bool { try await removeFace(named: name) }
 }

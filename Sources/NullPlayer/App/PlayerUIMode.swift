@@ -119,6 +119,10 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// is not one.
     var bringsOwnRuntime: Bool { traits.bringsOwnRuntime }
 
+    /// The Classic stack repairs (the self-heal and the one after a relaunch) run only over Classic, Cube and
+    /// `.wal` windows: a skin-owned window's size is the skin's (W217, `docs/wmp-skin/wmp-backlog-archive.md`).
+    var repairsClassicStack: Bool { self != .nullPlayerModern && !bringsOwnRuntime }
+
     /// The skin is one borderless canvas and nothing else (an Audion face, a Sonique skin): no
     /// windows of its own beside the player, and no column for NullPlayer's centre stack to hang off.
     /// `.wal`, `.wmz` and AIMP declare windows of their own, so they are not.
