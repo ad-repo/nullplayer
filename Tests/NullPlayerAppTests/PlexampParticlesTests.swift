@@ -45,6 +45,15 @@ final class PlexampParticlesTests: XCTestCase {
         XCTAssertEqual(program.unset("scale", 1), 1)
     }
 
+    /// A member named in a comment isn't one the program sets; one after a space before its `.` is.
+    func testUnsetReadsMembersFromTokensNotText() throws {
+        let machine = try PlexampSkinProgram.makeMachine(program: "", library: nil, settings: [], published: [])
+        let commented = try PlexampItemProgram(source: "/* p.alpha = 0.5; */ void item(int i, int n, out Glyph p) { p.dx = 1.0; }", machine: machine)
+        XCTAssertEqual(commented.unset("alpha", 1), 1)
+        let spaced = try PlexampItemProgram(source: "void item(int i, int n, out Glyph p) { p . alpha = 0.5; }", machine: machine)
+        XCTAssertEqual(spaced.unset("alpha", 1), 0)
+    }
+
     /// Two nodes' helpers of one name, and the skin's own, each stay their own; one may be defined after its caller.
     func testHelpersDoNotCollide() throws {
         let machine = try PlexampSkinProgram.makeMachine(program: "float k() { return 1.0; } out float y; void main() { y = k(); }",

@@ -59,8 +59,9 @@ final class PlexampSkin {
     }
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
     lazy var readsSelf = mentions(#"\bself\b"#)
-    /// Whether it shows the lyrics or asks about them: for no other are they looked up. Its name and notes don't count.
-    lazy var readsLyrics = mentions(#"[lL]yrics|\{(line|next|prev)\b|\bline(p|Age)\b"#, skipping: ["name", "author", "description"])
+    /// Whether it shows the lyrics or asks about them: for no other are they looked up. Its name and notes don't count, nor does
+    /// the input `line` alone: half the corpus has a variable, a comment or a particle shape of that name.
+    lazy var readsLyrics = mentions(#"[lL]yrics|\{\s*(line|next|prev)\b|"of"\s*:\s*"words"|\bline(p|Age)\b"#, skipping: ["name", "author", "description"])
     private func mentions(_ pattern: String, skipping: Set<String> = []) -> Bool {
         let json = package.json.filter { !skipping.contains($0.key) }
         let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)

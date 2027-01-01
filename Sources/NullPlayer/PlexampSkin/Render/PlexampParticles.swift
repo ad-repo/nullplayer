@@ -53,10 +53,20 @@ final class PlexampItemProgram {
         }
         guard let item else { throw PlexampSyntaxError(message: "an item program has no item()", position: .init(line: 1, column: 1)) }
         self.item = item
-        members = Set(source.split(separator: ".", omittingEmptySubsequences: false).dropFirst()
-            .map { String($0.prefix { $0.isLetter || $0.isNumber || $0 == "_" }) })
+        members = try Self.members(of: source)
         recordIndex = index
         self.carries = carries
+    }
+
+    /// The names the program reads after a `.`, from its tokens, so a comment or a space can't add or hide one.
+    private static func members(of source: String) throws -> Set<String> {
+        var lexer = PlexampLexer(source)
+        let tokens = try lexer.tokens().map(\.0)
+        var names: Set<String> = []
+        for (i, token) in tokens.enumerated() where token == .symbol(".") && i + 1 < tokens.count {
+            if case .identifier(let name) = tokens[i + 1] { names.insert(name) }
+        }
+        return names
     }
 
     /// What a glyph's or a word's `field` is where the program left it alone: `plain`, or 0 in one that sets it for others

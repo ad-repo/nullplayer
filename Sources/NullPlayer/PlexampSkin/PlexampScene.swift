@@ -8,6 +8,9 @@ enum PlexampRowSource {
     case queue(Int)
     case lyric(PlexampLyricEntry)
     case album(list: String, index: Int)
+
+    /// What a row's parts carry: a line of lyrics without the row's own tap (`PlexampLyricEntry.inside`).
+    var inside: PlexampRowSource { if case .lyric(let entry) = self { return .lyric(entry.inside) } else { return self } }
 }
 
 /// One node as laid out for a frame: a tree node, the queue entry it stands for inside a repeat,
@@ -248,7 +251,7 @@ final class PlexampScene {
         } else {
             for child in scene.node.children { noteListReads(child, entry: scene.entry) }
             for child in scene.node.children where (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
-                kids.append(PlexampSceneNode(node: child, entry: scene.entry, source: scene.source))
+                kids.append(PlexampSceneNode(node: child, entry: scene.entry, source: scene.source?.inside))
             }
         }
         scene.children = kids

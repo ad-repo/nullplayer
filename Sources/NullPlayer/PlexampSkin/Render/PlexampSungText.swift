@@ -22,7 +22,8 @@ struct PlexampSungText {
         func value(_ key: String) -> PlexampValue? { spec[key].flatMap { n.node.value("sung." + key, raw: $0, machine: machine) } }
         sungInk = value("color").flatMap(PlexampNode.color) ?? plain ?? ink
         by = spec["by"] as? String ?? "sweep"
-        soft = max(0, value("soft")?.numeral ?? 0)
+        // ponytail: a sweep edge of 1,000 points is wider than any line; the bound keeps the strips to at most that many.
+        soft = min(1_000, max(0, value("soft")?.numeral ?? 0))
         let text = n.shownText
         var at = [Int](repeating: 0, count: text.utf16.count + 1)
         for (i, word) in sung.enumerated() {
@@ -31,10 +32,10 @@ struct PlexampSungText {
         wordAt = at
     }
 
-    func draw(_ layout: PlexampTextLayout, in rect: CGRect, _ ctx: CGContext) {
-        guard !sung.isEmpty else { return layout.draw(in: ctx, rect: rect, align: node.textStyle.align) }
+    func draw(_ layout: PlexampTextLayout, in rect: CGRect, align: String, _ ctx: CGContext) {
+        guard !sung.isEmpty else { return layout.draw(in: ctx, rect: rect, align: align) }
         if let source = node.node.properties["glyphs"] as? String, let program = node.node.itemProgram(source, machine: machine) {
-            return drawLetters(layout, program, in: rect, ctx)
+            return drawLetters(layout, program, in: rect, align: align, ctx)
         }
         var records: [[String: PlexampValue]] = []
         if let source = node.node.properties["eachWord"] as? String, let program = node.node.itemProgram(source, machine: machine) {
@@ -48,7 +49,7 @@ struct PlexampSungText {
         ctx.textMatrix = .identity
         var words: [Int: [Piece]] = [:]
         for (i, line) in layout.lines.enumerated() {
-            let start = layout.start(of: line, number: i, in: rect, align: node.textStyle.align)
+            let start = layout.start(of: line, number: i, in: rect, align: align)
             for (word, letters) in letters(of: line) { words[word, default: []].append(Piece(letters, at: start)) }
         }
         for (word, pieces) in words.sorted(by: { $0.key < $1.key }) {
@@ -137,8 +138,10 @@ struct PlexampSungText {
         }
         if lit <= 0 || plain == sungInk { return paint(plain) }
         if lit >= 1 { return paint(sungInk) }
-        // Cut into strips that meet on whole pixels, so each is painted once.
-        let reach = layout.lineHeight * 2
+        // Cut into strips that meet on whole pixels, so each is painted once. The clip reaches the face's ascent and descent,
+        // not only the line's spacing, which a large face in a tight line doesn't fill.
+        let face = piece.letters.first.map { CTFontGetAscent($0.font) + CTFontGetDescent($0.font) } ?? 0
+        let reach = max(layout.lineHeight * 2, face)
         func strip(_ from: CGFloat, _ to: CGFloat, _ color: UInt32) {
             ctx.saveGState()
             ctx.setShouldAntialias(false)
@@ -174,7 +177,7 @@ struct PlexampSungText {
     // MARK: - Letters
 
     /// Letter by letter, each with its share of its word's time.
-    private func drawLetters(_ layout: PlexampTextLayout, _ program: PlexampItemProgram, in rect: CGRect, _ ctx: CGContext) {
+    private func drawLetters(_ layout: PlexampTextLayout, _ program: PlexampItemProgram, in rect: CGRect, align: String, _ ctx: CGContext) {
         let text = node.shownText
         // Each character's word, and its place in it.
         var words: [Int] = [], shares: [(progress: Double, age: Double)] = [], u16 = 0
@@ -186,7 +189,7 @@ struct PlexampSungText {
             shares.append(word.letter(k, of: length))
             u16 += s.utf16.count
         }
-        PlexampGlyphs.draw(layout, words: text, program: program, rect: rect, align: node.textStyle.align, machine: machine, in: ctx,
+        PlexampGlyphs.draw(layout, words: text, program: program, rect: rect, align: align, machine: machine, in: ctx,
                            each: { i in
                                readWord(words[i])
                                machine.externals["letterProgress"] = .float(shares[i].progress)

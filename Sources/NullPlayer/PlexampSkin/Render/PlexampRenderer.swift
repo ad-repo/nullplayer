@@ -854,7 +854,8 @@ final class PlexampRenderer {
         if overflow > 0.5 { ctx.clip(to: frame.insetBy(dx: 0, dy: -layout.lineHeight)) }
         ctx.setFillColor(Self.cg(ink))
         if let sung = n.sung {
-            PlexampSungText(n, sung, ink: ink, sungInk: color(n, "sung"), machine: machine).draw(layout, in: frame, ctx)
+            let sweep = PlexampSungText(n, sung, ink: ink, sungInk: color(n, "sung"), machine: machine)
+            for run in textRuns(n, layout, frame: frame, overflow: overflow) { sweep.draw(layout, in: run.rect, align: run.align, ctx) }
             ctx.restoreGState()
             return
         }
@@ -864,20 +865,22 @@ final class PlexampRenderer {
             ctx.restoreGState()
             return
         }
-        if overflow > 0.5, let mode = n.node.properties["scroll"] as? String {
-            // One line too long slides to show its end (skins.md § `text`: `scroll`), on the wall clock.
-            let k = Self.key(n)
-            let since = motion.since(PlexampMotion.Key(node: k.node, entry: k.entry, property: ""), text: n.textWords)
-            let gap = 2 * n.textStyle.size
-            let x = PlexampTextScroll.offset(mode: mode, elapsed: since, overflow: overflow, width: Double(layout.size.width),
-                                             pause: num(n, "scrollPause") ?? 1.5, speed: num(n, "scrollSpeed") ?? 25, gap: gap)
-            let run = CGRect(x: frame.minX - CGFloat(x), y: frame.minY, width: layout.size.width, height: frame.height)
-            layout.draw(in: ctx, rect: run, align: "left")
-            if mode == "loop" { layout.draw(in: ctx, rect: run.offsetBy(dx: layout.size.width + CGFloat(gap), dy: 0), align: "left") }
-        } else {
-            layout.draw(in: ctx, rect: frame, align: n.textStyle.align)
-        }
+        for run in textRuns(n, layout, frame: frame, overflow: overflow) { layout.draw(in: ctx, rect: run.rect, align: run.align) }
         ctx.restoreGState()
+    }
+
+    /// Where a text's layout is drawn: its frame, or one line too long slid to show its end (skins.md § `text`: `scroll`), on the
+    /// wall clock, and a `loop` with a copy after it.
+    private func textRuns(_ n: PlexampSceneNode, _ layout: PlexampTextLayout, frame: CGRect, overflow: Double) -> [(rect: CGRect, align: String)] {
+        guard overflow > 0.5, let mode = n.node.properties["scroll"] as? String else { return [(frame, n.textStyle.align)] }
+        let k = Self.key(n)
+        let since = motion.since(PlexampMotion.Key(node: k.node, entry: k.entry, property: ""), text: n.textWords)
+        let gap = 2 * n.textStyle.size
+        let x = PlexampTextScroll.offset(mode: mode, elapsed: since, overflow: overflow, width: Double(layout.size.width),
+                                         pause: num(n, "scrollPause") ?? 1.5, speed: num(n, "scrollSpeed") ?? 25, gap: gap)
+        let run = CGRect(x: frame.minX - CGFloat(x), y: frame.minY, width: layout.size.width, height: frame.height)
+        guard mode == "loop" else { return [(run, "left")] }
+        return [(run, "left"), (run.offsetBy(dx: layout.size.width + CGFloat(gap), dy: 0), "left")]
     }
 
     private func viewBox(_ n: PlexampSceneNode, fallback: CGRect) -> CGRect {

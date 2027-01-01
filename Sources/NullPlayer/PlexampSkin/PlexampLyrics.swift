@@ -33,7 +33,7 @@ struct PlexampLyrics: Equatable {
         guard timed.contains(where: { !$0.text.isEmpty }) else { return nil }
         var lines: [Line] = []
         for (i, line) in timed.enumerated() {
-            let next = i + 1 < timed.count ? timed[i + 1].time : max(duration, line.time + Self.rest)
+            let next = i + 1 < timed.count ? timed[i + 1].time : duration > line.time ? duration : line.time + Self.rest
             guard !line.text.trimmingCharacters(in: .whitespaces).isEmpty else {
                 // An empty line says the one before it is over: a rest if it lasts.
                 if next - line.time >= Self.rest, i + 1 < timed.count { lines.append(Self.rest(from: line.time, to: next)) }
@@ -77,10 +77,13 @@ struct PlexampLyricsMoment {
     let lyrics: PlexampLyrics
     let time: Double
     let line: Int, word: Int
+    /// The track the lyrics were found for: a press on a line goes to that track's time only (`PlexampLyricEntry.seekTime`).
+    let track: UUID?
 
-    init(_ lyrics: PlexampLyrics, at time: Double) {
+    init(_ lyrics: PlexampLyrics, at time: Double, track: UUID? = nil) {
         self.lyrics = lyrics
         self.time = time
+        self.track = track
         line = PlexampLyrics.index(in: lyrics.lines, at: time)
         word = PlexampLyrics.index(in: lyrics.words, at: time)
     }

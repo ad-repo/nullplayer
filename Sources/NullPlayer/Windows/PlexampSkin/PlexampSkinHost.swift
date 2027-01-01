@@ -592,6 +592,7 @@ final class PlexampSkinHost {
 
     /// Whether the playing track has a length to seek along: a stream has none.
     var canSeek: Bool { engine.currentTrack != nil && engine.duration.isFinite && engine.duration > 0 }
+    var currentTrackID: UUID? { engine.currentTrack?.id }
 
     func seek(toShare share: Double) {
         guard canSeek else { return }

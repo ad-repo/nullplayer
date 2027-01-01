@@ -287,7 +287,9 @@ Plexamp's own error: our engine takes some of what Plexamp refuses (`v.yx.x`, `l
 skin green here can still be wrong. `RED` is a check that failed there: the cell misreads the spec.
 
 The two lyrics skins need Plexamp on a track with timed lyrics, with its lyrics put up by `l37-lyrics-key`'s key, or most of their cells are
-empty. Put the track, its place and the key back after.
+empty. Put the track, its place and the key back after. `PlexampOracleRenderTests` supplies no lyrics (`PlexampOracleFixture.apply`), so its
+`ours` cells for those two skins are empty too: the headless comparison does not check lyric rendering; only a live capture of both players in
+the same state does.
 
 Where each `l35-nodes` cell is drawn is checked against `plexampInk` in the test, measured from Plexamp's own capture:
 
