@@ -216,7 +216,9 @@ enum PlexampCoercion {
     static func element(_ value: PlexampValue, of type: String) -> PlexampValue {
         switch type {
         case "color": return .color(UInt32(PlexampValue.clean(value.number).clamped(0, Double(UInt32.max))))
-        case "int", "bool": return coerce(value, to: type)
+        // As it was stored, past the limit a cast to `int` has.
+        case "int": return .int(Int(PlexampValue.clean(value.number).clamped(-9e15, 9e15)))
+        case "bool": return coerce(value, to: type)
         default: return value
         }
     }

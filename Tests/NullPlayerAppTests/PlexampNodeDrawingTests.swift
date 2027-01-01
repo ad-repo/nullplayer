@@ -180,6 +180,10 @@ final class PlexampNodeDrawingTests: XCTestCase {
         XCTAssertEqual(try lines("one two three four five six seven", 9), ["one two", "three four", "five six", "seven"])
         XCTAssertEqual(try lines("one two three four five six", 2).count, 2)
         XCTAssertEqual(try lines("日本語日本語日本語日本", 3), ["日本語日本", "語日本語日", "本"])
+        // Beside the rarer ones too, never inside one; how many fit is the fallback font's.
+        let rare = try lines("𠀀𠀁𠀂𠀃𠀄𠀅𠀆", 3)
+        XCTAssertGreaterThan(rare.count, 1)
+        XCTAssertEqual(rare.joined(), "𠀀𠀁𠀂𠀃𠀄𠀅𠀆")
     }
 
     /// Vice Neon's keys take their glyphs' opacities from a part's words, `"o2": "0.0"`: read as no number, the glyph that
@@ -187,6 +191,8 @@ final class PlexampNodeDrawingTests: XCTestCase {
     func testANumberWrittenAsWordsIsItsNumber() throws {
         let stage = PlexampSkinStage(skin: try skin(["type": "box", "fill": "#ff0000", "opacity": "0.0", "style": ["width": 40, "height": 20]]))
         XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: window, pixelRatio: 1)), 20, 10)[0], 0)
+        XCTAssertEqual(PlexampMotion.mix(.string("0.0"), .string("1.0"), 0.25), .float(0.25), "and eases as one")
+        XCTAssertEqual(PlexampMotion.mix(.string("left"), .string("right"), 0.25), .string("left"))
     }
 
     /// Hard Bop's title lines are 6000 points wide and turned: at 3x the flat picture is past the 16,384 pixels a side

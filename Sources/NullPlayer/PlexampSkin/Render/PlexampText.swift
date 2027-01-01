@@ -161,8 +161,12 @@ enum PlexampText {
     // ponytail: Thai and Korean weren't tried in Plexamp; they break at their spaces.
     private static func breaks(_ text: NSString, before i: Int) -> Bool {
         func space(_ c: unichar) -> Bool { c == 0x20 || c == 0x09 || c == 0x3000 }
-        func wide(_ c: unichar) -> Bool { (0x2E80...0x9FFF).contains(c) || (0xF900...0xFAFF).contains(c) || (0xFF00...0xFFEF).contains(c) }
-        let before = text.character(at: i - 1), after = text.character(at: i)
+        func wide(_ c: unichar) -> Bool { (0x2E80...0x9FFF).contains(c) || (0xF900...0xFAFF).contains(c) || (0xFF00...0xFFEF).contains(c)
+            || (0xD840...0xD8FF).contains(c) } // the first half of a rarer one
+        var before = text.character(at: i - 1)
+        let after = text.character(at: i)
+        if UTF16.isTrailSurrogate(after) { return false }
+        if UTF16.isTrailSurrogate(before), i > 1 { before = text.character(at: i - 2) }
         return !space(after) && (space(before) || wide(before) || wide(after))
     }
 

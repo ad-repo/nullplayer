@@ -120,8 +120,11 @@ final class PlexampMotion {
         switch (a, b) {
         case (.color(let x), .color(let y)): return .color(PlexampColor.mixOk(x, y, p))
         case (.vector(let x, let n), .vector(let y, let m)) where n == m: return .vector(x + (y - x) * p, n)
-        case (.bool, _), (_, .bool), (.string, _), (_, .string): return p < 0.5 ? a : b
-        default: return .float(a.number + (b.number - a.number) * p)
+        case (.bool, _), (_, .bool): return p < 0.5 ? a : b
+        default:
+            // A number written as words eases as one.
+            guard let x = a.numeral, let y = b.numeral else { return p < 0.5 ? a : b }
+            return .float(x + (y - x) * p)
         }
     }
 
