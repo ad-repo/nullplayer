@@ -290,6 +290,8 @@ final class PlexampSkinStage {
             PlexampScene(skin: skin, tree: tree.root, size: layout.metrics.layoutSize, content: content, pixelRatio: pixelScale,
                          hoveredEntry: hoveredEntry, topInset: topInset / layout.scale)
         }
+        // The lists' eases run on this frame's clock, which the draw below starts too late for.
+        renderer.motion.beginFrame(now: machine.inputs["realTime"].number)
         holdLyrics(scene)
         lastScene = scene
         publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))

@@ -37,7 +37,7 @@ extension PlexampSkinStage {
             list.children.removeAll { row in row.lyric.map { !places.contains($0.index) } ?? false }
             for row in list.children {
                 row.move(by: -offset)
-                row.isOutOfReach = !row.frame.intersects(list.frame)
+                row.setOutOfReach(!row.frame.intersects(list.frame))
             }
         }
     }
@@ -45,7 +45,9 @@ extension PlexampSkinStage {
     /// Scrolls a `browse` list `delta` points, as a finger moves it, and every other with it.
     func browse(_ list: PlexampSceneNode, by delta: CGFloat) {
         guard let lyrics = content.lyrics?.lyrics, let (rows, offset) = lyricRows[ObjectIdentifier(list.node)] else { return }
-        browsing = Browsing(place: rows.place(of: rows.bounded(offset - delta)), at: ProcessInfo.processInfo.systemUptime, lyrics: lyrics)
+        // Deltas that come before the next paint add up: each goes on from where the last left the list.
+        let from = browsing.map { rows.offset(of: $0.place) } ?? offset
+        browsing = Browsing(place: rows.place(of: rows.bounded(from - delta)), at: ProcessInfo.processInfo.systemUptime, lyrics: lyrics)
     }
 }
 

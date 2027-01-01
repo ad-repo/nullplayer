@@ -51,7 +51,7 @@ final class PlexampSkinLyrics {
     }
 
     func show(at position: Double, _ machine: PlexampMachine, _ content: inout PlexampSkinContent) {
-        Self.show(isRead ? made?.lyrics.map { PlexampLyricsMoment($0, at: position) } : nil, at: position,
+        Self.show(isRead ? made?.lyrics.map { PlexampLyricsMoment($0, at: position, track: track?.id) } : nil, at: position,
                   isShown: UserDefaults.standard.bool(forKey: Self.shownKey), machine, &content)
     }
 

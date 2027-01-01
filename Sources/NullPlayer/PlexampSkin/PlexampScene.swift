@@ -229,7 +229,7 @@ final class PlexampScene {
             }
         } else {
             for child in scene.node.children where (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
-                kids.append(PlexampSceneNode(node: child, entry: scene.entry, lyric: scene.lyric))
+                kids.append(PlexampSceneNode(node: child, entry: scene.entry, lyric: scene.lyric?.inside))
             }
         }
         scene.children = kids

@@ -1,6 +1,7 @@
 import XCTest
 @testable import NullPlayer
 
+@MainActor
 final class PlexampLyricsTests: XCTestCase {
     /// Two word-timed lines with a seven-second rest between them.
     private static let words = "[00:10.00]<00:10.00>Hello <00:11.00>there\n[00:20.00]<00:20.00>Good <00:21.00>bye"
@@ -38,9 +39,14 @@ final class PlexampLyricsTests: XCTestCase {
         let json = #"{ "name": "l", "scale": { "fit": [400, 400] }, "root": { "type": "box", "style": { "flex": 1 }, "children": [\#(list)] } }"#
         let package = PlexampSkinPackage(url: URL(fileURLWithPath: "/l.json"), name: "l", json: try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]))
         let stage = PlexampSkinStage(skin: try PlexampSkin(package: package), shaders: nil)
-        stage.content.lyrics = PlexampLyricsMoment(try lyrics(text), at: time)
+        Self.show(try lyrics(text), at: time, stage)
         stage.machine.inputs["playing"] = .bool(true)
         return stage
+    }
+
+    /// The moment as the app shows it: its lines' fields, for `{line}`, are set with the lyrics.
+    @MainActor private static func show(_ lyrics: PlexampLyrics, at time: Double, _ stage: PlexampSkinStage) {
+        PlexampSkinLyrics.show(PlexampLyricsMoment(lyrics, at: time), at: time, isShown: false, stage.machine, &stage.content)
     }
 
     private func draw(_ stage: PlexampSkinStage, clock: Double = 0) throws -> [PlexampSceneNode] {
@@ -84,6 +90,65 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertFalse(stage.machine.inputs["browsing"].truth)
     }
 
+    func testAHeldListNumbersWhatItDraws() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "anchor": 0.5, "from": -1, "count": 3, "animate": false, "style": { "flex": 1 }, \#(Self.row) }"#
+        let rows = try draw(stage(list, at: 27))
+        XCTAssertEqual(rows.map { Self.field($0, "index") }, [0, 1, 2])
+        XCTAssertEqual(rows.map { Self.field($0, "count") }, [3, 3, 3])
+    }
+
+    func testAButtonLineOutsideAScrolledListTakesNoPress() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "animate": false, "from": -1, "count": 3, "style": { "flex": 1 }, "item": { "type": "button", "style": { "height": 100 } } }"#
+        let stage = try stage(list, at: 27)
+        _ = try draw(stage)
+        stage.browse(try XCTUnwrap(stage.lastScene).root.children[0], by: -150)
+        XCTAssertEqual(try draw(stage).filter(\.isControl).count, 4, "only the lines within the list are its controls")
+    }
+
+    func testScrollsQueuedBeforeAPaintAddUp() throws {
+        func moved(_ deltas: [CGFloat]) throws -> CGFloat {
+            let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "animate": false, "from": -1, "count": 3, "style": { "flex": 1 }, \#(Self.row) }"#
+            let stage = try stage(list, at: 27)
+            _ = try draw(stage)
+            let node = try XCTUnwrap(stage.lastScene).root.children[0]
+            deltas.forEach { stage.browse(node, by: $0) }
+            return try XCTUnwrap(draw(stage).first { $0.lyric?.index == 4 }).frame.midY
+        }
+        XCTAssertEqual(try moved([-20, -20]), try moved([-40]), accuracy: 0.001)
+    }
+
+    func testAListEasesFromWhereItWasWhenTheLineChanges() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "from": "start", "anchor": 0.25, "animate": { "seconds": 0.5 }, "style": { "flex": 1 }, \#(Self.row) }"#
+        let stage = try stage(list, at: 27)
+        XCTAssertEqual(try draw(stage, clock: 0).first { $0.lyric?.index == 5 }?.frame.midY, 200)
+        Self.show(try lyrics(Self.lines), at: 31, stage)
+        // The ease starts on this frame's clock: the list is still where it was a second ago, not at the line that has come.
+        XCTAssertEqual(try draw(stage, clock: 1).first { $0.lyric?.index == 5 }?.frame.midY, 200)
+        XCTAssertGreaterThan(try draw(stage, clock: 1.1).first { $0.lyric?.index == 5 }?.frame.midY ?? 0, 110, "a tenth into the ease, not at its end")
+        XCTAssertEqual(try draw(stage, clock: 2).first { $0.lyric?.index == 5 }?.frame.midY, 100)
+    }
+
+    func testAPressedLineGoesOnlyToItsOwnTrack() throws {
+        let line = try lyrics(Self.lines).lines[1], mine = UUID()
+        let entry = PlexampLyricEntry(index: 1, isWord: false, line: line, isBrowsed: true, track: mine)
+        XCTAssertEqual(entry.seekTime(playing: mine), line.start)
+        XCTAssertNil(entry.seekTime(playing: UUID()), "a press that outlives its track goes nowhere")
+    }
+
+    func testAWordSweepClipsToTheFaceNotTheLineSpacing() throws {
+        let node = ##"{ "type": "text", "text": "{line}", "size": 30, "lineHeight": 1, "color": "#0000ff", "sung": "#ff0000", "style": { "width": 300, "height": 60 } }"##
+        let stage = try stage(node, at: 10.5, text: Self.words)
+        stage.machine.inputs["realTime"] = .float(0)
+        let picture = try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: 1))
+        let red = Self.rows(picture) { $0 > 150 && $2 < 80 }
+        XCTAssertGreaterThan(red.rows, 8, "the sung part of the word is as tall as its glyphs, not a band of the line's spacing")
+    }
+
+    func testAHugeSoftEdgeDraws() throws {
+        let node = ##"{ "type": "text", "text": "{line}", "size": 30, "color": "#0000ff", "sung": { "color": "#ff0000", "soft": 1e20 }, "style": { "width": 300, "height": 60 } }"##
+        XCTAssertNotNil(try stage(node, at: 10.5, text: Self.words).frame(window: CGSize(width: 400, height: 400), pixelRatio: 1))
+    }
+
     func testTheReadyMadeViewAndEveryWayOfLightingDraw() throws {
         let item = ##"{ "type": "repeat", "of": "words", "from": 0, "count": 1, "item": { "type": "text", "text": "{item.text}", "size": 30, "color": "#0000ff", KEY } }"##
         let keys = [##""sung": "#ff0000""##, ##""sung": { "color": "#ff0000", "soft": 10 }"##, ##""sung": { "color": "#ff0000", "by": "word" }"##,
@@ -122,6 +187,24 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertFalse(try reads(#"{ "name": "Lyrics Skin", "description": "Shows the lyrics", "root": { "type": "box" } }"#))
         XCTAssertTrue(try reads(#"{ "name": "l", "program": "out bool t; void main() { t = lyricsOn; }", "root": { "type": "box" } }"#))
         XCTAssertTrue(try reads(#"{ "name": "l", "root": { "type": "text", "text": "{line}" } }"#))
+        XCTAssertTrue(try reads(#"{ "name": "l", "root": { "type": "text", "text": "{ line }" } }"#))
+        XCTAssertFalse(try reads(#"{ "name": "l", "root": { "type": "particles", "shape": "line" } }"#), "no lookups for a skin that draws lines")
+        XCTAssertTrue(try reads(#"{ "name": "l", "root": { "type": "repeat", "of": "words", "item": { "type": "box" } } }"#))
+    }
+
+    func testTheLastLineEndsWithTheTrack() throws {
+        let text = "[00:10.00]First\n[00:58.00]Last"
+        XCTAssertEqual(try lyrics(text, duration: 60).lines.last?.end, 60)
+        XCTAssertEqual(try lyrics(text, duration: 0).lines.last?.end, 63, "a length not known gives the line five seconds")
+    }
+
+    func testAMinimumSizeBelowOnePointIsOnePoint() {
+        var style = PlexampTextStyle()
+        style.size = 30; style.lines = 2; style.lineHeight = 30; style.minSize = -1000
+        // Too narrow for any size, so the shrinking runs to the least it is given.
+        let floored = PlexampText.layout("one two three four", style, maxWidth: 1)
+        style.minSize = 1
+        XCTAssertEqual(floored.lineHeight, PlexampText.layout("one two three four", style, maxWidth: 1).lineHeight, accuracy: 0.001)
     }
 
     func testEvenLinesAndASmallestSize() {
@@ -141,11 +224,28 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertEqual(fitted.size.height, 30 * 1.21, accuracy: 0.1, "one line keeps its own size's height")
     }
 
-    private static func count(_ image: CGImage, _ matches: (UInt8, UInt8, UInt8) -> Bool) -> Int {
+    private static func field(_ n: PlexampSceneNode, _ name: String) -> Double? {
+        guard case .record(let record)? = n.entry else { return nil }
+        return record[name]?.number
+    }
+
+    private static func bitmap(_ image: CGImage) -> [UInt8] {
         let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        let p = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        return Array(UnsafeBufferPointer(start: ctx.data!.assumingMemoryBound(to: UInt8.self), count: image.width * image.height * 4))
+    }
+
+    /// The pixels that match, as (row, column) pairs.
+    private static func rows(_ image: CGImage, _ matches: (UInt8, UInt8, UInt8) -> Bool) -> (count: Int, rows: Int) {
+        let p = bitmap(image)
+        var hit = Set<Int>(), total = 0
+        for i in 0..<image.width * image.height where matches(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) { hit.insert(i / image.width); total += 1 }
+        return (total, hit.count)
+    }
+
+    private static func count(_ image: CGImage, _ matches: (UInt8, UInt8, UInt8) -> Bool) -> Int {
+        let p = bitmap(image)
         return (0..<image.width * image.height).filter { matches(p[$0 * 4], p[$0 * 4 + 1], p[$0 * 4 + 2]) }.count
     }
 }

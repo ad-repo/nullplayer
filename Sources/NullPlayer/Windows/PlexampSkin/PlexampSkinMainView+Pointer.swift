@@ -74,10 +74,13 @@ extension PlexampSkinMainView {
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
-            if h.node.isLyricRow {
-                if isDrag(to: v), let list = lyricList(at: pressedAt ?? v) { gesture = .lyrics(list, last: v) }
+            // A list of lyrics scrolls from wherever in it the press was, a key too, by the drag's distance so far.
+            if isDrag(to: v), let list = lyricList(at: pressedAt ?? v) {
+                browse(list, by: (v.y - (pressedAt ?? v).y) / (shown?.layout.scale ?? 1))
+                gesture = .lyrics(list, last: v)
                 break
             }
+            if h.node.isLyricRow { break }
             guard let shown, let index = h.node.queueIndex, let start = pressedAt else { break }
             let s = shown.layout.scale
             let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
@@ -182,7 +185,8 @@ extension PlexampSkinMainView {
         let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
         // A tap on a line goes to it, and the list back to the music; so does a `play` key in one that isn't scrolled.
         if let lyric = n.lyric, written == "play" || written.isEmpty && n.isLyricRow {
-            host.seek(toSeconds: lyric.line.start)
+            // A press that outlives its track goes nowhere: the line is another track's.
+            if let at = lyric.seekTime(playing: host.currentTrackID) { host.seek(toSeconds: at) }
             change { $0.browsing = nil }
             return
         }

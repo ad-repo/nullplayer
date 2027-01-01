@@ -213,7 +213,7 @@ enum PlexampText {
         var plain = style
         (plain.minSize, plain.wrapsEvenly) = (nil, false)
         var made = set(string, plain, maxWidth: maxWidth)
-        if let least = style.minSize, made.isCut, least < style.size {
+        if let least = style.minSize.map({ max(1, $0) }), made.isCut, least < style.size {  // a font is never under 1 point
             // The largest whole size that shows all of it, or else the smallest (measured in Plexamp 5.1.0-beta.6).
             let height = style.lineHeight.map { $0 / style.size }
             while made.isCut, plain.size > least {
