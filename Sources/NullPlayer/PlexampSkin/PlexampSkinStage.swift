@@ -364,14 +364,14 @@ final class PlexampSkinStage {
 
     /// The window shared between the player and its queue. `queueAt` alone reads the whole window (skins.md § `below`).
     private func share(_ window: CGSize) -> PlexampWindowLayout {
-        let whole = PlexampSkinMetrics.compute(skin.json, window: window, zoom: zoom)
+        let whole = PlexampSkinMetrics.compute(skin.json, window: window, zoom: zoom, topInset: topInset)
         machine.inputs["width"] = .float(Double(whole.layoutSize.width))
         machine.inputs["height"] = .float(Double(whole.layoutSize.height))
         if isHalved { machine.inputs["beside"] = .bool(true) }
         var queueAt = resolveQueueAt()
         // Its face is its own whatever the skin would do with one window.
         if isHalved, queueAt == .below { queueAt = .right }
-        return PlexampWindowLayout(skin: skin, window: window, zoom: zoom, whole: whole, queueAt: queueAt, isHalved: isHalved)
+        return PlexampWindowLayout(skin: skin, window: window, zoom: zoom, whole: whole, queueAt: queueAt, isHalved: isHalved, topInset: topInset)
     }
 
     /// The inputs that say what window the player has, and the tree it wears for it.
@@ -501,9 +501,10 @@ final class PlexampSkinStage {
             return
         }
         var frame = box.frame
-        // A list with no scrolling box, or one its parents give no height (Lava's and Liquid's `flex: 1` box in a
-        // parent that doesn't grow lays out empty), runs to the column's foot, inside its padding, as Plexamp shows both.
-        if box.node.properties["scrolls"] as? Bool != true || frame.height < 1 {
+        // A list with no scrolling box, one its parents give no height (Lava's and Liquid's `flex: 1` box in a parent that
+        // doesn't grow lays out empty) and one as tall as its rows (Canon's, with no `flex`, which then had none past its end to
+        // scroll to) run to the column's foot, inside its padding, as Plexamp shows all three.
+        if box.node.properties["scrolls"] as? Bool != true || frame.height < 1 || frame.maxY > below.size.height {
             frame.size.height = max(0, below.size.height - below.footPadding - frame.minY)
         }
         scrollsBox = (box.node, frame)

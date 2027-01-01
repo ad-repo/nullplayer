@@ -28,7 +28,7 @@ struct PlexampWindowLayout {
     /// `whole` is the whole window's own metrics, and `queueAt` where the skin asks for its queue: a window too narrow
     /// for a column has it below. `isHalved`: a half each, for a shape's two faces, the queue's empty without one.
     init(skin: PlexampSkin, window: CGSize, zoom: Double, whole: PlexampSkinMetrics, queueAt: PlexampQueuePlace,
-         isHalved: Bool = false) {
+         isHalved: Bool = false, topInset: CGFloat = 0) {
         var player = CGRect(origin: .zero, size: window), column: CGRect?
         if isHalved {
             player.size.width /= 2
@@ -46,7 +46,7 @@ struct PlexampWindowLayout {
         self.queueAt = queueAt.isBeside && column == nil ? .below : queueAt
         self.player = player
         self.column = column
-        metrics = PlexampSkinMetrics.compute(skin.json, window: player.size, zoom: zoom)
+        metrics = PlexampSkinMetrics.compute(skin.json, window: player.size, zoom: zoom, topInset: topInset)
     }
 
     /// The column's width in window points, as Plexamp 5.1.0-beta.6 lays it out (ten probe skins at six sizes, `reference/harness.md`

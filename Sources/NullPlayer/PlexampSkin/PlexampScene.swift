@@ -198,13 +198,8 @@ final class PlexampScene {
         return changed
     }
 
-    private static func safeAtTop(_ v: Any?) -> Bool {
-        switch v {
-        case let s as String: return s == "both" || s == "top"
-        case let b as Bool: return b
-        default: return false
-        }
-    }
+    /// `"safe": true` is none of its values, and pads nothing: Plexamp centres GBA SP's device in the whole window.
+    private static func safeAtTop(_ v: Any?) -> Bool { v as? String == "both" || v as? String == "top" }
 
     /// How tall the tree laid out: the window's height for the player, its rows' for a `below` tree.
     var contentHeight: CGFloat { root.frame.height }
