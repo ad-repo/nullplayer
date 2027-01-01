@@ -1,0 +1,117 @@
+import AppKit
+import XCTest
+@testable import NullPlayer
+
+/// Presses on nodes drawn moved from where layout put them, and nodes with `drag`. The numbers are Plexamp 5.1.0-beta.6's for
+/// the same skin and the same presses.
+@MainActor
+final class PlexampDragTests: XCTestCase {
+    private var view: PlexampSkinMainView!
+    private var window: NSWindow!
+
+    override func setUp() async throws {
+        PlexampSkinHost.registerDefaults()
+        view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 960, height: 640))
+        window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        func box(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ keys: [String: Any], inside: [[String: Any]] = []) -> [String: Any] {
+            ["type": "box", "children": inside, "style": ["position": "absolute", "left": x, "top": y, "width": w, "height": h]].merging(keys) { $1 }
+        }
+        func key(_ name: String) -> [String: Any] { ["as": name, "role": "button", "label": name] }
+        let keys = ["small", "moved", "big", "turned", "inTurned", "onDrag", "under"]
+        let skin: [String: Any] = [
+            "format": 0, "name": "Drags", "author": ["name": "NullPlayer"], "scale": false, "landscape": "root",
+            "program": """
+                state float \(keys.map { "\($0)N" }.joined(separator: ", ")), px, py, moves, released, heldId, lastId, u, v, ends, turn;
+                void onTap(Tap t) {
+                  \(keys.map { "if (t.node == nodes.\($0)) { \($0)N += 1.0; }" }.joined(separator: "\n"))
+                  px = t.pos.x; py = t.pos.y;
+                }
+                void onDrag(Drag d) { if (d.node == nodes.plain || d.node == nodes.tall) { moves += 1.0; } heldId = float(drag.id); }
+                void onRelease(Drag d) { released += 1.0; lastId = float(drag.id); u = d.uv.x; v = d.uv.y; }
+                void main() { if (drag.ended) { ends += 1.0; } }
+                """,
+            "root": ["type": "box", "style": ["width": "100%", "height": "100%"], "children": [
+                box(40, 60, 200, 200, ["scale": 0.5], inside: [box(0, 0, 60, 60, key("small"))]),
+                box(300, 60, 100, 100, key("moved").merging(["translateX": 150]) { $1 }),
+                box(60, 340, 80, 80, key("big").merging(["scale": 2]) { $1 }),
+                box(300, 300, 160, 40, key("turned").merging(["rotate": 0.25]) { $1 }),
+                box(500, 300, 160, 100, ["rotate": 0.25], inside: [box(0, 0, 40, 100, key("inTurned"))]),
+                box(660, 60, 200, 100, ["as": "plain", "drag": 3], inside: [box(0, 0, 60, 60, key("onDrag"))]),
+                box(660, 200, 60, 60, key("under")),
+                box(640, 200, 120, 40, ["drag": true]),
+                box(700, 440, 160, 40, ["as": "tall", "drag": 4, "rotate": 0.25]),
+                box(300, 480, 200, 100, ["scale": 0.5], inside: [
+                    ["type": "dial", "as": "dial", "label": "dial", "motion": "horizontal", "targets": "var:turn",
+                     "style": ["position": "absolute", "left": 0, "top": 0, "width": 200, "height": 100]]]),
+            ] as [Any]] as [String: Any],
+        ]
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("drags-\(UUID().uuidString).json")
+        try JSONSerialization.data(withJSONObject: skin).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        view.skin = try PlexampSkin(url: url)
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+    }
+
+    private func value(_ name: String) throws -> Double { try XCTUnwrap(view.skin).machine[name].number }
+
+    /// A press at the first point, twenty moves to the second if there is one, and the release, all in the skin's points.
+    private func press(_ a: CGPoint, to b: CGPoint? = nil) throws {
+        let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
+        func event(_ type: NSEvent.EventType, _ p: CGPoint) throws -> NSEvent {
+            let at = view.convert(NSPoint(x: layout.player.minX + p.x * s, y: layout.player.minY + p.y * s), to: nil)
+            return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        view.mouseDown(with: try event(.leftMouseDown, a))
+        if let b {
+            for k in 1...20 {
+                let t = CGFloat(k) / 20
+                view.mouseDragged(with: try event(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)))
+            }
+        }
+        view.mouseUp(with: try event(.leftMouseUp, b ?? a))
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+    }
+
+    func testATapFollowsAScaleAndAMoveButNoTurn() throws {
+        for (x, y, key, count) in [(55, 75, "small", 0), (100, 120, "small", 1), (350, 110, "moved", 0), (500, 110, "moved", 1), (170, 450, "big", 1),
+                                   (315, 320, "turned", 1), (380, 380, "turned", 1), (510, 390, "inTurned", 1), (600, 280, "inTurned", 1)] {
+            try press(CGPoint(x: x, y: y))
+            XCTAssertEqual(try value(key + "N"), Double(count), "\(key) pressed at \(x), \(y)")
+        }
+        try press(CGPoint(x: 100, y: 120))
+        XCTAssertEqual([try value("px"), try value("py")], [70, 90], "`t.pos` is the key's middle, where layout put it")
+    }
+
+    func testADragIsTheProgramsUntilLetGo() throws {
+        try press(CGPoint(x: 800, y: 130))
+        XCTAssertEqual([try value("moves"), try value("released"), try value("ends")], [0, 1, 1], "a press alone is let go too, and ends in one frame")
+        XCTAssertEqual([try value("u"), try value("v")], [0.7, 0.7])
+        try press(CGPoint(x: 655, y: 130), to: CGPoint(x: 640, y: 130))
+        XCTAssertEqual([try value("moves"), try value("heldId"), try value("lastId")], [20, 3, 0], "taken hold of 5 points off its edge")
+        XCTAssertEqual(try value("u"), -0.1, accuracy: 0.001)
+        try press(CGPoint(x: 780, y: 390), to: CGPoint(x: 780, y: 520))
+        XCTAssertEqual(try value("heldId"), 4)
+        XCTAssertEqual(try value("u"), 0.875, accuracy: 0.001, "along a turned node")
+        XCTAssertEqual(try value("v"), 0.5, accuracy: 0.001)
+    }
+
+    func testAKeyOnADragNodeKeepsItsPress() throws {
+        try press(CGPoint(x: 680, y: 80))
+        XCTAssertEqual([try value("onDragN"), try value("released")], [1, 0])
+        try press(CGPoint(x: 680, y: 80), to: CGPoint(x: 780, y: 120))
+        XCTAssertEqual([try value("onDragN"), try value("moves"), try value("released")], [1, 0, 0])
+        try press(CGPoint(x: 670, y: 220))
+        XCTAssertEqual([try value("underN"), try value("released")], [1, 0], "a key under a drag node has it too")
+    }
+
+    func testAScaledStripStepsInTheSkinsPoints() throws {
+        try press(CGPoint(x: 360, y: 530), to: CGPoint(x: 420, y: 530))
+        XCTAssertEqual(try value("turn"), 4)
+        XCTAssertEqual(try value("dialTurn"), 4.5, accuracy: 0.3)
+    }
+}

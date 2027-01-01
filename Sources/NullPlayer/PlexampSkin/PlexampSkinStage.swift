@@ -106,6 +106,11 @@ final class PlexampSkinStage {
         return r
     }
 
+    /// `n` as the program knows it (`nodes.<as>`), or no node where it has no name.
+    func published(_ n: PlexampSceneNode) -> PlexampValue {
+        (n.node.properties["as"] as? String).flatMap { publishedNodes()[$0] } ?? .node(-1)
+    }
+
     /// Whether the skin's queue goes under the player this frame.
     var hasBelow: Bool { (layout?.queueAt ?? .below) == .below && skin.package.json["below"] != nil }
 
@@ -245,7 +250,7 @@ final class PlexampSkinStage {
                     ctx.clip(to: box.frame)
                     ctx.translateBy(x: 0, y: -columnScroll)
                 }
-                if n.isControl, n.frame.width * n.frame.height < scene.size.width * layout.metrics.layoutSize.height / 2 { ctx.fill(n.frame) }
+                if n.isControl || n.dragID != nil, n.frame.width * n.frame.height < scene.size.width * layout.metrics.layoutSize.height / 2 { ctx.fill(n.frame) }
                 n.children.forEach(walk)
             }
             ctx.saveGState()

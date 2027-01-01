@@ -1,0 +1,266 @@
+{
+ "format": 0,
+ "name": "Probe",
+ "scale": false,
+ "landscape": "root",
+ "program": "state float a, b, c, e, px, py, moves, rel, lid, rid, heldf, ends, turn;\nvoid onTap(Tap t) {\n  if (t.node == nodes.na) { a += 1.0; }\n  if (t.node == nodes.nb) { b += 1.0; }\n  if (t.node == nodes.nc) { c += 1.0; }\n  if (t.node == nodes.ne) { e += 1.0; }\n  px = t.pos.x; py = t.pos.y;\n}\nvoid onDrag(Drag g) { moves += 1.0; lid = float(drag.id); }\nvoid onRelease(Drag g) { rel += 1.0; rid = float(drag.id); }\nvoid main() { if (drag.ended) { ends += 1.0; } if (drag.held) { heldf += 1.0; } }\n",
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 60,
+     "width": 160,
+     "height": 100
+    },
+    "fill": "#206020",
+    "as": "na",
+    "role": "button",
+    "label": "na"
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 240,
+     "top": 60,
+     "width": 160,
+     "height": 100
+    },
+    "fill": "#303080",
+    "rotate": 0.25,
+    "children": [
+     {
+      "type": "box",
+      "style": {
+       "position": "absolute",
+       "left": 0,
+       "top": 0,
+       "width": 40,
+       "height": 100
+      },
+      "fill": "#a02020",
+      "as": "nb",
+      "role": "button",
+      "label": "nb"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 440,
+     "top": 60,
+     "width": 160,
+     "height": 40
+    },
+    "fill": "#a06020",
+    "rotate": 0.25,
+    "scale": 0.5,
+    "as": "nc",
+    "role": "button",
+    "label": "nc"
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 660,
+     "top": 60,
+     "width": 200,
+     "height": 100
+    },
+    "fill": "#602060",
+    "drag": 3,
+    "as": "nd",
+    "children": [
+     {
+      "type": "box",
+      "style": {
+       "position": "absolute",
+       "left": 0,
+       "top": 0,
+       "width": 60,
+       "height": 60
+      },
+      "fill": "#20a0a0",
+      "as": "ne",
+      "role": "button",
+      "label": "ne"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 240,
+     "width": 160,
+     "height": 40
+    },
+    "fill": "#a0a020",
+    "rotate": 0.25,
+    "drag": 4,
+    "as": "nf"
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 240,
+     "top": 300,
+     "width": 200,
+     "height": 100
+    },
+    "fill": "#303030",
+    "scale": 0.5,
+    "children": [
+     {
+      "type": "dial",
+      "as": "dd",
+      "label": "dd",
+      "motion": "horizontal",
+      "targets": "var:turn",
+      "style": {
+       "position": "absolute",
+       "left": 0,
+       "top": 0,
+       "width": 200,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "box",
+        "style": {
+         "position": "absolute",
+         "left": 0,
+         "top": 0,
+         "width": 200,
+         "height": 100
+        },
+        "fill": "#608060"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "text",
+    "text": "tap {=a} {=b} {=c} {=e}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 300,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "pos {=px} {=py}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 328,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "drag {=drag.pos.x} {=drag.pos.y}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 356,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "uv {=drag.uv.x} {=drag.uv.y}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 384,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "moves {=moves} rel {=rel}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 412,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "id {=lid} rid {=rid}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 440,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "held {=heldf} ended {=ends}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 468,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "turn {=turn} {=dialTurn}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 496,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "vel {=drag.velocity.x} {=drag.velocity.y}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 524,
+     "width": 380
+    }
+   }
+  ]
+ }
+}
