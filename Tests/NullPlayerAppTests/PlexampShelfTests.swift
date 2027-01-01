@@ -92,6 +92,20 @@ final class PlexampShelfTests: XCTestCase {
         XCTAssertEqual(short.listViews["all"]?.at ?? 0, 3, accuracy: 0.001)
     }
 
+    /// A shelf hidden by its `when` keeps its place: with its bounds gone, five entries all fitted, and it came back at the first.
+    func testAShelfThatIsHiddenComesBackWhereItWas() throws {
+        let stage = try stage(shelf(#", "when": "playing""#), entries: 5)
+        stage.machine.inputs["playing"] = .bool(true)
+        try draw(stage)
+        stage.browseLibrary(try draw(stage).children[0], by: -240)
+        XCTAssertEqual(stage.listViews["all"]?.at ?? 0, 4, accuracy: 0.001)
+        for shows in [false, true] {
+            stage.machine.inputs["playing"] = .bool(shows)
+            for _ in 0..<2 { XCTAssertEqual(try draw(stage).children.isEmpty, !shows) }
+        }
+        XCTAssertEqual(stage.listViews["all"]?.at ?? 0, 4, accuracy: 0.001)
+    }
+
     /// A list up as a shelf and as `browse: true` rows at once has one place: each scrolls it to both its ends, and it stays where it is left.
     func testAListUpAsAShelfAndAsRowsScrollsToItsEndsByEither() throws {
         let rows = #", { "type": "repeat", "of": "lists.all", "browse": true, "style": { "width": 300, "height": 500 }, "item": { "type": "box", "style": { "height": 50 } } }"#
@@ -103,6 +117,10 @@ final class PlexampShelfTests: XCTestCase {
         for _ in 0..<3 { try draw(stage) }
         XCTAssertEqual(at(), 99, accuracy: 0.001, "the shelf goes to the last entry")
         XCTAssertEqual(try shown(), Array(90..<100), "where the rows show their last ones")
+        stage.browseLibrary(try draw(stage).children[1], by: -50)
+        stage.browseLibrary(try draw(stage).children[1], by: 0)
+        for _ in 0..<3 { try draw(stage) }
+        XCTAssertEqual(at(), 99, accuracy: 0.001, "held at their end, input toward it or none moves nothing")
         stage.browseLibrary(try draw(stage).children[1], by: 100)
         for _ in 0..<3 { try draw(stage) }
         XCTAssertEqual(at(), 88, accuracy: 0.001, "the rows move at once from their end, two of them")

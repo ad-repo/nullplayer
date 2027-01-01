@@ -68,9 +68,6 @@ struct PlexampListView {
         hold(count: count)
     }
 
-    /// Takes the shelf away: its list is a plain list again, and its rows' size with it.
-    mutating func dropShelf() { (shelf, rowSize) = (nil, nil) }
-
     /// Takes the size of its `browse` rows beside a shelf of the same list.
     mutating func measureRows(pitch: CGFloat, extent: CGFloat) { rowSize = (pitch, extent) }
 
@@ -87,7 +84,10 @@ struct PlexampListView {
     /// Scrolls its `browse` rows `delta` points, and a shelf of the same list with them.
     mutating func scrollRows(by delta: CGFloat) {
         let rows = asRows
-        move(to: (rows.offset - delta) * pitch / max(rows.pitch, 0.001))
+        // Held at an end of the rows, which is not the shelf's place, a delta that moves nothing moves nothing here.
+        let target = rows.bounded(rows.offset - delta)
+        guard target != rows.offset else { return }
+        move(to: target * pitch / max(rows.pitch, 0.001))
     }
 
     /// Takes the length of a list; one that got shorter is held to its end. Before its rows are chosen, as a list with none laid out is never measured.
