@@ -40,6 +40,7 @@ final class PlexampShelfTests: XCTestCase {
     func testAShelfMovesAnEntryAStepAndRestsOnOne() throws {
         let stage = try stage(shelf(), entries: 100)
         try draw(stage)
+        XCTAssertEqual(try draw(stage).children[0].children[0].children.compactMap(index), Array(0...7), "the half of its count that is there")
         stage.browseLibrary(try draw(stage).children[0], by: -240)
         XCTAssertEqual(stage.listViews["all"]?.at ?? 0, 4, accuracy: 0.001)
         stage.browseLibrary(try draw(stage).children[0], by: -12.5)
@@ -48,6 +49,7 @@ final class PlexampShelfTests: XCTestCase {
         let rows = try draw(stage).children[0].children[0].children
         let six = try XCTUnwrap(rows.first { index($0) == 6 }?.entry)
         XCTAssertEqual(PlexampBuiltins.member(six, "at").number, 1.79, accuracy: 0.05, "how far it is from where the shelf has got to")
+        XCTAssertEqual(rows.first { index($0) == 6 }?.drawnMove?.by.x ?? 0, 1.79 * 60, accuracy: 3, "and it is drawn there")
         XCTAssertEqual(settled(try XCTUnwrap(stage.listViews["all"])).at, 4, accuracy: 0.001)
     }
 
@@ -119,6 +121,10 @@ final class PlexampShelfTests: XCTestCase {
         var track = try draw(stage).children[1]
         XCTAssertTrue(track.isControl)
         XCTAssertEqual(track.children[0].frame.minY, track.frame.minY)
+        // Pressed beside the thumb, its middle goes to the pointer; gripped, it keeps its place under it.
+        let top = track.frame.minY, grip = track.thumbGrip(at: CGPoint(x: 10, y: top + 100))
+        XCTAssertEqual(track.scrollShare(at: CGPoint(x: 10, y: top + 75), grip: grip), 0.5, accuracy: 0.001)
+        XCTAssertEqual(track.scrollShare(at: CGPoint(x: 10, y: top + 65), grip: track.thumbGrip(at: CGPoint(x: 10, y: top + 12))), 0.5, accuracy: 0.001)
         stage.browse(track: track, toShare: 0.568)
         track = try draw(stage).children[1]
         XCTAssertEqual(stage.listViews["all"]?.at ?? 0, 75.55, accuracy: 0.02)

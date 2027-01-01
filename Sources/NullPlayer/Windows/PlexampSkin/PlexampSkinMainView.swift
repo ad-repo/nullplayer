@@ -54,8 +54,8 @@ final class PlexampSkinMainView: NSView {
         case hold(index: Int, y: Double)
         /// A list of lyrics or of the library dragged along: where the pointer last was.
         case browse(PlexampSceneNode, last: NSPoint)
-        /// A scroll bar held.
-        case scrollBar(Hit)
+        /// A scroll bar held, and how far into its thumb.
+        case scrollBar(Hit, grip: CGFloat)
         case seek(Hit)
         case volume(Hit)
         /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
@@ -68,7 +68,7 @@ final class PlexampSkinMainView: NSView {
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
-            case .key(let h), .scrollBar(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
+            case .key(let h), .scrollBar(let h, _), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
             case .idle, .swipe, .hold, .browse, .shape: return nil
             }

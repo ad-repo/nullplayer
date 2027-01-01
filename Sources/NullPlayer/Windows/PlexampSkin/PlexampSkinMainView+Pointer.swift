@@ -37,8 +37,9 @@ extension PlexampSkinMainView {
         }
         switch n.type {
         case _ where n.node.scrollBarList != nil:
-            gesture = .scrollBar(h)
-            pull(h, to: viewPoint(event))
+            let grip = n.thumbGrip(at: p)
+            gesture = .scrollBar(h, grip: grip)
+            pull(h, by: grip, to: viewPoint(event))
         case "seek", "seekprint":
             gesture = .seek(h)
             host.scrubPosition = share(p, in: n)
@@ -60,8 +61,8 @@ extension PlexampSkinMainView {
             break
         case .shape:
             dragShape(event)
-        case .scrollBar(let h):
-            pull(h, to: v)
+        case .scrollBar(let h, let grip):
+            pull(h, by: grip, to: v)
         case .seek(let h):
             host.scrubPosition = share(h.local(v), in: h.node)
         case .volume(let h):
@@ -270,11 +271,10 @@ extension PlexampSkinMainView {
         browse(list, by: (list.node.browsesAcross ? b.x - a.x : b.y - a.y) / (shown?.layout.scale ?? 1))
     }
 
-    /// Puts a scroll bar's list where the bar is held, as a share of the whole track (measured in Plexamp 5.1.0-beta.6).
-    private func pull(_ h: Hit, to v: NSPoint) {
-        let p = h.local(v), f = h.node.frame
-        let share = f.width > f.height ? (p.x - f.minX) / max(f.width, 1) : (p.y - f.minY) / max(f.height, 1)
-        change { $0.browse(track: h.node, toShare: min(1, max(0, share))) }
+    /// Puts a scroll bar's list where its thumb is held.
+    private func pull(_ h: Hit, by grip: CGFloat, to v: NSPoint) {
+        let share = h.node.scrollShare(at: h.local(v), grip: grip)
+        change { $0.browse(track: h.node, toShare: share) }
     }
 
     /// Two fingers on a node with `pinch` (language.md § *Two fingers*): `onPinch` as they move, `onPinchEnd` when let go.

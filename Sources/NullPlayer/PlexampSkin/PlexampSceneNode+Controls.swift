@@ -24,6 +24,24 @@ extension PlexampSceneNode {
         }
     }
 
+    /// The part of a scroll bar that shows where its list is, straight inside its track.
+    var thumb: PlexampSceneNode? { children.first { $0.node.properties["thumb"] as? String == node.properties["dragScroll"] as? String } }
+
+    /// How far into a scroll bar's thumb a press at `p` takes hold of it: where it is on it, or its middle from elsewhere on the
+    /// track (measured in Plexamp 5.1.0-beta.6).
+    func thumbGrip(at p: CGPoint) -> CGFloat {
+        guard let f = thumb?.frame else { return 0 }
+        let isAcross = frame.width > frame.height
+        return f.contains(p) ? (isAcross ? p.x - f.minX : p.y - f.minY) : (isAcross ? f.width : f.height) / 2
+    }
+
+    /// The share of its list a scroll bar held at `p` by that much of its thumb stands for.
+    func scrollShare(at p: CGPoint, grip: CGFloat) -> CGFloat {
+        let size = thumb?.frame.size ?? .zero, isAcross = frame.width > frame.height
+        let room = isAcross ? frame.width - size.width : frame.height - size.height
+        return min(1, max(0, ((isAcross ? p.x - frame.minX : p.y - frame.minY) - grip) / max(room, 1)))
+    }
+
     /// A whole entry of a list of lyrics the listener scrolls: a tap goes to it.
     var isLyricRow: Bool { lyric?.isBrowsed == true && !isOutOfReach }
 

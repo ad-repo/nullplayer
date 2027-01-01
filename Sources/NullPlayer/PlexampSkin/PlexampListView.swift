@@ -49,10 +49,10 @@ struct PlexampListView {
     var page: CGFloat { count > 0 && pitch > 0 ? min(1, extent / (CGFloat(count) * pitch)) : 1 }
     var isMoving: Bool { goal != nil || ProcessInfo.processInfo.systemUptime - movedAt < Self.rests }
 
-    /// The rows in view of a list of `count`, and one either side.
+    /// The rows in view of a list of `count`, and one after: `item.index` is 0 for the first that shows (measured in Plexamp 5.1.0-beta.6).
     func rows(of count: Int) -> Range<Int> {
         guard pitch > 0 else { return 0..<min(count, Self.firstRows) }
-        let first = min(max(0, Int(offset / pitch) - 1), count)
+        let first = min(max(0, Int(offset / pitch)), count)
         return first..<min(count, max(first, Int((offset + extent) / pitch) + 2))
     }
 

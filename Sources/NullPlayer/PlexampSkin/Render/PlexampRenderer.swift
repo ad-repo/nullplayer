@@ -104,8 +104,8 @@ final class PlexampRenderer {
     private func enter(_ n: PlexampSceneNode, repeatMove: (seconds: Double, curve: PlexampCurve)?) {
         var entry = n.entry ?? .void
         // `item.at`: the entry's place, eased from its old one to its new as the list moves, one track per
-        // entry whichever repeat of the list draws it (skins.md § `repeat`).
-        if case .record(var fields) = entry, let rel = fields["rel"], let move = repeatMove {
+        // entry whichever repeat of the list draws it (skins.md § `repeat`). One on a shelf has its own, which moves by itself.
+        if case .record(var fields) = entry, let rel = fields["rel"], fields["at"]?.number == rel.number, let move = repeatMove {
             let key = PlexampMotion.Key(node: ObjectIdentifier(motion), entry: n.entryKey ?? 0, property: "item.at")
             fields["at"] = motion.ease(key, to: .float(rel.number), seconds: move.seconds, curve: move.curve)
             entry = .record(fields)

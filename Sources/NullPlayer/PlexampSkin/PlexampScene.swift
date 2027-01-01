@@ -393,12 +393,18 @@ final class PlexampScene {
     private func libraryEntries(_ node: PlexampNode, _ name: String, content: PlexampSkinContent) -> [(PlexampValue, Int, String)] {
         guard let list = content.lists[name] else { return [] }
         let all = list.entries.indices
-        // Round where a shelf has got to, as many as its `count`; a hundred without, which fills any window.
         let shelf = node.browsesLibrary ? nil : listViews[name].flatMap { $0.shelf == nil ? nil : $0 }
-        let first = shelf.map { Int($0.at.rounded()) - (node.number("count", machine: skin.machine).map { PlexampValue.whole($0) } ?? 100) / 2 } ?? 0
-        var shown = node.browsesLibrary ? Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
-            : Self.places(node, current: max(0, list.current), from: first, within: all, machine: skin.machine)
-        if shelf != nil, node.properties["count"] == nil { shown = Array(shown.prefix(100)) }
+        let shown: [Int]
+        if node.browsesLibrary {
+            shown = Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
+        } else if let shelf, node.properties["from"] == nil {
+            // Round where the shelf has got to, `count` of them or what of those there are; a hundred without, which fills any window.
+            let count = max(0, node.number("count", machine: skin.machine).map { PlexampValue.whole($0) } ?? 100)
+            let first = Int(shelf.at.rounded()) - count / 2
+            shown = Array((first..<first + count).clamped(to: all))
+        } else {
+            shown = Self.places(node, current: max(0, list.current), from: 0, within: all, machine: skin.machine)
+        }
         if let first = shown.min(), let last = shown.max() {
             let held = libraryRows[name] ?? first..<last + 1
             libraryRows[name] = min(held.lowerBound, first)..<max(held.upperBound, last + 1)

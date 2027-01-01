@@ -90,19 +90,17 @@ extension PlexampSkinStage {
     /// Puts each scroll bar's thumb where its list has got to.
     func placeThumbs(_ scene: PlexampScene) {
         for track in scene.scrollBars {
-            guard let name = track.node.scrollBarList else { continue }
-            let share = listViews[name]?.share ?? 0, isAcross = track.frame.width > track.frame.height
-            for thumb in track.children where thumb.node.properties["thumb"] as? String == "lists." + name {
-                if isAcross {
-                    thumb.move(by: 0, across: track.frame.minX + share * (track.frame.width - thumb.frame.width) - thumb.frame.minX)
-                } else {
-                    thumb.move(by: track.frame.minY + share * (track.frame.height - thumb.frame.height) - thumb.frame.minY)
-                }
+            guard let name = track.node.scrollBarList, let thumb = track.thumb else { continue }
+            let share = listViews[name]?.share ?? 0, t = track.frame, f = thumb.frame
+            if t.width > t.height {
+                thumb.move(by: 0, across: t.minX + share * (t.width - f.width) - f.minX)
+            } else {
+                thumb.move(by: t.minY + share * (t.height - f.height) - f.minY)
             }
         }
     }
 
-    /// Puts the list of the scroll bar `track` where it is pressed.
+    /// Puts the list of the scroll bar `track` a share of the way along.
     func browse(track: PlexampSceneNode, toShare share: CGFloat) {
         guard let name = track.node.scrollBarList else { return }
         listViews[name]?.scroll(toShare: share)
