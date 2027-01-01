@@ -123,10 +123,11 @@ demos carry none.
   - Without a `sort` a library goes by title, an artist's albums newest first, an artist's songs by title and an album's in its order. Titles go by the
     server's `titleSort`, else without "The", "A" and "An", their numbers as numbers; `year` has those without one first (`probes/list-sorts.json`).
   - `{=item.year}` is 0 and `{item.year}` nothing for an album without one.
-  - The whole library is fetched once per source. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
+  - The whole library is fetched once per source, and again 2 s after the local one or Plex's last changed. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
 - **Artists, songs, genres, picks and screens** (`PlexampLibraryItem.swift`, `PlexampSkinLibrary+Places.swift`, `l38-places.json`), each step clicked in 5.1.0-beta.6:
   - Artists are made from the albums, so an artist with no album isn't there, and an artist's picture is an album's cover. Songs are
-    fetched with the album or artist they are of, 200 or so; a library's are its first 200, 5,000 when browsed, where Plexamp has them all.
+    fetched with the album or artist they are of, 200 or so; a library's are its first 200, or when browsed its first 5,000 and 5,000 more as the listener comes within 500 of their end (`readOn`); `length` is
+    the library's own total either way. Plex's artists are the server's list, in its order.
   - Styles, moods and several genres an album are Plex's (`PlexServerClient+Tags`), each asked for its albums as it is picked. Another source has genres alone,
     one an album, and only Plex and the local library have a list of every song; the rest read `state` 3.
   - Another entry picked of a list already gone into takes the place of that pick and of all since. Back gives the words, the cover and the
@@ -155,7 +156,7 @@ demos carry none.
   here, wasn't measured: only a playlist has one in Plexamp, and playing one there replaces the user's queue.
 - **Plays** (`PlexampPlays`, `l41-inputs.json`): `lastPlayed` counts days by the calendar, so three hours ago can be 1, while `{item.lastPlayed}`
   says "3 hours ago"; 48 days are "2 months ago" and 330 "a year ago". Measured in 5.1.0-beta.6, with the same albums read alike in both.
-  A local file's and album's plays are read from `play_events` (unskipped, by `track_url`), as playback records them; the queue reads a row once, so a count doesn't move while the skin is on.
+  A local file's and album's plays are read from `play_events` (unskipped, by `track_url`), as playback records them; the queue reads a row once, and again when its song has ended (`playHasEnded`), a server's 5 s later.
   A server's track reads its own server's count (`PlexampPlays.read`); only Plex's says when.
 - **`when: "beside"` is the listener's setting, `styleBeside` where the queue is**: Crossbar's queue stays below and it still wears its `beside` caption.
 - **The window's round close button** is for a skin with no `close` key in any tree, `below` and the other orientation too; one a `when` hides still
