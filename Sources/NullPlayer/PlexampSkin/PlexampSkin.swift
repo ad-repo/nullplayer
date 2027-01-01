@@ -81,7 +81,22 @@ final class PlexampSkin {
     }
 
     convenience init(url: URL) throws {
-        try self.init(package: PlexampSkinLoader.load(url))
+        let package = try PlexampSkinLoader.load(url)
+        do {
+            try self.init(package: package)
+        } catch {
+            guard let need = Self.laterLevel(package.json) else { throw error }
+            throw PlexampSkinLoadError(code: "PLX0007", message: "\(need) (\(error))")
+        }
+    }
+
+    /// The engine level this engine is written to (`plexamp-skin-guide`).
+    static let engineLevel = 35
+
+    /// What a skin published for a later level says it needs; nil for one this engine should know, or that states no level.
+    static func laterLevel(_ json: [String: Any]) -> String? {
+        guard let level = ((json["published"] as? [String: Any])?["requires"] as? NSNumber)?.intValue, level > engineLevel else { return nil }
+        return "The skin needs Plexamp engine level \(level). NullPlayer supports level \(engineLevel)."
     }
 
     func tree(_ variant: PlexampTreeVariant) throws -> Tree {
@@ -140,7 +155,7 @@ final class PlexampSkin {
             }
         }
         walk(json)
-        return paths.sorted().compactMap { path in
+        return [Self.laterLevel(json)].compactMap { $0 } + paths.sorted().compactMap { path in
             do { return try package.file(path, limit: 64 * 1_024 * 1_024) == nil ? "'\(path)' is missing" : nil } catch { return "\(error)" }
         }
     }

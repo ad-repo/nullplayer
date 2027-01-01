@@ -64,6 +64,7 @@ work is `tasks/PLEXAMP_TASKS.md`.
 | `PLX0004` | program, library, each shader: at most 512 KiB of source; a loop at most 4,096 turns (the spec's); an expression at most 256 deep; an array uniform 1 to 4,096 long |
 | `PLX0005` | a picture at most 16 megapixels; a font at most 1 MiB (the spec's); a sound at most 1 MiB |
 | `PLX0006` | a path into the package stays inside it (no `..`, no absolute path, no link) |
+| `PLX0007` | not a limit: the skin failed, and was published for a later engine level than `PlexampSkin.engineLevel` |
 
 A frame's program, expressions and item programs together take at most 60 million operations (`PlexampLimits`), and
 a function calling itself stops short of the thread's stack: past either, that frame is cut short and logged once,

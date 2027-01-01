@@ -21,6 +21,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private let skinView = PlexampSkinMainView()
     private lazy var content = PlexampWindowContent(skinView)
     let skinLoad = SkinLoadTask()
+    /// The window was made as the app launched and has shown nothing yet.
+    private var isLaunchLoad = (NSApp?.delegate as? AppDelegate)?.isAppReady != true
     private(set) var loadedSkinURL: URL?
     /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
     private var lastDockingFrame: NSRect?
@@ -95,17 +97,19 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     func importSkin(from url: URL) {
         skinLoad.run({ [importer] in try await importer.importSkin(from: url) },
                      done: { [weak self] _ in self?.reloadSelectedSkin(switching: true) },
-                     failed: { error in
-                         let alert = NSAlert()
-                         alert.messageText = "“\(url.lastPathComponent)” could not be loaded."
-                         alert.informativeText = "\(error)"
-                         alert.runModal()
-                     })
+                     failed: { Self.loadAlert(url.lastPathComponent, $0).runModal() })
+    }
+
+    private static func loadAlert(_ name: String, _ error: Error) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = "“\(name)” could not be loaded."
+        alert.informativeText = "\(error)"
+        return alert
     }
 
     // MARK: - Presenting
 
-    /// With nil the default skin stands in; a skin that failed is logged, never shown as an error.
+    /// With nil the default skin stands in. A skin that failed is logged, and the user told why unless it was the one worn at launch.
     func present(_ shown: (skin: PlexampPresentedSkin, url: URL)?, error: Error?) {
         if let shown { NSLog("PlexampSkin: loaded '%@'", shown.url.lastPathComponent) }
         if let shown, !shown.skin.problems.isEmpty {
@@ -131,6 +135,14 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         }
         wearShape()
         if isAnother, let skin = presented?.skin { fitWindow(toPortraitOnly: skin.isPortraitOnly) }
+        if let error { tell(of: error) }
+        isLaunchLoad = false
+    }
+
+    /// One sheet at a time: Skin Per Song can pick skin after skin that fails.
+    private func tell(of error: Error) {
+        guard !isLaunchLoad, let window, window.isVisible, window.attachedSheet == nil else { return }
+        Self.loadAlert(skinSelection.name ?? "The skin", error).beginSheetModal(for: window)
     }
 
     private func wear(_ style: SkinnedSurfaceStyle) {
