@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Writes the level 35 reference skins that prove names rather than drawing (reference/harness.md § The reference skins):
 
-    reference_proofs.py            probes/l35-inputs.json, l35-keys.json and l35-props.json
+    reference_proofs.py            probes/l35-inputs.json, l35-keys.json, l35-props.json and l35-prose.json
 
 Each condition holds for any track, playing or paused, on the desktop with no room, party or guest DJ: it is the range or
 the relation language.md gives the name, so a name the engine lacks, or fills with another kind of value, is red."""
 import json, pathlib, struct, wave
 
-CLICK = "sounds/click.wav"   # probes/sounds, worn with the skin by oracle_capture.sh
+CLICK = "sounds/click.wav"   # probes/sounds and pictures, worn with the skin by oracle_capture.sh
+ATLAS = "pictures/atlas.png"
 PROBES = pathlib.Path(__file__).resolve().parent / "probes"
 bit = lambda n: f"({n} || !{n})"
 unit = lambda n: f"{n} >= 0.0 && {n} <= 1.0"
@@ -161,11 +162,55 @@ def props():
                 program="state float a; state float b; state int pick;\nvoid main() { }\n")
 
 
+def prose():
+    """The names skins.md gives in its prose only, and the queue's column: `below` beside the player."""
+    box = lambda w, h, fill="#c02020", **k: {"type": "box", "fill": fill, "style": {"width": w, "height": h}, **k}
+    text = lambda words, **k: {"type": "text", "text": words, "size": 16, "color": "#202020", **k}
+    linked = {"chip": "#ffffff", "radius": 2, "pad": 3, "color": "#c02020", "hoverColor": "#2040c0", "joinOpacity": 0.5}
+    nodes = {
+        "links": text("{title}", links=linked), "cursor": box(60, 60, cursor="grab"), "fixed": box(60, 60, fixed=True), "swipe": box(60, 60, swipe=200),
+        "appear": box(60, 60, waitFor="art", appear={"wait": 1, "together": 0.5, "fade": 0.1, "ease": "out", "stagger": 0.1}),
+        "spill": box(60, 60, "#808080", safe=True, children=[{"type": "box", "spill": "sides", "fill": "#c02020", "style": {"height": 20}}]),
+        "baselineGrid": {"type": "box", "baselineGrid": 16, "style": {"width": 60, "height": 60}, "children": [text("Ag", size=13), text("Ag", size=17)]},
+        "step": {"type": "box", "baselineGrid": 4, "style": {"width": 60, "height": 60}, "children": [text("Ag", size=13), text("Ag", size=13, step=28)]},
+        "warpWrap": {"type": "feedback", "warp": "void item(out WarpPoint p) { p.dx = 0.02; p.gain = 0.9; }", "warpGrid": 8, "warpWrap": True, "children": [box(30, 30)]},
+        "images": {"type": "shader", "shader": "atlas", "images": {"atlas": ATLAS}},
+        "swiped": {"type": "repeat", "of": "queue", "from": "start", "count": 2, "swiped": "none", "item": box(60, 20, "#2040c0")},
+        "unmet": box(60, 60, when="=edge == 1"),
+    }
+    cells = [cell(n, 110, 92, [label(n, height=16, marginTop=4), {**c, "style": {"width": 60, "height": 60, "marginTop": 4, **c.get("style", {})}}], alignItems="center")
+             for n, c in nodes.items()]
+    row = {"type": "box", "fill": "=item.current ? #20a020 : #404040", "style": {"height": 40, "marginBottom": 4}, "children": [
+           {"type": "text", "text": "{item.title}", "size": 14, "color": "#ffffff", "lines": 1, "style": {"margin": 10}}]}
+    below = {"type": "box", "style": {"flex": 1, "padding": 12}, "styleBeside": {"paddingBottom": 24}, "children": [
+             {"type": "text", "text": "Queue", "size": 20, "color": "#ffffff"},
+             {"type": "box", "scrolls": True, "follow": "current", "followAlign": "start", "style": {"flex": 1, "marginTop": 8},
+              "children": [{"type": "repeat", "of": "queue", "from": "start", "item": row}]}]}
+    backdrop = {"type": "box", "as": "f_bleed", "bleed": True, "fixed": True, "fill": "#606080", "style": {"position": "absolute", "left": 0, "right": 0, "top": 0, "bottom": 0}}
+    made = skin("Reference prose", [backdrop] + cells, landscapeAt=1.05, queueAt="right", below=below,
+                settings=[{"key": "tone", "type": "bool", "label": "Tone", "default": False},
+                          {"key": "edge", "type": "bool", "label": "Edge", "default": True, "dependsOn": {"key": "tone", "op": "eq", "value": True}, "unmet": "hide"}],
+                shaders={"atlas": "uniform shader atlas;\nuniform float2 atlasSize;\nhalf4 main(float2 p) { return atlas.eval(mod(p, atlasSize)); }"},
+                program="void main() { }\n")
+    del made["root"]["fill"]
+    return made
+
+
+def atlas():
+    """An 8 by 8 picture, red and blue by halves."""
+    import zlib
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes((192, 32, 32)) * 4 + bytes((32, 64, 192)) * 4 for _ in range(8))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
 if __name__ == "__main__":
+    (PROBES / ATLAS).parent.mkdir(exist_ok=True)
+    (PROBES / ATLAS).write_bytes(atlas())
     (PROBES / "sounds").mkdir(exist_ok=True)
     with wave.open(str(PROBES / CLICK), "wb") as out:   # two hundredths of a second, falling
         out.setnchannels(1); out.setsampwidth(2); out.setframerate(44100)
         out.writeframes(b"".join(struct.pack("<h", int(6000 * (1 - i / 882) * (1 if i // 22 % 2 else -1))) for i in range(882)))
-    for name, made in (("inputs", inputs()), ("keys", keys()), ("props", props())):
+    for name, made in (("inputs", inputs()), ("keys", keys()), ("props", props()), ("prose", prose())):
         (PROBES / f"l35-{name}.json").write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n")
         print(f"l35-{name}", len(made["root"]["children"]), "cells")

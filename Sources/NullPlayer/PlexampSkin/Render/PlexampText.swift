@@ -163,6 +163,13 @@ final class PlexampTextLayout {
         return (CTRunGetAttributes(first) as NSDictionary)[PlexampText.cellInset] as? CGFloat ?? 0
     }
 
+    /// The characters of the text a line shows, without the ellipsis it may be cut with.
+    static func words(of line: CTLine) -> Range<Int> {
+        let range = CTLineGetStringRange(line), end = range.location + range.length
+        let isCut = (CTLineGetGlyphRuns(line) as? [CTRun])?.contains { (CTRunGetAttributes($0) as NSDictionary)[PlexampText.cutMark] != nil } == true
+        return range.location..<max(range.location, isCut ? end - 1 : end)
+    }
+
     /// How far down a box `height` tall its lines begin: they stand in its middle, past both its ends in one too short for them
     /// (measured in Plexamp 5.1.0-beta.6). Less than a point is only the layout's rounding.
     func inset(in height: CGFloat) -> CGFloat {
@@ -220,6 +227,9 @@ enum PlexampText {
 
     /// Half the room a character leaves in its cells, which a line that begins with it begins after.
     static let cellInset = NSAttributedString.Key("PlexampCellInset")
+
+    /// On the ellipsis a line is cut with, which is none of the text's own words.
+    static let cutMark = NSAttributedString.Key("PlexampCutMark")
 
     /// Each character `font` lacks set in whole cells of its figure's width and in their middle, as a terminal sets a kanji in two.
     private static func inCells(_ text: NSMutableAttributedString, _ font: CTFont, tracking: CGFloat) -> NSAttributedString {
@@ -334,6 +344,7 @@ enum PlexampText {
             words.addAttribute(NSAttributedString.Key(kCTKernAttributeName as String), value: CGFloat(style.tracking) + half, range: last)
         }
         words.append(ellipsis)
+        words.addAttribute(cutMark, value: true, range: NSRange(location: words.length - 1, length: 1))
         return CTTypesetterCreateLine(CTTypesetterCreateWithAttributedString(words), CFRange(location: start, length: count + 1))
     }
 

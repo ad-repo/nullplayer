@@ -1,0 +1,149 @@
+{
+ "format": 0,
+ "program": "state float z = 0.0;\nvoid update() { z = time; }",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "name": "Stagger2",
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "repeat",
+    "of": "queue",
+    "from": 0,
+    "count": 6,
+    "item": {
+     "type": "box",
+     "fill": "#305080",
+     "waitFor": "item",
+     "appear": {
+      "fade": 0.2,
+      "stagger": 0.8
+     },
+     "style": {
+      "width": 60,
+      "height": 60,
+      "marginBottom": 8
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{=item.index}",
+       "size": 18,
+       "color": "#ffffff"
+      },
+      {
+       "type": "art",
+       "image": "item",
+       "style": {
+        "width": 30,
+        "height": 30
+       }
+      }
+     ]
+    },
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 100,
+     "width": 60,
+     "height": 500
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "queue",
+    "from": 0,
+    "count": 6,
+    "item": {
+     "type": "box",
+     "fill": "#305080",
+     "waitFor": "item",
+     "appear": {
+      "fade": 0.2,
+      "stagger": 0
+     },
+     "style": {
+      "width": 60,
+      "height": 60,
+      "marginBottom": 8
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{=item.index}",
+       "size": 18,
+       "color": "#ffffff"
+      },
+      {
+       "type": "art",
+       "image": "item",
+       "style": {
+        "width": 30,
+        "height": 30
+       }
+      }
+     ]
+    },
+    "style": {
+     "position": "absolute",
+     "left": 200,
+     "top": 100,
+     "width": 60,
+     "height": 500
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "queue",
+    "from": 0,
+    "count": 6,
+    "item": {
+     "type": "box",
+     "fill": "#305080",
+     "waitFor": "item",
+     "appear": {
+      "fade": 0.2,
+      "stagger": 0.8,
+      "together": 0
+     },
+     "style": {
+      "width": 60,
+      "height": 60,
+      "marginBottom": 8
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{=item.index}",
+       "size": 18,
+       "color": "#ffffff"
+      },
+      {
+       "type": "art",
+       "image": "item",
+       "style": {
+        "width": 30,
+        "height": 30
+       }
+      }
+     ]
+    },
+    "style": {
+     "position": "absolute",
+     "left": 360,
+     "top": 100,
+     "width": 60,
+     "height": 500
+    }
+   }
+  ]
+ }
+}

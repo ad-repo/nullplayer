@@ -37,6 +37,8 @@ final class PlexampSkinMainView: NSView {
     var dialTurned = 0.0
     /// The control under the pointer.
     private(set) var hovered: PlexampRenderer.ControlKey?
+    /// Which of its links the pointer is on.
+    private var hoveredLink: Int?
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
     /// Told the skin's name and its kept variables (`PlexampMachine.kept`) whenever one of them changes, and whether the user's
@@ -71,7 +73,8 @@ final class PlexampSkinMainView: NSView {
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
-            case .key(let h), .scrollBar(let h, _), .seek(let h), .volume(let h), .knob(let h, _, _), .dial(let h, _, _): return h.node
+            case .key(let h): return h.node.isControl ? h.node : nil
+            case .scrollBar(let h, _), .seek(let h), .volume(let h), .knob(let h, _, _), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
             case .idle, .swipe, .hold, .browse, .shape: return nil
             }
@@ -262,18 +265,38 @@ final class PlexampSkinMainView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         shapeControls.pointerIsOver(true)
-        lookAtShape(event)
-        let under = hit(viewPoint(event)), key = under.map { PlexampRenderer.key($0.node) }
-        guard key != hovered else { return }
-        hovered = key
-        (under.map { $0.isDrag ? NSCursor.openHand : .pointingHand } ?? .arrow).set()
+        let shapeCursor = lookAtShape(event)
+        let v = viewPoint(event), under = hit(v), key = under.map { PlexampRenderer.key($0.node) }
+        let link = under.flatMap { shown?.link(at: $0.local(v), in: $0.node) }
+        if !shapeCursor { cursor(at: v, over: under, link: link).set() }
+        guard key != hovered || link != hoveredLink else { return }
+        (hovered, hoveredLink) = (key, link)
         drawFrame()
+    }
+
+    /// The cursor the skin gives a point over it, with no shape's cue (a drag's release wears it).
+    func pointerCursor(at v: NSPoint) -> NSCursor {
+        let under = hit(v)
+        return cursor(at: v, over: under, link: under.flatMap { shown?.link(at: $0.local(v), in: $0.node) })
+    }
+
+    /// The pointer's look at a view point: what the topmost node there asks for, else `under`'s own.
+    private func cursor(at v: NSPoint, over under: Hit?, link: Int?) -> NSCursor {
+        let node = hit(v, on: { $0.cursor != nil })?.node ?? under?.node
+        // A text whose plain words do nothing is a control for its links.
+        if let node, node.type == "text", node.node.properties["cursor"] == nil, link == nil, node.textAction.isEmpty { return .arrow }
+        switch node?.cursor {
+        case "pointer"?: return .pointingHand
+        case "grab"?: return .openHand
+        case "grabbing"?: return .closedHand
+        default: return .arrow
+        }
     }
 
     override func mouseExited(with event: NSEvent) {
         shapeControls.pointerIsOver(false)
         lookAtShape(nil)
-        hovered = nil
+        (hovered, hoveredLink) = (nil, nil)
         NSCursor.arrow.set()
         drawFrame()
     }
@@ -361,6 +384,19 @@ final class PlexampSkinMainView: NSView {
         return frame
     }
 
+    /// The queue's row under a view point where no control is: any row of a list laid out as a column is swiped or moved
+    /// (skins.md § *A play queue*).
+    func queueRow(at v: NSPoint) -> Hit? {
+        var rows: Set<ObjectIdentifier> = []
+        for scene in [shown?.below, shown?.scene].compactMap({ $0 }) {
+            scene.visit { n in
+                guard n.type == "repeat", (n.node.style["flexDirection"] as? String ?? "column") == "column" else { return }
+                for row in n.children where row.queueIndex != nil && !row.isOutOfReach && row.node.style["position"] as? String != "absolute" { rows.insert(ObjectIdentifier(row)) }
+            }
+        }
+        return rows.isEmpty ? nil : hit(v, on: { rows.contains(ObjectIdentifier($0)) })
+    }
+
     /// Where the pointer went down, and when (`holdToMove` after it).
     var pressedAt: NSPoint?
     var pressedTime: TimeInterval = 0
@@ -415,6 +451,7 @@ final class PlexampSkinMainView: NSView {
         stage.zoom = Self.zoom(uiScale)
         stage.isHalved = shape.isHalved
         stage.renderer.hoveredControl = hovered
+        stage.renderer.hoveredLink = hoveredLink
         stage.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key)
         if case .dial(let h, let last, _) = gesture {
             stage.machine.inputs["dialTouch"] = .float(1)

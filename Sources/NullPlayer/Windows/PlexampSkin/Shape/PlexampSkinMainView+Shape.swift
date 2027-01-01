@@ -79,8 +79,9 @@ extension PlexampSkinMainView {
         changeRoom { motion.makeRoom(spare: 0) }
     }
 
-    /// The pointer moved over the player, or (nil) left it.
-    func lookAtShape(_ event: NSEvent?) {
+    /// The pointer moved over the player, or (nil) left it. Returns whether it set a cursor for the shape, which the skin's must then not replace.
+    @discardableResult
+    func lookAtShape(_ event: NSEvent?) -> Bool {
         placePieceClose(event.map { convert($0.locationInWindow, from: nil) })
         if let sides = event.flatMap(sides) {
             cursor(for: sides).set()
@@ -89,9 +90,13 @@ extension PlexampSkinMainView {
             hasEdgeCursor = false
             (hovered == nil ? NSCursor.arrow : .pointingHand).set()
         }
-        guard let motion else { return }
+        guard let motion else { return hasEdgeCursor }
         let pointer = event.map(shapePointer)
-        if !hasEdgeCursor { if let pointer, motion.grabs(pointer) { NSCursor.resizeLeftRight.set() } else if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() } }
+        if !hasEdgeCursor {
+            if let pointer, motion.grabs(pointer) { NSCursor.resizeLeftRight.set(); return true }
+            if NSCursor.current == .resizeLeftRight { NSCursor.arrow.set() }
+        }
+        return hasEdgeCursor
     }
 
     /// Cuts the player up for Scatter by the frame on screen: at first, for another skin or size, and as its layout changes.

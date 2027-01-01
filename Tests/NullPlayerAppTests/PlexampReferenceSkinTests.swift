@@ -27,7 +27,9 @@ final class PlexampReferenceSkinTests: XCTestCase {
 
     /// The skin after three frames (the `as` nodes' geometry is read a frame late) and a second, by when what fades in has, and its cells: the root's children.
     private func draw(_ url: URL, _ size: CGSize, pixelRatio: CGFloat = 1, zoom: Double = 1) throws -> (NSBitmapImageRep, [(name: String, frame: CGRect, checks: Bool)]) {
-        let skin = try PlexampSkin(url: url)
+        var package = try PlexampSkinLoader.load(url)
+        package.root = Self.folder   // a bare skin.json has no files of its own; these have `pictures`
+        let skin = try PlexampSkin(package: package)
         let stage = PlexampSkinStage(skin: skin, shaders: PlexampShaderRuntime(live: false))
         PlexampFixture.apply(to: stage)
         stage.zoom = zoom
@@ -193,5 +195,9 @@ final class PlexampReferenceSkinTests: XCTestCase {
         "spinner_size": [40.6, 23.1, 69.4, 49.4],
         "spinner_style": [28.8, 28.1, 81.2, 76.2],
         "spinner_wide": [41.2, 23.8, 68.8, 48.8],
+    ], "l35-prose": [
+        "cursor": [25.0, 23.8, 85.0, 83.8], "fixed": [25.0, 23.8, 85.0, 83.8], "swipe": [25.0, 23.8, 85.0, 83.8],
+        "appear": [25.0, 23.8, 85.0, 83.8], "spill": [25.0, 23.8, 85.0, 83.8], "baselineGrid": [25.0, 30.6, 46.3, 75.6],
+        "step": [25.0, 30.6, 41.3, 70.6], "images": [25.0, 23.8, 85.0, 83.8], "swiped": [25.0, 23.8, 85.0, 63.8], "unmet": [25.0, 23.8, 85.0, 83.8],
     ]]
 }

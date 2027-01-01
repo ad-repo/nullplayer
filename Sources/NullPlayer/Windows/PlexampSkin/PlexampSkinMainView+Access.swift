@@ -53,7 +53,7 @@ extension PlexampSkinMainView {
                 }?.nonEmpty
                 let label = shown.text("label", of: n)?.nonEmpty ?? rowName
                     ?? (slider ? (n.type == "volume" ? "Volume" : n.type == "dial" ? "Dial" : "Seek") : nil)
-                    ?? (rates ? "Rating" : nil) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
+                    ?? (rates ? "Rating" : nil) ?? (n.links.isEmpty ? nil : n.textWords) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
                 let view = NSRect(x: origin.x + frame.minX * s, y: origin.y + (frame.minY - scroll) * s, width: frame.width * s, height: frame.height * s)
                 guard view.intersects(CGRect(origin: .zero, size: flatSize)) else { return }
                 // Only what the window shows: a control on a face turned away, or under the Gatefold's cover, has no frame to read from.
@@ -92,6 +92,9 @@ extension PlexampSkinMainView {
                         guard let self else { return }
                         // A press has no star under it: one more star, as a skin's one rating key does.
                         if rates { self.perform(.stepRating); return }
+                        // A text that is a link from end to end has no plain words to press.
+                        // Its `onTap` first, as a click on it does; the link's action then.
+                        if let link = n.links.first, link.range == 0..<n.textWords.utf16.count { self.runOnTap(n); self.perform(link.field.action); return }
                         self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
                     }
                 }

@@ -262,6 +262,11 @@ Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture
 | A `text` is one line unless `lines` says more (`"lines": "2"` and 0 are one too), cut with "…"; a line feed is a space. With more, it breaks at spaces and between Chinese or Japanese characters only, never at a hyphen or slash, and a word wider than the box is cut on a line of its own | `scripts/probes/probew.json` at 960x640; Discovery's "COMM SPEC…", Instrument's "LO…" |
 | A tap follows `scale` and `translate`, its parents' too, and no `rotate`; a drag follows all three, 8 points round the node unless `dragMargin` says; `t.pos` is the key's middle; a click on a `drag` node runs `onRelease` once and `onDrag` never; a key under a `drag` node, or that is one, is a key | `scripts/probes/press.json`, `drag.json` and `drag2.json` at 960x640, clicked and dragged with `plexamp_click.swift` |
 | A key whose fill falls with its shadow is pressed where layout put it, not where it is drawn | `scripts/probes/shadow-press.json`, two keys that `flip` a colour, pressed with `plexamp_click.swift` at each place |
+| The chip, the colours and the numbers of `links`, and a sliding text that holds still under the pointer | `scripts/probes/links.json`, the pointer over each row. The pointer's own picture (`cursors.json`) can't be read: Plexamp doesn't change it for a synthetic move |
+| The pill behind a swiped row, and `"swiped": "none"` | `scripts/probes/swiped.json`, rows dragged 12 to 150 window points and back |
+| When each entry of a staggered list appears | `scripts/probes/stagger.json`, captured every 0.15 s from the moment it is worn |
+| A text's spaces at both ends are dropped, an empty field's too; those inside stay | `scripts/probes/spaces.json` |
+| `step` with and without a `lineHeight` and a `baselineGrid` | `scripts/probes/steps.json` |
 | A number a part's `with` gives as words (`"o2": "0.0"`) is the number, as an `opacity` | a red box at `"opacity": "0.0"` isn't drawn; Vice Neon's keys |
 | Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
 
@@ -274,18 +279,18 @@ skin for one mistake. `PlexampReferenceSkinTests` draws them with no corpus; Ple
    `main()` and `"fill": "=t_<name> ? #00ff00 : #ff0000"`; any other is judged by picture. Take the expected value from
    the spec, never from our output, and copy no skin's or document's content.
    Two scripts write the cells that are many and alike; edit the script and run it again, not the JSON:
-   `reference_proofs.py` makes `l35-inputs`, `l35-keys` and `l35-props` (a cell for each name), `reference_cells.py <file>` makes `l35-fixes`.
+   `reference_proofs.py` makes `l35-inputs`, `l35-keys`, `l35-props` and `l35-prose` (a cell for each name), `reference_cells.py <file>` makes `l35-fixes`.
 2. Draw it here, then wear it in Plexamp.
 
 ```bash
 swift test --filter PlexampReferenceSkinTests
 P="$PWD/skills/plexamp-skin-guide/scripts/probes"; O=/tmp/plexamp-ref; mkdir -p "$O"
-PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-fixes l35-inputs l35-keys l35-language l35-layout l35-nodes l35-props l36-lyrics l37-lyrics-key l38-lists l38-places l38-moves l39-names l41-inputs
+PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-fixes l35-inputs l35-keys l35-language l35-layout l35-nodes l35-props l35-prose l36-lyrics l37-lyrics-key l38-lists l38-places l38-moves l39-names l41-inputs
 PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 PLEXAMP_ORACLE_RENDER_OUT="$O/ours" swift test --skip-build --filter PlexampOracleRenderTests
 python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$O/plexamp" "$O/ours" "$O/cmp"
 ```
 
-Confirm it took: `ORACLE skins=14 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
+Confirm it took: `ORACLE skins=15 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
 Plexamp's own error: our engine takes some of what Plexamp refuses (`v.yx.x`, `landscape` read in a program), so a
 skin green here can still be wrong. `RED` is a check that failed there: the cell misreads the spec.
 
@@ -328,6 +333,9 @@ open "$(skills/plexamp-skin-guide/scripts/plexamp_app.sh)"; sleep 10; grep -h "A
 Confirm it took: `skills/merge-qualification/scripts/preflight.sh | grep oracle-plexamp` shows the new version. Capture the reference skins again.
 
 ### The probe skins
+
+**Plexamp is the user's own player.** In it never press a key with `play`, `playNext`, `addToQueue` or `rate`, and bring a swiped row back before letting go: they change
+the user's queue or ratings, and a replaced queue can't be put back (it happened on 2027-01-01). Escape closes its full-screen player.
 
 The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours, worn with
 `PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same
