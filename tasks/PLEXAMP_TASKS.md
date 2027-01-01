@@ -5,7 +5,7 @@ rows — nothing else. Read `skills/plexamp-skin-guide/SKILL.md` before picking 
 
 - The locked decisions are [`docs/plexamp/phase-0-decision-record.md`](../docs/plexamp/phase-0-decision-record.md).
 - Rows are numbered `P1`, `P2`, … in the order filed; a closed row is removed in the change that
-  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P84.
+  closes it, to [`docs/plexamp/backlog-archive.md`](../docs/plexamp/backlog-archive.md). The next free number is P86.
 - A row where the engine departs from the spec or from Plexamp at a level already built says `**Level <n> bug.**` after its title, and
   `**Blocks qualification**` too if it stops the level from qualifying (`skills/plexamp-compatibility/SKILL.md` § *Route 5*).
 - Every row that touches `App/` ends with the other families' sweeps byte-identical to the capture before it.
@@ -79,4 +79,4 @@ must not take a name from a skin that already has a variable of that name (0.38.
 
 | ID | Item | Skins | Exit |
 |---|---|---|---|
-| P65 | **Level 41: what is playing from, and a server track's plays.** Done 2027-01-01 (#1392): `player.reducedMotion`, `playingFrom` for a playlist and a radio station, and `plays` and `lastPlayed` on albums from Plex and the local library and on a local file in the queue. Left: `playingFrom` for an album, an artist or a mix, which NullPlayer's queue doesn't remember; `showPlayingFrom`, and `{playingFrom.title}` as a link; the counts of a server's track in the queue (`Track` has none) and of albums from Subsonic, Jellyfin and Emby beyond what their lists give; a play count that moves while the skin is on (a row reads its plays once, `PlexampSkinHost.loadPlays`, and the library is fetched once) | 0 | `l41-inputs.json` reads the same here and in Plexamp on the same queue |
+| P85 | **Plays that stand still, and what isn't known of them.** Left from P65. A row reads its plays once, so a count doesn't move while the skin is on (`PlexampSkinHost.loadPlays`), and the library is fetched once; `lastPlayed` is -1 for a Subsonic, Jellyfin or Emby track; a queue loaded through the MCP server isn't known as its playlist (`MCPTools+Library`, shared by every family, so it needs the user's permission); the `link` number of `{playingFrom.title}` wasn't measured | 0 | a track played with the skin on counts one more |

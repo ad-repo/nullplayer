@@ -46,4 +46,31 @@ final class LibraryBrowserRevealTests: XCTestCase {
         model.resolvePendingReveal()
         XCTAssertEqual(model.selectedIndices, [0])
     }
+
+    func testAQueuesPlaylistIsFoundByItsSourceAndId() {
+        func row(_ id: String) -> (LibraryBrowserSource, String)? { QueuePlaylist(name: "Mix", id: id).libraryRow }
+        let file = QueuePlaylist(file: URL(fileURLWithPath: "/tmp/Night Drive.m3u")).libraryRow
+        XCTAssertEqual(file?.source, .local)
+        XCTAssertEqual(file?.id, URL(fileURLWithPath: "/tmp/Night Drive.m3u").standardizedFileURL.path)
+        XCTAssertEqual(row("plex:one:42")?.0, .plex(serverId: "one"))
+        XCTAssertEqual(row("emby:one:a:b")?.1, "a:b", "an id may hold a colon")
+        XCTAssertNil(row("plex::42"), "no server named")
+        XCTAssertNil(row("nonsense"))
+    }
+
+    /// The row is waited for while its tab loads, and selected once it is there.
+    func testAPlaylistIsSelectedOnceItsTabHasLoaded() {
+        let model = LibraryBrowserModel(keyPrefix: "RevealTests")
+        model.browseMode = .plists
+        model.displayItems = []
+        model.loadState = .loading
+        model.pendingReveal = .playlist("2")
+        model.resolvePendingReveal()
+        XCTAssertNotNil(model.pendingReveal)
+        model.displayItems = ["1", "2"].map { .init(id: $0, title: "Same name", info: nil, indentLevel: 0, hasChildren: true, type: .localArtist(Artist(id: $0, name: $0, albums: []))) }
+        model.loadState = .idle
+        model.resolvePendingReveal()
+        XCTAssertEqual(model.selectedIndices, [1])
+        XCTAssertNil(model.pendingReveal)
+    }
 }

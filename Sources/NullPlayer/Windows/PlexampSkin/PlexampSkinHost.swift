@@ -320,7 +320,7 @@ final class PlexampSkinHost {
         machine.inputs["rating"] = .int(PlexampSkinRating.input(track.flatMap { ratings[$0.id]?.rating }))
     }
 
-    /// What the queue plays from, where NullPlayer knows: a radio station or a playlist.
+    /// What the queue plays from, where NullPlayer knows: a radio station or a playlist. Plexamp 5.1.0-beta.6 has no name for an album either.
     private var playingFrom: (title: String, kind: String) {
         if engine.currentTrack?.isRadioOrigin == true { return (RadioManager.shared.currentStation?.name ?? "", "radio") }
         return engine.queuePlaylist.map { ($0.name, "playlist") } ?? ("", "")
@@ -341,6 +341,7 @@ final class PlexampSkinHost {
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         content.cover = shownCover
+        content.playingFromOpens = playingFrom.kind == "playlist"
         let remaining = max(0, m.duration - m.position), from = playingFrom
         let rate = PlexampSkinTrackDetails.bitrate(m.bitrate), hz = PlexampSkinTrackDetails.sampleRate(m.sampleRate)
         content.fields = [
@@ -387,15 +388,13 @@ final class PlexampSkinHost {
         }
     }
 
-    /// A local file's plays, from the library, read once while it is in the queue.
-    // ponytail: a server's track carries no play count, so its row says 0 and never (P65).
+    /// The track's plays, read once while it is in the queue; 0 and never until then, and where they can't be read.
     private func loadPlays(_ track: Track) {
-        guard track.url.isFileURL, plays[track.id] == nil else { return }
+        guard plays[track.id] == nil else { return }
         plays[track.id] = PlexampPlays()
         Task { [weak self] in
-            let url = track.url
-            let held = await Task.detached(operation: { MediaLibraryStore.shared.playTotals(forURL: url) }).value
-            self?.plays[track.id] = PlexampPlays(count: held.count, last: held.last)
+            guard let held = try? await PlexampPlays.read(track) else { return }
+            self?.plays[track.id] = held
             self?.onContentChange?()
         }
     }
@@ -635,6 +634,9 @@ final class PlexampSkinHost {
         case .signalPath: WindowManager.shared.toggleAudioAnalysis()
         // Plexamp's own leaves the player for its main view, the library; NullPlayer's is a window beside the player.
         case .close: WindowManager.shared.toggleMediaLibrary()
+        case .showPlayingFrom:
+            guard engine.currentTrack?.isRadioOrigin != true, let playlist = engine.queuePlaylist else { return false }
+            WindowManager.shared.showInMediaLibrary(playlist)
         case .showAlbum, .showArtist:
             guard let track = engine.currentTrack else { return false }
             WindowManager.shared.showInMediaLibrary(track, album: action == .showAlbum)

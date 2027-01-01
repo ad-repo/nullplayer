@@ -150,9 +150,13 @@ demos carry none.
 - **`album.*`, `artist.*`, `rateAlbum`, `rateArtist` and a `rating`'s `for`** (`PlexampSkinOwners`, `l38-proofs.json`): asked for once a track, and only for a skin that reads them.
   `artist.albums` is as many as the artist's list has; a rating is -1 unrated, and its stars then draw nothing in Plexamp, as ours. A key does nothing until the rating
   has been read, nor for a song of a server that isn't the connected one. Never press one in Plexamp: it writes to the library.
+- **`playingFrom`** names a playlist or a station. An album's queue has no name or kind in Plexamp 5.1.0-beta.6 either (`probes/from-links.json`). `showPlayingFrom` and the
+  name's link select the playlist in the library browser (`LibraryBrowserModel.reveal(_: QueuePlaylist)`); a station's name is plain. The link's number for a `glyphs` program, 7
+  here, wasn't measured: only a playlist has one in Plexamp, and playing one there replaces the user's queue.
 - **Plays** (`PlexampPlays`, `l41-inputs.json`): `lastPlayed` counts days by the calendar, so three hours ago can be 1, while `{item.lastPlayed}`
   says "3 hours ago"; 48 days are "2 months ago" and 330 "a year ago". Measured in 5.1.0-beta.6, with the same albums read alike in both.
   A local file's and album's plays are read from `play_events` (unskipped, by `track_url`), as playback records them; the queue reads a row once, so a count doesn't move while the skin is on.
+  A server's track reads its own server's count (`PlexampPlays.read`); only Plex's says when.
 - **`when: "beside"` is the listener's setting, `styleBeside` where the queue is**: Crossbar's queue stays below and it still wears its `beside` caption.
 - **The window's round close button** is for a skin with no `close` key in any tree, `below` and the other orientation too; one a `when` hides still
   counts, and one in a part never used doesn't (`PlexampSkin.hasCloseKey`; six probes in 5.1.0-beta.6).

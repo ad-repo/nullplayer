@@ -5,10 +5,17 @@ import Foundation
 // albums. `{artist}` is one link, as from a host without credits, so `joinOpacity`'s words between artists never come up.
 struct PlexampTextLink: Equatable {
     /// Which field it is, as a `glyphs` program's `link` has it (measured in Plexamp 5.1.0-beta.6: 3 and 5 are the years).
+    /// `playingFrom`'s number wasn't measured: Plexamp names a playlist only, and playing one there would replace the listener's queue.
     enum Field: UInt32 {
-        case title = 1, album = 2, albumYear = 4, artist = 6
+        case title = 1, album = 2, albumYear = 4, artist = 6, playingFrom = 7
 
-        var action: PlexampAction { self == .artist ? .showArtist : .showAlbum }
+        var action: PlexampAction {
+            switch self {
+            case .artist: return .showArtist
+            case .playingFrom: return .showPlayingFrom
+            case .title, .album, .albumYear: return .showAlbum
+            }
+        }
     }
 
     let field: Field
@@ -18,8 +25,8 @@ struct PlexampTextLink: Equatable {
     /// Private-use characters that stand round a link while its template is filled: one for each field, then the end.
     private static let marks: UInt32 = 0xF0000, end = "\u{F00FF}"
 
-    /// `fields` with the ones that open a page marked.
-    static func marking(_ fields: [String: String]) -> [String: String] {
+    /// `fields` with the ones that open a page marked; `playingFrom`: whether what the queue plays from has one, as a station hasn't.
+    static func marking(_ fields: [String: String], playingFrom: Bool) -> [String: String] {
         func marked(_ words: String?, _ field: Field) -> String {
             guard let words, !words.isEmpty, let mark = Unicode.Scalar(marks + field.rawValue) else { return words ?? "" }
             return String(Character(mark)) + words + end
@@ -28,6 +35,7 @@ struct PlexampTextLink: Equatable {
         out["title"] = marked(fields["title"], .title)
         out["artist"] = marked(fields["artist"], .artist)
         out["album"] = marked(fields["album"], .album)
+        if playingFrom { out["playingFrom.title"] = marked(fields["playingFrom.title"], .playingFrom) }
         if let album = fields["album"], !album.isEmpty, let both = fields["albumYear"], both.hasPrefix(album) {
             out["albumYear"] = marked(album, .albumYear) + both.dropFirst(album.count)
         }

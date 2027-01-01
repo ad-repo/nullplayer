@@ -26,6 +26,8 @@ extension LibraryBrowserModel {
         /// The artist was expanded to show the album: waiting for the rebuild that expand makes,
         /// now or once its albums arrive (or it collapses, when they fail to).
         case album(RevealTarget)
+        /// Waiting for the Plists tab's rows, for the one with this id.
+        case playlist(String)
     }
 
     /// A search result's artist row was activated: open the Artists tab on that artist.
@@ -92,6 +94,11 @@ extension LibraryBrowserModel {
             let children = displayItems.indices.dropFirst(artistIndex + 1).prefix { displayItems[$0].indentLevel > indent }
             let albumIndex = target.album.flatMap { index(of: $0, in: children, where: \.isAlbumItem) }
             finishReveal(at: albumIndex ?? artistIndex)
+
+        case .playlist(let id):
+            let row = displayItems.firstIndex { $0.indentLevel == 0 && $0.id == id }
+            if row == nil, loadState == .loading { return }
+            finishReveal(at: row)
         }
     }
 
@@ -107,6 +114,15 @@ extension LibraryBrowserModel {
         let candidates = indices.filter { isKind(displayItems[$0].type) }
         return candidates.first { !row.name.isEmpty && displayItems[$0].title.caseInsensitiveCompare(row.name) == .orderedSame }
             ?? row.id.flatMap { id in candidates.first { displayItems[$0].id == id } }
+    }
+
+    /// Opens the Plists tab on the playlist the queue was loaded from, on the source it came from.
+    func reveal(_ playlist: QueuePlaylist) {
+        guard let (source, id) = playlist.libraryRow else { return }
+        if currentSource != source { currentSource = source }
+        browseMode = .plists
+        pendingReveal = .playlist(id)
+        loadDataForCurrentMode()
     }
 
     // MARK: - A row's artist and album
@@ -195,5 +211,22 @@ extension LibraryBrowserModel {
 
     private func nonEmpty(_ text: String?) -> String? {
         text.flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
+extension QueuePlaylist {
+    /// The library source that lists it, and its row's id there; nil for one that names neither.
+    var libraryRow: (source: LibraryBrowserSource, id: String)? {
+        if let url = URL(string: id), url.isFileURL { return (.local, url.path) }
+        // `EQProfileScope.source`, then the playlist's own id: "plex:<server>:<id>".
+        let parts = id.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 3, !parts[1].isEmpty else { return nil }
+        switch PlayHistorySource(rawValue: parts[0]) {
+        case .plex: return (.plex(serverId: parts[1]), parts[2])
+        case .subsonic: return (.subsonic(serverId: parts[1]), parts[2])
+        case .jellyfin: return (.jellyfin(serverId: parts[1]), parts[2])
+        case .emby: return (.emby(serverId: parts[1]), parts[2])
+        default: return nil
+        }
     }
 }

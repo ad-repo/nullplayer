@@ -364,7 +364,7 @@ final class PlexampScene {
         let words: String
         if node.hasLinks, scene.entry == nil {
             var marked = content
-            marked.fields = PlexampTextLink.marking(content.fields)
+            marked.fields = PlexampTextLink.marking(content.fields, playingFrom: content.playingFromOpens)
             // In the case it is shown in, which the links' places are counted in.
             (words, scene.links) = PlexampTextLink.split(PlexampText.shown(node.renderText(content: marked, entry: nil, machine: machine, words: skin.words), style))
         } else {

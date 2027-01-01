@@ -4,8 +4,18 @@ import AppKit
 extension WindowManager {
     /// Opens the library, if it isn't open, on a track's artist, or on its album under the artist.
     func showInMediaLibrary(_ track: Track, album: Bool) {
+        bringUpMediaLibrary()
+        plexBrowserWindowController?.reveal(track, album: album)
+    }
+
+    /// The same, on the playlist the queue was loaded from.
+    func showInMediaLibrary(_ playlist: QueuePlaylist) {
+        bringUpMediaLibrary()
+        plexBrowserWindowController?.reveal(playlist)
+    }
+
+    private func bringUpMediaLibrary() {
         if !isMediaLibraryVisible { showMediaLibrary() }
         plexBrowserWindowController?.window?.orderFront(nil)
-        plexBrowserWindowController?.reveal(track, album: album)
     }
 }

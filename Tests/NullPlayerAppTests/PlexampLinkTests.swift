@@ -63,6 +63,18 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try firstText(empty).links, [])
     }
 
+    func testWhatTheQueuePlaysFromIsALinkWhenItHasAPage() throws {
+        for opens in [true, false] {
+            let stage = try stage([text("from {playingFrom.title}", ["links": true])])
+            stage.content.fields["playingFrom.title"] = "Night Drive"
+            stage.content.playingFromOpens = opens
+            try draw(stage)
+            let n = try firstText(stage)
+            XCTAssertEqual(n.textWords, "from Night Drive")
+            XCTAssertEqual(n.links.map(\.field.action), opens ? [.showPlayingFrom] : [], "a station stays plain")
+        }
+    }
+
     func testACutLinkEndsBeforeItsEllipsis() throws {
         let stage = try stage([text("{title}", ["links": true, "style": ["position": "absolute", "left": 0, "top": 0, "width": 70, "height": 30]])])
         try draw(stage)
