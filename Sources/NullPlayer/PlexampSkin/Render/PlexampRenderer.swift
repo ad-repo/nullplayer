@@ -855,10 +855,11 @@ final class PlexampRenderer {
             return
         }
         if let source = n.node.properties["glyphs"] as? String, let program = n.node.itemProgram(source, machine: machine) {
-            let hovered = hoveredLink(in: n)
+            let hovered = hoveredLink(in: n), linkOf = n.linkOfCharacters(), colors = n.links.indices.map { linkColor(n, $0) }
+            func link(_ i: Int) -> Int? { linkOf.indices.contains(i) ? linkOf[i] : nil }
             PlexampGlyphs.draw(layout, words: n.textWords, program: program, rect: frame, align: n.textStyle.align,
-                               machine: machine, in: ctx, each: { [machine] in n.readLink($0, hovered: hovered, machine) },
-                               color: { i in n.link(ofCharacter: i).flatMap { self.linkColor(n, $0) } })
+                               machine: machine, in: ctx, each: { [machine] in n.readLink(link($0), hovered: hovered, machine) },
+                               color: { i in link(i).flatMap { colors[$0] } })
             ctx.restoreGState()
             return
         }

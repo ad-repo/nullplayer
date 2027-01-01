@@ -135,6 +135,17 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try x(32.1, held: false), -35, accuracy: 0.01)
     }
 
+    /// `linkOfCharacters` has one entry per scalar of the words, and the title's characters hold the title's link.
+    func testLinkOfCharactersGivesEachScalarItsLink() throws {
+        let stage = try stage([text("x{title}y", ["links": true])])
+        try draw(stage)
+        let n = try firstText(stage), table = n.linkOfCharacters()
+        XCTAssertEqual(table.count, n.textWords.unicodeScalars.count)
+        XCTAssertNil(table[0])
+        XCTAssertEqual(table[1], 0)
+        XCTAssertNil(table[table.count - 1])
+    }
+
     func testANodesOwnCursorComesFirst() throws {
         let stage = try stage([["type": "button", "action": "next", "cursor": "default"], ["type": "box", "drag": true], ["type": "box", "cursor": "grabbing"],
                                ["type": "box"]])
@@ -144,11 +155,11 @@ final class PlexampLinkTests: XCTestCase {
 
     /// The red behind a swiped row is a pill 4 points in from what the row has uncovered; `"swiped": "none"` fades the row.
     func testASwipedRowUncoversThePillOrFades() throws {
-        func swiped(_ more: [String: Any]) throws -> NSBitmapImageRep {
+        func swiped(_ more: [String: Any], x: Double = -75) throws -> NSBitmapImageRep {
             let list: [String: Any] = ["type": "repeat", "of": "queue", "from": "current", "count": 2, "style": ["position": "absolute", "left": 50, "top": 0, "width": 300],
                                        "item": ["type": "box", "fill": "#ffffff", "style": ["width": 300, "height": 50]]]
             let stage = try stage([list.merging(more) { $1 }])
-            stage.content.swipe = (index: 3, x: -75, width: 300)
+            stage.content.swipe = (index: 3, x: x, width: 300)
             return try draw(stage)
         }
         let red = try swiped([:])
@@ -156,10 +167,29 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(try rgb(red, 277, 75), [0, 0, 0], "the gap beside the row")
         XCTAssertEqual(try rgb(red, 300, 52), [0, 0, 0], "and over the pill")
         XCTAssertEqual(try rgb(red, 20, 75), [255, 255, 255], "the row isn't cut at its list's edge")
+        let pulled = try swiped([:], x: -400)
+        XCTAssertEqual(try rgb(pulled, 30, 90), [0, 0, 0], "no red left of the row's own place, however far it is pulled")
+        XCTAssertEqual(try rgb(pulled, 60, 90), [233, 91, 67])
         let faded = try swiped(["swiped": "none"])
         XCTAssertEqual(try rgb(faded, 300, 75), [0, 0, 0])
         XCTAssertEqual(try rgb(faded, 200, 75)[0], 204, accuracy: 1)
         XCTAssertEqual(try rgb(faded, 200, 25)[0], 255)
+    }
+
+    /// A node outside a repeat that waits for a picture that isn't in does not hold back the entries placed with it.
+    func testAPictureOutsideARepeatDoesNotHoldItsEntries() throws {
+        let item: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "item", "appear": ["fade": 0.01, "stagger": 1], "style": ["width": 20, "height": 20]]
+        let art: [String: Any] = ["type": "box", "fill": "#ffffff", "waitFor": "art", "style": ["position": "absolute", "left": 200, "top": 200, "width": 20, "height": 20]]
+        let stage = try stage([art, ["type": "repeat", "of": "queue", "from": -1, "count": 3, "item": item]])
+        stage.content.cover = nil
+        stage.machine.inputs["artCurrent"] = .bool(false)
+        func shown(_ t: Double) throws -> [Bool] {
+            stage.machine.inputs["realTime"] = .float(t)
+            let image = try draw(stage)
+            return try [10, 30, 50].map { try rgb(image, 10, $0)[0] > 128 }
+        }
+        _ = try shown(20)
+        XCTAssertEqual(try shown(20.5), [false, true, false])
     }
 
     /// Entries placed together start `stagger` apart, the playing one first, then the next, then the one before.

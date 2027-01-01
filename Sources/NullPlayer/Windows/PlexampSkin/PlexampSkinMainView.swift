@@ -290,7 +290,7 @@ final class PlexampSkinMainView: NSView {
     override func mouseExited(with event: NSEvent) {
         shapeControls.pointerIsOver(false)
         lookAtShape(nil)
-        hovered = nil
+        (hovered, hoveredLink) = (nil, nil)
         NSCursor.arrow.set()
         drawFrame()
     }
