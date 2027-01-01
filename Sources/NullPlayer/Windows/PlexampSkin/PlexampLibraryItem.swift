@@ -25,6 +25,14 @@ extension PlexampSkinLibrary {
         var sortTitle: String?
         /// A track that stands for it, which has its cover and its place in the browser; made with the album, off the main thread.
         let track: Track?
+        /// And one that has its artist's picture (`artist(_:thumb:server:)`), where that is known.
+        var artistTrack: Track?
+
+        /// A track that stands for an artist, so their picture loads and is kept as covers are.
+        static func artist(_ name: String?, thumb: String?, server: String?) -> Track? {
+            guard let thumb, let url = URL(string: "nullplayer-artist:") else { return nil }
+            return Track(url: url, title: name ?? "", plexServerId: server, artworkThumb: thumb)
+        }
 
         /// Its songs, an artist's album by album, oldest first.
         @MainActor

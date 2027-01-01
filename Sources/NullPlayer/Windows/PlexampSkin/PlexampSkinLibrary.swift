@@ -43,7 +43,19 @@ final class PlexampSkinLibrary {
     private var loads: [String: Task<Void, Never>] = [:]
     /// The lists taking more songs (`readOn`).
     private var reading: Set<String> = []
-    private var covered: [String: Range<Int>] = [:]
+    var covered: [String: Range<Int>] = [:]
+    /// Whether the worn skin shows what the Related tab finds (`PlexampSkin.readsRecommendations`): for no other is the server asked.
+    var readsRecommendations = false
+    /// Whether it shows the artists' pictures of entries (`PlexampSkin.readsArtistPicture`).
+    var readsArtistPicture = false
+    /// Finds a song's recommendations (`findRecommendations`); a test puts another in.
+    var findRecommendations: @MainActor (Track) async throws -> Recommendations = PlexampSkinLibrary.find
+    /// The song the recommendations are for, and their lookup, which a failed one tries again after `recommendationRetryAt`.
+    var recommendedFor: Track?
+    var recommendationLookup: Task<Void, Never>?
+    var recommendationRetryAt: Date?
+    /// The songs the listener has queued from a recommendation, which say so from then on (`added`).
+    var queuedRecommendations: Set<String> = []
     /// The most a list that isn't browsed holds.
     nonisolated static let most = 200
     /// How many of a whole library's songs one that is browsed holds at first, and takes more as the listener nears their end.
@@ -72,17 +84,21 @@ final class PlexampSkinLibrary {
         observers.forEach(NotificationCenter.default.removeObserver)
         library?.cancel()
         loads.values.forEach { $0.cancel() }
+        recommendationLookup?.cancel()
     }
 
     private func forgetLists() {
         loads.values.forEach { $0.cancel() }
         (loads, lists, items, madeFor, covered, inView, picks, lastPicked) = ([:], [:], [:], [:], [:], [], [], nil)
         (reading, changedAt) = ([], nil)
+        recommendationLookup?.cancel()
+        // The recommendations went with the lists: the next song's are looked up again.
+        (recommendedFor, recommendationLookup) = (nil, nil)
     }
 
     /// Loads the lists something reads, once each and again when they would be others.
     func follow(_ track: Track?, onChange: (() -> Void)?) {
-        guard !requests.isEmpty else { return }
+        guard !requests.isEmpty || readsRecommendations else { return }
         // Read from the defaults, so not every frame.
         if Date().timeIntervalSince(sourceReadAt) > 1 {
             sourceReadAt = Date()
@@ -93,6 +109,7 @@ final class PlexampSkinLibrary {
                 forgetLists()
             }
         }
+        followRecommendations(track, onChange: onChange)
         let now = track.map { Playing($0) }
         if now != playing {
             playing = now
@@ -233,7 +250,7 @@ final class PlexampSkinLibrary {
     func show(_ content: inout PlexampSkinContent, cover: (Track) -> CGImage?) {
         moveScreens()
         content.screens = screens
-        guard !requests.isEmpty else { return }
+        guard !requests.isEmpty || readsRecommendations else { return }
         content.hasLibrary = hasLibrary
         inView = []
         if let last = lastPicked {
@@ -245,9 +262,9 @@ final class PlexampSkinLibrary {
             let id = picks.first { $0.list == name }?.item.id
             lists[name]?.picked = id.flatMap { id in items[name]?.firstIndex { $0.id == id } } ?? -1
         }
-        for (name, held) in items where asked.contains(name) {
+        for (name, held) in items where asked.contains(name) || PlexampNode.isRecommendation(name) {
             let rows = (drawn[name] ?? 0..<0).clamped(to: 0..<held.count)
-            for i in covered[name] ?? 0..<0 where !rows.contains(i) { lists[name]?.entries[i].cover = nil }
+            for i in covered[name] ?? 0..<0 where !rows.contains(i) { (lists[name]?.entries[i].cover, lists[name]?.entries[i].artistCover) = (nil, nil) }
             covered[name] = rows
             for i in rows {
                 guard let track = held[i].track else { continue }
@@ -255,6 +272,10 @@ final class PlexampSkinLibrary {
                 let image = cover(track)
                 // Only when it changes: the drawn frame holds the list, so a write copies it.
                 if lists[name]?.entries[i].cover !== image { lists[name]?.entries[i].cover = image }
+                guard readsArtistPicture, let artist = held[i].artistTrack else { continue }
+                inView.append(artist)
+                let picture = cover(artist)
+                if lists[name]?.entries[i].artistCover !== picture { lists[name]?.entries[i].artistCover = picture }
             }
         }
         content.lists = lists
@@ -274,7 +295,11 @@ final class PlexampSkinLibrary {
         guard ["open", "play", "playNext", "addToQueue", "menu", "pick"].contains(key) else { return false }
         // A press held across a reload is for the entry it was pressed on; if that has gone, it does nothing.
         guard let item = items[list].flatMap({ $0.indices.contains(index) ? $0[index] : nil }), item.id == id else { return true }
-        return perform(key, on: item, in: list)
+        // A recommendation's play queues it, as a tap in the Related tab does, and it says so from then on.
+        let recommended = PlexampNode.isRecommendation(list), verb = recommended && key == "play" ? "addToQueue" : key
+        guard perform(verb, on: item, in: list) else { return false }
+        if recommended, verb == "addToQueue" || verb == "playNext" { noteQueued(id) }
+        return true
     }
 
     // MARK: - Sources

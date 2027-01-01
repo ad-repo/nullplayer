@@ -189,8 +189,12 @@ demos carry none.
 - **A `knob`** takes 200 skin points of drag for its whole range, whatever its size. The first mouse move that makes it a drag isn't counted, however long: 80 window points take 0.47 in 20 moves, 0.25 in two and nothing in one. **Over a dial**, a wheel up is +1 whatever `reverse` says; sideways to the right is +1, or −1 with `reverse`.
 - **A `shuffle` or `repeat` key that is off** is at 0.4 of its colour.
 - **`tiltX` and `tiltY` on the desktop** fail even `abs(tiltX) <= 1.0` in 5.1.0-beta.6; ours are 0.
-- **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
-  `relatedTracks.length`; each is empty here and its repeat draws nothing (P86).
+- **`similarTracks`, `relatedTracks`, `discoverTracks`** are the Related tab's lists, which a skin also reads as
+  `relatedTracks.length` and `relatedTracks.1.length` (a row's). Only a Plex server fills them
+  (`PlexampSkinLibrary+Related`). Measured in 5.1.0-beta.6 with `probes/related.json`: `similarTracks` is the first 12 of the
+  track's `/nearest`, their `similarity` rounded up; `relatedTracks` is 10 songs by the playing artist, the most listened to first,
+  every copy of a title, then 5 each by the first 4 artists of its `/similar` (Last.fm's tags, not the sound), one of each title.
+  `discoverTracks` was empty there too, and always is here. What still differs is P88.
 
 ## What the corpus uses
 
