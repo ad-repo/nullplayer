@@ -37,8 +37,12 @@ extension PlexampRenderer {
         let density = density(n, dc)
         let key = slot(n, dc)
         let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
-        // A resized node starts afresh: its last frame no longer lines up with it.
-        let previous = effects.frames[key].flatMap { $0.width == w && $0.height == h ? $0 : nil }
+        // A resized node starts afresh, as its last frame no longer lines up with it, but one that persists takes it stretched:
+        // Marble pours its sheet once a track, and lost it with every new size of the window.
+        let previous = effects.frames[key].flatMap { last in
+            last.width == w && last.height == h ? last
+                : n.node.properties["persist"] as? Bool == true ? offscreen(frame, dc, scale: density) { $0.cg.draw(flipped: last, in: frame) } : nil
+        }
         if let previous, isSettled(n, key: key) { return clipped(dc, shape, radius) { $0.draw(previous, in: frame) } }
         var base: CGImage?
         if n.node.properties["warp"] is String {

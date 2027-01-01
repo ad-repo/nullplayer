@@ -29,15 +29,39 @@ final class PlexampDrawContextTests: XCTestCase {
         XCTAssertEqual(try pixel(XCTUnwrap(image), 60, 10), [0, 0, 0])
     }
 
-    /// Beside its queue a skin's backdrop is drawn twice a frame, the window's size and the player's, and a feedback in
-    /// it keeps a trail for each: with one between them, each started the other afresh and nothing ever trailed.
-    func testAFeedbackBackdropKeepsATrailForEachPass() throws {
-        let cover: [String: Any] = ["position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0]
-        let stage = try stage(["format": 0, "name": "Draw", "scale": false, "queueAt": "right",
-                               "root": ["type": "box", "style": ["flex": 1], "children": [["type": "feedback", "decay": 0.9, "style": cover]]],
-                               "below": ["type": "box", "style": ["flex": 1]]])
-        for _ in 0..<2 { _ = stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1) }
-        let column = try XCTUnwrap(stage.layout?.column)
-        XCTAssertEqual(Set(stage.renderer.effects.frames.values.map(\.width)), [1_000, Int(1_000 - column.width)])
+    private let cover: [String: Any] = ["position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0]
+
+    /// Beside its queue a skin's backdrop is the window's, behind the player too, so a mark in its middle is in the window's
+    /// (Plexamp's Apollonian, Indra); one whose queue has its own ground keeps it in the player's part.
+    func testTheBackdropBesideAQueueIsTheWindows() throws {
+        for (backdrop, x) in [("continue", 500), ("scrim", 500), ("own", 310)] {
+            let mark: [String: Any] = ["type": "box", "fill": "#ff0000", "style": ["width": 20, "height": 20]]
+            let stage = try stage(["format": 0, "name": "Draw", "scale": false, "queueAt": "right", "queueWidth": 380, "queueBackdrop": backdrop,
+                                   "root": ["type": "box", "style": ["flex": 1], "children": [
+                                       ["type": "box", "as": "ground", "style": cover.merging(["alignItems": "center"]) { $1 }, "children": [mark]]]],
+                                   "below": ["type": "box", "style": ["flex": 1]]])
+            let image = try XCTUnwrap(stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1))
+            XCTAssertEqual(try pixel(image, x, 10), [255, 0, 0], backdrop)
+            XCTAssertEqual(try pixel(image, 810 - x, 10), [0, 0, 0], backdrop)
+            XCTAssertEqual(stage.machine["groundW"].number, backdrop == "own" ? 620 : 1_000, "its place is where it is drawn")
+        }
+    }
+
+    /// Beside its queue a feedback in the backdrop is drawn once a frame, the window's size, and keeps its trail; a new size
+    /// starts it afresh, unless it persists (Marble's sheet, poured once a track).
+    func testAFeedbackKeepsItsFrameThroughAResizeOnlyIfItPersists() throws {
+        for persists in [false, true] {
+            let stage = try stage(["format": 0, "name": "Draw", "scale": false, "queueAt": "right", "program": "state float on; void main() { on = time < 1.0 ? 1.0 : 0.0; }",
+                                   "root": ["type": "box", "style": ["flex": 1], "children": [
+                                       ["type": "feedback", "decay": 1, "persist": persists, "style": cover, "children": [
+                                           ["type": "box", "fill": "#ff0000", "opacity": "=on", "style": cover]]]]],
+                                   "below": ["type": "box", "style": ["flex": 1]]])
+            stage.machine.inputs["time"] = .float(0)
+            _ = stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1)
+            XCTAssertEqual(stage.renderer.effects.frames.values.map(\.width), [1_000])
+            stage.machine.inputs["time"] = .float(2)
+            XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: CGSize(width: 1_000, height: 400), pixelRatio: 1)), 10, 10), [255, 0, 0])
+            XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: CGSize(width: 1_100, height: 450), pixelRatio: 1)), 10, 10), persists ? [255, 0, 0] : [0, 0, 0])
+        }
     }
 }

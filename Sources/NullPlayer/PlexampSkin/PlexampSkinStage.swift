@@ -298,6 +298,11 @@ final class PlexampSkinStage {
             PlexampScene(skin: skin, tree: tree.root, size: layout.metrics.layoutSize, content: content, pixelRatio: pixelScale,
                          hoveredEntry: hoveredEntry, topInset: topInset / layout.scale, listViews: listViews)
         }
+        let windowSize = CGSize(width: window.width / layout.scale, height: window.height / layout.scale)
+        let hasWideBackdrop = layout.column != nil && queueBackdrop != "own"
+        if hasWideBackdrop {
+            scene.takeBackdrop(of: windowBackdrop(tree, windowSize, pixelRatio: pixelScale), at: layout.player.origin.applying(.init(scaleX: -1 / layout.scale, y: -1 / layout.scale)))
+        }
         // The lists' eases run on this frame's clock, which the draw below starts too late for.
         renderer.motion.beginFrame(now: machine.inputs["realTime"].number)
         holdLyrics(scene)
@@ -309,8 +314,13 @@ final class PlexampSkinStage {
         }
         guard let backdrop = surface(.backdrop), let player = surface(.player) else { return false }
         if let column = layout.column {
-            paintColumnBackdrop(tree, column: column, isSplit: isSplit, on: backdrop)
+            // Behind a queue with a ground of its own too, in planes: a shape can show the backdrop past the column.
+            if !hasWideBackdrop, isSplit || isHalved {
+                let whole = windowBackdrop(tree, windowSize, pixelRatio: pixelScale)
+                backdrop.region(at: .zero) { renderer.draw(whole, content: content, in: backdrop.cg, pixelScale: pixelScale, pass: .columnBackdrop) }
+            }
             paintPlayer(scene, at: layout.player.origin, backdrop: isSplit ? backdrop : nil, on: player)
+            paintScrim(tree, column: column, on: backdrop)
             guard let queue = surface(.queue) else { return false }
             paintColumn(tree, column: column, on: queue)
         } else {
@@ -420,26 +430,19 @@ final class PlexampSkinStage {
         }
     }
 
-    /// The player's backdrop run on behind the queue's column, and the scrim over it (skins.md § `queueBackdrop`). In planes
-    /// (`isSplit`) behind a queue with a ground of its own too: a shape can show the backdrop past the column.
-    private func paintColumnBackdrop(_ tree: PlexampSkin.Tree, column: CGRect, isSplit: Bool, on surface: Surface) {
-        let json = skin.package.json, ctx = surface.cg, s = surface.scale
-        let backdrop = (json["queueBackdrop"] as? String) ?? "continue"
-        guard isSplit || isHalved || backdrop != "own" else { return }
-        let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: surface.window.width / s, height: surface.window.height / s),
-                                 content: content, pixelRatio: surface.pixelScale, backdropOnly: true, listViews: listViews)
-        placeLibraryRows(whole)
-        // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),
-        // so drawing this one under it too cost a window-wide blend a frame. 120 points is measured: this one
-        // shows through the player's edge that far (Contact 0.1 worse against Plexamp clipped at the column),
-        // and a wider blur's reach is kept whole.
-        ctx.saveGState()
-        ctx.clip(to: column.insetBy(dx: -max(120, renderer.blurReach(whole)), dy: 0))
-        surface.region(at: .zero) { renderer.draw(whole, content: content, in: ctx, pixelScale: surface.pixelScale, pass: .columnBackdrop) }
-        ctx.restoreGState()
-        // The scrim is the below tree's own fill and backdropBlur while it's beside, unless that tree has its own.
+    /// What is behind the queue's column (skins.md § `queueBackdrop`): with `own`, only what its tree draws.
+    private var queueBackdrop: String { (skin.package.json["queueBackdrop"] as? String) ?? "continue" }
+
+    /// The player's backdrop alone, laid out for the whole window (`size`, in the skin's points).
+    private func windowBackdrop(_ tree: PlexampSkin.Tree, _ size: CGSize, pixelRatio: Double) -> PlexampScene {
+        PlexampScene(skin: skin, tree: tree.root, size: size, content: content, pixelRatio: pixelRatio, backdropOnly: true, listViews: listViews)
+    }
+
+    /// The scrim behind the queue's column: the below tree's own fill and backdropBlur while it's beside, unless that tree has its own.
+    private func paintScrim(_ tree: PlexampSkin.Tree, column: CGRect, on surface: Surface) {
+        let json = skin.package.json, ctx = surface.cg
         let below = tree.below?.properties
-        guard backdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil else { return }
+        guard queueBackdrop == "scrim", below?["fill"] == nil, below?["backdropBlur"] == nil else { return }
         // The queue's whole face, past the column's margins.
         let column = isHalved ? CGRect(x: surface.window.width / 2, y: 0, width: surface.window.width / 2, height: surface.window.height) : column
         let blur = (json["queueScrimBlur"] as? NSNumber)?.doubleValue ?? 20

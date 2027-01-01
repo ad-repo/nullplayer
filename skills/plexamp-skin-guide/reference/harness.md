@@ -138,8 +138,8 @@ What keeps a frame cheap, in `PlexampRenderer+BackdropCache.swift` and `+Effects
 backdrop layers (box, art or shader, no transition or backdrop blur) are drawn once off-screen and copied in
 while their signature (frames, the state their keys read, the cover, shader uniforms) holds, from the second
 frame it does, so one that never stands still (Lava's) is drawn straight; a wide blur
-reuses its output while the small layer under it is byte-identical; and the beside-mode full-window
-backdrop pass is clipped to the queue column, 120 pt either side. The headless fixture has no cover, so it
+reuses its output while the small layer under it is byte-identical; and beside its queue the backdrop is
+drawn once, the window's size (`paintWindowBackdrop`), not again the player's. The headless fixture has no cover, so it
 misses a blurred-cover backdrop's cost: Canon measures 20 ms there and 13 ms live.
 
 What a large window costs is compositing pixels on the CPU (issue 1342). Crossbar full screen, 1800×1130 points at 2x

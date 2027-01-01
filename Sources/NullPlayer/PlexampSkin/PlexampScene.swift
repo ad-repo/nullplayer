@@ -117,6 +117,8 @@ final class PlexampScene {
     private(set) var libraryRows: [String: Range<Int>] = [:]
     private let listViews: [String: PlexampListView]
     private var yogaNodes: [YGNodeRef] = []
+    /// The scene `takeBackdrop` took layers of: it owns their layout nodes.
+    private var widened: PlexampScene?
     private let config: YGConfigRef
 
     /// The queue entry whose row the pointer is over (`item.hovered`).
@@ -490,6 +492,21 @@ final class PlexampScene {
     }
 
     /// Every scene node, painter's order.
+    /// Puts `whole`'s backdrop, laid out for the whole window, in this one's place, `offset` from where it lies there: beside its
+    /// queue Plexamp draws the player's ground and each layer that covers it the window's size, each still in its turn among
+    /// the player's own nodes (Apollonian's rings are centred in the window, Phosphor's scanlines lie over the keys).
+    func takeBackdrop(of whole: PlexampScene, at offset: CGPoint) {
+        let layers = Dictionary(whole.root.children.filter(PlexampRenderer.isBackdropLayer).map { (ObjectIdentifier($0.node), $0) }) { first, _ in first }
+        func move(_ n: PlexampSceneNode) {
+            n.frame = n.frame.offsetBy(dx: offset.x, dy: offset.y)
+            n.children.forEach(move)
+        }
+        layers.values.forEach(move)
+        root.children = root.children.map { layers[ObjectIdentifier($0.node)] ?? $0 }
+        root.frame = CGRect(origin: offset, size: whole.size)
+        widened = whole
+    }
+
     func visit(_ body: (PlexampSceneNode) -> Void) {
         func walk(_ n: PlexampSceneNode) {
             body(n)
