@@ -371,6 +371,7 @@ final class PlexampSkinMainView: NSView {
         settle()
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
         showDragSeek(stage)
+        refreshHeldVelocity(stage)
         let player = playerSize, flat = flatSize
         var content = host.update(stage.machine, window: flat)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)

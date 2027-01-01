@@ -159,6 +159,26 @@ final class PlexampDragTests: XCTestCase {
         XCTAssertEqual(try value("released"), 0, "and its release never comes, so onRelease does not run")
     }
 
+    func testAHeldDragStoppedHasNoVelocity() throws {
+        view.mouseDown(with: try mouse(.leftMouseDown, CGPoint(x: 800, y: 130)))
+        for k in 1...20 {
+            view.mouseDragged(with: try mouse(.leftMouseDragged, CGPoint(x: 800 + CGFloat(k), y: 130)))
+        }
+        view.drawFrame(waiting: true)
+        func velocityX() throws -> Double {
+            guard case .record(let r) = try XCTUnwrap(view.skin).machine.inputs["drag"], case .vector(let v, _)? = r["velocity"] else {
+                XCTFail("no drag velocity")
+                return -1
+            }
+            return v.x
+        }
+        XCTAssertGreaterThan(try velocityX(), 0, "a moving finger has a speed")
+        Thread.sleep(forTimeInterval: 0.15)
+        view.drawFrame(waiting: true)
+        XCTAssertEqual(try velocityX(), 0, "a finger held still, not yet let go, has none")
+        view.mouseUp(with: try mouse(.leftMouseUp, CGPoint(x: 820, y: 130)))
+    }
+
     func testAScaledStripStepsInTheSkinsPoints() throws {
         try press(CGPoint(x: 360, y: 530), to: CGPoint(x: 420, y: 530))
         XCTAssertEqual(try value("turn"), 4)
