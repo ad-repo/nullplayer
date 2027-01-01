@@ -206,7 +206,7 @@ enum PlexampCoercion {
         case "bool": return .bool(false)
         case "color": return .color(0)
         case "string": return .string("")
-        case "Particle", "Glyph", "WarpPoint", "Tap", "Drag": return .record([:])
+        case "Particle", "Glyph", "WarpPoint", "Tap", "Drag", "Pinch": return .record([:])
         case "Node": return .node(-1)
         default:
             if let n = vectorWidth(type) { return .vector(.zero, n) }

@@ -10,6 +10,7 @@ extension PlexampSkinStage {
         }
         guard !skin.lists.isEmpty else { return }
         var fields: [String: PlexampValue] = ["available": .int(content.hasLibrary ? 1 : 0)]
+        for name in listViews.keys { listViews[name]?.advance() }
         for name in skin.lists.keys { fields[name] = (content.lists[name] ?? PlexampLibraryList()).input(listViews[name]) }
         machine.inputs["lists"] = .record(fields)
         machine.inputs["picked"] = .record(["depth": .int(content.picked.depth), "kind": .int(content.picked.kind)])
@@ -33,7 +34,7 @@ extension PlexampSkinStage {
         for scene in scenes.compactMap({ $0 }) {
             libraryRows.merge(scene.libraryRows) { min($0.lowerBound, $1.lowerBound)..<max($0.upperBound, $1.upperBound) }
             // Known to be browsed before its first entries come, as it is then loaded whole.
-            for name in scene.libraryLists.compactMap(\.node.libraryList) where listViews[name] == nil { listViews[name] = PlexampListView() }
+            for name in scene.libraryLists.compactMap(\.node.libraryList) + scene.shelves.compactMap(\.node.shelf) where listViews[name] == nil { listViews[name] = PlexampListView() }
         }
     }
 
@@ -41,18 +42,77 @@ extension PlexampSkinStage {
     func placeLibraryRows(_ scene: PlexampScene) {
         for list in scene.libraryLists {
             guard let name = list.node.libraryList, let first = list.children.first, case .album(_, let index, _)? = first.source else { continue }
-            let pitch = list.children.count > 1 ? list.children[1].frame.minY - first.frame.minY : first.frame.height
+            let isAcross = list.node.browsesAcross
+            func start(_ r: CGRect) -> CGFloat { isAcross ? r.minX : r.minY }
+            func length(_ r: CGRect) -> CGFloat { isAcross ? r.width : r.height }
+            let pitch = list.children.count > 1 ? start(list.children[1].frame) - start(first.frame) : length(first.frame)
             guard pitch > 0 else { continue }
             var view = listViews[name] ?? PlexampListView()
-            view.measure(pitch: pitch, height: list.frame.height, count: content.lists[name]?.entries.count ?? 0)
+            view.measure(pitch: pitch, extent: length(list.frame), count: content.lists[name]?.entries.count ?? 0)
             listViews[name] = view
-            for row in list.children { row.move(by: CGFloat(index) * pitch - view.offset) }
+            let by = CGFloat(index) * pitch - view.offset
+            for row in list.children { row.move(by: isAcross ? 0 : by, across: isAcross ? by : 0) }
         }
+    }
+
+    /// Takes the size of each shelf of `scene`. One that has just come up is at the picked entry, or at the one playing if it
+    /// says so; one that `picks` slides to an entry picked since.
+    func placeShelves(_ scene: PlexampScene) {
+        var up: Set<ObjectIdentifier> = []
+        for n in scene.shelves {
+            guard let name = n.node.shelf, let list = content.lists[name], !list.entries.isEmpty, measure(n, as: name) else { continue }
+            let id = ObjectIdentifier(n.node), picks = listViews[name]?.shelf?.picks == true
+            up.insert(id)
+            let isNew = !shelvesUp.contains(id)
+            if picks, list.picked >= 0, isNew || listViews[name]?.pickedSeen != list.picked {
+                listViews[name]?.go(to: list.picked, slides: !isNew)
+            } else if isNew, !picks, listViews[name]?.startsAtCurrent == true, list.current >= 0 {
+                listViews[name]?.go(to: list.current, slides: false)
+            }
+            if picks { listViews[name]?.pickedSeen = list.picked }
+        }
+        shelvesUp = up
+    }
+
+    /// Gives a list's view the shelf `n` is; false for one with no `step`.
+    private func measure(_ n: PlexampSceneNode, as name: String) -> Bool {
+        renderer.bind(n)
+        func number(_ key: String) -> CGFloat? { n.node.number(key, machine: machine).map { CGFloat($0) } }
+        guard let step = number("step"), step > 0 else { return false }
+        var view = listViews[name] ?? PlexampListView()
+        view.startsAtCurrent = view.startsAtCurrent || n.node.properties["start"] as? String == "current"
+        view.measure(pitch: step, extent: n.node.browsesAcross ? n.frame.width : n.frame.height, count: content.lists[name]?.entries.count ?? 0,
+                     shelf: .init(inset: max(0, number("inset") ?? 0), snaps: !n.node.isOff("snap"), picks: n.node.properties["picks"] as? Bool == true))
+        listViews[name] = view
+        return true
+    }
+
+    /// Puts each scroll bar's thumb where its list has got to.
+    func placeThumbs(_ scene: PlexampScene) {
+        for track in scene.scrollBars {
+            guard let name = track.node.scrollBarList else { continue }
+            let share = listViews[name]?.share ?? 0, isAcross = track.frame.width > track.frame.height
+            for thumb in track.children where thumb.node.properties["thumb"] as? String == "lists." + name {
+                if isAcross {
+                    thumb.move(by: 0, across: track.frame.minX + share * (track.frame.width - thumb.frame.width) - thumb.frame.minX)
+                } else {
+                    thumb.move(by: track.frame.minY + share * (track.frame.height - thumb.frame.height) - thumb.frame.minY)
+                }
+            }
+        }
+    }
+
+    /// Puts the list of the scroll bar `track` where it is pressed.
+    func browse(track: PlexampSceneNode, toShare share: CGFloat) {
+        guard let name = track.node.scrollBarList else { return }
+        listViews[name]?.scroll(toShare: share)
     }
 
     /// Scrolls a `browse` list `delta` points, as a finger moves it.
     func browseLibrary(_ list: PlexampSceneNode, by delta: CGFloat) {
-        guard let name = list.node.libraryList else { return }
-        listViews[name]?.scroll(by: delta)
+        if let name = list.node.shelf {
+            // By the step of the one under the pointer, where a list has two.
+            if measure(list, as: name) { listViews[name]?.scroll(by: delta) }
+        } else if let name = list.node.libraryList { listViews[name]?.scroll(by: delta) }
     }
 }

@@ -98,6 +98,9 @@ final class PlexampScene {
     /// The library's lists the listener scrolls (`PlexampSkinStage.placeLibraryRows`), and every one something showing reads.
     private(set) var libraryLists: [PlexampSceneNode] = []
     private(set) var listsRead: Set<String> = []
+    /// The nodes that scroll a list whose entries the skin places, and the tracks of scroll bars.
+    private(set) var shelves: [PlexampSceneNode] = []
+    private(set) var scrollBars: [PlexampSceneNode] = []
     /// From the first to the last entry drawn of each list: whose covers are wanted.
     private(set) var libraryRows: [String: Range<Int>] = [:]
     private let listViews: [String: PlexampListView]
@@ -242,6 +245,8 @@ final class PlexampScene {
         PlexampYogaStyle.apply(scene.node.style, to: y,
                                pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: machine))
         if let entry = scene.entry { machine.externals["item"] = entry }
+        if scene.node.shelf != nil { shelves.append(scene) }
+        if scene.node.scrollBarList != nil { scrollBars.append(scene) }
 
         if scene.type == "text" {
             setText(scene, content: content)
@@ -388,13 +393,17 @@ final class PlexampScene {
     private func libraryEntries(_ node: PlexampNode, _ name: String, content: PlexampSkinContent) -> [(PlexampValue, Int, String)] {
         guard let list = content.lists[name] else { return [] }
         let all = list.entries.indices
-        let shown = node.browsesLibrary ? Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
-            : Self.places(node, current: max(0, list.current), from: 0, within: all, machine: skin.machine)
+        // Round where a shelf has got to, as many as its `count`; a hundred without, which fills any window.
+        let shelf = node.browsesLibrary ? nil : listViews[name].flatMap { $0.shelf == nil ? nil : $0 }
+        let first = shelf.map { Int($0.at.rounded()) - (node.number("count", machine: skin.machine).map { PlexampValue.whole($0) } ?? 100) / 2 } ?? 0
+        var shown = node.browsesLibrary ? Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
+            : Self.places(node, current: max(0, list.current), from: first, within: all, machine: skin.machine)
+        if shelf != nil, node.properties["count"] == nil { shown = Array(shown.prefix(100)) }
         if let first = shown.min(), let last = shown.max() {
             let held = libraryRows[name] ?? first..<last + 1
             libraryRows[name] = min(held.lowerBound, first)..<max(held.upperBound, last + 1)
         }
-        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count, plays: skin.readsPlays), i, list.entries[i].id) }
+        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count, plays: skin.readsPlays, at: shelf.map { Double(i) - Double($0.at) }), i, list.entries[i].id) }
     }
 
     /// Notes the lists a node reads: one that shows, or that waits for its own list alone (language.md § *When it loads*).
@@ -419,8 +428,13 @@ final class PlexampScene {
                            width: CGFloat(YGNodeLayoutGetWidth(y)), height: CGFloat(YGNodeLayoutGetHeight(y)))
         scene.frame = frame
         if let inner = scene.innerRoot, scene.node.holdsRows {
-            YGNodeStyleSetWidth(inner, Float(frame.width))
-            YGNodeCalculateLayout(inner, Float(frame.width), .nan, YGDirectionLTR)
+            if scene.node.browsesAcross {
+                YGNodeStyleSetHeight(inner, Float(frame.height))
+                YGNodeCalculateLayout(inner, .nan, Float(frame.height), YGDirectionLTR)
+            } else {
+                YGNodeStyleSetWidth(inner, Float(frame.width))
+                YGNodeCalculateLayout(inner, Float(frame.width), .nan, YGDirectionLTR)
+            }
             for kid in scene.children { place(kid, origin: frame.origin) }
             return
         }

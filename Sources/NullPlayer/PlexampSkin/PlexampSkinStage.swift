@@ -54,6 +54,8 @@ final class PlexampSkinStage {
     /// How far each library list is scrolled, and those the last frame's nodes and program read (`noteLists`).
     var listViews: [String: PlexampListView] = [:]
     var askedLists: Set<String> = []
+    /// The shelves the last frame had entries for.
+    var shelvesUp: Set<ObjectIdentifier> = []
     /// The entries the last frame drew of each.
     var libraryRows: [String: Range<Int>] = [:]
     private var followTarget: Int?
@@ -295,6 +297,8 @@ final class PlexampSkinStage {
         renderer.motion.beginFrame(now: machine.inputs["realTime"].number)
         holdLyrics(scene)
         placeLibraryRows(scene)
+        placeShelves(scene)
+        placeThumbs(scene)
         lastScene = scene
         publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
         func surface(_ kind: PlexampPlane.Kind) -> Surface? {

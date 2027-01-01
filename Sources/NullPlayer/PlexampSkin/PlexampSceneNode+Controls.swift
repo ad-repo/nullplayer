@@ -15,7 +15,7 @@ extension PlexampSceneNode {
     /// Whether a press on it does anything.
     var isControl: Bool {
         if isOutOfReach { return false }
-        if isLyricRow { return true }
+        if isLyricRow || node.scrollBarList != nil { return true }
         switch type {
         case "button", "seek", "seekprint", "volume", "dial": return true
         case "text": return !textAction.isEmpty

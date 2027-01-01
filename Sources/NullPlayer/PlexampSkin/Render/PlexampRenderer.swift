@@ -506,7 +506,9 @@ final class PlexampRenderer {
         guard let flat = offscreen(bounds, flattened, { self.draw(n, in: $0) }) else { return }
         let corners = [CGPoint(x: bounds.minX, y: bounds.minY), CGPoint(x: bounds.maxX, y: bounds.minY),
                        CGPoint(x: bounds.maxX, y: bounds.maxY), CGPoint(x: bounds.minX, y: bounds.maxY)]
-        let turned = PlexampPerspective.project(corners, centre: CGPoint(x: frame.midX, y: frame.midY),
+        // Wider before it turns, for a face seen from off to one side.
+        let stretch = CGFloat(num(n, "stretch") ?? 1)
+        let turned = PlexampPerspective.project(corners.map { CGPoint(x: frame.midX + ($0.x - frame.midX) * stretch, y: $0.y) }, centre: CGPoint(x: frame.midX, y: frame.midY),
                                                 rotateX: num(n, "rotateX") ?? 0, rotateY: num(n, "rotateY") ?? 0,
                                                 perspective: num(n, "perspective") ?? PlexampPerspective.defaultEye)
         ctx.saveGState()

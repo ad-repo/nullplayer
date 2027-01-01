@@ -71,15 +71,15 @@ struct PlexampLibraryList {
     /// Where the one gone into is; -1 when it isn't in the list.
     var picked = -1
 
-    /// The entry as `item` reads it.
-    func record(_ index: Int, drawnAt drawn: Int, count: Int, plays: Bool = false) -> PlexampValue {
+    /// The entry as `item` reads it; `at` is how far it is from where a shelf has got to, for an entry on one.
+    func record(_ index: Int, drawnAt drawn: Int, count: Int, plays: Bool = false, at: Double? = nil) -> PlexampValue {
         let e = entries[index], rel = index - max(0, current)
         func id(_ name: String) -> Double { name.isEmpty ? 0 : PlexampBuiltins.stableHash(name) }
         return .record([
             "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.album),
             "year": e.year.map { .int($0) } ?? .string(""), "tracks": e.tracks > 0 ? .int(e.tracks) : .string(""), "rating": .int(e.rating),
             "albumId": .float(id(e.album)), "artistId": .float(id(e.artist)),
-            "kind": .int(e.kind), "index": .int(drawn), "rel": .int(rel), "at": .float(Double(rel)), "count": .int(count),
+            "kind": .int(e.kind), "index": .int(drawn), "rel": .int(rel), "at": .float(at ?? Double(rel)), "count": .int(count),
             "current": .bool(index == current), "ready": .bool(true), "hovered": .bool(false), "appear": .float(1),
         ].merging(plays ? e.plays.fields() : [:]) { $1 })
     }
@@ -101,49 +101,6 @@ struct PlexampLibraryList {
     }
 }
 
-/// How far the listener has scrolled a `browse` list, and the size of its rows, which are all alike: only those in view
-/// are laid out, so a list of thousands costs a frame no more than a short one.
-struct PlexampListView {
-    private(set) var offset: CGFloat = 0
-    /// From one row to the next, known once a frame has laid some out.
-    private(set) var pitch: CGFloat = 0
-    private(set) var height: CGFloat = 0
-    private(set) var count = 0
-    private var movedAt: TimeInterval = 0
-    /// Before its first frame: enough to fill any window.
-    private static let firstRows = 24
-
-    private var furthest: CGFloat { max(0, CGFloat(count) * pitch - height) }
-    var at: CGFloat { pitch > 0 ? offset / pitch : 0 }
-    var share: CGFloat { furthest > 0 ? offset / furthest : 0 }
-    var page: CGFloat { count > 0 && pitch > 0 ? min(1, height / (CGFloat(count) * pitch)) : 1 }
-    var isMoving: Bool { ProcessInfo.processInfo.systemUptime - movedAt < 0.15 }
-
-    /// The rows in view of a list of `count`, and one either side.
-    func rows(of count: Int) -> Range<Int> {
-        guard pitch > 0 else { return 0..<min(count, Self.firstRows) }
-        let first = min(max(0, Int(offset / pitch) - 1), count)
-        return first..<min(count, max(first, Int((offset + height) / pitch) + 2))
-    }
-
-    /// Takes the size of a list as laid out.
-    mutating func measure(pitch: CGFloat, height: CGFloat, count: Int) {
-        (self.pitch, self.height) = (pitch, height)
-        hold(count: count)
-    }
-
-    /// Takes the length of a list; one that got shorter is held to its end. Before its rows are chosen, as a list with none laid out is never measured.
-    mutating func hold(count: Int) {
-        self.count = count
-        offset = min(offset, furthest)
-    }
-
-    mutating func scroll(by delta: CGFloat) {
-        offset = min(max(0, offset - delta), furthest)
-        movedAt = ProcessInfo.processInfo.systemUptime
-    }
-}
-
 extension PlexampNode {
     /// The name of the library list a repeat draws (`"of": "lists.shelf"`).
     var libraryList: String? {
@@ -152,6 +109,18 @@ extension PlexampNode {
     }
     /// Whether the listener scrolls it.
     var browsesLibrary: Bool { libraryList != nil && properties["browse"] as? Bool == true }
+    /// The list a node of its own scrolls (`"browse": "lists.shelf"`), whose entries the skin places by `item.at`.
+    var shelf: String? { type == "repeat" ? nil : listNamed("browse") }
+    /// The list a node is the scroll bar's track of.
+    var scrollBarList: String? { listNamed("dragScroll") }
+    private func listNamed(_ key: String) -> String? {
+        guard let of = properties[key] as? String, of.hasPrefix("lists.") else { return nil }
+        return String(of.dropFirst(6))
+    }
+    /// Whether the list it scrolls goes across.
+    var browsesAcross: Bool {
+        shelf != nil ? properties["axis"] as? String != "y" : browsesLibrary && (style["flexDirection"] as? String)?.hasPrefix("row") == true
+    }
     /// Whether its rows are laid out at their own height, past its box, and the stage moves them.
     var holdsRows: Bool { holdsLyrics || browsesLibrary }
 }
