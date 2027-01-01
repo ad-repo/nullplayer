@@ -158,11 +158,10 @@ struct SoniqueSkinScene {
         let onDrawer = showsDrawer(x, y)
         if onDrawer, drawerPart("/rgn/nav/drawertop")?.contains(x, y) == true { return .control(.drawerTab) }
         if let entry = menuEntries.first(where: { $0.hit.contains(x, y) }) { return .control(.menu(entry.item)) }
-        if let item = audioScreenHits.first(where: { $0.rect.contains(x, y) })?.item { return .control(.audio(item)) }
         for (control, name) in regionControls {
             if skin.region(state.mode.regions + name)?.contains(x, y) == true { return .control(control) }
         }
-        if let point = equalizerPoint(x, y) { return .control(.eqPoint(point)) }
+        if let control = audioScreenControl(x, y) { return .control(control) }
         if onDrawer, let dial = drawerDials.first(where: { $0.1.contains(x, y) }) { return .control(dial.0) }
         return .chassis
     }

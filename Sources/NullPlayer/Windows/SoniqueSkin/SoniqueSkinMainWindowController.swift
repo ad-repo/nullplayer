@@ -23,6 +23,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
     static let unskinnedSurfaceStyle = SoniqueSkinPalette.windowStyle(for: .defaultSkin)
     /// Whether the sliders are seen on the skin's open drawer (`SoniqueSkin.drawsEqualizer`).
     private var drawerShowsEqualizer = false
+    private var equalizerObserver: NSObjectProtocol?
     /// Small mode's blinkers, so a spectrum frame redraws only when they change.
     private var blinkersLit = false
 
@@ -58,8 +59,14 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
         }
         skinView.onMode = { [weak self] mode in self?.mode = mode }
         skinView.onOutlineChange = { [weak window] in window?.invalidateSkinShadowShape("drawer") }
+        // A preset, or the equaliser turned on or off, from anywhere: with nothing playing no other update comes.
+        equalizerObserver = NotificationCenter.default.addObserver(
+            forName: .eqChangedOutsideEqualizer, object: nil, queue: .main
+        ) { [weak self] _ in self?.refreshHostState() }
         reloadSelectedSkin()
     }
+
+    deinit { equalizerObserver.map(NotificationCenter.default.removeObserver) }
 
     required init?(coder: NSCoder) { nil }
 
@@ -152,7 +159,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
             }
             mode = .navigator
         }
-        if mode == .navigator { showAudioScreen() }
+        if mode == .navigator, !isEqualizerShowing { showAudioScreen() }
     }
 
     /// The screen, with the drawer slid out under it, as Sonique's audio controls shows them.
@@ -167,10 +174,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
     private func presetMenu(for engine: AudioEngine) -> NSMenu {
         let menu = NSMenu(), current = engine.matchingEQPreset()?.id
         for preset in EQPreset.allPresets {
-            let item = ClosureMenuItem(title: preset.name) { [weak self] in
-                preset.apply(to: engine)
-                self?.refreshHostState()
-            }
+            let item = ClosureMenuItem(title: preset.name) { SoniqueSkinAudioEngineHost.choose(preset, engine) }
             item.state = preset.id == current ? .on : .off
             menu.addItem(item)
         }
@@ -199,7 +203,7 @@ final class SoniqueSkinMainWindowController: NSWindowController, MainWindowProvi
             skinView.popUp(ContextMenuBuilder.buildMenu(includeOutputDevices: false, includeRepeatShuffle: false), under: control)
         case .menu(.audio): showAudioScreen()
         case .audio(.enabled): engine.setEQEnabled(!engine.isEQEnabled())
-        case .audio(.presets): skinView.popUp(presetMenu(for: engine), under: control)
+        case .audio(.presets), .audio(.presetName): skinView.popUp(presetMenu(for: engine), under: control)
         case .audio(.reset): EQPreset.flat.apply(to: engine)
         case .audio(.previousPreset): SoniqueSkinAudioEngineHost.stepEQPreset(by: -1, engine)
         case .audio(.nextPreset): SoniqueSkinAudioEngineHost.stepEQPreset(by: 1, engine)

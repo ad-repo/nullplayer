@@ -44,7 +44,13 @@ enum SoniqueSkinAudioEngineHost {
     static func stepEQPreset(by step: Int, _ engine: AudioEngine) {
         let presets = EQPreset.allPresets, current = engine.matchingEQPreset()
         let index = current.flatMap { preset in presets.firstIndex { $0.id == preset.id } } ?? (step > 0 ? -1 : 0)
-        presets[(index + step + presets.count) % presets.count].apply(to: engine)
+        choose(presets[(index + step + presets.count) % presets.count], engine)
+    }
+
+    /// A preset picked is a preset heard: it turns the equaliser on, as in the other skin families.
+    static func choose(_ preset: EQPreset, _ engine: AudioEngine) {
+        preset.apply(to: engine)
+        engine.setEQEnabled(true)
     }
 
     /// A dial turned to `value` (0–1), as NullPlayer's control (decision record § *Control mapping*):

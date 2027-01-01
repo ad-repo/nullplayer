@@ -13,7 +13,7 @@ extension SoniqueSkinScene {
     enum AudioScreen {
         typealias Rect = SoniqueSkinRegion.Rect
 
-        enum Item: Hashable, CaseIterable { case enabled, presets, reset, previousPreset, nextPreset }
+        enum Item: Hashable, CaseIterable { case enabled, presets, reset, presetName, previousPreset, nextPreset }
 
         // From the display's top-left.
         static let title = SoniqueSkinText(string: "audio enhancement:", x: 45, baseline: 11, size: 15, colour: .systemColor2,
@@ -45,7 +45,7 @@ extension SoniqueSkinScene {
             (.enabled, Rect(left: 23, top: -73, right: 132, bottom: -58)),
             (.presets, Rect(left: 29, top: -28, right: 77, bottom: -14)),
             (.reset, Rect(left: 79, top: -28, right: 114, bottom: -14)),
-            (.presets, nameSlot),
+            (.presetName, nameSlot),
             (.previousPreset, Rect(left: 198, top: -28, right: 210, bottom: -14)),
             (.nextPreset, Rect(left: 210, top: -28, right: 223, bottom: -14)),
         ]
@@ -81,8 +81,17 @@ extension SoniqueSkinScene {
         audioScreenDisplay.map { AudioScreen.graph.offset($0.bounds.left, $0.bounds.top) }
     }
 
+    /// The screen's item at a skin pixel, or the curve's point there. None outside the display, which the
+    /// screen is cut to: some displays are narrower than it, or not a rectangle (BlueEyes), and the buttons
+    /// and blank console there keep their clicks.
+    func audioScreenControl(_ x: Int, _ y: Int) -> SoniqueSkinControl? {
+        guard audioScreenDisplay?.contains(x, y) == true else { return nil }
+        if let item = audioScreenHits.first(where: { $0.rect.contains(x, y) })?.item { return .audio(item) }
+        return equalizerPoint(x, y).map(SoniqueSkinControl.eqPoint)
+    }
+
     /// The slider whose line is nearest a press on the graph, or within `graphReach` of it.
-    func equalizerPoint(_ x: Int, _ y: Int) -> Int? {
+    private func equalizerPoint(_ x: Int, _ y: Int) -> Int? {
         guard let graph = equalizerGraph else { return nil }
         let reach = AudioScreen.graphReach, pitch = AudioScreen.pitch
         guard (graph.left - reach...graph.right + reach).contains(x), (graph.top - reach...graph.bottom + reach).contains(y) else {

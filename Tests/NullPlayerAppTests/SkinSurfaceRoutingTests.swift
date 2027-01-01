@@ -225,12 +225,27 @@ final class SkinSurfaceRoutingTests: XCTestCase {
             XCTAssertFalse(view.state.navDrawerOpen)
         }
 
-        // Closing it from another screen leaves that screen up.
+        // A show with the drawer already out, and closing it, leave another screen up.
         view.state.navScreen = .visualMode
         view.state.navDrawerOpen = true
+        controller.revealEqualizer(toggle: false)
+        XCTAssertEqual(view.state.navScreen, .visualMode)
         controller.revealEqualizer(toggle: true)
         XCTAssertEqual(view.state.navScreen, .visualMode)
         XCTAssertFalse(view.state.navDrawerOpen)
+    }
+
+    /// With nothing playing, a change of the equaliser from elsewhere (an MCP client, say) still shows.
+    func testSoniquesAudioScreenFollowsTheEqualizerWhileStopped() throws {
+        let engine = WindowManager.shared.audioEngine, wasOn = engine.isEQEnabled()
+        defer { engine.setEQEnabled(wasOn) }
+        let controller = SoniqueSkinMainWindowController()
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        let view = try XCTUnwrap(controller.window?.contentView as? SoniqueSkinMainView)
+        for on in [true, false] {
+            engine.setEQEnabled(on)
+            XCTAssertEqual(view.state.host.eqEnabled, on)
+        }
     }
 
     /// The screen's items on the engine: the box, the curve, the arrows round the presets and reset.
@@ -252,6 +267,9 @@ final class SkinSurfaceRoutingTests: XCTestCase {
             XCTAssertEqual(engine.matchingEQPreset()?.name, lands?.name)
         }
 
+        engine.setEQEnabled(false)
+        SoniqueSkinAudioEngineHost.stepEQPreset(by: 1, engine)
+        XCTAssertTrue(engine.isEQEnabled(), "a preset picked is heard")
         for on in [true, false] {
             engine.setEQEnabled(on)
             XCTAssertEqual(SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false).eqEnabled, on)

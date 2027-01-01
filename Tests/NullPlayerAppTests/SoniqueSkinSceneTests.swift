@@ -124,7 +124,7 @@ final class SoniqueSkinSceneTests: XCTestCase {
         XCTAssertEqual(hit(screen, 40, 183), .audio(.enabled))
         XCTAssertEqual(hit(screen, 45, 230), .audio(.presets))
         XCTAssertEqual(hit(screen, 100, 230), .audio(.reset))
-        XCTAssertEqual(hit(screen, 150, 230), .audio(.presets), "the preset's name opens the list too")
+        XCTAssertEqual(hit(screen, 150, 230), .audio(.presetName))
         XCTAssertEqual(hit(screen, 213, 226), .audio(.previousPreset))
         XCTAssertEqual(hit(screen, 226, 226), .audio(.nextPreset))
         for other in [SoniqueSkinNavScreen.menu, .visualMode, .blank] {
@@ -132,6 +132,24 @@ final class SoniqueSkinSceneTests: XCTestCase {
             XCTAssertNil(scene.equalizerGraph)
             XCTAssertTrue(scene.audioScreenHits.isEmpty)
         }
+    }
+
+    /// The screen is cut to the display, so what sticks out of a narrow or notched one is not hit: the
+    /// skin's own button and the blank console keep the click.
+    func testTheAudioScreenIsNotHitOutsideTheDisplay() throws {
+        var entries = SoniqueSkinFixture.complete
+        entries[1] = ("/jpeg/navigator", SoniqueSkinFixture.jpeg(width: 320, height: 260))
+        entries[2] = ("/rgn/nav/frame", SoniqueSkinFixture.region([(0, 0, 320, 260)]))
+        // 200 px wide at the top, and nothing left of x 70 at the bottom, where a button is.
+        entries += [("/rgn/nav/display", SoniqueSkinFixture.region([(10, 20, 210, 200), (70, 200, 311, 248)])),
+                    ("/rgn/nav/shuffle", SoniqueSkinFixture.region([(30, 220, 60, 240)]))]
+        let skin = try SoniqueSkinLoader.load(data: SoniqueSkinFixture.sgf(entries))
+        let screen = SoniqueSkinScene(skin: skin, state: .init(mode: .navigator, navScreen: .audio))
+        XCTAssertEqual(hit(screen, 35 + 13 * 12, 100), .eqPoint(12))
+        XCTAssertNil(hit(screen, 35 + 13 * 15, 100), "the graph past the display's edge")
+        XCTAssertEqual(hit(screen, 45, 230), .shuffle, "the button, not the unseen presets label")
+        XCTAssertNil(hit(screen, 64, 230))
+        XCTAssertEqual(hit(screen, 75, 230), .audio(.presets))
     }
 
     /// The graph's top is full, its bottom empty and its middle line half, as the drawer's sliders read.
