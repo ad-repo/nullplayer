@@ -101,6 +101,23 @@ final class WinampModernAlphaMediaPlayerTests: XCTestCase {
         XCTAssertEqual(announced(in: runtime), [150, 200, 60], "one set after the poll still goes out")
     }
 
+    /// A handler that sets the volume and then moves a volume slider, which drives the host directly.
+    func testAVolumeSliderMovedAfterSetVolumeIsWhatIsAnnounced() throws {
+        let (runtime, button) = try makeRuntime(markup: #"<slider id="vol" action="VOLUME" w="50" h="10"/>"#)
+        let slider = try XCTUnwrap(runtime.loadedSkin.runtime.graph.objects(xmlID: "vol").first)
+        bind(click: [step(33)], volumeChanged: [step(2), step(33)], integers: [], to: button, in: runtime)
+        runtime.recordsDispatchedEventsForTesting = true
+        try runtime.withSimulatedEventForTesting {
+            try setVolume(to: 40, in: runtime)
+            _ = try runtime.invokeGUI(method: "setposition", object: slider, arguments: [.integer(150)],
+                                      program: Self.emptyProgram())
+        }
+        XCTAssertEqual(runtime.host.volume, 150.0 / 255, accuracy: 1.5 / 255)
+        XCTAssertEqual(announced(in: runtime), [WinampModernScriptRuntime.volumeLevel(runtime.host.volume)])
+        runtime.announceVolumeIfChanged()
+        XCTAssertEqual(announced(in: runtime).count, 1, "the window's poll does not repeat it")
+    }
+
     /// The same when the handler calls `System.onVolumeChanged` itself and that sets another level.
     func testAVolumeSetByADirectOnVolumeChangedReplacesTheOneWaiting() throws {
         let (runtime, button) = try makeRuntime()
@@ -159,12 +176,13 @@ final class WinampModernAlphaMediaPlayerTests: XCTestCase {
         _ = try runtime.invokeGUI(method: "gototarget", object: lever, arguments: [], program: program)
     }
 
-    private func makeRuntime() throws -> (WinampModernScriptRuntime, WasabiObject) {
+    private func makeRuntime(markup: String = "") throws -> (WinampModernScriptRuntime, WasabiObject) {
         let loaded = try makeWinampModernSkin(xml: """
         <WasabiXML>
           <container id="main">
             <layout id="normal" w="100" h="100">
               <layer id="crandle" x="3" y="20" w="20" h="10"/>
+              \(markup)
             </layout>
           </container>
         </WasabiXML>

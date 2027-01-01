@@ -20,12 +20,12 @@ struct WinampModernAnnouncedVolume {
         return true
     }
 
-    /// Leaves the recorded level to be announced later.
+    /// Leaves the volume to be announced later.
     mutating func hold() { pending = true }
 
-    mutating func takePending() -> Int32? {
+    mutating func takePending() -> Bool {
         defer { pending = false }
-        return pending ? level : nil
+        return pending
     }
 }
 
@@ -53,7 +53,10 @@ extension WinampModernScriptRuntime {
     }
 
     func announcePendingVolume() {
-        guard let level = announcedVolume.takePending() else { return }
+        guard announcedVolume.takePending() else { return }
+        // Read now: the handler may have moved a volume slider after its `setVolume`, which records nothing.
+        let level = Self.volumeLevel(host.volume)
+        announcedVolume.record(level)
         _ = try? dispatchSystem(event: Self.volumeChangedEvent, arguments: [.integer(level)])
     }
 
