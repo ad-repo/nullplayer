@@ -18,8 +18,8 @@ final class PlexampSkinHost {
     }
 
     /// The desktop state Plexamp opens in: the queue beside the player, as its Side by Side is by default.
-    static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [besideKey: true])
+    nonisolated static func registerDefaults() {
+        UserDefaults.standard.register(defaults: [besideKey: true, PlexampSkinSounds.key: true])
     }
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
@@ -298,6 +298,12 @@ final class PlexampSkinHost {
         machine.inputs["playingFrom"] = .record(["title": .string(playingFrom.title), "kind": .string(playingFrom.kind)])
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
         for hidden in ["roomControl", "djControl"] { machine.inputs[hidden] = .int(2) }
+        // What it wouldn't take now is disabled (1): a skip with nothing queued, a seek in a stream. Next at the queue's end
+        // goes round to its first track, so it stays.
+        let isEmpty = engine.playlist.isEmpty
+        machine.inputs["previousControl"] = .int(isEmpty ? 1 : 0)
+        machine.inputs["nextControl"] = .int(isEmpty ? 1 : 0)
+        machine.inputs["seekControl"] = .int(track == nil || track?.isRadioOrigin == true && m.duration <= 0 ? 1 : 0)
         // `cast` is NullPlayer's output and cast menu, always there; `speakers` its Sonos rooms, while there are some.
         let sonos = !CastManager.shared.sonosDevices.isEmpty
         machine.inputs["castControl"] = .int(0)
@@ -468,24 +474,32 @@ final class PlexampSkinHost {
 
     /// Whole steps of a dial, for its target: the volume a 32nd each, the position 2 s, the rating a star, a variable one.
     /// `previews`: a drag, which moves `dialTurn` itself, and whose position only shows until the dial is let go
-    /// (`PlexampSkinMainView`).
-    func turnDial(_ dial: PlexampDial, by steps: Double, _ machine: PlexampMachine, previews: Bool) {
+    /// (`PlexampSkinMainView`). Returns whether the steps came to an end of what it turns, or were already there.
+    @discardableResult
+    func turnDial(_ dial: PlexampDial, by steps: Double, _ machine: PlexampMachine, previews: Bool) -> Bool {
         if !previews { machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + steps) }
         machine.inputs["dialTick"] = .float(1)
         machine.inputs["dialDir"] = .float(steps > 0 ? 1 : -1)
         let target = dial.target(machine)
         switch target {
-        case "volume": setVolume(volume + steps / 32)
-        case "rate": stepRating(by: Int(steps))
+        case "volume":
+            setVolume(volume + steps / 32)
+            return steps > 0 ? volume >= 1 : volume <= 0
+        case "rate":
+            stepRating(by: Int(steps))
+            let stars = TrackRatingService.stars(fromRating: engine.currentTrack.flatMap { ratings[$0.id]?.rating } ?? 0)
+            return steps > 0 ? stars >= 5 : stars <= 0
         case "seek":
             let duration = machine.inputs["duration"].number
-            guard duration > 0 else { return }
+            guard duration > 0 else { return false }
             let share = min(1, max(0, (scrubPosition ?? machine.inputs["position"].number / duration) + steps * 2 / duration))
             if previews { scrubPosition = share } else { seek(toShare: share) }
+            return steps > 0 ? share >= 1 : share <= 0
         default:
-            guard target.hasPrefix("var:") else { return }
+            guard target.hasPrefix("var:") else { return false }
             let name = String(target.dropFirst(4)), low = dial.node.number("min", machine: machine), high = dial.node.number("max", machine: machine)
             machine[name] = .float(min(high ?? .infinity, max(low ?? -.infinity, machine[name].number + steps)))
+            return machine[name].number == (steps > 0 ? high : low)
         }
     }
 

@@ -63,13 +63,14 @@ extension PlexampSkinMainView {
                 let element = accessibilityElements[key] ?? PlexampSkinAccessibilityElement(parent: self)
                 accessibilityElements[key] = element
                 element.setAccessibilityLabel(label)
+                element.setAccessibilityEnabled(!n.isDisabled)
                 if slider {
                     element.setAccessibilityRole(.slider)
                     let volume = n.type == "volume"
                     element.setAccessibilityValue(volume ? host.volume : shown.progress)
                     let dial = n.type == "dial"
                     element.step = { [weak self] up in
-                        guard let self else { return }
+                        guard let self, !n.isDisabled else { return }
                         // A dial turns a step as a click of the scroll wheel over it does.
                         if dial {
                             self.change { [host = self.host] in host.turnDial(PlexampDial(n.node), by: up ? 1 : -1, $0.machine, previews: false) }

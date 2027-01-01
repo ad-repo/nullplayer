@@ -22,6 +22,8 @@
 - **Your library in Plexamp skins.** Skins that list albums now do, such as Wii Music Channel: the latest added, more by the artist
   playing and, on Plex, what sounds like the album playing. Skins can list artists, songs and genres too, and have library pages you go
   into and back out of, with a key or Escape. Shelves of covers slide under the wheel, a trackpad or a drag, and have scroll bars. They come from the library the browser shows; click one to open it there (#1392).
+- **Plexamp skins make their sounds.** Skins such as Tape and Silverline click under their keys and dials. **Skins ▸ Plexamp 5 ▸ Skin
+  Sounds** turns them off (#1418).
 - **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
   when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
 
@@ -59,6 +61,9 @@
   Plexamp's icons, with a dot under one that is on.
 - **Long titles in Plexamp skins slide.** In many skins a title set to slide was cut with "…" and stood still. Hebrew and Arabic
   slide, and light up as they are sung, from their right (#1392).
+- **Plexamp skins are drawn much closer to Plexamp.** Words stand in the middle of their boxes and in Plexamp's own faces, outlines and shadows
+  fall where they should, and icons fill their keys. Keys that can do nothing, such as Next with nothing queued, are faded. Volume
+  knobs turn with a drag up or down, and a sideways scroll turns a dial. A film strip, such as Contact's, slides sideways only (#1418).
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
   behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).

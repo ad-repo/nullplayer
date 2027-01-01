@@ -46,7 +46,7 @@ wear() {
   find "$ORACLE" -mindepth 1 -delete
   case "$src" in
     *.plexampskin) unzip -q -o "$src" -d "$ORACLE" ;;
-    *) cp "$src" "$ORACLE/skin.json" ;;
+    *) cp "$src" "$ORACLE/skin.json"; [ ! -d "$CORPUS/sounds" ] || cp -R "$CORPUS/sounds" "$ORACLE/" ;;   # the reference skins' sounds
   esac
   python3 -I -c 'import json,sys; p=sys.argv[1]; j=json.load(open(p)); j["name"]="Oracle"; json.dump(j,open(p,"w"))' "$ORACLE/skin.json"
   sleep 3

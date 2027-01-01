@@ -153,7 +153,16 @@ demos carry none.
   A letter's `scale` scales its share of the line too, from the baseline, and `rotate` turns it about where it stands there.
 - **`minSize` takes the largest whole size that fits**, and a text of one line keeps the baseline and height of its full size.
 - **A line is as tall as its face says, unrounded**: Inter at 21 is 25.4 points.
-- **A key whose `…Control` is 2 leaves the layout**, unless it says `keepPlace` (`PlexampScene.shows`). `disabled` is P74.
+- **A key whose `…Control` is 2 leaves the layout**, unless it says `keepPlace` (`PlexampScene.shows`). One that is 1 is drawn at 0.35 and does nothing, unless it reads `disabled`; a list entry's is inert and looks as ever.
+- **Text**, measured with `l35-fixes.json` and `probes/text-width.json`: its lines stand in the middle of its box, past both ends of one too short. The tracking after a line's last letter
+  doesn't count, in the text's own width, in whether it fits or in where it is aligned. A line cut after a space keeps the space before "…".
+- **A shadow falls apart from its node only where the node paints more than once** or is a `seek`, `shader`, `spectrum`, blended, or a `shuffle` or `repeat` key. A leaf that is
+  one drawing (a fill alone, a stroke alone, a text, an icon) moves by `shadowX` and `shadowY` with its shadow, which then shows only round it. The spec doesn't say so (`PlexampRenderer.fallsWithShadow`). A press is still taken where layout put it.
+- **A blended node and its shadow blend as one picture**, the node over the shadow.
+- **A `stroke` is centred on the edge**, half of it outside the box.
+- **A `knob`** takes 200 skin points of drag for its whole range, whatever its size. The first mouse move that makes it a drag isn't counted, however long: 80 window points take 0.47 in 20 moves, 0.25 in two and nothing in one. **Over a dial**, a wheel up is +1 whatever `reverse` says; sideways to the right is +1, or −1 with `reverse`.
+- **A `shuffle` or `repeat` key that is off** is at 0.4 of its colour.
+- **`tiltX` and `tiltY` on the desktop** fail even `abs(tiltX) <= 1.0` in 5.1.0-beta.6; ours are 0.
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
   `relatedTracks.length`; NullPlayer has no recommendations, so each is empty and its repeat draws nothing.
 
@@ -171,7 +180,7 @@ program; none uses `frame` statements.
 | `path` | 88 | `feedback` | 26 | | |
 | `icon` | 86 | | | | |
 
-- **Not played yet:** a key's or dial's `sound` (P41). Of the `widget` nodes only `rating` is drawn, the one the corpus uses.
+- **Sounds** of a key or a dial play through the Mac's sound effects (`PlexampSkinSounds`), unless **Skin Sounds** is off. Of the `widget` nodes only `rating` is drawn, the one the corpus uses.
 - **Actions:** `next`, `prev`, `menu` 100, `toggle` 99, `play` 93, `signalPath` 85, `queue` 80, `cast` 78, `repeat` 73,
   `shuffle` 72, `close` 71, `speakers` 58, `rate` 26, the rest under 20. What each does here: `SKILL.md` § *What a key does here*.
 - **Built-in fonts:** `inter` 49, `mono` 25, `serif` 12, `italic` 10, `pixel` 7, `heavy` 6, the rest under 5. 16 bundles
@@ -192,5 +201,5 @@ the CPU and moves the frame by the grid, bilinearly, in an engine shader written
 three deviations, by Metal Performance Shaders on the shader runtime; `backdropBlur` blurs the drawing under the node
 (its edges repeated) and draws it inside its shape. A turned node (`rotateX`/`rotateY`) is warped on the GPU too.
 `persist` on a feedback node is read as nothing, and rightly: skins.md defines it for `particles` only (each particle's
-`carry` kept across frames). `settle` is read as nothing too, but the spec has it: `settle: 3` holds a feedback node's
-last frame once 3 s have passed since anything it reads last changed (P59).
+`carry` kept across frames). `settle: 3` holds a feedback node's
+last frame once 3 s have passed since anything it reads last changed (`PlexampRenderer+Settle.swift`).

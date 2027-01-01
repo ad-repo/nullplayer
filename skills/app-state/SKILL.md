@@ -46,7 +46,7 @@ Restore never overrides a preference that is written on every change: the UI mod
 `-uiMode` launch argument) and each family's skin selection (`modernSkinName`, `metalSkinName`,
 `wmpSkinName`/`wmpSkinViewID`, `audionFaceName`; Sonique's `soniqueSkinName`, AIMP's
 `aimpSkinName` and Plexamp's `plexampSkinName` are never in the session at all; nor is Plexamp's
-`plexampQueueBeside`, the Skins menu's Queue Beside Player). Those are always at least as new as the session's
+`plexampQueueBeside`, the Skins menu's Queue Beside Player, nor `plexampSkinSounds`, its Skin Sounds). Those are always at least as new as the session's
 copy, which goes stale after a force quit, a crash inside the autosave interval, or a run under
 `-rememberStateEnabled NO`. The session still writes them because older builds restore from them; a
 session saved in another mode is applied to the running mode.

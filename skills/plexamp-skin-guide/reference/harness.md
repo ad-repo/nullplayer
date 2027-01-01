@@ -261,6 +261,7 @@ Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture
 | A `seek` and a `volume` carry a knob centred on the value, past the track's end at either limit: 14 points across, or the node's height if that is less, on a 4-point track | Canon's 14 and 10 at 960x640; the volumes of Swiss (16 high), Glass 24, Datamosh 20, Ferro, Haight and Crossbar 28, Discovery 44 all 14; Lava (10 high) 10 |
 | A `text` is one line unless `lines` says more (`"lines": "2"` and 0 are one too), cut with "…"; a line feed is a space. With more, it breaks at spaces and between Chinese or Japanese characters only, never at a hyphen or slash, and a word wider than the box is cut on a line of its own | `scripts/probes/probew.json` at 960x640; Discovery's "COMM SPEC…", Instrument's "LO…" |
 | A tap follows `scale` and `translate`, its parents' too, and no `rotate`; a drag follows all three, 8 points round the node unless `dragMargin` says; `t.pos` is the key's middle; a click on a `drag` node runs `onRelease` once and `onDrag` never; a key under a `drag` node, or that is one, is a key | `scripts/probes/press.json`, `drag.json` and `drag2.json` at 960x640, clicked and dragged with `plexamp_click.swift` |
+| A key whose fill falls with its shadow is pressed where layout put it, not where it is drawn | `scripts/probes/shadow-press.json`, two keys that `flip` a colour, pressed with `plexamp_click.swift` at each place |
 | A number a part's `with` gives as words (`"o2": "0.0"`) is the number, as an `opacity` | a red box at `"opacity": "0.0"` isn't drawn; Vice Neon's keys |
 | Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
 
@@ -272,17 +273,19 @@ skin for one mistake. `PlexampReferenceSkinTests` draws them with no corpus; Ple
 1. Add a cell, one line of the root's `children`, named by its `as`. A checking cell has an `out bool t_<name>` set in
    `main()` and `"fill": "=t_<name> ? #00ff00 : #ff0000"`; any other is judged by picture. Take the expected value from
    the spec, never from our output, and copy no skin's or document's content.
+   Two scripts write the cells that are many and alike; edit the script and run it again, not the JSON:
+   `reference_proofs.py` makes `l35-inputs`, `l35-keys` and `l35-props` (a cell for each name), `reference_cells.py <file>` makes `l35-fixes`.
 2. Draw it here, then wear it in Plexamp.
 
 ```bash
 swift test --filter PlexampReferenceSkinTests
 P="$PWD/skills/plexamp-skin-guide/scripts/probes"; O=/tmp/plexamp-ref; mkdir -p "$O"
-PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-language l35-layout l35-nodes l36-lyrics l37-lyrics-key l38-lists l38-places l38-moves l39-names l41-inputs
+PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-fixes l35-inputs l35-keys l35-language l35-layout l35-nodes l35-props l36-lyrics l37-lyrics-key l38-lists l38-places l38-moves l39-names l41-inputs
 PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 PLEXAMP_ORACLE_RENDER_OUT="$O/ours" swift test --skip-build --filter PlexampOracleRenderTests
 python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$O/plexamp" "$O/ours" "$O/cmp"
 ```
 
-Confirm it took: `ORACLE skins=3 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
+Confirm it took: `ORACLE skins=14 … bad=0`, and a sheet per skin in `cmp` (open the ones judged by picture). `REFUSED` prints
 Plexamp's own error: our engine takes some of what Plexamp refuses (`v.yx.x`, `landscape` read in a program), so a
 skin green here can still be wrong. `RED` is a check that failed there: the cell misreads the spec.
 
@@ -293,10 +296,12 @@ the same state does.
 Nor does it supply library lists, so `l38-lists`'s `ours` cells for the albums are empty where Plexamp's are populated: compare them only on a live
 capture of the same library and track, or give the fixture matching list data.
 
-Where each `l35-nodes` cell is drawn is checked against `plexampInk` in the test, measured from Plexamp's own capture:
+Where each `l35-nodes` and `l35-fixes` cell is drawn is checked against `plexampInk` in the test, measured from Plexamp's own captures. The
+first line prints them afresh; the second keeps our drawings of the same skins, to open beside Plexamp's:
 
 ```bash
-PLEXAMP_ORACLE_INK="$O/plexamp/l35-nodes@960x640.png" swift test --skip-build --filter PlexampReferenceSkinTests | grep '^INK'
+PLEXAMP_ORACLE_INK="$O/plexamp" swift test --skip-build --filter PlexampReferenceSkinTests | grep '^INK'
+PLEXAMP_RENDER_OUT="$O/ours" swift test --skip-build --filter PlexampReferenceSkinTests
 ```
 
 A cell the engine draws elsewhere goes in `known` with its row; the test fails once it is right, so the row is closed.
@@ -327,3 +332,6 @@ Confirm it took: `skills/merge-qualification/scripts/preflight.sh | grep oracle-
 The probe skins are in `scripts/probes/`: fixed 100-point boxes on flat colours, worn with
 `PLEXAMP_ORACLE_CORPUS=<that folder> oracle_capture.sh <outdir> probea probeb`, and rendered headless the same
 way (`PLEXAMP_ORACLE_CORPUS=… swift test --filter PlexampOracleRenderTests`) for a box-by-box comparison.
+What the later ones measured: `text-width` (tracking, `scroll`, `glyphs`), `shadow` and `knobs` (which nodes fall with their shadow, and a dial's wheel),
+`knob-sizes` (a knob's drag). `plexamp_click.swift` presses, drags and scrolls (`<x> <y> scroll <dy> [dx]`; a drag in 20 moves, or `PACLICK_STEPS`) in them, and
+`oracle_ink.py <skin.json> <capture>` gives where each cell of `l35-nodes` or `l35-fixes` is drawn in a capture.

@@ -1,6 +1,6 @@
 import CoreGraphics
 import Foundation
-// paclick <x> <y> [scroll dy | drag x y [x y ...]]: a click (or a scroll, or a drag on through each point) at a
+// paclick <x> <y> [scroll dy [dx] | drag x y [x y ...]]: a click (or a scroll, or a drag on through each point) at a
 // screen point, posted only when that point is on
 // Plexamp's frontmost window, so nothing lands in another app.
 let x = Double(CommandLine.arguments[1])!, y = Double(CommandLine.arguments[2])!
@@ -16,19 +16,22 @@ func refuseUnlessOnPlexamp(_ p: CGPoint) {
 }
 let p = CGPoint(x: x, y: y)
 refuseUnlessOnPlexamp(p)
-// Every point of a drag, twenty to each end, checked before the button goes down.
+// A drag's moves to each of its points: 20, or PACLICK_STEPS.
+let steps = max(1, Int(ProcessInfo.processInfo.environment["PACLICK_STEPS"] ?? "") ?? 20)
+// Every point of a drag checked before the button goes down.
 var path: [CGPoint] = []
 if CommandLine.arguments.count > 3, CommandLine.arguments[3] == "drag" {
     let words = CommandLine.arguments.dropFirst(4), ends = words.compactMap(Double.init).filter(\.isFinite)
     guard !ends.isEmpty, ends.count == words.count, ends.count % 2 == 0 else { print("paclick: refused: a drag takes x y pairs"); exit(1) }
     for i in stride(from: 0, to: ends.count, by: 2) {
         let from = path.last ?? p
-        path += (1...20).map { CGPoint(x: from.x + (ends[i] - from.x) * Double($0) / 20, y: from.y + (ends[i + 1] - from.y) * Double($0) / 20) }
+        path += (1...steps).map { CGPoint(x: from.x + (ends[i] - from.x) * Double($0) / Double(steps), y: from.y + (ends[i + 1] - from.y) * Double($0) / Double(steps)) }
     }
     path.forEach(refuseUnlessOnPlexamp)
 }
 if CommandLine.arguments.count > 4, CommandLine.arguments[3] == "scroll" {
-    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(CommandLine.arguments[4])!, wheel2: 0, wheel3: 0)!
+    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(CommandLine.arguments[4])!,
+                    wheel2: CommandLine.arguments.count > 5 ? Int32(CommandLine.arguments[5])! : 0, wheel3: 0)!
     e.location = p; e.post(tap: .cghidEventTap); exit(0)
 }
 CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)

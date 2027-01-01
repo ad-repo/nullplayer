@@ -60,3 +60,23 @@ extension PlexampSceneNode {
         return frame.insetBy(dx: -margin, dy: -margin)
     }
 }
+
+extension PlexampNode {
+    /// The controls whose `…Control` input has another name than the key's action (skins.md § *Transport controls*).
+    private static let controls = ["toggle": "playPause", "prev": "previous", "nextAlbum": "next", "skipBack": "seek", "skipForward": "seek"]
+
+    /// Whether the player takes what it stands for: 0 it does, 1 it is disabled, 2 hidden. An entry's `play` is only ever inert.
+    func controlState(_ machine: PlexampMachine, inEntry: Bool) -> Int {
+        let control: String
+        switch type {
+        case "seek", "seekprint": control = "seek"
+        case "dial" where PlexampDial(self).targets == ["seek"]: control = "seek"
+        case "button":
+            guard let action = properties["action"] as? String else { return 0 }
+            if inEntry, action == "play" { return machine.inputs["nextControl"].whole == 2 ? 1 : 0 }
+            control = Self.controls[action] ?? action
+        default: return 0
+        }
+        return machine.inputs[control + "Control"].whole
+    }
+}

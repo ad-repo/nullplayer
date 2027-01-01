@@ -51,15 +51,17 @@ enum PlexampGlyphs {
                 for g in 0..<count { glyphs.append((font as! CTFont, ids[g], characterAt[indices[g]] ?? 0, positions[g].x)) }
             }
             // A scaled glyph takes as much of its line as it is wide, and the line is aligned as it comes out.
-            let end = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line))
+            let end = layout.width(of: line)
             var places: [CGFloat] = [], width: CGFloat = 0
             for (g, glyph) in glyphs.enumerated() {
                 places.append(width)
                 let next = g + 1 < glyphs.count ? min(glyphs[g + 1].x, max(end, glyph.x)) : max(end, glyph.x)
                 width += (next - glyph.x) * number(glyph.character, "scale", 1)
             }
-            let left = align == "center" ? rect.midX - width / 2 : align == "right" ? rect.maxX - width : rect.minX
-            let baseline = rect.minY + CGFloat(lineIndex) * layout.lineHeight + layout.firstBaseline
+            // The line's leading cell padding is part of its width and moves its start, as `PlexampTextLayout.start` has it.
+            let lead = PlexampTextLayout.cellInset(of: line), total = lead + width
+            let left = (align == "center" ? rect.midX - total / 2 : align == "right" ? rect.maxX - total : rect.minX) + lead
+            let baseline = layout.start(of: line, number: lineIndex, in: rect, align: align).y
             for (g, glyph) in glyphs.enumerated() {
                 let i = glyph.character, alpha = number(i, "alpha", 1), scale = number(i, "scale", 1)
                 guard alpha > 0.002, scale != 0 else { continue }

@@ -68,7 +68,8 @@ column beside a wide player; with **Queue Beside Player** off, or in a tall wind
 by scrolling or the skin's queue key, unless the skin sets its place itself. The **Playlist Editor** shows
 the whole list, and is the only queue with the built-in skin, which has none. **Light Theme** asks
 for a skin's light colours; a skin made only dark, the built-in one included, stays as it is. **Skin
-Settings** holds the options a skin offers.
+Settings** holds the options a skin offers. **Skin Sounds** (on by default) lets the skins that have them click and
+clunk under your keys and dials, at the Mac's alert volume.
 **Shape** (also at the top of the player's right-click menu, in **Windows**, and on the Shape button that appears with the
 pointer over the player (beside the traffic lights in Boxed, in the bottom-right bar of a shaped player); **⌥⌘]** and **⌥⌘[** step through them) gives the skins' windows a shape, one for all of them; with **Same Shape for All Skins** off, each skin keeps
 its own. **Boxed** is the ordinary window. **Unboxed**

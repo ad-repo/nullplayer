@@ -7,6 +7,11 @@ import simd
 /// new skin starts with none.
 final class PlexampEffectsStore {
     var frames: [String: CGImage] = [:]
+    /// What each `feedback` node with `settle` last read, since when, and the names it reads (`isSettled`).
+    var settling: [String: (reading: PlexampSettleReading, since: Double)] = [:]
+    var settleNames: [ObjectIdentifier: [String]] = [:]
+    /// Each picture with a `focus: face` and its face, by picture: the pictures on screen at once all keep theirs.
+    var faces: [ObjectIdentifier: (image: CGImage, found: CGRect?)] = [:]
     /// Each shadowed group's last layer, the shadow it was cast with, and that shadow alone (`drawShadowed`).
     var shadows: [String: (layer: CGContext, shadow: PlexampShadow, cast: CGContext)] = [:]
     /// The bytes the shadows hold: each layer's and each cast's.
@@ -34,6 +39,7 @@ extension PlexampRenderer {
         let w = PlexampValue.pixels((frame.width * density).rounded(.up)), h = PlexampValue.pixels((frame.height * density).rounded(.up))
         // A resized node starts afresh: its last frame no longer lines up with it.
         let previous = effects.frames[key].flatMap { $0.width == w && $0.height == h ? $0 : nil }
+        if let previous, isSettled(n, key: key) { return clipped(dc, shape, radius) { $0.draw(previous, in: frame) } }
         var base: CGImage?
         if n.node.properties["warp"] is String {
             base = warped(n, frame: frame, density: density, previous: previous)

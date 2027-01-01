@@ -46,6 +46,26 @@ final class PlexampNode {
     /// way): found once, when the node is built, as the properties never change after that.
     let readsItemAt: Bool
     let readsItemSwipe: Bool
+    /// Whether this node or a child reads `disabled`, and so draws that state itself.
+    let readsDisabled: Bool
+    /// The pictures a node waits for (`waitFor`), a word or a list of them; none when it has no `waitFor`.
+    let waitsFor: [String]
+
+    /// Whether an expression, condition or item program under `v` names `word`: a literal label or asset path doesn't.
+    private static func mentions(_ word: String, _ v: Any, key: String = "") -> Bool {
+        switch v {
+        case let s as String:
+            // A text's `{=…}` values and the item programs run as expressions; a literal label doesn't.
+            let sources: [String]
+            if key == "text" { sources = PlexampTemplate.expressions(in: s) }
+            else if s.hasPrefix("=") || ["when", "glyphs", "warp", "particle", "eachWord"].contains(key) { sources = [s] }
+            else { return false }
+            return sources.contains { $0.range(of: "\\b\(word)\\b", options: .regularExpression) != nil }
+        case let d as [String: Any]: return d.contains { mentions(word, $0.value, key: $0.key) }
+        case let a as [Any]: return a.contains { mentions(word, $0, key: key) }
+        default: return false
+        }
+    }
 
     init(type: String, properties: [String: Any], style: [String: Any], children: [PlexampNode],
          item: PlexampNode?, blocks: [String: [String: Any]], when: [String]) {
@@ -59,6 +79,8 @@ final class PlexampNode {
         func props(_ text: String) -> Bool { properties.values.contains { ($0 as? String)?.contains(text) == true } }
         readsItemAt = props("item.at") || children.contains { $0.readsItemAt }
         readsItemSwipe = props("item.swipe") || children.contains { $0.readsItemSwipe }
+        readsDisabled = Self.mentions("disabled", [properties, blocks, ["when": when]]) || children.contains { $0.readsDisabled }
+        waitsFor = (properties["waitFor"] as? [String]) ?? (properties["waitFor"] as? String).map { [$0] } ?? []
     }
 
     /// A `particles` node's or a text's `glyphs` item program, compiled the first time it draws; nil if it doesn't.

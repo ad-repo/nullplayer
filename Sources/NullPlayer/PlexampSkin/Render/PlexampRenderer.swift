@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import simd
 
 /// Draws a laid-out scene into a Core Graphics context whose user space is the skin's points, y down
@@ -35,6 +36,8 @@ final class PlexampRenderer {
     /// everything inside it).
     var hoveredControl: ControlKey?
     var pressedControl: ControlKey?
+    /// The window's points to one of the skin's, for what the app sizes itself (`PlexampRatingWidget`).
+    var windowScale: CGFloat = 1
     /// What moves from frame to frame (`PlexampMotion`).
     let motion = PlexampMotion()
 
@@ -161,8 +164,11 @@ final class PlexampRenderer {
         var dc = outer
         let ctx = dc.cg
         // The states a control is in are those of everything inside it, and the skin's inputs hold them (`hovered`, `pressed`).
-        let states = (machine.inputs["hovered"], machine.inputs["pressed"])
-        defer { (machine.inputs["hovered"], machine.inputs["pressed"]) = states }
+        let states = (machine.inputs["hovered"], machine.inputs["pressed"], machine.inputs["disabled"])
+        defer { (machine.inputs["hovered"], machine.inputs["pressed"], machine.inputs["disabled"]) = states }
+        // An entry's key is inert when disabled, and looks as ever (skins.md § *Transport controls*).
+        let isDisabled = n.isDisabled && n.entryKey == nil
+        if isDisabled { machine.inputs["disabled"] = .bool(true) }
         if hoveredControl != nil || pressedControl != nil {
             let key = Self.key(n)
             if key == hoveredControl { machine.inputs["hovered"] = .bool(true) }
@@ -178,7 +184,8 @@ final class PlexampRenderer {
             fades = spec.fade
         }
         var opacity = (num(n, "opacity") ?? 1) * (fades ? entrance : 1)
-        if let wanted = n.node.properties["waitFor"] as? String { opacity *= appearShare(n, waitFor: wanted) }
+        if n.node.properties["waitFor"] != nil { opacity *= appearShare(n, waitFor: n.node.waitsFor) }
+        if isDisabled, !n.node.readsDisabled { opacity *= 0.35 }
         guard opacity > 0.002, n.frame.width.isFinite else { return }
         let frame = n.frame
         if dc.flattening !== n, (num(n, "rotateX") ?? 0) != 0 || (num(n, "rotateY") ?? 0) != 0 {
@@ -197,7 +204,13 @@ final class PlexampRenderer {
 
         let blend = n.node.properties["blend"] as? String
         let shadow = color(n, "shadow").flatMap { ($0 >> 24) > 0 ? $0 : nil }.map { ink in
-            PlexampShadow(offset: CGSize(width: (num(n, "shadowX") ?? 0) * dc.pixelScale, height: -(num(n, "shadowY") ?? 0) * dc.pixelScale),
+            var (x, y) = (num(n, "shadowX") ?? 0, num(n, "shadowY") ?? 0)
+            // What paints with one drawing falls with its shadow, which shows only round it: Plexamp's way, not the spec's.
+            if Self.fallsWithShadow(n.node) {
+                ctx.translateBy(x: x, y: y)
+                (x, y) = (0, 0)
+            }
+            return PlexampShadow(offset: CGSize(width: x * dc.pixelScale, height: -y * dc.pixelScale),
                    blur: CGFloat((num(n, "shadowBlur") ?? 0) * dc.pixelScale), color: Self.cg(ink))
         }
         let composited = opacity < 0.998 || blend != nil || shadow != nil
@@ -266,6 +279,14 @@ final class PlexampRenderer {
             return
         }
         if let blend, let mode = Self.blendModes[blend] { ctx.setBlendMode(mode) }
+        // A blended node and its shadow blend as one picture, the node over its shadow.
+        if let shadow, blend != nil {
+            dc.transparencyLayer(opacity: opacity, in: area) { dc in
+                dc.cg.setShadow(offset: shadow.offset, blur: shadow.blur, color: shadow.color)
+                dc.transparencyLayer(in: area, content)
+            }
+            return
+        }
         if let shadow { ctx.setShadow(offset: shadow.offset, blur: shadow.blur, color: shadow.color) }
         if blend != nil || shadow != nil { dc = dc.covered }
         guard layered else { content(dc); return }
@@ -289,9 +310,9 @@ final class PlexampRenderer {
         /// Where one node paints: its frame, a text's lines past it either way as aligned, its glyphs past their line,
         /// and a slider's handle past either end.
         func painted(_ m: PlexampSceneNode) -> CGRect {
-            guard m.type == "text" else { return PlexampSliderHandle.reach(of: m) }
+            guard m.type == "text" else { return PlexampSliderHandle.reach(of: m).insetBy(dx: -m.strokeReach, dy: -m.strokeReach) }
             let f = m.frame
-            let text = m.text ?? PlexampText.layout(m.textWords, m.textStyle, maxWidth: f.width)
+            let text = m.textLayout
             let em = CGFloat(m.textStyle.size)
             return f.insetBy(dx: -max(0, text.size.width - f.width) - em, dy: -max(0, text.size.height - f.height) - max(em, text.lineHeight))
         }
@@ -372,14 +393,14 @@ final class PlexampRenderer {
     /// How far a node that waits for its pictures has appeared, 0 to 1 (skins.md § `waitFor`, `appear`): nothing
     /// until they come or `wait` seconds pass, then a `fade` eased in and out; `"appear": false` shows it at once.
     // ponytail: `stagger` and `together` (entries waiting for each other) aren't kept; each entry appears on its own.
-    private func appearShare(_ n: PlexampSceneNode, waitFor: String) -> Double {
-        let ready: Bool
-        switch waitFor {
-        case "item":
-            ready = content.cover(of: n.source) != nil
-        case "cover": ready = content.cover != nil
-        case "artist": ready = false // NullPlayer has no artist pictures
-        default: ready = true
+    private func appearShare(_ n: PlexampSceneNode, waitFor: [String]) -> Double {
+        let ready = waitFor.allSatisfy {
+            switch $0 {
+            // NullPlayer has no artist pictures: the cover stands in for one, as in an `art`.
+            case "item", "itemArtist": return content.cover(of: n.source) != nil
+            case "art", "artist": return content.cover != nil && machine.inputs["artCurrent"].truth
+            default: return true
+            }
         }
         let spec = n.node.properties["appear"]
         if spec as? Bool == false { return ready ? 1 : 0 }
@@ -389,6 +410,8 @@ final class PlexampRenderer {
         let key = Self.key(n)
         if appearing.count > 512 { appearing.removeAll() }
         var state = appearing[key] ?? (now, nil)
+        // Outside a repeat it waits again for each new track's.
+        if n.entryKey == nil, now - machine.inputs["changed"].number > state.seen + 0.05 { state = (now, nil) }
         if state.ready == nil, ready || now - state.seen >= wait { state.ready = now }
         appearing[key] = state
         guard let since = state.ready.map({ now - $0 }) else { return 0 }
@@ -614,8 +637,8 @@ final class PlexampRenderer {
         }
         if let stroke = color(n, "stroke"), stroke >> 24 > 0, n.type != "path" {
             let w = CGFloat(num(n, "strokeWidth") ?? 1)
-            let inset = frame.insetBy(dx: w / 2, dy: w / 2)
-            ctx.addPath(CGPath(roundedRect: inset, cornerWidth: max(0, radius - w / 2), cornerHeight: max(0, radius - w / 2), transform: nil))
+            // Centred on the edge (measured in Plexamp 5.1.0-beta.6).
+            ctx.addPath(shape)
             ctx.setStrokeColor(Self.cg(stroke))
             ctx.setLineWidth(w)
             ctx.strokePath()
@@ -813,6 +836,15 @@ final class PlexampRenderer {
             }
             return
         }
+        if let crop = faceCrop(n, image, frame) {
+            let s = frame.width / crop.width
+            let whole = CGRect(x: frame.minX - crop.minX * s, y: frame.minY - crop.minY * s, width: CGFloat(image.width) * s, height: CGFloat(image.height) * s)
+            ctx.saveGState()
+            defer { ctx.restoreGState() }
+            ctx.addPath(shape)
+            ctx.clip()
+            return ctx.draw(flipped: image, in: whole, opacity: dc.opacity)
+        }
         let iw = CGFloat(image.width), ih = CGFloat(image.height)
         let contain = (n.node.properties["fit"] as? String) == "contain"
         let s = contain ? min(frame.width / iw, frame.height / ih) : max(frame.width / iw, frame.height / ih)
@@ -822,6 +854,21 @@ final class PlexampRenderer {
         ctx.clip()
         ctx.draw(flipped: resampled(image, covering: drawn, in: ctx), in: drawn, opacity: dc.opacity)
         ctx.restoreGState()
+    }
+
+    /// The part of the artist's picture an `art` with `focus: face` shows; nil for any other, and for a picture without a face.
+    private func faceCrop(_ n: PlexampSceneNode, _ image: CGImage, _ frame: CGRect) -> CGRect? {
+        guard n.node.properties["focus"] as? String == "face", n.node.value("image", machine: machine)?.text == "artist",
+              frame.width > 0, frame.height > 0 else { return nil }
+        let key = ObjectIdentifier(image)
+        // ponytail: cleared when more than 8 pictures are kept; a cover that has left the screen is found again if it comes back.
+        if effects.faces[key] == nil {
+            if effects.faces.count >= 8 { effects.faces = [:] }
+            effects.faces[key] = (image, PlexampFace.biggest(in: image))
+        }
+        guard let face = effects.faces[key]?.found else { return nil }
+        return PlexampFace.crop(CGSize(width: image.width, height: image.height), aspect: frame.width / frame.height, face: face,
+                                zoom: num(n, "zoom") ?? 1, margin: num(n, "margin") ?? 1.8)
     }
 
     private struct Resampled: Hashable { let source: ObjectIdentifier; let width: Int; let height: Int }
@@ -851,7 +898,7 @@ final class PlexampRenderer {
     // MARK: - Text, paths
 
     private func drawText(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
-        let layout = n.text ?? PlexampText.layout(n.textWords, n.textStyle, maxWidth: frame.width)
+        let layout = n.textLayout
         let ink = color(n, "color") ?? 0xFFFF_FFFF
         ctx.saveGState()
         let overflow = Double(layout.size.width - frame.width)
@@ -910,8 +957,13 @@ final class PlexampRenderer {
     private func drawPath(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
         guard let d = n.node.value("d", machine: machine)?.text, !d.isEmpty else { return }
         let raw = PlexampSVGPath.path(d)
-        let path = fitted(raw, box: viewBox(n, fallback: raw.boundingBoxOfPath), frame: frame,
+        var path = fitted(raw, box: viewBox(n, fallback: raw.boundingBoxOfPath), frame: frame,
                           stretch: (n.node.properties["fit"] as? String) == "stretch")
+        if n.node.properties["trimStart"] != nil || n.node.properties["trimEnd"] != nil {
+            let from = min(1, max(0, num(n, "trimStart") ?? 0)), to = min(1, max(0, num(n, "trimEnd") ?? 1))
+            guard from < to else { return }
+            path = Path(path).trimmedPath(from: from, to: to).cgPath
+        }
         let fill = color(n, "fill"), stroke = color(n, "stroke")
         if let fill, fill >> 24 > 0 {
             ctx.addPath(path); ctx.setFillColor(Self.cg(fill)); ctx.fillPath()

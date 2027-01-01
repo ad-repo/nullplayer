@@ -16,6 +16,8 @@ struct PlexampTextStyle: Hashable {
     /// The smallest it is set to show all its words, and whether its lines are made alike (skins.md § `text`).
     var minSize: Double?
     var wrapsEvenly = false
+    /// The kind of face the characters its font lacks are drawn in: `serif`, `mono`, or nil for the system's choice.
+    var fallback: String?
 }
 
 /// The faces a skin names (`font`): the open-licensed faces the decision record bundles
@@ -31,7 +33,7 @@ enum PlexampFonts {
     /// Chicago is ChicagoKare, the app's own remakes, in place of the spec's ChiKareGo2.
     static let bundled: [String: (file: String, folder: String?)] = [
         "inter": ("Inter-Variable", "Fonts/Plexamp"), "system": ("Inter-Variable", "Fonts/Plexamp"),
-        "display": ("Inter-Variable", "Fonts/Plexamp"), "mono": ("JetBrainsMono-Variable", "Fonts/Plexamp"),
+        "display": ("Orbitron-Variable", "Fonts/Plexamp"), "mono": ("ShareTechMono-Regular", "Fonts/Plexamp"),
         "serif": ("InstrumentSerif-Regular", "Fonts/Plexamp"), "italic": ("InstrumentSerif-Italic", "Fonts/Plexamp"),
         "blackletter": ("UnifrakturMaguntia-Book", "Fonts/Plexamp"), "groovy": ("Shrikhand-Regular", "Fonts/Plexamp"),
         "typewriter": ("SpecialElite-Regular", "Fonts/Plexamp"), "heavy": ("BowlbyOne-Regular", "Fonts/Plexamp"),
@@ -70,14 +72,15 @@ enum PlexampFonts {
             // A variable face takes its weight on its axis; only Inter and system have weights (spec).
             // Inter's optical size is pinned: skins measure its text cut (Delay's digit strips carry its
             // advances in font units), and Core Text would otherwise pick the narrower display cut at
-            // large sizes. `display` is that cut.
+            // large sizes.
             var axes: [Int: Double] = [:]
-            if ["inter", "system", "display", "mono"].contains(style.font) { axes[0x7767_6874] = Double(style.weight) } // 'wght'
+            if ["inter", "system"].contains(style.font) { axes[0x7767_6874] = Double(style.weight) } // 'wght'
             if ["inter", "system"].contains(style.font) { axes[0x6F70_737A] = 14 } // 'opsz'
-            if style.font == "display" { axes[0x6F70_737A] = 32 }
-            guard !axes.isEmpty else { return CTFontCreateWithFontDescriptor(d, size, nil) }
-            let varied = CTFontDescriptorCreateCopyWithAttributes(d, [kCTFontVariationAttribute: axes] as CFDictionary)
-            return CTFontCreateWithFontDescriptor(varied, size, nil)
+            var attributes: [CFString: Any] = [:]
+            if !axes.isEmpty { attributes[kCTFontVariationAttribute] = axes }
+            if let cascade = cascade(style.fallback) { attributes[kCTFontCascadeListAttribute] = cascade }
+            guard !attributes.isEmpty else { return CTFontCreateWithFontDescriptor(d, size, nil) }
+            return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateCopyWithAttributes(d, attributes as CFDictionary), size, nil)
         }
         // A missing face is drawn in Inter (skins.md § *Skin files*).
         if style.font != "inter" {
@@ -86,6 +89,17 @@ enum PlexampFonts {
             return font(inter)
         }
         return NSFont.systemFont(ofSize: size, weight: nsWeight(style.weight)) as CTFont
+    }
+
+    /// The faces tried for a character the font lacks (skins.md § `text`: `fallback`): the bundled one of that kind, then the Mac's.
+    private static func cascade(_ kind: String?) -> [CTFontDescriptor]? {
+        let (bundled, system): (String, [String])
+        switch kind {
+        case "serif": (bundled, system) = ("serif", ["HiraMinProN-W3", "AppleMyungjo", "STSongti-SC-Regular", "TimesNewRomanPSMT"])
+        case "mono": (bundled, system) = ("mono", ["Menlo-Regular"])
+        default: return nil
+        }
+        return [bundledDescriptor(bundled)].compactMap { $0 } + system.map { CTFontDescriptorCreateWithNameAndSize($0 as CFString, 0) }
     }
 
     private static func nsWeight(_ w: Int) -> NSFont.Weight {
@@ -112,9 +126,11 @@ final class PlexampTextLayout {
     let size: CGSize
     /// Some of its words didn't fit.
     let isCut: Bool
+    private let tracking: Double
 
-    init(lines: [CTLine], lineHeight: CGFloat, ascent: CGFloat, descent: CGFloat, size: CGSize, isCut: Bool = false) {
+    init(lines: [CTLine], lineHeight: CGFloat, ascent: CGFloat, descent: CGFloat, size: CGSize, tracking: Double, isCut: Bool = false) {
         self.isCut = isCut
+        self.tracking = tracking
         self.lines = lines
         self.lineHeight = lineHeight
         self.ascent = ascent
@@ -125,11 +141,33 @@ final class PlexampTextLayout {
     /// The first line's baseline, from the text's top.
     var firstBaseline: CGFloat { (lineHeight - ascent - descent) / 2 + ascent }
 
+    /// How wide a line's words are: the spaces it ends with don't count, nor the tracking after its last character (measured in
+    /// Plexamp 5.1.0-beta.6), in its box's own width, in whether it fits or in where it is aligned.
+    static func width(of line: CTLine, tracking: Double) -> Double {
+        CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line) - tracking
+    }
+
+    func width(of line: CTLine) -> CGFloat { CGFloat(Self.width(of: line, tracking: tracking)) }
+
     /// Where a line begins, on its baseline, in a text drawn at `rect`.
     func start(of line: CTLine, number i: Int, in rect: CGRect, align: String) -> CGPoint {
-        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line))
+        let inset = Self.cellInset(of: line)
+        let width = inset + width(of: line)
         let x = align == "center" ? rect.midX - width / 2 : align == "right" ? rect.maxX - width : rect.minX
-        return CGPoint(x: x, y: rect.minY + CGFloat(i) * lineHeight + firstBaseline)
+        return CGPoint(x: x + inset, y: rect.minY + self.inset(in: rect.height) + CGFloat(i) * lineHeight + firstBaseline)
+    }
+
+    /// How far into its cell the line's first character stands (`PlexampText.inCells`).
+    static func cellInset(of line: CTLine) -> CGFloat {
+        guard let first = (CTLineGetGlyphRuns(line) as? [CTRun])?.first else { return 0 }
+        return (CTRunGetAttributes(first) as NSDictionary)[PlexampText.cellInset] as? CGFloat ?? 0
+    }
+
+    /// How far down a box `height` tall its lines begin: they stand in its middle, past both its ends in one too short for them
+    /// (measured in Plexamp 5.1.0-beta.6). Less than a point is only the layout's rounding.
+    func inset(in height: CGFloat) -> CGFloat {
+        let spare = (height - size.height) / 2
+        return abs(spare) < 0.5 || !spare.isFinite ? 0 : spare
     }
 
     /// Whether `words`, set here, are read from right to left, by their first letter.
@@ -176,7 +214,42 @@ enum PlexampText {
             NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
         ]
         if style.tracking != 0 { attributes[NSAttributedString.Key(kCTKernAttributeName as String)] = style.tracking }
-        return NSAttributedString(string: text, attributes: attributes)
+        guard style.fallback == "mono" else { return NSAttributedString(string: text, attributes: attributes) }
+        return inCells(NSMutableAttributedString(string: text, attributes: attributes), font, tracking: CGFloat(style.tracking))
+    }
+
+    /// Half the room a character leaves in its cells, which a line that begins with it begins after.
+    static let cellInset = NSAttributedString.Key("PlexampCellInset")
+
+    /// Each character `font` lacks set in whole cells of its figure's width and in their middle, as a terminal sets a kanji in two.
+    private static func inCells(_ text: NSMutableAttributedString, _ font: CTFont, tracking: CGFloat) -> NSAttributedString {
+        func advance(_ font: CTFont, _ characters: [UniChar]) -> CGFloat? {
+            var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+            guard CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) else { return nil }
+            return CGFloat(CTFontGetAdvancesForGlyphs(font, .horizontal, glyphs, nil, 1))
+        }
+        guard let cell = advance(font, Array("0".utf16)), cell > 0 else { return text }
+        let words = text.string as NSString
+        var at = 0, last: (range: NSRange, half: CGFloat)?
+        func space(_ next: CGFloat) {
+            guard let last, last.half + next > 0 else { return }
+            text.addAttribute(NSAttributedString.Key(kCTKernAttributeName as String), value: tracking + last.half + next, range: last.range)
+        }
+        while at < words.length {
+            let range = words.rangeOfComposedCharacterSequence(at: at)
+            at = NSMaxRange(range)
+            let character = words.substring(with: range), units = Array(character.utf16)
+            var half: CGFloat = 0
+            if advance(font, units) == nil {
+                let face = CTFontCreateForString(font, character as CFString, CFRange(location: 0, length: units.count))
+                if let width = advance(face, units), width > 0 { half = ((width / cell).rounded(.up) * cell - width) / 2 }
+                text.addAttribute(cellInset, value: half, range: range)
+            }
+            space(half)
+            last = (range, half)
+        }
+        space(0)
+        return text
     }
 
     /// Whether a line may end before `i`, as Plexamp has it: after a space or beside a Chinese or Japanese character,
@@ -234,7 +307,7 @@ enum PlexampText {
             if style.lines <= 1 {
                 let full = set(string, style, maxWidth: maxWidth)
                 made = PlexampTextLayout(lines: made.lines, lineHeight: full.lineHeight, ascent: full.ascent, descent: full.descent,
-                                         size: CGSize(width: made.size.width, height: full.lineHeight), isCut: made.isCut)
+                                         size: CGSize(width: made.size.width, height: full.lineHeight), tracking: plain.tracking, isCut: made.isCut)
             }
         }
         if style.wrapsEvenly, made.lines.count > 1, !made.isCut {
@@ -246,6 +319,22 @@ enum PlexampText {
             }
         }
         return made
+    }
+
+    /// The line from `start` cut to `width` with an ellipsis, after a space too if that is where it is cut, as Plexamp has it
+    /// (`CTLineCreateTruncatedLine` drops the space). The words before it keep their places in the string.
+    private static func cut(_ text: NSAttributedString, _ typesetter: CTTypesetter, from start: Int, width: Double, _ style: PlexampTextStyle) -> CTLine {
+        let ellipsis = attributed("…", style)
+        let room = width - PlexampTextLayout.width(of: CTLineCreateWithAttributedString(ellipsis), tracking: style.tracking)
+        let count = room > 0 ? CTTypesetterSuggestClusterBreak(typesetter, start, room) : 0
+        let words = NSMutableAttributedString(attributedString: text.attributedSubstring(from: NSRange(location: 0, length: start + count)))
+        // Its own room after the last character, not the next one's before it.
+        if count > 0, let half = words.attribute(cellInset, at: words.length - 1, effectiveRange: nil) as? CGFloat {
+            let last = (words.string as NSString).rangeOfComposedCharacterSequence(at: words.length - 1)
+            words.addAttribute(NSAttributedString.Key(kCTKernAttributeName as String), value: CGFloat(style.tracking) + half, range: last)
+        }
+        words.append(ellipsis)
+        return CTTypesetterCreateLine(CTTypesetterCreateWithAttributedString(words), CFRange(location: start, length: count + 1))
     }
 
     private static func set(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout {
@@ -262,23 +351,23 @@ enum PlexampText {
         var isCut = false
         while start < length, lines.count < limit {
             let width = maxWidth.map { Double(max($0, 1)) } ?? 1e7
-            var count = CTTypesetterSuggestLineBreak(typesetter, start, width)
+            var count = CTTypesetterSuggestLineBreak(typesetter, start, max(width + style.tracking, 1))
             if count <= 0 { count = length - start }
             count = lineEnd(text, from: start, proposed: count, length: length)
             let isLast = lines.count == limit - 1 && start + count < length
             var line = CTTypesetterCreateLine(typesetter, CFRange(location: start, length: isLast ? length - start : count))
-            let run = CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line)
+            let run = PlexampTextLayout.width(of: line, tracking: style.tracking)
             if isLast || (maxWidth != nil && run > width + 0.5) {
                 isCut = true
-                let ellipsis = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributed.attributes(at: max(0, length - 1), effectiveRange: nil)))
-                line = CTLineCreateTruncatedLine(line, width, .end, ellipsis) ?? line
+                line = cut(attributed, typesetter, from: start, width: width, style)
             }
             lines.append(line)
             start += count
         }
         if lines.isEmpty { lines = [CTLineCreateWithAttributedString(attributed)] }
-        let widest = lines.map { CGFloat(CTLineGetTypographicBounds($0, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth($0)) }.max() ?? 0
+        let widest = lines.map { CGFloat(max(0, PlexampTextLayout.width(of: $0, tracking: style.tracking))) }.max() ?? 0
         return PlexampTextLayout(lines: lines, lineHeight: lineHeight, ascent: ascent, descent: descent,
-                                 size: CGSize(width: ceil(widest), height: lineHeight * CGFloat(lines.count)), isCut: isCut)
+                                 size: CGSize(width: ceil(widest), height: lineHeight * CGFloat(lines.count)),
+                                 tracking: style.tracking, isCut: isCut)
     }
 }

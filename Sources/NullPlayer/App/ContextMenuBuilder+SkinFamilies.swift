@@ -442,6 +442,8 @@ extension ContextMenuBuilder {
     // MARK: - Plexamp skins
 
     static func buildPlexampSkinsMenu() -> NSMenu {
+        // Read below before any Plexamp skin is worn, so the menu registers them itself.
+        PlexampSkinHost.registerDefaults()
         let options = [
             skinMenuItem("Load Skin...", #selector(MenuActions.loadPlexampSkinFromFile)),
             skinMenuItem("Get More Skins...", #selector(MenuActions.getMorePlexampSkins)),
@@ -450,6 +452,8 @@ extension ContextMenuBuilder {
                          isOn: UserDefaults.standard.bool(forKey: PlexampSkinHost.besideKey)),
             skinMenuItem("Light Theme", #selector(MenuActions.togglePlexampLightTheme),
                          isOn: UserDefaults.standard.bool(forKey: PlexampSkinHost.lightThemeKey)),
+            skinMenuItem("Skin Sounds", #selector(MenuActions.togglePlexampSkinSounds),
+                         isOn: UserDefaults.standard.bool(forKey: PlexampSkinSounds.key)),
             PlexampSkinShapeMenu.item(),
             PlexampSkinSettingsMenu.item(),
             removeSkinItem(for: .plexamp),

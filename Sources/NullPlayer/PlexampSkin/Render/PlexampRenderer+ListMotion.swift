@@ -70,6 +70,8 @@ extension PlexampRenderer {
         let now = machine.inputs["realTime"].number
         func progress(_ start: Double) -> Double { move.curve.at(min(1, max(0, (now - start) / max(move.seconds, 0.01)))) }
         var glides = listMotion.gliding[id] ?? [:], arrivals = listMotion.arriving[id] ?? [:], leavers = listMotion.leaving[id] ?? []
+        // A list that runs sideways moves its entries that way.
+        let isAcross = (n.node.style["flexDirection"] as? String)?.hasPrefix("row") == true
         // Where the rows that stayed moved, for the edge the others come in from and go out past.
         var shift: CGFloat = 0
         for (q, k) in rows {
@@ -79,32 +81,34 @@ extension PlexampRenderer {
             // From wherever it is drawn now, so a glide caught by another keeps going smoothly.
             let carried = glides[q].map { g in CGPoint(x: g.from.x * (1 - progress(g.start)), y: g.from.y * (1 - progress(g.start))) } ?? .zero
             glides[q] = (CGPoint(x: d.x + carried.x, y: d.y + carried.y), now)
-            shift = -d.y
+            shift = isAcross ? -d.x : -d.y
         }
-        let step = kids.first?.frame.height ?? 40
+        let step = kids.first.map { isAcross ? $0.frame.width : $0.frame.height } ?? 40
         for (q, _) in rows where previous[q] == nil && arrivals[q] == nil { arrivals[q] = (shift < 0 ? step : -step, now) }
         for (q, old) in previous where rows[q] == nil { leavers.append((old, shift < 0 ? -step : step, now)) }
         glides = glides.filter { now - $0.value.start < move.seconds }
         arrivals = arrivals.filter { now - $0.value.start < move.seconds }
         leavers = leavers.filter { now - $0.start < move.seconds }
         listMotion.gliding[id] = glides; listMotion.arriving[id] = arrivals; listMotion.leaving[id] = leavers
-        func drawFaded(_ k: PlexampSceneNode, dx: CGFloat, dy: CGFloat, alpha: Double) {
+        func drawFaded(_ k: PlexampSceneNode, by offset: CGVector, alpha: Double) {
             ctx.saveGState()
-            ctx.translateBy(x: dx, y: dy)
+            ctx.translateBy(x: offset.dx, y: offset.dy)
             if alpha < 0.998 { dc.transparencyLayer(opacity: alpha) { drawSwiped(k, in: $0) } } else { drawSwiped(k, in: dc) }
             ctx.restoreGState()
         }
+        /// A shift of `along` points, across the list or down it.
+        func axis(_ along: CGFloat) -> CGVector { isAcross ? CGVector(dx: along, dy: 0) : CGVector(dx: 0, dy: along) }
         // `crossfade: false` (a cover flow): a place's new entry shows at once, and the one it showed doesn't fade.
         let fades = n.node.properties["crossfade"] as? Bool != false
-        for l in leavers { let p = progress(l.start); drawFaded(l.node, dx: 0, dy: l.to * CGFloat(p), alpha: fades ? 1 - p : 1) }
+        for l in leavers { let p = progress(l.start); drawFaded(l.node, by: axis(l.to * CGFloat(p)), alpha: fades ? 1 - p : 1) }
         for k in kids {
             let q = k.entryKey ?? 0
             if let g = glides[q] {
                 let p = progress(g.start)
-                drawFaded(k, dx: g.from.x * CGFloat(1 - p), dy: g.from.y * CGFloat(1 - p), alpha: 1)
+                drawFaded(k, by: CGVector(dx: g.from.x * CGFloat(1 - p), dy: g.from.y * CGFloat(1 - p)), alpha: 1)
             } else if let a = arrivals[q] {
                 let p = progress(a.start)
-                drawFaded(k, dx: 0, dy: a.from * CGFloat(1 - p), alpha: fades ? p : 1)
+                drawFaded(k, by: axis(a.from * CGFloat(1 - p)), alpha: fades ? p : 1)
             } else {
                 drawSwiped(k, in: dc)
             }

@@ -9,12 +9,13 @@ import Foundation
 enum PlexampBaselines {
     private static func number(_ v: Any?) -> CGFloat? { (v as? NSNumber).map { CGFloat($0.doubleValue) } }
 
-    private static func first(_ n: PlexampSceneNode) -> CGFloat? {
-        n.text.map { n.frame.minY + $0.firstBaseline }
+    /// Where a text's first and last baselines stand, in its `text` as laid out (set once by the caller).
+    private static func first(_ n: PlexampSceneNode, _ text: PlexampTextLayout) -> CGFloat {
+        n.frame.minY + text.inset(in: n.frame.height) + text.firstBaseline
     }
 
-    private static func last(_ n: PlexampSceneNode) -> CGFloat? {
-        n.text.map { n.frame.minY + $0.firstBaseline + CGFloat(max($0.lines.count - 1, 0)) * $0.lineHeight }
+    private static func last(_ n: PlexampSceneNode, _ text: PlexampTextLayout) -> CGFloat {
+        first(n, text) + CGFloat(max(text.lines.count - 1, 0)) * text.lineHeight
     }
 
     /// Adds the margins; true when any moved, so the caller lays the tree out again. `settling`: on that second layout, only the steps
@@ -32,7 +33,7 @@ enum PlexampBaselines {
             var grid = grid
             if let g = number(n.node.properties["baselineGrid"]), g > 0 { grid = (g, n.frame.minY + pushed) }
             if n.type == "text" {
-                guard let base = first(n).map({ $0 + pushed }) else { return (above, pushed) }
+                let text = n.textLayout, base = first(n, text) + pushed
                 var delta: CGFloat = 0
                 if let step = number(n.node.properties["step"]), n.textStyle.lineHeight != nil, let above {
                     delta = above + step - base
@@ -41,7 +42,7 @@ enum PlexampBaselines {
                     delta = (b / g).rounded(.up) * g - b
                 }
                 shift(n, by: delta)
-                return (last(n).map { $0 + pushed + delta }, pushed + delta)
+                return (last(n, text) + pushed + delta, pushed + delta)
             }
             let row = (n.node.style["flexDirection"] as? String)?.hasPrefix("row") == true
             var running = above, after = pushed
