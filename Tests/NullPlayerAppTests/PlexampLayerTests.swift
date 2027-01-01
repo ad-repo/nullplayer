@@ -52,6 +52,18 @@ final class PlexampLayerTests: XCTestCase {
         XCTAssertNil(area(["rotateY": 0.1, "perspective": 40.0]), "a turn that comes near the eye has none either")
     }
 
+    /// A turned node drawn `stretch` times wider: its bound takes that in, and an expression's stretch has none.
+    func testAStretchedTurnedNodeIsBoundedAsWideAsItIsDrawn() throws {
+        let renderer = PlexampRenderer(skin: try PlexampSkinDefault.skin(), shaders: nil)
+        let dc = PlexampDrawContext(cg: window(), pixelScale: 1)
+        let key = CGRect(x: 500, y: 500, width: 44, height: 44)
+        func area(_ properties: [String: Any]) -> CGRect? {
+            renderer.layerArea(node([:], key, children: [node(properties, key)]), reach: 0, dc)
+        }
+        XCTAssertTrue(try XCTUnwrap(area(["rotateY": 0.01, "perspective": 1000.0, "stretch": 3.0])).contains(CGPoint(x: 588, y: 522)))
+        XCTAssertNil(area(["rotateY": 0.01, "perspective": 1000.0, "stretch": "=s"]))
+    }
+
     func testParticlesAreGatheredOnlyWhereTheyOverlap() {
         let box = { (x: CGFloat) in CGRect(x: x, y: 0, width: 10, height: 10) }
         // The last joins the first two groups into one.

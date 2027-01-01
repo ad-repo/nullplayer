@@ -401,7 +401,8 @@ final class PlexampScene {
             // Round where the shelf has got to, `count` of them or what of those there are; a hundred without, which fills any window.
             let count = max(0, node.number("count", machine: skin.machine).map { PlexampValue.whole($0) } ?? 100)
             let first = Int(shelf.at.rounded()) - count / 2
-            shown = Array((first..<first + count).clamped(to: all))
+            let window = (first..<first + count).clamped(to: all)
+            shown = node.properties["order"] as? String == "reversed" ? Array(window.reversed()) : Array(window)
         } else {
             shown = Self.places(node, current: max(0, list.current), from: 0, within: all, machine: skin.machine)
         }

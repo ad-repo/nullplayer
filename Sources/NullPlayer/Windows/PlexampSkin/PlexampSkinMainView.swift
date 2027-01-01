@@ -397,6 +397,8 @@ final class PlexampSkinMainView: NSView {
                 stage.listViews[name]?.rested = nil
             }
         }
+        let heldName = heldList
+        for name in stage.listViews.keys { stage.listViews[name]?.isHeld = name == heldName }
         var content = host.update(stage.machine, window: flat, holds: stage.skin.holds)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
         if let fittedMeshes, fittedMeshes != meshes { unfitWindow() }

@@ -35,6 +35,10 @@ extension PlexampSkinStage {
             libraryRows.merge(scene.libraryRows) { min($0.lowerBound, $1.lowerBound)..<max($0.upperBound, $1.upperBound) }
             // Known to be browsed before its first entries come, as it is then loaded whole.
             for name in scene.libraryLists.compactMap(\.node.libraryList) + scene.shelves.compactMap(\.node.shelf) where listViews[name] == nil { listViews[name] = PlexampListView() }
+            // Where a shelf starts is in the tree, so it is known before the list's entries come and a screen opens on them.
+            for n in scene.shelves where n.node.properties["start"] as? String == "current" {
+                if let name = n.node.shelf { listViews[name]?.startsAtCurrent = true }
+            }
         }
     }
 

@@ -23,6 +23,8 @@ struct PlexampListView {
     private(set) var shelf: Shelf?
     /// Whether the list is to begin at the one playing when its page comes up.
     var startsAtCurrent = false
+    /// Whether the pointer holds it still (a thumb or a shelf dragged by hand): it is not let be until it is let go.
+    var isHeld = false
     /// Where the picked entry was when last looked at, and the one a swipe has come to rest on since, for the library to pick.
     var pickedSeen = -1
     var rested: Int?
@@ -67,6 +69,8 @@ struct PlexampListView {
     mutating func hold(count: Int) {
         self.count = count
         offset = bounded(offset)
+        // A goal set before the list got shorter, or its inset grew, is brought within the bounds too, or it is never let be.
+        if let goal, pitch > 0 { self.goal = bounded(goal * pitch) / pitch }
     }
 
     private func bounded(_ offset: CGFloat) -> CGFloat { min(max(bounds.lowerBound, offset), bounds.upperBound) }
@@ -94,7 +98,7 @@ struct PlexampListView {
         let dt = now - advancedAt
         advancedAt = now
         guard pitch > 0 else { return }
-        if isLoose, now - movedAt >= Self.rests {
+        if isLoose, !isHeld, now - movedAt >= Self.rests {
             isLoose = false
             goal = bounded(at.rounded() * pitch) / pitch
             if shelf?.picks == true { rested = Int(at.rounded()) }

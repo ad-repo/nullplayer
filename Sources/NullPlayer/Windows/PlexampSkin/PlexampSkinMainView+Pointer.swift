@@ -175,6 +175,17 @@ extension PlexampSkinMainView {
         }
     }
 
+    /// The list the pointer holds still, a scroll bar's or a shelf dragged by hand: it settles once let go, not while held.
+    /// Nothing once no button is down, so a lost mouse-up can't keep a list loose.
+    var heldList: String? {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { return nil }
+        switch gesture {
+        case .scrollBar(let h, _): return h.node.node.scrollBarList
+        case .browse(let list, _): return list.node.shelf ?? list.node.libraryList
+        default: return nil
+        }
+    }
+
     /// Lets go of a press whose control's screen has left, whatever took it away, so that the release does nothing. Only a
     /// screen's: a program may hide the very node it has dragged, and that drag goes on.
     func letGoPressOfScreenGone() {

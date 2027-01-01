@@ -168,6 +168,51 @@ final class PlexampShelfTests: XCTestCase {
         XCTAssertEqual(seven.drawnMove?.by.x ?? 9, 0, accuracy: 0.001, "where the shelf has it, not an ease from where it was when the shelf rested on 5")
     }
 
+    func testAShelfHeldPastItsNewInsetSettlesWithinIt() {
+        var view = PlexampListView()
+        view.measure(pitch: 60, extent: 70, count: 100, shelf: .init())
+        let start = ProcessInfo.processInfo.systemUptime
+        view.advance(now: start)
+        view.go(to: 90, slides: true)
+        view.measure(pitch: 60, extent: 70, count: 100, shelf: .init(inset: 20))
+        for i in 1..<240 {
+            view.advance(now: start + Double(i) / 60)
+            view.measure(pitch: 60, extent: 70, count: 100, shelf: .init(inset: 20))
+        }
+        XCTAssertEqual(view.at, 79, accuracy: 0.001, "the goal is brought in, not left at 90 to be pulled back each frame")
+        XCTAssertFalse(view.isMoving)
+    }
+
+    func testAShelfWithOrderReversedDrawsItsWindowReversed() throws {
+        let nodes = #"{ "type": "box", "browse": "lists.all", "step": 60, "start": "current", "style": { "width": 600, "height": 70 }, "children": [{ "type": "repeat", "of": "lists.all", "count": 15, "order": "reversed", "item": { "type": "button", "action": "pick", "translateX": "=item.at * 60.0", "style": { "position": "absolute", "width": 54, "height": 60 } } }] }"#
+        let stage = try stage(nodes, entries: 15, current: 5)
+        try draw(stage)
+        let rows = try draw(stage).children[0].children[0].children
+        XCTAssertEqual(rows.compactMap(index), Array((0...12).reversed()))
+    }
+
+    func testAShelfKnowsItStartsAtTheOnePlayingBeforeItsEntriesCome() throws {
+        let stage = try stage(shelf(#", "start": "current""#), entries: 0)
+        try draw(stage)
+        XCTAssertEqual(stage.listViews["all"]?.startsAtCurrent, true, "read from the tree while the list is still loading")
+        stage.content.lists["all"] = PlexampLibraryList(state: .ready, entries: (0..<15).map { .init(title: "Album \($0)") }, current: 5)
+        try draw(stage)
+        XCTAssertEqual(stage.listViews["all"]?.at ?? 0, 5, accuracy: 0.001, "and it opens there")
+    }
+
+    func testAShelfHeldUnderThePointerSettlesOnlyOnceLetGo() {
+        var view = PlexampListView()
+        view.measure(pitch: 60, extent: 70, count: 15, shelf: .init())
+        view.scroll(by: -4.3 * 60)
+        view.isHeld = true
+        let start = ProcessInfo.processInfo.systemUptime + 1
+        for i in 0..<120 { view.advance(now: start + Double(i) / 60) }
+        XCTAssertEqual(view.at, 4.3, accuracy: 0.001, "the thumb keeps its grip while it is held")
+        view.isHeld = false
+        for i in 120..<240 { view.advance(now: start + Double(i) / 60) }
+        XCTAssertEqual(view.at, 4, accuracy: 0.001, "and it rests once let go")
+    }
+
     func testAScrollBarInTheQueueMovesItsThumbToo() throws {
         let json: [String: Any] = ["format": 0, "name": "q", "landscape": "root", "queueAt": "below", "lists": ["all": ["of": "albums"]],
                                    "root": ["type": "box", "style": ["flex": 1]],
