@@ -81,6 +81,20 @@
         "P30",
         "P31"
       ]
+    },
+    "38": {
+      "verdict": "no",
+      "plexamp": "5.1.0-beta.6",
+      "date": "2027-01-01",
+      "why not": [
+        "1 missing at level 38 or below",
+        "blocked by P83"
+      ],
+      "open bugs": [
+        "P30",
+        "P31",
+        "P83"
+      ]
     }
   }
 }

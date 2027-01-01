@@ -212,14 +212,15 @@ final class PlexampLinkTests: XCTestCase {
         let stage = try stage([text("{title} tail", ["links": ["color": "#ff0000"], "lines": 2, "style": style])])
         stage.content.fields["title"] = "Alpha"
         let image = try draw(stage)
-        func reds(_ yRange: Range<Int>) throws -> Int {
+        func pixels(_ yRange: Range<Int>, _ match: @escaping ([Int]) -> Bool) throws -> Int {
             try yRange.reduce(0) { count, y in try (10..<90).reduce(count) { c, x in
-                let p = try rgb(image, CGFloat(x), CGFloat(y))
-                return p[0] > 200 && p[1] < 100 && p[2] < 100 ? c + 1 : c
+                match(try rgb(image, CGFloat(x), CGFloat(y))) ? c + 1 : c
             } }
         }
-        XCTAssertGreaterThan(try reds(10..<40), 0, "the link's own line is red")
-        XCTAssertEqual(try reds(40..<70), 0, "the line below is plain")
+        let isRed: ([Int]) -> Bool = { $0[0] > 200 && $0[1] < 100 && $0[2] < 100 }, isWhite: ([Int]) -> Bool = { $0.allSatisfy { $0 > 200 } }
+        XCTAssertGreaterThan(try pixels(10..<40, isRed), 0, "the link's own line is red")
+        XCTAssertEqual(try pixels(40..<70, isRed), 0, "the line below is not red")
+        XCTAssertGreaterThan(try pixels(40..<70, isWhite), 0, "the line below is drawn, in the text's own colour")
     }
 
     func testANodesOwnCursorComesFirst() throws {
@@ -318,11 +319,15 @@ final class PlexampLinkTests: XCTestCase {
         stage.content.fields["title"] = "Ok"
         stage.machine.inputs["realTime"] = .float(3)
         try draw(stage)
+        stage.machine.inputs["realTime"] = .float(13)
+        try draw(stage)
+        let resting = try XCTUnwrap(try firstText(stage).drawnLinks.first { $0.link == 0 }?.rect)
         let key = PlexampRenderer.key(try firstText(stage))
         stage.renderer.hoveredControl = key
         try draw(stage)
         let n = try firstText(stage)
         let drawn = try XCTUnwrap(n.drawnLinks.first { $0.link == 0 }?.rect)
+        XCTAssertNotEqual(drawn.midX, resting.midX, "the hovered and resting slides are in different places")
         let snapshot = try XCTUnwrap(PlexampFrameSnapshot(stage))
         XCTAssertEqual(snapshot.link(at: CGPoint(x: drawn.midX, y: drawn.midY), in: n), 0)
     }
