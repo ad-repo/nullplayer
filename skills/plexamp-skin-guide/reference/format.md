@@ -127,7 +127,7 @@ demos carry none.
 - **Artists, songs, genres, picks and screens** (`PlexampLibraryItem.swift`, `PlexampSkinLibrary+Places.swift`, `l38-places.json`), each step clicked in 5.1.0-beta.6:
   - Artists are made from the albums, so an artist with no album isn't there, and an artist's picture is an album's cover; Plex's are the
     server's own, pictures and all (`probes/artists.json`), with a cover for one without, where Plexamp shows nothing. Songs are
-    fetched with the album or artist they are of, 200 or so; a library's are its first 200, or when browsed its first 5,000 and 5,000 more as the listener comes within 500 of their end (`readOn`); `length` is
+    fetched with the album or artist they are of, 200 or so; a library's are its first 200, or when browsed a Plex library's first 5,000 and 5,000 more as the listener comes within 500 of their end (`readOn`; a random order stays at those 5,000, and a folder's browsed list is all of them); `length` is
     the library's own total either way. Plex's artists come in the server's order.
   - Styles, moods and several genres an album are Plex's (`PlexServerClient+Tags`), each asked for its albums as it is picked. Another source has genres alone,
     one an album, and only Plex and the local library have a list of every song; the rest read `state` 3.
