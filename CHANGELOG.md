@@ -20,7 +20,8 @@
 - **Lyrics in Plexamp skins.** Skins that show lyrics now do, such as PS2 Crystal Clock, with each word lit as it is sung when the lyrics
   are timed by the word. Press the skin's **Lyrics** key to put them up; scroll to read ahead, and click a line to go to it (#1392).
 - **Your library in Plexamp skins.** Skins that list albums now do, such as Wii Music Channel: the latest added, more by the artist
-  playing and, on Plex, what sounds like the album playing. They come from the library the browser shows; click one to open it there (#1392).
+  playing and, on Plex, what sounds like the album playing. Skins can list artists, songs and genres too, and have library pages you go
+  into and back out of, with a key or Escape. They come from the library the browser shows; click one to open it there (#1392).
 - **A new skin with each song.** **Skins ▸ Change Skin with Each Song** changes to another of your skins, of any family,
   when a new song starts: **In Order** or **Random**. **Favorites Only** keeps it to the ones you starred. Off by default (#1364).
 

@@ -169,6 +169,19 @@ extension PlexampSkinMainView {
         }
     }
 
+    /// Lets go of a press whose control's screen has left, whatever took it away, so that the release does nothing. Only a
+    /// screen's: a program may hide the very node it has dragged, and that drag goes on.
+    func letGoPressOfScreenGone() {
+        guard let node = gesture.pressedNode else { return }
+        let key = PlexampRenderer.key(node)
+        var isGone = false
+        shown?.visitPlaced { n, _ in if n.outOfScreen, PlexampRenderer.key(n) == key { isGone = true } }
+        guard isGone else { return }
+        if case .drag = gesture { change { PlexampNodeDrag.cancel($0.machine) } }
+        gesture = .idle
+        host.scrubPosition = nil
+    }
+
     /// A key let go over itself: its action, or its `onTap` for a node with a role.
     func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
         if PlexampRatingWidget.isOne(n) {

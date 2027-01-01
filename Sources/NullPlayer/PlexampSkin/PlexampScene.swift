@@ -25,8 +25,10 @@ final class PlexampSceneNode {
     var queueIndex: Int? { if case .queue(let index) = source { return index } else { return nil } }
     /// The line or word of the lyrics it stands for; nil outside a lyrics repeat's item.
     var lyric: PlexampLyricEntry? { if case .lyric(let entry) = source { return entry } else { return nil } }
-    /// A row of a held list that lies outside it: drawn, but a press there isn't its.
-    var isOutOfReach = false
+    /// A row of a held list that lies outside it, or a node under a screen: drawn, but a press there isn't its.
+    /// Two flags, as the list's is set every frame and the screen's once: neither may overwrite the other.
+    var outOfList = false, outOfScreen = false
+    var isOutOfReach: Bool { outOfList || outOfScreen }
     /// Which entry it stands for, for what is kept of it from frame to frame: nil outside a repeat's item.
     var entryKey: Int? {
         switch source {
@@ -124,6 +126,7 @@ final class PlexampScene {
         root = PlexampSceneNode(node: tree, entry: nil)
         noteListReads(tree, entry: nil)   // the rest are noted as their parents are built
         build(root, content: content)
+        holdPresses(content)
         if let y = root.yoga {
             YGNodeStyleSetWidth(y, Float(size.width))
             // A `below` tree is as tall as it lays out (`height` nan); the player is the window's height.
@@ -214,6 +217,24 @@ final class PlexampScene {
         return node.when.allSatisfy { node.condition($0, machine: machine) }
     }
 
+    /// Whether a node is there: one of a screen only from when that is asked for until it has left.
+    private func isOnScreen(_ node: PlexampNode, _ content: PlexampSkinContent) -> Bool {
+        guard let name = node.properties["screen"] as? String else { return true }
+        return content.screens[name].map { $0.isUp || $0.shown > 0 } ?? false
+    }
+
+    /// Leaves only the screen that is up within a press's reach, and none of one that is leaving.
+    private func holdPresses(_ content: PlexampSkinContent) {
+        guard !skin.screens.isEmpty else { return }
+        let up = content.screens.first { $0.value.isUp }?.key
+        func walk(_ n: PlexampSceneNode, _ on: String?) {
+            let on = n.node.properties["screen"] as? String ?? on
+            if on != up { n.outOfScreen = true }
+            n.children.forEach { walk($0, on) }
+        }
+        walk(root, nil)
+    }
+
     private func build(_ scene: PlexampSceneNode, content: PlexampSkinContent) {
         let y = newYoga(scene)
         scene.yoga = y
@@ -264,8 +285,8 @@ final class PlexampScene {
                 }
             }
         } else {
-            for child in scene.node.children { noteListReads(child, entry: scene.entry) }
-            for child in scene.node.children where (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
+            for child in scene.node.children where isOnScreen(child, content) { noteListReads(child, entry: scene.entry) }
+            for child in scene.node.children where isOnScreen(child, content) && (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
                 kids.append(PlexampSceneNode(node: child, entry: scene.entry, source: scene.source?.inside))
             }
         }

@@ -74,7 +74,7 @@ extension PlexampSceneNode {
 
     /// Marks it and everything in it as outside the list it is held in, or not.
     func setOutOfReach(_ outside: Bool) {
-        isOutOfReach = outside
+        outOfList = outside
         children.forEach { $0.setOutOfReach(outside) }
     }
 }

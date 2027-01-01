@@ -227,6 +227,13 @@ final class PlexampSkinLanguageTests: XCTestCase {
         XCTAssertEqual(m["w"], .float(102))
     }
 
+    func testAGlobalNamedLikeAnEngineNameIsTheSkinsOwn() throws {
+        let m = try machine("state float2 lists = float2(7.0, 8.0); state float2 queue = float2(5.0, 6.0); out float a; out float b; void main() { a = lists.xy[0]; b = queue[1]; }")
+        m.beginFrame(); m.runMain()
+        XCTAssertEqual(m["a"], .float(7))
+        XCTAssertEqual(m["b"], .float(6))
+    }
+
     func testUndeclaredNameIsAnErrorWithItsPlace() {
         XCTAssertThrowsError(try machine("void main() {\n  glowz = 1.0;\n}")) { error in
             XCTAssertEqual((error as? PlexampSyntaxError)?.position, PlexampSourcePosition(line: 2, column: 3))

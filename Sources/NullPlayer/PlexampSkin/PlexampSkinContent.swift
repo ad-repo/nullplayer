@@ -30,6 +30,9 @@ struct PlexampSkinContent {
     /// The lists of the library the skin asks for, and whether there is a library to fill them from.
     var lists: [String: PlexampLibraryList] = [:]
     var hasLibrary = false
+    /// How many picks deep the listener is, and of the entry gone into last its kind, 0 once left, and its cover.
+    var picked: (depth: Int, kind: Int, cover: CGImage?) = (0, 0, nil)
+    var screens: [String: PlexampScreen] = [:]
     /// The positions loaded.
     var positions: Range<Int> { queueStart..<queueStart + queue.count }
 

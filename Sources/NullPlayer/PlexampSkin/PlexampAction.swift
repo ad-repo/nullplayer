@@ -20,6 +20,8 @@ enum PlexampAction: Equatable {
     case lyrics
     /// The playing track's album or artist page.
     case showAlbum, showArtist
+    /// A screen of the library put up; a step back, or the picked entry left; a play key for the picked entry.
+    case show(String), back, unpick, picked(String)
     /// `flip:name`, `set:name=value`, `cycle:name=count`: one of the program's own variables.
     case flip(String), set(String, Double), cycle(String, Double)
 
@@ -29,6 +31,8 @@ enum PlexampAction: Equatable {
         if parts.count == 2 {
             let pair = parts[1].split(separator: "=", maxSplits: 1).map(String.init)
             switch parts[0] {
+            case "show": self = .show(parts[1])
+            case _ where parts[1] == "picked" && ["play", "playNext", "addToQueue", "menu", "open"].contains(parts[0]): self = .picked(parts[0])
             case "flip": self = .flip(parts[1])
             case "rate":
                 guard let n = Int(parts[1]) else { return nil }
@@ -60,6 +64,8 @@ enum PlexampAction: Equatable {
         case "signalPath": self = .signalPath
         case "close": self = .close
         case "lyrics": self = .lyrics
+        case "back": self = .back
+        case "unpick": self = .unpick
         case "showAlbum": self = .showAlbum
         case "showArtist": self = .showArtist
         default: return nil

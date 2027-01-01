@@ -8,6 +8,7 @@ was closed on. The next free number is in the live backlog's header.
 
 | ID | Item | Closed on |
 |---|---|---|
+| P64 | **Level 40: a list `by` the track,** or by the first of several that has any. Needs P62 | 2027-01-01. `PlexampSkinLibrary.make` tries every `of` of one `by` before the next; `l38-places.json`'s `first_with_any` is right here and in Plexamp 5.1.0-beta.6. Of a song only its genre is known, as no source's moods or styles are read (P62) |
 | P73 | **Amp Hero had its queue beside the player at 960x640; Plexamp shows its wide layout and no column.** | 2027-01-01. The player must keep 320 points at the whole window's scale, not at its own part's, and the default column is at least 320 of the same |
 | P72 | **A skin stamped for a level below 18 had its queue beside the player; Plexamp keeps it below.** `delfts`, `field`, `tp-1`, `tt-yellow` | 2027-01-01. `PlexampSkinStage.resolveQueueAt` reads the stamp; one without a stamp still goes beside |
 | P63 | **Level 39: dotted names and right-to-left text.** Every player value also as `player.<name>`, `player.guestDj` (`""` here) and `{guestDjName}`; Hebrew and Arabic slide and are swept from their right | 2027-01-01 (#1392). A name with a dot of its own (`track.title`) has no `player.` form and is refused, as in Plexamp 5.1.0-beta.6, which also draws boxes for some Hebrew that NullPlayer draws in full. Found on the way: a text with `scroll` in a box of a set width was cut to it, so it never slid |

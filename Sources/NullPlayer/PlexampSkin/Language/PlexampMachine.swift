@@ -28,6 +28,8 @@ final class PlexampMachine {
     var externals: [String: PlexampValue] = [:]
     /// A queue entry by its position from 0 (`queue[i]`), for the program.
     var queueEntry: (Int) -> PlexampValue = { _ in .record([:]) }
+    /// An entry of one of the library's lists (`lists.shelf[i]`).
+    var listEntry: (String, Int) -> PlexampValue = { _, _ in .record([:]) }
     /// The cover, for `skin.art` and `skin.artArea`.
     var cover = PlexampCoverSampler(nil)
     private(set) var actions: [PlexampAction] = []

@@ -793,6 +793,7 @@ final class PlexampRenderer {
         case "cover", "", "artist": return content.cover
         case "item", "itemArtist":
             return content.cover(of: n.source)
+        case "picked": return content.picked.cover
         case "source", "addedBy", "roomHost", "partyQr": return nil
         default:
             if key.hasPrefix("roomListener") { return nil }
