@@ -72,7 +72,10 @@ struct PlexampFrameSnapshot {
         for scene in [scene, stage.lastBelow].compactMap({ $0 }) {
             scene.visit { n in
                 if !n.links.isEmpty {
-                    links[PlexampRenderer.key(n)] = n.drawnLinks.map { ($0.link, $0.rect, n.links[$0.link].field.action) }
+                    // None for a text this frame had no need to draw again, as in a `feedback` that has settled.
+                    if n.drawnLinks.isEmpty { stage.renderer.bind(n) }
+                    let places = n.drawnLinks.isEmpty ? stage.renderer.linkPlaces(n) : n.drawnLinks
+                    links[PlexampRenderer.key(n)] = places.map { ($0.link, $0.rect, n.links[$0.link].field.action) }
                 }
                 for key in ["label", "action"] where (n.node.properties[key] as? String)?.hasPrefix("=") == true {
                     stage.renderer.bind(n)

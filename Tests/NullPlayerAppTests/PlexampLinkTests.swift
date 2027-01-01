@@ -269,6 +269,15 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(snapshot.action(at: CGPoint(x: album.midX, y: album.midY), in: before), .showAlbum)
     }
 
+    /// A text whose picture was kept, so that this frame didn't draw it, is pressed all the same.
+    func testALinkThatWasNotDrawnAgainIsStillHit() throws {
+        let stage = try stage([text("{artist}", ["links": true])])
+        try draw(stage)
+        let n = try firstText(stage), place = try XCTUnwrap(n.drawnLinks.first?.rect)
+        n.drawnLinks = []
+        XCTAssertEqual(try XCTUnwrap(PlexampFrameSnapshot(stage)).action(at: CGPoint(x: place.midX, y: place.midY), in: n), .showArtist)
+    }
+
     /// A linked text that slides under the pointer is hit where the hovered slide drew its link, not where a resting one would put it.
     func testALinkIsHitWhereTheHoveredSlideDrawsIt() throws {
         let style: [String: Any] = ["position": "absolute", "left": 0, "top": 0, "width": 120, "height": 30]

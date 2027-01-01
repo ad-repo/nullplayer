@@ -361,6 +361,7 @@ final class PlexampScene {
         style.wrapsEvenly = node.properties["wrap"] as? String == "even"
         style.fallback = node.properties["fallback"] as? String
         scene.textStyle = style
+        scene.drawnLinks = []
         // Plexamp drops the spaces at both ends, as an empty field leaves them (`scripts/probes/spaces.json`).
         func filled(_ content: PlexampSkinContent) -> String {
             node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words).trimmingCharacters(in: .whitespacesAndNewlines)
