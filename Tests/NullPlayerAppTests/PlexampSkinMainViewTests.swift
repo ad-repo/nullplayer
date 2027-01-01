@@ -181,6 +181,7 @@ final class PlexampSkinMainViewTests: XCTestCase {
             return n
         }
         XCTAssertGreaterThanOrEqual(drawn(ticks: 30), 30, "still at the display's rate")
-        XCTAssertEqual(drawn(ticks: 200), Double(PlexampSkinMainView.restFrames), accuracy: 4, "then it rests")
+        // A second at 60 frames a second, written here rather than read from `restFrames`, so a change to that constant fails.
+        XCTAssertEqual(drawn(ticks: 200), 60, accuracy: 4, "then it rests")
     }
 }
