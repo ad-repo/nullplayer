@@ -117,21 +117,25 @@ struct AIMPSkinExpression: Sendable, Equatable {
 
     /// `variables` keyed lowercased (`value`, `value1`…). Nil when a name is unknown, a divisor is
     /// zero or a call has the wrong arguments: the caller keeps the unshaped value.
-    func evaluate(variables: [String: Double]) -> Double? { Self.evaluate(root, variables) }
+    ///
+    /// `unboundReadsZero`: a name not in `variables` reads as 0 instead of failing the whole expression.
+    func evaluate(variables: [String: Double], unboundReadsZero: Bool = false) -> Double? {
+        Self.evaluate(root, variables, unboundReadsZero)
+    }
 
-    private static func evaluate(_ node: Node, _ variables: [String: Double]) -> Double? {
+    private static func evaluate(_ node: Node, _ variables: [String: Double], _ unboundReadsZero: Bool) -> Double? {
         switch node {
         case .number(let number): return number
-        case .variable(let name): return variables[name]
-        case .not(let inner): return evaluate(inner, variables).map { $0 == 0 ? 1 : 0 }
-        case .negate(let inner): return evaluate(inner, variables).map { -$0 }
+        case .variable(let name): return variables[name] ?? (unboundReadsZero ? 0 : nil)
+        case .not(let inner): return evaluate(inner, variables, unboundReadsZero).map { $0 == 0 ? 1 : 0 }
+        case .negate(let inner): return evaluate(inner, variables, unboundReadsZero).map { -$0 }
         case .binary(let op, let lhs, let rhs):
-            guard let left = evaluate(lhs, variables), let right = evaluate(rhs, variables) else { return nil }
+            guard let left = evaluate(lhs, variables, unboundReadsZero), let right = evaluate(rhs, variables, unboundReadsZero) else { return nil }
             return op.apply(left, right)
         case .call(let name, let argumentNodes):
             var args: [Double] = []
             for argument in argumentNodes {
-                guard let value = evaluate(argument, variables) else { return nil }
+                guard let value = evaluate(argument, variables, unboundReadsZero) else { return nil }
                 args.append(value)
             }
             switch (name, args.count) {
@@ -232,11 +236,10 @@ struct AIMPSkinExpression: Sendable, Equatable {
             return next(["not"]) != nil ? .not(operand) : operand
         }
 
+        /// Left to right, a comparison's 0 or 1 against the next: Luminescence shows its playlist's
+        /// backing by `Value1 = Value2 =Value3`.
         mutating func comparison() -> Node? {
-            guard let left = sum() else { return nil }
-            guard let op = next([.equal, .notEqual, .less, .greater, .lessOrEqual, .greaterOrEqual]) else { return left }
-            guard let right = sum() else { return nil }
-            return .binary(op, left, right)
+            chain([.equal, .notEqual, .less, .greater, .lessOrEqual, .greaterOrEqual]) { $0.sum() }
         }
 
         mutating func sum() -> Node? { chain([.add, .subtract]) { $0.product() } }
@@ -261,6 +264,9 @@ struct AIMPSkinExpression: Sendable, Equatable {
                 // The empty text, as a text read as a value reads it (`AIMPSkinDataflow.textValue`): Soot's
                 // one-line title shows on `Value = ''` while the track has no artist.
                 case "''": return .number(AIMPSkinDataflow.textValue(""))
+                // An operator or delimiter where an operand is required: not a name, so no read of 0.
+                case ",", ")": return nil
+                case _ where Operator(rawValue: token) != nil: return nil
                 default: return Double(token).map { .number($0) } ?? .variable(token)
                 }
             }

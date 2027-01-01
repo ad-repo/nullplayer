@@ -121,7 +121,8 @@ measuring budget applies unchanged: § *Do not over-measure*.
   - What a press, drag or wheel notch does is the target's (`AIMPSkinTarget`): `Kind.isDraggable`,
     `Kind.passesDragsThrough`, `Kind.movesWindow` (a display's or panel's `PopupMenu` is its
     right-click menu, a left press there moving the form: AIMP 5.40 opens one on the left button
-    only on a `Button` or `Switch`), and `AIMPSkinStep`, a counter key's or tab selector's `Expression`
+    only on a `Button` or `Switch`; a text's lets the press through to a key under it,
+    `AIMPSkinTarget.pressed`, as 21 skins label a menu key, #1379), and `AIMPSkinStep`, a counter key's or tab selector's `Expression`
     compiled once and sorted by what the wheel does with it (`ScrollDelta` is the notches, a click one). The
     view's mouse code (`AIMPSkinMainView+Mouse.swift`) dispatches on them; it reads no expression text.
   - The skin's own playlist forms, in a window or docked in the deck, and library forms docked in

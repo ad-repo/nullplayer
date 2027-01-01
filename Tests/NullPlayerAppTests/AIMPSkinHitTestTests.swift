@@ -26,6 +26,66 @@ final class AIMPSkinHitTestTests: XCTestCase {
         XCTAssertEqual(AIMPSkinTarget.topmost([options, about], at: CGPoint(x: 285, y: 134))?.name, "About", "no picture: its rect")
     }
 
+    /// A left press on a text with a `PopupMenu` reaches the key under it, a right click the text (J.R
+    /// Black on Black's menu keys, #1379), whatever `Action` the text has; on one with no key under it, or on a panel, neither passes.
+    @MainActor func testALeftPressGoesThroughALabelToTheKeyUnderIt() throws {
+        func menu(_ x: Int) -> String {
+            #"<property name="PopupMenu" value="pmMain"/><property name="PlaceInfo" margins="\#(x),0,0,0" Size="40,20"/>"#
+        }
+        func key(_ x: Int) -> String {
+            #"<control class="Button" name="Key\#(x)"><properties><property name="Bindings"><link Source="acPlayerPlay" TargetPin="Action"/></property><property name="PlaceInfo" margins="\#(x),0,0,0" Size="40,20"/></properties></control>"#
+        }
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="250,20"/></properties>
+          <controls>\(key(0))\(key(100))\(key(150))\(key(200))
+            <control class="TextDisplay" name="Open"><properties><property name="Caption" value="Open"/>\(menu(0))</properties></control>
+            <control class="TextDisplay" name="Bare"><properties><property name="Caption" value="Bare"/>\(menu(50))</properties></control>
+            <control class="TextDisplay" name="View"><properties><property name="Caption" value="View"/><property name="Bindings"><link Source="acPlayerStop" TargetPin="Action"/></property>\(menu(150))</properties></control>
+            <control class="TextDisplay" name="Info"><properties><property name="Caption" value="Info"/><property name="Bindings"><link Source="acPlayerStop" SourcePin="Action" TargetPin="ContextMenu"/></property><property name="PlaceInfo" margins="200,0,0,0" Size="40,20"/></properties></control>
+            <control class="Panel" name="Cover"><properties>\(menu(100))</properties></control>
+          </controls>
+        </item></items></layout>
+        """)
+        let frame = try XCTUnwrap(AIMPSkinRenderer.frame(skin, size: CGSize(width: 250, height: 20), form: nil,
+                                                         host: AIMPSkinHostState(), state: AIMPSkinState()))
+        XCTAssertEqual(frame.target(at: CGPoint(x: 20, y: 10))?.name, "Key0")
+        XCTAssertEqual(frame.rightTarget(at: CGPoint(x: 20, y: 10))?.name, "Open")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 70, y: 10))?.kind, .face, "no key under it: the window moves")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 120, y: 10))?.name, "Cover", "a panel covers its key")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 170, y: 10))?.name, "Key150", "the key's action, not the text's")
+        XCTAssertEqual(frame.target(at: CGPoint(x: 220, y: 10))?.name, "Key200", "a text with only a right-click of its own")
+        XCTAssertEqual(frame.rightTarget(at: CGPoint(x: 220, y: 10))?.name, "Info")
+    }
+
+    /// A clear button drawn above a label does not take a left press meant for the label: only keys beneath it count.
+    func testALeftPressOnALabelIgnoresAClearKeyAboveIt() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 40 * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        var label = AIMPSkinTarget(control: .init(value: 1), name: "Title", kind: .action(.mainAbout), rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+        label.isLabel = true
+        var button = AIMPSkinTarget(control: .init(value: 2), name: "Clear", kind: .action(.options), rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+        button.pixels = AIMPAlphaMask(try XCTUnwrap(context.makeImage()))
+
+        XCTAssertEqual(AIMPSkinTarget.pressed([label, button], at: CGPoint(x: 20, y: 10))?.name, "Title",
+                       "a clear button above the label is not a key under it")
+    }
+
+    /// A label over a seek bar with no key beneath it keeps its own press: only keys under a label take its click.
+    func testALeftPressOnALabelOverASeekBarWithNoKeyKeepsTheLabel() {
+        var label = AIMPSkinTarget(control: .init(value: 1), name: "Title", kind: .action(.mainAbout), rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+        label.isLabel = true
+        let seek = AIMPSkinTarget(control: .init(value: 2), name: "Seek", kind: .seek, rect: CGRect(x: 0, y: 0, width: 40, height: 20))
+
+        XCTAssertEqual(AIMPSkinTarget.pressed([seek, label], at: CGPoint(x: 20, y: 10))?.name, "Title",
+                       "a seek bar beneath a label is not a key under it")
+        let key = AIMPSkinTarget(control: .init(value: 3), name: "Key", kind: .playlistStep(rows: 1, maxTop: 1), rect: seek.rect)
+        XCTAssertEqual(AIMPSkinTarget.pressed([key, label], at: CGPoint(x: 20, y: 10))?.name, "Key", "a scroll key is one")
+        let panel = AIMPSkinTarget(control: .init(value: 4), name: "Panel", kind: .face, rect: seek.rect)
+        XCTAssertEqual(AIMPSkinTarget.pressed([key, panel, label], at: CGPoint(x: 20, y: 10))?.name, "Title", "a key a panel covers")
+    }
+
     /// A scroll view's own area takes the wheel but no click: a press on its bare face reaches no
     /// target (the window moves), one on a key in it the key.
     func testAClickOnAScrollViewsBareFaceReachesNoTarget() {

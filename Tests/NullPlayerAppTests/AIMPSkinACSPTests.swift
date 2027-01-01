@@ -526,12 +526,12 @@ final class AIMPSkinACSPTests: XCTestCase {
         XCTAssertNotNil(skin.images["mainclient.img"]?.stretchColumns, "`tlc` and `trc` as `TLC` and `TRC`")
         XCTAssertEqual(skin.images["playbtn.img"]?.frameCount, 4)
 
-        XCTAssertThrowsError(try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
+        let strip = try AIMPSkinLoader.load(data: Self.package(version: 3, entries: [
             ("main.ini", ini), ("MainLayout.xml", layout), ("MainClient.bmp", Self.solid(width: 40, height: 20)),
             ("Strip.bmp", Self.solid(width: wide, height: 1)),
-        ]))) { error in
-            XCTAssertEqual((error as? AIMPSkinFinding)?.code, .imageTooLarge, "one frame that wide")
-        }
+        ]))
+        XCTAssertNil(strip.images["strip.img"], "one frame that wide is left out")
+        XCTAssertTrue(strip.findings.contains { $0.code == .imageTooLarge })
     }
 
     func testVersion3TakesItsLayoutFromItsFilesAndSaysWhyNot() throws {

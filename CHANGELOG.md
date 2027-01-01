@@ -45,6 +45,15 @@
 - **Bento and Big Bento:** the dividers between the player, the song info and the playlist can be dragged, and
   Big Bento's song info is no longer cut off at the bottom. The song title no longer runs past its display's edge (#1349).
 - **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
+- **AIMP skins:**
+  - Clocks stay inside their frames. Clocks in Luminescence, Kvadro, Magmatic 2 and Andro AIO ran off to the right of theirs (#1383).
+  - Luminescence's playlist panel is filled in; it had a see-through square (#1383).
+  - J.R ThunderStorm's right edge is whole. It had two gaps beside the playlist (#1380).
+  - JD_Vifaru opens. One oversized picture kept the whole skin from loading (#1381).
+  - The playing title is no longer written over other text in skins that ask for none there, such as Pandemic AIO
+    Simple's header (#1385).
+  - Text on a menu button opens the button's menu: Open, Edit, Options, View and Help in J.R Black on Black, and the
+    equalizer presets in many others. A click on the text moved the window, or opened Finder on View (#1379).
 - **AIMP skins:** labels and pages stay in their places (#1352):
   - A label too long for its box ends in "..." as it does in AIMP. It ran over what was beside it, such as the
     last frequencies of Groover's equalizer.
