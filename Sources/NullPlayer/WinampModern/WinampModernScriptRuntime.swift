@@ -605,6 +605,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
             if inserted {
                 eventsBeingDispatched.remove(key)
                 settleGeometryIfNeeded()
+                announcePendingVolumeChanges()
             }
         }
         try body()
@@ -664,9 +665,33 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
 
     static func volumeLevel(_ volume: Double) -> Int32 { Int32(max(0, min(255, volume * 255))) }
 
-    /// Record a volume a skin's own `setVolume` announced. Taken from `host.volume`, not the level
-    /// the skin passed, so the poll's reading of the same volume compares equal after a float round trip.
-    func noteVolumeAnnounced() { announcedVolume = Self.volumeLevel(host.volume) }
+    /// Levels set by a skin's own `setVolume`, waiting for the running handler to return.
+    private var pendingVolumeAnnouncements: [Int32] = []
+
+    /// Announce a skin's own `setVolume`, **after** the handler that called it. Winamp 5.9.2 does, and a
+    /// mute is written against it: Quinto Black CT calls `setVolume(0)` and only then sets the flag that
+    /// tells its `onVolumeChanged` the change was its own. Announced from inside the call, the skin took
+    /// its mute for the user moving the volume, forgot it was muted, and the next click saved 0 as the
+    /// level to return to.
+    ///
+    /// A `setVolume` inside `onVolumeChanged` is not announced, or the two would go round forever.
+    func announceOwnVolumeChange(_ level: Int32) {
+        // From `host.volume`, not `level`, so the poll's reading of the same volume compares equal after
+        // a float round trip.
+        announcedVolume = Self.volumeLevel(host.volume)
+        guard !eventsBeingDispatched.contains(where: { $0.event == Self.volumeChangedEvent }) else { return }
+        pendingVolumeAnnouncements.append(level)
+        if !isDispatchingEvent { announcePendingVolumeChanges() }
+    }
+
+    private func announcePendingVolumeChanges() {
+        while !pendingVolumeAnnouncements.isEmpty {
+            let level = pendingVolumeAnnouncements.removeFirst()
+            _ = try? dispatchSystem(event: Self.volumeChangedEvent, arguments: [.integer(level)])
+        }
+    }
+
+    private static let volumeChangedEvent = "onvolumechanged"
 
     /// Announce a volume change made outside the skin — the menu bar, a keyboard shortcut, another
     /// window — so a readout the skin drives from `onVolumeChanged` does not sit on a stale number.
@@ -674,7 +699,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         let level = Self.volumeLevel(host.volume)
         guard level != announcedVolume else { return }
         announcedVolume = level
-        _ = try? dispatchSystem(event: "onvolumechanged", arguments: [.integer(level)])
+        _ = try? dispatchSystem(event: Self.volumeChangedEvent, arguments: [.integer(level)])
     }
 
     var geometrySettle = WinampModernGeometrySettle()
@@ -766,6 +791,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
                 borrowedOrigin.forget()
                 drainPendingScripts()
                 settleGeometryIfNeeded()
+                announcePendingVolumeChanges()
             }
         }
         var executed = 0

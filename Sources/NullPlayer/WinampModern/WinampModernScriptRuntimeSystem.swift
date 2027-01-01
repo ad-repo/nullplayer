@@ -285,10 +285,7 @@ extension WinampModernScriptRuntime {
         table.add("setvolume", 1) { runtime, call in
             let level = Int32(UInt8(truncatingIfNeeded: call.arguments[0].integerValue))
             runtime.host.volume = Double(level) / 255
-            runtime.noteVolumeAnnounced()
-            // The change is what a skin listens for. Re-entrancy is bounded by the dispatch guard, so
-            // a handler that sets the volume again cannot recurse.
-            _ = try? runtime.dispatchSystem(event: "onvolumechanged", arguments: [.integer(level)])
+            runtime.announceOwnVolumeChange(level)
             runtime.postPosition(level, to: .volume)
             return .null
         }

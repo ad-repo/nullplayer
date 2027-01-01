@@ -563,7 +563,7 @@ By area:
 | `onLeftButtonDblClk` | yes (Phase 24) | `mouseDown` with `clickCount == 2` |
 | `onMouseWheelUp` / `onMouseWheelDown` | yes | **two** arguments, dispatched at the **layout** — see `reference/scripting.md` → *The mouse wheel is a layout event*. NullPlayer's own colour-theme list and playlist holder take the wheel first |
 | mouse down/up/click/move, `onEnterArea`/`onLeaveArea`, `onRightButtonUp` | yes | with the click's x/y |
-| `onVolumeChanged` | yes | `setVolume`, and any change made outside the skin — **once each**. The window's poll compares against `announcedVolume`, which `setVolume` writes too, so a skin's own change is never announced a second time (Alpha Media Player X5, 2026-10-21; see *A write that changes nothing is not an event*) |
+| `onVolumeChanged` | yes | `setVolume`, and any change made outside the skin — **once each**, and a skin's own `setVolume` only **after the handler that called it returns** (#1412). The window's poll compares against `announcedVolume`, which `setVolume` writes too, so a skin's own change is never announced a second time (Alpha Media Player X5, 2026-10-21; see *A write that changes nothing is not an event*) |
 | `onPostedPosition`, `onSetPosition`, `onTargetReached`, `onAction`, `onEqFreqChanged`, `onGetCancelComponent` | yes | a drag on an `EQ_BAND` slider reads the position **before** the host drive syncs the slider's `value`; read after, `notePosition` saw no move and never sent `onSetPosition`, so GoldenBeauty's bars ignored a drag (B339) |
 | `onToggle` | yes | from `setActivated` **when the activation actually changes** (B111) **and, since Phase 33, from a user click**: a togglebutton flips its own `activated` and then notifies, as in Wasabi. Until then the only sender was a script talking to itself, so a togglebutton a person clicked was inert however completely the skin implemented it — multipass's bottom drawer opens from this event and from nothing else. `setActivatedNoCallback` is the deliberate silent write **for a state that moved**; an unchanged `setActivated` sends nothing at all, and that is what lets a skin call it from inside the very event its own handler answers. Dispatching it unconditionally is how Itemskin came up silent — see *A write that changes nothing is not an event* below. A `cfgattrib`-bound control is excluded: the stored preference *is* its state, and it has `onDataChanged` as its route |
 | `onActivate(activated)` | yes (B32) | the **indicator's** event, not `onToggle`'s twin: raised whenever a button's activation changes, whoever changed it — and **only** when it changes (B111). Sent from `toggleActivation`, `setActivated` (never `setActivatedNoCallback`), a `cfgattrib` write — and, unlike `onToggle`, a bound control is **not** excluded, because for it the stored preference *is* the activation. A `cfgattrib` write reaches every object bound to that attribute, since a skin declares the same switch once per layout. It had no sender at all before, so no skin could show a toggle's state: mmd3 gives Crossfade/Shuffle/Repeat identical `image` and `activeImage` and does the whole indication with six `ghost="1"` layers at `activated * 255`. 8 of the 30 skins installed when this was measured declare a handler. A change made **outside** the skin (NullPlayer's Playback menu, a restored session) arrives through `refreshBridgedConfigState()` on `.audioPlaybackOptionsChanged` — an indicator is written once and never polled |
@@ -615,8 +615,21 @@ guard on the echo; any `onVolumeChanged` arriving unguarded while muted is read 
 volume, and the skin un-mutes. The window's playback poll kept its own last-posted volume, which
 `setVolume` never updated, so the poll announced the skin's change a second time on its next tick and
 the mute undid itself within a second. The last announced level is now `announcedVolume` on the
-runtime, one per skin: `setVolume` records it (`noteVolumeAnnounced`) and the poll goes through
+runtime, one per skin: `setVolume` records it (`announceOwnVolumeChange`) and the poll goes through
 `announceVolumeIfChanged`.
+
+**And it is announced after the handler, not inside `setVolume`** (#1412, measured 2026-12-31 in Winamp
+5.9.2: both skins below mute, restore, mute and restore). Quinto Black CT's `mute_seek.m`:
+
+```
+buttonMute.onToggle(on) { …; setVolume(0); …; setPrivateInt("Quinto","mute_button_pressed",TRUE); }
+onVolumeChanged(v) { if (mute_button_pressed == 0 && muted) { muted = FALSE; … } mute_button_pressed = FALSE; }
+```
+
+Announced from inside the call, the flag was not set yet: the skin took its own mute for the user moving
+the volume and forgot it was muted, and the next click saved 0 as the level to restore. GrayZ's handler
+stores `getVolume()` the same way (B381). `announceOwnVolumeChange` keeps the level until the outermost
+dispatch has unwound. A `setVolume` from inside `onVolumeChanged` is still not announced.
 
 **Script events callable as methods.** A script may invoke one of its own handlers directly to reuse
 it (`slidercb.onSetPosition(slidercb.getPosition())`). Only events with a known arity are callable —

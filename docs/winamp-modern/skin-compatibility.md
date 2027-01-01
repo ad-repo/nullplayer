@@ -491,7 +491,7 @@ this skin at all — usually because the skin predates the feature, not because 
 | **Grafika**<br>`grafika.wal` | Twan Verstegen | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `wasabi.frame.basetexture` |
 | **Graviton**<br>`-Graviton-.wal` | Infinil-Daniel Mauch | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `component.basetexture` |
 | **Graviton**<br>`Graviton.wal` | Infinil-Daniel Mauch | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
-| **GrayZ**<br>`Metaskins_net_-_GrayZ.wal` | VAG - Design -- Flo - XML + Scripting | B<br><sub>provisional</sub> | Fully skinned | open: B381 (the skin's `onVolumeChanged` stores 0 during its own mute) |
+| **GrayZ**<br>`Metaskins_net_-_GrayZ.wal` | VAG - Design -- Flo - XML + Scripting | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Green Dream**<br>`GreenDream.wal` | David Serrano | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **GREEN MACHINE**<br>`Green_Machine.wal` | Mike Ludwig | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Grind**<br>`The_Official_Grind_Winamp_3_Skin.wal` | Petrol Designs | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `win.center` |

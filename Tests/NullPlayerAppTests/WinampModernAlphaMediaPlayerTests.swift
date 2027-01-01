@@ -40,6 +40,33 @@ final class WinampModernAlphaMediaPlayerTests: XCTestCase {
         XCTAssertEqual(runtime.announcedVolume, WinampModernScriptRuntime.volumeLevel(runtime.host.volume))
     }
 
+    /// Winamp 5.9.2 tells a skin of its own `setVolume` once the handler that called it is done. Quinto
+    /// Black CT's mute sets the flag its `onVolumeChanged` reads on the line **after** `setVolume(0)`.
+    func testSetVolumeIsAnnouncedAfterTheHandlerThatCalledIt() throws {
+        let (runtime, _) = try makeRuntime()
+        runtime.recordsDispatchedEventsForTesting = true
+        func announced() -> [Int32] {
+            runtime.dispatchedSystemEventsForTesting.filter { $0.event == "onvolumechanged" }
+                .compactMap { $0.arguments.first?.integerValue }
+        }
+        func setVolume(_ level: Int32) throws {
+            _ = try runtime.invokeSystem(method: "setvolume", arguments: [.integer(level)],
+                                         program: Self.emptyProgram())
+        }
+        try runtime.withSimulatedEventForTesting {
+            try setVolume(0)
+            XCTAssertEqual(runtime.host.volume, 0, "the volume itself moves at once")
+            XCTAssertEqual(announced(), [], "the handler is still running")
+            try setVolume(51)
+        }
+        XCTAssertEqual(announced(), [0, 51], "each change once, in order")
+        runtime.announceVolumeIfChanged()
+        XCTAssertEqual(announced(), [0, 51], "and the window's poll does not repeat it")
+
+        try setVolume(102)
+        XCTAssertEqual(announced(), [0, 51, 102], "outside a handler there is nothing to wait for")
+    }
+
     // MARK: - Fixtures
 
     private func move(_ lever: WasabiObject, toY y: Int32, _ runtime: WinampModernScriptRuntime,
