@@ -80,8 +80,10 @@ extension AIMPSkinDataflow {
         case .file(let template):
             let link = control.bindings.links.first { $0.pin == "FileInfo" && $0.target == "DisplayValue" }
             // Stopped, there is no playing file to describe: AIMP draws A4 Negative's
-            // `%IF(%E,%E,URL) · %H · …` line not at all, not "URL · · ·".
-            if link?.source == "prvPlayingFileInfo", host.player.playState == .stopped { return "" }
+            // `%IF(%E,%E,URL) · %H · …` line not at all, not "URL · · ·", nor SplashX's `%E I %S`. One that
+            // names no field is words, shown all the same (J.R Black on Black's list, `@Lng:75;`).
+            if link?.source == "prvPlayingFileInfo", host.player.playState == .stopped,
+               AIMPSkinTemplate.fieldNames(in: template).contains(where: { !$0.isCall && !$0.name.isEmpty }) { return "" }
             let text = AIMPSkinTemplate.format(template, host: host)
             guard let link else { return text }
             return Self.shapedFileText(text, through: link)

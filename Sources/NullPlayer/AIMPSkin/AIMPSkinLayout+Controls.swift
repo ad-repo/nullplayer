@@ -320,7 +320,7 @@ extension AIMPSkinLayout {
             return (.frame(min(max(state, 0), frames - 1)), [])
         case .time(let digits):
             let link = control.bindings["DisplayValue"]
-            var seconds = max(0, AIMPSkinFormat.integer(link.map { flow.value(of: $0) } ?? Double(host.player.elapsedSeconds)))
+            var seconds = AIMPSkinFormat.integer(link.map { flow.value(of: $0) } ?? Double(host.player.elapsedSeconds))
             // A clock (`prvSystemTime`) reads hours and minutes where a track time reads minutes and
             // seconds: in fewer than eight places, its minutes of the day, so 14:05 is not 05:00.
             if case .player(.timeOfDay)? = link?.read, (digits.places ?? 0) < 8 { seconds /= 60 }

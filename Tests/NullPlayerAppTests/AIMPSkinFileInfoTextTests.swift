@@ -5,13 +5,13 @@ import XCTest
 /// link has an `Expression` (AIMP 5.40 shows Sony Media Tower's `%IN` through `Value MOD 10000` as 1,
 /// where `%IN` alone reads "01").
 final class AIMPSkinFileInfoTextTests: XCTestCase {
-    private func text(expression: String?, playState: AIMPSkinPlayerSnapshot.PlayState = .playing) throws -> String {
+    private func text(expression: String?, format: String = "%IN", playState: AIMPSkinPlayerSnapshot.PlayState = .playing) throws -> String {
         let shaped = expression.map { #" Expression="\#($0)""# } ?? ""
         let main = """
         <layout><items><item name="Body"><properties><property name="Size" value="120,60"/>
           <property name="Color" value="-1"/></properties><controls>
           <control class="TextDisplay" name="Count"><properties><property name="Bindings">
-            <link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="DisplayValue"\(shaped) TextFormat="%IN"/>
+            <link Source="prvPlayingFileInfo" SourcePin="FileInfo" TargetPin="DisplayValue"\(shaped) TextFormat="\(format)"/>
           </property><property name="PlaceInfo" margins="0,0,0,0" Size="40,20"/></properties></control>
         </controls></item></items></layout>
         """
@@ -33,6 +33,10 @@ final class AIMPSkinFileInfoTextTests: XCTestCase {
     func testAStoppedPlayerDescribesNoFile() throws {
         XCTAssertEqual(try text(expression: nil, playState: .stopped), "")
         XCTAssertEqual(try text(expression: nil, playState: .paused), "01")
+        XCTAssertEqual(try text(expression: nil, format: "I %IN", playState: .stopped), "", "SplashX's %E I %S: its words go too")
+        XCTAssertEqual(try text(expression: nil, format: "Main Menu", playState: .stopped), "Main Menu", "no field: words")
+        XCTAssertEqual(try text(expression: nil, format: "%Up(Main Menu)", playState: .stopped), "MAIN MENU", "a call names no field: words")
+        XCTAssertEqual(try text(expression: nil, format: "50% off", playState: .stopped), "50% off", "a % naming no field is words")
     }
 
     /// Analogue's track counter under its cover (`INF_TrackIndex`): the playing row's `%Index` over the

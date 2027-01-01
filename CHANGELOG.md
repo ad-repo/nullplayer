@@ -74,6 +74,10 @@
 - **Bento and Big Bento:** the dividers between the player, the song info and the playlist can be dragged, and
   Big Bento's song info is no longer cut off at the bottom. The song title no longer runs past its display's edge (#1349).
 - **Winamp Modern:** the song title is centred in its display, where it sat 5 px too far right (#1349).
+- **AIMP skins:** closer to AIMP in three more places (#1404):
+  - The time left has its minus sign, as in `-00:50`, in the 90 or so skins that show it and have room for it.
+  - Fixed labels show while nothing plays. The side lists in J.R Black on Black and J.R ThunderStorm were only icons.
+  - CYBERWAVE, Nexus, Singularity, ICS AIO and Antares keep their size. Dragging an edge only added empty space.
 - **AIMP skins:** windows open and size as they should:
   - iTunes10 and 35 other skins open with room for about ten tracks. They opened too short to show one (#1377).
   - M5's Mini Player keeps its height, and shows the title once however wide it is (#1384).

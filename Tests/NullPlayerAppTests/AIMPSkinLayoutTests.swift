@@ -582,6 +582,36 @@ final class AIMPSkinLayoutTests: XCTestCase {
         XCTAssertEqual(try text(#"<property name="Template" value="%T"/>"#), AIMPSkinPlayerSnapshot.probe.title)
     }
 
+    /// A time counted down gives up its hours, then its minus, to fit its places (AIMP 5.40: AimpPotPlayer's
+    /// eight, Andro AIO's six, RealPlayer 10's five).
+    func testATimeLeftFitsItsPlaces() {
+        XCTAssertEqual([9, 8, 6, 5].map { AIMPSkinPainter.timeText(-50, places: $0) }, ["-00:00:50", "-00:50", "-00:50", "00:50"])
+        XCTAssertEqual([8, 6].map { AIMPSkinPainter.timeText(60, places: $0) }, ["00:01:00", "01:00"])
+        XCTAssertEqual(AIMPSkinPainter.timeText(0, places: 6), "00:00", "nothing playing")
+    }
+
+    /// A digit display with no `Digits` bound to the time left keeps its countdown's magnitude: the layout
+    /// carries the minus (-150 of 200 - 50), and the strip writes 150 as it does with declared places.
+    @MainActor func testADigitDisplayWithNoDigitsShowsTheTimeLeft() throws {
+        let skin = try AIMPScriptFixtures.skin(form: """
+        <layout><items><item class="LayoutContainer" name="Main">
+          <properties><property name="SizeMinimal" value="100,50"/></properties>
+          <controls><control class="DigitsDisplay" name="Left"><properties><property name="Bindings">
+            <link Source="prvPlayerState" SourcePin="TrackPositionRemaining" TargetPin="DisplayValue"/></property>
+            <property name="Skin" value="Left"/><property name="PlaceInfo" margins="0,0,0,0" Size="60,22"/></properties></control></controls>
+        </item></items></layout>
+        """, files: [("Left.img", AIMPTestProject.picture(10, 22, frames: 13))])
+        var host = AIMPSkinHostState()
+        (host.player.durationSeconds, host.player.elapsedSeconds) = (200, 50)
+        let layout = AIMPSkinLayout(flow: AIMPSkinDataflow(skin: skin, host: host, state: .init()))
+        let tree = try XCTUnwrap(layout.tree(size: CGSize(width: 100, height: 50)))
+        let control = try XCTUnwrap(layoutControl(named: "Left", in: tree.root))
+        guard case .digits(let value, let digits) = control.look else { return XCTFail("not a digit display") }
+        XCTAssertNil(digits.places)
+        XCTAssertEqual(value, -150)
+        XCTAssertEqual(AIMPSkinPainter.digitsNumber(value), 150)
+    }
+
     /// A time display hides its colons while its `Flashing` reads non-zero, the blink phase of what it
     /// is bound to, as AIMP 5.40 blinks them: 8-bit v21's `SleepTime` on the odd seconds of a sleep
     /// timer's countdown (`02:59:57`, `02 59 56`), steady with none; Glass_AIMP's clock twice a second.

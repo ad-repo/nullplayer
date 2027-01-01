@@ -340,14 +340,14 @@ enum AIMPSkinTemplate {
             // and the leading field's zero (AIMP 5.40, 11 s and 7,500 s: `00:00:11`, `125:00`; with
             // `Z`, `0:11` and `2:05:00`).
             case "time":
-                let seconds = AIMPSkinFormat.integer(value ?? 0)
+                let signed = AIMPSkinFormat.integer(value ?? 0), seconds = Int(clamping: signed.magnitude)
                 let spec = (args.first ?? "").split(separator: ";", omittingEmptySubsequences: false).map(String.init)
                 let separator = spec.count > 1 && !spec[1].isEmpty ? spec[1] : ":"
                 let skipsZero = spec.count > 2 && spec[2].uppercased().contains("Z")
                 let numbers = (spec.first ?? "MS").uppercased().hasPrefix("H") && !(skipsZero && seconds < 3_600)
                     ? [seconds / 3_600, seconds / 60 % 60, seconds % 60]
                     : [seconds / 60, seconds % 60]
-                return AIMPSkinFormat.joined(numbers, separator: separator, padFirst: !skipsZero)
+                return AIMPSkinFormat.sign(signed) + AIMPSkinFormat.joined(numbers, separator: separator, padFirst: !skipsZero)
             default: return nil
             }
         }
