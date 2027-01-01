@@ -20,6 +20,8 @@ final class PlexampSceneNode {
     var yoga: YGNodeRef?
     /// A `contain` node's children are laid out again inside the box it fits (`skins.md` § `contain`).
     fileprivate var innerRoot: YGNodeRef?
+    /// How the node was moved as it was drawn (`PlexampRenderer.applyTransform`), or would have been (`placeUndrawn`).
+    var drawnMove: PlexampDrawnMove?
 
     init(node: PlexampNode, entry: PlexampValue?) {
         self.node = node
@@ -33,6 +35,20 @@ final class PlexampSceneNode {
     /// tree is built whole before anything draws it.
     private(set) lazy var readsBackdrop: Bool = node.properties["backdropBlur"] != nil
         || node.blocks.values.contains { $0["backdropBlur"] != nil } || children.contains { $0.readsBackdrop }
+}
+
+/// A node's `translateX`/`translateY`, `rotate` (turns) and `scale` as drawn, about its centre.
+struct PlexampDrawnMove {
+    var by: CGPoint
+    var turns: CGFloat
+    var scale: CGFloat
+
+    /// From where layout put a node of `frame` to where it was drawn: a press follows a `rotate` only when `turned`.
+    func transform(about frame: CGRect, turned: Bool) -> CGAffineTransform {
+        CGAffineTransform(translationX: frame.midX + by.x, y: frame.midY + by.y)
+            .rotated(by: turned ? turns * 2 * .pi : 0).scaledBy(x: scale, y: scale)
+            .translatedBy(x: -frame.midX, y: -frame.midY)
+    }
 }
 
 /// A frame's tree: built from a skin's tree for its window, every runtime `when` decided, each repeat
@@ -228,8 +244,7 @@ final class PlexampScene {
         style.lineHeight = node.number("lineHeight", machine: machine)
         style.tracking = node.number("tracking", machine: machine) ?? 0
         style.align = (node.properties["align"] as? String) ?? "left"
-        style.lines = PlexampValue.whole(node.number("lines", machine: machine) ?? 0)
-        if node.properties["scroll"] is String { style.lines = 1 }
+        style.lines = node.lineLimit(machine: machine)
         style.textCase = node.properties["case"] as? String
         scene.textStyle = style
         let words = node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words)

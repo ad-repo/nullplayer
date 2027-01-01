@@ -127,6 +127,10 @@ grep PLEXAMP_LIVE /tmp/np.log | tail -3
 
 Confirm it took: `PLEXAMP_LIVE fps=… ms=…` every two seconds. A resting skin logs about 4 fps; skip a
 track to make one move. `dropped=` counts frames the pool had no free surface for; it should stay 0.
+`same=` counts frames that came out like the one before, and `gap=` is the longest wait between two, in ms: about 17 while anything moves.
+A gap near 300 in a song is the skin put to rest in the middle of it (#1386).
+Measured 2026-12-31, debug build on an M5, as a share of one core: Starline Terminal 113% playing (60 fps) and 34% paused (3.5 fps), iPod nano 85%
+and 27%. Resting after two identical frames instead of a second of them, they took about 77% and 50% playing, at 23–32 and 9–11 fps.
 Measured 2026-12-26 at 960×640 on a Retina screen: Glass 60 fps at 11.8 ms, Flow 12.8 ms, Lava 14.1 ms,
 Canon 13.4 ms (it was 37 ms before its backdrop was kept, below).
 
@@ -255,6 +259,9 @@ Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture
 | The desktop window's top inset is 28 window points, under the traffic lights: a `safe` node is padded clear of it, and the column pads its top by it; the side and bottom insets are 0. The window gives the skin these 28 whatever height the system's title bar is (`PlexampSkinStage.desktopTopInset`; 32 on current macOS) | `scripts/probes/probec.json` at 960x640 and 640x900 |
 | A skin worn while paused: `time` and `dt` stay 0, `realTime` and `changed` count from 0 as it goes on | `scripts/probes/probeg.json` at 5.4 s: 0, 0, 5.4, 5.4. A probe's layout style may not read an input (Plexamp shows the error over the window and keeps the last skin), and its expressions can't call `float()`: move a box by `translateX` instead |
 | A `seek` and a `volume` carry a knob centred on the value, past the track's end at either limit: 14 points across, or the node's height if that is less, on a 4-point track | Canon's 14 and 10 at 960x640; the volumes of Swiss (16 high), Glass 24, Datamosh 20, Ferro, Haight and Crossbar 28, Discovery 44 all 14; Lava (10 high) 10 |
+| A `text` is one line unless `lines` says more (`"lines": "2"` and 0 are one too), cut with "…"; a line feed is a space. With more, it breaks at spaces and between Chinese or Japanese characters only, never at a hyphen or slash, and a word wider than the box is cut on a line of its own | `scripts/probes/probew.json` at 960x640; Discovery's "COMM SPEC…", Instrument's "LO…" |
+| A tap follows `scale` and `translate`, its parents' too, and no `rotate`; a drag follows all three, 8 points round the node unless `dragMargin` says; `t.pos` is the key's middle; a click on a `drag` node runs `onRelease` once and `onDrag` never; a key under a `drag` node, or that is one, is a key | `scripts/probes/press.json`, `drag.json` and `drag2.json` at 960x640, clicked and dragged with `plexamp_click.swift` |
+| A number a part's `with` gives as words (`"o2": "0.0"`) is the number, as an `opacity` | a red box at `"opacity": "0.0"` isn't drawn; Vice Neon's keys |
 | Plexamp paints nothing while its window is covered | a blank dark capture behind another app; `oracle_capture.sh` brings it to the front |
 
 ### The reference skins

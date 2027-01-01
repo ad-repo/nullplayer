@@ -1,0 +1,313 @@
+{
+ "format": 0,
+ "name": "Probe",
+ "scale": false,
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 30,
+     "top": 50,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "Supercalifragilistic one two",
+      "lines": 3
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 200,
+     "top": 50,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "two Supercalifragilistic six",
+      "lines": 4
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 370,
+     "top": 50,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "well-known semi-detached",
+      "lines": 4
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 540,
+     "top": 50,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "A/B/C/D/E/F/G/H/I/J/K",
+      "lines": 3
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 710,
+     "top": 50,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "one\ntwo"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 30,
+     "top": 240,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "one\ntwo",
+      "lines": 2
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 200,
+     "top": 240,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "one two three four",
+      "lines": 0
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 370,
+     "top": 240,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "88:88:88:88",
+      "lines": 3
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 540,
+     "top": 240,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "日本語日本語日本語日本",
+      "lines": 3
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 710,
+     "top": 240,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "日本語日本語日本語日本"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 30,
+     "top": 430,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "one two three four",
+      "lines": "2"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 200,
+     "top": 430,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "one two three four five six seven",
+      "lines": 9
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 370,
+     "top": 430,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "two Supercalifragilistic",
+      "lines": 2
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 540,
+     "top": 430,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "one  two   three",
+      "lines": 3
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "fill": "#303080",
+    "style": {
+     "position": "absolute",
+     "left": 710,
+     "top": 430,
+     "width": 150,
+     "height": 170
+    },
+    "children": [
+     {
+      "type": "text",
+      "size": 30,
+      "color": "#ffffff",
+      "text": "a-b-c-d-e-f-g-h-i-j-k-l-m",
+      "lines": 3
+     }
+    ]
+   }
+  ]
+ },
+ "landscape": "root"
+}

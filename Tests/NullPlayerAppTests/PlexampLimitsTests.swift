@@ -27,6 +27,24 @@ final class PlexampLimitsTests: XCTestCase {
                                                     json: json.merging(["format": 0, "name": "Limits"]) { $1 }, root: nil))
     }
 
+    /// A skin published for a later level says which when it fails, and lists it as a problem when it loads all the same.
+    func testASkinForALaterLevelSaysSo() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        func load(_ level: Int, program: String) throws -> PlexampSkin {
+            let json: [String: Any] = ["format": 0, "name": "Later", "root": ["type": "box"], "program": program, "published": ["requires": level]]
+            try JSONSerialization.data(withJSONObject: json).write(to: file)
+            return try PlexampSkin(url: file)
+        }
+        let ours = PlexampSkin.engineLevel, broken = "void main() { nothing = 1.0; }"
+        XCTAssertThrowsError(try load(ours + 2, program: broken)) {
+            XCTAssertTrue("\($0)".contains("level \(ours + 2)") && "\($0)".contains("level \(ours)."), "\($0)")
+        }
+        XCTAssertThrowsError(try load(ours, program: broken)) { XCTAssertFalse("\($0)".contains("level"), "\($0)") }
+        XCTAssertEqual(PlexampPresentedSkin(skin: try load(ours + 2, program: "void main() {}")).problems.count, 1)
+        XCTAssertEqual(try load(ours, program: "void main() {}").fileProblems(), [])
+    }
+
     func testAFunctionThatCallsItselfEnds() throws {
         try onSkinThread {
             for body in ["return f(x + 1.0) + 1.0;", "return f(x) + f(x + 1.0);"] {

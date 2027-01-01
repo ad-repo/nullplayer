@@ -21,4 +21,18 @@ extension PlexampSceneNode {
         default: return node.properties["role"] as? String == "button"
         }
     }
+
+    /// The node's `drag` number, 1 for `true`; nil for one a drag doesn't take hold of (language.md § *Drags*).
+    var dragID: Int? {
+        (node.properties["drag"] as? NSNumber).map(\.intValue).flatMap { $0 >= 1 ? $0 : nil }
+    }
+
+    /// Whether a press on it does something, as a control or a drag.
+    var takesPress: Bool { isControl || dragID != nil }
+
+    /// Its frame and `dragMargin` points round it (8 unless given): where a drag takes hold of it.
+    var dragReach: CGRect {
+        let margin = (node.properties["dragMargin"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 8
+        return frame.insetBy(dx: -margin, dy: -margin)
+    }
 }

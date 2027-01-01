@@ -16,7 +16,8 @@ documents leave to be decoded.
 | The bundled skins | https://caldera.homes/music/skins/docs/demos/index.json | the corpus, `harness.md` |
 
 Read the spec, not the engine: never decompile or run Plexamp's or the site's engine
-(`docs/plexamp/phase-0-decision-record.md`). The target is level 35. What the spec has added
+(`docs/plexamp/phase-0-decision-record.md`). The target is level 35
+(`PlexampSkin.engineLevel`; raise it with the target). What the spec has added
 since, and the refresh of the local copies, is `plexamp-compatibility`'s.
 
 ## Containers
@@ -51,12 +52,19 @@ demos carry none.
   `alloy` is `out color metal` (`#079de8`).
 - **A uniform's number can be written as words**: Blades 360's `"metal": "1"` is 1 (its keys are silver in the
   gallery's picture, and green when it reads as 0). A name the machine knows still binds that variable first.
+- **An array keeps numbers, its elements their declared type** (`PlexampCoercion.element`): read as a plain number, a
+  `color` array's colour draws white (Hard Bop, #1388).
+- **Metal stops the app at a texture past 16,384 pixels a side**, whatever its area. Every picture asks
+  `PlexampValue.picture`, and a node turned in 3D that would be larger is drawn flat at a lower density.
 - **`data` arrays reach a shader as a picture read by place**, no blending between values (`PlexampRenderer.arrays`,
   `PlexampShaderRuntime.Input.rows`); 9 of the 101 skins use it (an analyzer, a scope, a cover's colours as a mesh).
   `<name>Size` is filled for a skin's own `images` too.
+- **`waveL` and `waveR` are the 576 samples sounding now** (`PlexampSkinAudio.wave`, a `WinampModernWaveformTap` on `.audioWaveform576DataUpdated`), at the
+  music's pace and up to a tap buffer late, scaled to the recent peak. Taken from the full-rate stereo feed, as the levels and `fft` are, they
+  changed ten times a second, and a scope stood still and jumped (#1386). They are 8-bit: a very quiet passage shows their steps.
 - **`bass_att`, `mid_att`, `treb_att` and `vol_att` (their mean) ease from frame to frame** (`PlexampSkinAudio.easeAttack`): the tap delivers a
   buffer as seldom as every 100 ms, and read as they came they stood still five frames in six and then jumped. The raw
-  `bass`, `mid`, `treb`, the wave and `fft` still change only with a buffer, and all read 0 once none has come for 0.15 s.
+  `bass`, `mid`, `treb` and `fft` still change only with a buffer, and all read 0 once none has come for 0.15 s.
 - **`requires`** in `published` is the engine level; the nano needs 34 (`volumeControl`).
 - **A particle's `size` is points**: a `line`'s width (Amp's waveform is 2, Apollonian's glow
   ribbon 7), a `circle`'s diameter (Bloom's pollen 12–30), a `square`'s side; a `path` or `icon`
@@ -92,6 +100,12 @@ demos carry none.
 - **A dial** (`PlexampDial`, measured in 5.1.0-beta.6): `detent` along a strip is in the skin's points, not the window's; a value
   moves by whole steps from where the drag began, and `dialTurn` by parts of one, one count for every dial, going on past `min`
   and `max`. The few points that make a press a drag turn nothing. A drag from a key on a dial turns the dial.
+- **A press finds a node where its `scale` and `translate` draw it, its parents' too, but not where a `rotate` does**: a turned
+  key is pressed on its box as it lies unturned. A `drag` follows the turn as well (`PlexampFrameSnapshot.placement`). `t.pos`
+  is always the key's middle, where layout put it. A `dial` strip in a scaled box still steps by the skin's points.
+- **`drag`** (`PlexampSkinMainView+Drag`): a press alone is held and let go, so `onRelease` runs for a click (Solitaire Amp plays by
+  it) and `onDrag` doesn't. By `onRelease`, `drag.held` is false and `drag.id` 0; `d` keeps the place, `uv` and speed. A key on a
+  `drag` node, or under one, keeps its press, and a drag from it moves nothing. What a node holds outside its box is no part of it.
 - **`opens` counts a covered window coming back into view too**, beside hidden and minimized ones, and not another app
   coming to the front (measured in 5.1.0-beta.6; `PlexampSkinHost.noteVisibility`).
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as

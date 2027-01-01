@@ -35,9 +35,13 @@ extension PlexampSkinMainView {
         let s = shown.layout.scale
         var children: [PlexampSkinAccessibilityElement] = []
         func add(_ root: PlexampSceneNode, origin: CGPoint, scroll: CGFloat, scrollsBox: ObjectIdentifier?, boxScroll: CGFloat) {
-            func visit(_ n: PlexampSceneNode, inBox: Bool) {
-                let inBox = inBox || ObjectIdentifier(n.node) == scrollsBox
-                defer { n.children.forEach { visit($0, inBox: inBox) } }
+            func visit(_ n: PlexampSceneNode, _ above: CGAffineTransform) {
+                let placement = shown.placement(of: n, turned: false).concatenating(above), frame = n.frame.applying(placement)
+                // A scrolled box's rows are drawn moved up by its scroll inside its own placement, so it is kept in that.
+                defer {
+                    let scrolled = ObjectIdentifier(n.node) == scrollsBox ? CGAffineTransform(translationX: 0, y: -boxScroll).concatenating(placement) : placement
+                    n.children.forEach { visit($0, scrolled) }
+                }
                 let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume" || n.type == "dial"
                 let rates = PlexampRatingWidget.isOne(n)
                 guard n.isControl, slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
@@ -48,8 +52,7 @@ extension PlexampSkinMainView {
                 let label = shown.text("label", of: n)?.nonEmpty ?? rowName
                     ?? (slider ? (n.type == "volume" ? "Volume" : n.type == "dial" ? "Dial" : "Seek") : nil)
                     ?? (rates ? "Rating" : nil) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
-                let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
-                let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
+                let view = NSRect(x: origin.x + frame.minX * s, y: origin.y + (frame.minY - scroll) * s, width: frame.width * s, height: frame.height * s)
                 guard view.intersects(CGRect(origin: .zero, size: flatSize)) else { return }
                 // Only what the window shows: a control on a face turned away, or under the Gatefold's cover, has no frame to read from.
                 let mid = CGPoint(x: view.midX, y: view.midY)
@@ -92,7 +95,7 @@ extension PlexampSkinMainView {
                 if let window { element.setAccessibilityFrame(window.convertToScreen(convert(shownRect(view), to: nil))) }
                 children.append(element)
             }
-            visit(root, inBox: false)
+            visit(root, .identity)
         }
         if let column = shown.layout.column {
             add(shown.scene.root, origin: shown.layout.player.origin, scroll: 0, scrollsBox: nil, boxScroll: 0)

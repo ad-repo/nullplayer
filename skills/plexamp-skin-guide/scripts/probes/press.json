@@ -1,0 +1,236 @@
+{
+ "format": 0,
+ "name": "Probe",
+ "scale": false,
+ "landscape": "root",
+ "program": "state float a, b, c, d, px, py, moves, rel, ru, rv, ends;\nvoid onTap(Tap t) {\n  if (t.node == nodes.na) { a += 1.0; }\n  if (t.node == nodes.nb) { b += 1.0; }\n  if (t.node == nodes.nc) { c += 1.0; }\n  if (t.node == nodes.nd) { d += 1.0; }\n  px = t.pos.x; py = t.pos.y;\n}\nvoid onDrag(Drag g) { moves += 1.0; }\nvoid onRelease(Drag g) { rel += 1.0; ru = g.uv.x; rv = g.uv.y; }\nvoid main() { if (drag.ended) { ends += 1.0; } }\n",
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 60,
+     "width": 200,
+     "height": 200
+    },
+    "fill": "#303080",
+    "scale": 0.5,
+    "children": [
+     {
+      "type": "box",
+      "style": {
+       "position": "absolute",
+       "left": 0,
+       "top": 0,
+       "width": 60,
+       "height": 60
+      },
+      "fill": "=a > 0.5 ? #00ff00 : #ff0000",
+      "as": "na",
+      "role": "button",
+      "label": "b"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 300,
+     "top": 60,
+     "width": 100,
+     "height": 100
+    },
+    "fill": "=b > 0.5 ? #00ff00 : #ff0000",
+    "translateX": 150,
+    "as": "nb",
+    "role": "button",
+    "label": "b"
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 60,
+     "top": 340,
+     "width": 80,
+     "height": 80
+    },
+    "fill": "=c > 0.5 ? #00ff00 : #ff0000",
+    "scale": 2,
+    "as": "nc",
+    "role": "button",
+    "label": "b"
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 300,
+     "top": 300,
+     "width": 160,
+     "height": 40
+    },
+    "fill": "=d > 0.5 ? #00ff00 : #ff0000",
+    "rotate": 0.25,
+    "as": "nd",
+    "role": "button",
+    "label": "b"
+   },
+   {
+    "type": "box",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 60,
+     "width": 200,
+     "height": 200
+    },
+    "fill": "#303080",
+    "scale": 0.5,
+    "children": [
+     {
+      "type": "box",
+      "style": {
+       "position": "absolute",
+       "left": 0,
+       "top": 0,
+       "width": 120,
+       "height": 120
+      },
+      "fill": "=drag.held ? #ffff00 : #ff00ff",
+      "drag": true,
+      "as": "ne"
+     }
+    ]
+   },
+   {
+    "type": "text",
+    "text": "tap {=a} {=b} {=c} {=d}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 300,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "pos {=px} {=py}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 328,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "drag {=drag.pos.x} {=drag.pos.y}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 356,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "uv {=drag.uv.x} {=drag.uv.y}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 384,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "start {=drag.start.x} {=drag.start.y}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 412,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "moves {=moves} released {=rel}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 440,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "rel uv {=ru} {=rv}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 468,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "vel {=drag.velocity.x} {=drag.velocity.y}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 496,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "id {=drag.id} ended {=ends}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 524,
+     "width": 380
+    }
+   },
+   {
+    "type": "text",
+    "text": "ne {=nodes.ne.x} {=nodes.ne.y} {=nodes.ne.w}",
+    "size": 18,
+    "color": "#ffffff",
+    "style": {
+     "position": "absolute",
+     "left": 560,
+     "top": 552,
+     "width": 380
+    }
+   }
+  ]
+ }
+}

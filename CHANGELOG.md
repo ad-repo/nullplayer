@@ -31,6 +31,17 @@
 - **Dials in Plexamp skins turn the right way.** A strip, such as Contact's lens rings, follows a drag along it, where it went
   the wrong way or didn't move. A ring steps as finely as its skin asks, a click wheel turns from its keys too, and a dial that
   rates the track does.
+- **Hard Bop** (Plexamp skin) no longer crashes NullPlayer in full screen, and prints its covers and titles in the cover's
+  colours, where they came out nearly white (#1388).
+- **Text in Plexamp skins stays on its line.** A label too long for its place is cut with "…", as in Plexamp, where NullPlayer ran it
+  on below. Vice Neon's clock no longer has a stray digit under it, and its keys show their own symbols (#1387).
+- **Plexamp skins you drag and play now work.** Solitaire Amp deals and moves its cards, and Vinyl's arm drops on the record where you
+  let it go, or lifts off to pause. Other skins with parts to drag answer the mouse too (#1390).
+- **Keys in Plexamp skins are pressed where they are drawn.** In Amp Hero and other skins that shrink or move their keys, a click
+  landed on another key or on none (#1389).
+- **Plexamp skins no longer stutter while music plays.** Starline Terminal's analyzer and blinking cursor stalled for up to a third of a
+  second at a time, as the skin was taken to be standing still. Other skins with a blocky or slow display run smoothly too. A skin's scope
+  now follows the music, where it stood still between ten updates a second (#1386).
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from
   behind another window, now does, where it animated each time.
 - **NullPlayer's other windows follow Plexamp skins.** They take the colours a skin takes from the cover, as the skin does (#1369).
@@ -70,6 +81,8 @@
   - A window keeps the size you gave it when you turn to another page, and stays maximized. Groover's window
     jumped to a different size on each page.
   - Red House's playlist sits right under the deck. A blank strip as tall as the cover split them while a cover showed.
+- **A Plexamp skin that can't be loaded says why.** Picking one that needs a newer Plexamp engine than NullPlayer
+  supports, or that is damaged, showed the default skin with no reason given (#1392).
 - **Player keys in Winamp Modern and Windows Media Player skins.** **B** and **Z** skip to the next and previous
   song there as in every other skin, and **Space**, **X**, **C**, **V**, **Return**, **S**, **R**, **L**, **E** and **P** work
   too. A skin's own keys, and those of a film or visualization it shows, still come first. In a Windows Media Player

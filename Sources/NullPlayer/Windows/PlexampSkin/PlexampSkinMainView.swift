@@ -53,7 +53,9 @@ final class PlexampSkinMainView: NSView {
         case seek(Hit)
         case volume(Hit)
         /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
-        case dial(Hit, last: CGPoint, isTurning: Bool)
+        case dial(Hit, last: NSPoint, isTurning: Bool)
+        /// A node with `drag` held (`PlexampSkinMainView+Drag`).
+        case drag(PlexampNodeDrag)
         /// A part of the shape held, which goes on from there itself (`PlexampShapeMotion.drag`).
         case shape
 
@@ -61,6 +63,7 @@ final class PlexampSkinMainView: NSView {
         var pressedNode: PlexampSceneNode? {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
+            case .drag(let d): return d.hit.node
             case .idle, .swipe, .hold, .shape: return nil
             }
         }
@@ -70,8 +73,12 @@ final class PlexampSkinMainView: NSView {
     /// (the player's part or the queue's, scrolled), kept for the drag that follows.
     struct Hit {
         var node: PlexampSceneNode
-        /// The dial `node` sits on, which a drag from it turns.
-        var dial: PlexampSceneNode?
+        /// The dial `node` sits on, which a drag from it turns, and a view point as over that dial.
+        var dial: (node: PlexampSceneNode, local: (NSPoint) -> CGPoint)?
+        /// Whether the press takes hold of `node` by its `drag`, rather than press it.
+        var isDrag = false
+        /// A view point in the skin's own points, and as one over `node` where layout put it.
+        var skin: (NSPoint) -> CGPoint
         var local: (NSPoint) -> CGPoint
     }
 
@@ -140,6 +147,7 @@ final class PlexampSkinMainView: NSView {
             outlining?.cancel()
             shapeShadow.outlineBounds = nil
             motion = shape.motionAsLeft(player: playerSize)
+            if case .drag = gesture { change { PlexampNodeDrag.cancel($0.machine) } }
             gesture = .idle
             // A seek the shape change cancelled leaves no scrub behind (its release never comes).
             host.scrubPosition = nil
@@ -240,10 +248,10 @@ final class PlexampSkinMainView: NSView {
     override func mouseMoved(with event: NSEvent) {
         shapeControls.pointerIsOver(true)
         lookAtShape(event)
-        let key = hit(viewPoint(event)).map { PlexampRenderer.key($0.node) }
+        let under = hit(viewPoint(event)), key = under.map { PlexampRenderer.key($0.node) }
         guard key != hovered else { return }
         hovered = key
-        (key == nil ? NSCursor.arrow : NSCursor.pointingHand).set()
+        (under.map { $0.isDrag ? NSCursor.openHand : .pointingHand } ?? .arrow).set()
         drawFrame()
     }
 
@@ -308,9 +316,9 @@ final class PlexampSkinMainView: NSView {
             drawFrame()
             return
         }
-        // A skin can stop drawing (skins.md § *What a skin costs*): after two frames that came out the same,
+        // A skin can stop drawing (skins.md § *What a skin costs*): after a second of frames that came out the same,
         // draw a few times a second to notice what changes on its own, at once for anything the host says.
-        if restingFrames >= 2, !needsFrame, Date().timeIntervalSince(lastDrawn) < Self.restInterval { return }
+        if restingFrames >= Self.restFrames, !needsFrame, Date().timeIntervalSince(lastDrawn) < Self.restInterval { return }
         drawFrame()
     }
 
@@ -323,6 +331,9 @@ final class PlexampSkinMainView: NSView {
     /// The display link's: 60 frames a second at most.
     nonisolated static let tickInterval: TimeInterval = 1.0 / 60
     static let restInterval: TimeInterval = 0.25
+    /// A second of them. Fewer stall a skin in the middle of a song: an analyzer of whole blocks (Starline Terminal's) often comes
+    /// out the same a few frames running (#1386).
+    nonisolated static let restFrames = 60
     /// The queue row a repeat drew for `index`, in skin points.
     func rowFrame(_ index: Int) -> CGRect? {
         var frame: CGRect?
@@ -362,6 +373,8 @@ final class PlexampSkinMainView: NSView {
         guard waiting || !inFlight else { needsFrame = true; return }
         settle()
         guard let stage, bounds.width > 1, bounds.height > 1 else { return }
+        showDragSeek(stage)
+        refreshHeldVelocity(stage)
         let player = playerSize, flat = flatSize
         var content = host.update(stage.machine, window: flat)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
@@ -378,7 +391,7 @@ final class PlexampSkinMainView: NSView {
         stage.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key)
         if case .dial(let h, let last, _) = gesture {
             stage.machine.inputs["dialTouch"] = .float(1)
-            stage.machine.inputs["dialAt"] = .float(PlexampDial(h.node.node).at(last, in: h.node.frame))
+            stage.machine.inputs["dialAt"] = .float(PlexampDial(h.node.node).at(h.local(last), in: h.node.frame))
         } else {
             stage.machine.inputs["dialTouch"] = .float(0)
         }
@@ -406,13 +419,14 @@ final class PlexampSkinMainView: NSView {
             // One-frame inputs: lit for the frame after their event, then off.
             stage.machine.inputs["dialTick"] = .float(0)
             stage.machine.inputs["seekTap"] = .float(0)
+            PlexampNodeDrag.clearEnd(stage.machine)
             let surface = same ? nil : image.flatMap(state.surface)
                 ?? planes.flatMap { state.surface($0, on: meshes, player: flat, window: size, pixelRatio: pixelRatio) }
             // The baseline is what was last delivered: a frame that failed to render is drawn again when it comes once more.
             if isDrawn, same || surface != nil { (state.lastPixels, state.lastMeshes) = (pixels, meshes) }
             state.finish((surface, same, PlexampFrameSnapshot(stage, meshes: meshes), planes, stage.machine.takeActions()))
             let spent = CFAbsoluteTimeGetCurrent() - started
-            state.log.note(spent, dropped: !same && isDrawn && surface == nil)
+            state.log.note(spent, dropped: !same && isDrawn && surface == nil, same: same)
             // One that missed its tick isn't left to wait for the one after, or a frame a hair over a tick runs at half the rate.
             if spent > Self.tickInterval { DispatchQueue.main.async { self?.showLateFrame() } }
         }
@@ -517,33 +531,58 @@ final class PlexampSkinMainView: NSView {
 
     // MARK: - Hit testing
 
-    /// The topmost control under a view point: the last drawn wins, a child over its parent; in the
-    /// queue's column, or under the player once the page is scrolled into it, the queue's.
+    /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
+    /// the queue's column, or under the player once the page is scrolled into it, the queue's.
     func hit(_ v: NSPoint) -> Hit? {
         guard let shown else { return nil }
         let s = shown.layout.scale
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
-        let columnScroll = shown.columnScroll
-        // `dy` is what the scrolled box adds below it: a point in the box is moved down by its scroll.
-        func search(_ n: PlexampSceneNode, _ q: CGPoint, _ dy: CGFloat, _ area: (PlexampSceneNode) -> CGRect) -> (node: PlexampSceneNode, dy: CGFloat, dial: PlexampSceneNode?)? {
-            var inner = dy
-            if ObjectIdentifier(n.node) == boxKey {
-                guard let frame = shown.scrollsBox?.frame, frame.contains(CGPoint(x: q.x, y: q.y)) else { return nil }
-                inner += columnScroll
-            }
-            let p = CGPoint(x: q.x, y: q.y + inner - dy)
-            let isHeld = n.type != "dial" || PlexampDial(n.node).holds(q, in: n.frame)
+        /// Where a press is over a node as layout put it: by a tap's rule, and by a drag's (`PlexampFrameSnapshot.placement`).
+        typealias Place = (tap: CGPoint, drag: CGPoint)
+        func enter(_ n: PlexampSceneNode, _ q: Place) -> Place {
+            (q.tap.applying(shown.placement(of: n, turned: false).inverted()), q.drag.applying(shown.placement(of: n, turned: true).inverted()))
+        }
+        // The scrolled box's children lie further down in it by its scroll.
+        func inside(_ n: PlexampSceneNode, _ q: Place) -> Place {
+            guard ObjectIdentifier(n.node) == boxKey else { return q }
+            return (CGPoint(x: q.tap.x, y: q.tap.y + shown.columnScroll), CGPoint(x: q.drag.x, y: q.drag.y + shown.columnScroll))
+        }
+        // `path`: the nodes down to the one found, the root first.
+        typealias Found = (path: [PlexampSceneNode], dial: (node: PlexampSceneNode, above: [PlexampSceneNode])?)
+        /// The topmost node that `takes` a press at its place.
+        func search(_ n: PlexampSceneNode, _ outside: Place, _ above: [PlexampSceneNode], _ takes: (PlexampSceneNode, Place) -> Bool) -> Found? {
+            let q = enter(n, outside), path = above + [n]
+            if ObjectIdentifier(n.node) == boxKey, shown.scrollsBox?.frame.contains(q.tap) != true { return nil }
+            let isHeld = n.type != "dial" || PlexampDial(n.node).holds(q.tap, in: n.frame)
             for child in n.children.reversed() {
-                if let found = search(child, p, inner, area) { return (found.node, found.dy, found.dial ?? (n.type == "dial" && isHeld ? n : nil)) }
+                if let found = search(child, inside(n, q), path, takes) {
+                    guard found.dial == nil, n.type == "dial", isHeld else { return found }
+                    return (found.path, (node: n, above: above))
+                }
             }
-            return n.isControl && isHeld && area(n).contains(q) ? (n, dy, nil) : nil
+            guard isHeld, takes(n, q) else { return nil }
+            return (path, nil)
         }
         func found(_ scene: PlexampScene?, origin: CGPoint, scroll: CGFloat) -> Hit? {
             let base = { (v: NSPoint) in CGPoint(x: (v.x - origin.x) / s, y: (v.y - origin.y) / s + scroll) }
+            /// A view point over `n`, as its `above` ancestors and it place it: by a drag's rule or a tap's.
+            func local(_ n: PlexampSceneNode, above: [PlexampSceneNode], isDrag: Bool) -> (NSPoint) -> CGPoint {
+                { v in
+                    let p = enter(n, above.reduce((base(v), base(v))) { inside($1, enter($1, $0)) })
+                    return isDrag ? p.drag : p.tap
+                }
+            }
+            guard let scene else { return nil }
+            let at = (base(v), base(v))
             // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
-            guard let scene, let (node, dy, dial) = search(scene.root, base(v), 0, \.frame)
-                ?? search(scene.root, base(v), 0, PlexampSliderHandle.reach) else { return nil }
-            return Hit(node: node, dial: dial, local: { CGPoint(x: base($0).x, y: base($0).y + dy) })
+            let control = search(scene.root, at, []) { $0.isControl && $0.frame.contains($1.tap) }
+                ?? search(scene.root, at, []) { $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }
+            // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
+            guard let hit = control ?? search(scene.root, at, [], { $0.dragID != nil && $0.dragReach.contains($1.drag) }),
+                  let node = hit.path.last else { return nil }
+            let isDrag = control == nil
+            return Hit(node: node, dial: hit.dial.map { (node: $0.node, local: local($0.node, above: $0.above, isDrag: false)) },
+                       isDrag: isDrag, skin: base, local: local(node, above: Array(hit.path.dropLast()), isDrag: isDrag))
         }
         if let column = shown.layout.column {
             return column.contains(v) ? found(shown.below, origin: column.origin, scroll: 0)

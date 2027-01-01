@@ -13,7 +13,7 @@ struct PlexampPresentedSkin {
     init(skin: PlexampSkin) {
         self.skin = skin
         let shaders = MTLCreateSystemDefaultDevice().map { PlexampShaderPipelines.shared.warm(skin, device: $0) } ?? []
-        problems = skin.fileProblems() + shaders
+        problems = (PlexampSkin.laterLevel(skin.json).map { [$0] } ?? []) + skin.fileProblems() + shaders
         style = PlexampSkinPalette.windowStyle(for: skin.package, settings: PlexampSkinSettingsStore(), cover: nil)
     }
 }
