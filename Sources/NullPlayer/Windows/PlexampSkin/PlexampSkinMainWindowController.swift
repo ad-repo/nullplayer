@@ -21,10 +21,11 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private let skinView = PlexampSkinMainView()
     private lazy var content = PlexampWindowContent(skinView)
     let skinLoad = SkinLoadTask()
-    /// The window was made as the app launched and has shown nothing yet.
-    private var isLaunchLoad: Bool
+    private let isLaunching: () -> Bool
+    /// The latest load began while the app launched: the window's own, or the restore's after it.
+    private var isLaunchLoad = false
     /// A load failure the user has not been told of yet (`tell(of:)`).
-    private var untold: (name: String, error: Error)?
+    private(set) var untold: (name: String, error: Error)?
     private(set) var loadedSkinURL: URL?
     /// The player's docking frame before the move or resize under way, which a resize carries docked windows from.
     private var lastDockingFrame: NSRect?
@@ -41,8 +42,8 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     private var keptTask: Task<Void, Never>?
     static let unskinnedSurfaceStyle = PlexampSkinPalette.neutral
 
-    init(isLaunchLoad: Bool = false) {
-        self.isLaunchLoad = isLaunchLoad
+    init(isLaunching: @escaping () -> Bool = { false }) {
+        self.isLaunching = isLaunching
         PlexampSkinHost.registerDefaults()
         // One that takes keys without a title bar too, as a shape leaves it (`wearShape`).
         let window = PlexampSkinWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize), styleMask: Self.boxedStyle,
@@ -81,7 +82,11 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
     // MARK: - Choosing a skin (`SkinFileMainWindow`)
 
     var skinSelection: SkinSelection { importer.selection }
-    func selectedSkinURL() throws -> URL? { try importer.selectedSkinURL() }
+    /// Asked once as each load begins (`reloadSelectedSkin`).
+    func selectedSkinURL() throws -> URL? {
+        isLaunchLoad = isLaunching()
+        return try importer.selectedSkinURL()
+    }
 
     /// Loads the skin and reads its window style from a frame of it, both off the main thread.
     static func loadSkin(at url: URL) async throws -> PlexampPresentedSkin {
@@ -139,7 +144,6 @@ final class PlexampSkinMainWindowController: NSWindowController, MainWindowProvi
         wearShape()
         if isAnother, let skin = presented?.skin { fitWindow(toPortraitOnly: skin.isPortraitOnly) }
         if let error { tell(of: error) } else { untold = nil }
-        isLaunchLoad = false
     }
 
     /// One sheet at a time, and the latest failure waits for its turn: Skin Per Song can pick skin after skin that fails.

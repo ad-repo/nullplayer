@@ -1148,7 +1148,7 @@ class WindowManager {
         case .audion: return AudionFaceMainWindowController()
         case .sonique: return SoniqueSkinMainWindowController()
         case .aimp: return AIMPSkinMainWindowController()
-        case .plexamp: return PlexampSkinMainWindowController(isLaunchLoad: (NSApp.delegate as? AppDelegate)?.isAppReady != true)
+        case .plexamp: return PlexampSkinMainWindowController(isLaunching: { (NSApp.delegate as? AppDelegate)?.isAppReady != true })
         }
     }
     

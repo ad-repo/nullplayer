@@ -11,6 +11,21 @@ final class PlexampSkinMainWindowTests: XCTestCase {
         return (PlexampPresentedSkin(skin: try PlexampSkin(package: PlexampSkinPackage(url: url, name: name, json: json, root: nil))), url)
     }
 
+    /// The skin worn at launch that fails is only logged, by the window's own load and by the restore's; picked again, it is told.
+    func testALaunchSkinsFailureIsOnlyLogged() throws {
+        let defaults = UserDefaults.standard, key = "plexampSkinName", saved = defaults.string(forKey: key)
+        defer { if let saved { defaults.set(saved, forKey: key) } else { defaults.removeObject(forKey: key) } }
+        defaults.set("No such skin", forKey: key)
+        var isLaunching = true
+        let controller = PlexampSkinMainWindowController(isLaunching: { isLaunching })
+        XCTAssertNil(controller.untold)
+        controller.reloadSelectedSkin()
+        XCTAssertNil(controller.untold)
+        isLaunching = false
+        controller.reloadSelectedSkin(switching: true)
+        XCTAssertEqual(controller.untold?.name, "No such skin")
+    }
+
     /// A portrait-only skin makes a wide window tall, once, and the next skin with a landscape gets the wide one back.
     func testAPortraitOnlySkinIsGivenATallWindow() throws {
         let controller = PlexampSkinMainWindowController()
