@@ -141,6 +141,9 @@ final class PlexampSkinMainView: NSView {
             shown = nil
             actions = []
             gesture = .idle
+            // A swipe held on the last skin is over, and the place it would have sought to with it.
+            dropSwipe()
+            host.scrubPosition = nil
             pinch = nil
             hovered = nil
             accessibilityElements = [:]
@@ -604,28 +607,54 @@ final class PlexampSkinMainView: NSView {
     /// The list of lyrics, or of the library, under a view point that the listener can scroll.
     func browseList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { !$0.isOutOfReach && ($0.node.browsesLyrics || $0.node.browsesLibrary || $0.node.shelf != nil) })?.node }
 
-    /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
-    /// the queue's column, or under the player once the page is scrolled into it, the queue's.
-    /// `isTarget`: what to look for in place of a control.
-    /// `byDrag`: a node `isTarget` names is found by its drag reach too, as a drag takes hold of it, rotated or not.
-    func hit(_ v: NSPoint, on isTarget: ((PlexampSceneNode) -> Bool)? = nil, byDrag: Bool = false) -> Hit? {
+    /// A press's place over a node: by a tap's rule, and by a drag's (`PlexampFrameSnapshot.placement`).
+    private typealias HitPlace = (tap: CGPoint, drag: CGPoint)
+    /// The nodes down to the one found, the root first, and the dial it sits on.
+    private typealias HitFound = (path: [PlexampSceneNode], dial: (node: PlexampSceneNode, above: [PlexampSceneNode])?)
+    /// The topmost node that `takes` a press at its place, under `n`.
+    private typealias HitSearch = (PlexampSceneNode, HitPlace, [PlexampSceneNode], (PlexampSceneNode, HitPlace) -> Bool) -> HitFound?
+
+    /// The topmost control under a view point, else the node a press takes hold of: the last drawn wins, a child over its parent;
+    /// in the queue's column, or under the player once the page is scrolled into it, the queue's.
+    /// `isTarget`: what to look for in place of a control, by its tap frame alone.
+    func hit(_ v: NSPoint, on isTarget: ((PlexampSceneNode) -> Bool)? = nil) -> Hit? {
+        locate(v) { scene, at, search in
+            if let isTarget {
+                return search(scene.root, at, []) { isTarget($0) && $0.frame.contains($1.tap) }.map { (hit: $0, isDrag: false) }
+            }
+            // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
+            // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
+            if let control = search(scene.root, at, [], { $0.isControl && $0.frame.contains($1.tap) })
+                ?? search(scene.root, at, [], { $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }) {
+                return (control, false)
+            }
+            return search(scene.root, at, []) { $0.dragID != nil && $0.dragReach.contains($1.drag) }.map { (hit: $0, isDrag: true) }
+        }
+    }
+
+    /// The topmost node `isTarget` names that a drag takes hold of under a view point, by its drag reach alone, rotated or not.
+    /// It looks for no control: over a button in a swipe strip, the strip is dragged (as a swipe has always done).
+    func dragHit(_ v: NSPoint, on isTarget: @escaping (PlexampSceneNode) -> Bool) -> Hit? {
+        locate(v) { scene, at, search in
+            search(scene.root, at, []) { isTarget($0) && $0.dragID != nil && $0.dragReach.contains($1.drag) }.map { (hit: $0, isDrag: true) }
+        }
+    }
+
+    /// The node `pick` finds under a view point, in the queue's column or on the page as the point places it.
+    private func locate(_ v: NSPoint, _ pick: (PlexampScene, HitPlace, HitSearch) -> (hit: HitFound, isDrag: Bool)?) -> Hit? {
         guard let shown else { return nil }
         let s = shown.layout.scale
         let boxKey = shown.scrollsBox.map { ObjectIdentifier($0.node) }
-        /// Where a press is over a node as layout put it: by a tap's rule, and by a drag's (`PlexampFrameSnapshot.placement`).
-        typealias Place = (tap: CGPoint, drag: CGPoint)
-        func enter(_ n: PlexampSceneNode, _ q: Place) -> Place {
+        func enter(_ n: PlexampSceneNode, _ q: HitPlace) -> HitPlace {
             (q.tap.applying(shown.placement(of: n, turned: false).inverted()), q.drag.applying(shown.placement(of: n, turned: true).inverted()))
         }
         // The scrolled box's children lie further down in it by its scroll.
-        func inside(_ n: PlexampSceneNode, _ q: Place) -> Place {
+        func inside(_ n: PlexampSceneNode, _ q: HitPlace) -> HitPlace {
             guard ObjectIdentifier(n.node) == boxKey else { return q }
             return (CGPoint(x: q.tap.x, y: q.tap.y + shown.columnScroll), CGPoint(x: q.drag.x, y: q.drag.y + shown.columnScroll))
         }
         // `path`: the nodes down to the one found, the root first.
-        typealias Found = (path: [PlexampSceneNode], dial: (node: PlexampSceneNode, above: [PlexampSceneNode])?)
-        /// The topmost node that `takes` a press at its place.
-        func search(_ n: PlexampSceneNode, _ outside: Place, _ above: [PlexampSceneNode], _ takes: (PlexampSceneNode, Place) -> Bool) -> Found? {
+        func search(_ n: PlexampSceneNode, _ outside: HitPlace, _ above: [PlexampSceneNode], _ takes: (PlexampSceneNode, HitPlace) -> Bool) -> HitFound? {
             let q = enter(n, outside), path = above + [n]
             if ObjectIdentifier(n.node) == boxKey, shown.scrollsBox?.frame.contains(q.tap) != true { return nil }
             if n.node.browsesLibrary, !n.frame.contains(q.tap) { return nil }
@@ -648,16 +677,8 @@ final class PlexampSkinMainView: NSView {
                     return isDrag ? p.drag : p.tap
                 }
             }
-            guard let scene else { return nil }
-            let at = (base(v), base(v))
-            // A slider's handle past its bar's end counts only where no control has the point: a key beside the bar keeps its edge.
-            let control = search(scene.root, at, []) { (isTarget?($0) ?? $0.isControl) && $0.frame.contains($1.tap) }
-                ?? search(scene.root, at, []) { isTarget == nil && $0.isControl && PlexampSliderHandle.reach(of: $0).contains($1.tap) }
-            // A control has the press even under a node that drags (measured in Plexamp 5.1.0-beta.6).
-            guard let hit = control ?? search(scene.root, at, [], { (isTarget == nil || byDrag) && $0.dragID != nil && (isTarget?($0) ?? true) && $0.dragReach.contains($1.drag) }),
-                  let node = hit.path.last else { return nil }
-            // A node found as a drag is held by its drag's place, even under a view point its tap frame holds (`byDrag`).
-            let isDrag = control == nil || byDrag
+            guard let scene, let picked = pick(scene, (base(v), base(v)), search), let node = picked.hit.path.last else { return nil }
+            let hit = picked.hit, isDrag = picked.isDrag
             return Hit(node: node, dial: hit.dial.map { (node: $0.node, local: local($0.node, above: $0.above, isDrag: false)) },
                        isDrag: isDrag, skin: base, local: local(node, above: Array(hit.path.dropLast()), isDrag: isDrag))
         }
