@@ -14,7 +14,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var pendingFilesToOpen: [Track] = []
     
     /// Whether the app has finished launching and is ready to handle file opens
-    private var isAppReady = false
+    private(set) var isAppReady = false
 
     /// Set while a failed-play alert is up, so a burst of retried double-clicks shows one.
     private var isShowingPlayFailureAlert = false

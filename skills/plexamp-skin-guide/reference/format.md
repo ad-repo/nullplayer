@@ -16,7 +16,8 @@ documents leave to be decoded.
 | The bundled skins | https://caldera.homes/music/skins/docs/demos/index.json | the corpus, `harness.md` |
 
 Read the spec, not the engine: never decompile or run Plexamp's or the site's engine
-(`docs/plexamp/phase-0-decision-record.md`). The target is level 35. What the spec has added
+(`docs/plexamp/phase-0-decision-record.md`). The target is level 35
+(`PlexampSkin.engineLevel`; raise it with the target). What the spec has added
 since, and the refresh of the local copies, is `plexamp-compatibility`'s.
 
 ## Containers
