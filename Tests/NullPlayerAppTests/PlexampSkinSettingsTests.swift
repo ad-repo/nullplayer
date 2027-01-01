@@ -64,7 +64,7 @@ final class PlexampSkinSettingsTests: XCTestCase {
                 "root": ["type": "box", "style": ["flex": 1], "children": keys]], root: nil))
             store.apply(to: skin)
             let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
-            view.onKept = { store.set($1, skin: $0) }
+            view.onKept = { skin, values, _ in store.set(values, skin: skin) }
             view.skin = skin
             view.drawFrame(waiting: true)
             return view
@@ -105,9 +105,9 @@ final class PlexampSkinSettingsTests: XCTestCase {
             let controller = PlexampSkinMainWindowController()
             defer { controller.close() }
             controller.skinLoad.cancel()
-            let view = try XCTUnwrap(controller.window?.contentView as? PlexampSkinMainView)
+            let view = try XCTUnwrap((controller.window?.contentView as? PlexampWindowContent)?.player)
             var kept: [String: Double] = [:]
-            view.onKept = { kept = $1 }
+            view.onKept = { _, values, _ in kept = values }
             view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/key.json"), name: "Key", json: [
                 "format": 0, "name": "Key", "program": "state bool open = true; void main() {}",
                 "root": ["type": "box", "style": ["flex": 1], "children": [

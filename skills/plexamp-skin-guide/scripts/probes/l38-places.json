@@ -1,0 +1,258 @@
+{
+ "format": 0,
+ "name": "Reference 38 Places",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "artists": {
+   "of": "artists",
+   "sort": "title"
+  },
+  "genres": {
+   "of": "genres"
+  },
+  "songs": {
+   "of": "tracks",
+   "by": "album"
+  },
+  "ofPicked": {
+   "of": "albums",
+   "by": "picked"
+  },
+  "tags": {
+   "of": [
+    "styles",
+    "genres"
+   ],
+   "by": [
+    "track",
+    "album",
+    "artist"
+   ]
+  }
+ },
+ "program": "out bool t_picked_none;\nout bool t_screen_away;\nout bool t_artist_entry;\nout bool t_genre_entry;\nout bool t_song_entry;\nout bool t_past_the_end;\nout bool t_list_picked;\nout bool t_length_is_all;\nout bool t_of_the_picked;\nout bool t_first_with_any;\nvoid main() {\n  t_picked_none = picked.depth == 0 && picked.kind == 0;\n  t_screen_away = screens.page.up == 0 && screens.page.shown == 0.0;\n  t_artist_entry = lists.artists.state != 1 || lists.artists[0].artistId != 0.0;\n  t_genre_entry = lists.genres.state != 1 || lists.genres[0].rating == -1;\n  t_song_entry = lists.songs.state != 1 || lists.songs[0].albumId != 0.0;\n  t_past_the_end = lists.artists[99999].artistId == 0.0;\n  t_list_picked = lists.artists.picked == -1;\n  t_length_is_all = lists.artists.length >= lists.artists.loaded;\n  t_of_the_picked = lists.ofPicked.state <= 0;\n  t_first_with_any = lists.tags.state != 1 || lists.tags[0].artistId == 0.0;\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "picked_none",
+    "fill": "=t_picked_none ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "picked_none",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "screen_away",
+    "fill": "=t_screen_away ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "screen_away",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "artist_entry",
+    "fill": "=t_artist_entry ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "artist_entry",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "genre_entry",
+    "fill": "=t_genre_entry ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "genre_entry",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "song_entry",
+    "fill": "=t_song_entry ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "song_entry",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "past_the_end",
+    "fill": "=t_past_the_end ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "past_the_end",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "list_picked",
+    "fill": "=t_list_picked ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "list_picked",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "length_is_all",
+    "fill": "=t_length_is_all ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "length_is_all",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "of_the_picked",
+    "fill": "=t_of_the_picked ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "of_the_picked",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "first_with_any",
+    "fill": "=t_first_with_any ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "first_with_any",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "screen": "page",
+    "fill": "#ff0000",
+    "style": {
+     "width": 112,
+     "height": 26
+    },
+    "as": "f_page"
+   }
+  ]
+ },
+ "screens": {
+  "page": {
+   "seconds": 0.4
+  }
+ }
+}

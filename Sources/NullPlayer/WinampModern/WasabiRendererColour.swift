@@ -49,11 +49,22 @@ extension WasabiSceneRenderer {
         // theme switch, so switching re-reads that theme's own overrides with no extra plumbing.
         let overrides = WinampModernSkinState.paletteOverrides(theme: themes.activeTheme,
                                                                in: loadedSkin.configuration)
-        let palette = WasabiPalette.make(overrides: overrides) { [weak self] identifier in
-            self?.declaredSkinColor(identifier)
-        }
+        let palette = WasabiPalette.make(overrides: overrides, firstPixel: firstPixel(ofBitmap:),
+                                         resolve: declaredSkinColor)
         paletteCache = palette
         return palette
+    }
+
+    /// The top-left pixel of a skin bitmap in the active theme, or nil when there is none to see.
+    /// A translucent one answers as it looks over black; what Winamp makes of one is not measured.
+    private func firstPixel(ofBitmap identifier: String) -> NSColor? {
+        guard let bitmap = resources.bitmap(identifier: identifier),
+              let corner = bitmap.image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)),
+              let context = corner.storedBytesContext(), let data = context.data else { return nil }
+        let pixel = data.bindMemory(to: UInt8.self, capacity: 4)
+        guard pixel[3] > 0 else { return nil }
+        return NSColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
+                       blue: CGFloat(pixel[2]) / 255, alpha: 1)
     }
 
     /// The colour a `<color>` resource of this id declares, resolved, or nil when the skin declares
@@ -96,25 +107,45 @@ extension WasabiSceneRenderer {
             }
             lines.append("PALETTE \(role.rawValue) = \(Self.describe(resolved)) "
                          + "(fallback: \(role.fallbackDescription))")
-            for identifier in role.identifiers {
-                lines.append("PALETTE   \(identifier): \(describeLink(identifier))")
+            for link in role.links {
+                lines.append("PALETTE   \(link.identifier): \(describe(link))")
             }
         }
         // Not roles: the pair `unfocused()` swaps in while the window is not key (#603).
         for identifier in [WasabiPalette.inactiveSelectionTextIdentifier,
                            WasabiPalette.inactiveSelectionBackgroundIdentifier] {
-            lines.append("PALETTE unfocused \(identifier): \(describeLink(identifier))")
+            lines.append("PALETTE unfocused \(identifier): \(describe(.color(identifier)))")
         }
         return lines
     }
 
-    /// Why one identifier in a role's chain answered, or did not.
-    private func describeLink(_ identifier: String) -> String {
+    /// Why one link in a role's chain answered, or did not.
+    private func describe(_ link: WasabiPalette.Link) -> String {
+        switch link {
+        case .color(let identifier): return describeColor(identifier)
+        case .firstPixel(let identifier): return describeFirstPixel(identifier)
+        }
+    }
+
+    private func describeFirstPixel(_ identifier: String) -> String {
+        guard let definition = loadedSkin.runtime.resources.resolvedDefinition(identifier: identifier) else {
+            return "undeclared"
+        }
+        let origin = Self.origin(of: definition)
+        guard resources.bitmap(identifier: identifier) != nil else { return "\(origin) — no readable image, skipped" }
+        guard let color = firstPixel(ofBitmap: identifier) else { return "\(origin) — transparent first pixel, skipped" }
+        return "\(origin) first pixel -> \(Self.describe(color))"
+    }
+
+    private static func origin(of definition: WalResourceDefinition) -> String {
+        "kind=\(definition.kind)" + (definition.attributes["file"].map { " file=\($0)" } ?? "")
+    }
+
+    private func describeColor(_ identifier: String) -> String {
         guard let definition = loadedSkin.runtime.resources.resolvedColorDefinition(identifier: identifier) else {
             return "undeclared"
         }
-        let origin = "kind=\(definition.kind)"
-            + (definition.attributes["file"].map { " file=\($0)" } ?? "")
+        let origin = Self.origin(of: definition)
         guard let declared = Self.declaredColor(of: definition) else {
             // A bitmap that is a real image file carries no colour, so the chain skips it.
             return "\(origin) — no declared colour, skipped"
@@ -148,18 +179,13 @@ extension WasabiSceneRenderer {
         return NSColor(red: red, green: green, blue: blue, alpha: base.alphaComponent)
     }
 
-    /// One colour through a `<gammagroup>`: desaturate first if the group asks, then offset or scale
-    /// each channel per its `boost` mode — the same order the bitmap and `<color>` paths use.
+    /// One colour, 0…1 per channel, through a `<gammagroup>` — the same arithmetic the bitmap and
+    /// `<color>` paths use.
     static func themed(red: CGFloat, green: CGFloat, blue: CGFloat,
                                gamma: WasabiGammaTransform) -> (CGFloat, CGFloat, CGFloat) {
-        var (red, green, blue) = (red, green, blue)
-        if gamma.grayscale {
-            let luminance = red * 0.299 + green * 0.587 + blue * 0.114
-            (red, green, blue) = (luminance, luminance, luminance)
-        }
-        return (max(0, min(1, gamma.apply(red, amount: gamma.red))),
-                max(0, min(1, gamma.apply(green, amount: gamma.green))),
-                max(0, min(1, gamma.apply(blue, amount: gamma.blue))))
+        func byte(_ channel: CGFloat) -> Int { Int((max(0, min(1, channel)) * 255).rounded()) }
+        let out = gamma.apply(red: byte(red), green: byte(green), blue: byte(blue))
+        return (CGFloat(out.red) / 255, CGFloat(out.green) / 255, CGFloat(out.blue) / 255)
     }
 
     /// A row colour that can be read on the bar behind it, for the lists **this renderer** draws
@@ -368,17 +394,10 @@ extension WasabiSceneRenderer {
         let (base, gammaGroup) = Self.dereference(declared,
                                                   gammaGroup: definition.attributes["gammagroup"],
                                                   resources: resources)
-        guard var values = Self.channels(of: base) else { return Self.unparseableColor }
+        guard let values = Self.channels(of: base) else { return Self.unparseableColor }
         let gamma = themes.transform(group: gammaGroup) ?? .identity
-        if gamma.grayscale {
-            // Same order as the bitmap path: desaturate, then tint.
-            let luminance = values[0] * 0.299 + values[1] * 0.587 + values[2] * 0.114
-            values = [luminance, luminance, luminance]
-        }
-        let r = gamma.apply(values[0] / 255, amount: gamma.red)
-        let g = gamma.apply(values[1] / 255, amount: gamma.green)
-        let b = gamma.apply(values[2] / 255, amount: gamma.blue)
-        return NSColor(red: max(0, min(1, r)), green: max(0, min(1, g)),
-                       blue: max(0, min(1, b)), alpha: 1)
+        let (red, green, blue) = Self.themed(red: values[0] / 255, green: values[1] / 255,
+                                             blue: values[2] / 255, gamma: gamma)
+        return NSColor(red: red, green: green, blue: blue, alpha: 1)
     }
 }

@@ -124,4 +124,81 @@ final class PlexampSkinMainViewTests: XCTestCase {
             view.drawFrame(waiting: true)
         }
     }
+
+    /// The cursor a point wears over the skin is the node's own, as a drag's release restores it.
+    func testThePointerWearsTheCursorOfTheNodeUnderIt() throws {
+        let view = try view(program: "", keys: [key(["cursor": "pointer"])])
+        view.drawFrame(waiting: true)
+        XCTAssertTrue(view.pointerCursor(at: NSPoint(x: 20, y: 20)) === NSCursor.pointingHand)
+        XCTAssertTrue(view.pointerCursor(at: NSPoint(x: 180, y: 180)) === NSCursor.arrow)
+    }
+
+    /// `opens` goes up each time the player comes into view in its window (shown, restored, uncovered), and follows the view
+    /// to another window. A test process gets no occlusion change from the window server, so it is posted here.
+    func testOpensCountsEachTimeThePlayerComesIntoItsWindow() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 960, height: 640))
+        let skin = try PlexampSkinDefault.skin()
+        view.skin = skin
+        func opens() -> Int {
+            view.drawFrame(waiting: true)
+            return skin.machine.inputs["opens"].whole
+        }
+        func window() -> NSWindow {
+            let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        func showAndAwait(_ window: NSWindow) throws {
+            window.orderFront(nil)
+            let end = Date() + 2
+            while !window.occlusionState.contains(.visible), Date() < end { RunLoop.main.run(until: Date() + 0.01) }
+            try XCTSkipUnless(window.occlusionState.contains(.visible), "no window server to show a window in this run")
+        }
+        func occlusionChanged(_ window: NSWindow) {
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        }
+        let first = window(), second = window()
+        defer { first.orderOut(nil); second.orderOut(nil) }
+
+        first.contentView = view
+        XCTAssertEqual(opens(), 0, "hidden in its window yet")
+        second.contentView = view
+        XCTAssertEqual(opens(), 0, "moved to a window that is not shown")
+
+        // The window it left no longer counts, though it is shown.
+        try showAndAwait(first)
+        occlusionChanged(first)
+        XCTAssertEqual(opens(), 0, "the window it left")
+
+        try showAndAwait(second)
+        occlusionChanged(second)
+        XCTAssertEqual(opens(), 1)
+        occlusionChanged(second)
+        XCTAssertEqual(opens(), 1, "still in view")
+    }
+
+    /// A skin rests after a second of frames that drew nothing new, not after the two alike a blocky analyzer draws
+    /// in the middle of a song (#1386).
+    func testASkinRestsAfterASecondOfFramesAlike() throws {
+        let view = try view(program: "state float n; void main() { n += 1.0; }", key: key([:]))
+        func drawn(ticks: Int) -> Double {
+            for _ in 0..<ticks { view.tick(); view.frames.sync {} }
+            var n = 0.0
+            view.settle()
+            view.change { n = $0.machine["n"].number }
+            return n
+        }
+        XCTAssertGreaterThanOrEqual(drawn(ticks: 30), 30, "still at the display's rate")
+        // A second at 60 frames a second, written here rather than read from `restFrames`, so a change to that constant fails.
+        XCTAssertEqual(drawn(ticks: 200), 60, accuracy: 4, "then it rests")
+    }
+
+    func testASkinChangeEndsAPinch() throws {
+        let view = PlexampSkinMainView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        view.skin = try PlexampSkinDefault.skin()
+        let node = PlexampSceneNode(node: PlexampNode(type: "box", properties: ["pinch": true], style: [:], children: [], item: nil, blocks: [:], when: []), entry: nil)
+        view.pinch = (PlexampSkinMainView.Hit(node: node, skin: { $0 }, local: { $0 }), 1, 0)
+        view.skin = try PlexampSkinDefault.skin()
+        XCTAssertNil(view.pinch, "a pinch of the old skin doesn't go on into the new one")
+    }
 }

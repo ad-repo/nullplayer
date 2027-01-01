@@ -41,6 +41,10 @@ protocol LibraryBrowserWindowProviding: ModeDependentWindow, LibraryBackdropHost
 
     /// Open the Artists tab on a track's artist, or its album under the artist
     func reveal(_ track: Track, album: Bool)
+    /// Open the Artists tab on one of a track's several artists
+    func reveal(artist: String, of track: Track)
+    /// Selects the playlist the queue was loaded from, in its tab.
+    func reveal(_ playlist: QueuePlaylist)
 
     /// Show the Plex account linking sheet
     func showLinkSheet()

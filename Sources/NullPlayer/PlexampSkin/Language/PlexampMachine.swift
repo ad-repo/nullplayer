@@ -28,6 +28,8 @@ final class PlexampMachine {
     var externals: [String: PlexampValue] = [:]
     /// A queue entry by its position from 0 (`queue[i]`), for the program.
     var queueEntry: (Int) -> PlexampValue = { _ in .record([:]) }
+    /// An entry of one of the library's lists (`lists.shelf[i]`).
+    var listEntry: (String, Int) -> PlexampValue = { _, _ in .record([:]) }
     /// The cover, for `skin.art` and `skin.artArea`.
     var cover = PlexampCoverSampler(nil)
     private(set) var actions: [PlexampAction] = []
@@ -204,11 +206,22 @@ enum PlexampCoercion {
         case "bool": return .bool(false)
         case "color": return .color(0)
         case "string": return .string("")
-        case "Particle", "Glyph", "WarpPoint", "Tap", "Drag": return .record([:])
+        case "Particle", "Glyph", "WarpPoint", "Tap", "Drag", "Pinch": return .record([:])
         case "Node": return .node(-1)
         default:
             if let n = vectorWidth(type) { return .vector(.zero, n) }
             return .void
+        }
+    }
+
+    /// An array's element, kept as a number, as its declared type: a `color` one is its packed colour again.
+    static func element(_ value: PlexampValue, of type: String) -> PlexampValue {
+        switch type {
+        case "color": return .color(UInt32(PlexampValue.clean(value.number).clamped(0, Double(UInt32.max))))
+        // As it was stored, past the limit a cast to `int` has.
+        case "int": return .int(value.whole)
+        case "bool": return coerce(value, to: type)
+        default: return value
         }
     }
 

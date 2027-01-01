@@ -18,8 +18,8 @@ final class PlexampSkinHost {
     }
 
     /// The desktop state Plexamp opens in: the queue beside the player, as its Side by Side is by default.
-    static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [besideKey: true])
+    nonisolated static func registerDefaults() {
+        UserDefaults.standard.register(defaults: [besideKey: true, PlexampSkinSounds.key: true])
     }
 
     private var engine: AudioEngine { WindowManager.shared.audioEngine }
@@ -49,13 +49,19 @@ final class PlexampSkinHost {
     private var queueSignature: Int?
     private var queueVersion = 0
     /// The cover shown, and how many times it has become another (`artId`).
-    private var shownCover: CGImage?
+    private(set) var shownCover: CGImage?
+    var onCover: (() -> Void)?
     private var artID = 0
     /// The last track that played, how many times another has taken its place (`queueMoves`) and which way (`queueStep`).
     private var lastEntry: UUID?
     private var queueMoves = 0.0, queueStep = 0.0
     private var clockSpeed = 1.0
     private var frameCount = 0
+    /// The newest write of each track's rating: only it may go out after a dial's pause, or take its rating back when it fails.
+    private var ratingWrites: [UUID: UUID] = [:]
+    /// How many times the player has come into view, and whether it is in view now (`noteVisibility`).
+    private(set) var opens = 0
+    private var isSeen = false
     private let audio = PlexampSkinAudio()
     private var audioObserver: NSObjectProtocol?
     private var bars = [Double](repeating: 0, count: 64)
@@ -63,6 +69,17 @@ final class PlexampSkinHost {
     /// How fast each peak is falling, in heights a second.
     private var peakFalls = [Double](repeating: 0, count: 64)
     private let details = PlexampSkinTrackDetails()
+    let lyrics = PlexampSkinLyrics()
+    let owners = PlexampSkinOwners()
+    /// Whether the skin reads how often its rows were played, and that by track.
+    var readsPlays = false
+    private var plays: [UUID: PlexampPlays] = [:]
+    /// When a track's plays couldn't be read, for the retry after `ratingRetry`.
+    private var playsUnread: [UUID: Date] = [:]
+    /// The lists of the library the skin asks for.
+    let library = PlexampSkinLibrary()
+    /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
+    var loudness: [Double] { details.loudness }
     /// The volume `mute` put aside, given back by the next `mute`.
     private var mutedVolume: Float?
     /// Each track's rating as last read or written.
@@ -96,10 +113,11 @@ final class PlexampSkinHost {
 
     private static let consumerID = "plexampSkin"
 
-    /// The tap's full-rate stereo buffers, analysed where they are posted (the audio thread): only
-    /// `PlexampSkinAudio`'s lock is touched there, never the main actor.
+    /// The tap's full-rate stereo buffers and its 576-sample waves, taken where they are posted (the audio thread): only
+    /// `PlexampSkinAudio`'s and the wave tap's locks are touched there, never the main actor.
     init() {
         WindowManager.shared.audioEngine.addFullStereoConsumer(Self.consumerID)
+        audio.wave.start()
         let audio = audio
         audioObserver = NotificationCenter.default.addObserver(forName: .audioStereoPCMFullDataUpdated, object: nil,
                                                                queue: nil) { note in
@@ -121,11 +139,8 @@ final class PlexampSkinHost {
     isolated deinit {
         for observer in [audioObserver, ratingObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
         WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID)
+        audio.wave.stop()
     }
-
-    /// `beside` (skins.md § Inputs): the listener's Side by side, which Plexamp's desktop window grants only
-    /// while it is at least as wide as it is tall (measured: `reference/harness.md` § *The oracle*).
-    nonisolated static func beside(wanted: Bool, window: CGSize) -> Bool { wanted && window.width >= window.height }
 
     /// What a frame's inputs and its content are both told of the music.
     private struct Moment {
@@ -142,6 +157,7 @@ final class PlexampSkinHost {
         let track = engine.currentTrack
         details.onChange = onContentChange
         details.follow(track)
+        owners.follow(track, onChange: onContentChange)
         let library = details.current
         // The server's length where it keeps one, as Plexamp shows it, else the decoded one.
         let duration = track == nil ? 0 : library.duration > 0 ? library.duration : max(0, engine.duration.isFinite ? engine.duration : 0)
@@ -154,15 +170,32 @@ final class PlexampSkinHost {
                       loaded: Self.loadedPositions(count: engine.playlist.count, current: engine.currentIndex))
     }
 
+    /// Coming into view counts one more of the skin's `opens` (the rule: `skills/plexamp-skin-guide/reference/format.md`).
+    func noteVisibility(_ seen: Bool) {
+        guard seen != isSeen else { return }
+        isSeen = seen
+        if seen { opens += 1 }
+    }
+
     /// Fills the machine's inputs and returns the content for one frame.
-    func update(_ machine: PlexampMachine, window: CGSize) -> PlexampSkinContent {
+    func update(_ machine: PlexampMachine, window: CGSize, holds: (String) -> Bool = { _ in true }) -> PlexampSkinContent {
         let m = moment()
+        lyrics.follow(engine.currentTrack, duration: m.duration, onChange: onContentChange)
         let realDt = setClocks(machine, m)
         setInputs(machine, m, window: window)
         updateBands(machine, realDt: realDt)
-        let content = content(m)
+        var content = content(m)
+        lyrics.show(at: m.position, machine, &content)
+        machine.inputs["player"] = PlexampSkinInputs.player(reducedMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        library.follow(engine.currentTrack, onChange: onContentChange)
+        library.followScreen(holds: holds, place: { [lists = machine.inputs["lists"]] in PlexampBuiltins.member(PlexampBuiltins.member(lists, $0), "at").whole })
+        library.show(&content) { [weak self] in
+            self?.loadCover($0, online: false)
+            return self?.covers[Self.coverKey($0)]?.image
+        }
         loadPictures(m)
-        machine.queueEntry = { content.record($0) }
+        let plays = readsPlays
+        machine.queueEntry = { content.record($0, plays: plays) }
         return content
     }
 
@@ -194,7 +227,7 @@ final class PlexampSkinHost {
         machine.inputs["queueMoves"] = .float(queueMoves); machine.inputs["queueStep"] = .float(queueStep)
         machine.inputs["time"] = .float(skinClock); machine.inputs["dt"] = .float(realDt * clockSpeed)
         machine.inputs["realTime"] = .float(now.timeIntervalSince(start)); machine.inputs["realDt"] = .float(realDt)
-        machine.inputs["frame"] = .int(frameCount)
+        machine.inputs["frame"] = .int(frameCount); machine.inputs["opens"] = .int(opens)
         machine.inputs["changed"] = .float(now.timeIntervalSince(trackChangedAt))
         machine.inputs["playing"] = .bool(playing)
         machine.inputs["position"] = .float(m.position); machine.inputs["duration"] = .float(m.duration)
@@ -242,7 +275,11 @@ final class PlexampSkinHost {
         // moved, rated, or shifted as the music moves on), from 1 for the first queue seen, so a program that looks the queue over on a change
         // does (Cassette's album sides: never, at 0).
         var hasher = Hasher()
-        for t in engine.playlist[loaded] { hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating) }
+        for t in engine.playlist[loaded] {
+            hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating)
+            // A local file's plays arrive after its first frame (`loadPlays`); a skin that reads them must see that change too.
+            if readsPlays { hasher.combine(plays[t.id]?.count); hasher.combine(plays[t.id]?.last) }
+        }
         let signature = hasher.finalize()
         if signature != queueSignature { queueSignature = signature; queueVersion += 1 }
         machine.inputs["queueVersion"] = .int(queueVersion)
@@ -253,17 +290,25 @@ final class PlexampSkinHost {
         // The last cover stays up until the playing track's own has come, or is known not to (skins.md § Inputs: `artCurrent`).
         let key = track.map(Self.coverKey), own = key.flatMap { covers[$0]?.image }
         let missing = key.map { failedCovers[$0]?.online == true } ?? true
-        if own != nil || missing, own !== shownCover { shownCover = own; artID += 1 }
+        if own != nil || missing, own !== shownCover { shownCover = own; artID += 1; onCover?() }
         machine.inputs["artId"] = .int(artID)
         machine.inputs["artCurrent"] = .bool(own != nil)
         machine.inputs["awake"] = .float(1)
-        machine.inputs["beside"] = .bool(Self.beside(wanted: UserDefaults.standard.bool(forKey: Self.besideKey), window: window))
+        machine.inputs["beside"] = .bool(UserDefaults.standard.bool(forKey: Self.besideKey))
         machine.inputs["hasBattery"] = .bool(false)
-        machine.inputs["track"] = .record(["title": .string(track?.title ?? ""), "artist": .string(track?.artist ?? ""),
+        machine.inputs["track"] = .record(["title": .string(track?.title ?? ""), "artist": .string(PlexampTextLink.line(track?.artist ?? "", credits: library.artists)),
                               "album": .string(track?.album ?? ""), "addedBy": .string(""), "dj": .string(""),
                               "number": .float(Double(library.trackNumber)), "disc": .float(Double(library.discNumber))])
+        owners.setInputs(machine)
+        machine.inputs["playingFrom"] = .record(["title": .string(playingFrom.title), "kind": .string(playingFrom.kind)])
         // What NullPlayer has no counterpart for is hidden (2), as a host may (skins.md § *Transport controls*).
         for hidden in ["roomControl", "djControl"] { machine.inputs[hidden] = .int(2) }
+        // What it wouldn't take now is disabled (1): a skip with nothing queued, a seek in a stream. Next at the queue's end
+        // goes round to its first track, so it stays.
+        let isEmpty = engine.playlist.isEmpty
+        machine.inputs["previousControl"] = .int(isEmpty ? 1 : 0)
+        machine.inputs["nextControl"] = .int(isEmpty ? 1 : 0)
+        machine.inputs["seekControl"] = .int(track == nil || track?.isRadioOrigin == true && m.duration <= 0 ? 1 : 0)
         // `cast` is NullPlayer's output and cast menu, always there; `speakers` its Sonos rooms, while there are some.
         let sonos = !CastManager.shared.sonosDevices.isEmpty
         machine.inputs["castControl"] = .int(0)
@@ -277,6 +322,16 @@ final class PlexampSkinHost {
         machine.inputs["rating"] = .int(PlexampSkinRating.input(track.flatMap { ratings[$0.id]?.rating }))
     }
 
+    /// What the queue plays from, where NullPlayer knows: a radio station or a playlist. Plexamp 5.1.0-beta.6 has no name for an album either.
+    private var playingFrom: (title: String, kind: String) {
+        if let playlist = playingFromPlaylist { return (playlist.name, "playlist") }
+        if engine.currentTrack?.isRadioOrigin == true { return (RadioManager.shared.currentStation?.name ?? "", "radio") }
+        return ("", "")
+    }
+
+    /// The playlist the queue was loaded from, where it has a page: not while a station plays.
+    private var playingFromPlaylist: QueuePlaylist? { engine.currentTrack?.isRadioOrigin == true ? nil : engine.queuePlaylist }
+
     /// The words, the pictures and the queue a frame draws.
     private func content(_ m: Moment) -> PlexampSkinContent {
         let track = m.track, library = m.library
@@ -288,19 +343,21 @@ final class PlexampSkinHost {
                   duration: (t.id == track?.id ? m.duration : (t.duration ?? 0)).rounded(),
                   rating: PlexampSkinRating.input(ratings[t.id]?.rating),
                   albumID: PlexampBuiltins.stableHash(t.album ?? ""), artistID: PlexampBuiltins.stableHash(t.artist ?? ""),
-                  cover: covers[Self.coverKey(t)]?.image)
+                  cover: covers[Self.coverKey(t)]?.image, plays: plays[t.id] ?? .init())
         }
         content.current = engine.currentIndex >= 0 ? engine.currentIndex : nil
         content.cover = shownCover
-        let remaining = max(0, m.duration - m.position)
+        content.credits = library.artists
+        content.playingFromOpens = playingFromPlaylist != nil
+        let remaining = max(0, m.duration - m.position), from = playingFrom
         let rate = PlexampSkinTrackDetails.bitrate(m.bitrate), hz = PlexampSkinTrackDetails.sampleRate(m.sampleRate)
         content.fields = [
-            "title": track?.title ?? "", "artist": track?.artist ?? "", "album": track?.album ?? "",
+            "title": track?.title ?? "", "artist": PlexampTextLink.line(track?.artist ?? "", credits: library.artists), "album": track?.album ?? "",
             "albumYear": PlexampSkinTrackDetails.albumYear(album: track?.album ?? "", year: library.year),
             "year": library.year > 0 ? String(library.year) : "",
             "trackNumber": library.trackNumber > 0 ? String(library.trackNumber) : "",
             "discNumber": library.discNumber > 0 ? String(library.discNumber) : "",
-            "label": library.label,
+            "label": library.label, "guestDjName": "", "playingFrom.title": from.title,
             // No other server to name: empty, as the spec has it.
             "quality": m.lossless ? "Lossless" : (track == nil ? "" : "Lossy"), "source": "",
             "time": PlexampTemplate.format(.float(m.position), "time"),
@@ -331,9 +388,32 @@ final class PlexampSkinHost {
         guard let track = m.track else { return }
         loadCover(track, online: true)
         let playing = engine.currentIndex
-        for t in m.loaded.sorted(by: { abs($0 - playing) < abs($1 - playing) }).map({ engine.playlist[$0] }) {
+        let near = m.loaded.sorted(by: { abs($0 - playing) < abs($1 - playing) }).map { engine.playlist[$0] }
+        for t in near {
             loadCover(t, online: false)
             loadRating(t)
+        }
+        if readsPlays { loadPlays(near) }
+    }
+
+    /// The tracks' plays, each read once while it is in the queue, one after another; 0 and never until then, and again
+    /// a while after a read that couldn't be made (`ratingRetry`).
+    private func loadPlays(_ tracks: [Track]) {
+        let due = tracks.filter { plays[$0.id] == nil && Date().timeIntervalSince(playsUnread[$0.id] ?? .distantPast) >= Self.ratingRetry }
+        guard !due.isEmpty else { return }
+        for t in due { plays[t.id] = PlexampPlays() }
+        // The library's reads don't wait behind a server that stalls; the servers' go one after another.
+        for batch in [due.filter { $0.url.isFileURL }, due.filter { !$0.url.isFileURL }] where !batch.isEmpty {
+            Task { [weak self] in
+                for track in batch {
+                    let held: PlexampPlays?
+                    do { held = try await PlexampPlays.read(track) ?? PlexampPlays() } catch { held = nil }
+                    guard let self else { return }
+                    self.plays[track.id] = held
+                    self.playsUnread[track.id] = held == nil ? Date() : nil
+                    self.onContentChange?()
+                }
+            }
         }
     }
 
@@ -378,16 +458,73 @@ final class PlexampSkinHost {
 
     /// A rating key: the playing track's rating made another, shown at once and written to its source. Only from a
     /// rating that is known: a step from one still being read, or that couldn't be, would write over the real one.
-    private func rate(_ change: (Int?) -> Int?) -> Bool {
+    /// `settle`: a dial's step, written once the dial has stood still (`stepRating`).
+    private func rate(settle: Bool = false, _ change: (Int?) -> Int?) -> Bool {
         guard let track = engine.currentTrack, TrackRatingService.isRateable(track),
               case .known(let current)? = ratings[track.id] else { return false }
         let rating = change(current)
+        guard rating != current else { return true }
         ratings[track.id] = .known(rating)
+        // A newer write replaces a dial's step still waiting on this track, so the step can't land after it.
+        let write = UUID()
+        ratingWrites[track.id] = write
         Task { [weak self] in
-            // Not written: what the source holds is read again.
-            do { try await TrackRatingService.shared.setRating(rating, for: track) } catch { self?.ratings[track.id] = nil }
+            if settle {
+                guard (try? await Task.sleep(for: Self.ratingSettle)) != nil, self?.ratingWrites[track.id] == write else { return }
+            }
+            do { try await TrackRatingService.shared.setRating(rating, for: track) } catch {
+                // Not written: what the source holds is read again, unless a newer write has been asked for since.
+                if self?.ratingWrites[track.id] == write { self?.ratings[track.id] = nil }
+            }
         }
         return true
+    }
+
+    private func rate(_ rated: PlexampRated, _ change: (Int?) -> Int?) -> Bool {
+        rated == .track ? rate(change) : owners.rate(rated, change)
+    }
+
+    /// How long a dial's step of the rating waits for the dial to stop: longer than the pause between two of its steps.
+    private static let ratingSettle = Duration.seconds(0.6)
+
+    /// A dial's steps of the rating, a star each, from unrated to five, as `rate` makes them. Shown at once, and written
+    /// once the dial has stood still: a write for each star passed could reach the source out of order.
+    func stepRating(by stars: Int) {
+        _ = rate(settle: true) { current in
+            let now = min(5, max(0, TrackRatingService.stars(fromRating: current ?? 0) + stars))
+            return now == 0 ? nil : TrackRatingService.rating(fromStars: now)
+        }
+    }
+
+    /// Whole steps of a dial, for its target: the volume a 32nd each, the position 2 s, the rating a star, a variable one.
+    /// `previews`: a drag, which moves `dialTurn` itself, and whose position only shows until the dial is let go
+    /// (`PlexampSkinMainView`). Returns whether the steps came to an end of what it turns, or were already there.
+    @discardableResult
+    func turnDial(_ dial: PlexampDial, by steps: Double, _ machine: PlexampMachine, previews: Bool) -> Bool {
+        if !previews { machine.inputs["dialTurn"] = .float(machine.inputs["dialTurn"].number + steps) }
+        machine.inputs["dialTick"] = .float(1)
+        machine.inputs["dialDir"] = .float(steps > 0 ? 1 : -1)
+        let target = dial.target(machine)
+        switch target {
+        case "volume":
+            setVolume(volume + steps / 32)
+            return steps > 0 ? volume >= 1 : volume <= 0
+        case "rate":
+            stepRating(by: Int(steps))
+            let stars = TrackRatingService.stars(fromRating: engine.currentTrack.flatMap { ratings[$0.id]?.rating } ?? 0)
+            return steps > 0 ? stars >= 5 : stars <= 0
+        case "seek":
+            let duration = machine.inputs["duration"].number
+            guard duration > 0 else { return false }
+            let share = min(1, max(0, (scrubPosition ?? machine.inputs["position"].number / duration) + steps * 2 / duration))
+            if previews { scrubPosition = share } else { seek(toShare: share) }
+            return steps > 0 ? share >= 1 : share <= 0
+        default:
+            guard target.hasPrefix("var:") else { return false }
+            let name = String(target.dropFirst(4)), low = dial.node.number("min", machine: machine), high = dial.node.number("max", machine: machine)
+            machine[name] = .float(min(high ?? .infinity, max(low ?? -.infinity, machine[name].number + steps)))
+            return machine[name].number == (steps > 0 ? high : low)
+        }
     }
 
     /// `online`: look one up on the iTunes Store when a local file has none, as the library's background and Now Playing do.
@@ -416,7 +553,7 @@ final class PlexampSkinHost {
                 // Past 96 pictures, those the queue no longer loads go; never the one shown.
                 if self.covers.count > 96 {
                     let loaded = Self.loadedPositions(count: self.engine.playlist.count, current: self.engine.currentIndex)
-                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 }).map(Self.coverKey))
+                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 } + self.library.inView).map(Self.coverKey))
                     self.covers = self.covers.filter { keep.contains($0.key) }
                 }
                 // An album's files each hold a copy of its cover: a copy is the same picture, not another (`artId`).
@@ -447,11 +584,12 @@ final class PlexampSkinHost {
             machine.inputs["peaks"] = .array(peaks)
             machine.inputs["peakmax"] = .float(peaks.max() ?? 0)
         }
-        let f = audio.take()
+        let now = ProcessInfo.processInfo.systemUptime
+        let f = audio.take(now: now), wave = audio.waves(at: now)
         machine.inputs["levelL"] = .float(f.levelL)
         machine.inputs["levelR"] = .float(f.levelR)
-        machine.inputs["waveL"] = .array(f.waveL)
-        machine.inputs["waveR"] = .array(f.waveR)
+        machine.inputs["waveL"] = .array(wave.left)
+        machine.inputs["waveR"] = .array(wave.right)
         machine.inputs["fft"] = .array(f.fft)
         for (i, name) in ["bass", "mid", "treb"].enumerated() {
             machine.inputs[name] = .float(f.bands[i])
@@ -493,11 +631,19 @@ final class PlexampSkinHost {
                 engine.volume = 0
             }
         case .equalizer: WindowManager.shared.toggleEqualizer()
+        case .lyrics: lyrics.toggle()
+        case .show(let name): library.showScreen(name)
+        // Past the last step back is the way out of the player.
+        case .back: if !library.back() { WindowManager.shared.toggleMediaLibrary() }
+        case .unpick: library.unpick()
+        case .picked(let key):
+            guard let pick = library.picks.last else { return false }
+            return library.perform(key, on: pick.item, in: nil)
         case .playEntry(let index):
             guard engine.playlist.indices.contains(index) else { return false }
             engine.playTrack(at: index)
-        case .stepRating: return rate(PlexampSkinRating.stepped)
-        case .setRating(let n): return rate { PlexampSkinRating.set(n, current: $0) }
+        case .stepRating(let rated): return rate(rated, PlexampSkinRating.stepped)
+        case .setRating(let n, let rated): return rate(rated) { PlexampSkinRating.set(n, current: $0) }
         case .endFormat: UserDefaults.standard.set(!showsRemaining, forKey: Self.endFormatKey)
         case .menu: menuAt(nil)
         case .outputs: menuAt(ContextMenuBuilder.buildOutputDevicesMenu())
@@ -506,6 +652,12 @@ final class PlexampSkinHost {
         case .signalPath: WindowManager.shared.toggleAudioAnalysis()
         // Plexamp's own leaves the player for its main view, the library; NullPlayer's is a window beside the player.
         case .close: WindowManager.shared.toggleMediaLibrary()
+        case .showPlayingFrom:
+            guard let playlist = playingFromPlaylist else { return false }
+            WindowManager.shared.showInMediaLibrary(playlist)
+        case .showCredit(let name):
+            guard let track = engine.currentTrack else { return false }
+            WindowManager.shared.showInMediaLibrary(artist: name, of: track)
         case .showAlbum, .showArtist:
             guard let track = engine.currentTrack else { return false }
             WindowManager.shared.showInMediaLibrary(track, album: action == .showAlbum)
@@ -515,10 +667,18 @@ final class PlexampSkinHost {
         return true
     }
 
+    /// Whether the playing track has a length to seek along: a stream has none.
+    var canSeek: Bool { engine.currentTrack != nil && engine.duration.isFinite && engine.duration > 0 }
+    var currentTrackID: UUID? { engine.currentTrack?.id }
+
     func seek(toShare share: Double) {
-        let duration = engine.duration
-        guard engine.currentTrack != nil, duration.isFinite, duration > 0 else { return }
-        engine.seek(to: share * duration)
+        guard canSeek else { return }
+        engine.seek(to: share * engine.duration)
+    }
+
+    func seek(toSeconds seconds: Double) {
+        guard canSeek else { return }
+        engine.seek(to: seconds)
     }
 
     func setVolume(_ share: Double) { engine.volume = Float(min(1, max(0, share))) }

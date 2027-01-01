@@ -9,56 +9,115 @@ final class WinampModernPhase10Tests: XCTestCase {
 
     // MARK: - Colour themes
 
-    /// `<gammagroup value="r,g,b">` carries a per-channel amount normalized to −1…1, and `boost` picks
-    /// how it is applied: absent or `0` multiplies (`channel × (1 + amount)`), non-zero adds. A zero
-    /// amount is a no-op under either model.
-    func testGammaGroupParsesAmountAndBoostMode() {
-        let neutral = WasabiGammaTransform(value: "0,0,0", gray: nil, boost: nil)
-        XCTAssertTrue(neutral.isIdentity, "0,0,0 must change nothing at all.")
-        XCTAssertTrue(WasabiGammaTransform(value: "0,0,0", gray: nil, boost: "1").isIdentity,
-                      "A zero amount is identity under the additive model too.")
+    /// `<gammagroup value="r,g,b">` carries three amounts, and `gray` and `boost` are modes. Only a
+    /// group that asks for nothing at all is a no-op: a boost lifts the picture with amounts of 0 too.
+    func testGammaGroupParsesAmountsAndModes() {
+        XCTAssertTrue(WasabiGammaTransform(value: "0,0,0", gray: nil, boost: nil).isIdentity)
+        XCTAssertTrue(WasabiGammaTransform(value: "0,0,0", gray: "0", boost: "0").isIdentity)
+        XCTAssertFalse(WasabiGammaTransform(value: "0,0,0", gray: nil, boost: "1").isIdentity)
 
-        let tinted = WasabiGammaTransform(value: "4096,-4096,2048", gray: nil, boost: nil)
-        XCTAssertEqual(tinted.red, 1.0, accuracy: 0.001)
-        XCTAssertEqual(tinted.green, -1.0, accuracy: 0.001)
-        XCTAssertEqual(tinted.blue, 0.5, accuracy: 0.001)
+        let tinted = WasabiGammaTransform(value: "4096, -4096,2048", gray: nil, boost: nil)
+        XCTAssertEqual([tinted.red, tinted.green, tinted.blue], [4096, -4096, 2048])
 
-        // `gray` is a mode, not a flag — MMD3 ships both gray="1" and gray="2".
-        XCTAssertTrue(WasabiGammaTransform(value: "0,0,0", gray: "2", boost: nil).grayscale)
-        XCTAssertFalse(WasabiGammaTransform(value: "0,0,0", gray: "0", boost: nil).grayscale)
+        // MMD3 ships both gray="1" and gray="2", and boost="1" and boost="2".
+        XCTAssertEqual(WasabiGammaTransform(value: "0,0,0", gray: "1", boost: nil).gray, .brightest)
+        XCTAssertEqual(WasabiGammaTransform(value: "0,0,0", gray: "2", boost: nil).gray, .mean)
+        XCTAssertEqual(WasabiGammaTransform(value: "0,0,0", gray: "0", boost: nil).gray, .none)
+        XCTAssertTrue(WasabiGammaTransform(value: "0,0,0", gray: nil, boost: "2").boosts)
     }
 
-    /// `boost` is the additive/multiplicative switch, and it is a mode rather than a flag: MMD3 and
-    /// Itemskin ship `boost="2"` alongside `boost="1"` on the same label groups, so any non-zero value
-    /// selects the offset model. (`boost="2"`'s real difference from `1` is unknown; additive is
-    /// strictly closer than multiplying.)
-    ///
-    /// The corpus splits cleanly along this attribute, which is why the model cannot be chosen
-    /// globally: every group in Anexa is `boost="0"` and needs the multiplier, while Anaheim Player 01
-    /// marks 57 of its 65 groups `boost="1"` and needs the offset — its themed bitmaps are pure black
-    /// with only an alpha mask, so multiplying leaves them black.
-    func testBoostSelectsTheAdditiveModel() {
-        XCTAssertFalse(WasabiGammaTransform(value: "2048,0,0", gray: nil, boost: nil).additive,
-                       "A missing boost is the multiplicative default — MMD3 omits it entirely.")
-        XCTAssertFalse(WasabiGammaTransform(value: "2048,0,0", gray: nil, boost: "0").additive)
-        XCTAssertTrue(WasabiGammaTransform(value: "2048,0,0", gray: nil, boost: "1").additive)
-        XCTAssertTrue(WasabiGammaTransform(value: "2048,0,0", gray: nil, boost: "2").additive)
+    /// The arithmetic as Winamp 5.9.2 does it: gray, then boost, then the amount, in whole numbers.
+    func testGammaArithmeticMatchesWinamp() {
+        func color(_ rgb: [Int], _ value: String, gray: String? = nil, boost: String? = nil) -> [Int] {
+            let out = WasabiGammaTransform(value: value, gray: gray, boost: boost)
+                .apply(red: rgb[0], green: rgb[1], blue: rgb[2])
+            return [out.red, out.green, out.blue]
+        }
+        XCTAssertEqual(color([100, 200, 0], "2048,2048,2048"), [150, 255, 0], "scaled, clamped, and black stays black")
+        XCTAssertEqual(color([200, 100, 50], "0,0,0", gray: "1"), [200, 200, 200], "gray 1 is the brightest channel")
+        XCTAssertEqual(color([200, 100, 50], "0,0,0", gray: "2"), [116, 116, 116], "gray 2 is the mean")
+        XCTAssertEqual(color([0, 100, 255], "0,0,0", boost: "1"), [128, 178, 255], "a boost lifts without an amount")
 
-        let scaling = WasabiGammaTransform(value: "2048,0,0", gray: nil, boost: "0")
-        XCTAssertEqual(scaling.apply(0, amount: scaling.red), 0, accuracy: 0.001,
-                       "Multiplying can never lift a black channel off zero.")
-        XCTAssertEqual(scaling.apply(0.4, amount: scaling.red), 0.6, accuracy: 0.001)
+        // Minima's display panel: a black bitmap its own screenshot shows at (0,19,77) (B404).
+        let panel = WasabiGammaTransform(value: "-4096,-3470,-1600", gray: nil, boost: "1")
+        let opaque = panel.apply(red: 0, green: 0, blue: 0, alpha: 255)
+        XCTAssertEqual([opaque.red, opaque.green, opaque.blue], [0, 19, 77])
+        // The channels are premultiplied, so a soft edge takes its share of the lift.
+        let soft = panel.apply(red: 0, green: 0, blue: 0, alpha: 51)
+        XCTAssertEqual([soft.red, soft.green, soft.blue], [0, 3, 15])
+    }
 
-        let offsetting = WasabiGammaTransform(value: "2048,0,0", gray: nil, boost: "1")
-        XCTAssertEqual(offsetting.apply(0, amount: offsetting.red), 0.5, accuracy: 0.001,
-                       "Adding is what recolors a black-template skin such as Anaheim Player 01.")
-        XCTAssertEqual(offsetting.apply(0.4, amount: offsetting.red), 0.9, accuracy: 0.001)
+    /// A positive amount takes a translucent pixel's channels above its alpha, which adds light. Winamp
+    /// 5.9.2 draws (200,120,40) at alpha 64 over black as (98,33,0) under this group, so no ceiling there.
+    func testPositiveAmountOvershootsATranslucentPixelAsWinampDoes() throws {
+        let group = WasabiGammaTransform(value: "4000,510,-4000", gray: nil, boost: nil)
+        let out = group.apply(red: 50, green: 30, blue: 10, alpha: 64)
+        XCTAssertEqual([out.red, out.green, out.blue], [98, 33, 0])
+
+        // The whole-image pass, which takes its own route for a group without a mode, and the
+        // pixel-by-pixel one a boost needs.
+        let pixels: [UInt8] = [50, 30, 10, 64, 0, 0, 0, 0, 200, 120, 40, 255]
+        XCTAssertEqual(try themedBytes(pixels, group), [98, 33, 0, 64, 0, 0, 0, 0, 255, 134, 0, 255])
+        let boosted = WasabiGammaTransform(value: "0,0,0", gray: nil, boost: "1")
+        XCTAssertEqual(try themedBytes(pixels, boosted), [56, 46, 36, 64, 0, 0, 0, 0, 227, 187, 147, 255])
+    }
+
+    private func themedBytes(_ rgba: [UInt8], _ group: WasabiGammaTransform) throws -> [UInt8] {
+        let provider = try XCTUnwrap(CGDataProvider(data: Data(rgba) as CFData))
+        let image = try XCTUnwrap(CGImage(
+            width: rgba.count / 4, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: rgba.count,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let data = try XCTUnwrap(group.apply(to: image).dataProvider?.data) as Data
+        return Array(data.prefix(rgba.count))
+    }
+
+    /// Winamp draws a PNG's stored colours whatever its `gAMA` and `cHRM` chunks say. ImageIO reads each of
+    /// these, tagged gamma 0.40, as a space of its own, and a draw then shifts them: 200,120,40 to 195,109,25.
+    func testAPNGsColourTagIsIgnored() throws {
+        let tagged = [
+            "rgb": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABGdBTUEAAJxAIA3kywAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAD0lEQVR4nGM4UaHBYPMfAAkmAqQcvaNQAAAAAElFTkSuQmCC",
+            "palette": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAADD/I+4AAAABGdBTUEAAJxAIA3kywAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAABlBMVEXIeCgAPP+qCZ+7AAAAC0lEQVR4nGNgYAQAAAQAAr96P0oAAAAASUVORK5CYII=",
+            "gray": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAABGdBTUEAAJxAIA3kywAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAC0lEQVR4nGPQOAEAARsA8aIJ/wAAAAAASUVORK5CYII=",
+        ]
+        let stored: [String: [UInt8]] = ["rgb": [200, 120, 40, 255, 0, 60, 255, 255],
+                                         "palette": [200, 120, 40, 255, 0, 60, 255, 255],
+                                         "gray": [40, 40, 40, 255, 200, 200, 200, 255]]
+        for (kind, base64) in tagged {
+            let image = try XCTUnwrap(WasabiResourceCache.decodedImage(from: try XCTUnwrap(Data(base64Encoded: base64))))
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 8,
+                space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 2, height: 1))
+            let bytes = try XCTUnwrap(context.data).bindMemory(to: UInt8.self, capacity: 8)
+            XCTAssertEqual(Array(UnsafeBufferPointer(start: bytes, count: 8)), stored[kind], kind)
+        }
+    }
+
+    /// The probe says why the list bitmap did not answer, each reason in its own words.
+    func testPaletteReportTellsWhyTheListBitmapDidNotAnswer() throws {
+        func line(_ resources: String) throws -> String {
+            let loaded = try WinampModernSkinLoader().load(from: try makeArchive(xml: """
+            <WasabiXML><elements>\(resources)</elements>
+            <container id="Main"><layout id="normal" w="16" h="16"/></container></WasabiXML>
+            """))
+            defer { loaded.teardown() }
+            let renderer = try WasabiSceneRenderer(loadedSkin: loaded, host: RenderHost())
+            defer { renderer.teardown() }
+            return try XCTUnwrap(renderer.paletteResolutionReport().first { $0.contains("studio.list.background:") })
+        }
+        XCTAssertTrue(try line("").hasSuffix("undeclared"))
+        XCTAssertTrue(try line(#"<bitmap id="studio.list.background" file="missing.png"/>"#).contains("no readable image"))
+        XCTAssertTrue(try line(#"<bitmap id="studio.list.background" file="clear.png"/>"#).contains("transparent first pixel"))
+        XCTAssertTrue(try line(#"<bitmap id="studio.list.background" file="sheet.png"/>"#).contains("first pixel -> rgb("))
     }
 
     /// The `<color>` path obeys `boost` too, and it is the one that decides whether a skin's
     /// sub-windows are readable. This is Anaheim's `studio-colors.xml` in miniature: every colour is
-    /// declared `value="0,0,0"` and gets all of its contrast from `boost="1"` offsets, so under the
-    /// multiplicative model the list text and the surface it sits on both resolve to black — the
+    /// declared `value="0,0,0"` and gets all of its contrast from its `boost="1"` groups, so without the
+    /// lift the list text and the surface it sits on both resolve to black — the
     /// black-on-black playlist and library that made the skin unusable.
     func testBoostOneColorsStayLegibleAgainstTheirBackground() throws {
         let loaded = try WinampModernSkinLoader().load(from: try makeArchive(xml: """
@@ -81,25 +140,25 @@ final class WinampModernPhase10Tests: XCTestCase {
             let c = color.usingColorSpace(.deviceRGB) ?? color
             return (c.redComponent, c.greenComponent, c.blueComponent)
         }
-        // Black source + positive offsets: a light blue, exactly the offsets the group declares.
         let (tr, tg, tb) = component(palette.listText)
-        XCTAssertEqual(tr, 1216.0 / 4096, accuracy: 0.01)
-        XCTAssertEqual(tg, 2048.0 / 4096, accuracy: 0.01)
-        XCTAssertEqual(tb, 3808.0 / 4096, accuracy: 0.01)
+        // Black is lifted to 128 and then scaled by each amount: a light blue.
+        XCTAssertEqual(tr * 255, 166, accuracy: 0.5)
+        XCTAssertEqual(tg * 255, 192, accuracy: 0.5)
+        XCTAssertEqual(tb * 255, 247, accuracy: 0.5)
 
-        // Black source + negative offsets clamps back to black — the dark surface the skin intends.
+        // The same lift, scaled down hard: the near-black surface the skin intends.
         let (br, _, bb) = component(palette.contentBackground)
-        XCTAssertEqual(br, 0, accuracy: 0.01)
-        XCTAssertEqual(bb, 0, accuracy: 0.01)
+        XCTAssertEqual(br * 255, 30, accuracy: 0.5)
+        XCTAssertEqual(bb * 255, 36, accuracy: 0.5)
 
         XCTAssertGreaterThan(tb - bb, 0.5,
                              "Text must stay legible against the surface it sits on; multiplying "
                              + "collapses both to black.")
     }
 
-    /// The same group under `boost="1"` offsets instead, so the red channel is lifted off zero and the
-    /// sprite turns yellow. This is what makes Anaheim Player 01's black-template bitmaps visible.
-    func testBoostOneGammaOffsetsPixels() throws {
+    /// A `boost="1"` group halves the sprite into the upper half first, so every channel has something
+    /// to scale. This is what makes Anaheim Player 01's black-template bitmaps visible.
+    func testBoostOneGammaLiftsPixels() throws {
         let xml = """
         <WasabiXML>
           <elements>
@@ -114,9 +173,52 @@ final class WinampModernPhase10Tests: XCTestCase {
         </WasabiXML>
         """
         let pixels = try render(xml: xml, size: CGSize(width: 16, height: 16))
-        // CIColorMatrix works in linear space; the 0.5 bias maps to ~188 after sRGB encoding.
-        assertColor(pixels, x: 8, y: 8, equals: [188, 255, 0],
-                    "an offsetting gamma adds red to a green sprite, producing yellow")
+        // (0,255,0) -> (127,254,127), then red × 1.5.
+        assertColor(pixels, x: 8, y: 8, equals: [190, 254, 127],
+                    "a boosted group lifts the dark channels before it scales them")
+    }
+
+    /// Winamp 5.9.2 fills a list with the first pixel of `studio.list.background`, themed, when the skin
+    /// declares no `wasabi.list.background` colour; the skin's edit colour does not come into it (MMD3).
+    func testListPlateIsTheFirstPixelOfTheListBackgroundBitmap() throws {
+        // The cut starts on the red band's last row, so only its top row is red: a mean would be greenish.
+        let bitmap = #"<bitmap id="studio.list.background" file="sheet.png" x="0" y="3" w="16" h="5" gammagroup="Test"/>"#
+        let edit = #"<color id="wasabi.edit.background" value="0,0,0"/>"#
+        XCTAssertEqual(try listPlate(bitmap + edit), [127, 0, 0], "themed first pixel, before the edit colour")
+        XCTAssertEqual(try listPlate(bitmap + edit + #"<color id="wasabi.list.background" value="1,2,3"/>"#),
+                       [1, 2, 3], "a declared list colour still wins")
+        XCTAssertEqual(try listPlate(#"<bitmap id="studio.list.background" file="missing.png"/>"# + edit),
+                       [0, 0, 0], "a bitmap the skin does not ship answers nothing")
+    }
+
+    /// A theme switch recolours the bitmap, so the plate follows it.
+    func testListPlateFollowsTheColourTheme() throws {
+        let resources = #"<bitmap id="studio.list.background" file="sheet.png" x="0" y="0" w="4" h="4" gammagroup="Test"/>"#
+        XCTAssertEqual(try listPlate(resources, theme: "plain"), [255, 0, 0])
+    }
+
+    private func listPlate(_ resources: String, theme: String = "half") throws -> [Int] {
+        let xml = """
+        <WasabiXML>
+          <elements>
+            <gammaset id="half"><gammagroup id="Test" value="-2048,0,0"/></gammaset>
+            <gammaset id="plain"><gammagroup id="Test" value="0,0,0"/></gammaset>
+            \(resources)
+          </elements>
+          <container id="Main"><layout id="normal" w="16" h="16"/></container>
+        </WasabiXML>
+        """
+        let loaded = try WinampModernSkinLoader().load(from: try makeArchive(xml: xml))
+        defer { loaded.teardown() }
+        let renderer = try WasabiSceneRenderer(loadedSkin: loaded, host: RenderHost())
+        defer { renderer.teardown() }
+        // Set every time: a skin's chosen theme is remembered, also from one test to the next. Coming from
+        // the other theme with the palette already read, the switch has to drop what was cached.
+        renderer.activateTheme(theme == "half" ? "plain" : "half")
+        _ = renderer.palette
+        XCTAssertTrue(renderer.activateTheme(theme))
+        let color = try XCTUnwrap(renderer.palette.contentBackground.usingColorSpace(.deviceRGB))
+        return [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
     }
 
     /// The default colour theme is the **first gammaset in the document**, which skins name freely
@@ -165,7 +267,7 @@ final class WinampModernPhase10Tests: XCTestCase {
     }
 
     /// A red band (255,0,0) under a three-channel gamma, both ways round: scaling brightens only the
-    /// channel that already has signal, offsetting lifts all three.
+    /// channel that already has signal, boosting lifts all three first.
     func testBoostDecidesWhetherDarkChannelsLightUp() throws {
         func xml(boost: String) -> String {
             """
@@ -186,10 +288,10 @@ final class WinampModernPhase10Tests: XCTestCase {
         assertColor(try render(xml: xml(boost: "0"), size: CGSize(width: 16, height: 16)),
                     x: 8, y: 8, equals: [255, 0, 0],
                     "zero channels stay zero under multiplication")
-        // (255,0,0) + (0.5, 0.25, 0.75) in linear space, then sRGB-encoded.
+        // (255,0,0) -> (254,127,127), then × (1.5, 1.25, 1.75).
         assertColor(try render(xml: xml(boost: "1"), size: CGSize(width: 16, height: 16)),
-                    x: 8, y: 8, equals: [255, 137, 225],
-                    "offsets make dark channels visible")
+                    x: 8, y: 8, equals: [255, 158, 222],
+                    "the lift makes dark channels visible")
     }
 
     // MARK: - Animated layers
@@ -396,7 +498,8 @@ final class WinampModernPhase10Tests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appendingPathComponent("Synthetic.wal")
         let archive = try Archive(url: url, accessMode: .create)
-        for (path, payload) in [("skin.xml", Data(xml.utf8)), ("sheet.png", try makeBandedPNG())] {
+        for (path, payload) in [("skin.xml", Data(xml.utf8)), ("sheet.png", try makeBandedPNG()),
+                                ("clear.png", try makeClearPNG())] {
             try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(payload.count),
                                  compressionMethod: .none) { position, size in
                 let start = Int(position)
@@ -405,6 +508,15 @@ final class WinampModernPhase10Tests: XCTestCase {
             }
         }
         return url
+    }
+
+    /// One fully transparent pixel.
+    private func makeClearPNG() throws -> Data {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let image = try XCTUnwrap(context.makeImage())
+        return try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     }
 
     /// 16×16, four solid four-row bands top-to-bottom: red, green, blue, white.

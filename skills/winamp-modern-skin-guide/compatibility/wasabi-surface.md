@@ -119,7 +119,7 @@ Part of [compatibility.md](../compatibility.md). What the markup layer supports 
   **Not implemented:** the background bitmap as the group's *region* — the shape is still rectangular
 - Bitmap fonts and TTF fonts (Core Text, not installed globally), colors, gamma groups. A
   `<bitmapfont file=…>` may name either a declared `<bitmap>` (Winamp Modern's form) or a path inside
-  the archive (MMD3's form); both resolve, and the glyph sheet carries the font's own `gammagroup`
+  the archive (MMD3's form); both resolve. A `gammagroup` on the font itself does nothing, as in Winamp
 - `<text>` content: a script's `setAlternateText` overrides while set (`setText` clears it), then the
   `display=` binding (`time`, `songname` → "Artist - Title", `songinfo` → the stream-info line a
   `songinfo.maki` tokenises), then `text`/`default`, then the XML `alternatetext` as the
@@ -178,7 +178,7 @@ Part of [compatibility.md](../compatibility.md). What the markup layer supports 
   what is beneath it — and `animatedlayer` takes clicks like `layer` (MMD3's rotary knobs)
 - Colour themes: a `<gammagroup value="r,g,b">` is a per-channel **multiplier**, `(4096 + v) / 4096`
   (0 = unchanged, +4096 = doubled, −4096 = zeroed), applied to bitmaps and to `<color>` resources;
-  `gray` is a mode (any non-zero desaturates). The default theme is the **first gammaset in the
+  `gray` and `boost` are modes that run before it (`reference/rendering/colour.md`). The default theme is the **first gammaset in the
   document**, and the theme list keeps document order. A `gammagroup` id is scoped to its gammaset,
   not to the global resource namespace.
 - `<ColorThemes:List>`: **supported** (Phase 32). Winamp's own colour-theme picker, an unregistered

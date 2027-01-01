@@ -7,7 +7,10 @@ struct PlexampTreeVariant: Hashable {
     /// A tablet or desktop window, its shorter side 500 points or more; `compact` otherwise.
     var regular = true
     var tv = false
+    /// The queue is beside the player (`styleBeside`).
     var beside = false
+    /// The listener would rather have it there (`when: "beside"`), wherever it is.
+    var wantsBeside = false
 }
 
 /// One node of an expanded tree: parts placed, parameters given, named styles and blocks merged.
@@ -29,10 +32,40 @@ final class PlexampNode {
     var compiled: [String: PlexampProperty?] = [:]
     /// The outer nil is not compiled yet, the inner one that it doesn't compile.
     private var compiledItemProgram: PlexampItemProgram??
+    /// What of its own, not its children's, mentions a library list (`lists.shelf`), and that of its `when`s alone.
+    lazy var listText = Self.listText([properties, blocks]) + when.joined(separator: " ")
+    private static func listText(_ v: Any) -> String {
+        switch v {
+        case let s as String: return s.contains("lists.") ? s + " " : ""
+        case let d as [String: Any]: return d.values.map(listText).joined()
+        case let a as [Any]: return a.map(listText).joined()
+        default: return ""
+        }
+    }
     /// Whether this node or a child reads `item.at` (a repeat's eased place) or `item.swipe` (a swipe under
     /// way): found once, when the node is built, as the properties never change after that.
     let readsItemAt: Bool
     let readsItemSwipe: Bool
+    /// Whether this node or a child reads `disabled`, and so draws that state itself.
+    let readsDisabled: Bool
+    /// The pictures a node waits for (`waitFor`), a word or a list of them; none when it has no `waitFor`.
+    let waitsFor: [String]
+
+    /// Whether an expression, condition or item program under `v` names `word`: a literal label or asset path doesn't.
+    private static func mentions(_ word: String, _ v: Any, key: String = "") -> Bool {
+        switch v {
+        case let s as String:
+            // A text's `{=…}` values and the item programs run as expressions; a literal label doesn't.
+            let sources: [String]
+            if key == "text" { sources = PlexampTemplate.expressions(in: s) }
+            else if s.hasPrefix("=") || ["when", "glyphs", "warp", "particle", "eachWord"].contains(key) { sources = [s] }
+            else { return false }
+            return sources.contains { $0.range(of: "\\b\(word)\\b", options: .regularExpression) != nil }
+        case let d as [String: Any]: return d.contains { mentions(word, $0.value, key: $0.key) }
+        case let a as [Any]: return a.contains { mentions(word, $0, key: key) }
+        default: return false
+        }
+    }
 
     init(type: String, properties: [String: Any], style: [String: Any], children: [PlexampNode],
          item: PlexampNode?, blocks: [String: [String: Any]], when: [String]) {
@@ -46,6 +79,8 @@ final class PlexampNode {
         func props(_ text: String) -> Bool { properties.values.contains { ($0 as? String)?.contains(text) == true } }
         readsItemAt = props("item.at") || children.contains { $0.readsItemAt }
         readsItemSwipe = props("item.swipe") || children.contains { $0.readsItemSwipe }
+        readsDisabled = Self.mentions("disabled", [properties, blocks, ["when": when]]) || children.contains { $0.readsDisabled }
+        waitsFor = (properties["waitFor"] as? [String]) ?? (properties["waitFor"] as? String).map { [$0] } ?? []
     }
 
     /// A `particles` node's or a text's `glyphs` item program, compiled the first time it draws; nil if it doesn't.
@@ -123,7 +158,8 @@ struct PlexampSkinExpansion {
         guard count <= Self.maxNodes else {
             throw PlexampSkinLoadError(code: "PLX0003", message: "the tree is over \(Self.maxNodes) nodes")
         }
-        let (keys, layout) = try resolveStyle(node)
+        let (resolved, layout) = try resolveStyle(node)
+        let keys = resolved["type"] as? String == "lyrics" ? PlexampLyricsView.expand(resolved) : resolved
         var style = layout
         for k in Self.layoutStyleKeys where applies(k) {
             if let extra = keys[k] as? [String: Any] { style.merge(extra) { $1 } }
@@ -322,9 +358,10 @@ struct PlexampSkinExpansion {
         case "landscape": value = variant.landscape
         case "portrait": value = !variant.landscape
         case "tv": value = variant.tv
+        case "touch": value = false
         case "regular": value = variant.regular
         case "compact": value = !variant.regular
-        case "beside": value = variant.beside
+        case "beside": value = variant.wantsBeside
         default: return nil
         }
         return negated ? !value : value

@@ -1,0 +1,622 @@
+{
+ "format": 0,
+ "name": "Reference 38 Proofs",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "mine": {
+   "of": "albums",
+   "by": "artist",
+   "sort": "title"
+  }
+ },
+ "screens": {
+  "page": {
+   "seconds": 0.4
+  }
+ },
+ "program": "out bool t_album_counts;\nout bool t_album_length;\nout bool t_album_year;\nout bool t_artist_albums;\nout bool t_owner_ratings;\nout bool t_found_tracks;\nvoid onTap(Tap t) { if (picked.depth > 0) { skin.back(); } else { skin.show(\"page\"); skin.play(); } }\nvoid main() {\n  t_album_counts = album.discs >= 0 && (album.tracks == 0) == (album.discs == 0) && album.tracks >= album.discs;\n  t_album_length = album.duration >= 0.0 && (album.tracks > 0 || album.duration == 0.0);\n  t_album_year = album.year >= 0;\n  t_artist_albums = artist.albums >= 0 && (album.tracks == 0 || artist.albums > 0);\n  t_owner_ratings = album.rating >= -1 && album.rating <= 10 && artist.rating >= -1 && artist.rating <= 10;\n  t_found_tracks = similarTracks.length >= 0 && relatedTracks.length >= 0 && discoverTracks.length >= 0;\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "album_counts",
+    "fill": "=t_album_counts ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "album_counts",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "album_length",
+    "fill": "=t_album_length ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "album_length",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "album_year",
+    "fill": "=t_album_year ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "album_year",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "artist_albums",
+    "fill": "=t_artist_albums ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "artist_albums",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "owner_ratings",
+    "fill": "=t_owner_ratings ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "owner_ratings",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "found_tracks",
+    "fill": "=t_found_tracks ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "found_tracks",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "entry_keys",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "entry_keys",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "repeat",
+      "of": "lists.mine",
+      "count": 2,
+      "item": {
+       "type": "box",
+       "style": {
+        "flexDirection": "row",
+        "gap": 4,
+        "height": 26
+       },
+       "children": [
+        {
+         "type": "button",
+         "action": "play",
+         "label": "play",
+         "fill": "#c02020",
+         "style": {
+          "width": 24,
+          "height": 24
+         }
+        },
+        {
+         "type": "button",
+         "action": "playNext",
+         "label": "playNext",
+         "fill": "#c02020",
+         "style": {
+          "width": 24,
+          "height": 24
+         }
+        },
+        {
+         "type": "button",
+         "action": "addToQueue",
+         "label": "addToQueue",
+         "fill": "#c02020",
+         "style": {
+          "width": 24,
+          "height": 24
+         }
+        },
+        {
+         "type": "button",
+         "action": "open",
+         "label": "open",
+         "fill": "#c02020",
+         "style": {
+          "width": 24,
+          "height": 24
+         }
+        }
+       ]
+      },
+      "style": {
+       "width": 130,
+       "height": 60
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "picked_keys",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "picked_keys",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "style": {
+       "flexDirection": "row",
+       "gap": 4,
+       "height": 26
+      },
+      "children": [
+       {
+        "type": "button",
+        "action": "play:picked",
+        "label": "play:picked",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       },
+       {
+        "type": "button",
+        "action": "playNext:picked",
+        "label": "playNext:picked",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       },
+       {
+        "type": "button",
+        "action": "addToQueue:picked",
+        "label": "addToQueue:picked",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       }
+      ]
+     },
+     {
+      "type": "box",
+      "style": {
+       "flexDirection": "row",
+       "gap": 4,
+       "height": 26
+      },
+      "children": [
+       {
+        "type": "button",
+        "action": "show:page",
+        "label": "show:page",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       },
+       {
+        "type": "button",
+        "action": "back",
+        "label": "back",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       },
+       {
+        "type": "button",
+        "action": "unpick",
+        "label": "unpick",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "rate_keys",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "rate_keys",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "style": {
+       "flexDirection": "row",
+       "gap": 4,
+       "height": 26
+      },
+      "children": [
+       {
+        "type": "button",
+        "action": "rateAlbum",
+        "label": "rateAlbum",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       },
+       {
+        "type": "button",
+        "action": "rateAlbum:8",
+        "label": "rateAlbum:8",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       },
+       {
+        "type": "button",
+        "action": "rateArtist",
+        "label": "rateArtist",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       },
+       {
+        "type": "button",
+        "action": "rateArtist:8",
+        "label": "rateArtist:8",
+        "fill": "#c02020",
+        "style": {
+         "width": 24,
+         "height": 24
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "entry_tracks",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "entry_tracks",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "repeat",
+      "of": "lists.mine",
+      "count": 2,
+      "item": {
+       "type": "text",
+       "size": 11,
+       "color": "#202020",
+       "lines": 1,
+       "text": "{item.title} {item.year}[ · {item.tracks}]"
+      },
+      "style": {
+       "width": 130,
+       "height": 60
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "shelves",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "shelves",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "browse": "lists.mine",
+      "step": 40,
+      "fill": "#a0a0a0",
+      "style": {
+       "width": 130,
+       "height": 28,
+       "marginTop": 2
+      },
+      "snap": false
+     },
+     {
+      "type": "box",
+      "browse": "lists.mine",
+      "step": 40,
+      "fill": "#a0a0a0",
+      "style": {
+       "width": 130,
+       "height": 28,
+       "marginTop": 2
+      },
+      "picks": true
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "drag_across",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "drag_across",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "drag": true,
+      "axis": "x",
+      "fill": "#2060c0",
+      "style": {
+       "width": 60,
+       "height": 60
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "f_owner_stars",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "f_owner_stars",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "rating",
+      "for": "album",
+      "size": 12,
+      "color": "#c02020",
+      "track": "#808080"
+     },
+     {
+      "type": "rating",
+      "for": "artist",
+      "size": 12,
+      "color": "#c02020",
+      "track": "#808080"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "f_found",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "f_found",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "repeat",
+      "of": "similarTracks",
+      "count": 1,
+      "item": {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 11,
+       "color": "#202020",
+       "lines": 1
+      }
+     },
+     {
+      "type": "repeat",
+      "of": "relatedTracks",
+      "count": 1,
+      "item": {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 11,
+       "color": "#202020",
+       "lines": 1
+      }
+     },
+     {
+      "type": "repeat",
+      "of": "discoverTracks",
+      "count": 1,
+      "item": {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 11,
+       "color": "#202020",
+       "lines": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -21,11 +21,15 @@ final class PlexampSkinTrackDetails {
         var bitrate = 0
         /// The length as the server keeps it (Plexamp shows this, not the decoded length); 0 unknown.
         var duration: Double = 0
+        /// Its artists, one by one, as the source lists them: Plex lists none, and has "A feat. B" as an artist of its own.
+        var artists: [String] = []
     }
 
     private(set) var current = Details()
     /// 64 values 0–1, flat until the track's waveform loads (skins.md § Inputs: `seekprint`).
     private(set) var seekprint = [Double](repeating: 0, count: 64)
+    /// The same, finer, for the Song-shaped outline; empty until then.
+    private(set) var loudness: [Double] = []
     private var trackID: UUID?
     private static let background = DispatchQueue(label: "NullPlayer.PlexampSkin.details", qos: .utility)
     var onChange: (() -> Void)?
@@ -35,6 +39,7 @@ final class PlexampSkinTrackDetails {
         trackID = track?.id
         current = Details()
         seekprint = [Double](repeating: 0, count: 64)
+        loudness = []
         guard let track else { return }
         let id = track.id
         if track.url.isFileURL {
@@ -42,7 +47,7 @@ final class PlexampSkinTrackDetails {
             Self.background.async { [weak self] in
                 var found = MediaLibrary.shared.findTrack(byURL: url).map {
                     Details(year: $0.year ?? 0, trackNumber: $0.trackNumber ?? 0, discNumber: $0.discNumber ?? 0,
-                            label: $0.discogsLabel ?? "")
+                            label: $0.discogsLabel ?? "", artists: ArtistSplitter.split($0.artist ?? "", isAlbumArtist: false).map(\.name))
                 }
                 // The file's own format, as its decoder reads it: the library keeps no codec or bit depth.
                 if let format = Self.fileFormat(url) {
@@ -62,6 +67,7 @@ final class PlexampSkinTrackDetails {
             let snapshot = await WaveformCacheService.shared.loadSnapshot(for: track)
             guard let self, self.trackID == id, !snapshot.samples.isEmpty else { return }
             self.seekprint = Self.seekprint(snapshot.samples)
+            self.loudness = Self.seekprint(snapshot.samples, count: PlexampSongRing.count)
             self.onChange?()
         }
     }
@@ -76,6 +82,8 @@ final class PlexampSkinTrackDetails {
     /// without a second request, so a server track has no `{label}`.
     // ponytail: Plex alone reports bit depth; the others' song records don't carry one.
     private static func server(_ track: Track) async -> Details? {
+        // Another server's item has this id too: its details are another track's.
+        guard PlexampSkinOwners.isReachable(track) else { return nil }
         if let key = track.plexRatingKey, let client = PlexManager.shared.serverClient,
            let t = try? await client.fetchTrackDetails(trackID: key) {
             let media = t.media.first
@@ -86,24 +94,24 @@ final class PlexampSkinTrackDetails {
         }
         if let id = track.subsonicId, let client = SubsonicManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
             return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.suffix,
-                        sampleRate: s.samplingRate, bitrate: s.bitRate, duration: s.duration)
+                        sampleRate: s.samplingRate, bitrate: s.bitRate, duration: s.duration, artists: s.artists)
         }
         if let id = track.jellyfinId, let client = JellyfinManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
             return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.contentType,
-                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration)
+                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration, artists: s.artists)
         }
         if let id = track.embyId, let client = EmbyManager.shared.serverClient, let s = try? await client.fetchSong(id: id) {
             return song(year: s.year, track: s.track, discNumber: s.discNumber, codec: s.contentType,
-                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration)
+                        sampleRate: s.sampleRate, bitrate: s.bitRate, duration: s.duration, artists: s.artists)
         }
         return nil
     }
 
     /// A server song's details, from the fields the Subsonic, Jellyfin and Emby song records share.
     private static func song(year: Int?, track: Int?, discNumber: Int?, codec: String?, sampleRate: Int?, bitrate: Int?,
-                             duration: Int) -> Details {
+                             duration: Int, artists: [String]) -> Details {
         Details(year: year ?? 0, trackNumber: track ?? 0, discNumber: discNumber ?? 0, codec: codecName(codec),
-                sampleRate: sampleRate ?? 0, bitrate: bitrate ?? 0, duration: Double(duration))
+                sampleRate: sampleRate ?? 0, bitrate: bitrate ?? 0, duration: Double(duration), artists: artists)
     }
 
     /// A local file's codec, bit depth and sample rate from AudioToolbox, or nil for a file it can't open

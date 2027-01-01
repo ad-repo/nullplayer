@@ -482,7 +482,7 @@ extension AIMPSkinMainView {
     /// balance to centre) does that; elsewhere the menu.
     override func rightMouseDown(with event: NSEvent) {
         let point = canvasPoint(event)
-        guard let target = inputFrame?.target(at: point) else { return super.rightMouseDown(with: event) }
+        guard let target = inputFrame?.rightTarget(at: point) else { return super.rightMouseDown(with: event) }
         // Over the skin's playlist: NullPlayer's playlist menu, the row clicked selected first when it
         // is not already.
         if case .playlist = target.kind {

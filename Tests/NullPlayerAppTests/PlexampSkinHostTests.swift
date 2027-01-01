@@ -188,7 +188,7 @@ final class PlexampSkinHostTests: XCTestCase {
         play([rated])
         let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
         _ = host.update(machine, window: CGSize(width: 960, height: 640))
-        XCTAssertFalse(host.perform(.stepRating, menuAt: { _ in }, queue: {}))
+        XCTAssertFalse(host.perform(.stepRating(.track), menuAt: { _ in }, queue: {}))
     }
 
     /// Nor after a read that failed (no server here): "not known" is not "unrated", so a star would write over the real one.
@@ -196,8 +196,20 @@ final class PlexampSkinHostTests: XCTestCase {
         play([Track(url: URL(string: "http://plexamp-test.invalid/rated.mp3")!, title: "rated", jellyfinId: "42", jellyfinServerId: "none")])
         let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
         try await run(host, machine, frames: 20)
-        XCTAssertFalse(host.perform(.stepRating, menuAt: { _ in }, queue: {}))
+        XCTAssertFalse(host.perform(.stepRating(.track), menuAt: { _ in }, queue: {}))
         XCTAssertEqual(machine.inputs["rating"], .int(-1))
+    }
+
+    /// Plays from a server that isn't connected throw, so they are read again later; a track with no source has none to read.
+    @MainActor func testPlaysAreUnreadFromAnUnconnectedServerAndNoneForANoSourceTrack() async throws {
+        let offline = Track(url: URL(string: "http://plexamp-test.invalid/offline.mp3")!, title: "offline", jellyfinId: "42", jellyfinServerId: "none")
+        do {
+            _ = try await PlexampPlays.read(offline)
+            XCTFail("an unconnected server's plays were read")
+        } catch {}
+        let radio = Track(url: URL(string: "http://plexamp-test.invalid/radio.mp3")!, title: "radio")
+        let none = try await PlexampPlays.read(radio)
+        XCTAssertNil(none)
     }
 
     /// A bar's peak stays behind as the bar falls, then comes down after it.
@@ -298,6 +310,20 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(version(), 1)
         play(tracks, at: 101)
         XCTAssertEqual(version(), 2)
+    }
+
+    /// `opens` goes up as the player comes into view, once each time.
+    func testOpensCountsTheTimesThePlayerComesIntoView() {
+        let host = PlexampSkinHost()
+        host.noteVisibility(false)
+        XCTAssertEqual(host.opens, 0, "not in view yet")
+        host.noteVisibility(true)
+        host.noteVisibility(true)
+        XCTAssertEqual(host.opens, 1, "still in view")
+        host.noteVisibility(false)
+        XCTAssertEqual(host.opens, 1, "out of view")
+        host.noteVisibility(true)
+        XCTAssertEqual(host.opens, 2)
     }
 
     /// In the window, the row under the pointer is the track it shows, deep in a long playlist: a tap plays it, a

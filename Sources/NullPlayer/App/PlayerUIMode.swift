@@ -101,7 +101,8 @@ enum PlayerUIControllerFamily: CaseIterable {
         case .plexamp:
             return Traits(hostsForeignSkin: true, bringsOwnRuntime: true, isSingleCanvas: true,
                           hasSkinOwnedWindows: false, offersMatchMainWindowWidth: false, runsWalEngine: false,
-                          sizesOwnMainWindow: true, placeTrace: Self.plexampPlaceTrace, followsMatchWidthSetting: false)
+                          sizesOwnMainWindow: true, placeTrace: Self.plexampPlaceTrace, followsMatchWidthSetting: false,
+                          hasDockingInsets: true)
         }
     }
 
@@ -152,8 +153,8 @@ enum PlayerUIControllerFamily: CaseIterable {
     /// Has a Record key, so its player's context menu and the menu bar's Playback menu carry Recording.
     var hasRecordKey: Bool { traits.hasRecordKey }
 
-    /// Its windows' content may inset the frame they dock by (`WindowManager.dockingInsets(of:)`). Only AIMP's:
-    /// a window of another family, left with an AIMP content view during a switch, docks by its frame.
+    /// Its windows' content may inset the frame they dock by (`WindowManager.dockingInsets(of:)`): AIMP's, and
+    /// a Plexamp skin's in a shape. A window of another family, left with such a content view during a switch, docks by its frame.
     var hasDockingInsets: Bool { traits.hasDockingInsets }
 
     /// UI Size goes down to 25% in steps of 10%. Only AIMP's: an AIMP deck can be larger than the

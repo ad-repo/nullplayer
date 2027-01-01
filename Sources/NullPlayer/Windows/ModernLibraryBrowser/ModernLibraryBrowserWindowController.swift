@@ -99,6 +99,8 @@ class ModernLibraryBrowserWindowController: NSWindowController, LibraryBrowserWi
     }
 
     func reveal(_ track: Track, album: Bool) { browserView.model.reveal(track, album: album) }
+    func reveal(artist: String, of track: Track) { browserView.model.reveal(artist: artist, of: track) }
+    func reveal(_ playlist: QueuePlaylist) { browserView.model.reveal(playlist) }
     
     /// Current browse mode raw value for state save/restore
     var browseModeRawValue: Int {

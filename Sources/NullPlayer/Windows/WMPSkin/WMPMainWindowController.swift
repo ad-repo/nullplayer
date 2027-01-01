@@ -333,6 +333,9 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
     private(set) var uiScale: CGFloat = 1
     private var pendingRestoredFrame: NSRect?
     private var pendingRestoredViewID: String?
+    /// The size on record for the player's view when this controller was made. The skin starts loading
+    /// at its own size before the session is restored, and files that size over the user's.
+    private var sizeAtLaunch: WMPSize?
     private(set) var lastLoadDiagnostic: String?
 
     /// How many windows one skin may have open at once. The covered-view stack this replaces was
@@ -420,6 +423,9 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             guard !Task.isCancelled else { return }
             self?.releaseLaunchHold()
+        }
+        sizeAtLaunch = importer.selectedViewID.flatMap {
+            WMPViewFrameStore(defaults: importer.defaults).size(skin: importer.selection.name ?? "", view: $0)
         }
         reloadSelectedSkin()
     }
@@ -707,9 +713,13 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                           }) else { continue }
                     let restoredViewMatches =
                         pendingRestoredViewID?.caseInsensitiveCompare(registration.id) == .orderedSame
-                    let requested = restoredViewMatches ? pendingRestoredFrame.map {
-                        WMPSize(width: $0.width, height: $0.height)
-                    } : nil
+                    // A restored session gives the top-left; the size is the one that was on record for
+                    // the view (`sizeAtLaunch`). The saved frame has UI Size and AppKit's rounding in it.
+                    // `restorableViewSize` is not asked: UI Size is not applied yet at launch, and
+                    // below 100% a canvas larger than the display can belong to a window that fits it.
+                    let requested = restoredViewMatches && pendingRestoredFrame != nil
+                        && Self.authoredResizable(in: skin, viewID: registration.id)
+                        ? sizeAtLaunch : nil
                     let builder = WMPSceneBuilder(loadedSkin: skin, imageStore: store)
                     let scene = try await builder.build(viewID: registration.id,
                                                         requestedSize: requested)
@@ -1301,21 +1311,13 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         // not this one's, and `apply` sizes the window from the scene it was handed.
         presentation.scriptViewSize = nil
         presentation.window.contentView = view
-        if presentation.isPlayer, let restored = pendingRestoredFrame {
-            presentation.skinSpaceSize = NSSize(width: scene.canvasSize.width,
-                                                height: scene.canvasSize.height)
-            var frame = restored
-            frame.size = NSSize(width: presentation.skinSpaceSize.width * uiScale,
-                                height: presentation.skinSpaceSize.height * uiScale)
-            frame.origin.y = restored.maxY - frame.height
-            presentation.isApplyingSceneSize = true
-            presentation.window.setFrame(frame, display: true)
-            presentation.isApplyingSceneSize = false
+        let restored = presentation.isPlayer ? pendingRestoredFrame : nil
+        setWindowSize(presentation,
+                      NSSize(width: scene.canvasSize.width, height: scene.canvasSize.height),
+                      topLeft: restored.map { NSPoint(x: $0.minX, y: $0.maxY) })
+        if restored != nil {
             pendingRestoredFrame = nil
             pendingRestoredViewID = nil
-        } else {
-            setWindowSize(presentation,
-                          NSSize(width: scene.canvasSize.width, height: scene.canvasSize.height))
         }
         view.present(image, overlay: overlay, silhouette: silhouette, scene: scene, traceSource: "initial")
         view.refreshHostState(host.snapshot)
@@ -1559,29 +1561,52 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
 
     /// `size` is in the skin's own pixels. UI Size is applied here and in `windowWillResize`, and
     /// nowhere else.
-    private func setWindowSize(_ presentation: WMPViewPresentation, _ size: NSSize) {
+    ///
+    /// The top-left stays where it is unless `topLeft` gives another.
+    private func setWindowSize(_ presentation: WMPViewPresentation, _ size: NSSize,
+                               topLeft: NSPoint? = nil) {
         let window = presentation.window
         presentation.skinSpaceSize = size
         let scaled = NSSize(width: size.width * uiScale, height: size.height * uiScale)
-        let old = window.frame
-        var frame = old
-        frame.size = scaled
-        frame.origin.y = old.maxY - scaled.height
+        let corner = topLeft ?? NSPoint(x: window.frame.minX, y: window.frame.maxY)
         presentation.isApplyingSceneSize = true
-        window.setFrame(frame, display: true)
+        window.setFrame(NSRect(x: corner.x, y: corner.y - scaled.height,
+                               width: scaled.width, height: scaled.height), display: true)
         presentation.isApplyingSceneSize = false
+        fileViewSize(presentation)
+    }
+
+    /// The window's size in the skin's own pixels. **Read here, never as `frame / uiScale`:** AppKit
+    /// rounds a frame to whole points, so 115 at 90% is 104 on screen, which divides back to 115.56. A
+    /// frame within a point of `skinSpaceSize` is that size; any other is one the user dragged out.
+    private func wornSize(_ presentation: WMPViewPresentation) -> WMPSize {
+        let frame = presentation.window.frame.size, size = presentation.skinSpaceSize
+        if abs(frame.width - size.width * uiScale) < 1, abs(frame.height - size.height * uiScale) < 1 {
+            return WMPSize(width: size.width, height: size.height)
+        }
+        return WMPSize(width: frame.width / uiScale, height: frame.height / uiScale)
+    }
+
+    /// Files the window's size for the next time the view opens, in skin space, so a size dragged out
+    /// at 200% does not come back twice as large — and only for a view the user can size at all. A
+    /// fixed view has no size of the user's to keep, and every resize it sees is this app's (W213);
+    /// filing those is how `circle`'s 192x82 player had 192x145 on record.
+    private func fileViewSize(_ presentation: WMPViewPresentation) {
+        guard let skin = loadedSkin,
+              Self.authoredResizable(in: skin, viewID: presentation.viewID) else { return }
+        WMPViewFrameStore(defaults: importer.defaults).setSize(
+            WMPSize(width: presentation.skinSpaceSize.width, height: presentation.skinSpaceSize.height),
+            skin: importer.selection.name ?? "", view: presentation.viewID)
     }
 
     func renderCurrentSize(_ presentation: WMPViewPresentation) {
         guard !presentation.isApplyingSceneSize, let skin = loadedSkin, let store = imageStore
         else { return }
         let viewID = presentation.viewID
-        let window = presentation.window
         // The user has just chosen a size, which retires whatever the script last asked for.
         presentation.scriptViewSize = nil
         presentation.loadTask?.cancel()
-        let requested = WMPSize(width: window.contentLayoutRect.width / uiScale,
-                                height: window.contentLayoutRect.height / uiScale)
+        let requested = wornSize(presentation)
         // **A window that is not the user's to size does not get laid out at whatever size it was
         // left at (W213).** The resize edges are already gated on `isResizable`, so a fixed view
         // reaching here is an app-level pass having moved its frame — and building at that size is
@@ -2138,18 +2163,11 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
                 + Thread.callStackSymbols.prefix(14).joined(separator: "\n"))
         }
         #endif
-        presentation.skinSpaceSize = NSSize(width: presentation.window.frame.width / uiScale,
-                                            height: presentation.window.frame.height / uiScale)
-        // Persisted in skin space as well, so a size the user dragged out at 200% is not restored
-        // as a scene twice that size the next time the skin loads — and only for a view the user
-        // can size at all. A fixed view has no size of the user's to keep, and every resize it sees
-        // is this app's (W213); filing those is how `circle`'s 192x82 player had 192x145 on record.
-        if let skin = loadedSkin, Self.authoredResizable(in: skin, viewID: presentation.viewID) {
-            WMPViewFrameStore(defaults: importer.defaults).setSize(
-                WMPSize(width: presentation.skinSpaceSize.width,
-                        height: presentation.skinSpaceSize.height),
-                skin: importer.selection.name ?? "", view: presentation.viewID)
-        }
+        let worn = wornSize(presentation)
+        presentation.skinSpaceSize = NSSize(width: worn.width, height: worn.height)
+        // `setWindowSize` files its own, and has the scene for it.
+        guard !presentation.isApplyingSceneSize else { return }
+        fileViewSize(presentation)
         renderCurrentSize(presentation)
     }
 
@@ -2975,9 +2993,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
             // canvas *and* stored it as `activeScene`, so every later transaction read the stale
             // size back and the window never recovered: `Compact` drawn 750 wide inside a 601
             // window, its player body stretched over the drawer it had just opened (W187).
-            let windowSize = WMPSize(
-                width: presentation.window.contentLayoutRect.width / uiScale,
-                height: presentation.window.contentLayoutRect.height / uiScale)
+            let windowSize = wornSize(presentation)
             let rebuildSize = presentation.scriptViewSize ?? windowSize
             if output.viewSize == nil,
                output.overrides == presentation.sceneOverrides,
@@ -3692,9 +3708,7 @@ final class WMPMainWindowController: NSWindowController, MainWindowProviding, NS
         if let assigned = output.viewSize { presentation.scriptViewSize = assigned }
         applyTimerDelta(presentation, registered: output.timerRequests,
                         cleared: output.clearedTimerTokens)
-        let windowSize = WMPSize(
-            width: presentation.window.contentLayoutRect.width / uiScale,
-            height: presentation.window.contentLayoutRect.height / uiScale)
+        let windowSize = wornSize(presentation)
         let rebuildSize = presentation.scriptViewSize ?? windowSize
         do {
             let scene = try await WMPSceneBuilder(loadedSkin: skin, imageStore: store)

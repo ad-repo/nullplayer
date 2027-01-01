@@ -4,7 +4,7 @@ The only backlog for the AIMP skin family. Read `skills/aimp-skin-guide/SKILL.md
 anything up; the family pattern is `skills/skin-subsystem-blueprint`.
 
 - **Open rows** keep their number for life (code, tests and docs cite them); the next free one is
-  **207**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
+  **213**. A row sits in one tier, ranked first by what a user sees, then by corpus reach.
 - **Done** rows are numbered `A<n>` in the order they landed and moved, verbatim, to
   [`docs/aimp/backlog-archive.md`](../docs/aimp/backlog-archive.md) in the change that closes them;
   the next free `A` number is kept there.
@@ -13,7 +13,7 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
   NullPlayer both playing `tone60.wav` over the 797-skin corpus (`AIMPOracle/pairs/2026-12-11-corpus`,
   `reference/harness.md` § *Pairing AIMP with NullPlayer*); *OCR*: Vision text over those captures, a
   floor; PR #1027's review findings: `docs/aimp/pr-1027-review/findings/`.
-- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203. Batch them into one Wine run
+- **Wine shot list.** Rows whose next step is only an AIMP 5.40 capture under Wine: 190, 203, 210, 211. Batch them into one Wine run
   (input reaches Wine only while the Mac is unlocked).
 - Rows 8, 12, 16 and 134–139 ride along with whatever change touches their file.
 
@@ -300,12 +300,27 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     traced. **Done when** EuphoriaLux v1.0 opens at AIMP's 310 and T-Black's list reads `#696969`, both
     on the live app.
 
+210. **Decks whose filling item locks one side still size that way** (left by #1404, 2026-12-31; not checked in AIMP). An
+    item that fills the main window and locks both sides holds it (CYBERWAVE, Nexus). Five skins' locks one side:
+    Fantasy, Kangean, Kubeba and UrbanStyle the width, Moocie the height; NullPlayer sizes them both ways. **Done when**
+    each is dragged by both edges in AIMP 5.40 (inside its visible edge: a press on the clear border reaches the window
+    behind) and NullPlayer sizes it the same way.
+211. **A number below zero in a digit display reads without its minus** (seen fixing #1404, 2026-12-31). Himera 1.1's
+    preamp and tone read-outs (`Value/100`, `Value-15`) and Hitachi DA-1000's equalizer levels (`Value DIV 100`) go
+    below zero, and `AIMPSkinPainter.digitsNumber` writes their magnitude with no minus. Hitachi lights a minus of its
+    own only between 0 and -1, so AIMP likely writes the minus itself below that (frame 11 of the strip). **Done when** one is captured below zero in
+    AIMP 5.40 and NullPlayer draws the same.
+212. **RealPlayer 10's slash sits 4 px too far right** (seen fixing #1404, 2026-12-31). Between the elapsed and the
+    remaining time in the green bar, it touches the remaining time; AIMP 5.40 draws it midway
+    (`AIMPOracle/pairs/2026-12-11-corpus`). Not traced. **Done when** it stands where AIMP has it.
+
 191. **The Mini Player sizes from its right edge only, and by its start page's locks** (left by
     ad-repo/nullplayer#1161, 2026-12-22). AIMP 5.40 drags Analogue's and AimpModern's by the left edge
     (239 to 539, 596 to 746 wide); NullPlayer's forms size from the right and bottom edges
     (`AIMPSkinSizing.edges`). Its sides are locked as its start page says, whatever page shows:
     Analogue's `tcCoverArt` page locks neither side and still sizes only across. The least and most
-    width AIMP allows are unmeasured. **Done when** the left edge sizes it, the page shown decides the
+    width AIMP allows are unmeasured. M5's did not widen for a drag at either edge in AIMP 5.40 (2026-12-31),
+    though it opens at a saved width; NullPlayer's does. **Done when** the left edge sizes it, the page shown decides the
     locks, and both limits are measured in AIMP 5.40.
 
 204. **A playlist saved to a server gets no tab until the source reloads** (review of #1240, 2026-12-25; read from
@@ -344,13 +359,6 @@ anything up; the family pattern is `skills/skin-subsystem-blueprint`.
     Element 3.0 v2.1 `Main_Cover`; CyberLink PowerPlayer `TOOLS`; Fraus `Splash`; metro_color_desktop `SettingsFrame`; MMD3_Rainbow `EqualizerFrame`, `ColorThemesFrame`. **Done when** two of
     them are dragged by their edges on each page in AIMP 5.40 and NullPlayer does the same.
 
-118. **A centred picture whose spans and margins both go unused** (PR #1011 review, 2026-12-13). A
-    12×60 picture, fill centred, 5-px margins top and bottom, spans at rows 20 and 40, in a 30×150
-    panel (a synthetic skin, `scripts/aimp_test_skin.py`): AIMP 5.40 draws it 12×150 at the panel's
-    left edge, stretched whole down it (every band about 2.5×) and its own width across. NullPlayer
-    centres it 12×60; stretching it whole (30×150) or keeping the nine-slice (bands of 5 rows) would
-    be wrong too. **Done when** more shapes (fill stretch and tile, wider rects, columns twins) fix
-    the rule, and NullPlayer draws it.
 18. **`laNone` measure vs layout** (CodeRabbit, fork review #6, C36): the measure stacks `laNone`
     items where the layout overlays them (`AIMPSkinAlignment`). Aligning the measure changes the
     natural and minimum size of every skin using `laNone`, so it needs a corpus render sweep first.

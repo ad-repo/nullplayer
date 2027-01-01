@@ -2,6 +2,14 @@
 
 Closed backlog history moved from `WINAMP5_TASKS.md` and `BENTO_TASKS.md`. Entries below preserve the original text verbatim except for relative link targets adjusted to this directory; the added archive heading records the id, title, and close date. The live, reach-ranked backlog is [`WINAMP5_TASKS.md`](../../tasks/WINAMP5_TASKS.md).
 
+## B381 — Metaskins_net_-_GrayZ's mute button does not toggle properly — closed 2026-12-31
+
+| Id | Item | Reach | Effort | Tier |
+|---|---|---:|:---:|---|
+| B381 | **Metaskins_net_-_GrayZ's mute button does not toggle properly.** Found in the intake #6 user UI round (2026-11-05, reporter driving). Mute does not switch cleanly between muted and the previous volume. (The click smoke saw its mute drive the volume to 0 and hold it there across a reset.) Done when mute toggles off and on, restoring the volume **Fix pass 2026-11-05, left open: the skin's own handler, or echo timing.** `RENDER_CLICK main/normal@144,264` twice with `CALL_TRACE`: click 1 runs `setprivatestring(mute,Enabled)`, `setprivateint(Volume,179)`, `setvolume(0)`, and `setVolume`'s `onVolumeChanged` echo runs a handler that stores `getvolume()`, `setprivateint(Volume,0)`, with no mute read in between; click 2 reads `getprivateint(Volume)` → 0 and sets 0. With a synchronous echo (ours; Alpha Media Player X5's mute relies on the echo) the skin overwrites its own saved level. It could only work if Winamp delivered the echo after `onLeftClick` returned and the handler checked a flag set after `setVolume`; the archive ships no `.m` and `RENDER_DISASM=@volume` printed nothing. For the user: does unmute restore in Winamp? Handed over by the user's decision on 2026-11-05. | Metaskins_net_-_GrayZ | ? | 1 |
+
+**Closed 2026-12-31 (#1412).** Echo timing. In Winamp 5.9.2 on Windows GrayZ's mute goes 200, 0, 200, 0: the unmute restores. `setVolume`'s `onVolumeChanged` now goes out after the handler that called it, once for the last level it set (`announceOwnVolumeChange` in `WinampModernScriptRuntimeVolume.swift`), and four clicks at `main/normal@144,264` give 0, 179, 0, 179. Found through Quinto Black CT v3.1, whose mute sets its flag on the line after `setVolume(0)` and failed the same way. Alpha Media Player X5's guard is set before `setVolume`, so it holds with either order (read from its notes; the skin was not at hand). Test: `WinampModernAlphaMediaPlayerTests.testSetVolumeIsAnnouncedAfterTheHandlerThatCalledIt`.
+
 ## B495 — `Layout.onStartup` is never sent — closed 2026-12-30
 
 | Id | Item | Reach | Effort | Tier |

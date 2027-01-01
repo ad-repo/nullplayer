@@ -1,0 +1,347 @@
+{
+ "format": 0,
+ "name": "Reference 41 Inputs",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "most": {
+   "of": "albums",
+   "sort": "plays"
+  },
+  "latest": {
+   "of": "albums",
+   "sort": "played"
+  }
+ },
+ "program": "out bool t_playing_from_kind;\nout bool t_reduced_motion;\nout bool t_queue_plays;\nout bool t_queue_last_played;\nout bool t_queue_outside;\nvoid main() {\n  t_playing_from_kind = playingFrom.kind == \"\" || playingFrom.kind == \"album\" || playingFrom.kind == \"artist\" || playingFrom.kind == \"track\" || playingFrom.kind == \"playlist\" || playingFrom.kind == \"radio\" || playingFrom.kind == \"mix\" || playingFrom.kind == \"list\";\n  t_reduced_motion = player.reducedMotion || !player.reducedMotion;\n  t_queue_plays = queue[0].plays >= 0.0;\n  t_queue_last_played = queue[0].lastPlayed >= -1.0;\n  t_queue_outside = queue[9999].plays == 0.0 && queue[9999].lastPlayed == -1.0;\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "playing_from_kind",
+    "fill": "=t_playing_from_kind ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "playing_from_kind",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "reduced_motion",
+    "fill": "=t_reduced_motion ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "reduced_motion",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_plays",
+    "fill": "=t_queue_plays ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_plays",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_last_played",
+    "fill": "=t_queue_last_played ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_last_played",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_outside",
+    "fill": "=t_queue_outside ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_outside",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "playing_from",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 230,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "playing_from",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 220,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "{playingFrom.title}",
+        "size": 13,
+        "color": "#202020",
+        "lines": 2
+       },
+       {
+        "type": "text",
+        "text": "{=playingFrom.kind}",
+        "size": 13,
+        "color": "#202020"
+       },
+       {
+        "type": "text",
+        "text": "from",
+        "size": 13,
+        "color": "#202020",
+        "lines": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_plays_rows",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 300,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_plays_rows",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 290,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "queue",
+        "from": 0,
+        "count": 5,
+        "item": {
+         "type": "text",
+         "text": "{item.title}: {item.plays}, {item.lastPlayed}",
+         "size": 11,
+         "color": "#202020",
+         "lines": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "list_plays_rows",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 300,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "list_plays_rows",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 290,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lists.most",
+        "count": 6,
+        "item": {
+         "type": "text",
+         "text": "{item.title}: {item.plays}, {item.lastPlayed} ={=item.lastPlayed}",
+         "size": 11,
+         "color": "#202020",
+         "lines": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "list_recent_rows",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 300,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "list_recent_rows",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 290,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lists.latest",
+        "count": 6,
+        "item": {
+         "type": "text",
+         "text": "{item.title}: {item.plays}, {item.lastPlayed} ={=item.lastPlayed}",
+         "size": 11,
+         "color": "#202020",
+         "lines": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "playing_from_key",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "playing_from_key",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "button",
+      "action": "showPlayingFrom",
+      "label": "showPlayingFrom",
+      "fill": "#c02020",
+      "style": {
+       "width": 60,
+       "height": 60
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

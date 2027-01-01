@@ -47,6 +47,7 @@ struct SubsonicArtist: Identifiable, Equatable {
     let coverArt: String?        // Cover art ID for artwork URL
     let artistImageUrl: String?  // Direct URL to artist image (Navidrome)
     let starred: Date?           // Date when starred (favorited)
+    var userRating: Int? = nil     // User rating [1-5], nil if unrated or not asked for
     var indexLetter: String? = nil // The index bucket letter from getArtists (e.g. "T" for "The Atlas Moth")
 }
 
@@ -102,6 +103,7 @@ struct SubsonicSong: Identifiable, Equatable {
     let starred: Date?           // Date when starred
     let playCount: Int?
     var userRating: Int?         // User rating [1-5], nil if unrated
+    var artists: [String] = []   // Every credited artist, by name (OpenSubsonic servers)
     
     var formattedDuration: String {
         let minutes = duration / 60
@@ -275,6 +277,7 @@ struct SubsonicArtistResponse: Decodable {
         let artistImageUrl: String?
         let albumCount: Int?
         let starred: String?
+        let userRating: Int?
         let album: [AlbumDTO]?
     }
 }
@@ -451,6 +454,9 @@ struct SongDTO: Decodable {
     let playCount: Int?
     let userRating: Int?
     
+    struct Credit: Decodable { let name: String? }
+    let artists: [Credit]?
+
     func toSong() -> SubsonicSong {
         SubsonicSong(
             id: id,
@@ -476,7 +482,8 @@ struct SongDTO: Decodable {
             created: parseDate(created),
             starred: parseDate(starred),
             playCount: playCount,
-            userRating: userRating
+            userRating: userRating,
+            artists: artists?.compactMap(\.name) ?? []
         )
     }
 }

@@ -95,7 +95,7 @@ enum PlexampTopLevel {
 enum PlexampTypeNames {
     static let all: Set<String> = {
         var names: Set<String> = ["void", "bool", "int", "float", "half", "color", "string", "shader",
-                                  "Node", "Tap", "Drag", "Particle", "Glyph", "WarpPoint"]
+                                  "Node", "Tap", "Drag", "Pinch", "Particle", "Glyph", "WarpPoint"]
         for base in ["float", "half", "int", "bool"] {
             for n in 2...4 { names.insert("\(base)\(n)") }
         }

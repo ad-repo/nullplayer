@@ -15,6 +15,21 @@ extension PlexampRenderer {
         return node.type == "box" || !sets(node, "fill")
     }
 
+    /// Whether a node's shadow takes the node along as it falls: one that paints with a single drawing, a fill or a stroke or an
+    /// icon, and blends with nothing. Art, a shader, a slider and a group cast theirs apart (measured in Plexamp 5.1.0-beta.6,
+    /// `probes/shadow.json` and `probes/knobs.json`).
+    static func fallsWithShadow(_ node: PlexampNode) -> Bool {
+        guard node.children.isEmpty, !sets(node, "blend"), !sets(node, "backdropBlur") else { return false }
+        let paints = ["fill", "stroke"].filter { sets(node, $0) }.count
+        switch node.type {
+        case "text", "icon", "spinner": return paints == 0
+        case "box": return paints == 1
+        case "path": return paints <= 1
+        case "button": return !["shuffle", "repeat"].contains(node.properties["action"] as? String) && paints + (sets(node, "icon") ? 1 : 0) == 1
+        default: return false
+        }
+    }
+
     /// Whether a `particles` node paints its particles and nothing else.
     static func onlyParticles(_ node: PlexampNode) -> Bool {
         node.children.isEmpty && !["fill", "stroke", "blur", "backdropBlur"].contains { sets(node, $0) }
@@ -45,7 +60,9 @@ extension PlexampRenderer {
         let turns = has("rotateX") || has("rotateY")
         guard turns || has("rotate") else { return area }
         let c = CGPoint(x: m.frame.midX, y: m.frame.midY)
-        var radius = hypot(max(abs(area.minX - c.x), abs(area.maxX - c.x)), max(abs(area.minY - c.y), abs(area.maxY - c.y)))
+        // Drawn `stretch` times wider before it turns; an expression's is not known from the tree.
+        guard let stretch = turns ? widest("stretch") : 1 else { return nil }
+        var radius = hypot(max(abs(area.minX - c.x), abs(area.maxX - c.x)) * max(1, stretch), max(abs(area.minY - c.y), abs(area.maxY - c.y)))
         if turns {
             let raw = node.properties["perspective"]
             guard !blocks.contains(where: { $0["perspective"] != nil }),

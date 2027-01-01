@@ -6,6 +6,8 @@ extension PlexampSkinMainView {
     // MARK: - Keys
 
     override func keyDown(with event: NSEvent) {
+        // Escape is a step back in the skin's library, and the player's own past the last.
+        if event.keyCode == 53, host.library.back() { drawFrame(); return }
         if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
     }
 
@@ -35,35 +37,46 @@ extension PlexampSkinMainView {
         let s = shown.layout.scale
         var children: [PlexampSkinAccessibilityElement] = []
         func add(_ root: PlexampSceneNode, origin: CGPoint, scroll: CGFloat, scrollsBox: ObjectIdentifier?, boxScroll: CGFloat) {
-            func visit(_ n: PlexampSceneNode, inBox: Bool) {
-                let inBox = inBox || ObjectIdentifier(n.node) == scrollsBox
-                defer { n.children.forEach { visit($0, inBox: inBox) } }
+            func visit(_ n: PlexampSceneNode, _ above: CGAffineTransform) {
+                let placement = shown.placement(of: n, turned: false).concatenating(above), frame = n.frame.applying(placement)
+                // A scrolled box's rows are drawn moved up by its scroll inside its own placement, so it is kept in that.
+                defer {
+                    let scrolled = ObjectIdentifier(n.node) == scrollsBox ? CGAffineTransform(translationX: 0, y: -boxScroll).concatenating(placement) : placement
+                    n.children.forEach { visit($0, scrolled) }
+                }
                 let slider = n.type == "seek" || n.type == "seekprint" || n.type == "volume" || n.type == "dial"
                 let rates = PlexampRatingWidget.isOne(n)
-                guard Self.isControl(n), slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
-                let rowName = n.entry.map { e -> String in
+                guard n.isControl, slider || ["button", "text"].contains(n.type) || rates || n.node.properties["role"] != nil else { return }
+                let rowName = n.lyric?.line.text ?? n.entry.map { e -> String in
                     let title = PlexampBuiltins.member(e, "title").text, artist = PlexampBuiltins.member(e, "artist").text
                     return artist.isEmpty ? title : "\(title), \(artist)"
                 }?.nonEmpty
                 let label = shown.text("label", of: n)?.nonEmpty ?? rowName
                     ?? (slider ? (n.type == "volume" ? "Volume" : n.type == "dial" ? "Dial" : "Seek") : nil)
-                    ?? (rates ? "Rating" : nil) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
-                let y = n.frame.minY - scroll - (inBox ? boxScroll : 0)
-                let view = NSRect(x: origin.x + n.frame.minX * s, y: origin.y + y * s, width: n.frame.width * s, height: n.frame.height * s)
-                guard view.intersects(bounds) else { return }
+                    ?? (rates ? "Rating" : nil) ?? (n.links.isEmpty ? nil : n.textWords) ?? shown.text("action", of: n)?.nonEmpty ?? "Button"
+                let view = NSRect(x: origin.x + frame.minX * s, y: origin.y + (frame.minY - scroll) * s, width: frame.width * s, height: frame.height * s)
+                guard view.intersects(CGRect(origin: .zero, size: flatSize)) else { return }
+                // Only what the window shows: a control on a face turned away, or under the Gatefold's cover, has no frame to read from.
+                let mid = CGPoint(x: view.midX, y: view.midY)
+                guard shown.meshes.isEmpty || shown.meshes.shown(mid).flatMap({ shown.meshes.flat(at: $0) }).map({ hypot($0.point.x - mid.x, $0.point.y - mid.y) < 1 }) == true else { return }
                 let key = PlexampRenderer.key(n)
                 let element = accessibilityElements[key] ?? PlexampSkinAccessibilityElement(parent: self)
                 accessibilityElements[key] = element
                 element.setAccessibilityLabel(label)
+                element.setAccessibilityEnabled(!n.isDisabled)
                 if slider {
                     element.setAccessibilityRole(.slider)
                     let volume = n.type == "volume"
                     element.setAccessibilityValue(volume ? host.volume : shown.progress)
                     let dial = n.type == "dial"
                     element.step = { [weak self] up in
-                        guard let self else { return }
+                        guard let self, !n.isDisabled else { return }
                         // A dial turns a step as a click of the scroll wheel over it does.
-                        if dial { self.turnDial(n, by: up ? 1 : -1); self.drawFrame(); return }
+                        if dial {
+                            self.change { [host = self.host] in host.turnDial(PlexampDial(n.node), by: up ? 1 : -1, $0.machine, previews: false) }
+                            self.drawFrame()
+                            return
+                        }
                         if volume { self.host.setVolume(self.host.volume + (up ? 1 : -1) / 16) } else {
                             let engine = WindowManager.shared.audioEngine
                             let length = engine.currentTrack?.duration ?? 0
@@ -78,14 +91,40 @@ extension PlexampSkinMainView {
                     element.press = { [weak self] in
                         guard let self else { return }
                         // A press has no star under it: one more star, as a skin's one rating key does.
-                        if rates { self.perform(.stepRating); return }
+                        if rates { self.perform(.stepRating(.track)); return }
+                        // A text that is a link from end to end has no plain words to press.
+                        // Its `onTap` first, as a click on it does; the link's action then.
+                        if let link = n.links.first, link.range == 0..<n.textWords.utf16.count { self.runOnTap(n); self.perform(link.action); return }
                         self.activate(n, at: CGPoint(x: n.frame.midX, y: n.frame.midY), viewPoint: NSPoint(x: view.midX, y: view.maxY))
                     }
                 }
-                if let window { element.setAccessibilityFrame(window.convertToScreen(convert(view, to: nil))) }
+                if let window { element.setAccessibilityFrame(window.convertToScreen(convert(shownRect(view), to: nil))) }
                 children.append(element)
+                // Each link of a text is a target of its own, read by its words and pressed as a click on it is. A text that is one
+                // link end to end keeps its one element, which does that already.
+                guard !n.links.isEmpty, !(n.links.count == 1 && n.links[0].range == 0..<n.textWords.utf16.count) else { return }
+                for place in shown.linkPlaces(of: n) {
+                    let r = place.rect.applying(placement)
+                    let linkView = NSRect(x: origin.x + r.minX * s, y: origin.y + (r.minY - scroll) * s, width: r.width * s, height: r.height * s)
+                    guard linkView.intersects(CGRect(origin: .zero, size: flatSize)) else { continue }
+                    // Below every key a node has: an entry is a row's index, never negative.
+                    let linkKey = PlexampRenderer.ControlKey(node: ObjectIdentifier(n.node), entry: -2 - place.link)
+                    let link = accessibilityElements[linkKey] ?? PlexampSkinAccessibilityElement(parent: self)
+                    accessibilityElements[linkKey] = link
+                    link.setAccessibilityLabel(n.links[place.link].words)
+                    link.setAccessibilityEnabled(!n.isDisabled)
+                    link.setAccessibilityRole(.button)
+                    link.step = nil
+                    link.press = { [weak self] in
+                        guard let self else { return }
+                        self.runOnTap(n)
+                        self.perform(place.action)
+                    }
+                    if let window { link.setAccessibilityFrame(window.convertToScreen(convert(shownRect(linkView), to: nil))) }
+                    children.append(link)
+                }
             }
-            visit(root, inBox: false)
+            visit(root, .identity)
         }
         if let column = shown.layout.column {
             add(shown.scene.root, origin: shown.layout.player.origin, scroll: 0, scrollsBox: nil, boxScroll: 0)
@@ -98,7 +137,8 @@ extension PlexampSkinMainView {
         }
         // Each holds its control, as the frame it was read from is long gone by the press: only those on screen are kept.
         accessibilityElements = accessibilityElements.filter { e in children.contains { $0 === e.value } }
-        return children
+        // The shape's own buttons and corner are subviews, which a view's custom children don't include.
+        return (children as [Any]) + shapeControls.accessibleChildren() + (pieceClose.isHidden ? [] : [pieceClose])
     }
 }
 

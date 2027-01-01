@@ -18,7 +18,7 @@ struct PlexampSkinInputs {
           "lossless", "beat", "bass_beat", "mid_beat", "treb_beat", "overload", "artCurrent", "artistArtCurrent",
           "nextSameAlbum", "beside", "addedByImage", "addedByMe", "byDj", "partyQr", "charging", "hasBattery",
           "hasGrabber", "roomHostImage", "pressed", "hovered", "disabled", "compact", "regular", "landscape", "portrait",
-          "love", "stars")
+          "love", "stars", "lyricsOn", "browsing")
         f("position", "duration", "progress", "scrubbing", "seekTap", "seed", "dj", "volume", "skipBackSecs",
           "skipForwardSecs", "sampleRate", "bitrate", "bass", "mid", "treb", "bass_att", "mid_att", "treb_att", "vol",
           "vol_att", "peakmax", "levelL", "levelR", "artAspect", "artistAspect", "lyrics", "line", "linep", "lineAge",
@@ -28,7 +28,7 @@ struct PlexampSkinInputs {
         i("plays", "rating", "ratingStyle", "repeat", "seekStyle", "volumeControl", "playPauseControl",
           "previousControl", "nextControl", "seekControl", "shuffleControl", "repeatControl", "playNextControl",
           "addToQueueControl", "speakersControl", "castControl", "roomControl", "djControl", "menuControl",
-          "eqControl", "muteControl", "signalPathControl", "showAlbumControl", "showArtistControl", "queueControl",
+          "eqControl", "muteControl", "lyricsControl", "signalPathControl", "showAlbumControl", "showArtistControl", "queueControl",
           "rooms", "quality", "source", "sourceImage", "sourceImageId", "bitDepth", "channels", "artId", "artistArtId",
           "queuePosition", "queueLength", "queueLoadedAhead", "queueLoadedBehind", "queueVersion", "queueAt",
           "listenTogether", "roomState", "roomListeners", "roomMode", "roomListenerFaces", "partyGuests", "poolSongs",
@@ -40,13 +40,26 @@ struct PlexampSkinInputs {
         // The Related tab's recommendations (`of: "similarTracks"`…; `relatedTracks.length` hides an empty list):
         // NullPlayer has none, so each is empty and its repeat draws nothing.
         a("similarTracks", 0); a("relatedTracks", 0); a("discoverTracks", 0)
+        t.append(("lists", .record(["available": .int(0)])))
+        t.append(("picked", .record(["depth": .int(0), "kind": .int(0)])))
+        t.append(("screens", .record([:])))
+        t.append(("player", player(reducedMotion: false)))
+        t.append(("playingFrom", .record(["title": .string(""), "kind": .string("")])))
         t.append(("track", .record(["title": .string(""), "artist": .string(""), "album": .string(""),
                                     "addedBy": .string(""), "dj": .string(""), "number": .float(0), "disc": .float(0)])))
+        t.append(("album", .record(["discs": .int(0), "tracks": .int(0), "year": .int(0), "duration": .float(0), "rating": .int(-1)])))
+        t.append(("artist", .record(["albums": .int(0), "rating": .int(-1)])))
         t.append(("drag", .record(["held": .bool(false), "ended": .bool(false), "id": .int(0), "node": .node(-1),
                                    "pos": .vector(.zero, 2), "start": .vector(.zero, 2), "uv": .vector(.zero, 2),
                                    "velocity": .vector(.zero, 2)])))
         return t
     }()
+
+    /// The values with a dotted name only. NullPlayer has no Guest DJ.
+    static func player(reducedMotion: Bool) -> PlexampValue { .record(["reducedMotion": .bool(reducedMotion), "guestDj": .string("")]) }
+    static let dotted: Set<String> = ["reducedMotion", "guestDj"]
+    /// Those with a dot already, which `player.` doesn't go before (Plexamp 5.1.0-beta.6 refuses `player.track.title`).
+    static let undotted: Set<String> = ["player", "playingFrom", "lists", "picked", "screens", "track", "album", "artist", "drag"]
 
     static let slots: [String: Int] = {
         var s: [String: Int] = [:]

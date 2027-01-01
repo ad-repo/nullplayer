@@ -1,0 +1,86 @@
+{
+ "format": 0,
+ "program": "state float z = 0.0;\nvoid update() { z = time; }",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "name": "Swiped",
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "repeat",
+    "of": "queue",
+    "from": "current",
+    "count": 5,
+    "item": {
+     "type": "box",
+     "fill": "#305080",
+     "style": {
+      "width": 300,
+      "height": 50,
+      "marginBottom": 8
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 18,
+       "color": "#ffffff",
+       "style": {
+        "margin": 10
+       }
+      }
+     ]
+    },
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 100,
+     "width": 300,
+     "height": 400
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "queue",
+    "from": "current",
+    "count": 5,
+    "item": {
+     "type": "box",
+     "fill": "#305080",
+     "style": {
+      "width": 300,
+      "height": 50,
+      "marginBottom": 8
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "{item.title}",
+       "size": 18,
+       "color": "#ffffff",
+       "style": {
+        "margin": 10
+       }
+      }
+     ]
+    },
+    "style": {
+     "position": "absolute",
+     "left": 400,
+     "top": 100,
+     "width": 300,
+     "height": 400
+    },
+    "swiped": "none"
+   }
+  ]
+ }
+}

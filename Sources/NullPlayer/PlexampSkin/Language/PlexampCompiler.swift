@@ -219,15 +219,24 @@ struct PlexampCompiler {
                 }
                 return { _, _ in .float(constant) }
             }
+            if isPlayer(base), !PlexampSkinInputs.dotted.contains(field) {
+                guard let slot = PlexampSkinInputs.slots[field], !PlexampSkinInputs.undotted.contains(field) else {
+                    throw PlexampSyntaxError(message: "the player has no \(field)", position: position)
+                }
+                return { m, _ in m.inputs.values[slot] }
+            }
             let b = try compile(base)
             return { m, f in PlexampBuiltins.member(b(m, f), field) }
         case .index(let base, let index, _):
             let i = try compile(index)
-            if case .name("queue", _) = base, scope.lookup("queue") == nil {
+            if isEngineName(base, "queue") {
                 return { m, f in m.queueEntry(i(m, f).whole) }
             }
-            let b = try compile(base)
-            return { m, f in PlexampBuiltins.element(b(m, f), i(m, f).whole) }
+            if case .member(let owner, let list, _) = base, isEngineName(owner, "lists") {
+                return { m, f in m.listEntry(list, i(m, f).whole) }
+            }
+            let b = try compile(base), type = elementType(base)
+            return { m, f in PlexampCoercion.element(PlexampBuiltins.element(b(m, f), i(m, f).whole), of: type) }
         case .call(let callee, let args, let position):
             return try compileCall(callee, args, position)
         case .unary(let op, let operand, _):
@@ -276,6 +285,19 @@ struct PlexampCompiler {
         }
     }
 
+    /// Whether `base` is the engine's own `name` rather than a local or a global the skin declared with that name.
+    private func isEngineName(_ base: PlexampExpr, _ name: String) -> Bool {
+        guard case .name(name, _) = base, scope.lookup(name) == nil else { return false }
+        if case .global(_)? = machine.binding(for: name) { return false }
+        return true
+    }
+
+    /// Whether `base` is the `player` of a dotted name (`player.playing`, language.md § *Inputs*), not one of the skin's own.
+    private func isPlayer(_ base: PlexampExpr) -> Bool {
+        guard case .name("player", _) = base, scope.lookup("player") == nil, case .input = machine.binding(for: "player") else { return false }
+        return true
+    }
+
     private func compileName(_ name: String, _ position: PlexampSourcePosition) throws -> PlexampEval {
         if let local = scope.lookup(name) {
             let slot = local.slot
@@ -293,6 +315,14 @@ struct PlexampCompiler {
             if let constant = PlexampBuiltins.namedConstant(name) { return { _, _ in constant } }
             throw PlexampSyntaxError(message: "'\(name)' isn't declared, nor one of the engine's inputs", position: position)
         }
+    }
+
+    /// What `base[i]` is: the type `base` was declared with. An input's array, a vector's component and the rest are floats.
+    private func elementType(_ base: PlexampExpr) -> String {
+        guard case .name(let name, _) = base else { return "float" }
+        var type = scope.lookup(name)?.type
+        if type == nil, case .global(let slot)? = machine.binding(for: name) { type = machine.globals[slot].type }
+        return type.map { ["color", "int", "bool"].contains($0) ? $0 : "float" } ?? "float"
     }
 
     // MARK: - Assignment targets
@@ -327,8 +357,9 @@ struct PlexampCompiler {
             let b = try lvalue(base)
             let i = try compile(index)
             compiledCount += 32 // a store copies its array
-            return LValue(get: { m, f in PlexampBuiltins.element(b.get(m, f), i(m, f).whole) },
-                          set: { m, f, v in b.set(m, f, PlexampBuiltins.setElement(b.get(m, f), i(m, f).whole, v)) })
+            let type = elementType(base)
+            return LValue(get: { m, f in PlexampCoercion.element(PlexampBuiltins.element(b.get(m, f), i(m, f).whole), of: type) },
+                          set: { m, f, v in b.set(m, f, PlexampBuiltins.setElement(b.get(m, f), i(m, f).whole, PlexampCoercion.coerce(v, to: type))) })
         default:
             throw PlexampSyntaxError(message: "this can't be assigned to", position: e.position)
         }

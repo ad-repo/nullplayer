@@ -4,40 +4,31 @@ import Foundation
 /// The player's controls as the standard player draws them where a skin leaves that to it, and its icons (skins.md
 /// § `button`, `rating`, `seek`, `volume`, `spinner`, `icon`).
 extension PlexampRenderer {
-    /// A `button` with nothing inside draws its icon, or its action's as the standard player draws the
-    /// key, lit while it is on (skins.md § `button`: "an icon; a real button underneath").
+    /// A `button` with nothing inside draws the icon it names, as large as the node, and a shuffle or repeat key the standard
+    /// player's at its `size` as well. Any other without an icon draws nothing (measured in Plexamp 5.1.0-beta.6).
     func drawStandardKey(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
-        // A button that says nothing of how it looks is a hit area laid over a skin's own drawing (the
-        // nano's whole-cover play key): only one giving an icon, a colour or a size draws a key.
+        let ink = color(n, "color") ?? 0xFFFF_FFFF
+        if let icon = value(n, "icon")?.text, !icon.isEmpty { drawIcon(named: icon, color: ink, in: frame, ctx) }
+        // One that says nothing of how it looks is a hit area over the skin's own drawing.
         let p = n.node.properties
         guard p["icon"] != nil || p["color"] != nil || p["size"] != nil else { return }
-        let action = n.node.value("action", machine: machine)?.text ?? ""
-        var name = value(n, "icon")?.text ?? ""
-        if name.isEmpty {
-            switch action {
-            case "shuffle": name = machine.inputs["shuffled"].truth ? "button-shuffle-on" : "button-shuffle"
-            case "repeat":
-                switch Int(machine.inputs["repeat"].number) {
-                case 1: name = "button-repeat-one-on"
-                case 2: name = "button-repeat-on"
-                default: name = "button-repeat"
-                }
-            case "toggle": name = machine.inputs["playing"].truth ? "pause" : "play"
-            case "prev": name = "previous"
-            case "next", "nextAlbum": name = "next"
-            case "menu": name = "more"
-            case "queue": name = "pq"
-            case "cast": name = "chromecast"
-            case "close": name = "chevron-down"
-            case "skipBack": name = "track-skip-back-10"
-            case "skipForward": name = "track-skip-forward-30"
-            case "mute": name = machine.inputs["muted"].truth ? "volume-mute" : "volume-high"
-            default: return
-            }
+        let name: String, isOn: Bool
+        switch n.node.value("action", machine: machine)?.text {
+        case "shuffle": (name, isOn) = ("shuffle", machine.inputs["shuffled"].truth)
+        case "repeat":
+            let mode = machine.inputs["repeat"].whole
+            (name, isOn) = (mode == 1 ? "repeat-one" : "repeat", mode > 0)
+        default: return
         }
-        let side = CGFloat(num(n, "size") ?? 24)
-        let box = CGRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side)
-        drawIcon(named: name, color: color(n, "color") ?? 0xFFFF_FFFF, in: box, ctx)
+        let side = CGFloat(num(n, "size") ?? 22)
+        // Off, it is at 0.4 of its colour (measured there for repeat).
+        drawIcon(named: name, color: isOn ? ink : ink & 0xFF_FFFF | UInt32(Double(ink >> 24) * 0.4) << 24, in: CGRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side), ctx)
+        // Shuffle on is a dot 5 points over the key's foot, whatever the icon's size (measured in 5.1.0-beta.6; repeat, which
+        // couldn't be turned on there, is taken to be alike).
+        if isOn {
+            ctx.setFillColor(Self.cg(ink))
+            ctx.fillEllipse(in: CGRect(x: frame.midX - 2, y: frame.maxY - 9, width: 4, height: 4))
+        }
     }
 
     /// Path data in place of an icon's name: an M and then a number ("M4 12h16"). A name that only
@@ -73,8 +64,15 @@ extension PlexampRenderer {
         ctx.fillPath()
     }
 
+    /// The rating a node shows: its list entry's, else its owner's input, else the track's. An entry's wins whatever the node's `for`.
+    private func ratingValue(for owner: PlexampRated, _ n: PlexampSceneNode) -> Double {
+        guard let source = n.entry ?? (owner == .track ? nil : machine.inputs[owner.rawValue]) else { return machine.inputs["rating"].number }
+        return PlexampBuiltins.member(source, "rating").number
+    }
+
     func drawRating(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
-        let rating = n.entry.map { PlexampBuiltins.member($0, "rating").number } ?? machine.inputs["rating"].number
+        let owner = (n.node.properties["for"] as? String).flatMap(PlexampRated.init) ?? .track
+        let rating = ratingValue(for: owner, n)
         guard rating > 0 else { return }
         let style = Int(machine.inputs["ratingStyle"].number)
         let lit = color(n, "color") ?? 0xFFFF_FFFF
@@ -99,6 +97,25 @@ extension PlexampRenderer {
             ctx.addPath(star); ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
             ctx.restoreGState()
         }
+    }
+
+    /// The bar Plexamp draws of its own along a browsed list with more than shows: at its right or its foot, in the window's
+    /// points whatever the skin's scale (measured in Plexamp 5.1.0-beta.6).
+    func drawScrollBar(_ n: PlexampSceneNode, _ ctx: CGContext) {
+        guard let (share, page) = n.scrolled else { return }
+        let point = 1 / max(windowScale, 0.01), least = 17 * point, f = n.frame, isAcross = n.node.browsesAcross
+        let width = isAcross ? least : 7 * point, length = isAcross ? f.width : f.height
+        let thumb = min(length, max(least, length * page)), at = share * (length - thumb)
+        func bar(_ start: CGFloat, _ length: CGFloat, white alpha: CGFloat) {
+            let r = isAcross ? CGRect(x: f.minX + start, y: f.maxY - width, width: length, height: width)
+                : CGRect(x: f.maxX - width, y: f.minY + start, width: width, height: length)
+            let radius = min(width, length) / 2
+            ctx.addPath(CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            ctx.setFillColor(CGColor(gray: 1, alpha: alpha))
+            ctx.fillPath()
+        }
+        bar(0, length, white: 0.1)
+        bar(at, thumb, white: 0.3)
     }
 
     private static func star(in r: CGRect) -> CGPath {
@@ -151,12 +168,14 @@ extension PlexampRenderer {
         ctx.setFillColor(Self.cg(lit)); ctx.fillPath()
     }
 
+    /// Three quarters of a ring as large as the node, from the top on; a `rotate` of its own turns the node, else it turns by itself.
     func drawSpinner(_ n: PlexampSceneNode, frame: CGRect, _ ctx: CGContext) {
-        let size = CGFloat(num(n, "size") ?? 22)
         let ink = color(n, "color") ?? (machine.inputs["dark"].truth ? 0xFFFF_FFFF : 0xFF00_0000)
-        let width = CGFloat(num(n, "strokeWidth") ?? max(1.5, Double(size) / 9))
-        let turn = CGFloat(machine.inputs["realTime"].number * 1.1) * 2 * .pi
-        ctx.addArc(center: CGPoint(x: frame.midX, y: frame.midY), radius: size / 2 - width / 2, startAngle: turn, endAngle: turn + 1.5 * .pi, clockwise: false)
+        let width = CGFloat(num(n, "strokeWidth") ?? max(1.5, (num(n, "size") ?? 22) / 9))
+        let turn = n.node.properties["rotate"] == nil ? machine.inputs["realTime"].number * 1.1 : 0
+        let start = CGFloat(turn - 0.25) * 2 * .pi
+        // Its radius is 10 of a 24th of its side (measured in Plexamp 5.1.0-beta.6 at three sizes).
+        ctx.addArc(center: CGPoint(x: frame.midX, y: frame.midY), radius: min(frame.width, frame.height) * 10 / 24, startAngle: start, endAngle: start + 1.5 * .pi, clockwise: false)
         ctx.setStrokeColor(Self.cg(ink)); ctx.setLineWidth(width); ctx.setLineCap(.round)
         ctx.strokePath()
     }
@@ -191,7 +210,7 @@ extension PlexampRenderer {
         for star in 1...5 {
             let halves = rating - Double(star - 1) * 2
             let name = halves >= 2 ? "star-full" : halves >= 1 ? "star-half" : "star-empty"
-            drawIcon(named: name, color: halves >= 1 ? 0xFFFF_FFFF : 0x99FF_FFFF, in: PlexampRatingWidget.cell(star, in: frame).insetBy(dx: 0.9, dy: 0), ctx)
+            drawIcon(named: name, color: halves >= 1 ? 0xFFFF_FFFF : 0x99FF_FFFF, in: PlexampRatingWidget.cell(star, in: frame, scale: windowScale).insetBy(dx: 0.9, dy: 0), ctx)
         }
     }
 }
@@ -217,6 +236,6 @@ enum PlexampSliderHandle {
     /// Where a node and everything in it paint, handles included: the offscreen pictures a blur or a turn makes are
     /// bounded by this, or a handle past its frame is cut off.
     static func subtreeReach(of n: PlexampSceneNode) -> CGRect {
-        n.children.reduce(reach(of: n)) { $0.union(subtreeReach(of: $1)) }
+        n.children.reduce(reach(of: n).insetBy(dx: -n.strokeReach, dy: -n.strokeReach)) { $0.union(subtreeReach(of: $1)) }
     }
 }

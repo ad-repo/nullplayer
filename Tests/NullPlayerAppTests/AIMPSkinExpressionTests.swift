@@ -64,6 +64,15 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertEqual(AIMPSkinExpression.evaluate("2 * (not value) + 1", value: 0), 3)
     }
 
+    /// Comparisons chain left to right, each 0 or 1 against the next: Luminescence's
+    /// `Value1 = Value2 =Value3` shows its playlist's backing (#1383).
+    func testComparisonsChainLeftToRight() {
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value = 2 = 1", value: 2), 1)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value = 2 = 1", value: 3), 0)
+        XCTAssertEqual(AIMPSkinExpression.evaluate("value = 2 =0", value: 3), 1)
+        XCTAssertNil(AIMPSkinExpression("value = 2 ="))
+    }
+
     /// A `not` right after an operator binds to its operand alone. Not measured in AIMP: no corpus
     /// skin writes one unbracketed; this pins the parser's fallback, not AIMP's rule.
     func testNotAfterAnOperatorBindsToItsOperand() {
@@ -113,6 +122,15 @@ final class AIMPSkinExpressionTests: XCTestCase {
         XCTAssertNil(AIMPSkinExpression.evaluate("value div 0", value: 1))
         XCTAssertNil(AIMPSkinExpression.evaluate("value2 + 1", value: 1), "an unknown variable")
         XCTAssertNil(AIMPSkinExpression.evaluate("min(1)", value: 0), "a call with the wrong arguments")
+    }
+
+    /// An operator where an operand is required is no unbound name, so it does not read as 0 even when unbound reads zero.
+    func testAnOperatorWhereAnOperandIsRequiredDoesNotReadZero() {
+        for invalid in ["1 + *", "1 + +", "1 + and"] {
+            XCTAssertNil(AIMPSkinExpression(invalid)?.evaluate(variables: [:], unboundReadsZero: true), invalid)
+        }
+        XCTAssertEqual(AIMPSkinExpression("1 + Value1")?.evaluate(variables: [:], unboundReadsZero: true), 1,
+                       "a valid unbound name still reads 0")
     }
 
     /// `and`, `or`, `xor` are Pascal's: bitwise on whole numbers, so logical on 0 and 1; a fraction

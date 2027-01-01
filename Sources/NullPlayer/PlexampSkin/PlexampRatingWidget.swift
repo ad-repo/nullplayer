@@ -7,15 +7,17 @@ enum PlexampRatingWidget {
     static func isOne(_ n: PlexampSceneNode) -> Bool { n.type == "widget" && n.node.properties["widget"] as? String == "rating" }
 
     /// The star of five at a point of the node, 1 to 5; nil beside them.
-    static func star(at p: CGPoint, in frame: CGRect) -> Int? {
-        (1...5).first { cell($0, in: frame).contains(p) }
+    static func star(at p: CGPoint, in frame: CGRect, scale: CGFloat) -> Int? {
+        (1...5).first { cell($0, in: frame, scale: scale).contains(p) }
     }
 
-    /// Points from one star to the next: Plexamp's 32 pixels in a 960x640 window.
-    // ponytail: in the skin's points, so the stars grow with the skin; Plexamp's may keep the app's own size.
-    private static let pitch = 16.4
+    /// The window's points from one star to the next: the stars are the app's own, the same size whatever the skin's scale
+    /// (measured in Plexamp 5.1.0-beta.6).
+    private static let pitch: CGFloat = 16
 
-    static func cell(_ i: Int, in frame: CGRect) -> CGRect {
-        CGRect(x: frame.midX + (CGFloat(i) - 3.5) * pitch, y: frame.minY, width: pitch, height: frame.height)
+    /// `scale`: the window's points to one of the skin's.
+    static func cell(_ i: Int, in frame: CGRect, scale: CGFloat) -> CGRect {
+        let pitch = pitch / max(scale, 0.01)
+        return CGRect(x: frame.midX + (CGFloat(i) - 3.5) * pitch, y: frame.minY, width: pitch, height: frame.height)
     }
 }

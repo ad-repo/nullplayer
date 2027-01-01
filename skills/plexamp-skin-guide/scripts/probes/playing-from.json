@@ -1,0 +1,194 @@
+{
+ "format": 0,
+ "name": "Playing From",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "album": {
+   "of": "albums",
+   "by": "artist",
+   "sort": "year"
+  },
+  "artist": {
+   "of": "artists"
+  },
+  "song": {
+   "of": "tracks",
+   "by": "album"
+  }
+ },
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "repeat",
+    "of": "lists.album",
+    "count": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 80,
+     "width": 200,
+     "height": 60
+    },
+    "item": {
+     "type": "button",
+     "action": "play",
+     "fill": "#c02020",
+     "style": {
+      "width": 200,
+      "height": 50
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "album: {item.title}",
+       "size": 13,
+       "color": "#ffffff",
+       "lines": 1
+      }
+     ]
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.artist",
+    "count": 1,
+    "style": {
+     "position": "absolute",
+     "left": 260,
+     "top": 80,
+     "width": 200,
+     "height": 60
+    },
+    "item": {
+     "type": "button",
+     "action": "play",
+     "fill": "#c02020",
+     "style": {
+      "width": 200,
+      "height": 50
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "artist: {item.title}",
+       "size": 13,
+       "color": "#ffffff",
+       "lines": 1
+      }
+     ]
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.song",
+    "count": 1,
+    "style": {
+     "position": "absolute",
+     "left": 480,
+     "top": 80,
+     "width": 200,
+     "height": 60
+    },
+    "item": {
+     "type": "button",
+     "action": "play",
+     "fill": "#c02020",
+     "style": {
+      "width": 200,
+      "height": 50
+     },
+     "children": [
+      {
+       "type": "text",
+       "text": "song: {item.title}",
+       "size": 13,
+       "color": "#ffffff",
+       "lines": 1
+      }
+     ]
+    }
+   },
+   {
+    "type": "text",
+    "text": "from [{playingFrom.title}] kind [{=playingFrom.kind}]",
+    "size": 18,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 170,
+     "width": 800,
+     "height": 26
+    }
+   },
+   {
+    "type": "text",
+    "text": "{playingFrom.title}",
+    "size": 18,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 210,
+     "width": 800,
+     "height": 26
+    },
+    "links": true
+   },
+   {
+    "type": "text",
+    "text": "{title} / {album} / {artist}",
+    "size": 18,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 250,
+     "width": 800,
+     "height": 26
+    },
+    "links": true
+   },
+   {
+    "type": "button",
+    "action": "showPlayingFrom",
+    "fill": "#2040c0",
+    "label": "from",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 300,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "text",
+    "text": "length {=queueLength} plays {=n} last {=last}",
+    "size": 18,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 360,
+     "width": 800,
+     "height": 26
+    }
+   }
+  ]
+ },
+ "program": "out float n, last; void main() { n = float(queue[0].plays); last = float(queue[0].lastPlayed); }"
+}

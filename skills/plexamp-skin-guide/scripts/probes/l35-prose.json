@@ -1,0 +1,578 @@
+{
+ "format": 0,
+ "name": "Reference prose",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "landscapeAt": 1.05,
+ "queueAt": "right",
+ "below": {
+  "type": "box",
+  "style": {
+   "flex": 1,
+   "padding": 12
+  },
+  "styleBeside": {
+   "paddingBottom": 24
+  },
+  "children": [
+   {
+    "type": "text",
+    "text": "Queue",
+    "size": 20,
+    "color": "#ffffff"
+   },
+   {
+    "type": "box",
+    "scrolls": true,
+    "follow": "current",
+    "followAlign": "start",
+    "style": {
+     "flex": 1,
+     "marginTop": 8
+    },
+    "children": [
+     {
+      "type": "repeat",
+      "of": "queue",
+      "from": "start",
+      "item": {
+       "type": "box",
+       "fill": "=item.current ? #20a020 : #404040",
+       "style": {
+        "height": 40,
+        "marginBottom": 4
+       },
+       "children": [
+        {
+         "type": "text",
+         "text": "{item.title}",
+         "size": 14,
+         "color": "#ffffff",
+         "lines": 1,
+         "style": {
+          "margin": 10
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "settings": [
+  {
+   "key": "tone",
+   "type": "bool",
+   "label": "Tone",
+   "default": false
+  },
+  {
+   "key": "edge",
+   "type": "bool",
+   "label": "Edge",
+   "default": true,
+   "dependsOn": {
+    "key": "tone",
+    "op": "eq",
+    "value": true
+   },
+   "unmet": "hide"
+  }
+ ],
+ "shaders": {
+  "atlas": "uniform shader atlas;\nuniform float2 atlasSize;\nhalf4 main(float2 p) { return atlas.eval(mod(p, atlasSize)); }"
+ },
+ "program": "void main() { }\n",
+ "root": {
+  "type": "box",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "f_bleed",
+    "bleed": true,
+    "fixed": true,
+    "fill": "#606080",
+    "style": {
+     "position": "absolute",
+     "left": 0,
+     "right": 0,
+     "top": 0,
+     "bottom": 0
+    }
+   },
+   {
+    "type": "box",
+    "as": "links",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "links",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "text",
+      "text": "{title}",
+      "size": 16,
+      "color": "#202020",
+      "links": {
+       "chip": "#ffffff",
+       "radius": 2,
+       "pad": 3,
+       "color": "#c02020",
+       "hoverColor": "#2040c0",
+       "joinOpacity": 0.5
+      },
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "cursor",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "cursor",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "fill": "#c02020",
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "cursor": "grab"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fixed",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fixed",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "fill": "#c02020",
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "fixed": true
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "swipe",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "swipe",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "fill": "#c02020",
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "swipe": 200
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "appear",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "appear",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "fill": "#c02020",
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "waitFor": "art",
+      "appear": {
+       "wait": 1,
+       "together": 0.5,
+       "fade": 0.1,
+       "ease": "out",
+       "stagger": 0.1
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "spill",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "spill",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "fill": "#808080",
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "safe": true,
+      "children": [
+       {
+        "type": "box",
+        "spill": "sides",
+        "fill": "#c02020",
+        "style": {
+         "height": 20
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "baselineGrid",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "baselineGrid",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "baselineGrid": 16,
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "Ag",
+        "size": 13,
+        "color": "#202020"
+       },
+       {
+        "type": "text",
+        "text": "Ag",
+        "size": 17,
+        "color": "#202020"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "step",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "step",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "baselineGrid": 4,
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "Ag",
+        "size": 13,
+        "color": "#202020"
+       },
+       {
+        "type": "text",
+        "text": "Ag",
+        "size": 13,
+        "color": "#202020",
+        "step": 28
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "warpWrap",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "warpWrap",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "feedback",
+      "warp": "void item(out WarpPoint p) { p.dx = 0.02; p.gain = 0.9; }",
+      "warpGrid": 8,
+      "warpWrap": true,
+      "children": [
+       {
+        "type": "box",
+        "fill": "#c02020",
+        "style": {
+         "width": 30,
+         "height": 30
+        }
+       }
+      ],
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "images",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "images",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "shader",
+      "shader": "atlas",
+      "images": {
+       "atlas": "pictures/atlas.png"
+      },
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "swiped",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "swiped",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "repeat",
+      "of": "queue",
+      "from": "start",
+      "count": 2,
+      "swiped": "none",
+      "item": {
+       "type": "box",
+       "fill": "#2040c0",
+       "style": {
+        "width": 60,
+        "height": 20
+       }
+      },
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      }
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "unmet",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 110,
+     "height": 92,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "unmet",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "fill": "#c02020",
+      "style": {
+       "width": 60,
+       "height": 60,
+       "marginTop": 4
+      },
+      "when": "=edge == 1"
+     }
+    ]
+   }
+  ]
+ }
+}

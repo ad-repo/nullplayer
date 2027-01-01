@@ -118,6 +118,7 @@ final class PlexampShaderRuntime {
     }
 
     private func makeTexture(width: Int, height: Int, shared: Bool = true) -> MTLTexture? {
+        guard max(width, height) <= PlexampValue.pictureSide else { return nil }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: max(width, 1), height: max(height, 1), mipmapped: false)
         d.usage = [.shaderRead, .shaderWrite]
         d.storageMode = shared ? .shared : .private
@@ -148,7 +149,7 @@ final class PlexampShaderRuntime {
     /// § *Arrays a shader reads by a worked-out index*); half floats, as the spec has them.
     private func texture(rows: [[Double]]) -> MTLTexture? {
         let width = rows.map(\.count).max() ?? 0, height = rows.count
-        guard width > 0, height > 0 else { return nil }
+        guard width > 0, height > 0, max(width, height) <= PlexampValue.pictureSide else { return nil }
         var values = [Float](repeating: 0, count: width * height)
         for (y, row) in rows.enumerated() {
             for (x, v) in row.enumerated() { values[y * width + x] = Float(PlexampValue.clean(v)) }
@@ -250,7 +251,7 @@ final class PlexampShaderRuntime {
         let w = PlexampValue.pixels(pixels.width.rounded()), h = PlexampValue.pixels(pixels.height.rounded())
         let ow = PlexampValue.pixels((output ?? pixels).width.rounded()), oh = PlexampValue.pixels((output ?? pixels).height.rounded())
         let stretched = ow != w || oh != h
-        guard w > 0, h > 0, w * h <= 16_000_000, ow > 0, oh > 0, ow * oh <= 16_000_000,
+        guard PlexampValue.picture(w, h), PlexampValue.picture(ow, oh),
               let (final, pixelsBuffer, rowBytes) = makeOutput(width: ow, height: oh),
               let out = stretched ? intermediate(width: w, height: h) : final,
               let buffer = device.makeBuffer(length: c.shader.bufferSize, options: .storageModeShared) else { return nil }
@@ -310,7 +311,7 @@ final class PlexampShaderRuntime {
     /// `image` mapped into a `width` x `height` picture: each output pixel's centre goes through `map` to
     /// the picture's pixels, transparent outside it (a node's 3D turn).
     func warp(_ image: CGImage, width w: Int, height h: Int, map: simd_float3x3) -> CGImage? {
-        guard w > 0, h > 0, w * h <= 16_000_000, let sampler = clampToZero,
+        guard PlexampValue.picture(w, h), let sampler = clampToZero,
               let flat = texture(for: image, lasting: false), let (out, buffer, rowBytes) = makeOutput(width: w, height: h),
               let commands = queue.makeCommandBuffer(), encodeWarp(flat, into: out, map: map, sampler: sampler, commands) else { return nil }
         commands.commit()
@@ -360,7 +361,7 @@ final class PlexampShaderRuntime {
                             output: (width: Int, height: Int, map: simd_float3x3)? = nil) -> (MTLCommandBuffer, CGImage?)? {
         let w = image.width, h = image.height
         let ow = output?.width ?? w, oh = output?.height ?? h
-        guard sigma > 0.01, ow > 0, oh > 0, ow * oh <= 16_000_000, let source = texture(for: image, lasting: false),
+        guard sigma > 0.01, PlexampValue.picture(ow, oh), let source = texture(for: image, lasting: false),
               let (final, buffer, rowBytes) = makeOutput(width: ow, height: oh),
               let out = output == nil ? final : intermediate(width: w, height: h),
               let commands = queue.makeCommandBuffer() else { return nil }

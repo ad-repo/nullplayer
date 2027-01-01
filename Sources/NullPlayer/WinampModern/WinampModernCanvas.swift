@@ -180,19 +180,17 @@ final class WinampModernCanvas {
     private var lastHolesAt: TimeInterval = 0
 
     /// `image` in `space`, matched once and kept. An image already in it, or one that is not 8-bit
-    /// RGB, draws as it is. Bounded by pixels like the renderer's prescale cache, which feeds it.
+    /// RGB, draws as it is. Bounded by pixels like the renderer's prescale cache, which feeds it; a
+    /// bitmap over `maximumPrescaledPixels` is matched by each draw instead, which clips a themed soft
+    /// edge to its alpha (`CGImage.overshootMatched`).
     private func matched(_ image: CGImage, into space: CGColorSpace) -> CGImage {
         guard let source = image.colorSpace, source != space, source.model == .rgb,
               image.bitsPerComponent == 8 else { return image }
         if let hit = matchedImages[ObjectIdentifier(image)] { return hit.matched }
         let pixels = image.width * image.height
         guard pixels <= WasabiSceneRenderer.maximumPrescaledPixels,
-              let matcher = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-                                      bytesPerRow: 0, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+              let result = image.overshootMatched(into: space) ?? Self.converted(image, into: space)
         else { return image }
-        matcher.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        guard let result = matcher.makeImage() else { return image }
         matchedPixels += pixels
         if matchedPixels > WasabiSceneRenderer.maximumPrescaledCachePixels {
             matchedImages = [:]
@@ -200,6 +198,14 @@ final class WinampModernCanvas {
         }
         matchedImages[ObjectIdentifier(image)] = (image, result)
         return result
+    }
+
+    private static func converted(_ image: CGImage, into space: CGColorSpace) -> CGImage? {
+        guard let matcher = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        matcher.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return matcher.makeImage()
     }
 
     /// The RGBA pixels under `rect` (bottom-left origin, whole pixels) as a vImage buffer.

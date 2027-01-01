@@ -13,10 +13,15 @@ struct PlexampSkinContent {
         var albumID: Double = 0
         var artistID: Double = 0
         var cover: CGImage?
+        var plays = PlexampPlays()
     }
 
     /// `{title}`, `{artist}`, `{album}`, `{time}`, `{end}`… by name, already in words.
     var fields: [String: String] = [:]
+    /// Whether `{playingFrom.title}` has a page to open.
+    var playingFromOpens = false
+    /// The playing track's artists, where its source lists them.
+    var credits: [String] = []
     var cover: CGImage?
     /// The queue's loaded entries, the ones round the playing one (skins.md: about 30 either side), and where in the
     /// whole queue the first of them is. Everything else names an entry by its position in the whole queue.
@@ -24,8 +29,26 @@ struct PlexampSkinContent {
     var queueStart = 0
     /// The playing entry's position in the queue; nil with nothing playing.
     var current: Int?
+    /// The track's timed lyrics at this moment; nil with none.
+    var lyrics: PlexampLyricsMoment?
+    /// The lists of the library the skin asks for, and whether there is a library to fill them from.
+    var lists: [String: PlexampLibraryList] = [:]
+    var hasLibrary = false
+    /// How many picks deep the listener is, and of the entry gone into last its kind, 0 once left, and its cover.
+    var picked: (depth: Int, kind: Int, cover: CGImage?) = (0, 0, nil)
+    var screens: [String: PlexampScreen] = [:]
     /// The positions loaded.
     var positions: Range<Int> { queueStart..<queueStart + queue.count }
+
+    /// The picture of the entry a row stands for.
+    func cover(of row: PlexampRowSource?) -> CGImage? {
+        guard case .album(let list, let index, _)? = row else {
+            if case .queue(let position)? = row { return entry(at: position)?.cover }
+            return entry(at: 0)?.cover
+        }
+        guard let entries = lists[list]?.entries, entries.indices.contains(index) else { return nil }
+        return entries[index].cover
+    }
 
     /// The entry at a position in the whole queue; nil outside the loaded ones.
     func entry(at position: Int) -> Entry? { positions.contains(position) ? queue[position - queueStart] : nil }
@@ -39,10 +62,11 @@ struct PlexampSkinContent {
     static let swipeArms = 0.4
 
     /// The entry at a position as the language reads it (`queue[i]` and a repeat's `item`).
-    func record(_ index: Int, drawnAt drawn: Int = 0, count: Int = 0) -> PlexampValue {
+    /// `plays`: whether the skin reads the rows' plays (`PlexampSkin.readsPlays`), which cost a calendar each row.
+    func record(_ index: Int, drawnAt drawn: Int = 0, count: Int = 0, plays: Bool = false) -> PlexampValue {
         guard let e = entry(at: index) else {
             return .record(["albumId": .float(0), "artistId": .float(0), "rating": .float(-1), "title": .string(""),
-                            "artist": .string(""), "album": .string(""), "addedBy": .string("")])
+                            "artist": .string(""), "album": .string(""), "addedBy": .string("")].merging(PlexampPlays().fields()) { $1 })
         }
         let rel = index - (current ?? 0)
         let swiped = swipe.flatMap { $0.index == index ? (x: $0.x, share: $0.x / max($0.width, 1)) : nil } ?? (x: 0, share: 0)
@@ -60,6 +84,6 @@ struct PlexampSkinContent {
             "swipe": .float(swiped.share), "swipeX": .float(swiped.x), "swipeArmed": .bool(swiped.share <= -Self.swipeArms),
             "held": .bool(held?.index == index),
             "queueIndex": .int(index),
-        ])
+        ].merging(plays ? e.plays.fields() : [:]) { $1 })
     }
 }

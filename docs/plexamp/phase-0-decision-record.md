@@ -18,7 +18,7 @@ work is `tasks/PLEXAMP_TASKS.md`.
   `skin-lint.mjs` fetches are never decompiled, disassembled, read or bundled, and never run inside
   NullPlayer. Plexamp desktop is the oracle, as a black box driven through its debug server
   (`reference/harness.md`): a diff against its screenshot is a defect, as with Sonique under Wine.
-- **The target is engine level 35** (engine 0.35.14, Plexamp 5.0.1-beta.5, 2026-12-22). A skin that
+- **The target is engine level 41** (engine 0.41.0, Plexamp 5.1.0-beta.6, 2026-12-30; level 35 until 2027-01-01). A skin that
   needs a later level loads with a warning naming the level, and draws what the engine knows.
 - **Icons are fetched, never bundled** (the user, 2026-12-25). An `icon` node's shapes come from the
   site's published `icons.json`, downloaded once on first need and cached in Application Support. Until
@@ -45,6 +45,10 @@ work is `tasks/PLEXAMP_TASKS.md`.
   (`scale`, `landscape`, `landscapeAt`). The `below` tree is the skin's queue, scrolled up into inside the
   same window as in Plexamp. It holds only the tracks round the playing one, so the playlist toggle opens
   NullPlayer's playlist window, which holds them all.
+- **A skin's window can take a shape** (the user, 2026-12-30), one for all skins or each its own; Boxed is the default. The two
+  decisions above hold for Boxed, which stays byte-identical, so comparisons with Plexamp desktop stay valid. In a
+  shape the window is clear and borderless, the player keeps its place and size inside it, and Core Graphics still
+  draws the skin, in planes that Metal puts on the shape's meshes (`plexamp-skin-guide/reference/shapes.md`).
 - **No new player behaviour for a skin.** Every action maps to an existing NullPlayer action; an
   action NullPlayer lacks (`dj`, `room`, `speakers` without Sonos) is hidden through its
   `…Control` input set to 2, as the spec lets a host do.
@@ -60,6 +64,7 @@ work is `tasks/PLEXAMP_TASKS.md`.
 | `PLX0004` | program, library, each shader: at most 512 KiB of source; a loop at most 4,096 turns (the spec's); an expression at most 256 deep; an array uniform 1 to 4,096 long |
 | `PLX0005` | a picture at most 16 megapixels; a font at most 1 MiB (the spec's); a sound at most 1 MiB |
 | `PLX0006` | a path into the package stays inside it (no `..`, no absolute path, no link) |
+| `PLX0007` | not a limit: the skin failed, and was published for a later engine level than `PlexampSkin.engineLevel` |
 
 A frame's program, expressions and item programs together take at most 60 million operations (`PlexampLimits`), and
 a function calling itself stops short of the thread's stack: past either, that frame is cut short and logged once,

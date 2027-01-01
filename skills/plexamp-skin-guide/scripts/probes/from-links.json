@@ -1,0 +1,172 @@
+{
+ "format": 0,
+ "name": "Playing from links",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "program": "void main() { }",
+ "root": {
+  "type": "box",
+  "fill": "#101010",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "text",
+    "text": "{playingFrom.title} on {title} on {artist} (from, title 1, artist 6)",
+    "size": 20,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 100,
+     "width": 880,
+     "height": 30
+    },
+    "links": true,
+    "glyphs": "void item(int i, int n, out Glyph p) { p.dy = 3.0 * float(link); }"
+   },
+   {
+    "type": "text",
+    "text": "from: {playingFrom.title}",
+    "size": 20,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 180,
+     "width": 880,
+     "height": 30
+    },
+    "links": true
+   },
+   {
+    "type": "text",
+    "text": "kind is a radio, album, artist, track, playlist, mix, list, none:",
+    "size": 20,
+    "color": "#ffffff",
+    "lines": 1,
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 240,
+     "width": 880,
+     "height": 30
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"radio\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"album\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 110,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"artist\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 180,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"track\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 250,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"playlist\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 320,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"mix\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 390,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"list\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 460,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "box",
+    "fill": "=playingFrom.kind == \"\" ? #00ff00 : #602020",
+    "style": {
+     "position": "absolute",
+     "left": 530,
+     "top": 290,
+     "width": 60,
+     "height": 40
+    }
+   },
+   {
+    "type": "button",
+    "action": "showPlayingFrom",
+    "fill": "#2040c0",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 360,
+     "width": 200,
+     "height": 40
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "showPlayingFrom",
+      "size": 14,
+      "color": "#ffffff"
+     }
+    ]
+   }
+  ]
+ }
+}

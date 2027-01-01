@@ -400,7 +400,7 @@ For a colour complaint specifically, two greps settle in seconds what running th
 apart — whether an asset carries its own colour or is a template the theme paints:
 
 ```bash
-unzip -p skin.wal '*.xml' | grep -o 'boost="[^"]*"' | sort | uniq -c   # which gamma model it wants
+unzip -p skin.wal '*.xml' | grep -o 'boost="[^"]*"' | sort | uniq -c   # which groups lift black
 python3 -c "from PIL import Image; im=Image.open('skin/player/x.png').convert('RGBA'); \
   px=[q for q in im.getdata() if q[3]>16]; print(max(max(q[:3]) for q in px))"   # 0 = black template
 ```

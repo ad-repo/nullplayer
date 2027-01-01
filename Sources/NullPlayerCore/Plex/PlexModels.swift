@@ -219,7 +219,10 @@ public struct PlexAlbum: Identifiable, Equatable {
     public let addedAt: Date?
     public let originallyAvailableAt: Date?
     public var userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
-    
+    public var viewCount: Int? = nil   // Times played
+    public var lastViewedAt: Date? = nil
+    public var titleSort: String? = nil  // Only when it isn't the title
+
     public var formattedDuration: String {
         guard let duration = duration else { return "" }
         let seconds = duration / 1000
@@ -253,6 +256,9 @@ public struct PlexTrack: Identifiable, Equatable {
     public let parentYear: Int?        // Album release year
     public let ratingCount: Int?       // Last.fm scrobble count (global popularity)
     public var userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
+    public var viewCount: Int? = nil   // Times played
+    public var lastViewedAt: Date? = nil
+    public var titleSort: String? = nil  // The server's own place for the title, only when it isn't the title
 
     public init(
         id: String,
@@ -900,6 +906,9 @@ public struct PlexMetadataDTO: Decodable {
     public let albumCount: Int?        // Some Plex servers return albumCount directly for artists
     public let media: [PlexMediaDTO]?
     public let genre: [PlexTagDTO]?
+    public let style: [PlexTagDTO]?
+    public let mood: [PlexTagDTO]?
+    public let titleSort: String?      // Only when it isn't the title
     public let studio: String?
     public let contentRating: String?  // MPAA/TV rating
     // Playlist-specific fields
@@ -911,6 +920,8 @@ public struct PlexMetadataDTO: Decodable {
     public let parentYear: Int?        // Album release year (for decade radio)
     public let ratingCount: Int?       // Last.fm scrobble count (for hits/deep cuts)
     public let userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
+    public let viewCount: Int?         // Times played
+    public let lastViewedAt: Int?
     // Extra/bonus content identification
     public let extraType: Int?         // Non-nil means this is an extra (trailer, deleted scene, etc.)
     public let subtype: String?        // Additional type info (e.g., "trailer", "clip")
@@ -943,10 +954,10 @@ public struct PlexMetadataDTO: Decodable {
         case year, thumb, art, duration, addedAt, updatedAt
         case originallyAvailableAt, leafCount, childCount, albumCount
         case media = "Media"
-        case genre = "Genre"
-        case studio, contentRating
+        case genre = "Genre", style = "Style", mood = "Mood"
+        case titleSort, studio, contentRating
         case playlistType, smart, composite, content
-        case parentYear, ratingCount, userRating
+        case parentYear, ratingCount, userRating, viewCount, lastViewedAt
         case extraType, subtype
         case guids = "Guid"
     }
@@ -985,12 +996,15 @@ public struct PlexMetadataDTO: Decodable {
             studio: studio,
             addedAt: addedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) },
             originallyAvailableAt: nil,
-            userRating: userRating
+            userRating: userRating,
+            viewCount: viewCount,
+            lastViewedAt: lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            titleSort: titleSort
         )
     }
     
     public func toTrack() -> PlexTrack {
-        PlexTrack(
+        var track = PlexTrack(
             id: ratingKey,
             key: key,
             title: title,
@@ -1011,6 +1025,10 @@ public struct PlexMetadataDTO: Decodable {
             ratingCount: ratingCount,
             userRating: userRating
         )
+        track.viewCount = viewCount
+        track.lastViewedAt = lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        track.titleSort = titleSort
+        return track
     }
     
     public func toMovie() -> PlexMovie {
@@ -1266,6 +1284,8 @@ public struct PlexStreamDTO: Decodable {
 
 public struct PlexTagDTO: Decodable {
     public let tag: String
+    /// What asks the library for what has it: `style=123`.
+    public let filter: String?
 }
 
 /// External ID reference (IMDB, TMDB, TVDB, etc.)

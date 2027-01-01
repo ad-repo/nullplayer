@@ -491,7 +491,7 @@ this skin at all — usually because the skin predates the feature, not because 
 | **Grafika**<br>`grafika.wal` | Twan Verstegen | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `wasabi.frame.basetexture` |
 | **Graviton**<br>`-Graviton-.wal` | Infinil-Daniel Mauch | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `component.basetexture` |
 | **Graviton**<br>`Graviton.wal` | Infinil-Daniel Mauch | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
-| **GrayZ**<br>`Metaskins_net_-_GrayZ.wal` | VAG - Design -- Flo - XML + Scripting | B<br><sub>provisional</sub> | Fully skinned | open: B381 (the skin's `onVolumeChanged` stores 0 during its own mute) |
+| **GrayZ**<br>`Metaskins_net_-_GrayZ.wal` | VAG - Design -- Flo - XML + Scripting | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Green Dream**<br>`GreenDream.wal` | David Serrano | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **GREEN MACHINE**<br>`Green_Machine.wal` | Mike Ludwig | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Grind**<br>`The_Official_Grind_Winamp_3_Skin.wal` | Petrol Designs | B<br><sub>provisional</sub> | Fully skinned | 1 bitmap id(s) it references do not resolve, leaving a visible gap: `win.center` |
@@ -663,7 +663,7 @@ this skin at all — usually because the skin predates the feature, not because 
 | **MINCH YODA**<br>`MINCH_YODA_1.0F.wal` | — | B<br><sub>provisional</sub> | Fully skinned | 8 bitmap id(s) it references do not resolve, leaving a visible gap: `player.enos-off`, `player.meeler-off`, `player.sh.bg`, `player.sh.next`, `player.sh.pause`, `player.sh.play`, `player.sh.prev`, `player.sh.stop` |
 | **Mini iPod**<br>`MIni_Ipod.wal` | Fore | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Minim3 2003**<br>`Mini_Me.wal` | — | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
-| **Minima**<br>`Minima.wal` | PercassoWG | B<br><sub>provisional</sub> | Fully skinned | its display panel is black where its screenshot shows navy (open B404) |
+| **Minima**<br>`Minima.wal` | PercassoWG | B<br><sub>provisional</sub> | Fully skinned | its buttons have no outline (open B500) |
 | **Minime IV - Resurrection**<br>`Mini_Me_IV.wal` | — | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Minime2 - Reloaded**<br>`Mini_Me_2_-_Reloaded.wal` | Mr Jones and Friends | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |
 | **Minime3 - Revolutions**<br>`Mini_Me_III_Revolutions.wal` | — | B<br><sub>provisional</sub> | Fully skinned | nothing outstanding that a headless pass can see |

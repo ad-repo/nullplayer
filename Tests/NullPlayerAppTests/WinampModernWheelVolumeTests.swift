@@ -20,7 +20,7 @@ final class WinampModernWheelVolumeTests: XCTestCase {
     func testTheSkinIsToldOfTheNewVolumeAtOnce() throws {
         let view = try player()
         try turn(1, over: view, x: 150, y: 10)
-        XCTAssertEqual(view.scripts.announcedVolume, WinampModernScriptRuntime.volumeLevel(0.55))
+        XCTAssertEqual(view.scripts.announcedVolume.level, WinampModernScriptRuntime.volumeLevel(0.55))
     }
 
     func testATrackpadSwipeIsSummedIntoSteps() throws {

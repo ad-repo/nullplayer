@@ -1,0 +1,73 @@
+{
+ "format": 0,
+ "name": "KnobSizes",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "root": {
+  "type": "box",
+  "fill": "#d8d8d8",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "volume",
+    "knob": true,
+    "label": "V0",
+    "color": "#202020",
+    "track": "#c02020",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 300,
+     "width": 60,
+     "height": 60
+    }
+   },
+   {
+    "type": "volume",
+    "knob": true,
+    "label": "V1",
+    "color": "#202020",
+    "track": "#c02020",
+    "style": {
+     "position": "absolute",
+     "left": 200,
+     "top": 300,
+     "width": 140,
+     "height": 140
+    }
+   },
+   {
+    "type": "volume",
+    "knob": true,
+    "label": "V2",
+    "color": "#202020",
+    "track": "#c02020",
+    "style": {
+     "position": "absolute",
+     "left": 400,
+     "top": 300,
+     "width": 280,
+     "height": 280
+    }
+   },
+   {
+    "type": "text",
+    "text": "vol {=volume|0.0000}",
+    "size": 30,
+    "color": "#000000",
+    "style": {
+     "position": "absolute",
+     "left": 40,
+     "top": 60,
+     "width": 400,
+     "height": 40
+    }
+   }
+  ]
+ }
+}

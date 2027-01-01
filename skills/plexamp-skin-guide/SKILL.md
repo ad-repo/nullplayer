@@ -19,6 +19,8 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 |---|---|
 | the format, what the corpus uses, what was decoded | `reference/format.md` |
 | corpus, census, probe flags, frame cost, the oracle | `reference/harness.md` |
+| what the spec changed, the gaps against it, a new engine level | `plexamp-compatibility` |
+| shapes: a skin out of its box, planes, meshes, clicks through a clear window | `reference/shapes.md` |
 | engine: reaches no player and no window | `Sources/NullPlayer/PlexampSkin/` |
 | window, player inputs, pointer, accessibility | `Sources/NullPlayer/Windows/PlexampSkin/` |
 
@@ -29,6 +31,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
    `PlexampParser` and `PlexampCompiler` turn the program into closures over a `PlexampMachine`, which holds every
    variable. `PlexampPresentedSkin` adds the colours NullPlayer's other windows wear (`PlexampSkinPalette`: one frame
    drawn at 390×760; the ground is the player's body, the colour at its sides).
+   They are worked out again for each cover and setting, taking only what the cover changes of the skin's own drawing.
 2. **Inputs** (main thread, once a frame): `PlexampSkinHost.update` writes the player's state into the machine's
    inputs and returns a `PlexampSkinContent`: the words, the cover and the queue.
 3. **Frame** (frame thread): `PlexampSkinStage.frame` shares the window between player and queue
@@ -41,7 +44,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 
 - While a frame is drawn, the stage and its machine belong to the frame thread (`NullPlayer.PlexampFrames`). On the
   main thread, read `shown` (the last snapshot) and write through `change { stage in … }`. Never reach into the stage.
-- Only a skin switch and a change of size wait for a frame, and a live resize's steps mostly don't (harness § *Frame cost*). Two identical frames put the skin at rest, about 4 fps; whatever
+- Only a skin switch and a change of size wait for a frame, and a live resize's steps mostly don't (harness § *Frame cost*). A second of identical frames (`restFrames`, as the spec has it) puts the skin at rest, about 4 fps; whatever
   changes outside the skin must call `onContentChange` or `drawFrame` to be seen at once.
 - That thread's stack is 512 KB and a skin's code is untrusted. Any new recursion or loop driven by a skin goes
   through `PlexampLimits`.
@@ -71,13 +74,15 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 | `queue` | with a queue below, scrolls to it and back; beside, nothing; a skin that draws none toggles the Playlist Editor |
 | `close`, and the round arrow drawn on a skin without one | opens or closes the library; the red traffic light minimizes |
 | `menu` | the player's menu |
+| `lyrics` | puts the lyrics up or away in every skin (`plexampLyricsOn`); hidden for a track with no timed ones. The words are the app's own (`skills/lyrics`), looked up only for a skin that reads them (`PlexampSkin.readsLyrics`) |
+| `open`, `play`, `playNext`, `addToQueue`, `menu` on a library list's entry | `open` shows the album in the library browser; `play` replaces the queue; `playNext` and `addToQueue` enqueue its tracks; `menu` opens the album menu (`PlexampSkinLibrary.perform`) |
+| `pick`, `back`, `unpick`, `show:<screen>`, `<key>:picked` | into an entry and back out, a library screen up, and the entry keys above for the picked one (`PlexampSkinLibrary+Places.swift`); Escape is `back` |
 | `cast`, `speakers` | the output and cast menu; `speakers` shows only while there are Sonos rooms |
 | `signalPath`, `eq` | Audio Analysis; the Equalizer |
 | `endFormat` | the time's end as time left or whole length |
 | `flip:`, `set:`, `cycle:` | the skin's own variable |
 | `showArtist`, `showAlbum` | opens the library if it is closed, on the playing track's own source (the browser's saved source moves to it, as picking a source in the browser does), and selects its artist, or its album under the artist: the library's Go to Artist and Go to Album (`LibraryBrowserModel.reveal`) |
 | `dj`, `room` | nothing: hidden through their `…Control` input |
-| `addToQueue`, `playNext` | nothing: the corpus uses them only in the recommendation lists, empty here |
 
 ## Symptom → where to look
 
@@ -98,6 +103,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 | a track change animates when it shouldn't, or over black | `PlexampSkinHost`: `artId` (another picture, not another file), `artCurrent`, `queueMoves`, `queueStep` |
 | the window stutters | harness § *Frame cost* |
 | VoiceOver misses a control | `PlexampSkinMainView+Access` |
+| in a shape only: a click lands beside its control or doesn't go through, or a menu opens in the wrong place | `reference/shapes.md` § *Rules* |
 
 ## Debugging a live defect
 

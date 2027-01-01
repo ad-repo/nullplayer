@@ -1,0 +1,96 @@
+{
+  "target": 41,
+  "reviewed": "0.41.0",
+  "docs": {
+    "changes.md": "7508c3f0df1b38fb4ca4900fa15b70366946a2f631ed8a0cd318776e13b8a65e",
+    "skins.md": "55eb13fde194bb4169aa9323af8d4ca7fbad25e4d5655885b95002044f682531",
+    "language.md": "26c815e733f56b68dbbdaa8867dd1909c27173bba1ae62edaabc16301f48f6cc"
+  },
+  "decisions": {
+    "0.35.16": [
+      "no effect: Android, slow GPUs and Plexamp's own redraw of a queue item; nothing a skin can ask for"
+    ],
+    "0.35.17": [
+      "no effect: particle speed only; the picture is the same"
+    ],
+    "0.36.0": [
+      "P60"
+    ],
+    "0.36.2": [
+      "no effect: a fix to lyrics scrolling, which P60 is to be built to"
+    ],
+    "0.36.3": [
+      "no effect: the skins site's audit"
+    ],
+    "0.37.0": [
+      "P61"
+    ],
+    "0.37.1": [
+      "no effect: loading time on Windows"
+    ],
+    "0.38.1": [
+      "P62"
+    ],
+    "0.39.1": [
+      "P63"
+    ],
+    "0.39.2": [
+      "no effect: a fix to Plexamp's own queue, and shaders on TVs"
+    ],
+    "0.39.3": [
+      "P63"
+    ],
+    "0.40.0": [
+      "P64"
+    ],
+    "0.41.0": [
+      "P65"
+    ]
+  },
+  "declined": {
+    "action dj": "NullPlayer has no Guest DJ; the key is hidden through djControl",
+    "action room": "NullPlayer has no Listen Together; the key is hidden through roomControl"
+  },
+  "qualified": {
+    "35": {
+      "verdict": "yes",
+      "plexamp": "5.1.0-beta.6",
+      "date": "2027-01-01",
+      "why not": [],
+      "open bugs": [
+        "P30",
+        "P31",
+        "P84",
+        "P86"
+      ]
+    },
+    "38": {
+      "verdict": "yes",
+      "plexamp": "5.1.0-beta.6",
+      "date": "2027-01-01",
+      "why not": [],
+      "open bugs": [
+        "P30",
+        "P31",
+        "P80",
+        "P84",
+        "P86",
+        "P87"
+      ]
+    },
+    "41": {
+      "verdict": "yes",
+      "plexamp": "5.1.0-beta.6",
+      "date": "2027-01-01",
+      "why not": [],
+      "open bugs": [
+        "P30",
+        "P31",
+        "P80",
+        "P84",
+        "P85",
+        "P86"
+      ]
+    }
+  }
+}

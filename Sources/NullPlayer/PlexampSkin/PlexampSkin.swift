@@ -47,11 +47,48 @@ final class PlexampSkin {
     private var trees: [PlexampTreeVariant: Tree] = [:]
 
     lazy var words = PlexampSkinWords(json: package.json)
+    /// The lists of the listener's library it asks for, by name (language.md § *The library*).
+    private(set) lazy var lists = (package.json["lists"] as? [String: Any] ?? [:]).compactMapValues(PlexampListRequest.init)
+    private(set) lazy var screens = (package.json["screens"] as? [String: Any] ?? [:]).compactMapValues(PlexampScreenRequest.init)
+    private(set) lazy var listsReadByProgram = listsRead(in: ["program", "library"].compactMap { package.json[$0] as? String }.joined(separator: " "))
+    private var listConditions: [String: PlexampProperty?] = [:]
+    /// Whether a list's `when` holds now.
+    func holds(_ when: String) -> Bool {
+        let made = listConditions[when] ?? (try? .expression(PlexampSkinProgram.compileExpression(PlexampTemplate.whenExpression(when), machine: machine)))
+        listConditions[when] = .some(made)
+        return made?.value(machine).truth ?? false
+    }
+    /// Whether any of its trees has a key that closes the player, showing or not.
+    lazy var hasCloseKey = anyNode { $0.properties["action"] as? String == "close" }
+    /// Whether any of its trees' nodes passes `test`, in any variant of the layout.
+    private func anyNode(_ test: (PlexampNode) -> Bool) -> Bool {
+        (0..<8).contains { bits in
+            guard let tree = try? tree(PlexampTreeVariant(landscape: bits & 1 > 0, regular: bits & 2 > 0, wantsBeside: bits & 4 > 0)) else { return false }
+            var found = false
+            for root in [tree.root, tree.below].compactMap({ $0 }) { root.visit { if test($0) { found = true } } }
+            return found
+        }
+    }
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
-    lazy var readsSelf: Bool = {
-        let text = String(decoding: (try? JSONSerialization.data(withJSONObject: package.json)) ?? Data(), as: UTF8.self)
-        return text.range(of: #"\bself\b"#, options: .regularExpression) != nil
-    }()
+    lazy var readsSelf = mentions(#"\bself\b"#)
+    /// Whether it shows the lyrics or asks about them: for no other are they looked up. Its name and notes don't count, nor does
+    /// the input `line` alone: half the corpus has a variable, a comment or a particle shape of that name.
+    lazy var readsLyrics = mentions(#"[lL]yrics|\{\s*(line|next|prev)\b|"of"\s*:\s*"words"|\bline(p|Age)\b"#, skipping: ["name", "author", "description"])
+    /// Whether its queue's rows say how often or when they were last played.
+    lazy var readsPlays = mentions(#"\.(plays|lastPlayed)\b"#)
+    /// Whether it asks about the playing album or artist, or rates one: in its text, and in its expanded nodes, where a `$name` is
+    /// filled in (`"for": "$who"` with `"with": {"who": "album"}`), in any of their values, `when` conditions included.
+    lazy var readsOwners = mentions(Self.ownersPattern) || anyNode { node in
+        Self.matches(Self.ownersPattern, [node.properties, node.blocks, node.style, node.when])
+    }
+    private static let ownersPattern = #"\b(album|artist)\s*\.\s*(discs|tracks|duration|year|rating|albums)\b|\brate(Album|Artist)\b|"for"\s*:\s*"(album|artist)""#
+    private func mentions(_ pattern: String, skipping: Set<String> = []) -> Bool {
+        Self.matches(pattern, package.json.filter { !skipping.contains($0.key) })
+    }
+    private static func matches(_ pattern: String, _ json: Any) -> Bool {
+        let text = String(decoding: (try? JSONSerialization.data(withJSONObject: json)) ?? Data(), as: UTF8.self)
+        return text.range(of: pattern, options: .regularExpression) != nil
+    }
     var name: String { package.name }
     var json: [String: Any] { package.json }
 
@@ -81,7 +118,25 @@ final class PlexampSkin {
     }
 
     convenience init(url: URL) throws {
-        try self.init(package: PlexampSkinLoader.load(url))
+        let package = try PlexampSkinLoader.load(url)
+        do {
+            try self.init(package: package)
+        } catch {
+            guard let need = Self.laterLevel(package.json) else { throw error }
+            throw PlexampSkinLoadError(code: "PLX0007", message: "\(need) (\(error))")
+        }
+    }
+
+    /// The engine level this engine is written to (`plexamp-skin-guide`).
+    static let engineLevel = 41
+
+    /// The level the skins site stamped a published skin for; nil for one being made.
+    static func stampedLevel(_ json: [String: Any]) -> Int? { ((json["published"] as? [String: Any])?["requires"] as? NSNumber)?.intValue }
+
+    /// What a skin published for a later level says it needs; nil for one this engine should know, or that states no level.
+    static func laterLevel(_ json: [String: Any]) -> String? {
+        guard let level = stampedLevel(json), level > engineLevel else { return nil }
+        return "The skin may need Plexamp engine level \(level). NullPlayer supports level \(engineLevel)."
     }
 
     func tree(_ variant: PlexampTreeVariant) throws -> Tree {
@@ -118,6 +173,13 @@ final class PlexampSkin {
 
     /// A skin with no `landscape` of either kind is laid out for a tall window only.
     var isPortraitOnly: Bool { json["landscape"] == nil }
+
+    /// Its width by its height as one thing in the hand: a device's own (`scale.fit`: Wheel, GBA SP), any other's `plainAspect`.
+    var faceAspect: Double {
+        guard let fit = (json["scale"] as? [String: Any])?["fit"] as? [NSNumber], fit.count == 2, fit[0].doubleValue > 0, fit[1].doubleValue > 0 else { return Self.plainAspect }
+        return min(1, max(0.4, fit[0].doubleValue / fit[1].doubleValue))
+    }
+    static let plainAspect = 0.75
 
     /// What is wrong with the skin's own files, for the log: it is worn all the same, with whatever they would draw
     /// left out. A bare `skin.json` brings no files, so each picture, font and sound it names is missing.
@@ -157,8 +219,19 @@ final class PlexampSkin {
             throw PlexampSkinLoadError(code: "PLX0002", message: "the skin has no root")
         }
         let below = try PlexampSkinExpansion.tree(json, "below", variant: variant)
+        try checkDials(root)
+        if let below { try checkDials(below.0) }
         published.formUnion(rootNames)
         published.formUnion(below?.1 ?? [])
         return Tree(root: root, below: below?.0)
+    }
+
+    /// A dial that turns something no `dial` can: the skin is refused, not left to do nothing at each step.
+    private static func checkDials(_ root: PlexampNode) throws {
+        var bad: String?
+        root.visit { n in if bad == nil, n.type == "dial" { bad = PlexampDial(n).unknownTarget } }
+        if let bad {
+            throw PlexampSkinLoadError(code: "PLX0002", message: "a dial turns '\(bad)', which is none of volume, rate, seek or var:<name>")
+        }
     }
 }

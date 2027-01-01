@@ -184,9 +184,9 @@ synthesized library, CornerAmp declares playlist + EQ, Winamp Modern declares pl
       under the mouse. Load each: Darjah's player must show its wood panelling and its own round blue
       transport, not NullPlayer's generic controls over a plain background; MoonLight's `main/normal`
       must be a full player rather than a clock on an empty bar. Then load **mmd3 or MMD3-4-5** in the
-      same pass and read its display text: the ticker, time, KBPS and KHZ must be tinted with the rest
-      of the player, not grey — that is the `fontSheet` bound, and a corpus render sweep catches it
-      only because those two skins are in it.
+      same pass and read its display text: the ticker, time, KBPS and KHZ must be in the font
+      sheet's own white, **not** tinted with the rest of the player. That is what Winamp 5.9.2 draws:
+      a `gammagroup` on a `<bitmapfont>` does nothing (`reference/rendering/colour.md`).
 - [ ] **Itemskin: the player makes sound, and the volume slider holds** (B111) — load Itemskin and
       play a track. It must be **audible**, and dragging the volume bar on the display must move it
       and leave it there; before the fix the host volume was driven to 0 at load and every drag was

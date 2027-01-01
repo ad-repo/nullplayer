@@ -230,7 +230,7 @@ Left open: B366 (Playlist and Media Library in NullPlayer's plain chrome, not th
 Sims, Java Duke), B367 (uDesignIT's 21-container composite placed by `default_x`/`default_y`, which
 the tiler ignores), B372 (uDesignIT's `relatx=40` puts the list outside its window), B373 (The Sims:
 the fallback playlist guard erases the skin's marks), B375 (warp: timer ~30 ms holds, VU volatility),
-B381 (GrayZ: the skin's `onVolumeChanged` stores 0 during its own mute), B382 (Official_Fantana_Skin:
+B381 (GrayZ: the skin's `onVolumeChanged` stores 0 during its own mute; closed 2026-12-31, #1412), B382 (Official_Fantana_Skin:
 declared boxes overlap; B290 fontsize).
 
 This batch changed the process: scans run by `window-census.sh --shots` and `wal_live_smoke.sh` with

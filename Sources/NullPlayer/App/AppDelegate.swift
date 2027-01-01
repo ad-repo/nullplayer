@@ -14,7 +14,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var pendingFilesToOpen: [Track] = []
     
     /// Whether the app has finished launching and is ready to handle file opens
-    private var isAppReady = false
+    private(set) var isAppReady = false
 
     /// Set while a failed-play alert is up, so a burst of retried double-clicks shows one.
     private var isShowingPlayFailureAlert = false
@@ -221,7 +221,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func loadDiagnosticPlexampSkinIfRequested() {
         guard windowManager.uiMode == .plexamp,
               let path = UserDefaults.standard.string(forKey: "plexampSkinPath"), path.hasPrefix("/"),
-              let controller = windowManager.mainWindowController as? PlexampSkinMainWindowController else { return }
+              let controller = windowManager.plexampController else { return }
         controller.importSkin(from: URL(fileURLWithPath: path))
     }
 

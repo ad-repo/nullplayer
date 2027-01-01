@@ -1,0 +1,490 @@
+{
+ "format": 0,
+ "name": "Lists",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "year": {
+   "of": "albums",
+   "sort": "year"
+  },
+  "mine": {
+   "of": "albums",
+   "by": "artist",
+   "sort": "title"
+  },
+  "mineyear": {
+   "of": "albums",
+   "by": "artist",
+   "sort": "year"
+  },
+  "sim": {
+   "of": "artists",
+   "similar": "artist"
+  },
+  "styles": {
+   "of": "styles",
+   "by": "album"
+  },
+  "moods": {
+   "of": "moods",
+   "by": [
+    "track",
+    "album"
+   ]
+  },
+  "songs": {
+   "of": "tracks",
+   "sort": "title"
+  },
+  "allstyles": {
+   "of": "styles"
+  },
+  "artists": {
+   "of": "artists"
+  },
+  "plain": {
+   "of": "albums"
+  },
+  "genres": {
+   "of": "genres",
+   "by": "album"
+  },
+  "rated": {
+   "of": "tracks",
+   "sort": "rating"
+  }
+ },
+ "root": {
+  "type": "box",
+  "fill": "#000000",
+  "style": {
+   "flex": 1
+  },
+  "children": [
+   {
+    "type": "text",
+    "text": "year {=lists.year.state} {=lists.year.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 10,
+     "top": 50,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.year",
+    "style": {
+     "position": "absolute",
+     "left": 10,
+     "top": 68,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "mine {=lists.mine.state} {=lists.mine.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 246,
+     "top": 50,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.mine",
+    "style": {
+     "position": "absolute",
+     "left": 246,
+     "top": 68,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "mineyear {=lists.mineyear.state} {=lists.mineyear.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 482,
+     "top": 50,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.mineyear",
+    "style": {
+     "position": "absolute",
+     "left": 482,
+     "top": 68,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "sim {=lists.sim.state} {=lists.sim.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 718,
+     "top": 50,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.sim",
+    "style": {
+     "position": "absolute",
+     "left": 718,
+     "top": 68,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "styles {=lists.styles.state} {=lists.styles.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 954,
+     "top": 50,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.styles",
+    "style": {
+     "position": "absolute",
+     "left": 954,
+     "top": 68,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "moods {=lists.moods.state} {=lists.moods.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 10,
+     "top": 300,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.moods",
+    "style": {
+     "position": "absolute",
+     "left": 10,
+     "top": 318,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "songs {=lists.songs.state} {=lists.songs.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 246,
+     "top": 300,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.songs",
+    "style": {
+     "position": "absolute",
+     "left": 246,
+     "top": 318,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "allstyles {=lists.allstyles.state} {=lists.allstyles.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 482,
+     "top": 300,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.allstyles",
+    "style": {
+     "position": "absolute",
+     "left": 482,
+     "top": 318,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "artists {=lists.artists.state} {=lists.artists.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 718,
+     "top": 300,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.artists",
+    "style": {
+     "position": "absolute",
+     "left": 718,
+     "top": 318,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "plain {=lists.plain.state} {=lists.plain.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 954,
+     "top": 300,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.plain",
+    "style": {
+     "position": "absolute",
+     "left": 954,
+     "top": 318,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "genres {=lists.genres.state} {=lists.genres.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 10,
+     "top": 550,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.genres",
+    "style": {
+     "position": "absolute",
+     "left": 10,
+     "top": 568,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.year} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   },
+   {
+    "type": "text",
+    "text": "rated {=lists.rated.state} {=lists.rated.length}",
+    "size": 12,
+    "color": "#ffcc00",
+    "style": {
+     "position": "absolute",
+     "left": 246,
+     "top": 550,
+     "width": 230,
+     "height": 16
+    }
+   },
+   {
+    "type": "repeat",
+    "of": "lists.rated",
+    "style": {
+     "position": "absolute",
+     "left": 246,
+     "top": 568,
+     "width": 230,
+     "height": 330
+    },
+    "item": {
+     "type": "text",
+     "text": "{=item.rating} {item.title}",
+     "size": 12,
+     "color": "#ffffff",
+     "lines": 1,
+     "style": {
+      "height": 18
+     }
+    },
+    "count": 11
+   }
+  ]
+ }
+}

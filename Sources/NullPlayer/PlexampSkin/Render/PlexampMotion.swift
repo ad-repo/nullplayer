@@ -93,6 +93,9 @@ final class PlexampMotion {
 
     /// `target`, eased over `seconds` from wherever the property was drawn when its target last changed.
     func ease(_ key: Key, to target: PlexampValue, seconds: Double, curve: PlexampCurve) -> PlexampValue {
+        // A number written as words is the number here: as words it would equal the 0 it leaves, and never start.
+        var target = target
+        if case .string = target, let n = target.numeral { target = .float(n) }
         guard var t = tracks[key] else {
             tracks[key] = Track(from: target, to: target, start: now, seconds: seconds, curve: curve, seen: now)
             return target
