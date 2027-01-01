@@ -91,14 +91,15 @@ extension PlexServerClient {
         return response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
     }
 
-    /// The first `limit` songs of a library in the order of `sort`, as the server names it (`addedAt:desc`).
-    func fetchTracks(libraryID: String, sort: String?, limit: Int) async throws -> [PlexTrack] {
-        var items = [URLQueryItem(name: "type", value: "10"), URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
+    /// `limit` songs of a library from `offset` on, in the order of `sort` as the server names it (`addedAt:desc`), and how many it has.
+    func fetchTracks(libraryID: String, sort: String?, offset: Int, limit: Int) async throws -> (tracks: [PlexTrack], total: Int) {
+        var items = [URLQueryItem(name: "type", value: "10"), URLQueryItem(name: "X-Plex-Container-Start", value: String(offset)),
                      URLQueryItem(name: "X-Plex-Container-Size", value: String(limit))]
         if let sort { items.append(URLQueryItem(name: "sort", value: sort)) }
         guard let request = buildRequest(path: "/library/sections/\(libraryID)/all", queryItems: items) else { throw PlexServerError.invalidURL }
         let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
-        return response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
+        let tracks = response.mediaContainer.metadata?.map { $0.toTrack() } ?? []
+        return (tracks, response.mediaContainer.totalSize ?? offset + tracks.count)
     }
 }
 

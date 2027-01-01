@@ -3,7 +3,6 @@ import NullPlayerCore
 
 /// Fills the library lists a skin asks for (`PlexampListRequest`) from the library the browser shows, and does what an entry's
 /// key says.
-// ponytail: a whole library is fetched once per source, so an album added since waits for the next launch or source.
 @MainActor
 final class PlexampSkinLibrary {
     /// The worn skin's lists; another skin's start over, but not the library they are made from.
@@ -42,6 +41,12 @@ final class PlexampSkinLibrary {
     /// What each list was made for: another artist or album makes it another list.
     private var madeFor: [String: String] = [:]
     private var loads: [String: Task<Void, Never>] = [:]
+    /// The lists taking more songs (`readOn`).
+    private var reading: Set<String> = []
+    /// The load that replaces each list, until it ends: no page is read for a list meanwhile, as it would extend the list it replaces.
+    private var replacing: [String: UUID] = [:]
+    /// How many of a browsed Plex list's server rows are read, where its next page starts: a row with no stream is no song.
+    private var serverRows: [String: Int] = [:]
     var covered: [String: Range<Int>] = [:]
     /// Whether the worn skin shows what the Related tab finds (`PlexampSkin.readsRecommendations`): for no other is the server asked.
     var readsRecommendations = false
@@ -55,11 +60,34 @@ final class PlexampSkinLibrary {
     var queuedRecommendations: Set<String> = []
     /// The most a list that isn't browsed holds.
     nonisolated static let most = 200
-    /// The most of a whole library's songs one that is browsed holds.
-    // ponytail: read at once; Plexamp reads on as the listener gets there, however many there are.
-    private static let mostSongs = 5000
+    /// How many of a whole library's songs one that is browsed holds at first, and takes more as the listener nears their end.
+    private static let songPage = 5000, songsAhead = 500
+    /// When the library changed, until its lists have been made again (`libraryDidChange`).
+    var changedAt: Date?
+    /// A change is waited out this long, as a scan makes many.
+    static let settles: TimeInterval = 2
+    private var observers: [NSObjectProtocol] = []
+
+    init() {
+        observers = [(MediaLibrary.libraryDidChangeNotification, false), (PlexManager.libraryContentDidPreloadNotification, true)].map { name, isPlex in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.libraryDidChange(isPlex: isPlex) }
+            }
+        }
+    }
+
+    /// Notes that the music folder's library, or Plex's, isn't what the lists were made from.
+    private func libraryDidChange(isPlex: Bool) {
+        switch source {
+        case .plex?: guard isPlex else { return }      // a Plex server's lists hear of Plex's library only
+        case .local?: guard !isPlex else { return }    // a folder's lists hear of the music folder's only
+        default: return                                // no source, or one with no library to change
+        }
+        changedAt = Date()
+    }
 
     isolated deinit {
+        observers.forEach(NotificationCenter.default.removeObserver)
         library?.cancel()
         loads.values.forEach { $0.cancel() }
         recommendationLookup?.cancel()
@@ -68,6 +96,7 @@ final class PlexampSkinLibrary {
     private func forgetLists() {
         loads.values.forEach { $0.cancel() }
         (loads, lists, items, madeFor, covered, inView, picks, lastPicked) = ([:], [:], [:], [:], [:], [], [], nil)
+        (reading, changedAt, replacing, serverRows) = ([], nil, [:], [:])
         recommendationLookup?.cancel()
         // The recommendations went with the lists: the next song's are looked up again.
         (recommendedFor, recommendationLookup) = (nil, nil)
@@ -93,6 +122,21 @@ final class PlexampSkinLibrary {
             for (name, held) in items { lists[name]?.current = Self.place(of: now, in: held) ?? -1 }
         }
         guard hasLibrary else { return }
+        if let changed = changedAt, Date().timeIntervalSince(changed) > Self.settles {
+            changedAt = nil
+            library?.cancel()
+            library = nil
+            // What they hold stays until they are made again; one whose pick has gone, until it is asked for again.
+            for (name, made) in madeFor {
+                let now = requests[name].flatMap(key).map { $0 + (browsed.contains(name) ? "|whole" : "") }
+                if now == made { start(name, onChange) } else {
+                    loads[name]?.cancel()
+                    reading.remove(name)
+                    replacing[name] = nil
+                    madeFor[name] = nil
+                }
+            }
+        }
         let opensList = upScreen.flatMap { screenRequests[$0]?.opens }
         for name in asked.union(opensList.map { [$0] } ?? []) {
             guard let request = requests[name] else { continue }
@@ -107,8 +151,47 @@ final class PlexampSkinLibrary {
             (madeFor[name], covered[name]) = (key, nil)
             // The items go with the list: until the load ends, show must not index the list's entries with them.
             (items[name], lists[name]) = (nil, PlexampLibraryList(state: .loading))
-            loads[name]?.cancel()
-            loads[name] = Task { [weak self] in await self?.load(name, request, onChange) }
+            start(name, onChange)
+        }
+        for name in asked.intersection(browsed) { readOn(name, onChange) }
+    }
+
+    private func start(_ name: String, _ onChange: (() -> Void)?) {
+        guard let request = requests[name] else { return }
+        loads[name]?.cancel()
+        reading.remove(name)
+        let token = UUID()
+        replacing[name] = token
+        loads[name] = Task { [weak self] in
+            await self?.load(name, request, onChange)
+            if self?.replacing[name] == token { self?.replacing[name] = nil }
+        }
+    }
+
+    /// Takes the next of a Plex library's songs once the listener nears the last one held.
+    // ponytail: a list in random order stays at its first page, as the server shuffles each one anew.
+    private func readOn(_ name: String, _ onChange: (() -> Void)?) {
+        guard let request = requests[name], request.sort != "random", let held = items[name], held.first?.kind == .track, let source,
+              let list = lists[name], let length = list.length, let row = serverRows[name], row < length, replacing[name] == nil, !reading.contains(name),
+              let seen = drawn[name]?.upperBound, seen > held.count - Self.songsAhead else { return }
+        reading.insert(name)
+        loads[name] = Task { [weak self] in
+            let more = try? await Self.plexSongs(sort: request.sort, offset: row, most: Self.songPage, from: self?.whole(source) ?? [])
+            guard let self, !Task.isCancelled else { return }
+            if let more, more.rows > 0 {
+                let all = held + more.songs
+                items[name] = all
+                serverRows[name] = row + more.rows
+                lists[name]?.entries += more.songs.map(\.entry)
+                lists[name]?.length = more.total
+                lists[name]?.current = Self.place(of: playing, in: all) ?? -1
+            } else {
+                // Asked again only after a while.
+                try? await Task.sleep(for: .seconds(30))
+                guard !Task.isCancelled else { return }
+            }
+            reading.remove(name)
+            onChange?()
         }
     }
 
@@ -141,12 +224,18 @@ final class PlexampSkinLibrary {
         return parts.isEmpty && !request.by.isEmpty ? nil : parts.joined(separator: "|")
     }
 
+    /// How many of a whole library's songs the list takes: a folder's all of them, a browsed Plex list the page it has read on to.
+    private func songLimit(of name: String, in source: LibraryBrowserSource) -> Int {
+        if !browsed.contains(name) { return Self.most }
+        if source == .local { return .max }
+        return max(Self.songPage, items[name]?.count ?? 0)
+    }
+
     private func load(_ name: String, _ request: PlexampListRequest, _ onChange: (() -> Void)?) async {
         let playing = playing
         do {
             guard let source else { return }
-            let made = try await Self.make(request, playing: playing, picks: picks.map(\.item), from: whole(source),
-                                           songs: browsed.contains(name) ? Self.mostSongs : Self.most)
+            let made = try await Self.make(request, playing: playing, picks: picks.map(\.item), from: whole(source), songs: songLimit(of: name, in: source))
             guard !Task.isCancelled else { return }
             guard let made else {
                 items[name] = nil
@@ -154,9 +243,9 @@ final class PlexampSkinLibrary {
                 onChange?()
                 return
             }
-            let held = browsed.contains(name) ? made : Array(made.prefix(Self.most))
-            items[name] = held
-            lists[name] = PlexampLibraryList(state: held.isEmpty ? .empty : .ready, entries: held.map(\.entry), length: made.count, current: Self.place(of: self.playing, in: held) ?? -1)
+            let held = browsed.contains(name) ? made.items : Array(made.items.prefix(Self.most))
+            (items[name], covered[name], serverRows[name]) = (held, nil, made.rows)
+            lists[name] = PlexampLibraryList(state: held.isEmpty ? .empty : .ready, entries: held.map(\.entry), length: made.total, current: Self.place(of: self.playing, in: held) ?? -1)
         } catch {
             guard !Task.isCancelled else { return }
             items[name] = nil

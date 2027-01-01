@@ -18,7 +18,7 @@ final class PlexampLibraryTests: XCTestCase {
         // The song names a guest; its album's artist counts.
         let playing = Playing(album: "b", artist: "Cult feat. Guest")
         func titles(_ json: [String: Any]) async throws -> [String]? {
-            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: [], from: all)?.map(\.title)
+            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: [], from: all)?.items.map(\.title)
         }
         let added = try await titles(["of": "albums", "sort": "added"])
         XCTAssertEqual(added, ["Other", "A", "B", "C"])
@@ -70,7 +70,7 @@ final class PlexampLibraryTests: XCTestCase {
         var tag = Item.group(.tag, "Doom", of: [])
         tag.fetchMembers = { [all[1]] }
         let found = try await PlexampSkinLibrary.make(request(["of": "albums", "by": "picked"]), playing: nil, picks: [tag], from: all)
-        XCTAssertEqual(found?.map(\.title), ["B"])
+        XCTAssertEqual(found?.items.map(\.title), ["B"])
     }
 
     private func songs(_ titles: [String], of album: Item, genre: String? = nil) -> Item {
@@ -85,7 +85,7 @@ final class PlexampLibraryTests: XCTestCase {
                    songs(["p1"], of: album("P", "Pelican", 2019), genre: "Metal")]
         let playing = Playing(album: "B", artist: "Cult", song: "b2", genre: "Metal")
         func made(_ json: [String: Any], picks: [Item] = []) async throws -> [Item]? {
-            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: picks, from: all)
+            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: picks, from: all)?.items
         }
         let artists = try await made(["of": "artists"])
         XCTAssertEqual(artists?.map(\.title), ["Cult", "Pelican"])
@@ -174,7 +174,7 @@ final class PlexampLibraryTests: XCTestCase {
         let now = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 2)))
         let all = [album("Never", "A", nil), album("Old", "A", nil, played: now - 48 * 86400), album("New", "A", nil, played: now - 3 * 3600)]
         let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: nil, picks: [], from: all)
-        XCTAssertEqual(sorted?.map(\.title), ["New", "Old", "Never"])
+        XCTAssertEqual(sorted?.items.map(\.title), ["New", "Old", "Never"])
         // As measured in Plexamp 5.1.0-beta.6: three hours ago was yesterday, by the calendar.
         func read(_ last: Date?) -> [String?] {
             let f = PlexampPlays(count: 1, last: last).fields(now: now)
@@ -323,7 +323,7 @@ final class PlexampLibraryTests: XCTestCase {
     func testARandomListIsWholeUntilItIsCut() async throws {
         let all = (0..<201).map { album("Album \($0)", "Cult", nil) }
         let made = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "random"]), playing: nil, picks: [], from: all)
-        XCTAssertEqual(made?.count, 201, "a browsed random list is all of them; the app cuts one that isn't browsed at 200")
+        XCTAssertEqual(made?.items.count, 201, "a browsed random list is all of them; the app cuts one that isn't browsed at 200")
     }
 
     func testAnAlbumWithoutAnAlbumArtistIsByItsTracks() {
@@ -377,6 +377,80 @@ final class PlexampLibraryTests: XCTestCase {
         library.sourceReadAt = .distantPast
         library.follow(nil, onChange: nil)
         XCTAssertNil(library.items["mine"], "what the other library held goes")
+    }
+
+    /// A library that changed is read again once it has settled, and what a list holds stays until then.
+    func testAChangedLibraryIsReadAgainBehindWhatShows() async throws {
+        let store = MediaLibraryStore.shared, dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        store.close(); store.open(at: dir.appendingPathComponent("library.sqlite"))
+        defer { store.close(); try? FileManager.default.removeItem(at: dir) }
+        func add(_ album: String) {
+            store.upsertTracks([(track: LibraryTrack(url: URL(fileURLWithPath: "/music/\(album).mp3"), title: album, artist: "X", album: album, albumArtist: "X"), sig: nil)])
+        }
+        add("One")
+        let library = PlexampSkinLibrary()
+        library.requests = ["all": try request(["of": "albums"])]
+        library.asked = ["all"]
+        func titles() -> [String]? { library.items["all"]?.map(\.title) }
+        func follow(until done: () -> Bool) async throws {
+            for _ in 0..<200 where !done() {
+                (library.source, library.sourceReadAt) = (.local, Date())
+                library.follow(nil, onChange: nil)
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
+        try await follow { titles() == ["One"] }
+        XCTAssertEqual(titles(), ["One"])
+        add("Two")
+        NotificationCenter.default.post(name: PlexManager.libraryContentDidPreloadNotification, object: nil)
+        XCTAssertNil(library.changedAt, "another source's change")
+        NotificationCenter.default.post(name: MediaLibrary.libraryDidChangeNotification, object: nil)
+        library.follow(nil, onChange: nil)
+        XCTAssertEqual(titles(), ["One"], "not before it has settled")
+        library.changedAt = Date() - PlexampSkinLibrary.settles - 1
+        library.follow(nil, onChange: nil)
+        XCTAssertEqual(library.lists["all"]?.state, .ready, "what it held shows meanwhile")
+        try await follow { titles() == ["One", "Two"] }
+        XCTAssertEqual(titles(), ["One", "Two"])
+    }
+
+    func testAPickedListRefreshedWhileBackAtItsPickFillsAgainWhenPickedAgain() async throws {
+        let store = MediaLibraryStore.shared, dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        store.close(); store.open(at: dir.appendingPathComponent("library.sqlite"))
+        defer { store.close(); try? FileManager.default.removeItem(at: dir) }
+        func add(_ album: String, _ artist: String) {
+            store.upsertTracks([(track: LibraryTrack(url: URL(fileURLWithPath: "/music/\(album).mp3"), title: album, artist: artist, album: album, albumArtist: artist), sig: nil)])
+        }
+        add("One", "X")
+        add("Two", "Y")
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": "albums", "by": "picked"])]
+        (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+        func titles() -> [String]? { library.items["mine"]?.map(\.title) }
+        func follow(until done: () -> Bool) async throws {
+            for _ in 0..<200 where !done() {
+                (library.source, library.sourceReadAt) = (.local, Date())
+                library.follow(nil, onChange: nil)
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
+        library.pick(.group(.artist, "X", of: [album("One", "X", nil)]), in: "artists")
+        try await follow { titles() == ["One"] }
+        XCTAssertEqual(titles(), ["One"])
+        // Back out of the pick, then the library changes and its lists are made again with no pick.
+        _ = library.back()
+        library.changedAt = Date() - PlexampSkinLibrary.settles - 1
+        for _ in 0..<30 {
+            library.follow(nil, onChange: nil)
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(titles(), ["One"], "what it held stays until it is made again")
+        // Picked again: the list must fill for X, not stay as the refresh left it.
+        library.pick(.group(.artist, "X", of: [album("One", "X", nil)]), in: "artists")
+        try await follow { titles() == ["One"] }
+        XCTAssertEqual(titles(), ["One"], "the refreshed list is not read again for the same pick")
     }
 
     func testATrackListHoldsWhileItsSongsChangeWithinAGenre() throws {
