@@ -193,6 +193,7 @@ final class PlexampNodeDrawingTests: XCTestCase {
         XCTAssertEqual(try pixel(XCTUnwrap(stage.frame(window: window, pixelRatio: 1)), 20, 10)[0], 0)
         XCTAssertEqual(PlexampMotion.mix(.string("0.0"), .string("1.0"), 0.25), .float(0.25), "and eases as one")
         XCTAssertEqual(PlexampMotion.mix(.string("left"), .string("right"), 0.25), .string("left"))
+        XCTAssertEqual(PlexampMotion.mix(.float(1), .void, 0.25), .float(0.75), "nothing is eased to as 0")
     }
 
     /// Hard Bop's title lines are 6000 points wide and turned: at 3x the flat picture is past the 16,384 pixels a side
