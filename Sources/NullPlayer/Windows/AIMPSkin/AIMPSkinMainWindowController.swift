@@ -795,7 +795,7 @@ final class AIMPSkinMainWindowController: NSWindowController, NSWindowDelegate, 
         lyrics = nil
         guard let track, runtime?.skin.index.showsLiveLyrics == true else { return }
         lyricsTask = Task { [weak self] in
-            let found = await LyricsProvider.lyrics(for: track)
+            let found = await LyricsProvider.answer(for: track).lyrics
             guard !Task.isCancelled, let self, WindowManager.shared.audioEngine.currentTrack?.id == track.id else { return }
             self.lyrics = found.map { found in
                 let text = found.texts.joined(separator: "\n")
