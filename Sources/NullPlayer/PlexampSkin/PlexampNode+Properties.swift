@@ -31,6 +31,14 @@ extension PlexampNode {
         value(key, machine: machine)?.numeral
     }
 
+    /// How many lines a text may take: one, unless `lines` asks for more. A string `scroll` keeps it to one, and a word-valued
+    /// count is ignored unless it is an expression (`"lines": "2"` is one line, as in Plexamp).
+    func lineLimit(machine: PlexampMachine) -> Int {
+        if properties["scroll"] is String { return 1 }
+        guard (properties["lines"] as? String)?.hasPrefix("=") ?? true else { return 1 }
+        return max(1, PlexampValue.whole(number("lines", machine: machine) ?? 1))
+    }
+
     func color(_ key: String, machine: PlexampMachine) -> UInt32? {
         value(key, machine: machine).flatMap(Self.color)
     }

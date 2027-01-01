@@ -109,6 +109,12 @@ enum PlexampValue: Equatable {
     }
     static let pictureSide = 16_384, pictureArea = 16_000_000
 
+    /// `scale`, or less, at which a `width` x `height` node (in points) makes a picture: one pixel a side and a thousandth of
+    /// the area are spared for `offscreen`'s rounding up.
+    static func fittingScale(_ scale: Double, width: Double, height: Double) -> Double {
+        min(scale, Double(pictureSide - 1) / max(width, height), (Double(pictureArea) / (width * height)).squareRoot() * 0.999)
+    }
+
     /// Division by zero is zero and NaN never sticks (language.md § *What a program can't do*).
     static func clean(_ v: Double) -> Double { v.isFinite ? v : 0 }
 }

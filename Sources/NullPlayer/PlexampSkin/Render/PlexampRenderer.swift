@@ -480,11 +480,9 @@ final class PlexampRenderer {
         let bounds = PlexampSliderHandle.subtreeReach(of: n)
         var flattened = dc
         flattened.flattening = n
-        // One too large for a picture (Hard Bop's 6000-point title line) is drawn coarser, not left out. The pixel a side
-        // spared is for `offscreen`'s rounding up.
-        let side = Double(max(bounds.width, bounds.height)), area = Double(bounds.width * bounds.height)
-        guard side > 0, area > 0 else { return }
-        flattened.pixelScale = min(dc.pixelScale, Double(PlexampValue.pictureSide - 1) / side, (Double(PlexampValue.pictureArea) / area).squareRoot() * 0.999)
+        // One too large for a picture (Hard Bop's 6000-point title line) is drawn coarser, not left out.
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        flattened.pixelScale = PlexampValue.fittingScale(dc.pixelScale, width: Double(bounds.width), height: Double(bounds.height))
         guard let flat = offscreen(bounds, flattened, { self.draw(n, in: $0) }) else { return }
         let corners = [CGPoint(x: bounds.minX, y: bounds.minY), CGPoint(x: bounds.maxX, y: bounds.minY),
                        CGPoint(x: bounds.maxX, y: bounds.maxY), CGPoint(x: bounds.minX, y: bounds.maxY)]

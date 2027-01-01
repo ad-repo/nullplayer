@@ -92,6 +92,8 @@ final class PlexampNodeDrawingTests: XCTestCase {
         stage.machine.inputs["spectrum"] = .array([1, 1, 0, 1])
         image = try XCTUnwrap(stage.frame(window: window, pixelRatio: 1))
         XCTAssertEqual(try pixel(image, 5, 5)[0], 255, "a value changed")
+        stage.machine.inputs["spectrum"] = .array(Array(repeating: 1, count: 20_000))
+        XCTAssertNotNil(stage.frame(window: window, pixelRatio: 1), "an array too long for a texture draws nothing, rather than abort in Metal")
     }
 
     /// A cover drawn through a shader whose uniforms stand still follows the track's (#1311), in the window's live

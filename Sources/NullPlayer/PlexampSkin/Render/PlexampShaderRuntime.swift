@@ -149,7 +149,7 @@ final class PlexampShaderRuntime {
     /// § *Arrays a shader reads by a worked-out index*); half floats, as the spec has them.
     private func texture(rows: [[Double]]) -> MTLTexture? {
         let width = rows.map(\.count).max() ?? 0, height = rows.count
-        guard PlexampValue.picture(width, height) else { return nil }
+        guard width > 0, height > 0, max(width, height) <= PlexampValue.pictureSide else { return nil }
         var values = [Float](repeating: 0, count: width * height)
         for (y, row) in rows.enumerated() {
             for (x, v) in row.enumerated() { values[y * width + x] = Float(PlexampValue.clean(v)) }

@@ -166,6 +166,14 @@ enum PlexampText {
         return !space(after) && (space(before) || wide(before) || wide(after))
     }
 
+    /// A line's length from `start`, as the count `proposed` moved to the nearest place a line may break: back within it, or
+    /// else on past it, so a word is never split.
+    static func lineEnd(_ text: NSString, from start: Int, proposed count: Int, length: Int) -> Int {
+        guard start + count < length, !breaks(text, before: start + count) else { return count }
+        return ((start + 1)..<(start + count)).last { breaks(text, before: $0) }.map { $0 - start }
+            ?? ((start + count)..<length).first { breaks(text, before: $0) }.map { $0 - start } ?? length - start
+    }
+
     /// Sets `string` into lines no wider than `maxWidth` (nil: as wide as it runs). A word wider than that is cut with an
     /// ellipsis on a line of its own, and the words after it go on below.
     static func layout(_ string: String, _ style: PlexampTextStyle, maxWidth: CGFloat?) -> PlexampTextLayout {
@@ -187,10 +195,7 @@ enum PlexampText {
             let width = maxWidth.map { Double(max($0, 1)) } ?? 1e7
             var count = CTTypesetterSuggestLineBreak(typesetter, start, width)
             if count <= 0 { count = length - start }
-            if start + count < length, !breaks(text, before: start + count) {
-                count = ((start + 1)..<(start + count)).last { breaks(text, before: $0) }.map { $0 - start }
-                    ?? ((start + count)..<length).first { breaks(text, before: $0) }.map { $0 - start } ?? length - start
-            }
+            count = lineEnd(text, from: start, proposed: count, length: length)
             let isLast = lines.count == limit - 1 && start + count < length
             var line = CTTypesetterCreateLine(typesetter, CFRange(location: start, length: isLast ? length - start : count))
             let run = CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line)
