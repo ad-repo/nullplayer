@@ -1,11 +1,11 @@
 import Accelerate
 import Foundation
-import QuartzCore
 
 /// The audio a skin reads (`language.md` § *Inputs*): each channel's level since the last frame, the
 /// newest wave, MilkDrop's spectrum and its three bands, the beats and the overload. Fed the tap's
-/// full-rate stereo buffers (`.audioStereoPCMFullDataUpdated`, before the volume) on the audio thread, and `wave` its own feed;
-/// a frame takes what has gathered since the last one.
+/// full-rate stereo buffers (`.audioStereoPCMFullDataUpdated`, before the volume) on the audio thread;
+/// a frame takes what has gathered since the last one. The wave is read beside it (`waves(at:)`).
+/// Every clock here is `ProcessInfo.systemUptime`, the one `wave`'s chunks are stamped with.
 ///
 /// ponytail: `fft` comes from the shared 2048-point `PCMSpectrum`, its 1024 bins paired into 512
 /// bins 43 Hz apart, where MilkDrop transforms 576 samples zero-padded to 1024: the bins sit where
@@ -14,7 +14,6 @@ import QuartzCore
 final class PlexampSkinAudio {
     struct Frame {
         var levelL = 0.0, levelR = 0.0
-        var waveL = [Double](repeating: 0, count: 576), waveR = [Double](repeating: 0, count: 576)
         var fft = [Double](repeating: 0, count: 512)
         /// bass, mid, treb: 1 the band's long-run average, up to 4.
         var bands = SIMD3<Double>(repeating: 0)
@@ -29,9 +28,9 @@ final class PlexampSkinAudio {
     private let lock = NSLock()
     private let spectrum = PCMSpectrum()
     /// The wave, at the music's own pace: every 576 samples of it (`.audioWaveform576DataUpdated`), each while it sounds. The
-    /// tap's buffers come ten times a second, and a wave taken from them stood still and jumped (#1386).
+    /// tap's buffers come ten times a second, and a wave taken from them stood still and jumped (#1386). Started and stopped by the host.
     /// ponytail: its samples are 8-bit, so a very quiet passage, scaled up to fill the range, shows their steps.
-    let wave = WaveformPlayout()
+    let wave = WinampModernWaveformTap(consumerId: "plexampSkin.wave")
     private var frame = Frame()
     private var sumL = 0.0, sumR = 0.0, count = 0
     private var immediate = SIMD3<Double>(repeating: 0)
@@ -39,7 +38,7 @@ final class PlexampSkinAudio {
     private var longAverage = SIMD3<Double>(repeating: 0)
     private var wavePeak = 0.0, fftPeak = 0.0
     private var lastBeat = -1.0, clock = 0.0
-    /// The last buffer's reading, and when the tap last fed one (`CACurrentMediaTime`). Its `attack` is not used:
+    /// The last buffer's reading, and when the tap last fed one (`systemUptime`). Its `attack` is not used:
     /// `take` sets the eased one on return.
     private var held = Frame()
     private var fedAt = -Double.infinity
@@ -70,7 +69,7 @@ final class PlexampSkinAudio {
         let mags = spectrum.magnitudes(left: left, right: right) ?? []
 
         lock.lock(); defer { lock.unlock() }
-        fedAt = CACurrentMediaTime()
+        fedAt = ProcessInfo.processInfo.systemUptime
         clock += dt
         sumL += Double(squaresL); sumR += Double(squaresR); count += n
         frame.peak = max(frame.peak, Double(max(maxL, maxR)))
@@ -119,7 +118,7 @@ final class PlexampSkinAudio {
     /// What has gathered since the last frame (main thread): the levels and beats since then, the
     /// wave sounding now, the latest spectrum and bands. A frame drawn before the next buffer holds the last reading
     /// without its beats; with no buffer for `silenceAfter` (paused), everything reads 0.
-    func take(now: TimeInterval = CACurrentMediaTime()) -> Frame {
+    func take(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Frame {
         lock.lock(); defer { lock.unlock() }
         var out: Frame
         if count > 0 {
@@ -143,11 +142,15 @@ final class PlexampSkinAudio {
             out.peak = 0
         }
         out.attack = easeAttack(now)
-        // Scaled to the recent peak, so the wave fills its range at any loudness.
-        let heard = wave.samples(at: now), scale = 1 / (127 * max(wavePeak, 0.01))
-        func scaled(_ samples: [UInt8]) -> [Double] { samples.map { ((Double($0) - 128) * scale).clamped(-1, 1) } }
-        (out.waveL, out.waveR) = (scaled(heard.left), scaled(heard.right))
         return out
+    }
+
+    /// The wave sounding at `now` (main thread, with `take`), scaled to the recent peak so it fills its range at any loudness.
+    func waves(at now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> (left: [Double], right: [Double]) {
+        lock.lock(); defer { lock.unlock() }
+        let heard = wave.playout.samples(at: now), scale = 1 / (127 * max(wavePeak, 0.01))
+        func scaled(_ samples: [UInt8]) -> [Double] { samples.map { ((Double($0) - 128) * scale).clamped(-1, 1) } }
+        return (scaled(heard.left), scaled(heard.right))
     }
 
     /// The smoothed bands moved towards `frame.attack`, the newest buffer's raw reading, for the time since the last frame.

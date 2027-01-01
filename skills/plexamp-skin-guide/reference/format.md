@@ -58,7 +58,7 @@ demos carry none.
 - **`data` arrays reach a shader as a picture read by place**, no blending between values (`PlexampRenderer.arrays`,
   `PlexampShaderRuntime.Input.rows`); 9 of the 101 skins use it (an analyzer, a scope, a cover's colours as a mesh).
   `<name>Size` is filled for a skin's own `images` too.
-- **`waveL` and `waveR` are the 576 samples sounding now** (`PlexampSkinAudio.wave`, a `WaveformPlayout` on `.audioWaveform576DataUpdated`), at the
+- **`waveL` and `waveR` are the 576 samples sounding now** (`PlexampSkinAudio.wave`, a `WinampModernWaveformTap` on `.audioWaveform576DataUpdated`), at the
   music's pace and up to a tap buffer late, scaled to the recent peak. Taken from the full-rate stereo feed, as the levels and `fft` are, they
   changed ten times a second, and a scope stood still and jumped (#1386). They are 8-bit: a very quiet passage shows their steps.
 - **`bass_att`, `mid_att`, `treb_att` and `vol_att` (their mean) ease from frame to frame** (`PlexampSkinAudio.easeAttack`): the tap delivers a

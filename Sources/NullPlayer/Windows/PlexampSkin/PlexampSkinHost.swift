@@ -64,7 +64,6 @@ final class PlexampSkinHost {
     private var isSeen = false
     private let audio = PlexampSkinAudio()
     private var audioObserver: NSObjectProtocol?
-    private var waveObserver: NSObjectProtocol?
     private var bars = [Double](repeating: 0, count: 64)
     private var peaks = [Double](repeating: 0, count: 64)
     /// How fast each peak is falling, in heights a second.
@@ -106,20 +105,15 @@ final class PlexampSkinHost {
     private static let consumerID = "plexampSkin"
 
     /// The tap's full-rate stereo buffers and its 576-sample waves, taken where they are posted (the audio thread): only
-    /// `PlexampSkinAudio`'s locks are touched there, never the main actor.
+    /// `PlexampSkinAudio`'s and the wave tap's locks are touched there, never the main actor.
     init() {
         WindowManager.shared.audioEngine.addFullStereoConsumer(Self.consumerID)
-        WindowManager.shared.audioEngine.addWaveformConsumer(Self.consumerID)
+        audio.wave.start()
         let audio = audio
         audioObserver = NotificationCenter.default.addObserver(forName: .audioStereoPCMFullDataUpdated, object: nil,
                                                                queue: nil) { note in
             guard let left = note.userInfo?["left"] as? [Float], let right = note.userInfo?["right"] as? [Float] else { return }
             audio.process(left: left, right: right, sampleRate: note.userInfo?["sampleRate"] as? Double ?? 44_100)
-        }
-        waveObserver = NotificationCenter.default.addObserver(forName: .audioWaveform576DataUpdated, object: nil, queue: nil) { note in
-            guard let left = note.userInfo?["left"] as? [UInt8], let right = note.userInfo?["right"] as? [UInt8] else { return }
-            audio.wave.receive(left: left, right: right, sampleRate: note.userInfo?["sampleRate"] as? Double,
-                               at: CACurrentMediaTime())
         }
         // A local file rated in another window: its rating here is read again, the old one shown until it comes.
         ratingObserver = NotificationCenter.default.addObserver(forName: MediaLibrary.trackRatingDidChangeNotification, object: nil,
@@ -134,9 +128,9 @@ final class PlexampSkinHost {
     }
 
     isolated deinit {
-        for observer in [audioObserver, waveObserver, ratingObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+        for observer in [audioObserver, ratingObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
         WindowManager.shared.audioEngine.removeFullStereoConsumer(Self.consumerID)
-        WindowManager.shared.audioEngine.removeWaveformConsumer(Self.consumerID)
+        audio.wave.stop()
     }
 
     /// `beside` (skins.md § Inputs): the listener's Side by side, which Plexamp's desktop window grants only
@@ -515,11 +509,12 @@ final class PlexampSkinHost {
             machine.inputs["peaks"] = .array(peaks)
             machine.inputs["peakmax"] = .float(peaks.max() ?? 0)
         }
-        let f = audio.take()
+        let now = ProcessInfo.processInfo.systemUptime
+        let f = audio.take(now: now), wave = audio.waves(at: now)
         machine.inputs["levelL"] = .float(f.levelL)
         machine.inputs["levelR"] = .float(f.levelR)
-        machine.inputs["waveL"] = .array(f.waveL)
-        machine.inputs["waveR"] = .array(f.waveR)
+        machine.inputs["waveL"] = .array(wave.left)
+        machine.inputs["waveR"] = .array(wave.right)
         machine.inputs["fft"] = .array(f.fft)
         for (i, name) in ["bass", "mid", "treb"].enumerated() {
             machine.inputs[name] = .float(f.bands[i])

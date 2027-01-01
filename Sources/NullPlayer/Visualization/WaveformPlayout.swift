@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Thread rules: `receive` runs on the **posting thread** — the real-time audio tap — so it is a
 /// lock, a few stores and an append; reads take the same lock and never wait on the audio thread.
-/// Owned by `WinampModernWaveformTap` (the `.wal` scope and `.wmz` effects) and by
+/// Owned by `WinampModernWaveformTap` (the `.wal` scope, the `.wmz` effects and the Plexamp skin's wave) and by
 /// `SpectrumAnalyzerView` (vis_classic), by the Audio Analyzer's `ScopeCanvasView` and by `AvsCore`
 /// (AVS's audio), each of which observes the notification itself.
 final class WaveformPlayout {

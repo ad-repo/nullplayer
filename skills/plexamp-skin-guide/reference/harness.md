@@ -129,6 +129,8 @@ Confirm it took: `PLEXAMP_LIVE fps=… ms=…` every two seconds. A resting skin
 track to make one move. `dropped=` counts frames the pool had no free surface for; it should stay 0.
 `same=` counts frames that came out like the one before, and `gap=` is the longest wait between two, in ms: about 17 while anything moves.
 A gap near 300 in a song is the skin put to rest in the middle of it (#1386).
+Measured 2026-12-31, debug build on an M5, as a share of one core: Starline Terminal 113% playing (60 fps) and 34% paused (3.5 fps), iPod nano 85%
+and 27%. Resting after two identical frames instead of a second of them, they took about 77% and 50% playing, at 23–32 and 9–11 fps.
 Measured 2026-12-26 at 960×640 on a Retina screen: Glass 60 fps at 11.8 ms, Flow 12.8 ms, Lava 14.1 ms,
 Canon 13.4 ms (it was 37 ms before its backdrop was kept, below).
 
