@@ -22,6 +22,8 @@ struct PlexampDrawContext {
     var scrollBox: (node: ObjectIdentifier, frame: CGRect, offset: CGFloat, fade: CGFloat)?
     /// How the repeat round the node moves its entries.
     var repeatMove: (seconds: Double, curve: PlexampCurve)?
+    /// Whether the node is on a shelf: its entries move by its own `at`, not by the repeat's ease.
+    var onShelf = false
     /// The node being drawn flat into a picture of itself, for its 3D turn.
     var flattening: PlexampSceneNode?
 

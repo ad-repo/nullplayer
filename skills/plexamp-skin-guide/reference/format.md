@@ -129,6 +129,14 @@ demos carry none.
   - A list takes the last pick it can be of: an album picked leaves its artist's albums as they are. Before any pick its `state` is 0.
   - With a screen up every key outside it is dead, the player's too. One that `opens` on an entry is left in one step back; `unpick` stays on it.
   - Plexamp refuses a program that reads `.kind` of `lists.x[i]`; ours doesn't. That a screen comes evenly over its `seconds` is taken, not measured.
+- **Shelves, rows across, scroll bars, two fingers** (`PlexampListView.swift`, `PlexampSkinStage+Library.swift`, `l38-moves.json`), measured in 5.1.0-beta.6 with a wheel:
+  - A shelf moves an entry each `step` points. Let be, it goes to the nearest entry, unless `snap` is off. An up and down wheel does nothing on one that goes across.
+  - With `inset` it runs from that entry to as many short of the last; `scroll` is 0 to 1 between those, and `page` its box over the whole list.
+  - Of `count` entries half are either side of where it is, so a shelf at its start draws only the right half. `item.index` is 0 for a list's first row in view.
+  - Of two places to scroll one list from, both showing, Plexamp uses the first's `step` and a swipe picks nothing; ours uses the one under the pointer. With one showing, as the spec has it, they agree.
+  - A scroll bar pressed beside its thumb puts the thumb's middle there; gripped, the thumb keeps its place under the pointer.
+  - A mouse drag moves no list in Plexamp on the desktop; ours follows it. `moving` stays 0 under Plexamp's wheel; ours is 1 until the list is let be.
+  - Not measured: how long a shelf waits and how fast it goes to its entry, `stretch`, and a pinch's numbers, for which the spec alone was followed.
 - **Plays** (`PlexampPlays`, `l41-inputs.json`): `lastPlayed` counts days by the calendar, so three hours ago can be 1, while `{item.lastPlayed}`
   says "3 hours ago"; 48 days are "2 months ago" and 330 "a year ago". Measured in 5.1.0-beta.6, with the same albums read alike in both.
   A local file's and album's plays are read from `play_events` (unskipped, by `track_url`), as playback records them; the queue reads a row once, so a count doesn't move while the skin is on.

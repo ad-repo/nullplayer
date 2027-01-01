@@ -67,9 +67,10 @@ extension PlexampSceneNode {
     var shownText: String { PlexampText.shown(textWords, textStyle) }
 
     /// Moves it and everything in it.
-    func move(by dy: CGFloat) {
+    func move(by dy: CGFloat, across dx: CGFloat = 0) {
+        frame.origin.x += dx
         frame.origin.y += dy
-        children.forEach { $0.move(by: dy) }
+        children.forEach { $0.move(by: dy, across: dx) }
     }
 
     /// Marks it and everything in it as outside the list it is held in, or not.

@@ -336,6 +336,7 @@ struct PlexampSkinExpansion {
         case "landscape": value = variant.landscape
         case "portrait": value = !variant.landscape
         case "tv": value = variant.tv
+        case "touch": value = false
         case "regular": value = variant.regular
         case "compact": value = !variant.regular
         case "beside": value = variant.wantsBeside

@@ -45,7 +45,9 @@ extension PlexampRenderer {
         let turns = has("rotateX") || has("rotateY")
         guard turns || has("rotate") else { return area }
         let c = CGPoint(x: m.frame.midX, y: m.frame.midY)
-        var radius = hypot(max(abs(area.minX - c.x), abs(area.maxX - c.x)), max(abs(area.minY - c.y), abs(area.maxY - c.y)))
+        // Drawn `stretch` times wider before it turns; an expression's is not known from the tree.
+        guard let stretch = turns ? widest("stretch") : 1 else { return nil }
+        var radius = hypot(max(abs(area.minX - c.x), abs(area.maxX - c.x)) * max(1, stretch), max(abs(area.minY - c.y), abs(area.maxY - c.y)))
         if turns {
             let raw = node.properties["perspective"]
             guard !blocks.contains(where: { $0["perspective"] != nil }),

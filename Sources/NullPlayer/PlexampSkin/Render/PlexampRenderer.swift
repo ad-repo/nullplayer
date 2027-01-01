@@ -104,7 +104,7 @@ final class PlexampRenderer {
     private func enter(_ n: PlexampSceneNode, repeatMove: (seconds: Double, curve: PlexampCurve)?) {
         var entry = n.entry ?? .void
         // `item.at`: the entry's place, eased from its old one to its new as the list moves, one track per
-        // entry whichever repeat of the list draws it (skins.md § `repeat`).
+        // entry whichever repeat of the list draws it (skins.md § `repeat`). One on a shelf has its own, which moves by itself (no `repeatMove`).
         if case .record(var fields) = entry, let rel = fields["rel"], let move = repeatMove {
             let key = PlexampMotion.Key(node: ObjectIdentifier(motion), entry: n.entryKey ?? 0, property: "item.at")
             fields["at"] = motion.ease(key, to: .float(rel.number), seconds: move.seconds, curve: move.curve)
@@ -168,8 +168,9 @@ final class PlexampRenderer {
             if key == hoveredControl { machine.inputs["hovered"] = .bool(true) }
             if key == pressedControl { machine.inputs["pressed"] = .bool(true) }
         }
-        enter(n, repeatMove: outer.repeatMove)
-        if n.type == "repeat" { dc.repeatMove = PlexampMotionTiming.repeatMove(n.node) }
+        if n.node.shelf != nil { dc.onShelf = true }
+        enter(n, repeatMove: dc.onShelf ? nil : outer.repeatMove)
+        if n.type == "repeat" { dc.repeatMove = dc.onShelf ? nil : PlexampMotionTiming.repeatMove(n.node) }
         var entrance = 1.0, fades = false
         if let spec = PlexampMotionTiming.entrance(n.node) {
             let k = Self.key(n)
@@ -506,7 +507,9 @@ final class PlexampRenderer {
         guard let flat = offscreen(bounds, flattened, { self.draw(n, in: $0) }) else { return }
         let corners = [CGPoint(x: bounds.minX, y: bounds.minY), CGPoint(x: bounds.maxX, y: bounds.minY),
                        CGPoint(x: bounds.maxX, y: bounds.maxY), CGPoint(x: bounds.minX, y: bounds.maxY)]
-        let turned = PlexampPerspective.project(corners, centre: CGPoint(x: frame.midX, y: frame.midY),
+        // Wider before it turns, for a face seen from off to one side.
+        let stretch = CGFloat(num(n, "stretch") ?? 1)
+        let turned = PlexampPerspective.project(corners.map { CGPoint(x: frame.midX + ($0.x - frame.midX) * stretch, y: $0.y) }, centre: CGPoint(x: frame.midX, y: frame.midY),
                                                 rotateX: num(n, "rotateX") ?? 0, rotateY: num(n, "rotateY") ?? 0,
                                                 perspective: num(n, "perspective") ?? PlexampPerspective.defaultEye)
         ctx.saveGState()

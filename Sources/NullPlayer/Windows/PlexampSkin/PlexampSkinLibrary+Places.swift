@@ -44,9 +44,21 @@ extension PlexampSkinLibrary {
 
     /// Goes into an entry of `list`; another of a list already gone into takes the place of that one and of all since.
     func pick(_ item: Item, in list: String, isOpening: Bool = false) {
-        if let i = picks.firstIndex(where: { $0.list == list }) { picks.removeSubrange(i...) }
+        var isOpening = isOpening
+        if let i = picks.firstIndex(where: { $0.list == list }) {
+            // One step in is one step out, whichever entry its page is on by then.
+            isOpening = isOpening || picks[i].isOpening
+            picks.removeSubrange(i...)
+        }
         picks.append(Pick(list: list, item: item, isOpening: isOpening))
         lastPicked = item
+    }
+
+    /// The entry a swipe over the picked one's page came to rest on takes its place.
+    func rest(on index: Int, of list: String) {
+        guard let item = items[list].flatMap({ $0.indices.contains(index) ? $0[index] : nil }),
+              let held = picks.first(where: { $0.list == list }), held.item.id != item.id else { return }
+        pick(item, in: list)
     }
 
     /// Follows the up screen's `opens` and `opensWhen`: `holds` says whether the latter does.
@@ -60,7 +72,8 @@ extension PlexampSkinLibrary {
         if held, opensHeld == false, picks.isEmpty { opensOn = name }
         guard held, opensOn == name, let rows = items[list], lists[list]?.state == .ready else { return }
         opensOn = nil
-        let index = opensHeld == false ? place(list) ?? 0 : 0
+        let current = startsAtCurrent.contains(list) ? max(0, lists[list]?.current ?? 0) : 0
+        let index = opensHeld == false ? place(list) ?? current : current
         if picks.isEmpty, rows.indices.contains(index) { pick(rows[index], in: list, isOpening: true) }
     }
 

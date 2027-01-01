@@ -36,6 +36,10 @@ extension PlexampSkinMainView {
             return
         }
         switch n.type {
+        case _ where n.node.scrollBarList != nil:
+            let grip = n.thumbGrip(at: p)
+            gesture = .scrollBar(h, grip: grip)
+            pull(h, by: grip, to: viewPoint(event))
         case "seek", "seekprint":
             gesture = .seek(h)
             host.scrubPosition = share(p, in: n)
@@ -57,6 +61,8 @@ extension PlexampSkinMainView {
             break
         case .shape:
             dragShape(event)
+        case .scrollBar(let h, let grip):
+            pull(h, by: grip, to: v)
         case .seek(let h):
             host.scrubPosition = share(h.local(v), in: h.node)
         case .volume(let h):
@@ -76,7 +82,7 @@ extension PlexampSkinMainView {
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
             // A list of lyrics or of the library scrolls from wherever in it the press was, a key too, by the drag's distance so far.
             if isDrag(to: v), let list = browseList(at: pressedAt ?? v) {
-                browse(list, by: (v.y - (pressedAt ?? v).y) / (shown?.layout.scale ?? 1))
+                browse(list, from: pressedAt ?? v, to: v)
                 gesture = .browse(list, last: v)
                 break
             }
@@ -95,7 +101,7 @@ extension PlexampSkinMainView {
             let dx = (v.x - start.x) / shown.layout.scale
             gesture = .swipe(index: index, x: Double(min(0, dx)), width: width)
         case .browse(let list, let last):
-            browse(list, by: (v.y - last.y) / (shown?.layout.scale ?? 1))
+            browse(list, from: last, to: v)
             gesture = .browse(list, last: v)
         case .drag(let d):
             moveNode(d, to: v)
@@ -166,6 +172,17 @@ extension PlexampSkinMainView {
             activate(h.node, at: h.local(v), viewPoint: v)
         default:
             break
+        }
+    }
+
+    /// The list the pointer holds still, a scroll bar's or a shelf dragged by hand: it settles once let go, not while held.
+    /// Nothing once no button is down, so a lost mouse-up can't keep a list loose.
+    var heldList: String? {
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { return nil }
+        switch gesture {
+        case .scrollBar(let h, _): return h.node.node.scrollBarList
+        case .browse(let list, _): return list.node.shelf ?? list.node.libraryList
+        default: return nil
         }
     }
 
@@ -245,7 +262,11 @@ extension PlexampSkinMainView {
         case _ where dial != nil:
             if step != 0, let dial { change { [host] in host.turnDial(PlexampDial(dial.node), by: step, $0.machine, previews: false) } }
         case _ where list != nil:
-            if let list { browse(list, by: (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale) }
+            // One that goes across takes no up and down (measured in Plexamp 5.1.0-beta.6).
+            if let list {
+                let delta = list.node.browsesAcross ? event.scrollingDeltaX : event.scrollingDeltaY
+                browse(list, by: (event.hasPreciseScrollingDeltas ? delta : delta * 12) / shown.layout.scale)
+            }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,
@@ -255,6 +276,35 @@ extension PlexampSkinMainView {
     }
 
     private func browse(_ list: PlexampSceneNode, by delta: CGFloat) { change { $0.browse(list, by: delta) } }
+
+    /// Drags a list, along the way it goes, from one view point to another.
+    private func browse(_ list: PlexampSceneNode, from a: NSPoint, to b: NSPoint) {
+        browse(list, by: (list.node.browsesAcross ? b.x - a.x : b.y - a.y) / (shown?.layout.scale ?? 1))
+    }
+
+    /// Puts a scroll bar's list where its thumb is held.
+    private func pull(_ h: Hit, by grip: CGFloat, to v: NSPoint) {
+        let share = h.node.scrollShare(at: h.local(v), grip: grip)
+        change { $0.browse(track: h.node, toShare: share) }
+    }
+
+    /// Two fingers on a node with `pinch` (language.md § *Two fingers*): `onPinch` as they move, `onPinchEnd` when let go.
+    override func magnify(with event: NSEvent) {
+        let now = event.timestamp
+        if event.phase == .began {
+            pinch = hit(viewPoint(event), on: { !$0.isOutOfReach && $0.node.properties["pinch"] as? Bool == true }).map { ($0, 1, now) }
+        }
+        guard let (h, before, at) = pinch else { return }
+        let step = max(0.01, 1 + Double(event.magnification)), scale = before * step, p = h.skin(viewPoint(event))
+        let isOver = event.phase == .ended || event.phase == .cancelled
+        pinch = isOver ? nil : (h, scale, now)
+        change { stage in
+            stage.machine.runHandler(isOver ? "onPinchEnd" : "onPinch", [.record([
+                "scale": .float(scale), "step": .float(step), "velocity": .float(now > at ? (scale - before) / (now - at) : 0),
+                "pos": .point(p.x, p.y), "node": stage.published(h.node)])])
+        }
+        drawFrame()
+    }
 
     /// Scrolls what is under `v`: the queue's column, or the page into the queue below. A trackpad (`pulls`) going past
     /// either end rubber-bands the player. A mouse wheel where nothing scrolls is the volume, 5% a step.

@@ -30,6 +30,8 @@ final class PlexampSkinMainView: NSView {
     private var displayLink: CADisplayLink?
     /// What the pointer is doing: a press on a control and how it is moved (`PlexampSkinMainView+Pointer`).
     var gesture: Gesture = .idle
+    /// The node two fingers are on, how far apart they are against where they began, and when they last moved.
+    var pinch: (hit: Hit, scale: Double, at: TimeInterval)?
     /// The part of a step a dial has been dragged since its last whole one.
     var dialTurned = 0.0
     /// The control under the pointer.
@@ -50,8 +52,10 @@ final class PlexampSkinMainView: NSView {
         case swipe(index: Int, x: Double, width: Double)
         /// A queue row held and dragged to a new place: its queue index and how far it is moved, in points.
         case hold(index: Int, y: Double)
-        /// A list of lyrics or of the library dragged up or down: where the pointer last was.
+        /// A list of lyrics or of the library dragged along: where the pointer last was.
         case browse(PlexampSceneNode, last: NSPoint)
+        /// A scroll bar held, and how far into its thumb.
+        case scrollBar(Hit, grip: CGFloat)
         case seek(Hit)
         case volume(Hit)
         /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
@@ -64,7 +68,7 @@ final class PlexampSkinMainView: NSView {
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
-            case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
+            case .key(let h), .scrollBar(let h, _), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
             case .idle, .swipe, .hold, .browse, .shape: return nil
             }
@@ -126,6 +130,7 @@ final class PlexampSkinMainView: NSView {
             shown = nil
             actions = []
             gesture = .idle
+            pinch = nil
             hovered = nil
             accessibilityElements = [:]
             placeShapeControls()
@@ -385,6 +390,15 @@ final class PlexampSkinMainView: NSView {
         host.library.asked = stage.askedLists
         host.library.browsed = Set(stage.listViews.keys)
         host.library.drawn = stage.libraryRows
+        host.library.startsAtCurrent = Set(stage.listViews.filter(\.value.startsAtCurrent).keys)
+        for (name, view) in stage.listViews {
+            if let rested = view.rested {
+                host.library.rest(on: rested, of: name)
+                stage.listViews[name]?.rested = nil
+            }
+        }
+        let heldName = heldList
+        for name in stage.listViews.keys { stage.listViews[name]?.isHeld = name == heldName }
         var content = host.update(stage.machine, window: flat, holds: stage.skin.holds)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
         if let fittedMeshes, fittedMeshes != meshes { unfitWindow() }
@@ -543,7 +557,7 @@ final class PlexampSkinMainView: NSView {
     // MARK: - Hit testing
 
     /// The list of lyrics, or of the library, under a view point that the listener can scroll.
-    func browseList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { !$0.isOutOfReach && ($0.node.browsesLyrics || $0.node.browsesLibrary) })?.node }
+    func browseList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { !$0.isOutOfReach && ($0.node.browsesLyrics || $0.node.browsesLibrary || $0.node.shelf != nil) })?.node }
 
     /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
     /// the queue's column, or under the player once the page is scrolled into it, the queue's.

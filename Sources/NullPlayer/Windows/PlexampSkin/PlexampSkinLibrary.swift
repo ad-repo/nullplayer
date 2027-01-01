@@ -13,6 +13,8 @@ final class PlexampSkinLibrary {
     /// The lists the last frame read, those the listener scrolls, and the entries it drew of each.
     var asked: Set<String> = []
     var browsed: Set<String> = []
+    /// And those that begin at the one playing.
+    var startsAtCurrent: Set<String> = []
     var drawn: [String: Range<Int>] = [:]
     /// Tracks standing for the albums whose covers show, which the host keeps.
     private(set) var inView: [Track] = []
