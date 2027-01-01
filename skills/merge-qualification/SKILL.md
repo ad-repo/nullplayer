@@ -85,6 +85,7 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
    | Audion | `"audion:Black Bar"` |
    | Sonique | `sonique:BlueEyes` |
    | AIMP | `aimp:soot` |
+   | Plexamp | `plexamp:ipod-nano-4th-generation` |
 
    Add every skin the branch's own rows or commits name.
 5. Show the user the plan. It lists every check, how long it takes, and which ones need a yes.
@@ -95,7 +96,7 @@ clicking, which was fixed on 2026-12-17 (§ *Window chrome check*).
 |---|---|
 | anything | § 2 in full, and § 3's flow on the Classic skin |
 | `App/`, `Windows/` shared, `Data/`, `Audio/` | § 3 on every family, with `--switch-to`, plus the skin-switching scripts |
-| a skin engine (`Skin/`, `ModernSkin/`, `WinampModern/`, `WMPSkin/`, `AudionFace/`, `SoniqueSkin/`, `AIMPSkin/`) | its § 3 flow and that family's sweep (§ 4); if it is shared, every family |
+| a skin engine (`Skin/`, `ModernSkin/`, `WinampModern/`, `WMPSkin/`, `AudionFace/`, `SoniqueSkin/`, `AIMPSkin/`, `PlexampSkin/`) | its § 3 flow and that family's sweep (§ 4); if it is shared, every family |
 | `Casting/`, cast menus | § 5's cast checks (ask first) |
 | `application(_:openFiles:)`, launch order, `Info.plist` document types | § 5's Finder open matrix (ask first) |
 | `Plex/`, `Jellyfin/`, `Emby/`, `Subsonic/`, `StreamingAudioPlayer` | § 4's stream test, and the CONTRIBUTING backend checklist |
@@ -263,6 +264,10 @@ These take every core, so they run once § 3 is done. **Ask before any whole-cor
   (`from the run store`).
   That run fills the file. Hundreds of changed rows that turn out to be noise are the sign this
   step was skipped. Fix the plan for next time and classify what you have; don't re-run the sweep.
+
+  For Plexamp, capture `PlexampRenderSweepTests` on both sides (`plexamp-skin-guide/reference/harness.md` § *The render
+  sweep*) and compare the two folders with `scripts/png_diff.py --summary`. Add `compat.py drift` and `gaps`
+  (`plexamp-compatibility`) to the record: what the spec changed is reported, and never blocks the merge.
 
   For AIMP, `scripts/aimp_render_check.sh` runs the full suite and the corpus render together from
   one build, then compares every image (~5 min). § 2's suite still runs first, before anything live;

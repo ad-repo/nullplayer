@@ -16,8 +16,8 @@ documents leave to be decoded.
 | The bundled skins | https://caldera.homes/music/skins/docs/demos/index.json | the corpus, `harness.md` |
 
 Read the spec, not the engine: never decompile or run Plexamp's or the site's engine
-(`docs/plexamp/phase-0-decision-record.md`). Re-fetch the copies when `changes.md` moves past the
-target level (35).
+(`docs/plexamp/phase-0-decision-record.md`). The target is level 35. What the spec has added
+since, and the refresh of the local copies, is `plexamp-compatibility`'s.
 
 ## Containers
 
@@ -126,6 +126,6 @@ the CPU and moves the frame by the grid, bilinearly, in an engine shader written
 `blur` is a Gaussian of that many points' standard deviation over the node and its children, padded
 three deviations, by Metal Performance Shaders on the shader runtime; `backdropBlur` blurs the drawing under the node
 (its edges repeated) and draws it inside its shape. A turned node (`rotateX`/`rotateY`) is warped on the GPU too.
-`persist` on a feedback node and `settle` are read as nothing, and rightly: skins.md defines `persist` for
-`particles` only (each particle's `carry` kept across frames) and has no `settle` key, so Plexamp ignores both as
-unknown keys (checked 2026-12-25 against the spec; the six corpus skins carrying them score as Plexamp draws them).
+`persist` on a feedback node is read as nothing, and rightly: skins.md defines it for `particles` only (each particle's
+`carry` kept across frames). `settle` is read as nothing too, but the spec has it: `settle: 3` holds a feedback node's
+last frame once 3 s have passed since anything it reads last changed (P59).
