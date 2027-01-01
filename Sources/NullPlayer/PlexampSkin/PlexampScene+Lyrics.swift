@@ -57,7 +57,7 @@ extension PlexampScene {
         let p = n.node.properties
         guard let moment = content.lyrics, p["sung"] != nil || p["eachWord"] != nil || p["glyphs"] != nil else { return nil }
         if let lyric = n.lyric { return moment.sung(lyric.line, in: n.shownText) }
-        guard (p["text"] as? String)?.contains("{line}") == true, moment.lyrics.lines.indices.contains(moment.line) else { return nil }
+        guard (p["text"] as? String)?.range(of: #"\{\s*line\s*\}"#, options: .regularExpression) != nil, moment.lyrics.lines.indices.contains(moment.line) else { return nil }
         return moment.sung(moment.lyrics.lines[moment.line], in: n.shownText)
     }
 }

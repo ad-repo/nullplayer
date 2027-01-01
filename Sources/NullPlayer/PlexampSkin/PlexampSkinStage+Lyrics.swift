@@ -56,6 +56,8 @@ extension PlexampSkinStage {
 struct PlexampLyricRows {
     /// Each row's entry and its middle.
     private let rows: [(index: CGFloat, top: CGFloat, middle: CGFloat)]
+    /// Points from one line to the next, on average: how a place past the first or last line maps to an offset, where `ends` lets it go.
+    private let pitch: CGFloat
     private let foot: CGFloat
     private let height: CGFloat
     private let anchor: CGFloat
@@ -65,6 +67,8 @@ struct PlexampLyricRows {
     init(_ list: PlexampSceneNode, machine: PlexampMachine) {
         let top = list.frame.minY
         rows = list.children.map { (CGFloat($0.lyric?.index ?? 0), $0.frame.minY - top, $0.frame.midY - top) }
+        // ponytail: the list's average pitch, not each line's own; past the first and last line the offset stays linear on it.
+        pitch = rows.count > 1 ? max(0.001, (rows[rows.count - 1].middle - rows[0].middle) / (rows[rows.count - 1].index - rows[0].index)) : 1
         foot = (list.children.last?.frame.maxY ?? top) - top
         height = list.frame.height
         anchor = height * CGFloat(list.node.number("anchor", machine: machine) ?? 0.5)
@@ -80,6 +84,8 @@ struct PlexampLyricRows {
 
     /// How far up the list goes for `place`, a line and a share of the way to the next, to be at the anchor.
     func offset(of place: CGFloat) -> CGFloat {
+        if let first = rows.first, place < first.index { return bounded(first.middle + (place - first.index) * pitch - anchor) }
+        if let last = rows.last, place > last.index { return bounded(last.middle + (place - last.index) * pitch - anchor) }
         let next = rows.firstIndex { $0.index >= place } ?? rows.count - 1, last = max(0, next - 1)
         let span = rows[next].index - rows[last].index
         let share = span > 0 ? min(1, max(0, (place - rows[last].index) / span)) : 1
@@ -88,7 +94,9 @@ struct PlexampLyricRows {
 
     func place(of offset: CGFloat) -> CGFloat {
         let y = offset + anchor
-        guard let next = rows.firstIndex(where: { $0.middle >= y }), next > 0 else { return y <= rows[0].middle ? rows[0].index : rows[rows.count - 1].index }
+        if let first = rows.first, y < first.middle { return first.index + (y - first.middle) / pitch }
+        if let last = rows.last, y > last.middle { return last.index + (y - last.middle) / pitch }
+        guard let next = rows.firstIndex(where: { $0.middle >= y }), next > 0 else { return rows[0].index }
         let (a, b) = (rows[next - 1], rows[next])
         return a.index + (b.index - a.index) * (y - a.middle) / max(b.middle - a.middle, 0.001)
     }
