@@ -216,6 +216,11 @@ extension SkinFileMainWindow {
         reloadSelectedSkin(switching: true)
     }
 
+    /// After a removal, which clears the selection if it was that skin: one picked since stays.
+    func skinWasRemoved() {
+        if skinSelection.name == nil { resetToUnskinned() }
+    }
+
     func resetToUnskinned() {
         skinLoad.cancel()
         skinSelection.reset()

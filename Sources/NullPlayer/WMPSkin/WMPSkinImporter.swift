@@ -73,6 +73,8 @@ struct WMPSkinImporter {
         return installed.url
     }
 
+    /// Installs a `.wmz` and selects it unless the caller has cancelled it, as a newer pick does: the
+    /// install is kept, the selection is not written.
     @discardableResult
     func importSkin(from sourceURL: URL) async throws -> WMPInstalledSkin {
         let ext = sourceURL.pathExtension.lowercased()
@@ -104,6 +106,7 @@ struct WMPSkinImporter {
             try await folder.commit(sourceURL, to: destination, suffix: ".wmz") { _ = try await loader.load(from: $0) }
             return WMPInstalledSkin(name: name, url: destination)
         }.value
+        try Task.checkCancellation()
         selection.select(name)
         return installed
     }

@@ -47,7 +47,7 @@ extension SkinFileMainWindow {
         Task { @MainActor in
             do {
                 try await importer().removeSkin(named: name)
-                shown?.resetToUnskinned()
+                shown?.skinWasRemoved()
                 NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil)
             } catch {
                 NSAlert(error: error).runModal()

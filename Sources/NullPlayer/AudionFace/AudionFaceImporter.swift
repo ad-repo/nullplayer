@@ -63,7 +63,8 @@ struct AudionFaceImporter {
     }
 
     /// Installs a face folder, or every face in a `.zip` (Panic's distribution format), replacing a
-    /// face of the same name. Selects the first face installed and returns them all.
+    /// face of the same name. Selects the first face installed and returns them all; an import the
+    /// caller has cancelled, as a newer pick does, keeps its faces and leaves the selection alone.
     @discardableResult
     func importFaces(from source: URL) async throws -> [AudionInstalledFace] {
         let installed = try await Task.detached(priority: .userInitiated) { [self] in
@@ -83,6 +84,7 @@ struct AudionFaceImporter {
             }
             return installed
         }.value
+        try Task.checkCancellation()
         if let first = installed.first { selection.select(first.name) }
         return installed
     }

@@ -861,7 +861,7 @@ extension MenuActions {
                     // The skin's per-skin effects-slot settings go with it; a later re-import
                     // starts from the app's defaults rather than inheriting a stale record.
                     WMPVisualizationSettingsStore(defaults: importer.defaults).forget(skin: name)
-                    (WindowManager.shared.mainWindowController as? WMPMainWindowController)?.resetToUnskinned()
+                    (WindowManager.shared.mainWindowController as? WMPMainWindowController)?.skinWasRemoved()
                     NotificationCenter.default.post(name: SkinCatalog.didRemoveSkin, object: nil)
                 }
             } catch {
