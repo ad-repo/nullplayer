@@ -47,6 +47,16 @@ final class PlexampSkin {
     private var trees: [PlexampTreeVariant: Tree] = [:]
 
     lazy var words = PlexampSkinWords(json: package.json)
+    /// The lists of the listener's library it asks for, by name (language.md § *The library*).
+    private(set) lazy var lists = (package.json["lists"] as? [String: Any] ?? [:]).compactMapValues(PlexampListRequest.init)
+    private(set) lazy var listsReadByProgram = listsRead(in: ["program", "library"].compactMap { package.json[$0] as? String }.joined(separator: " "))
+    private var listConditions: [String: PlexampProperty?] = [:]
+    /// Whether a list's `when` holds now.
+    func holds(_ when: String) -> Bool {
+        let made = listConditions[when] ?? (try? .expression(PlexampSkinProgram.compileExpression(PlexampTemplate.whenExpression(when), machine: machine)))
+        listConditions[when] = .some(made)
+        return made?.value(machine).truth ?? false
+    }
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
     lazy var readsSelf = mentions(#"\bself\b"#)
     /// Whether it shows the lyrics or asks about them: for no other are they looked up. Its name and notes don't count, nor does

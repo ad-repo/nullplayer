@@ -74,10 +74,10 @@ extension PlexampSkinMainView {
         case .key(let h):
             // Held a moment and then dragged, a row moves; dragged right to left, a row still to play is swiped
             // out of the queue (skins.md § *A play queue*). A party's host swipes only.
-            // A list of lyrics scrolls from wherever in it the press was, a key too, by the drag's distance so far.
-            if isDrag(to: v), let list = lyricList(at: pressedAt ?? v) {
+            // A list of lyrics or of the library scrolls from wherever in it the press was, a key too, by the drag's distance so far.
+            if isDrag(to: v), let list = browseList(at: pressedAt ?? v) {
                 browse(list, by: (v.y - (pressedAt ?? v).y) / (shown?.layout.scale ?? 1))
-                gesture = .lyrics(list, last: v)
+                gesture = .browse(list, last: v)
                 break
             }
             if h.node.isLyricRow { break }
@@ -94,9 +94,9 @@ extension PlexampSkinMainView {
                   index > WindowManager.shared.audioEngine.currentIndex else { break }
             let dx = (v.x - start.x) / shown.layout.scale
             gesture = .swipe(index: index, x: Double(min(0, dx)), width: width)
-        case .lyrics(let list, let last):
+        case .browse(let list, let last):
             browse(list, by: (v.y - last.y) / (shown?.layout.scale ?? 1))
-            gesture = .lyrics(list, last: v)
+            gesture = .browse(list, last: v)
         case .drag(let d):
             moveNode(d, to: v)
         case .hold(let index, _):
@@ -190,6 +190,7 @@ extension PlexampSkinMainView {
             change { $0.browsing = nil }
             return
         }
+        if case .album(let list, let index, let id)? = n.source, host.library.perform(written, on: list, index, id: id) { return }
         guard let action = PlexampAction(key: written, queueIndex: n.queueIndex) else { return }
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }
@@ -222,15 +223,16 @@ extension PlexampSkinMainView {
         let step: Double = up > 0 ? 1 : up < 0 ? -1 : 0
         // Over a key on a dial too.
         let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial?.node
-        // A list of lyrics takes the wheel unless a volume key or a dial is under the pointer; looked up only then.
-        let lyrics = under?.node.type == "volume" || dial != nil ? nil : lyricList(at: v)
+        // A list of lyrics or of the library takes the wheel unless a volume key or a dial is under the pointer; looked up only then.
+        let isLevel = under?.node.type == "volume" || dial != nil
+        let list = isLevel ? nil : browseList(at: v)
         switch under?.node.type {
         case "volume":
             if step != 0 { host.setVolume(host.volume + step / 32) }
         case _ where dial != nil:
             if step != 0, let dial { change { [host] in host.turnDial(PlexampDial(dial.node), by: step, $0.machine, previews: false) } }
-        case _ where lyrics != nil:
-            if let lyrics { browse(lyrics, by: (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale) }
+        case _ where list != nil:
+            if let list { browse(list, by: (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale) }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,

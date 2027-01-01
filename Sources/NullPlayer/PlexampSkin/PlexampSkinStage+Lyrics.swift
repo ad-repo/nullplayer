@@ -42,8 +42,9 @@ extension PlexampSkinStage {
         }
     }
 
-    /// Scrolls a `browse` list `delta` points, as a finger moves it, and every other with it.
+    /// Scrolls a `browse` list `delta` points, as a finger moves it; a lyrics list moves every other with it.
     func browse(_ list: PlexampSceneNode, by delta: CGFloat) {
+        if list.node.browsesLibrary { browseLibrary(list, by: delta); return }
         guard let lyrics = content.lyrics?.lyrics, let (rows, offset) = lyricRows[ObjectIdentifier(list.node)] else { return }
         // Deltas that come before the next paint add up: each goes on from where the last left the list.
         let from = browsing.map { rows.offset(of: $0.place) } ?? offset

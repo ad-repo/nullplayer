@@ -52,6 +52,12 @@ extension PlexampRenderer {
         // The stage moves a list that holds its line, as one (`holdLyrics`).
         if n.node.holdsLyrics { return kids.forEach { draw($0, in: dc) } }
         let ctx = dc.cg
+        if n.node.browsesLibrary {
+            ctx.saveGState()
+            ctx.clip(to: n.frame)
+            kids.forEach { draw($0, in: dc) }
+            return ctx.restoreGState()
+        }
         let id = ObjectIdentifier(n.node)
         var rows: [Int: PlexampSceneNode] = [:]
         for k in kids { rows[k.entryKey ?? 0] = k }

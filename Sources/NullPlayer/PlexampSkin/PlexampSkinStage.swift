@@ -51,6 +51,11 @@ final class PlexampSkinStage {
     /// The lyrics scrolled by the listener, and each list's rows and how far the last frame moved them (`holdLyrics`).
     var browsing: Browsing?
     var lyricRows: [ObjectIdentifier: (rows: PlexampLyricRows, offset: CGFloat)] = [:]
+    /// How far each library list is scrolled, and those the last frame's nodes and program read (`noteLists`).
+    var listViews: [String: PlexampListView] = [:]
+    var askedLists: Set<String> = []
+    /// The entries the last frame drew of each.
+    var libraryRows: [String: Range<Int>] = [:]
     private var followTarget: Int?
     private var followGoal: CGFloat?
 
@@ -281,6 +286,7 @@ final class PlexampSkinStage {
         let variant = setWindowInputs(layout)
         PlexampFrameClock.measure("program") {
             updateBrowsing()
+            setListInputs()
             machine.beginFrame()
             machine.runMain()
         }
@@ -288,11 +294,12 @@ final class PlexampSkinStage {
         let pixelScale = pixelRatio * layout.metrics.scale
         let scene = PlexampFrameClock.measure("scene") {
             PlexampScene(skin: skin, tree: tree.root, size: layout.metrics.layoutSize, content: content, pixelRatio: pixelScale,
-                         hoveredEntry: hoveredEntry, topInset: topInset / layout.scale)
+                         hoveredEntry: hoveredEntry, topInset: topInset / layout.scale, listViews: listViews)
         }
         // The lists' eases run on this frame's clock, which the draw below starts too late for.
         renderer.motion.beginFrame(now: machine.inputs["realTime"].number)
         holdLyrics(scene)
+        placeLibraryRows(scene)
         lastScene = scene
         publish(scene, origin: CGPoint(x: layout.player.minX / layout.scale, y: layout.player.minY / layout.scale))
         func surface(_ kind: PlexampPlane.Kind) -> Surface? {
@@ -310,6 +317,7 @@ final class PlexampSkinStage {
         }
         drawHostClose(scene, window: window, player.cg)
         [scene, lastBelow].compactMap { $0 }.forEach(renderer.placeUndrawn)
+        noteLists([scene, lastBelow])
         return true
     }
 
@@ -395,11 +403,12 @@ final class PlexampSkinStage {
         let s = surface.scale
         lastBelow = tree.below.map {
             PlexampScene(skin: skin, tree: $0, size: CGSize(width: column.width / s, height: column.height / s), content: content,
-                         pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true, isOnOwnFace: isHalved)
+                         pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry, topInset: topInset / s, padsTop: true, isOnOwnFace: isHalved, listViews: listViews)
         }
         belowHeight = 0
         guard let below = lastBelow else { return }
         holdLyrics(below)
+        placeLibraryRows(below)
         scrollColumn(below)
         publish(below, origin: CGPoint(x: column.minX / s, y: column.minY / s), merging: true)
         let box = scrollsBox.map { (ObjectIdentifier($0.node), $0.frame, columnScroll, Self.fade(skin.package.json)) }
@@ -415,7 +424,8 @@ final class PlexampSkinStage {
         let backdrop = (json["queueBackdrop"] as? String) ?? "continue"
         guard isSplit || isHalved || backdrop != "own" else { return }
         let whole = PlexampScene(skin: skin, tree: tree.root, size: CGSize(width: surface.window.width / s, height: surface.window.height / s),
-                                 content: content, pixelRatio: surface.pixelScale, backdropOnly: true)
+                                 content: content, pixelRatio: surface.pixelScale, backdropOnly: true, listViews: listViews)
+        placeLibraryRows(whole)
         // Only near the column: the player draws its own backdrop over the rest, as Plexamp does (the oracle),
         // so drawing this one under it too cost a window-wide blend a frame. 120 points is measured: this one
         // shows through the player's edge that far (Contact 0.1 worse against Plexamp clipped at the column),
@@ -442,9 +452,12 @@ final class PlexampSkinStage {
         let needsBelow = hasBelow && (scroll > 0 || belowHeight == 0)
         let below = PlexampFrameClock.measure("below") {
             needsBelow ? tree.below.map { PlexampScene(skin: skin, tree: $0, size: CGSize(width: size.width, height: .nan),
-                                                       content: content, pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry) } : nil
+                                                       content: content, pixelRatio: surface.pixelScale, hoveredEntry: hoveredEntry, listViews: listViews) } : nil
         }
-        if let below { holdLyrics(below) }
+        if let below {
+            holdLyrics(below)
+            placeLibraryRows(below)
+        }
         if let below { belowHeight = below.contentHeight } else if !hasBelow { belowHeight = 0 }
         scroll = min(max(0, scroll), belowHeight)
         scrollsBox = nil

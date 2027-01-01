@@ -40,6 +40,8 @@ struct PlexampSkinInputs {
         // The Related tab's recommendations (`of: "similarTracks"`…; `relatedTracks.length` hides an empty list):
         // NullPlayer has none, so each is empty and its repeat draws nothing.
         a("similarTracks", 0); a("relatedTracks", 0); a("discoverTracks", 0)
+        t.append(("lists", .record(["available": .int(0)])))
+        t.append(("player", .record(["reducedMotion": .bool(false)])))
         t.append(("track", .record(["title": .string(""), "artist": .string(""), "album": .string(""),
                                     "addedBy": .string(""), "dj": .string(""), "number": .float(0), "disc": .float(0)])))
         t.append(("drag", .record(["held": .bool(false), "ended": .bool(false), "id": .int(0), "node": .node(-1),

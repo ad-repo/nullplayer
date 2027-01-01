@@ -36,6 +36,10 @@ final class PlexampReferenceSkinTests: XCTestCase {
         PlexampFixture.apply(to: stage)
         let words = try XCTUnwrap(PlexampLyrics(Lyrics.parse("[00:40.00]Lights along the shore\n[00:46.00]<00:46.00>Every <00:47.00>street <00:48.50>is silver\n[00:52.00]And the rain"), duration: 214))
         PlexampSkinLyrics.show(PlexampLyricsMoment(words, at: 48), at: 48, isShown: true, stage.machine, &stage.content)
+        stage.content.hasLibrary = true
+        for (name, request) in skin.lists where request.when == nil {
+            stage.content.lists[name] = PlexampLibraryList(state: .ready, entries: (0..<9).map { .init(title: "Album \($0)", artist: "Artist", year: 1990 + $0) }, current: 2)
+        }
         var image: CGImage?
         for k in 0..<3 {
             PlexampFixture.advance(stage, frame: k)
