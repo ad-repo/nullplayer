@@ -104,6 +104,11 @@ enum PlexampOracleFixture {
         stage.topInset = PlexampSkinStage.desktopTopInset
         let m = stage.machine
         m.inputs["playing"] = .bool(false)
+        // PLEXAMP_ORACLE_PALETTE: `art0` to `art3` and the accent as `rrggbb`, comma-separated, in place of ours (P30): what is left isn't the palette's.
+        let palette = (ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_PALETTE"] ?? "").split(separator: ",").compactMap { UInt32($0, radix: 16) }
+        for (name, c) in zip(["0", "1", "2", "3", "Accent"], palette) {
+            for whose in ["art", "artist"] { m.inputs[whose + name] = .color(0xFF00_0000 | c) }
+        }
         m.inputs["position"] = .float(position)
         m.inputs["duration"] = .float(duration)
         m.inputs["progress"] = .float(position / duration)

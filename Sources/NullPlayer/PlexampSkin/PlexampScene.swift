@@ -491,7 +491,6 @@ final class PlexampScene {
         for kid in scene.children { place(kid, origin: frame.origin) }
     }
 
-    /// Every scene node, painter's order.
     /// Puts `whole`'s backdrop, laid out for the whole window, in this one's place, `offset` from where it lies there: beside its
     /// queue Plexamp draws the player's ground and each layer that covers it the window's size, each still in its turn among
     /// the player's own nodes (Apollonian's rings are centred in the window, Phosphor's scanlines lie over the keys).
@@ -507,6 +506,7 @@ final class PlexampScene {
         widened = whole
     }
 
+    /// Every scene node, painter's order.
     func visit(_ body: (PlexampSceneNode) -> Void) {
         func walk(_ n: PlexampSceneNode) {
             body(n)

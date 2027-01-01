@@ -244,6 +244,9 @@ python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$P/run1" "$P/np-
 Confirm it took: `CAPTURE skins=<n> …` (name skins after the folder to capture only those), `PLEXAMP_ORACLE_RENDER skins=1 …`, and the TSV ranks every pair
 (mean difference 0–255, share of pixels off by more than 24), a sheet per pair beside it.
 
+`PLEXAMP_ORACLE_PALETTE=4b4044,670c17,760416,761320,880b1e` draws with the colours Plexamp picked from the oracle's cover, so what still
+differs isn't the palette's (P30).
+
 ### Measured from the oracle
 
 | Fact | Evidence |
