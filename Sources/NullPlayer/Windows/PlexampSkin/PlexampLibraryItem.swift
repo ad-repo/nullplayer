@@ -42,8 +42,8 @@ extension PlexampSkinLibrary {
         }
 
         /// An artist or a genre, from its albums.
-        static func group(_ kind: Kind, _ title: String, of albums: [Item]) -> Item {
-            Item(kind: kind, id: "\(kind)|\(title)", title: title, artist: kind == .artist ? title : "", year: nil, tracks: 0, rating: -1,
+        static func group(_ kind: Kind, _ title: String, of albums: [Item], id: String? = nil) -> Item {
+            Item(kind: kind, id: id ?? "\(kind)|\(title)", title: title, artist: kind == .artist ? title : "", year: nil, tracks: 0, rating: -1,
                  plays: .init(count: albums.reduce(0) { $0 + $1.plays.count }, last: albums.compactMap(\.plays.last).max()),
                  added: albums.map(\.added).max() ?? 0, members: albums, track: kind == .artist ? albums.first { $0.track != nil }?.track : nil)
         }
@@ -103,8 +103,11 @@ extension PlexampSkinLibrary {
     private static func wholeLibrarySongs(sort: String?, most: Int, from all: [Item]) async throws -> [Item]? {
         guard case .localAlbum? = all.first?.playable else { return try await plexSongs(sort: sort, most: most, from: all) }
         return await Task.detached {
+            // A song's plays are what `play_events` records: playback writes no others.
+            let plays = MediaLibraryStore.shared.localSongPlayTotals()
             let songs = MediaLibrary.shared.tracksSnapshot.map { t in
-                Item.song(t.toTrack(), year: t.year, rating: t.rating ?? -1, plays: .init(count: t.playCount, last: t.lastPlayed), added: t.dateAdded.timeIntervalSince1970)
+                let total = plays[t.url.absoluteString]
+                return Item.song(t.toTrack(), year: t.year, rating: t.rating ?? -1, plays: .init(count: total?.count ?? 0, last: total?.last), added: t.dateAdded.timeIntervalSince1970)
             }
             return leadingSongs(songs, sort: sort, most: most)
         }.value

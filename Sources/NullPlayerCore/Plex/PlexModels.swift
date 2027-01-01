@@ -258,6 +258,7 @@ public struct PlexTrack: Identifiable, Equatable {
     public var userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
     public var viewCount: Int? = nil   // Times played
     public var lastViewedAt: Date? = nil
+    public var titleSort: String? = nil  // The server's own place for the title, only when it isn't the title
 
     public init(
         id: String,
@@ -1026,6 +1027,7 @@ public struct PlexMetadataDTO: Decodable {
         )
         track.viewCount = viewCount
         track.lastViewedAt = lastViewedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        track.titleSort = titleSort
         return track
     }
     
