@@ -55,6 +55,8 @@ final class PlexampLyricsTests: XCTestCase {
         return try XCTUnwrap(stage.lastScene).root.children[0].children
     }
 
+    private static func all(_ n: PlexampSceneNode) -> [PlexampSceneNode] { [n] + n.children.flatMap(all) }
+
     private static let row = #""item": { "type": "box", "style": { "height": 100 } }"#
 
     func testAListHoldsTheLineBeingSungAtItsAnchor() throws {
@@ -142,6 +144,32 @@ final class PlexampLyricsTests: XCTestCase {
         let picture = try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: 1))
         let red = Self.rows(picture) { $0 > 150 && $2 < 80 }
         XCTAssertGreaterThan(red.rows, 8, "the sung part of the word is as tall as its glyphs, not a band of the line's spacing")
+    }
+
+    func testASpacedLineFieldLightsSungLikeTheTightOne() throws {
+        for text in ["{line}", "{ line }"] {
+            let node = ##"{ "type": "text", "text": "\##(text)", "sung": "#ff0000", "style": { "width": 300, "height": 60 } }"##
+            let stage = try stage(node, at: 10.5, text: Self.words)
+            _ = try draw(stage)
+            XCTAssertNotNil(Self.all(try XCTUnwrap(stage.lastScene).root).first { $0.type == "text" }?.sung, text)
+        }
+    }
+
+    func testAScrolledRowOutsideTheListHasNoDrag() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "animate": false, "from": -1, "count": 3, "style": { "flex": 1 }, "item": { "type": "box", "drag": 1, "style": { "height": 100 } } }"#
+        let stage = try stage(list, at: 27)
+        _ = try draw(stage)
+        stage.browse(try XCTUnwrap(stage.lastScene).root.children[0], by: -150)
+        XCTAssertEqual(try draw(stage).filter { $0.dragID != nil }.count, 4, "only the lines within the list can be dragged")
+    }
+
+    func testABrowsedListReachesThePaddingAboveItsFirstLine() throws {
+        let list = #"{ "type": "repeat", "of": "lyrics", "browse": true, "anchor": 0, "ends": 0, "animate": false, "style": { "flex": 1 }, \#(Self.row) }"#
+        let stage = try stage(list, at: 27)
+        _ = try draw(stage)
+        // Held at the list's end (offset 500), a scroll up to 30 points is within `ends`, the first line's middle at 50 being the floor there.
+        stage.browse(try XCTUnwrap(stage.lastScene).root.children[0], by: 470)
+        XCTAssertEqual(try XCTUnwrap(draw(stage).first { $0.lyric?.index == 0 }).frame.midY, 20, accuracy: 0.001, "the scroll up past the first line's anchor is not lost")
     }
 
     func testAHugeSoftEdgeDraws() throws {
