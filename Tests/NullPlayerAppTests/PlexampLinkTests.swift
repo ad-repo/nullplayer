@@ -78,7 +78,7 @@ final class PlexampLinkTests: XCTestCase {
         XCTAssertEqual(n.joins.map { (n.textWords as NSString).substring(with: NSRange($0)) }, [" feat. "])
         XCTAssertEqual(stage.renderer.joinColor(n, ink: 0xFFFF_FFFF), 0x80FF_FFFF)
         XCTAssertEqual(try artists("Ada", ["Ada", "Bo", "Cy"]).1.textWords, "by Ada, Bo & Cy", "a source that names the first alone")
-        XCTAssertEqual(try artists("Drake ft. Future", []).1.links.map(\.action), [.showCredit("Drake"), .showCredit("Future")], "as the local library reads it")
+        XCTAssertEqual(try artists("Drake ft. Future", []).1.links.map(\.action), [.showArtist], "Plex has this as one artist")
         XCTAssertEqual(try artists("Simon & Garfunkel", []).1.links.map(\.action), [.showArtist], "no credits: one link")
         XCTAssertEqual(try artists("Another", ["Ada", "Bo"]).1.links.map(\.action), [.showArtist], "another track's credits")
     }

@@ -21,7 +21,7 @@ final class PlexampSkinTrackDetails {
         var bitrate = 0
         /// The length as the server keeps it (Plexamp shows this, not the decoded length); 0 unknown.
         var duration: Double = 0
-        /// Its artists, one by one, where the source lists them.
+        /// Its artists, one by one, as the source lists them: Plex lists none, and has "A feat. B" as an artist of its own.
         var artists: [String] = []
     }
 
@@ -47,7 +47,7 @@ final class PlexampSkinTrackDetails {
             Self.background.async { [weak self] in
                 var found = MediaLibrary.shared.findTrack(byURL: url).map {
                     Details(year: $0.year ?? 0, trackNumber: $0.trackNumber ?? 0, discNumber: $0.discNumber ?? 0,
-                            label: $0.discogsLabel ?? "")
+                            label: $0.discogsLabel ?? "", artists: ArtistSplitter.split($0.artist ?? "", isAlbumArtist: false).map(\.name))
                 }
                 // The file's own format, as its decoder reads it: the library keeps no codec or bit depth.
                 if let format = Self.fileFormat(url) {

@@ -34,7 +34,7 @@ struct PlexampTextLink: Equatable {
     private static let marks: UInt32 = 0xF0000, end = "\u{F00FF}"
 
     /// `fields` with the ones that open a page marked; `playingFrom`: whether what the queue plays from has one, as a station hasn't.
-    /// `credits`: the artists the track's source lists, if it does.
+    /// `credits`: the artists the track's source lists, if it does; without them `{artist}` is one link, as the spec has it.
     static func marking(_ fields: [String: String], playingFrom: Bool, credits: [String] = []) -> [String: String] {
         func marked(_ words: String?, _ field: Field) -> String {
             guard let words, !words.isEmpty, let mark = Unicode.Scalar(marks + field.rawValue) else { return words ?? "" }
@@ -42,7 +42,7 @@ struct PlexampTextLink: Equatable {
         }
         var out = fields
         out["title"] = marked(fields["title"], .title)
-        if let line = fields["artist"], let names = places(of: credits, in: line) ?? places(of: ArtistSplitter.split(line, isAlbumArtist: false).map(\.name), in: line) {
+        if let line = fields["artist"], let names = places(of: credits, in: line) {
             var at = line.startIndex, text = ""
             for name in names {
                 text += (at == line.startIndex ? String(line[at..<name.lowerBound]) : marked(String(line[at..<name.lowerBound]), .join)) + marked(String(line[name]), .credit)
