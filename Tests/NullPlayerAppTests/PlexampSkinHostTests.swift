@@ -200,6 +200,30 @@ final class PlexampSkinHostTests: XCTestCase {
         XCTAssertEqual(machine.inputs["rating"], .int(-1))
     }
 
+    /// A play recorded with the skin on counts one more at once, and the rows before it keep what they had.
+    func testAPlayRecordedWithTheSkinOnCountsOneMore() async throws {
+        let store = MediaLibraryStore.shared, dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        store.close(); store.open(at: dir.appendingPathComponent("library.sqlite"))
+        defer { store.close(); try? FileManager.default.removeItem(at: dir) }
+        let tracks = ["a", "b"].map { Track(url: dir.appendingPathComponent("\($0).mp3"), title: $0) }
+        func record(_ track: Track) {
+            store.insertPlayEvent(trackId: nil, trackURL: track.url.absoluteString, title: nil, artist: nil, album: nil, genre: nil, playedAt: Date(),
+                                  durationListened: 1, source: "local", skipped: false)
+        }
+        record(tracks[0])
+        play(tracks)
+        let host = PlexampSkinHost(), machine = try PlexampSkinDefault.skin().machine
+        host.readsPlays = true
+        func plays(_ i: Int) -> Int { host.plays(of: tracks[i])?.count ?? -1 }
+        try await run(host, machine, frames: 120) { plays(0) == 1 && plays(1) == 0 }
+        XCTAssertEqual([plays(0), plays(1)], [1, 0])
+        record(tracks[0])
+        XCTAssertEqual(plays(0), 1, "what was read stays until the next read comes")
+        try await run(host, machine, frames: 120) { plays(0) == 2 }
+        XCTAssertEqual([plays(0), plays(1)], [2, 0])
+    }
+
     /// Plays from a server that isn't connected throw, so they are read again later; a track with no source has none to read.
     @MainActor func testPlaysAreUnreadFromAnUnconnectedServerAndNoneForANoSourceTrack() async throws {
         let offline = Track(url: URL(string: "http://plexamp-test.invalid/offline.mp3")!, title: "offline", jellyfinId: "42", jellyfinServerId: "none")
