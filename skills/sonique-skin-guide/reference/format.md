@@ -220,9 +220,17 @@ the graph hang from the display's top-left, the rest stands on its bottom.
 | the curve, the boxes and the preset's name | `SystemColor_1` |
 | the presets' tab; its edge, whose line runs on across the display; the name's slot | `SystemBkColor_1`; `BorderColor`; `SystemBkColor_2` |
 
-A pure black tab or edge is not drawn, but the slot is black whatever is under it (BlueEyes). The graph's
-left is at 25 (k2, BlueEyes) to 34 px (shockwave, metrobin) from the display's, by a rule not found; NullPlayer
-draws it at 25, where 518 of 531 displays show all of it and the other 13 at least 17 lines.
+A pure black tab or edge is not drawn: with an edge and a black tab the display shows through inside the outline
+(wireframe, FoxElayD, ChromeTech). The slot is black whatever is under it (BlueEyes). The parts slide in, the graph
+from the right over two or three seconds, slower in some skins, and stop at the same place in every skin: the graph
+at 25 px from the display's left. Wait for it before measuring. 518 of 531 displays show all 20 lines there and the other 13 at
+least 17. Checked side by side in 42 skins.
+
+***Spline tension***, measured by dragging k2's sliders and reading the graph: dragging slider *i* to *v* puts each
+slider *n* within 5 of it at `start + (1 − |n − i| / 6)² × (v − start)`, where `start` is its value at the press,
+not the last step's. The curve is a cubic through the values whose slope at each is that of the line between its
+two neighbours (Catmull-Rom); ours is within 1.5 px of Sonique's with tension on, 3 px on the steepest spikes.
+
 What NullPlayer leaves out and adds is in the decision record, Amendment 8.
 
 ## The navigator's drawer

@@ -8,18 +8,17 @@ extension SoniqueSkinScene {
     /// top-left, the box and the row stand on its bottom. Cut to the display like every screen.
     ///
     /// Two things differ from Sonique's. The graph is dragged, where Sonique's only shows the sliders'
-    /// curve: 42 of 535 corpus skins have no slider to drag. And its *spline tension* and *save* are left
-    /// out: NullPlayer's equaliser has neither.
+    /// curve: 42 of 535 corpus skins have no slider to drag. And its *save* is left out: NullPlayer's
+    /// equaliser keeps no presets of the user's own.
     enum AudioScreen {
         typealias Rect = SoniqueSkinRegion.Rect
 
-        enum Item: Hashable, CaseIterable { case enabled, presets, reset, presetName, previousPreset, nextPreset }
+        enum Item: Hashable, CaseIterable { case enabled, tension, presets, reset, presetName, previousPreset, nextPreset }
 
         // From the display's top-left.
-        static let title = SoniqueSkinText(string: "audio enhancement:", x: 45, baseline: 11, size: 15, colour: .systemColor2,
-                                           spacing: -1, font: "Tahoma-Bold")
+        static let title = [titleWord("audio", x: 45, spacing: -1), titleWord("enhancement:", x: 89, spacing: -1.25)]
         /// The lines run its whole height, the first on its left edge and the last on its right, `pitch`
-        /// apart. Sonique puts its left at 25 (k2, BlueEyes) to 34 (shockwave, metrobin) by the display.
+        /// apart. Sonique slides it in from the right; this is where it stops, in every skin.
         static let graph = Rect(left: 25, top: 30, right: 25 + 19 * pitch, bottom: 130)
         static let pitch = 13
         /// How far outside the graph a press still takes the nearest line.
@@ -28,6 +27,9 @@ extension SoniqueSkinScene {
         // From the display's bottom-left.
         static let box = Rect(left: 26, top: -69, right: 34, bottom: -61)
         static let enabledLabel = label("equalizer enabled", x: 37, baseline: -63)
+        /// The *spline tension* box and label stand this far under the first.
+        static let boxPitch = 15
+        static let tensionLabel = label("spline tension", x: 37, baseline: -63 + boxPitch)
         static let rowBaseline = -17
         /// Where Sonique's row reads *load save reset*.
         static let rowLabels = [label("presets", x: 32, baseline: rowBaseline), label("reset", x: 82, baseline: rowBaseline)]
@@ -43,12 +45,17 @@ extension SoniqueSkinScene {
         /// What each item's press hits, from the display's bottom-left.
         static let hits: [(item: Item, rect: Rect)] = [
             (.enabled, Rect(left: 23, top: -73, right: 132, bottom: -58)),
+            (.tension, Rect(left: 23, top: -58, right: 116, bottom: -43)),
             (.presets, Rect(left: 29, top: -28, right: 77, bottom: -14)),
             (.reset, Rect(left: 79, top: -28, right: 114, bottom: -14)),
             (.presetName, nameSlot),
             (.previousPreset, Rect(left: 198, top: -28, right: 210, bottom: -14)),
             (.nextPreset, Rect(left: 210, top: -28, right: 223, bottom: -14)),
         ]
+
+        private static func titleWord(_ string: String, x: Int, spacing: CGFloat) -> SoniqueSkinText {
+            SoniqueSkinText(string: string, x: x, baseline: 11, size: 15, colour: .systemColor2, spacing: spacing, font: "Tahoma-Bold")
+        }
 
         private static func label(_ string: String, x: Int, baseline: Int) -> SoniqueSkinText {
             SoniqueSkinText(string: string, x: x, baseline: baseline, size: 9, colour: .systemColor3, spacing: 0.25)
@@ -114,27 +121,35 @@ extension SoniqueSkinScene {
         }
     }
 
-    /// The equaliser's curve over the graph: through every slider's value, level at each peak and dip, so
-    /// it never passes the value it turns at (Sonique's touches the graph's edge at a full slider).
+    /// The equaliser with one slider moved to `value` from `start`, where the press found it. With *spline
+    /// tension* on, the five sliders either side are drawn towards the value too, by a share that falls away
+    /// with the square of the distance: real Sonique to the pixel of its graph, in eight drags on k2 (up,
+    /// down, half way, at the edge, over a curve, and back). Always from `start`, so a drag back undoes itself.
+    static func equalizer(from start: [Double], moving index: Int, to value: Double, tension: Bool) -> [Double] {
+        let target = min(1, max(0, value)), reach = tension ? 6 : 1
+        return start.enumerated().map { slider, old in
+            let near = 1 - Double(min(reach, abs(slider - index))) / Double(reach)
+            return old + near * near * (target - old)
+        }
+    }
+
+    /// The equaliser's curve over the graph: through every slider's value, its slope there that of the line
+    /// between the two beside it, as Sonique's dips a little past a level run before a peak. Held to the graph.
     func equalizerCurve(in graph: SoniqueSkinRegion.Rect) -> CGPath {
+        let top = CGFloat(graph.top) + 0.5, height = CGFloat(graph.bottom - graph.top)
         let points = state.host.eq.enumerated().map { index, value in
-            CGPoint(x: CGFloat(graph.left + index * AudioScreen.pitch) + 0.5,
-                    y: CGFloat(graph.top) + 0.5 + CGFloat(graph.bottom - graph.top) * CGFloat(1 - min(1, max(0, value))))
+            CGPoint(x: CGFloat(graph.left + index * AudioScreen.pitch) + 0.5, y: top + height * CGFloat(1 - min(1, max(0, value))))
         }
         let path = CGMutablePath()
         guard let first = points.first else { return path }
         path.move(to: first)
-        let steps = zip(points, points.dropFirst()).map { $1.y - $0.y }
-        // A point's slope is the harmonic mean of the steps either side, or level where they turn.
-        func slope(_ index: Int) -> CGFloat {
-            guard index > 0, index < steps.count else { return steps.isEmpty ? 0 : steps[index == 0 ? 0 : steps.count - 1] }
-            let before = steps[index - 1], after = steps[index]
-            return before * after > 0 ? 2 * before * after / (before + after) : 0
+        func slope(_ index: Int) -> CGFloat { (points[min(index + 1, points.count - 1)].y - points[max(index - 1, 0)].y) / 2 }
+        let third = CGFloat(AudioScreen.pitch) / 3
+        func control(_ index: Int, _ side: CGFloat) -> CGPoint {
+            CGPoint(x: points[index].x + side * third, y: min(top + height, max(top, points[index].y + side * slope(index) / 3)))
         }
-        for (index, end) in points.enumerated().dropFirst() {
-            let start = points[index - 1], third = CGFloat(AudioScreen.pitch) / 3
-            path.addCurve(to: end, control1: CGPoint(x: start.x + third, y: start.y + slope(index - 1) / 3),
-                          control2: CGPoint(x: end.x - third, y: end.y - slope(index) / 3))
+        for index in points.indices.dropFirst() {
+            path.addCurve(to: points[index], control1: control(index - 1, 1), control2: control(index, -1))
         }
         return path
     }

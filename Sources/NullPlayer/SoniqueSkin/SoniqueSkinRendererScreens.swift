@@ -73,30 +73,41 @@ extension SoniqueSkinPainter {
         context.saveGState()
         clip(to: display.rects)
         bracket(x, top, bottom)
-        text(Screen.title.offset(x, top))
+        Screen.title.forEach { text($0.offset(x, top)) }
 
         context.setFillColor(colour(.systemColor3))
         context.fill((0..<SoniqueSkinScene.eqSliders).map { index in
             CGRect(x: graph.left + index * Screen.pitch, y: graph.top, width: 1, height: graph.bottom - graph.top)
         } + [CGRect(x: graph.left, y: (graph.top + graph.bottom) / 2, width: graph.right - graph.left + 1, height: 1)])
         context.setStrokeColor(colour(.systemColor1))
-        context.setLineWidth(1)
+        context.setLineWidth(1.5)
         context.addPath(scene.equalizerCurve(in: graph))
         context.strokePath()
+        context.setLineWidth(1)
 
-        let box = Screen.box.offset(x, bottom).cgRect.insetBy(dx: 0.5, dy: 0.5)
-        context.stroke(box)
-        if host.eqEnabled {
-            context.strokeLineSegments(between: [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY),
-                                                 CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.maxX, y: box.minY)])
+        for (row, on) in [host.eqEnabled, scene.state.splineTension].enumerated() {
+            let box = Screen.box.offset(x, bottom + row * Screen.boxPitch).cgRect.insetBy(dx: 0.5, dy: 0.5)
+            context.stroke(box)
+            guard on else { continue }
+            // The cross reaches a pixel past the box.
+            let cross = box.insetBy(dx: -1, dy: -1)
+            context.strokeLineSegments(between: [CGPoint(x: cross.minX, y: cross.minY), CGPoint(x: cross.maxX, y: cross.maxY),
+                                                 CGPoint(x: cross.minX, y: cross.maxY), CGPoint(x: cross.maxX, y: cross.minY)])
         }
         text(Screen.enabledLabel.offset(x, bottom))
+        text(Screen.tensionLabel.offset(x, bottom))
 
         presetTab(x, bottom)
-        Screen.rowLabels.forEach { text($0.offset(x, bottom)) }
+        // An item of the row lights in the curve's colour while it is pressed.
+        func lit(_ item: Screen.Item) -> SoniqueColour { scene.state.pressed == .audio(item) ? .systemColor1 : .systemColor3 }
+        for (label, item) in zip(Screen.rowLabels, [Screen.Item.presets, .reset]) {
+            var label = label.offset(x, bottom)
+            label.colour = lit(item)
+            text(label)
+        }
         let slot = Screen.nameSlot.offset(x, bottom)
-        context.setFillColor(colour(.systemColor3))
-        for arrow in Screen.arrows {
+        for (arrow, item) in zip(Screen.arrows, [Screen.Item.previousPreset, .nextPreset]) {
+            context.setFillColor(colour(lit(item)))
             context.move(to: CGPoint(x: x + arrow.point, y: bottom + (Screen.arrowTop + Screen.arrowBottom) / 2))
             context.addLine(to: CGPoint(x: x + arrow.back, y: bottom + Screen.arrowTop))
             context.addLine(to: CGPoint(x: x + arrow.back, y: bottom + Screen.arrowBottom))
@@ -129,9 +140,10 @@ extension SoniqueSkinPainter {
         context.strokePath()
     }
 
-    /// The presets' tab: `SystemBkColor_1` edged in `BorderColor`, whose line runs on across the display,
-    /// and the name's slot in `SystemBkColor_2`. A pure black tab or edge is not drawn, but the slot is
-    /// black whatever the skin (BlueEyes).
+    /// The presets' tab: an outline in `BorderColor`, whose line runs on across the display, round
+    /// `SystemBkColor_1` behind the labels and the arrows, and the name's slot in `SystemBkColor_2`. Pure
+    /// black is not drawn for the first two: the display shows through (wireframe's outline with nothing in
+    /// it). The slot is black whatever the skin (BlueEyes).
     private func presetTab(_ x: Int, _ bottom: Int) {
         typealias Screen = SoniqueSkinScene.AudioScreen
         let tab = Screen.tab.offset(x, bottom).cgRect, slot = Screen.nameSlot.offset(x, bottom).cgRect
@@ -141,25 +153,26 @@ extension SoniqueSkinPainter {
             CGPath(roundedRect: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 2 * radius),
                    cornerWidth: radius, cornerHeight: radius, transform: nil)
         }
+        let row = CGRect(x: tab.minX, y: tab.minY, width: tab.width, height: tab.height - line)
+        let inner = tab.insetBy(dx: edge, dy: edge)
+        // The edge shows between the row's three parts; with none, the fill is whole.
+        let parts = edged
+            ? [CGRect(x: inner.minX, y: inner.minY, width: slot.minX - edge - inner.minX - 1, height: tab.height),
+               CGRect(x: slot.maxX + edge, y: inner.minY, width: inner.maxX - slot.maxX - edge, height: tab.height)]
+            : [CGRect(x: inner.minX, y: inner.minY, width: inner.width, height: tab.height)]
         context.saveGState()
-        context.clip(to: CGRect(x: tab.minX, y: tab.minY, width: tab.width, height: tab.height - line))
+        context.clip(to: row)
+        let insides = CGMutablePath()
+        for part in parts { insides.addPath(shape(inner, radius: Screen.tabRadius - edge).intersection(CGPath(rect: part, transform: nil))) }
         if edged {
-            context.addPath(shape(tab, radius: Screen.tabRadius))
+            context.addPath(shape(tab, radius: Screen.tabRadius).subtracting(insides))
             context.setFillColor(colour(.borderColor))
             context.fillPath()
         }
         if skin.settings.colour(.systemBkColor1) != 0 {
-            let inner = tab.insetBy(dx: edge, dy: edge)
-            context.saveGState()
-            if edged {
-                // The edge shows between the row's three parts.
-                context.clip(to: [CGRect(x: inner.minX, y: inner.minY, width: slot.minX - edge - inner.minX - 1, height: tab.height),
-                                  CGRect(x: slot.maxX + edge, y: inner.minY, width: inner.maxX - slot.maxX - edge, height: tab.height)])
-            }
-            context.addPath(shape(inner, radius: Screen.tabRadius - edge))
+            context.addPath(insides)
             context.setFillColor(colour(.systemBkColor1))
             context.fillPath()
-            context.restoreGState()
         }
         context.setFillColor(colour(.systemBkColor2))
         context.fill(edged ? slot : slot.insetBy(dx: -edge, dy: 0))

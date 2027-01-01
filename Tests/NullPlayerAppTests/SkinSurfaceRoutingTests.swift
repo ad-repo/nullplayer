@@ -206,7 +206,7 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         let view = try XCTUnwrap(controller.window?.contentView as? SoniqueSkinMainView)
         let tiny = try SoniqueSkinSceneTests.navigatorSkin(drawer: (0, 0, 15, 11))
 
-        for (skin, countsDrawer) in [(tiny, false), (SoniqueSkin.defaultSkin, true)] {
+        for skin in [tiny, SoniqueSkin.defaultSkin] {
             controller.present((skin, URL(fileURLWithPath: "/skin.sgf")), error: nil)
             XCTAssertTrue(controller.drawsSurface(.equalizer))
             XCTAssertFalse(controller.isEqualizerShowing)
@@ -217,8 +217,13 @@ final class SkinSurfaceRoutingTests: XCTestCase {
 
             view.onCommand?(.ball(.back))
             XCTAssertEqual(view.state.navScreen, .menu)
-            XCTAssertEqual(controller.isEqualizerShowing, countsDrawer)
-            if !countsDrawer { controller.revealEqualizer(toggle: true) }
+            XCTAssertFalse(view.state.navDrawerOpen, "the drawer goes in with the screen")
+            controller.revealEqualizer(toggle: true)
+            XCTAssertEqual(view.state.navScreen, .audio)
+            // The drawer's own tab moves the drawer alone.
+            view.onCommand?(.drawerTab)
+            XCTAssertEqual(view.state.navScreen, .audio)
+            XCTAssertFalse(view.state.navDrawerOpen)
             controller.revealEqualizer(toggle: true)
             XCTAssertFalse(controller.isEqualizerShowing)
             XCTAssertEqual(view.state.navScreen, .menu)
@@ -248,6 +253,49 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         }
     }
 
+    /// A drag of the curve or of a drawer slider, through the window: neighbours follow while *spline tension*
+    /// is on, a drag back undoes them, and the box is remembered.
+    func testSoniquesSplineTensionThroughADrag() throws {
+        let key = SoniqueSkinMainWindowController.splineTensionKey, modeKey = SoniqueSkinMainWindowController.modeKey
+        let saved = [key, modeKey].map { ($0, UserDefaults.standard.object(forKey: $0)) }
+        let engine = WindowManager.shared.audioEngine, bands = (0..<engine.eqConfiguration.bandCount).map(engine.getEQBand)
+        defer {
+            saved.forEach { UserDefaults.standard.set($0.1, forKey: $0.0) }
+            bands.enumerated().forEach { engine.setEQBand($0.offset, gain: $0.element) }
+        }
+        UserDefaults.standard.removeObject(forKey: key)
+        let controller = SoniqueSkinMainWindowController()
+        defer { controller.prepareForUITeardown(); controller.window?.close() }
+        controller.skinLoad.cancel()
+        controller.mode = .navigator
+        let view = try XCTUnwrap(controller.window?.contentView as? SoniqueSkinMainView), window = try XCTUnwrap(controller.window)
+        XCTAssertTrue(view.state.splineTension)
+        controller.present((try SoniqueSkinSceneTests.consoleSkin(), URL(fileURLWithPath: "/skin.sgf")), error: nil)
+        view.onCommand?(.menu(.audio))
+        EQPreset.flat.apply(to: engine)
+        let scene = try XCTUnwrap(view.scene), graph = try XCTUnwrap(scene.equalizerGraph)
+        func event(_ type: NSEvent.EventType, _ line: Int, _ y: Int) throws -> NSEvent {
+            let scale = view.bounds.width / CGFloat(scene.width)
+            let at = NSPoint(x: (CGFloat(graph.left + line * 13 - scene.canvas.left) + 0.5) * scale, y: (CGFloat(y - scene.canvas.top) + 0.5) * scale)
+            return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: view.convert(at, to: nil), modifierFlags: [], timestamp: 0,
+                                                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        let middle = (graph.top + graph.bottom) / 2
+        for tension in [true, false] {
+            XCTAssertEqual(view.state.splineTension, tension)
+            view.mouseDown(with: try event(.leftMouseDown, 2, middle))
+            view.mouseDragged(with: try event(.leftMouseDragged, 2, graph.top))
+            XCTAssertEqual(view.state.host.eq[2], 1, accuracy: 0.001)
+            XCTAssertEqual(view.state.host.eq[4], tension ? 0.5 + 0.5 * 4 / 9 : 0.5, accuracy: 0.001)
+            view.mouseDragged(with: try event(.leftMouseDragged, 2, middle))
+            view.mouseUp(with: try event(.leftMouseUp, 2, middle))
+            XCTAssertEqual(view.state.host.eq[4], 0.5, accuracy: 0.001)
+            view.onCommand?(.audio(.tension))
+        }
+        view.onCommand?(.audio(.tension))
+        XCTAssertEqual(UserDefaults.standard.object(forKey: key) as? Bool, false)
+    }
+
     /// The screen's items on the engine: the box, the curve, the arrows round the presets and reset.
     func testSoniquesAudioScreenSetsTheEqualizer() throws {
         let engine = AudioEngine(), presets = EQPreset.allPresets
@@ -259,7 +307,9 @@ final class SkinSurfaceRoutingTests: XCTestCase {
         XCTAssertEqual(engine.matchingEQPreset()?.name, "Flat")
 
         for (step, lands) in [(1, presets.first), (-1, presets.last)] {
-            SoniqueSkinAudioEngineHost.setDial(.eqPoint(4), to: 1.4, engine)
+            var curve = SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false).eq
+            curve[4] = 1.4
+            SoniqueSkinAudioEngineHost.setEqualizer(curve, moved: 4, engine)
             let state = SoniqueSkinAudioEngineHost.snapshot(engine, blinkersLit: false)
             XCTAssertEqual(state.eq[4], 1, accuracy: 0.001)
             XCTAssertEqual(state.eqPreset, "Custom")

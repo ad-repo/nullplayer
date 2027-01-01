@@ -246,12 +246,15 @@ OnePlayer's `verde`.
   (shockwave's is 15×11) or stays behind the console. NullPlayer's EQ window still never opens here.
 - **The Equalizer menu item opens and closes the two together.** It counts as open while the screen shows,
   or while the drawer is out and at least half its slider tracks have their middle where the drawer is
-  seen (`SoniqueSkin.drawsEqualizer`). The back ball leaves the drawer out.
-  A saved session keeps only that the equaliser was open, so a drawer left out alone comes back with the screen.
+  seen (`SoniqueSkin.drawsEqualizer`). The back ball takes the drawer in with the screen,
+  and the drawer's tab moves the drawer alone, both as in Sonique. A saved session keeps only that the equaliser
+  was open, so a drawer left out alone comes back with the screen.
 - **The curve is dragged**, which Sonique's is not: it only draws what the sliders set (a drag on it moved
   nothing). Without that, a skin with no sliders would show an equaliser it cannot set.
-- **Left out: *spline tension*** (a slider pulls its neighbours along) **and *save*.** NullPlayer's
-  equaliser has neither, and a skin adds no behaviour (§ *Decisions*). *load* reads *presets*.
+- ***Spline tension* is Sonique's, and on by default as there**: a slider, or the curve's point, pulls the five
+  either side along (`format.md`). It only moves the same 20 sliders. Off, each moves alone. Remembered.
+- ***Save* is left out**: NullPlayer's equaliser keeps no presets of the user's own. *load*, which lists Sonique's
+  saved slots in place of the graph, reads *presets* and pops up the built-in ones.
 - **Picking a preset turns the equaliser on**, as in the other families; the curve, the drawer's sliders and
   *reset* leave it as it is, as NullPlayer's Equalizer window does.
 - **The screen is hit only inside the display**, which it is cut to: elsewhere the console's buttons and the

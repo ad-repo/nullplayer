@@ -54,7 +54,7 @@ enum SoniqueSkinAudioEngineHost {
     }
 
     /// A dial turned to `value` (0–1), as NullPlayer's control (decision record § *Control mapping*):
-    /// volume, each EQ band across ±12 dB, and the shuttle's seek to its share of the track (on
+    /// volume, and the shuttle's seek to its share of the track (on
     /// release). The drawer's amp, balance and pitch knobs only show the engine's values (Amendment 4).
     static func setDial(_ control: SoniqueSkinControl, to value: Double, _ engine: AudioEngine) {
         let v = min(1, max(0, value))
@@ -62,9 +62,18 @@ enum SoniqueSkinAudioEngineHost {
         case .volume: engine.volume = Float(v)
         case .shuttle:
             if let time = seekTime(for: v, duration: seekableDuration(engine)) { engine.seek(to: time) }
-        case .eqSlider(let slider), .eqPoint(let slider): engine.setEQBand(band(forSlider: slider, engine), gain: Float((v - 0.5) * 24))
         default: break
         }
+    }
+
+    /// The 20 EQ sliders (0–1), each its band across ±12 dB, as a drag of `moved` leaves them. Where a layout
+    /// gives two sliders one band, the slider nearer the drag sets it. Only bands that change are set.
+    static func setEqualizer(_ values: [Double], moved: Int, _ engine: AudioEngine) {
+        var gains: [Int: Float] = [:]
+        for slider in values.indices.sorted(by: { abs($0 - moved) > abs($1 - moved) }) {
+            gains[band(forSlider: slider, engine)] = Float((min(1, max(0, values[slider])) - 0.5) * 24)
+        }
+        for (band, gain) in gains where abs(engine.getEQBand(band) - gain) > 0.001 { engine.setEQBand(band, gain: gain) }
     }
 
     /// The length the shuttle seeks through: none with no track loaded. A stream that failed mid-way

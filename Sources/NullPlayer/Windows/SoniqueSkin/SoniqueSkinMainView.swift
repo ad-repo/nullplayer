@@ -28,6 +28,10 @@ final class SoniqueSkinMainView: NSView {
     var onCommand: ((SoniqueSkinControl) -> Void)?
     /// A knob or slider turned to a value, 0–1.
     var onDial: ((SoniqueSkinControl, Double) -> Void)?
+    /// All 20 EQ sliders, as a drag of the one at the index leaves them.
+    var onEqualizer: (([Double], Int) -> Void)?
+    /// The sliders as the press on one found them, which its whole drag is worked out from.
+    private var equalizerStart: [Double] = []
     var onMode: ((SoniqueSkin.Mode) -> Void)?
     /// A drawer changes the outline, so the window's shadow is rebuilt.
     var onOutlineChange: (() -> Void)?
@@ -195,10 +199,13 @@ final class SoniqueSkinMainView: NSView {
         return (Int(point.x * CGFloat(scene.width) / bounds.width), Int(point.y * CGFloat(scene.height) / bounds.height))
     }
 
-    /// The value an EQ slider or a point of the curve takes with the pointer on it; nil for any other control.
-    private func equalizerValue(_ control: SoniqueSkinControl, at event: NSEvent) -> Double? {
-        guard let scene, let point = canvasPoint(convert(event.locationInWindow, from: nil)) else { return nil }
-        return scene.equalizerValue(control, atY: point.y + scene.canvas.top)
+    /// Puts an EQ slider or a point of the curve under the pointer, and its neighbours with it under spline
+    /// tension. False for any other control.
+    private func dragEqualizer(_ control: SoniqueSkinControl, _ event: NSEvent) -> Bool {
+        guard let index = control.eqIndex, let scene, let point = canvasPoint(convert(event.locationInWindow, from: nil)),
+              let value = scene.equalizerValue(control, atY: point.y + scene.canvas.top) else { return false }
+        onEqualizer?(SoniqueSkinScene.equalizer(from: equalizerStart, moving: index, to: value, tension: state.splineTension), index)
+        return true
     }
 
     /// `menu` popped up under one of a screen's items, as Sonique's own items open in place.
@@ -256,8 +263,9 @@ final class SoniqueSkinMainView: NSView {
         guard hit.isInside else { return }
         if let control = hit.control, control.isActionable {
             state.pressed = control
-            if let value = equalizerValue(control, at: event) {
-                onDial?(control, value)
+            equalizerStart = state.host.eq
+            if dragEqualizer(control, event) {
+                return
             } else if let value = state.host.dial(control) {
                 knobDrag = (control, event.locationInWindow, value)
                 if control == .shuttle { state.shuttleTurn = value }
@@ -272,10 +280,7 @@ final class SoniqueSkinMainView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if let pressed = state.pressed, let value = equalizerValue(pressed, at: event) {
-            onDial?(pressed, value)
-            return
-        }
+        if let pressed = state.pressed, dragEqualizer(pressed, event) { return }
         if let knobDrag {
             // A press the skin, a mode or a track change let go of ends its drag: it must not turn again.
             guard state.pressed == knobDrag.control else { self.knobDrag = nil; return }
