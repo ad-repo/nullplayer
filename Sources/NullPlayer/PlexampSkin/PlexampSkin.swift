@@ -77,7 +77,7 @@ final class PlexampSkin {
     /// Whether its queue's rows say how often or when they were last played.
     lazy var readsPlays = mentions(#"\.(plays|lastPlayed)\b"#)
     /// Whether it shows what the Related tab finds: for no other is the server asked.
-    lazy var readsRecommendations = mentions(#"\b(similar|related)Tracks\b"#)
+    lazy var readsRecommendations = mentions(#"\b(similar|related)Tracks\b"#, skipping: ["name", "author", "description"])
     /// Whether it asks about the playing album or artist, or rates one: in its text, and in its expanded nodes, where a `$name` is
     /// filled in (`"for": "$who"` with `"with": {"who": "album"}`), in any of their values, `when` conditions included.
     lazy var readsOwners = mentions(Self.ownersPattern) || anyNode { node in

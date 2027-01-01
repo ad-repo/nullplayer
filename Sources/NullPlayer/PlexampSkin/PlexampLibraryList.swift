@@ -125,6 +125,8 @@ extension PlexampNode {
     static let recommendations = ["similarTracks", "relatedTracks", "discoverTracks"]
     /// The name one of them, or one of its rows, goes by among the lists: none a skin can give its own.
     static func recommendation(_ of: String, group: Int? = nil) -> String { "." + of + (group.map { ".\($0)" } ?? "") }
+    /// Whether a list name is one `recommendation` made.
+    static func isRecommendation(_ list: String) -> Bool { list.hasPrefix(".") }
     /// The list a node of its own scrolls (`"browse": "lists.shelf"`), whose entries the skin places by `item.at`.
     var shelf: String? { type == "repeat" ? nil : listNamed("browse") }
     /// The list a node is the scroll bar's track of.

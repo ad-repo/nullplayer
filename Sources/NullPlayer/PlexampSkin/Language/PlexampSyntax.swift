@@ -142,7 +142,7 @@ struct PlexampLexer {
                 out.append((.end, position))
                 return out
             }
-            out.append((try next(position), position))
+            out.append((try next(position, after: out.last?.0), position))
         }
     }
 
@@ -180,7 +180,16 @@ struct PlexampLexer {
         return c >= "0" && c <= "9"
     }
 
-    private mutating func next(_ position: PlexampSourcePosition) throws -> PlexampToken {
+    /// Whether a token ends a value, so a dot after it is member access (`relatedTracks.1`), not the start of a fraction.
+    private static func endsValue(_ token: PlexampToken?) -> Bool {
+        switch token {
+        case .identifier(let name)?: return name != "return"
+        case .symbol(let symbol)?: return symbol == ")" || symbol == "]"
+        default: return false
+        }
+    }
+
+    private mutating func next(_ position: PlexampSourcePosition, after previous: PlexampToken?) throws -> PlexampToken {
         let c = scalars[index]
         if Self.isIdentifierStart(c) {
             var text = ""
@@ -189,7 +198,13 @@ struct PlexampLexer {
             }
             return .identifier(text)
         }
-        if Self.isDigit(c) || (c == "." && Self.isDigit(peek(1))) {
+        // A member named by its digits (`relatedTracks.1`): after a dot, digits are a name.
+        if Self.isDigit(c), previous == .symbol(".") {
+            var text = ""
+            while let d = peek(), Self.isDigit(d) { text.unicodeScalars.append(d); advance() }
+            return .identifier(text)
+        }
+        if Self.isDigit(c) || (c == "." && Self.isDigit(peek(1)) && !Self.endsValue(previous)) {
             return try number(position)
         }
         if c == "#" {
