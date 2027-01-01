@@ -26,52 +26,80 @@ final class PlexampSkinOwners {
         var rated: [PlexampRated: (write: (Int?) async throws -> Void, rating: Int?)] = [:]
     }
 
+    /// A rating the listener set that the server hasn't answered for yet: what is shown, and how many writes are waiting.
+    private struct Pending {
+        var rating: Int?
+        var writes: Int
+    }
+
     /// Whether the worn skin reads any of it.
     var isRead = false
+    /// What the lookup found, with the server's ratings as last known; `rating(of:)` is what is shown.
     private(set) var found = Found()
     /// Looks a track's up; a test gives its own.
     var find: (Track) async throws -> Found = PlexampSkinOwners.find
     private var track: Track?
+    /// Whether `found` is the playing track's own lookup, so its writes go to the playing track's source. Until it lands, a write
+    /// would go to the last track's source, which can be another one of the same album name.
+    private var settled = false
+    /// Counts the album or artist changes: a write answered after one is not shown.
+    private var epoch = 0
+    /// The ratings the listener set and the server hasn't answered for, which are shown over the lookup's.
+    private var pending: [PlexampRated: Pending] = [:]
     /// The last write, which the next one waits for: two quick presses reach the source in their order.
     private var writing: Task<Void, Never>?
 
     func follow(_ now: Track?, onChange: (() -> Void)?) {
         let now = isRead ? now : nil
         guard now?.id != track?.id else { return }
-        // The next song of an album keeps what is shown until its own has come.
-        if now == nil || now?.album != track?.album || now?.artist != track?.artist { found = Found() }
+        // The next song of an album keeps what is shown until its own has come, but not its writes (`settled`).
+        if now == nil || now?.album != track?.album || now?.artist != track?.artist {
+            found = Found()
+            pending = [:]
+            epoch += 1
+        }
+        settled = false
         track = now
         guard let now else { return }
         Task { [weak self, find] in
             guard let found = try? await find(now), let self, self.track?.id == now.id else { return }
             self.found = found
+            self.settled = true
             onChange?()
         }
+    }
+
+    /// The rating shown for an owner: the listener's, while a write of it is waiting, else the server's as last known.
+    func rating(of owner: PlexampRated) -> Int? {
+        if let pending = pending[owner] { return pending.rating }
+        return found.rated[owner]?.rating
     }
 
     /// What a program reads of them; a rating is -1 unrated or not known.
     func setInputs(_ machine: PlexampMachine) {
         let f = found.facts
-        func rating(_ owner: PlexampRated) -> PlexampValue { .int(PlexampSkinRating.input(found.rated[owner]?.rating)) }
-        machine.inputs["album"] = .record(["discs": .int(f.discs), "tracks": .int(f.tracks), "year": .int(f.year), "duration": .float(f.duration), "rating": rating(.album)])
-        machine.inputs["artist"] = .record(["albums": .int(f.albums), "rating": rating(.artist)])
+        func input(_ owner: PlexampRated) -> PlexampValue { .int(PlexampSkinRating.input(rating(of: owner))) }
+        machine.inputs["album"] = .record(["discs": .int(f.discs), "tracks": .int(f.tracks), "year": .int(f.year), "duration": .float(f.duration), "rating": input(.album)])
+        machine.inputs["artist"] = .record(["albums": .int(f.albums), "rating": input(.artist)])
     }
 
     /// A rating key: shown at once and written to the source, and put back if that fails. False while the rating isn't known.
     func rate(_ owner: PlexampRated, _ change: (Int?) -> Int?) -> Bool {
-        guard let held = found.rated[owner], let track, Self.isReachable(track) else { return false }
-        // The album or artist the rating is for: the next track of it keeps what is shown, so that is what a failure must still find.
-        let (album, artist) = (track.album, track.artist)
-        let rating = change(held.rating)
-        guard rating != held.rating else { return true }
-        found.rated[owner]?.rating = rating
+        guard settled, let held = found.rated[owner], let track, Self.isReachable(track) else { return false }
+        let current = rating(of: owner)
+        let rating = change(current)
+        guard rating != current else { return true }
+        pending[owner] = Pending(rating: rating, writes: (pending[owner]?.writes ?? 0) + 1)
+        let epoch = epoch
         writing = Task { [weak self, writing] in
             await writing?.value
-            do { try await held.write(rating) } catch {
-                if let self, let now = self.track, (now.album, now.artist) == (album, artist), self.found.rated[owner]?.rating == rating {
-                    self.found.rated[owner]?.rating = held.rating
-                }
-            }
+            var saved = true
+            do { try await held.write(rating) } catch { saved = false }
+            guard let self, self.epoch == epoch, var waiting = self.pending[owner] else { return }
+            if saved { self.found.rated[owner]?.rating = rating }
+            // The last write to answer decides what is shown: a failed one leaves the server's rating, the last one it confirmed.
+            waiting.writes -= 1
+            self.pending[owner] = waiting.writes == 0 ? nil : waiting
         }
         return true
     }
@@ -126,10 +154,11 @@ final class PlexampSkinOwners {
             return try await client.fetchAlbums(forArtist: artist)
         }()
         async let items = client.fetchTrackDetails(trackIDs: [album, artist].compactMap { $0 })
+        let server = PlexManager.shared.currentServer?.id
         var made = try await Found(facts: Facts(discs: songs.map(\.parentIndex), year: song.parentYear, duration: songs.reduce(0) { $0 + $1.durationInSeconds },
                                                 albums: albums.count))
         for item in try await items {
-            made.rated[item.id == album ? .album : .artist] = (write(stand(plex: item.id)), item.userRating.map { Int($0) })
+            made.rated[item.id == album ? .album : .artist] = (write(stand(plex: item.id, server: server)), item.userRating.map { Int($0) })
         }
         return made
     }
@@ -183,13 +212,17 @@ final class PlexampSkinOwners {
         return made
     }
 
-    /// The servers rate any item by its id, so an album or an artist goes as a track of it.
-    fileprivate nonisolated static func write(_ item: Track) -> (Int?) async throws -> Void {
-        { try await TrackRatingService.shared.setRating($0, for: item) }
+    /// The servers rate any item by its id, so an album or an artist goes as a track of it. Sent only while the server it came from
+    /// is the connected one: a rating key means nothing on another, and a write queued before a switch would reach it.
+    nonisolated static func write(_ item: Track) -> (Int?) async throws -> Void {
+        {
+            guard await isReachable(item) else { throw URLError(.notConnectedToInternet) }
+            try await TrackRatingService.shared.setRating($0, for: item)
+        }
     }
 
-    private static func stand(plex: String? = nil, subsonic: String? = nil, jellyfin: String? = nil, emby: String? = nil) -> Track {
-        Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: plex, subsonicId: subsonic, jellyfinId: jellyfin, embyId: emby)
+    private static func stand(plex: String? = nil, server: String? = nil, subsonic: String? = nil, jellyfin: String? = nil, emby: String? = nil) -> Track {
+        Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: plex, plexServerId: server, subsonicId: subsonic, jellyfinId: jellyfin, embyId: emby)
     }
 }
 

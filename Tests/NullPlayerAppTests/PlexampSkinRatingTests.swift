@@ -77,7 +77,98 @@ final class PlexampSkinRatingTests: XCTestCase {
         await fulfillment(of: [shown], timeout: 5)
         XCTAssertTrue(owners.rate(.album, { _ in 8 }))
         owners.follow(second, onChange: nil)
-        for _ in 0..<200 where owners.found.rated[.album]?.rating != 6 { try await Task.sleep(nanoseconds: 10_000_000) }
-        XCTAssertEqual(owners.found.rated[.album]?.rating, 6, "put back on the album the write was for")
+        for _ in 0..<200 where shownAlbumRating(owners) != 6 { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(shownAlbumRating(owners), 6, "put back on the album the write was for")
+    }
+
+    /// Two writes that both fail put back the rating the server last confirmed, not the one the last press showed.
+    @MainActor
+    func testTwoFailedRatingWritesPutBackTheConfirmedRating() async throws {
+        let owners = PlexampSkinOwners()
+        owners.isRead = true
+        owners.find = { _ in .init(rated: [.album: ({ _ in throw URLError(.notConnectedToInternet) }, 6)]) }
+        let landed = expectation(description: "found")
+        owners.follow(Track(url: URL(fileURLWithPath: "/a.mp3"), title: "a", artist: "A", album: "B"), onChange: { landed.fulfill() })
+        await fulfillment(of: [landed], timeout: 5)
+        XCTAssertTrue(owners.rate(.album, { _ in 8 }))
+        XCTAssertTrue(owners.rate(.album, { $0.map { $0 + 2 } }))
+        XCTAssertEqual(shownAlbumRating(owners), 10)
+        for _ in 0..<200 where shownAlbumRating(owners) != 6 { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(shownAlbumRating(owners), 6, "the last confirmed rating, once both have failed")
+    }
+
+    /// The next track of an album keeps what is shown, but writes to it only once its own lookup has landed: until then its writes
+    /// would go to the last track's source, which may be another album of the same names.
+    @MainActor
+    func testANextTrackWritesOnlyOnceItsOwnOwnersAreKnown() async throws {
+        let owners = PlexampSkinOwners()
+        owners.isRead = true
+        var written: [Int?] = []
+        let first = Track(url: URL(fileURLWithPath: "/1.mp3"), title: "1", artist: "A", album: "B")
+        let second = Track(url: URL(string: "http://plexamp-test.invalid/2")!, title: "2", artist: "A", album: "B")
+        owners.find = { track in
+            guard track.id == first.id else { throw URLError(.notConnectedToInternet) }
+            return .init(rated: [.album: ({ written.append($0) }, 6)])
+        }
+        let landed = expectation(description: "first found")
+        owners.follow(first, onChange: { landed.fulfill() })
+        await fulfillment(of: [landed], timeout: 5)
+        owners.follow(second, onChange: nil)
+        XCTAssertFalse(owners.rate(.album, { _ in 8 }), "the next track's own album isn't known yet")
+        XCTAssertEqual(shownAlbumRating(owners), 6, "and what is shown stays")
+        XCTAssertEqual(written.count, 0)
+    }
+
+    /// A lookup started before a rating was set can land after the write began: the listener's rating is the one shown then.
+    @MainActor
+    func testALookupThatLandsDuringAWriteKeepsTheRatingSet() async throws {
+        let owners = PlexampSkinOwners()
+        owners.isRead = true
+        let first = Track(url: URL(fileURLWithPath: "/1.mp3"), title: "1", artist: "A", album: "B")
+        let second = Track(url: URL(fileURLWithPath: "/2.mp3"), title: "2", artist: "A", album: "B")
+        owners.find = { _ in .init(rated: [.album: ({ _ in try await Task.sleep(nanoseconds: 200_000_000) }, 6)]) }
+        let landed = expectation(description: "first found")
+        owners.follow(first, onChange: { landed.fulfill() })
+        await fulfillment(of: [landed], timeout: 5)
+        XCTAssertTrue(owners.rate(.album, { _ in 8 }))
+        let again = expectation(description: "second found")
+        owners.follow(second, onChange: { again.fulfill() })
+        await fulfillment(of: [again], timeout: 5)
+        XCTAssertEqual(shownAlbumRating(owners), 8, "the lookup says 6, which the server had before the write")
+        for _ in 0..<200 where owners.found.rated[.album]?.rating != 8 { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(owners.found.rated[.album]?.rating, 8, "and once saved, the server's rating is 8")
+    }
+
+    /// A rating key goes only to the server its item came from: one queued before a server switch is refused, not sent on.
+    @MainActor
+    func testAWriteForAnotherServersItemIsRefused() async throws {
+        let item = Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: "42", plexServerId: "another")
+        do {
+            try await PlexampSkinOwners.write(item)(8)
+            XCTFail("sent to a server the item didn't come from")
+        } catch {}
+    }
+
+    /// A skin reads the playing album or artist where its text says so, spaced or given by a part's `with`.
+    func testASkinReadsTheOwnersItAsksAbout() throws {
+        func reads(_ root: String, parts: String = "{}") throws -> Bool {
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(#"{ "name": "o", "parts": \#(parts), "root": \#(root) }"#.utf8)) as? [String: Any])
+            return try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/o.json"), name: "o", json: json)).readsOwners
+        }
+        XCTAssertFalse(try reads(#"{ "type": "box" }"#))
+        XCTAssertTrue(try reads(#"{ "type": "text", "text": "=album.tracks" }"#))
+        XCTAssertTrue(try reads(#"{ "type": "text", "text": "=album . tracks" }"#), "the lexer takes spaces")
+        XCTAssertTrue(try reads(#"{ "type": "rating", "for": "album" }"#))
+        let part = #"{ "rate": { "type": "rating", "for": "$who" } }"#
+        XCTAssertTrue(try reads(#"{ "type": "box", "children": [ { "use": "rate", "with": { "who": "artist" } } ] }"#, parts: part))
+        XCTAssertFalse(try reads(#"{ "type": "box", "children": [ { "use": "rate", "with": { "who": "track" } } ] }"#, parts: part))
+    }
+
+    /// The album's rating as a skin reads it: the listener's while one is waiting to be answered, else the server's.
+    @MainActor
+    private func shownAlbumRating(_ owners: PlexampSkinOwners) -> Double {
+        guard let m = try? PlexampSkinProgram.makeMachine(program: "", library: nil, settings: [], published: []) else { return .nan }
+        owners.setInputs(m)
+        return PlexampBuiltins.member(m.inputs["album"], "rating").number
     }
 }

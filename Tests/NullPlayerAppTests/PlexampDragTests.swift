@@ -23,13 +23,13 @@ final class PlexampDragTests: XCTestCase {
         let skin: [String: Any] = [
             "format": 0, "name": "Drags", "author": ["name": "NullPlayer"], "scale": false, "landscape": "root",
             "program": """
-                state float \(keys.map { "\($0)N" }.joined(separator: ", ")), px, py, moves, released, heldId, lastId, u, v, ends, turn;
+                state float \(keys.map { "\($0)N" }.joined(separator: ", ")), px, py, moves, released, heldId, lastId, u, v, ends, turn, relX;
                 void onTap(Tap t) {
                   \(keys.map { "if (t.node == nodes.\($0)) { \($0)N += 1.0; }" }.joined(separator: "\n"))
                   px = t.pos.x; py = t.pos.y;
                 }
                 void onDrag(Drag d) { if (d.node == nodes.plain || d.node == nodes.tall) { moves += 1.0; } heldId = float(drag.id); }
-                void onRelease(Drag d) { released += 1.0; lastId = float(drag.id); u = d.uv.x; v = d.uv.y; }
+                void onRelease(Drag d) { released += 1.0; lastId = float(drag.id); u = d.uv.x; v = d.uv.y; relX = d.pos.x; }
                 void main() { if (drag.ended) { ends += 1.0; } }
                 """,
             "root": ["type": "box", "style": ["width": "100%", "height": "100%"], "children": [
@@ -50,6 +50,8 @@ final class PlexampDragTests: XCTestCase {
                 box(400, 410, 200, 40, ["drag": 5, "dragSeek": "=self.w / 1000"]),
                 box(20, 560, 60, 40, key("unseen").merging(["opacity": 0, "translateX": 120]) { $1 }),
                 box(480, 200, 120, 40, ["drag": 6, "axis": "x"]),
+                // Rotated, so its frame and its drag reach part: the end of the bar is drawn past its unrotated frame.
+                box(150, 590, 120, 30, ["drag": 7, "axis": "x", "rotate": 0.25]),
                 // Last drawn, so `self` is this 300-point box for every node drawn before it.
                 box(600, 560, 300, 30, [:]),
             ] as [Any]] as [String: Any],
@@ -124,18 +126,50 @@ final class PlexampDragTests: XCTestCase {
         XCTAssertEqual(try value("shiftedN"), 1)
     }
 
+    /// A scroll wheel event at a skin point, as a trackpad's sideways swipe sends it.
+    private func scroll(_ p: CGPoint, across: Int32, up: Int32 = 0) throws {
+        let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
+        let wheel = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: up, wheel2: across, wheel3: 0))
+        let at = window.convertPoint(toScreen: view.convert(NSPoint(x: layout.player.minX + p.x * s, y: layout.player.minY + p.y * s), to: nil))
+        wheel.location = CGPoint(x: at.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - at.y)
+        let event = try XCTUnwrap(NSEvent(cgEvent: wheel))
+        try XCTSkipUnless(event.window == nil, "the event found a window of its own")
+        view.scrollWheel(with: event)
+        view.drawFrame(waiting: true)
+    }
+
+    /// A node with `axis` is held across as a drag holds it, rotated or not: the press that defers to it finds it, so must a swipe.
+    func testAnAxisNodeIsFoundAcrossAsADragHoldsIt() throws {
+        let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
+        func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: layout.player.minX + x * s, y: layout.player.minY + y * s) }
+        // The bar's unrotated frame is x 150-270, y 590-620: a point past it that the rotated bar, or its drag reach, still holds.
+        var beyond: [CGPoint] = []
+        for x in stride(from: CGFloat(150), through: 290, by: 2) {
+            for y in stride(from: CGFloat(580), through: 636, by: 2) where !(150...270 ~= x && 590...620 ~= y) {
+                if view.acrossDrag(at: at(x, y)) != nil { beyond.append(CGPoint(x: x, y: y)) }
+            }
+        }
+        XCTAssertFalse(beyond.isEmpty, "the rotated bar is found past its unrotated frame")
+        XCTAssertNil(view.acrossDrag(at: at(100, 100)))
+    }
+
+    /// A swipe releases where its points put the node, though UI Size changed while it was held: the scale it began at.
+    func testASwipeReleasesAtTheScaleItBeganAt() throws {
+        try scroll(CGPoint(x: 540, y: 220), across: 6)
+        try scroll(CGPoint(x: 540, y: 220), across: 6)
+        let began = try XCTUnwrap(view.shown).layout.scale
+        view.uiScale = 2
+        view.drawFrame(waiting: true)
+        XCTAssertNotEqual(try XCTUnwrap(view.shown).layout.scale, began, "UI Size changes the scale")
+        try scroll(CGPoint(x: 540, y: 220), across: 6)
+        let swiped = try XCTUnwrap(view.swiped)
+        view.endSwipe()
+        view.drawFrame(waiting: true)
+        XCTAssertEqual(try value("relX"), swiped.from.x / began + swiped.by, accuracy: 0.01, "the skin point it was taken at, moved by the points it went")
+    }
+
     /// A sideways swipe holds a node with `axis` from its second event until it rests; no other scroll does, nor another node's.
     func testASidewaysSwipeDragsANodeWithAnAxis() throws {
-        func scroll(_ p: CGPoint, across: Int32, up: Int32 = 0) throws {
-            let layout = try XCTUnwrap(view.shown).layout, s = layout.scale
-            let wheel = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: up, wheel2: across, wheel3: 0))
-            let at = window.convertPoint(toScreen: view.convert(NSPoint(x: layout.player.minX + p.x * s, y: layout.player.minY + p.y * s), to: nil))
-            wheel.location = CGPoint(x: at.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - at.y)
-            let event = try XCTUnwrap(NSEvent(cgEvent: wheel))
-            try XCTSkipUnless(event.window == nil, "the event found a window of its own")
-            view.scrollWheel(with: event)
-            view.drawFrame(waiting: true)
-        }
         try scroll(CGPoint(x: 540, y: 220), across: 2, up: 20)
         try scroll(CGPoint(x: 800, y: 130), across: 20)
         XCTAssertNil(view.swiped, "one that goes up, and a node without an axis")

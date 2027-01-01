@@ -24,8 +24,9 @@ extension PlexampSkinLibrary {
         return try await client.fetchTags(kind, of: id).map { tag($0, bySong: by == "track", from: all) }
     }
 
-    private static func tag(_ tag: PlexServerClient.Tag, bySong: Bool, from all: [Item]) -> Item {
-        var item = Item.group(.tag, tag.title, of: [])
+    /// A tag's entry: its id is its kind and key, as two tags of one title (a style and a genre) are two lists.
+    static func tag(_ tag: PlexServerClient.Tag, bySong: Bool, from all: [Item]) -> Item {
+        var item = Item.group(.tag, tag.title, of: [], id: "\(tag.kind)|\(tag.key)")
         item.fetchMembers = {
             guard let (client, library) = plex(all) else { return [] }
             let ids = try await client.fetchAlbumIDs(with: tag, bySong: bySong, libraryID: library)
@@ -56,7 +57,10 @@ extension PlexampSkinLibrary {
                      "plays": "viewCount:desc", "random": "random"][sort ?? "title"]
         return try await client.fetchTracks(libraryID: library, sort: order, limit: most).compactMap { song in
             PlexManager.shared.convertToTrack(song).map {
-                .song($0, year: song.parentYear, rating: song.userRating.map { Int($0) } ?? -1, plays: .init(count: song.viewCount ?? 0, last: song.lastViewedAt))
+                var item = Item.song($0, year: song.parentYear, rating: song.userRating.map { Int($0) } ?? -1, plays: .init(count: song.viewCount ?? 0, last: song.lastViewedAt))
+                // Sorted again by the list, so by the server's own title sort, which it put them in.
+                item.sortTitle = song.titleSort
+                return item
             }
         }
     }

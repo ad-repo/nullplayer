@@ -50,6 +50,21 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(PlexampSkinLibrary.sorted([filed, album("Yes", "A", nil)], by: "title").map(\.title), ["Yes", "The The"], "the server's own place for it")
     }
 
+    /// A style and a genre of one title are two lists, so the one asked for is not the other's (a picked entry's cache key is its id).
+    func testTwoTagsOfOneTitleAreTwoEntries() {
+        let style = PlexampSkinLibrary.tag(PlexServerClient.Tag(title: "Ambient", kind: .style, key: "1"), bySong: false, from: [])
+        let genre = PlexampSkinLibrary.tag(PlexServerClient.Tag(title: "Ambient", kind: .genre, key: "2"), bySong: false, from: [])
+        XCTAssertNotEqual(style.id, genre.id)
+    }
+
+    /// A song's server title sort places it, not its display title: the server put "Alpha" first, as its titleSort.
+    func testASongsServerTitleSortPlacesIt() {
+        var zebra = Item.song(Track(url: URL(fileURLWithPath: "/z.mp3"), title: "Zebra"), year: nil)
+        zebra.sortTitle = "Alpha"
+        let beta = Item.song(Track(url: URL(fileURLWithPath: "/b.mp3"), title: "Beta"), year: nil)
+        XCTAssertEqual(PlexampSkinLibrary.sorted([beta, zebra], by: "title").map(\.title), ["Zebra", "Beta"])
+    }
+
     func testAPickedTagAsksForWhatHasIt() async throws {
         let all = [album("A", "Cult", 1984), album("B", "Pelican", 2019)]
         var tag = Item.group(.tag, "Doom", of: [])
@@ -189,6 +204,8 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(file.count, 2)
         XCTAssertEqual(try XCTUnwrap(file.last).timeIntervalSince1970, (now - 50).timeIntervalSince1970, accuracy: 0.001)
         XCTAssertEqual(store.playTotals(forURL: URL(fileURLWithPath: "/music/none.mp3")).count, 0)
+        let songs = store.localSongPlayTotals()
+        XCTAssertEqual([songs["file:///music/a.mp3"]?.count, songs["file:///music/b.mp3"]?.count], [2, 1], "a song's plays, skipped ones not")
         let album = try XCTUnwrap(store.localAlbumPlayTotals()["X|Al"])
         XCTAssertEqual(album.count, 3)
         XCTAssertEqual(try XCTUnwrap(album.last).timeIntervalSince1970, (now - 10).timeIntervalSince1970, accuracy: 0.001)
