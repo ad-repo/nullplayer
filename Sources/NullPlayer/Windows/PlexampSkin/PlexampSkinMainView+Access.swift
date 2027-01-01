@@ -6,6 +6,8 @@ extension PlexampSkinMainView {
     // MARK: - Keys
 
     override func keyDown(with event: NSEvent) {
+        // Escape is a step back in the skin's library, and the player's own past the last.
+        if event.keyCode == 53, host.library.back() { drawFrame(); return }
         if !MainWindowKeys.perform(event) { super.keyDown(with: event) }
     }
 

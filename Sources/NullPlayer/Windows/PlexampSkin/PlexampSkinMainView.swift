@@ -119,6 +119,7 @@ final class PlexampSkinMainView: NSView {
             frameState.stage = stage
             host.lyrics.isRead = skin?.readsLyrics ?? false
             host.library.requests = skin?.lists ?? [:]
+            host.library.screenRequests = skin?.screens ?? [:]
             host.readsPlays = skin?.readsPlays ?? false
             turns.changed()
             lastKept = stage?.machine.kept ?? [:]
@@ -384,7 +385,7 @@ final class PlexampSkinMainView: NSView {
         host.library.asked = stage.askedLists
         host.library.browsed = Set(stage.listViews.keys)
         host.library.drawn = stage.libraryRows
-        var content = host.update(stage.machine, window: flat)
+        var content = host.update(stage.machine, window: flat, holds: stage.skin.holds)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
         if let fittedMeshes, fittedMeshes != meshes { unfitWindow() }
         // The whole player in one picture, or parted. In halves it is one, though a sleeve's outside shows neither.
@@ -540,7 +541,7 @@ final class PlexampSkinMainView: NSView {
     // MARK: - Hit testing
 
     /// The list of lyrics, or of the library, under a view point that the listener can scroll.
-    func browseList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLyrics || $0.node.browsesLibrary })?.node }
+    func browseList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { !$0.isOutOfReach && ($0.node.browsesLyrics || $0.node.browsesLibrary) })?.node }
 
     /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
     /// the queue's column, or under the player once the page is scrolled into it, the queue's.

@@ -174,7 +174,7 @@ final class PlexampSkinHost {
     }
 
     /// Fills the machine's inputs and returns the content for one frame.
-    func update(_ machine: PlexampMachine, window: CGSize) -> PlexampSkinContent {
+    func update(_ machine: PlexampMachine, window: CGSize, holds: (String) -> Bool = { _ in true }) -> PlexampSkinContent {
         let m = moment()
         lyrics.follow(engine.currentTrack, duration: m.duration, onChange: onContentChange)
         let realDt = setClocks(machine, m)
@@ -184,6 +184,7 @@ final class PlexampSkinHost {
         lyrics.show(at: m.position, machine, &content)
         machine.inputs["player"] = PlexampSkinInputs.player(reducedMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         library.follow(engine.currentTrack, onChange: onContentChange)
+        library.followScreen(holds: holds, place: { [lists = machine.inputs["lists"]] in PlexampBuiltins.member(PlexampBuiltins.member(lists, $0), "at").whole })
         library.show(&content) { [weak self] in
             self?.loadCover($0, online: false)
             return self?.covers[Self.coverKey($0)]?.image
@@ -593,6 +594,13 @@ final class PlexampSkinHost {
             }
         case .equalizer: WindowManager.shared.toggleEqualizer()
         case .lyrics: lyrics.toggle()
+        case .show(let name): library.showScreen(name)
+        // Past the last step back is the way out of the player.
+        case .back: if !library.back() { WindowManager.shared.toggleMediaLibrary() }
+        case .unpick: library.unpick()
+        case .picked(let key):
+            guard let pick = library.picks.last else { return false }
+            return library.perform(key, on: pick.item, in: nil)
         case .playEntry(let index):
             guard engine.playlist.indices.contains(index) else { return false }
             engine.playTrack(at: index)

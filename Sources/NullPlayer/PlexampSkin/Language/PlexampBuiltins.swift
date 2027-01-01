@@ -275,6 +275,8 @@ enum PlexampBuiltins {
         case "repeat": return { _ in .repeatMode }
         case "seek": return { a in .seek(a.first?.number ?? 0) }
         case "setVolume": return { a in .setVolume((a.first?.number ?? 0).clamped(0, 1)) }
+        case "show": return { a in a.first.map { .show($0.text) } }
+        case "back": return { _ in .back }
         case "haptic": return { a in .haptic(a.first?.text ?? "tick") }
         default: return nil
         }

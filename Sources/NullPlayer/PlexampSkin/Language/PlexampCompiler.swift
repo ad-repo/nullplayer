@@ -232,6 +232,9 @@ struct PlexampCompiler {
             if case .name("queue", _) = base, scope.lookup("queue") == nil {
                 return { m, f in m.queueEntry(i(m, f).whole) }
             }
+            if case .member(.name("lists", _), let list, _) = base, scope.lookup("lists") == nil {
+                return { m, f in m.listEntry(list, i(m, f).whole) }
+            }
             let b = try compile(base), type = elementType(base)
             return { m, f in PlexampCoercion.element(PlexampBuiltins.element(b(m, f), i(m, f).whole), of: type) }
         case .call(let callee, let args, let position):

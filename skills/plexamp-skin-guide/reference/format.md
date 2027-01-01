@@ -121,6 +121,14 @@ demos carry none.
   - The playing album is found by its name and artist, so a local file finds its album on a server. `by` the artist means the album's, not a song's guest.
   - `similar` is the server's `/library/metadata/<album>/nearest`, in its order: the same artist's albums are in it. Only Plex has it; elsewhere `state` is 3.
   - The whole library is fetched once per source. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
+- **Artists, songs, genres, picks and screens** (`PlexampLibraryItem.swift`, `PlexampSkinLibrary+Places.swift`, `l38-places.json`), each step clicked in 5.1.0-beta.6:
+  - Artists and genres are made from the albums, so an artist with no album isn't there, and an artist's picture is an album's cover. Songs are
+    fetched with the album or artist they are of, 200 or so; a library's every song, `similar` artists, styles and moods can't be had (`state` 3).
+  - Another entry picked of a list already gone into takes the place of that pick and of all since. Back gives the words, the cover and the
+    `by` `picked` lists of the one gone back to; past the last they stay as they were.
+  - A list takes the last pick it can be of: an album picked leaves its artist's albums as they are. Before any pick its `state` is 0.
+  - With a screen up every key outside it is dead, the player's too. One that `opens` on an entry is left in one step back; `unpick` stays on it.
+  - Plexamp refuses a program that reads `.kind` of `lists.x[i]`; ours doesn't. That a screen comes evenly over its `seconds` is taken, not measured.
 - **Plays** (`PlexampPlays`, `l41-inputs.json`): `lastPlayed` counts days by the calendar, so three hours ago can be 1, while `{item.lastPlayed}`
   says "3 hours ago"; 48 days are "2 months ago" and 330 "a year ago". Measured in 5.1.0-beta.6, with the same albums read alike in both.
   A local file's and album's plays are read from `play_events` (unskipped, by `track_url`), as playback records them; the queue reads a row once, so a count doesn't move while the skin is on.

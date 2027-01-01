@@ -49,6 +49,7 @@ final class PlexampSkin {
     lazy var words = PlexampSkinWords(json: package.json)
     /// The lists of the listener's library it asks for, by name (language.md § *The library*).
     private(set) lazy var lists = (package.json["lists"] as? [String: Any] ?? [:]).compactMapValues(PlexampListRequest.init)
+    private(set) lazy var screens = (package.json["screens"] as? [String: Any] ?? [:]).compactMapValues(PlexampScreenRequest.init)
     private(set) lazy var listsReadByProgram = listsRead(in: ["program", "library"].compactMap { package.json[$0] as? String }.joined(separator: " "))
     private var listConditions: [String: PlexampProperty?] = [:]
     /// Whether a list's `when` holds now.

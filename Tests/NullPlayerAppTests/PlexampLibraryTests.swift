@@ -3,10 +3,11 @@ import XCTest
 
 @MainActor
 final class PlexampLibraryTests: XCTestCase {
-    private typealias Album = PlexampSkinLibrary.Album
+    private typealias Item = PlexampSkinLibrary.Item
+    private typealias Playing = PlexampSkinLibrary.Playing
 
-    private func album(_ title: String, _ artist: String, _ year: Int?, added: Double = 0, played: Date? = nil) -> Album {
-        Album(id: "\(artist)|\(title)", title: title, artist: artist, year: year, tracks: 1, rating: -1, plays: .init(count: 1, last: played), added: added,
+    private func album(_ title: String, _ artist: String, _ year: Int?, added: Double = 0, played: Date? = nil) -> Item {
+        Item(id: "\(artist)|\(title)", title: title, artist: artist, year: year, tracks: 1, rating: -1, plays: .init(count: 1, last: played), added: added,
               playable: .tracks([]), track: Track(url: URL(fileURLWithPath: "/\(title).mp3"), title: title, artist: artist, album: title))
     }
 
@@ -15,7 +16,7 @@ final class PlexampLibraryTests: XCTestCase {
     func testAListHoldsWhatItAsksFor() async throws {
         let all = [album("B", "Cult", 1987, added: 1), album("Other", "Pelican", 2019, added: 9), album("A", "cult", 1984, added: 5), album("C", "Cult", nil)]
         // The song names a guest; its album's artist counts.
-        let playing = (title: "b", artist: "Cult feat. Guest")
+        let playing = Playing(album: "b", artist: "Cult feat. Guest")
         func titles(_ json: [String: Any]) async throws -> [String]? {
             try await PlexampSkinLibrary.make(request(json), playing: playing, from: all)?.map(\.title)
         }
@@ -29,10 +30,104 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertNil(similar, "only Plex knows what sounds alike")
     }
 
+    private func songs(_ titles: [String], of album: Item, genre: String? = nil) -> Item {
+        var album = album
+        album.genre = genre
+        album.playable = .tracks(titles.map { Track(url: URL(fileURLWithPath: "/\($0).mp3"), title: $0, artist: album.artist, album: album.title) })
+        return album
+    }
+
+    func testArtistsGenresAndSongsAreMadeFromTheAlbums() async throws {
+        let all = [songs(["b1", "b2"], of: album("B", "Cult", 1987), genre: "Rock"), songs(["a1"], of: album("A", "cult", 1984), genre: "rock"),
+                   songs(["p1"], of: album("P", "Pelican", 2019), genre: "Metal")]
+        let playing = Playing(album: "B", artist: "Cult", song: "b2", genre: "Metal")
+        func made(_ json: [String: Any], picks: [Item] = []) async throws -> [Item]? {
+            try await PlexampSkinLibrary.make(request(json), playing: playing, picks: picks, from: all)
+        }
+        let artists = try await made(["of": "artists"])
+        XCTAssertEqual(artists?.map(\.title), ["Cult", "Pelican"])
+        XCTAssertEqual(PlexampSkinLibrary.place(of: playing, in: artists ?? []), 0)
+        let genres = try await made(["of": ["styles", "genres"], "by": "album"])
+        XCTAssertEqual(genres?.map(\.title), ["Rock"], "no source has styles, so its genres")
+        let own = try await made(["of": "genres", "by": ["track", "album"]])
+        XCTAssertEqual(own?.map(\.title), ["Metal"], "the song's own before its album's")
+        let album = try await made(["of": "tracks", "by": "album"])
+        XCTAssertEqual(album?.map(\.title), ["b1", "b2"])
+        XCTAssertEqual(PlexampSkinLibrary.place(of: playing, in: album ?? []), 1)
+        let every = try await made(["of": "tracks"])
+        XCTAssertNil(every, "a whole library's songs can't be had")
+        // Artist, then one of its albums: the albums stay the artist's as the songs become the album's.
+        let cult = try XCTUnwrap(artists?.first), a = all[1]
+        let albums = try await made(["of": "albums", "by": "picked", "sort": "year"], picks: [cult, a])
+        XCTAssertEqual(albums?.map(\.title), ["A", "B"])
+        let songs = try await made(["of": "tracks", "by": "picked"], picks: [cult, a])
+        XCTAssertEqual(songs?.map(\.title), ["a1"])
+        let plays = try await cult.songs()
+        XCTAssertEqual(plays.map(\.title), ["a1", "b1", "b2"], "oldest album first")
+        let ofGenre = try await made(["of": "albums", "by": "picked"], picks: [XCTUnwrap(genres?.first)])
+        XCTAssertEqual(ofGenre?.map(\.title), ["B"])
+    }
+
+    /// The steps as Plexamp 5.1.0-beta.6 took them on the same skin.
+    func testPicksAndScreensStepBack() throws {
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": "albums"])]
+        library.screenRequests = ["page": try XCTUnwrap(PlexampScreenRequest(["seconds": 0.4])), "auto": try XCTUnwrap(PlexampScreenRequest(["opens": "lists.mine"]))]
+        let artist = Item.group(.artist, "Cult", of: []), a = album("A", "Cult", 1984), b = album("B", "Cult", 1987)
+        library.pick(artist, in: "artists")
+        library.pick(a, in: "mine")
+        library.pick(b, in: "mine")
+        XCTAssertEqual(library.picks.map(\.item.title), ["Cult", "B"], "another of the same list takes its place")
+        library.pick(artist, in: "artists")
+        XCTAssertEqual(library.picks.count, 1)
+        library.showScreen("page")
+        library.pick(a, in: "mine")
+        XCTAssertTrue(library.back(), "the last pick first")
+        XCTAssertEqual(library.lastPicked?.title, "Cult", "the one gone back to is the picked one")
+        XCTAssertTrue(library.back())
+        XCTAssertEqual(library.upScreen, "page")
+        XCTAssertEqual(library.lastPicked?.title, "Cult", "its words stay as its page leaves")
+        XCTAssertTrue(library.back())
+        XCTAssertNil(library.upScreen)
+        XCTAssertFalse(library.back())
+        (library.items["mine"], library.lists["mine"]) = ([a, b], PlexampLibraryList(state: .ready, entries: [a.entry, b.entry]))
+        func follow() { library.followScreen(holds: { _ in true }, place: { _ in nil }) }
+        library.showScreen("auto"); follow()
+        XCTAssertEqual(library.picks.map(\.item.title), ["A"], "it opens on the first")
+        library.unpick(); follow()
+        XCTAssertEqual(library.upScreen, "auto", "unpick goes to its list")
+        XCTAssertTrue(library.picks.isEmpty)
+        _ = library.back()
+        library.showScreen("auto"); follow()
+        XCTAssertTrue(library.back(), "one step in is one step out")
+        XCTAssertNil(library.upScreen)
+    }
+
+    func testOnlyTheKeysOfTheScreenThatIsUpCanBePressed() throws {
+        let key: [String: Any] = ["type": "button", "action": "next", "style": ["width": 40, "height": 40]]
+        let json: [String: Any] = ["format": 0, "name": "s", "landscape": "root", "screens": ["page": ["seconds": 0.4]],
+                                   "root": ["type": "box", "style": ["flex": 1], "children": [key, ["type": "box", "screen": "page", "children": [key]]]]]
+        func keys(_ screen: PlexampScreen?) throws -> [Bool] {
+            let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/s.json"), name: "s", json: json, root: nil)), shaders: nil)
+            stage.content.screens = screen.map { ["page": $0] } ?? [:]
+            _ = stage.frame(window: CGSize(width: 600, height: 600), pixelRatio: 1)
+            var found: [Bool] = []
+            try XCTUnwrap(stage.lastScene).visit { if $0.type == "button" { found.append($0.isControl) } }
+            return found
+        }
+        XCTAssertEqual(try keys(nil), [true], "a screen that is away isn't there")
+        var screen = PlexampScreen(isUp: true)
+        XCTAssertEqual(try keys(screen), [false, true])
+        screen.move(0.2, over: 0.4)
+        XCTAssertEqual(screen.shown, 0.5)
+        screen.isUp = false
+        XCTAssertEqual(try keys(screen), [true, false], "one that is leaving is drawn and dead")
+    }
+
     func testPlayedSortsByWhenAndReadsAsDaysAndWords() async throws {
         let now = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 2)))
         let all = [album("Never", "A", nil), album("Old", "A", nil, played: now - 48 * 86400), album("New", "A", nil, played: now - 3 * 3600)]
-        let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: (title: "", artist: ""), from: all)
+        let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: nil, from: all)
         XCTAssertEqual(sorted?.map(\.title), ["New", "Old", "Never"])
         // As measured in Plexamp 5.1.0-beta.6: three hours ago was yesterday, by the calendar.
         func read(_ last: Date?) -> [String?] {
@@ -154,7 +249,7 @@ final class PlexampLibraryTests: XCTestCase {
         (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
         func playing(_ title: String, _ artist: String) -> Track { Track(url: URL(fileURLWithPath: "/\(title).mp3"), title: title, artist: artist, album: title) }
         library.follow(playing("B", "Cult"), onChange: nil)
-        library.albums["mine"] = [album("B", "Cult", 1987), album("A", "Cult", 1984)]
+        library.items["mine"] = [album("B", "Cult", 1987), album("A", "Cult", 1984)]
         library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [.init(title: "B"), .init(title: "A")], current: 0)
         library.drawn = ["mine": 0..<2]
         // Another artist's track makes the list another one: it is loading, and what it showed goes with it.
@@ -193,7 +288,7 @@ final class PlexampLibraryTests: XCTestCase {
 
     func testAPressOnAnAlbumTheListNoLongerHoldsDoesNothing() {
         let library = PlexampSkinLibrary()
-        library.albums["mine"] = [album("B", "Cult", 1987)]
+        library.items["mine"] = [album("B", "Cult", 1987)]
         XCTAssertTrue(library.perform("play", on: "mine", 0, id: "Pelican|Other"), "handled, so the key is not taken as a player key")
     }
 
@@ -228,11 +323,11 @@ final class PlexampLibraryTests: XCTestCase {
         library.requests = ["mine": try request(["of": "albums"])]
         library.asked = ["mine"]
         library.follow(nil, onChange: nil)
-        library.albums["mine"] = [album("B", "Cult", 1987)]
+        library.items["mine"] = [album("B", "Cult", 1987)]
         // The library the lists came from is not the one the manager has now, with the source the same.
         library.sourceLibrary = "Another library"
         library.sourceReadAt = .distantPast
         library.follow(nil, onChange: nil)
-        XCTAssertNil(library.albums["mine"], "what the other library held goes")
+        XCTAssertNil(library.items["mine"], "what the other library held goes")
     }
 }

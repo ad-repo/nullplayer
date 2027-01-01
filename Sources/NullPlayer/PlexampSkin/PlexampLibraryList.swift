@@ -18,13 +18,41 @@ struct PlexampListRequest: Equatable {
     }
 }
 
+/// A screen of its own that a skin asks for (`screens`, language.md § *Screens*).
+struct PlexampScreenRequest: Equatable {
+    let seconds: Double
+    /// The list it opens on an entry of, and when.
+    let opens: String?, opensWhen: String?
+
+    init?(_ json: Any?) {
+        guard let json = json as? [String: Any] else { return nil }
+        seconds = (json["seconds"] as? NSNumber)?.doubleValue ?? 0
+        opens = (json["opens"] as? String).map { $0.hasPrefix("lists.") ? String($0.dropFirst(6)) : $0 }
+        opensWhen = json["opensWhen"] as? String
+    }
+}
+
+/// How a screen stands: asked for or not, and how far it has come.
+struct PlexampScreen: Equatable {
+    var isUp = false
+    private(set) var shown = 0.0
+
+    /// Comes or leaves evenly, `over` so many seconds.
+    mutating func move(_ dt: Double, over seconds: Double) {
+        let step = seconds > 0 ? dt / seconds : 1
+        shown = isUp ? min(1, shown + step) : max(0, shown - step)
+    }
+}
+
 /// One of those lists as it stands: the window fills it, the scene draws it.
 struct PlexampLibraryList {
     enum State: Int { case unasked = -1, loading, ready, empty, unavailable }
 
     struct Entry {
-        /// The album's id in its source: a row the listener presses is for this album, whatever the list holds by then.
-        var id = "", title = "", artist = ""
+        /// As `item.kind`: 1 an artist, 2 an album, 3 a song, 4 a style, genre or mood.
+        var kind = 2
+        /// Its id in its source: a row the listener presses is for this entry, whatever the list holds by then.
+        var id = "", title = "", artist = "", album = ""
         var year: Int?
         /// 0 when the source doesn't say.
         var tracks = 0
@@ -36,26 +64,37 @@ struct PlexampLibraryList {
 
     var state = State.unasked
     var entries: [Entry] = []
+    /// How many there are in all, where only the first are held.
+    var length: Int?
     /// Where the one playing is; -1 when it isn't in the list.
     var current = -1
+    /// Where the one gone into is; -1 when it isn't in the list.
+    var picked = -1
 
     /// The entry as `item` reads it.
     func record(_ index: Int, drawnAt drawn: Int, count: Int, plays: Bool = false) -> PlexampValue {
         let e = entries[index], rel = index - max(0, current)
+        func id(_ name: String) -> Double { name.isEmpty ? 0 : PlexampBuiltins.stableHash(name) }
         return .record([
-            "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.title),
+            "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.album),
             "year": e.year.map { .int($0) } ?? .string(""), "tracks": e.tracks > 0 ? .int(e.tracks) : .string(""), "rating": .int(e.rating),
-            "albumId": .float(PlexampBuiltins.stableHash(e.title)), "artistId": .float(PlexampBuiltins.stableHash(e.artist)),
-            "kind": .int(2), "index": .int(drawn), "rel": .int(rel), "at": .float(Double(rel)), "count": .int(count),
+            "albumId": .float(id(e.album)), "artistId": .float(id(e.artist)),
+            "kind": .int(e.kind), "index": .int(drawn), "rel": .int(rel), "at": .float(Double(rel)), "count": .int(count),
             "current": .bool(index == current), "ready": .bool(true), "hovered": .bool(false), "appear": .float(1),
         ].merging(plays ? e.plays.fields() : [:]) { $1 })
     }
 
+    /// The entry at `index` as a program reads it (`lists.shelf[i]`); nothing's for one that isn't there.
+    func record(at index: Int, plays: Bool) -> PlexampValue {
+        entries.indices.contains(index) ? record(index, drawnAt: index, count: entries.count, plays: plays) : Self.none
+    }
+    static let none = PlexampLibraryList(entries: [Entry(kind: 0)]).record(0, drawnAt: 0, count: 0)
+
     /// What `lists.<name>` reads, `view` being how far it is scrolled.
     func input(_ view: PlexampListView?) -> PlexampValue {
         .record([
-            "state": .int(state.rawValue), "progress": .float(state == .ready || state == .empty ? 1 : 0),
-            "loaded": .int(entries.count), "length": .int(entries.count), "current": .int(current), "picked": .int(-1),
+            "state": .int(state.rawValue), "progress": .float(state == .ready || state == .empty ? Double(entries.count) / Double(max(1, length ?? entries.count)) : 0),
+            "loaded": .int(entries.count), "length": .int(length ?? entries.count), "current": .int(current), "picked": .int(picked),
             "at": .float(Double(view?.at ?? 0)), "moving": .bool(view?.isMoving ?? false),
             "scroll": .float(Double(view?.share ?? 0)), "page": .float(Double(view?.page ?? 1)),
         ])

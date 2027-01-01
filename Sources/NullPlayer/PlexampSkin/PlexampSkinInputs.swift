@@ -41,6 +41,8 @@ struct PlexampSkinInputs {
         // NullPlayer has none, so each is empty and its repeat draws nothing.
         a("similarTracks", 0); a("relatedTracks", 0); a("discoverTracks", 0)
         t.append(("lists", .record(["available": .int(0)])))
+        t.append(("picked", .record(["depth": .int(0), "kind": .int(0)])))
+        t.append(("screens", .record([:])))
         t.append(("player", player(reducedMotion: false)))
         t.append(("playingFrom", .record(["title": .string(""), "kind": .string("")])))
         t.append(("track", .record(["title": .string(""), "artist": .string(""), "album": .string(""),
@@ -55,7 +57,7 @@ struct PlexampSkinInputs {
     static func player(reducedMotion: Bool) -> PlexampValue { .record(["reducedMotion": .bool(reducedMotion), "guestDj": .string("")]) }
     static let dotted: Set<String> = ["reducedMotion", "guestDj"]
     /// Those with a dot already, which `player.` doesn't go before (Plexamp 5.1.0-beta.6 refuses `player.track.title`).
-    static let undotted: Set<String> = ["player", "playingFrom", "lists", "track", "drag"]
+    static let undotted: Set<String> = ["player", "playingFrom", "lists", "picked", "screens", "track", "drag"]
 
     static let slots: [String: Int] = {
         var s: [String: Int] = [:]

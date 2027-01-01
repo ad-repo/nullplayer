@@ -4,10 +4,17 @@ import Foundation
 extension PlexampSkinStage {
     /// Tells the program how its lists stand (`lists.<name>.state` and the rest).
     func setListInputs() {
+        if !skin.screens.isEmpty {
+            machine.inputs["screens"] = .record(skin.screens.mapValues { _ in .record(["up": .int(0), "shown": .float(0)]) }
+                .merging(content.screens.mapValues { .record(["up": .int($0.isUp ? 1 : 0), "shown": .float($0.shown)]) }) { $1 })
+        }
         guard !skin.lists.isEmpty else { return }
         var fields: [String: PlexampValue] = ["available": .int(content.hasLibrary ? 1 : 0)]
         for name in skin.lists.keys { fields[name] = (content.lists[name] ?? PlexampLibraryList()).input(listViews[name]) }
         machine.inputs["lists"] = .record(fields)
+        machine.inputs["picked"] = .record(["depth": .int(content.picked.depth), "kind": .int(content.picked.kind)])
+        let content = content, plays = skin.readsPlays
+        machine.listEntry = { content.lists[$0]?.record(at: $1, plays: plays) ?? PlexampLibraryList.none }
         // Before the rows are chosen: a list that got shorter shows its end, and one with no rows laid out is never measured.
         for name in skin.lists.keys { listViews[name]?.hold(count: content.lists[name]?.entries.count ?? 0) }
     }
