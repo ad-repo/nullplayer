@@ -19,9 +19,9 @@ struct WalResourceDefinition {
     let attributes: [String: String]
     let source: WalSourceLocation
     /// Created by the engine for an attribute that named an image **file**, not read from a
-    /// `<bitmap>` the skin wrote. It is the whole file with no crop and no gamma group, so a caller
-    /// that needs a *declared* resource — `fontSheet`, which must carry the font's own gamma group —
-    /// has to be able to tell the two apart.
+    /// `<bitmap>` the skin wrote. It is the whole file with no crop and no gamma group, and its id is
+    /// skin-wide: two directories that both write `font.png` share the first one's file. So `fontSheet`
+    /// takes only a *declared* bitmap by id, and otherwise the path resolved for that font.
     var isImplicit = false
 }
 

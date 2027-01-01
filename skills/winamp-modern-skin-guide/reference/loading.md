@@ -484,10 +484,10 @@ Four bounds, all pinned in `WinampModernB94Tests`:
 - **It never answers a colour request.** `registerImplicit` does not touch `colorsByIdentifier`.
 - **It is not a declaration**, and `WalResourceDefinition.isImplicit` says so, because one caller has
   to tell them apart. `fontSheet` reads `<bitmapfont file=>` as an id first and a path second, and
-  the id branch must take a **declared** bitmap only: MMD3 writes
-  `<bitmapfont file="player/tickerfont2.png">`, and once that path had an implicit bitmap the id
-  branch returned the untinted whole file, so the ticker, time, KBPS and KHZ went grey inside a
-  themed player. The font's sheet carries the *font's* gamma group.
+  the id branch must take a **declared** bitmap only. An implicit id is skin-wide (below), so with two
+  directories each writing `font.png` it can hold another font's file, while `logicalFile` was
+  resolved for this one. Tint is not the reason: a `gammagroup` on a `<bitmapfont>` does nothing, and
+  MMD3's ticker, time, KBPS and KHZ are the sheet's own white in Winamp 5.9.2 (`rendering/colour.md`).
 
 **The id is the path string, so it is skin-wide.** Two files that write the same relative path from
 different directories — `a/a.xml` and `b/b.xml` both saying `background="bg.png"` — get one implicit

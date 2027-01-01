@@ -526,7 +526,8 @@ final class WasabiResourceCache {
     /// MMD3's tickers in the sheet's own white. Only a declared `<bitmap>`'s own group tints a font.
     func fontSheet(for definition: WalResourceDefinition) -> WasabiBitmap? {
         guard !isTornDown else { return nil }
-        // A **declared** `<bitmap>` only: an implicit one is the same whole file the path names.
+        // A **declared** `<bitmap>` only. An implicit id is skin-wide: when two directories each write
+        // `font.png` it holds the first one's file, while `logicalFile` was resolved for this font.
         if let file = definition.attributes["file"],
            loadedSkin.runtime.resources.resolvedDefinition(identifier: file)?.isImplicit == false,
            let declared = bitmap(identifier: file) {

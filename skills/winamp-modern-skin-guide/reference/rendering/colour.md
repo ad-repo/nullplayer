@@ -245,7 +245,10 @@ resources opt into with `gammagroup="…"`. The rules:
   soft edge takes its share of it. Alpha never changes. The ceiling is 255 and **not** the alpha, so a
   positive amount makes a soft edge brighter than its alpha and it adds light: under `4000,510,-4000`
   Winamp draws `(200,120,40)` at alpha 64 over black as `(98,33,0)`. Over the whole alpha ramp a
-  ceiling of 255 fits the capture to within 2, one at the alpha is out by up to 88. Worked example:
+  ceiling of 255 fits the capture to within 2, one at the alpha is out by up to 88. **A colour-space
+  conversion clips it back to the alpha**, and the window's canvas is in the display's space, so
+  `WinampModernCanvas` converts such a bitmap through `CGImage.overshootMatched(into:)`. A sweep rendered
+  in sRGB converts nothing and cannot show a fault there. Worked example:
   Minima's black display panel under `-4096,-3470,-1600` with a boost is `(0,19,77)`, which is what its
   own screenshot and Winamp 5.9.2 show.
 - **A PNG's colour tag is ignored.** Winamp draws the stored colours whatever the `gAMA`, `cHRM` or `iCCP`

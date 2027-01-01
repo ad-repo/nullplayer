@@ -10,8 +10,7 @@ import ZIPFoundation
 /// such declarations across 9 corpus skins.
 ///
 /// The implicit bitmaps are registered after every declaration, which is what these cases pin: a
-/// declaration always wins, keeps its crop, and — the case that made this worth a second pass — a
-/// `<bitmapfont>` naming the same file keeps its own gamma group. An implicit bitmap has neither,
+/// declaration always wins and keeps its crop and its gamma group. An implicit bitmap has neither,
 /// because a path form declares neither.
 final class WinampModernB94Tests: XCTestCase {
 

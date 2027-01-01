@@ -128,4 +128,42 @@ extension CGImage {
         context.draw(self, in: CGRect(x: 0, y: 0, width: width, height: height))
         return context
     }
+
+    /// The image in `space` with its brighter-than-alpha soft edges kept (`WasabiGammaTransform`), or nil
+    /// when it has none and an ordinary draw converts it. That draw clips each channel to the alpha:
+    /// `(98,33,0)` at alpha 64 came out `(64,34,7)` on Display P3. So the premultiplied bytes are
+    /// converted as an opaque picture, which is exact over black, and the alpha is put back.
+    ///
+    /// Reads every pixel of a premultiplied image, so call it once per image, not per draw.
+    func overshootMatched(into space: CGColorSpace) -> CGImage? {
+        guard alphaInfo == .premultipliedLast, bitsPerComponent == 8, bitsPerPixel == 32,
+              byteOrderInfo == .orderDefault || byteOrderInfo == .order32Big,
+              let stored = colorSpace, let provider = dataProvider,
+              let data = provider.data, let bytes = CFDataGetBytePtr(data),
+              CFDataGetLength(data) >= bytesPerRow * (height - 1) + width * 4 else { return nil }
+        let rows = vImagePixelCount(height), columns = vImagePixelCount(width)
+        // vImage only reads through this one.
+        var source = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: bytes), height: rows, width: columns,
+                                   rowBytes: bytesPerRow)
+        func makeContext(_ space: CGColorSpace, _ alpha: CGImageAlphaInfo) -> CGContext? {
+            CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                      space: space, bitmapInfo: alpha.rawValue)
+        }
+        guard let result = makeContext(space, .premultipliedLast), let output = result.data else { return nil }
+        var destination = vImage_Buffer(data: output, height: rows, width: columns, rowBytes: width * 4)
+        // Clipping to the alpha changes an image exactly when some channel is above it.
+        guard vImageClipToAlpha_RGBA8888(&source, &destination, vImage_Flags(kvImageNoFlags)) == kvImageNoError,
+              (0..<height).contains(where: { memcmp(output + $0 * width * 4, bytes + $0 * bytesPerRow, width * 4) != 0 }),
+              let opaque = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                                   bytesPerRow: bytesPerRow, space: stored,
+                                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                   provider: provider, decode: nil, shouldInterpolate: false, intent: renderingIntent),
+              let converter = makeContext(space, .noneSkipLast), let converted = converter.data else { return nil }
+        converter.draw(opaque, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var colours = vImage_Buffer(data: converted, height: rows, width: columns, rowBytes: width * 4)
+        // Mask 0x1 is the last byte of each pixel, the alpha: taken from the source, the rest from `colours`.
+        guard vImageSelectChannels_ARGB8888(&source, &colours, &destination, 0x1,
+                                            vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return nil }
+        return result.makeImage()
+    }
 }

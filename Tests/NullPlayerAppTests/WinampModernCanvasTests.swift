@@ -114,6 +114,31 @@ final class WinampModernCanvasTests: XCTestCase {
         XCTAssertEqual(bytes(try XCTUnwrap(canvas.render(job)).picture), expected, "the kept copy")
     }
 
+    /// A positive gamma amount leaves a soft edge brighter than its alpha, as Winamp 5.9.2 draws it. The
+    /// window's canvas is in the display's space, and converting the bitmap into it clipped the edge to
+    /// its alpha: 64,34,7 on Display P3. Drawn 1:1 and stretched.
+    func testASoftEdgeBrighterThanItsAlphaSurvivesAWideGamutCanvas() throws {
+        var pixels: [UInt8] = [50, 30, 10, 64, 50, 30, 10, 64]
+        let source = try XCTUnwrap(CGContext(data: &pixels, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 8,
+                                             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+            .makeImage())
+        let themed = WasabiGammaTransform(value: "4000,510,-4000", gray: nil, boost: nil).apply(to: source)
+        let list = scene([(CGRect(x: 0, y: 0, width: 40, height: 30), CGColor(red: 0, green: 0, blue: 0, alpha: 1))])
+        list.draw(themed, in: CGRect(x: 0, y: 29, width: 2, height: 1))
+        list.draw(themed, in: CGRect(x: 10, y: 0, width: 20, height: 20))
+        let job = WinampModernCanvas.Job(pixelWidth: width, pixelHeight: height,
+                                         colorSpace: try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3)), scale: 1,
+                                         rects: [CGRect(x: 0, y: 0, width: width, height: height)],
+                                         scene: list, chrome: nil, promotesAlpha: false)
+        let drawn = bytes(try XCTUnwrap(WinampModernCanvas().render(job)).picture)
+        for (x, y) in [(0, 0), (20, 20)] {
+            let offset = (y * width + x) * 4
+            for (channel, expected) in [98, 33, 0].enumerated() {
+                XCTAssertEqual(Int(drawn[offset + channel]), expected, accuracy: 1, "channel \(channel) at \(x),\(y)")
+            }
+        }
+    }
+
     /// B323, Bubble_Tea_-_Updated: a `<vis>` wider than the art under it drew its bars outside the
     /// cup, because on a region window every painted pixel is window. It keeps only the pixels that
     /// land inside the region the rest of the scene forms.
