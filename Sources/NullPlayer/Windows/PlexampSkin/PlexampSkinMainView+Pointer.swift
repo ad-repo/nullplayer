@@ -234,6 +234,7 @@ extension PlexampSkinMainView {
                 stage.machine.runHandler("onTap", [.record(["node": stage.published(n), "pos": .point(n.frame.midX, n.frame.midY)])])
             }
         }
+        if let link = shown?.link(at: p, in: n) { return perform(n.links[link].field.action) }
         let written = n.type == "text" ? n.textAction : shown?.text("action", of: n) ?? ""
         // A tap on a line goes to it, and the list back to the music; so does a `play` key in one that isn't scrolled.
         if let lyric = n.lyric, written == "play" || written.isEmpty && n.isLyricRow {

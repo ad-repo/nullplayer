@@ -37,6 +37,8 @@ final class PlexampSkinMainView: NSView {
     var dialTurned = 0.0
     /// The control under the pointer.
     private(set) var hovered: PlexampRenderer.ControlKey?
+    /// Which of its links the pointer is on.
+    private var hoveredLink: Int?
     /// Asked to open the player's menu at a point in the view.
     var onMenu: ((NSPoint) -> Void)?
     /// Told the skin's name and its kept variables (`PlexampMachine.kept`) whenever one of them changes, and whether the user's
@@ -263,11 +265,25 @@ final class PlexampSkinMainView: NSView {
     override func mouseMoved(with event: NSEvent) {
         shapeControls.pointerIsOver(true)
         lookAtShape(event)
-        let under = hit(viewPoint(event)), key = under.map { PlexampRenderer.key($0.node) }
-        guard key != hovered else { return }
-        hovered = key
-        (under.map { $0.isDrag ? NSCursor.openHand : .pointingHand } ?? .arrow).set()
+        let v = viewPoint(event), under = hit(v), key = under.map { PlexampRenderer.key($0.node) }
+        let link = under.flatMap { shown?.link(at: $0.local(v), in: $0.node) }
+        cursor(at: v, over: under, link: link).set()
+        guard key != hovered || link != hoveredLink else { return }
+        (hovered, hoveredLink) = (key, link)
         drawFrame()
+    }
+
+    /// The pointer's look at a view point: what the topmost node there asks for, else `under`'s own.
+    private func cursor(at v: NSPoint, over under: Hit?, link: Int?) -> NSCursor {
+        let node = hit(v, on: { $0.cursor != nil })?.node ?? under?.node
+        // A text whose plain words do nothing is a control for its links.
+        if let node, node.type == "text", node.node.properties["cursor"] == nil, link == nil, node.textAction.isEmpty { return .arrow }
+        switch node?.cursor {
+        case "pointer"?: return .pointingHand
+        case "grab"?: return .openHand
+        case "grabbing"?: return .closedHand
+        default: return .arrow
+        }
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -415,6 +431,7 @@ final class PlexampSkinMainView: NSView {
         stage.zoom = Self.zoom(uiScale)
         stage.isHalved = shape.isHalved
         stage.renderer.hoveredControl = hovered
+        stage.renderer.hoveredLink = hoveredLink
         stage.renderer.pressedControl = gesture.pressedNode.map(PlexampRenderer.key)
         if case .dial(let h, let last, _) = gesture {
             stage.machine.inputs["dialTouch"] = .float(1)

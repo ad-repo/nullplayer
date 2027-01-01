@@ -36,6 +36,9 @@ final class PlexampRenderer {
     /// everything inside it).
     var hoveredControl: ControlKey?
     var pressedControl: ControlKey?
+    /// Which of its `links` the pointer is on, if that control is a text with some.
+    var hoveredLink: Int?
+    var linkHolds: [ControlKey: LinkHold] = [:]
     /// The window's points to one of the skin's, for what the app sizes itself (`PlexampRatingWidget`).
     var windowScale: CGFloat = 1
     /// What moves from frame to frame (`PlexampMotion`).
@@ -903,32 +906,39 @@ final class PlexampRenderer {
         ctx.saveGState()
         let overflow = Double(layout.size.width - frame.width)
         if overflow > 0.5 { ctx.clip(to: frame.insetBy(dx: 0, dy: -layout.lineHeight)) }
+        if !n.links.isEmpty { drawLinkChip(n, ink: ink, ctx) }
         ctx.setFillColor(Self.cg(ink))
         if let sung = n.sung {
             let sweep = PlexampSungText(n, sung, ink: ink, sungInk: color(n, "sung"), machine: machine)
-            for run in textRuns(n, layout, frame: frame, overflow: overflow) { sweep.draw(layout, in: run.rect, align: run.align, ctx) }
+            for run in textRuns(n, layout, frame: frame) { sweep.draw(layout, in: run.rect, align: run.align, ctx) }
             ctx.restoreGState()
             return
         }
         if let source = n.node.properties["glyphs"] as? String, let program = n.node.itemProgram(source, machine: machine) {
+            let hovered = hoveredLink(in: n)
             PlexampGlyphs.draw(layout, words: n.textWords, program: program, rect: frame, align: n.textStyle.align,
-                               machine: machine, in: ctx)
+                               machine: machine, in: ctx, each: { [machine] in n.readLink($0, hovered: hovered, machine) },
+                               color: { i in n.link(ofCharacter: i).flatMap { self.linkColor(n, $0) } })
             ctx.restoreGState()
             return
         }
-        for run in textRuns(n, layout, frame: frame, overflow: overflow) { layout.draw(in: ctx, rect: run.rect, align: run.align) }
+        let runs = textRuns(n, layout, frame: frame)
+        if n.links.isEmpty { for run in runs { layout.draw(in: ctx, rect: run.rect, align: run.align) } } else { drawLinked(n, layout, runs, ctx) }
         ctx.restoreGState()
     }
 
     /// Where a text's layout is drawn: its frame, or one line too long slid to show its end (skins.md § `text`: `scroll`), on the
     /// wall clock, and a `loop` with a copy after it.
-    private func textRuns(_ n: PlexampSceneNode, _ layout: PlexampTextLayout, frame: CGRect, overflow: Double) -> [(rect: CGRect, align: String)] {
+    func textRuns(_ n: PlexampSceneNode, _ layout: PlexampTextLayout, frame: CGRect) -> [(rect: CGRect, align: String)] {
+        let overflow = Double(layout.size.width - frame.width)
         guard overflow > 0.5, let mode = n.node.properties["scroll"] as? String else { return [(frame, n.textStyle.align)] }
         let k = Self.key(n)
-        let since = motion.since(PlexampMotion.Key(node: k.node, entry: k.entry, property: ""), text: n.textWords)
+        var since = motion.since(PlexampMotion.Key(node: k.node, entry: k.entry, property: ""), text: n.textWords)
+        let pause = num(n, "scrollPause") ?? 1.5
+        if !n.links.isEmpty { since = linkedSlide(n, elapsed: since, pause: pause) }
         let gap = 2 * n.textStyle.size
         let x = PlexampTextScroll.offset(mode: mode, elapsed: since, overflow: overflow, width: Double(layout.size.width),
-                                         pause: num(n, "scrollPause") ?? 1.5, speed: num(n, "scrollSpeed") ?? 25, gap: gap)
+                                         pause: pause, speed: num(n, "scrollSpeed") ?? 25, gap: gap)
         // Hebrew and Arabic start at their right and slide the other way.
         let isMirrored = layout.startsAtRight(n.textWords)
         let run = CGRect(x: isMirrored ? frame.maxX - layout.size.width + CGFloat(x) : frame.minX - CGFloat(x), y: frame.minY,
