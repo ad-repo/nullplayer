@@ -50,10 +50,36 @@ extension WasabiSceneRenderer {
         let overrides = WinampModernSkinState.paletteOverrides(theme: themes.activeTheme,
                                                                in: loadedSkin.configuration)
         let palette = WasabiPalette.make(overrides: overrides) { [weak self] identifier in
-            self?.declaredSkinColor(identifier)
+            self?.paletteColor(identifier)
         }
         paletteCache = palette
         return palette
+    }
+
+    /// What one link of a palette chain answers: a declared colour, or for Winamp's list tile its first pixel.
+    private func paletteColor(_ identifier: String) -> NSColor? {
+        identifier == WasabiPalette.listBackgroundBitmapIdentifier
+            ? firstPixel(ofBitmap: identifier) : declaredSkinColor(identifier)
+    }
+
+    /// The top-left pixel of a skin bitmap in the active theme, or nil when there is none to see.
+    private func firstPixel(ofBitmap identifier: String) -> NSColor? {
+        guard let bitmap = resources.bitmap(identifier: identifier),
+              let corner = bitmap.image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)) else { return nil }
+        // Its stored bytes, like a `<color>`'s: a colour-managed read would shift them.
+        let space = corner.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
+            ?? CGColorSpaceCreateDeviceRGB()
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                          bytesPerRow: 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(corner, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        guard drawn, pixel[3] > 0 else { return nil }
+        return NSColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255,
+                       blue: CGFloat(pixel[2]) / 255, alpha: 1)
     }
 
     /// The colour a `<color>` resource of this id declares, resolved, or nil when the skin declares
@@ -110,6 +136,9 @@ extension WasabiSceneRenderer {
 
     /// Why one identifier in a role's chain answered, or did not.
     private func describeLink(_ identifier: String) -> String {
+        if identifier == WasabiPalette.listBackgroundBitmapIdentifier {
+            return paletteColor(identifier).map { "first pixel -> \(Self.describe($0))" } ?? "no bitmap"
+        }
         guard let definition = loadedSkin.runtime.resources.resolvedColorDefinition(identifier: identifier) else {
             return "undeclared"
         }
@@ -148,18 +177,13 @@ extension WasabiSceneRenderer {
         return NSColor(red: red, green: green, blue: blue, alpha: base.alphaComponent)
     }
 
-    /// One colour through a `<gammagroup>`: desaturate first if the group asks, then offset or scale
-    /// each channel per its `boost` mode — the same order the bitmap and `<color>` paths use.
+    /// One colour, 0…1 per channel, through a `<gammagroup>` — the same arithmetic the bitmap and
+    /// `<color>` paths use.
     static func themed(red: CGFloat, green: CGFloat, blue: CGFloat,
                                gamma: WasabiGammaTransform) -> (CGFloat, CGFloat, CGFloat) {
-        var (red, green, blue) = (red, green, blue)
-        if gamma.grayscale {
-            let luminance = red * 0.299 + green * 0.587 + blue * 0.114
-            (red, green, blue) = (luminance, luminance, luminance)
-        }
-        return (max(0, min(1, gamma.apply(red, amount: gamma.red))),
-                max(0, min(1, gamma.apply(green, amount: gamma.green))),
-                max(0, min(1, gamma.apply(blue, amount: gamma.blue))))
+        func byte(_ channel: CGFloat) -> Int { Int((max(0, min(1, channel)) * 255).rounded()) }
+        let out = gamma.apply(red: byte(red), green: byte(green), blue: byte(blue))
+        return (CGFloat(out.red) / 255, CGFloat(out.green) / 255, CGFloat(out.blue) / 255)
     }
 
     /// A row colour that can be read on the bar behind it, for the lists **this renderer** draws
@@ -368,17 +392,10 @@ extension WasabiSceneRenderer {
         let (base, gammaGroup) = Self.dereference(declared,
                                                   gammaGroup: definition.attributes["gammagroup"],
                                                   resources: resources)
-        guard var values = Self.channels(of: base) else { return Self.unparseableColor }
+        guard let values = Self.channels(of: base) else { return Self.unparseableColor }
         let gamma = themes.transform(group: gammaGroup) ?? .identity
-        if gamma.grayscale {
-            // Same order as the bitmap path: desaturate, then tint.
-            let luminance = values[0] * 0.299 + values[1] * 0.587 + values[2] * 0.114
-            values = [luminance, luminance, luminance]
-        }
-        let r = gamma.apply(values[0] / 255, amount: gamma.red)
-        let g = gamma.apply(values[1] / 255, amount: gamma.green)
-        let b = gamma.apply(values[2] / 255, amount: gamma.blue)
-        return NSColor(red: max(0, min(1, r)), green: max(0, min(1, g)),
-                       blue: max(0, min(1, b)), alpha: 1)
+        let (red, green, blue) = Self.themed(red: values[0] / 255, green: values[1] / 255,
+                                             blue: values[2] / 255, gamma: gamma)
+        return NSColor(red: red, green: green, blue: blue, alpha: 1)
     }
 }

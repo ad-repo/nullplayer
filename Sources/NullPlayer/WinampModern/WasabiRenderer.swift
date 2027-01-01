@@ -1,6 +1,5 @@
 import Accelerate
 import AppKit
-import CoreImage
 import CoreGraphics
 import CoreText
 import Foundation
@@ -81,69 +80,75 @@ struct WasabiBitmap {
     }
 }
 
-/// A colour-theme adjustment: a per-channel amount plus the model it is applied under.
+/// A colour-theme adjustment: one `<gammagroup value="r,g,b" gray="…" boost="…">`.
 ///
-/// A `<gammagroup value="r,g,b">` carries three signed values in −4096…4096 where **0 means "leave
-/// this channel alone"**. The stored `red`/`green`/`blue` are that raw amount normalized to −1…1;
-/// `additive` picks how it combines with a pixel, and that choice belongs to the skin, not to us:
+/// This is Winamp's own integer arithmetic, measured on Winamp 5.9.2 for Windows with a probe skin. It
+/// runs on the **stored** sRGB bytes, never in linear light, in this order:
 ///
-/// - `boost="0"`, or the attribute omitted → **multiply**, `channel × (1 + amount)`. This tints real
-///   artwork without washing it out. Every group in Anexa is `boost="0"`, and so are MMD3's
-///   `Backgrounds`/`Display`/`Buttons` — an additive model there pushed midtones toward white and
-///   rendered MMD3's display as washed-out pastel instead of saturated orange on black.
-/// - `boost` non-zero → **add**, `channel + amount`. This is how a skin recolors a black template.
-///   Anaheim Player 01 marks 57 of its 65 groups `boost="1"`, its themed bitmaps are pure black with
-///   only an alpha mask, and every `<color>` in its `studio-colors.xml` is `0,0,0`; under the
-///   multiplicative model 0 × anything stays 0, which is black text on a black window. Stock
-///   `winampmodern566` draws the same line — `boost="0"` on `Backgrounds`, `boost="1"` on exactly the
-///   groups whose source colour is `0,0,0` (`wasabi.button.text`, `wasabi.list.column.text`,
-///   `drawer.color.text.dark`) and on the hover-glow bitmaps.
+/// 1. `gray="1"` replaces every channel with the brightest of the three, `gray="2"` with their mean.
+/// 2. `boost` non-zero halves the pixel into the upper half, `v / 2 + 127` (`+ 128` for a `<color>`).
+///    That is how a skin recolours a black template: Anaheim Player 01's themed bitmaps are pure black
+///    with only an alpha mask, and every `<color>` it declares is `0,0,0`. It applies with an amount of
+///    0 too, so `value="0,0,0" boost="1"` is **not** a no-op.
+/// 3. Each channel is scaled by `(4096 + amount) / 4096`, rounded down, and clamped.
 ///
-/// MMD3 and Itemskin also ship `boost="2"`; its precise difference from `boost="1"` is unknown, so it
-/// is treated as additive too — both appear on the same label groups, and either beats multiplying.
+/// `boost="2"` measured the same as `boost="1"`. See `reference/rendering/colour.md`.
 struct WasabiGammaTransform: Equatable {
-    /// Per-channel amount normalized to −1…1 (the XML value over 4096). 0 leaves a channel alone
-    /// under both models.
-    let red: CGFloat
-    let green: CGFloat
-    let blue: CGFloat
-    let grayscale: Bool
-    /// `true` when the skin asked for the offset model via a non-zero `boost`.
-    let additive: Bool
+    enum Gray { case none, brightest, mean }
 
-    static let identity = WasabiGammaTransform(red: 0, green: 0, blue: 0, grayscale: false)
-    /// A zero amount is a no-op under *either* model, so the `additive` flag does not enter into it.
-    var isIdentity: Bool { red == 0 && green == 0 && blue == 0 && !grayscale }
+    /// Per-channel amounts as the XML writes them, −4096…4096. 0 leaves a channel alone.
+    var red: Int
+    var green: Int
+    var blue: Int
+    let gray: Gray
+    let boosts: Bool
 
-    /// Build from the raw XML attributes of one `<gammagroup>`.
-    ///
-    /// `gray` is a mode, not a flag — MMD3 uses both `gray="1"` and `gray="2"` — so any non-zero value
-    /// desaturates. `boost` is likewise a mode; see the type comment for what each value selects.
+    static let identity = WasabiGammaTransform(value: "0,0,0", gray: nil, boost: nil)
+    var isIdentity: Bool { red == 0 && green == 0 && blue == 0 && gray == .none && !boosts }
+
+    /// Build from the raw XML attributes of one `<gammagroup>`. `gray` and `boost` are modes, not flags.
     init(value: String, gray: String?, boost: String?) {
-        let components = value.split(separator: ",")
-            .map { CGFloat(Double($0.trimmingCharacters(in: .whitespaces)) ?? 0) }
-        let padded = (components + [0, 0, 0]).prefix(3).map { $0 }
-        let limit: CGFloat = 4096
-        self.red = padded[0] / limit
-        self.green = padded[1] / limit
-        self.blue = padded[2] / limit
-        let grayMode = Int(Double(gray ?? "0") ?? 0)
-        self.grayscale = grayMode != 0
-        let boostMode = Int(Double(boost ?? "0") ?? 0)
-        self.additive = boostMode != 0
+        func number(_ text: some StringProtocol) -> Int {
+            Int(max(-65536, min(65536, Double(text.trimmingCharacters(in: .whitespaces)) ?? 0)))
+        }
+        let amounts = value.split(separator: ",").map { number($0) } + [0, 0, 0]
+        red = amounts[0]
+        green = amounts[1]
+        blue = amounts[2]
+        switch number(gray ?? "0") {
+        case 0: self.gray = .none
+        case 2: self.gray = .mean
+        default: self.gray = .brightest
+        }
+        boosts = number(boost ?? "0") != 0
     }
 
-    init(red: CGFloat, green: CGFloat, blue: CGFloat, grayscale: Bool, additive: Bool = false) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-        self.grayscale = grayscale
-        self.additive = additive
+    /// One `<color>`, 0…255 per channel.
+    func apply(red: Int, green: Int, blue: Int) -> (red: Int, green: Int, blue: Int) {
+        apply(red: red, green: green, blue: blue, lift: 128)
     }
 
-    /// One channel through this group. `channel` and the result are both 0…1.
-    func apply(_ channel: CGFloat, amount: CGFloat) -> CGFloat {
-        additive ? channel + amount : channel * (1 + amount)
+    /// One bitmap pixel, its channels premultiplied by `alpha`. The lift shrinks with the alpha, so a
+    /// soft edge keeps its shape; alpha itself is never changed.
+    func apply(red: Int, green: Int, blue: Int, alpha: Int) -> (red: Int, green: Int, blue: Int) {
+        apply(red: red, green: green, blue: blue, lift: 127 * alpha / 255)
+    }
+
+    private func apply(red r: Int, green g: Int, blue b: Int, lift: Int) -> (red: Int, green: Int, blue: Int) {
+        func scaled(_ channel: Int, _ amount: Int) -> Int {
+            let value = boosts ? channel / 2 + lift : channel
+            return max(0, min(255, (value * (4096 + amount)) >> 12))
+        }
+        switch gray {
+        case .none:
+            return (scaled(r, red), scaled(g, green), scaled(b, blue))
+        case .brightest:
+            let level = max(r, g, b)
+            return (scaled(level, red), scaled(level, green), scaled(level, blue))
+        case .mean:
+            let level = (r + g + b) / 3
+            return (scaled(level, red), scaled(level, green), scaled(level, blue))
+        }
     }
 }
 
@@ -220,17 +225,20 @@ final class WasabiColorThemeCatalog {
     /// One channel of a group, in the XML's −4096…4096. `channel` is 0 red, 1 green, 2 blue.
     func gammaChannel(_ channel: Int, theme: String, group: String) -> Int {
         guard let transform = sets[Self.fold(theme)]?[Self.fold(group)] else { return 0 }
-        return Int(([transform.red, transform.green, transform.blue][max(0, min(2, channel))] * 4096).rounded())
+        return [transform.red, transform.green, transform.blue][max(0, min(2, channel))]
     }
 
     /// `GammaGroup.setRed/Green/Blue` — the skin retinting a group live; `GammaSet.apply()` shows it.
     func setGammaChannel(_ channel: Int, to value: Int, theme: String, group: String) {
         let setKey = Self.fold(theme), groupKey = Self.fold(group)
-        guard let old = sets[setKey]?[groupKey] else { return }
-        var amounts = [old.red, old.green, old.blue]
-        amounts[max(0, min(2, channel))] = CGFloat(max(-4096, min(4096, value))) / 4096
-        sets[setKey]?[groupKey] = WasabiGammaTransform(red: amounts[0], green: amounts[1], blue: amounts[2],
-                                                       grayscale: old.grayscale, additive: old.additive)
+        guard var group = sets[setKey]?[groupKey] else { return }
+        let amount = max(-4096, min(4096, value))
+        switch channel {
+        case 0: group.red = amount
+        case 1: group.green = amount
+        default: group.blue = amount
+        }
+        sets[setKey]?[groupKey] = group
     }
 
     private static func fold(_ value: String) -> String {
@@ -340,10 +348,6 @@ final class WasabiResourceCache {
     private var currentCost = 0
     private var accessCounter: UInt64 = 0
     private(set) var isTornDown = false
-    /// One context for every themed sprite. Creating a `CIContext` costs far more than the colour
-    /// matrix it runs, and a themed skin decodes hundreds of sprites on a skin switch. A `CIContext`
-    /// is thread-safe, so sharing it across renderers and threads is safe.
-    private static let themeContext = CIContext(options: [.cacheIntermediates: false])
 
     init(loadedSkin: WinampModernLoadedSkin, themes: WasabiColorThemeCatalog,
          maximumCost: Int = 256 * 1_024 * 1_024) {
@@ -592,14 +596,13 @@ final class WasabiResourceCache {
     /// string it draws — the song ticker, the time, KBPS, KHZ — while leaving no diagnostic behind,
     /// because a font with no sheet simply draws nothing.
     ///
-    /// The sheet is cached under its own key so it cannot collide with a `<bitmap>` of the same name,
-    /// and it carries the font's own `gammagroup`, or the colour theme would tint the skin's artwork
-    /// and leave its text untinted.
+    /// A `gammagroup` on the `<bitmapfont>` itself does nothing, in either form: Winamp 5.9.2 draws
+    /// MMD3's tickers in the sheet's own white. Only a declared `<bitmap>`'s own group tints a font.
+    ///
+    /// The sheet is cached under its own key so it cannot collide with a `<bitmap>` of the same name.
     func fontSheet(for definition: WalResourceDefinition) -> WasabiBitmap? {
         guard !isTornDown else { return nil }
-        // A **declared** `<bitmap>` only. An implicit one — created because some attribute elsewhere
-        // named this same path — is the whole file with no gamma group, and taking it would leave
-        // MMD3's ticker, time, KBPS and KHZ untinted while the artwork around them stayed themed.
+        // A **declared** `<bitmap>` only: an implicit one is the same whole file the path names.
         if let file = definition.attributes["file"],
            loadedSkin.runtime.resources.resolvedDefinition(identifier: file)?.isImplicit == false,
            let declared = bitmap(identifier: file) {
@@ -611,11 +614,8 @@ final class WasabiResourceCache {
         guard let data = try? loadedSkin.vfs.data(at: path, location: definition.source),
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        let sheetGroup = definition.attributes["gammagroup"]
-        let image = themed(decoded, transform: themes.transform(
-            group: WasabiSkinQuirks.gammaGroup(declared: sheetGroup) ?? sheetGroup))
         let cost = decoded.width * decoded.height * 4
-        let sheet = WasabiBitmap(image: image, width: decoded.width, height: decoded.height, cost: cost)
+        let sheet = WasabiBitmap(image: decoded, width: decoded.width, height: decoded.height, cost: cost)
         bitmaps[key] = CachedBitmap(bitmap: sheet, access: accessCounter)
         currentCost += cost
         evictIfNeeded(protecting: key)
@@ -664,27 +664,27 @@ final class WasabiResourceCache {
 
     private func themed(_ image: CGImage, transform: WasabiGammaTransform?) -> CGImage {
         guard let transform, !transform.isIdentity else { return image }
-        var output = CIImage(cgImage: image)
-        if transform.grayscale {
-            output = output.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+        // In the image's own colour space, so the bytes the theme reads are the bytes the file stores.
+        let stored = image.colorSpace.flatMap { $0.model == .indexed ? $0.baseColorSpace : $0 }
+        let space = stored.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
+            ?? CGColorSpace(name: CGColorSpace.sRGB)
+        let width = image.width, height = image.height
+        guard let space,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return image }
+        context.setBlendMode(.copy)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        for offset in stride(from: 0, to: width * height * 4, by: 4) where pixels[offset + 3] > 0 {
+            let out = transform.apply(red: Int(pixels[offset]), green: Int(pixels[offset + 1]),
+                                      blue: Int(pixels[offset + 2]), alpha: Int(pixels[offset + 3]))
+            pixels[offset] = UInt8(out.red)
+            pixels[offset + 1] = UInt8(out.green)
+            pixels[offset + 2] = UInt8(out.blue)
         }
-        // Offset or scale each channel per the group's `boost` mode; alpha is left alone so the theme
-        // never dissolves a sprite's mask.
-        if transform.additive {
-            output = output.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0),
-                "inputBiasVector": CIVector(x: transform.red, y: transform.green, z: transform.blue, w: 0)
-            ])
-        } else {
-            output = output.applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 1 + transform.red, y: 0, z: 0, w: 0),
-                "inputGVector": CIVector(x: 0, y: 1 + transform.green, z: 0, w: 0),
-                "inputBVector": CIVector(x: 0, y: 0, z: 1 + transform.blue, w: 0)
-            ])
-        }
-        return Self.themeContext.createCGImage(output, from: output.extent) ?? image
+        return context.makeImage() ?? image
     }
 
     private func evictIfNeeded(protecting protectedKey: String) {

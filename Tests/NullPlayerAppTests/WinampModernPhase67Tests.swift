@@ -170,7 +170,7 @@ final class WinampModernPhase67Tests: XCTestCase {
         // B113: the list background outranks the edit-field background, which is a different
         // surface — eleven corpus skins declare both and mean them differently.
         XCTAssertEqual(WasabiPalette.Role.contentBackground.identifiers,
-                       ["wasabi.list.background", "wasabi.edit.background",
+                       ["wasabi.list.background", "studio.list.background", "wasabi.edit.background",
                         "studio.list.column.background", "common.labelwnd.background"])
     }
 

@@ -15,7 +15,7 @@
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Gamma (black templates) | **Fixed** | The skin's own `boost` attribute selects the model: 57 of 65 groups are `boost="1"` → additive. A global additive model washed out Anexa/MMD3; a global multiplicative one left Anaheim black-on-black. See `reference/rendering/colour.md` → Colour themes |
+| Gamma (black templates) | **Fixed** | 57 of 65 groups are `boost="1"`, which lifts black to mid-grey before the amounts scale it. Without the lift Anaheim is black-on-black. See `reference/rendering/colour.md` → Colour themes |
 | Palette text colors | **Fixed** | `studio.*`/`wasabi.*` chains before `pledit.*` fallbacks |
 | Mini hover controls | **Fixed** | `setTargetSpeed(0)` instant snap + alpha inheritance |
 | Mini drawer (MiniTicker) | **Fixed** | `gotoTarget` alpha default bug — unset `targeta` defaulted to 0 |
@@ -58,7 +58,7 @@ layer stores the open coordinates (`x="0" y="45"`). State is persisted via `getP
   body. A lookup that is not scoped to a layout gets the wrong one.
 - Almost every themed asset is a **pure-black PNG with an alpha mask** (`MiniControlWheel.png`,
   `MiniTickerBtns.png`, `MiniBodyBtn.png` all have max RGB 0), and every `<color>` in
-  `studio-colors.xml` is `value="0,0,0"`. All of the colour comes from `boost="1"` gamma offsets. If
+  `studio-colors.xml` is `value="0,0,0"`. All of the colour comes from its `boost="1"` groups. If
   this skin ever goes black-on-black again, check the gamma model before anything else — `MiniBody1`
   (`gammagroup=""`) is real artwork and will still render, so the window looks *mostly* fine while
   every control and label is invisible.

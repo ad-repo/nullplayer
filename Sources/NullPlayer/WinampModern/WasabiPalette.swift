@@ -94,6 +94,10 @@ struct WasabiPalette: Equatable {
         treeText: listTextFallback,
         treeSelection: selectionBackgroundFallback)
 
+    /// The `<bitmap>` a skin without a `wasabi.list.background` colour names its list plate with. Winamp
+    /// 5.9.2 fills the list with its first pixel; MMD3 and the ZDL skins declare nothing else.
+    static let listBackgroundBitmapIdentifier = "studio.list.background"
+
     /// The roles, and the skin colour ids each one tries in order.
     ///
     /// Held as data rather than inlined into `make` so a probe can report *which* link of a chain
@@ -121,7 +125,9 @@ struct WasabiPalette: Equatable {
             // improves except MoonLight, which goes 4.27:1 → 3.11:1 onto the near-white list
             // background its author declared. B48's legibility guard cannot reach any of this:
             // `legibleRowColor` deliberately leaves *unselected* rows alone.
-            case .contentBackground: return ["wasabi.list.background", "wasabi.edit.background",
+            case .contentBackground: return ["wasabi.list.background",
+                                             WasabiPalette.listBackgroundBitmapIdentifier,
+                                             "wasabi.edit.background",
                                              "studio.list.column.background",
                                              "common.labelwnd.background"]
             case .editBackground: return ["wasabi.edit.background", "studio.list.column.background",
@@ -253,10 +259,10 @@ struct WasabiPalette: Equatable {
                              overriddenRoles: overriddenRoles)
     }
 
-    /// The list plate: the skin's own `wasabi.list.background` when it declares one, else the first
-    /// **borrowed** link its list text can be read on.
+    /// The list plate: the skin's own `wasabi.list.background` colour or `studio.list.background`
+    /// bitmap when it declares one, else the first **borrowed** link its list text can be read on.
     ///
-    /// The links after the first are other widgets' colours standing in for a list colour the skin
+    /// The links after those two are other widgets' colours standing in for a list colour the skin
     /// never named. Symplicipod names none, so the chain took its text-field white
     /// (`wasabi.edit.background`) and drew its 230-grey rows on it at 1.25:1; its column grey (108)
     /// is the next link and reads at 4.2:1. A borrowed link nothing can be read on is passed over,
@@ -269,8 +275,8 @@ struct WasabiPalette: Equatable {
     /// white, while Moonkore's and Apill's deliberate blue plates (poor, but legible) stand.
     private static func listPlate(for listText: NSColor, resolve: (String) -> NSColor?) -> NSColor {
         let links = Role.contentBackground.identifiers
-        if let declared = resolve(links[0]) { return declared }
-        let borrowed = links.dropFirst().compactMap(resolve)
+        if let declared = links.prefix(2).lazy.compactMap(resolve).first { return declared }
+        let borrowed = links.dropFirst(2).compactMap(resolve)
         let readable = { (plate: NSColor) in
             WinampModernSurfaceStyle.contrastRatio(plate, listText) >= WinampModernSurfaceStyle.minimumContrast
         }

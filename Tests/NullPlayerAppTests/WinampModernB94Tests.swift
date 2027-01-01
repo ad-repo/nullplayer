@@ -67,12 +67,10 @@ final class WinampModernB94Tests: XCTestCase {
                        "the declared right-half crop, stretched, not the whole file")
     }
 
-    /// The regression this cost a second sweep to find. MMD3 writes
-    /// `<bitmapfont file="player/tickerfont2.png">`, and the font's sheet carries the font's own
-    /// `gammagroup` or the colour theme tints the skin's artwork and leaves its text untinted. Once
-    /// that path had an implicit bitmap the id branch of `fontSheet` won and returned the untinted
-    /// whole file, so MMD3's ticker, time, KBPS and KHZ went grey inside a themed player.
-    func testABitmapFontKeepsItsOwnGammaGroupWhenALayerNamesTheSameFile() throws {
+    /// MMD3 writes `<bitmapfont file="player/tickerfont2.png" gammagroup="Display">`, and Winamp 5.9.2
+    /// draws that font in the sheet's own white: a group on the font does nothing. The sheet is the
+    /// same whether or not a layer names the file too.
+    func testABitmapFontIgnoresItsOwnGammaGroup() throws {
         let scene = try makeScene(
             resources: """
             <gammaset id="Tinted"><gammagroup id="Ink" value="0,-4096,-4096"/></gammaset>
@@ -86,9 +84,8 @@ final class WinampModernB94Tests: XCTestCase {
         let sheet = try XCTUnwrap(scene.renderer.resources.fontSheet(for: definition))
         let ink = try XCTUnwrap(Self.topLeftPixel(of: sheet.image))
         XCTAssertEqual(Int(ink.red), 200, accuracy: 2)
-        XCTAssertEqual(Int(ink.green), 0, accuracy: 2, "the font's own gamma group was applied")
+        XCTAssertEqual(Int(ink.green), 40, accuracy: 2, "the font's own gamma group is ignored")
 
-        // The layer beside it is the implicit bitmap, which declares no group and stays untinted.
         let drawn = try XCTUnwrap(scene.pixel(x: 2, y: 4))
         XCTAssertEqual(Int(drawn.green), 40, accuracy: 2)
     }
