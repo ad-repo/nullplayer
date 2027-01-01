@@ -66,6 +66,7 @@ struct PlexampSungText {
         var glyphs: [CGGlyph] = []
         var places: [CGPoint] = []
         var end: CGFloat = 0
+        var isMirrored = false
     }
 
     /// A line's glyphs by the word they are in.
@@ -83,7 +84,7 @@ struct PlexampSungText {
             for g in 0..<count {
                 let word = wordAt.indices.contains(indices[g]) ? wordAt[indices[g]] : 0
                 if words.last?.word != word { words.append((word, [])) ; isNew = true }
-                if isNew { words[words.count - 1].1.append(Letters(font: font as! CTFont)); isNew = false }
+                if isNew { words[words.count - 1].1.append(Letters(font: font as! CTFont, isMirrored: CTRunGetStatus(run).contains(.rightToLeft))); isNew = false }
                 let w = words.count - 1, l = words[w].1.count - 1
                 words[w].1[l].glyphs.append(glyphs[g]); words[w].1[l].places.append(places[g])
                 // The space after a word isn't swept.
@@ -142,7 +143,10 @@ struct PlexampSungText {
         // not only the line's spacing, which a large face in a tight line doesn't fill.
         let face = piece.letters.first.map { CTFontGetAscent($0.font) + CTFontGetDescent($0.font) } ?? 0
         let reach = max(layout.lineHeight * 2, face)
-        func strip(_ from: CGFloat, _ to: CGFloat, _ color: UInt32) {
+        // Hebrew and Arabic light up from their right: the same strips, turned about the word's middle.
+        let isMirrored = piece.letters.first?.isMirrored ?? false
+        func strip(_ a: CGFloat, _ b: CGFloat, _ color: UInt32) {
+            let (from, to) = isMirrored ? (piece.left + piece.right - b, piece.left + piece.right - a) : (a, b)
             ctx.saveGState()
             ctx.setShouldAntialias(false)
             ctx.clip(to: CGRect(x: from, y: piece.start.y - reach, width: to - from, height: reach * 2))

@@ -144,6 +144,18 @@ final class PlexampLyricsTests: XCTestCase {
         XCTAssertGreaterThan(red.rows, 8, "the sung part of the word is as tall as its glyphs, not a band of the line's spacing")
     }
 
+    func testAHebrewWordLightsUpFromItsRight() throws {
+        let node = ##"{ "type": "text", "text": "{line}", "size": 30, "color": "#0000ff", "sung": "#ff0000", "style": { "width": 300, "height": 60 } }"##
+        let stage = try stage(node, at: 10.5, text: "[00:10.00]<00:10.00>\u{5E9}\u{5DC}\u{5D5}\u{5DD}\u{5E9}\u{5DC}\u{5D5}\u{5DD} <00:11.00>\u{5D0}\u{5D1}\n[00:12.00]<00:12.00>\u{5D0}")
+        let picture = NSBitmapImageRep(cgImage: try XCTUnwrap(stage.frame(window: CGSize(width: 400, height: 400), pixelRatio: 1)))
+        var (red, blue): ([Int], [Int]) = ([], [])
+        for x in 0..<picture.pixelsWide { for y in 0..<60 {
+            guard let c = picture.colorAt(x: x, y: y), c.alphaComponent > 0.5 else { continue }
+            if c.redComponent > 0.6, c.blueComponent < 0.3 { red.append(x) } else if c.blueComponent > 0.6, c.redComponent < 0.3 { blue.append(x) }
+        } }
+        XCTAssertGreaterThan(try XCTUnwrap(red.min()), try XCTUnwrap(blue.max()) - 2, "sung from the right, what is still to come left of it")
+    }
+
     func testAHugeSoftEdgeDraws() throws {
         let node = ##"{ "type": "text", "text": "{line}", "size": 30, "color": "#0000ff", "sung": { "color": "#ff0000", "soft": 1e20 }, "style": { "width": 300, "height": 60 } }"##
         XCTAssertNotNil(try stage(node, at: 10.5, text: Self.words).frame(window: CGSize(width: 400, height: 400), pixelRatio: 1))

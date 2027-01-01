@@ -29,7 +29,7 @@ struct PlexampLibraryList {
         var tracks = 0
         /// 0 to 10, -1 unrated.
         var rating = -1
-        var plays = 0
+        var plays = PlexampPlays()
         var cover: CGImage?
     }
 
@@ -43,11 +43,11 @@ struct PlexampLibraryList {
         let e = entries[index], rel = index - max(0, current)
         return .record([
             "title": .string(e.title), "artist": .string(e.artist), "album": .string(e.title),
-            "year": e.year.map { .int($0) } ?? .string(""), "tracks": e.tracks > 0 ? .int(e.tracks) : .string(""), "rating": .int(e.rating), "plays": .int(e.plays),
+            "year": e.year.map { .int($0) } ?? .string(""), "tracks": e.tracks > 0 ? .int(e.tracks) : .string(""), "rating": .int(e.rating),
             "albumId": .float(PlexampBuiltins.stableHash(e.title)), "artistId": .float(PlexampBuiltins.stableHash(e.artist)),
             "kind": .int(2), "index": .int(drawn), "rel": .int(rel), "at": .float(Double(rel)), "count": .int(count),
             "current": .bool(index == current), "ready": .bool(true), "hovered": .bool(false), "appear": .float(1),
-        ])
+        ].merging(e.plays.fields()) { $1 })
     }
 
     /// What `lists.<name>` reads, `view` being how far it is scrolled.

@@ -11,7 +11,8 @@ final class PlexampSkinLibrary {
     struct Album {
         let id: String, title: String, artist: String
         let year: Int?
-        let tracks: Int, rating: Int, plays: Int
+        let tracks: Int, rating: Int
+        let plays: PlexampPlays
         /// Larger is later.
         let added: Double
         let playable: LibraryPlayable
@@ -156,7 +157,8 @@ final class PlexampSkinLibrary {
         case "title": return albums.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         case "year": return albums.sorted { ($0.year ?? .max) < ($1.year ?? .max) }
         case "rating": return albums.sorted { $0.rating > $1.rating }
-        case "plays": return albums.sorted { $0.plays > $1.plays }
+        case "plays": return albums.sorted { $0.plays.count > $1.plays.count }
+        case "played": return albums.sorted { $0.plays.last ?? .distantPast > $1.plays.last ?? .distantPast }
         case "random": return Array(albums.shuffled().prefix(most))
         default: return albums
         }
@@ -224,7 +226,7 @@ final class PlexampSkinLibrary {
                 return store.albumSummaries(limit: .max, offset: 0, sort: .dateAddedDesc).enumerated().map { i, a in
                     let album = NullPlayer.Album(id: a.id, name: a.name, artist: a.artist, year: a.year, tracks: [])
                     return Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.trackCount, rating: ratings[a.id] ?? -1,
-                                 plays: 0, added: Double(-i), playable: .localAlbum(album), track: store.tracksForAlbum(a.id).first?.toTrack())
+                                 plays: .init(), added: Double(-i), playable: .localAlbum(album), track: store.tracksForAlbum(a.id).first?.toTrack())
                 }
             }.value
         case .plex(let server):
@@ -233,7 +235,7 @@ final class PlexampSkinLibrary {
             let all = manager.isContentPreloaded && !manager.cachedAlbums.isEmpty ? manager.cachedAlbums : try await manager.fetchAllAlbums()
             return all.map { a in
                 Album(id: a.id, title: a.title, artist: a.parentTitle ?? "", year: a.year, tracks: a.trackCount,
-                      rating: a.userRating.map { Int($0.rounded()) } ?? -1, plays: 0, added: a.addedAt?.timeIntervalSince1970 ?? 0,
+                      rating: a.userRating.map { Int($0.rounded()) } ?? -1, plays: .init(count: a.viewCount ?? 0, last: a.lastViewedAt), added: a.addedAt?.timeIntervalSince1970 ?? 0,
                       playable: .plexAlbum(a),
                       track: standIn(a.title, a.parentTitle) { .init(url: $0, title: $1, artist: $2, album: $1, plexRatingKey: a.id, plexServerId: server, artworkThumb: a.thumb) })
             }
@@ -242,7 +244,7 @@ final class PlexampSkinLibrary {
             try connected(manager.serverClient != nil && manager.currentServer?.id == server)
             return try await manager.fetchAlbums().map { a in
                 Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.songCount, rating: a.userRating.map { $0 * 2 } ?? -1,
-                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .subsonicAlbum(a),
+                      plays: .init(count: a.playCount ?? 0), added: a.created?.timeIntervalSince1970 ?? 0, playable: .subsonicAlbum(a),
                       track: standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, subsonicId: a.id, subsonicServerId: server, artworkThumb: a.coverArt) })
             }
         case .jellyfin(let server):
@@ -250,7 +252,7 @@ final class PlexampSkinLibrary {
             try connected(manager.serverClient != nil && manager.currentServer?.id == server)
             return try await manager.fetchAlbums().map { a in
                 Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.songCount, rating: -1,
-                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .jellyfinAlbum(a),
+                      plays: .init(count: a.playCount ?? 0), added: a.created?.timeIntervalSince1970 ?? 0, playable: .jellyfinAlbum(a),
                       track: standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, jellyfinId: a.id, jellyfinServerId: server, artworkThumb: a.artworkItemId) })
             }
         case .emby(let server):
@@ -258,7 +260,7 @@ final class PlexampSkinLibrary {
             try connected(manager.serverClient != nil && manager.currentServer?.id == server)
             return try await manager.fetchAlbums().map { a in
                 Album(id: a.id, title: a.name, artist: a.artist ?? "", year: a.year, tracks: a.songCount, rating: -1,
-                      plays: a.playCount ?? 0, added: a.created?.timeIntervalSince1970 ?? 0, playable: .embyAlbum(a),
+                      plays: .init(count: a.playCount ?? 0), added: a.created?.timeIntervalSince1970 ?? 0, playable: .embyAlbum(a),
                       track: standIn(a.name, a.artist) { .init(url: $0, title: $1, artist: $2, album: $1, embyId: a.id, embyServerId: server, artworkThumb: a.primaryImageItemId ?? a.id) })
             }
         }

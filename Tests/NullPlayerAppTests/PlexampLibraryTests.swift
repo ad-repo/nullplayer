@@ -5,8 +5,8 @@ import XCTest
 final class PlexampLibraryTests: XCTestCase {
     private typealias Album = PlexampSkinLibrary.Album
 
-    private func album(_ title: String, _ artist: String, _ year: Int?, added: Double = 0) -> Album {
-        Album(id: "\(artist)|\(title)", title: title, artist: artist, year: year, tracks: 1, rating: -1, plays: 0, added: added,
+    private func album(_ title: String, _ artist: String, _ year: Int?, added: Double = 0, played: Date? = nil) -> Album {
+        Album(id: "\(artist)|\(title)", title: title, artist: artist, year: year, tracks: 1, rating: -1, plays: .init(count: 1, last: played), added: added,
               playable: .tracks([]), track: Track(url: URL(fileURLWithPath: "/\(title).mp3"), title: title, artist: artist, album: title))
     }
 
@@ -27,6 +27,36 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertNil(moods, "can't be had, which is not the same as empty")
         let similar = try await titles(["of": "albums", "similar": "album"])
         XCTAssertNil(similar, "only Plex knows what sounds alike")
+    }
+
+    func testPlayedSortsByWhenAndReadsAsDaysAndWords() async throws {
+        let now = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 2)))
+        let all = [album("Never", "A", nil), album("Old", "A", nil, played: now - 48 * 86400), album("New", "A", nil, played: now - 3 * 3600)]
+        let sorted = try await PlexampSkinLibrary.make(request(["of": "albums", "sort": "played"]), playing: (title: "", artist: ""), from: all)
+        XCTAssertEqual(sorted?.map(\.title), ["New", "Old", "Never"])
+        // As measured in Plexamp 5.1.0-beta.6: three hours ago was yesterday, by the calendar.
+        func read(_ last: Date?) -> [String?] {
+            let f = PlexampPlays(count: 1, last: last).fields(now: now)
+            return [f["lastPlayed"]?.text, f["lastPlayed.words"]?.text]
+        }
+        XCTAssertEqual(read(now - 3 * 3600), ["1", "3 hours ago"])
+        XCTAssertEqual(read(now - 48 * 86400), ["48", "2 months ago"])
+        XCTAssertEqual(read(now - 330 * 86400), ["330", "a year ago"])
+        XCTAssertEqual(read(nil), ["-1", ""])
+    }
+
+    private func compiled(_ program: String) throws -> PlexampMachine {
+        try PlexampSkinProgram.makeMachine(program: program, library: nil, settings: [], published: [])
+    }
+
+    func testAPlayersDottedNameIsTheEnginesEvenBesideTheSkinsOwn() throws {
+        let machine = try compiled("state float lyricsOn = 7.0;\nout bool ok;\nvoid main() { ok = lyricsOn == 7.0 && player.playing == playing && player.guestDj == \"\"; }")
+        machine.inputs["playing"] = .bool(true)
+        machine.runMain()
+        XCTAssertTrue(machine["ok"].truth)
+        for name in ["nonsense", "track", "player"] {
+            XCTAssertThrowsError(try compiled("out float x;\nvoid main() { x = player.\(name); }"), name)
+        }
     }
 
     // MARK: - On a stage

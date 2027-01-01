@@ -1,0 +1,386 @@
+{
+ "format": 0,
+ "name": "Reference 39 Names",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "program": "out bool t_player_playing;\nout bool t_player_own;\nout bool t_player_array;\nout bool t_player_color;\nout bool t_player_guest_dj;\nstate float lyricsOn = 7.0;\nvoid main() {\n  t_player_playing = player.playing == playing;\n  t_player_own = lyricsOn == 7.0 && (player.lyricsOn || !player.lyricsOn);\n  t_player_array = player.spectrum[3] == spectrum[3];\n  t_player_color = player.art0 == art0;\n  t_player_guest_dj = player.guestDj == \"\";\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "player_playing",
+    "fill": "=t_player_playing ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "player_playing",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "player_own",
+    "fill": "=t_player_own ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "player_own",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "player_array",
+    "fill": "=t_player_array ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "player_array",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "player_color",
+    "fill": "=t_player_color ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "player_color",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "player_guest_dj",
+    "fill": "=t_player_guest_dj ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "player_guest_dj",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "rtl_left",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "rtl_left",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd",
+        "size": 13,
+        "color": "#202020"
+       },
+       {
+        "type": "text",
+        "text": "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",
+        "size": 13,
+        "color": "#202020"
+       },
+       {
+        "type": "text",
+        "text": "abc \u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd",
+        "size": 13,
+        "color": "#202020"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "rtl_aligned",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "rtl_aligned",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd",
+        "size": 13,
+        "color": "#202020",
+        "align": "center"
+       },
+       {
+        "type": "text",
+        "text": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd",
+        "size": 13,
+        "color": "#202020",
+        "align": "right"
+       },
+       {
+        "type": "text",
+        "text": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd",
+        "size": 13,
+        "color": "#202020",
+        "align": "left"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "rtl_wrap",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "rtl_wrap",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd \u05d0\u05d1\u05d2 \u05d3\u05d4\u05d5 \u05d6\u05d7\u05d8 \u05d9\u05db\u05dc \u05de\u05e0\u05e1",
+        "size": 13,
+        "color": "#202020",
+        "lines": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "rtl_cut",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "rtl_cut",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd \u05d0\u05d1\u05d2 \u05d3\u05d4\u05d5 \u05d6\u05d7\u05d8 \u05d9\u05db\u05dc \u05de\u05e0\u05e1",
+        "size": 13,
+        "color": "#202020",
+        "lines": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "rtl_scroll",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "rtl_scroll",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd \u05d0\u05d1\u05d2 \u05d3\u05d4\u05d5 \u05d6\u05d7\u05d8 \u05d9\u05db\u05dc \u05de\u05e0\u05e1",
+        "size": 13,
+        "color": "#202020",
+        "lines": 1,
+        "scroll": "loop",
+        "scrollPause": 60
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "guest_dj_name",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 150,
+     "height": 132,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "guest_dj_name",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 140,
+       "height": 100
+      },
+      "children": [
+       {
+        "type": "text",
+        "text": "[on {guestDjName}]",
+        "size": 13,
+        "color": "#202020"
+       },
+       {
+        "type": "text",
+        "text": "none {guestDjName}",
+        "size": 13,
+        "color": "#202020"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

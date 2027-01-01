@@ -219,6 +219,12 @@ struct PlexampCompiler {
                 }
                 return { _, _ in .float(constant) }
             }
+            if isPlayer(base), !PlexampSkinInputs.dotted.contains(field) {
+                guard let slot = PlexampSkinInputs.slots[field], !PlexampSkinInputs.undotted.contains(field) else {
+                    throw PlexampSyntaxError(message: "the player has no \(field)", position: position)
+                }
+                return { m, _ in m.inputs.values[slot] }
+            }
             let b = try compile(base)
             return { m, f in PlexampBuiltins.member(b(m, f), field) }
         case .index(let base, let index, _):
@@ -274,6 +280,12 @@ struct PlexampCompiler {
                 return prefix ? lv.get(m, f) : old
             }
         }
+    }
+
+    /// Whether `base` is the `player` of a dotted name (`player.playing`, language.md § *Inputs*), not one of the skin's own.
+    private func isPlayer(_ base: PlexampExpr) -> Bool {
+        guard case .name("player", _) = base, scope.lookup("player") == nil, case .input = machine.binding(for: "player") else { return false }
+        return true
     }
 
     private func compileName(_ name: String, _ position: PlexampSourcePosition) throws -> PlexampEval {

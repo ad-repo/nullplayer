@@ -121,6 +121,10 @@ demos carry none.
   - The playing album is found by its name and artist, so a local file finds its album on a server. `by` the artist means the album's, not a song's guest.
   - `similar` is the server's `/library/metadata/<album>/nearest`, in its order: the same artist's albums are in it. Only Plex has it; elsewhere `state` is 3.
   - The whole library is fetched once per source. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
+- **Plays** (`PlexampPlays`, `l41-inputs.json`): `lastPlayed` counts days by the calendar, so three hours ago can be 1, while `{item.lastPlayed}`
+  says "3 hours ago"; 48 days are "2 months ago" and 330 "a year ago". Measured in 5.1.0-beta.6, with the same albums read alike in both.
+- **A dotted name** (`player.playing`) is the plain input's slot, resolved as the program compiles (`PlexampCompiler.isPlayer`). `player.track.title` is refused, as in Plexamp.
+- **A text that slides is laid out whole**, past its box (`PlexampSceneNode.measure`): cut to it, nothing was left to slide.
 - **A field a `glyphs` or `eachWord` program sets for some letters or words only is 0 in the others**, a colour clear (`PlexampItemProgram.unset`).
   A letter's `scale` scales its share of the line too, from the baseline, and `rotate` turns it about where it stands there.
 - **`minSize` takes the largest whole size that fits**, and a text of one line keeps the baseline and height of its full size.

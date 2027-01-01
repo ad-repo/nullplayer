@@ -413,7 +413,8 @@ final class PlexampScene {
 
 extension PlexampSceneNode {
     fileprivate func measure(width: CGFloat?) -> YGSize {
-        let layout = PlexampText.layout(textWords, textStyle, maxWidth: width)
+        // A text that slides is set whole, however narrow its box: what runs past the box is what there is to slide.
+        let layout = PlexampText.layout(textWords, textStyle, maxWidth: node.properties["scroll"] is String ? nil : width)
         text = layout
         return YGSize(width: Float(width.map { min(layout.size.width, $0) } ?? layout.size.width), height: Float(layout.size.height))
     }

@@ -67,6 +67,25 @@ final class PlexampMotionTests: XCTestCase {
         XCTAssertEqual(at(100, "once"), 0, "once rests at its start")
     }
 
+    /// In a box of a set width it was cut to fit, so there was nothing to slide.
+    func testATextThatSlidesIsSetWhole() throws {
+        func title(_ words: String, _ more: [String: Any]) throws -> PlexampSceneNode {
+            let text: [String: Any] = ["type": "text", "text": words, "size": 20, "style": ["width": 100]].merging(more) { $1 }
+            let json: [String: Any] = ["format": 0, "name": "Slide", "root": ["type": "box", "children": [text]]]
+            let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/slide.json"), name: "Slide", json: json, root: nil))
+            return PlexampScene(skin: skin, tree: try skin.tree(PlexampTreeVariant()).root, size: CGSize(width: 300, height: 300),
+                                content: PlexampSkinContent(), pixelRatio: 1).root.children[0]
+        }
+        let words = "A title much too long for its box"
+        let slides = try title(words, ["scroll": "bounce"]), cut = try title(words, [:])
+        XCTAssertGreaterThan(try XCTUnwrap(slides.text).size.width, 250)
+        XCTAssertEqual(slides.frame.width, 100, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(cut.text).size.width, 100)
+        XCTAssertFalse(try XCTUnwrap(slides.text).startsAtRight(words))
+        let hebrew = "1. \u{5E9}\u{5DC}\u{5D5}\u{5DD} abc"
+        XCTAssertTrue(try XCTUnwrap(title(hebrew, ["scroll": "loop"]).text).startsAtRight(hebrew))
+    }
+
     /// A card turned an eighth about y, seen from 400 points: its far (right) edge drawn shorter.
     func testATurnedCardIsNarrowerOnItsFarSide() throws {
         let json: [String: Any] = ["format": 0, "name": "Turn", "root": [
