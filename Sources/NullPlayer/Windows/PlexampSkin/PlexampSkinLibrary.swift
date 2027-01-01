@@ -76,7 +76,11 @@ final class PlexampSkinLibrary {
 
     /// Notes that the music folder's library, or Plex's, isn't what the lists were made from.
     private func libraryDidChange(isPlex: Bool) {
-        if case .plex? = source { if !isPlex { return } } else if isPlex || source != .local { return }
+        switch source {
+        case .plex?: guard isPlex else { return }      // a Plex server's lists hear of Plex's library only
+        case .local?: guard !isPlex else { return }    // a folder's lists hear of the music folder's only
+        default: return                                // no source, or one with no library to change
+        }
         changedAt = Date()
     }
 
@@ -204,14 +208,18 @@ final class PlexampSkinLibrary {
         return parts.isEmpty && !request.by.isEmpty ? nil : parts.joined(separator: "|")
     }
 
+    /// How many of a whole library's songs the list takes: a folder's all of them, a browsed Plex list the page it has read on to.
+    private func songLimit(of name: String, in source: LibraryBrowserSource) -> Int {
+        if !browsed.contains(name) { return Self.most }
+        if source == .local { return .max }
+        return max(Self.songPage, items[name]?.count ?? 0)
+    }
+
     private func load(_ name: String, _ request: PlexampListRequest, _ onChange: (() -> Void)?) async {
         let playing = playing
         do {
             guard let source else { return }
-            var total: Int?
-            // A folder's songs are all at hand; a list made again is as long as it had got.
-            let songs = !browsed.contains(name) ? Self.most : source == .local ? .max : max(Self.songPage, items[name]?.count ?? 0)
-            let made = try await Self.make(request, playing: playing, picks: picks.map(\.item), from: whole(source), songs: songs) { total = $0 }
+            let made = try await Self.make(request, playing: playing, picks: picks.map(\.item), from: whole(source), songs: songLimit(of: name, in: source))
             guard !Task.isCancelled else { return }
             guard let made else {
                 items[name] = nil
@@ -219,9 +227,9 @@ final class PlexampSkinLibrary {
                 onChange?()
                 return
             }
-            let held = browsed.contains(name) ? made : Array(made.prefix(Self.most))
+            let held = browsed.contains(name) ? made.items : Array(made.items.prefix(Self.most))
             (items[name], covered[name]) = (held, nil)
-            lists[name] = PlexampLibraryList(state: held.isEmpty ? .empty : .ready, entries: held.map(\.entry), length: total ?? made.count, current: Self.place(of: self.playing, in: held) ?? -1)
+            lists[name] = PlexampLibraryList(state: held.isEmpty ? .empty : .ready, entries: held.map(\.entry), length: made.total, current: Self.place(of: self.playing, in: held) ?? -1)
         } catch {
             guard !Task.isCancelled else { return }
             items[name] = nil

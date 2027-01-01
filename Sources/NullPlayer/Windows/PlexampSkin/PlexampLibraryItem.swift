@@ -84,11 +84,10 @@ extension PlexampSkinLibrary {
     // MARK: - What a list holds
 
     /// The entries of a list: the first of its `by` with anything in it, each with the first of its `of`; nil for one that can't be had here.
-    /// `songs`: the most it takes of a whole library's; `total` is told how many that has.
-    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item], from all: [Item], songs: Int = most,
-                     total: (Int) -> Void = { _ in }) async throws -> [Item]? {
+    /// `songs`: the most it takes of a whole library's. `total` is how many the list is in all: its entries, unless the library has more.
+    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item], from all: [Item], songs: Int = most) async throws -> (items: [Item], total: Int)? {
         let current = place(of: playing, in: all).map { all[$0] }
-        if request.similar != nil { return try await plexSimilar(request, to: current, from: all) }
+        if request.similar != nil { return try await plexSimilar(request, to: current, from: all).map { ($0, $0.count) } }
         var made: [Item]?
         for by in request.by.isEmpty ? [""] : request.by {
             for kind in request.of {
@@ -96,7 +95,7 @@ extension PlexampSkinLibrary {
                 if kind == "tracks", by.isEmpty {
                     // In order already, and cut in it: a server's own order is the one its next songs follow on in.
                     guard let whole = try await wholeLibrarySongs(sort: request.sort, most: songs, from: all) else { continue }
-                    if !whole.songs.isEmpty { total(whole.total); return whole.songs }
+                    if !whole.songs.isEmpty { return (whole.songs, whole.total) }
                     found = []
                 } else if kind == "artists", by.isEmpty, let artists = try await plexArtists(from: all) {
                     found = artists
@@ -106,11 +105,12 @@ extension PlexampSkinLibrary {
                     found = try await entries(kind, by: by, playing: playing, current: current, picks: picks, from: all)
                 }
                 guard let found else { continue }
-                made = sorted(found, by: request.sort ?? order(of: kind, by: by, pick: pick(for: kind, in: picks)))
-                if !found.isEmpty { return made }
+                let ordered = sorted(found, by: request.sort ?? order(of: kind, by: by, pick: pick(for: kind, in: picks)))
+                made = ordered
+                if !found.isEmpty { return (ordered, ordered.count) }
             }
         }
-        return made
+        return made.map { ($0, $0.count) }
     }
 
     /// Every song of the library in order, cut to `most`, and how many there are; nil for a source that has no list of them.

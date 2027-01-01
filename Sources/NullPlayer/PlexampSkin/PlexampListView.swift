@@ -68,6 +68,9 @@ struct PlexampListView {
         hold(count: count)
     }
 
+    /// Takes the shelf away: its list is a plain list again, and its rows' size with it.
+    mutating func dropShelf() { (shelf, rowSize) = (nil, nil) }
+
     /// Takes the size of its `browse` rows beside a shelf of the same list.
     mutating func measureRows(pitch: CGFloat, extent: CGFloat) { rowSize = (pitch, extent) }
 
