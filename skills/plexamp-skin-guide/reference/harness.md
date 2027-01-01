@@ -207,7 +207,8 @@ Debugging, there since 5.0.2 at the latest) is off, and nothing here uses port 3
 One-time setup in Plexamp, by hand or by clicks (or a `drag`) posted with `plexamp_click.swift` (it refuses any point
 not on Plexamp's window): open the full-screen player, its ⋯ › Skin… › the picker's ⋯ › Skins Folder… →
 `~/PlexampOracle`, then wear **Oracle**. Never type into Plexamp without a text field or panel focused:
-its keys are shortcuts.
+its keys are shortcuts. The script wears a plain colour first and stops if it doesn't show, and a reference capture without
+its skin's background is `AWAY`, which `qualify` refuses; look at one capture all the same.
 
 1. Put both players in one state: the same album, paused at the same place, the same volume.
 
