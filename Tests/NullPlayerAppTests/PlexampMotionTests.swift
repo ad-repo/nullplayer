@@ -140,6 +140,33 @@ final class PlexampMotionTests: XCTestCase {
         XCTAssertEqual(bases[3] - bases[2], 50, accuracy: 0.51)
     }
 
+    /// A text after a box of a fixed height: the box keeps its size, so the text after it steps from the box's last line
+    /// by its own step, not by the step that went on inside the box.
+    func testAFixedBoxDoesNotPushWhatFollowsIt() throws {
+        func text(_ words: String, _ step: Int?) -> [String: Any] {
+            var t: [String: Any] = ["type": "text", "text": words, "size": 15, "lineHeight": 20]
+            if let step { t["step"] = step }
+            return t
+        }
+        let box: [String: Any] = ["type": "box", "style": ["height": 100], "children": [text("A", nil), text("B", 40)]]
+        let root = try scene(["type": "box", "children": [box, text("C", 30)]])
+        let lines = root.children[0].children + [root.children[1]]
+        let bases = lines.map { $0.frame.minY + $0.text!.firstBaseline }
+        XCTAssertEqual(bases[1] - bases[0], 40, accuracy: 0.51)
+        XCTAssertEqual(bases[2] - bases[1], 30, accuracy: 0.51)
+    }
+
+    /// As Plexamp 5.1.0-beta.6 lays out a probe skin: no other key without a picture of its own takes room.
+    func testAShuffleOrRepeatKeyWithoutChildrenIsAFingertipAcross() throws {
+        func key(_ action: String, _ style: [String: Any] = [:]) -> [String: Any] { ["type": "button", "action": action, "size": 18, "style": style] }
+        let root = try scene(["type": "box", "style": ["alignItems": "flex-start"],
+                              "children": [key("shuffle"), key("repeat"), key("shuffle", ["width": 20]), key("menu")]])
+        for (node, size) in zip(root.children, [CGSize(width: 44, height: 44), CGSize(width: 44, height: 44), CGSize(width: 20, height: 44), .zero]) {
+            XCTAssertEqual(node.frame.width, size.width, accuracy: 0.5)
+            XCTAssertEqual(node.frame.height, size.height, accuracy: 0.5)
+        }
+    }
+
     func testASafeNodeKeepsItsOwnVerticalPadding() throws {
         let root = try scene(["type": "box", "safe": "both", "style": ["flex": 1, "paddingVertical": 40], "children": [["type": "box", "style": ["height": 10]]]], topInset: 28)
         XCTAssertEqual(root.children[0].frame.minY, 68, accuracy: 0.5)

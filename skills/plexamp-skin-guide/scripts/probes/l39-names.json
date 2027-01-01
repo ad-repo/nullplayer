@@ -6,7 +6,7 @@
  },
  "scale": false,
  "landscape": "root",
- "program": "out bool t_player_playing;\nout bool t_player_own;\nout bool t_player_array;\nout bool t_player_color;\nout bool t_player_guest_dj;\nstate float lyricsOn = 7.0;\nvoid main() {\n  t_player_playing = player.playing == playing;\n  t_player_own = lyricsOn == 7.0 && (player.lyricsOn || !player.lyricsOn);\n  t_player_array = player.spectrum[3] == spectrum[3];\n  t_player_color = player.art0 == art0;\n  t_player_guest_dj = player.guestDj == \"\";\n}\n",
+ "program": "out bool t_player_playing;\nout bool t_player_own;\nout bool t_player_array;\nout bool t_player_color;\nout bool t_player_guest_dj;\nstate float lyricsOn = 7.0;\nvoid main() {\n  t_player_playing = player.playing == playing;\n  t_player_own = lyricsOn == 7.0 && float(player.lyricsOn) < 2.0;\n  t_player_array = player.spectrum[3] == spectrum[3];\n  t_player_color = player.art0 == art0;\n  t_player_guest_dj = player.guestDj == \"\";\n}\n",
  "root": {
   "type": "box",
   "fill": "#808080",

@@ -52,6 +52,7 @@
   as wide as the skin asks. Amp Hero, TT Yellow and others keep it below, as they do in Plexamp.
 - **Plexamp skins are laid out more like Plexamp.** Captions no longer drift apart line by line, a skin's own margins count under the
   window's buttons, and a skin with a close key of its own no longer gets a second one. Crossbar's FLAC badge is back beside its caption.
+  Shuffle and repeat are in line with the other keys in twenty-two skins, Kaleido, Tracer and Vinyl among them, where they hung over the edge.
 - **Long titles in Plexamp skins slide.** In many skins a title set to slide was cut with "…" and stood still. Hebrew and Arabic
   slide, and light up as they are sung, from their right (#1392).
 - **Plexamp skins open in place.** A skin that keeps still as its window comes back, from the Dock, from hiding or from

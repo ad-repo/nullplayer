@@ -137,7 +137,10 @@ final class PlexampScene {
             }
             if !padsTop, topInset > 0, Self.clearTopInset(root, inset: topInset) { layout(y, origin: .zero, scene: root) }
             // `step` and `baselineGrid` move texts by margins worked out from this layout; one more lays them out.
-            if PlexampBaselines.adjust(root) { layout(y, origin: .zero, scene: root) }
+            if PlexampBaselines.adjust(root) {
+                layout(y, origin: .zero, scene: root)
+                if PlexampBaselines.adjust(root, settling: true) { layout(y, origin: .zero, scene: root) }
+            }
         }
     }
 
@@ -228,15 +231,17 @@ final class PlexampScene {
             }
             return
         }
+        func sizeUnlessStyled(_ width: Double, _ height: Double) {
+            if [YGUnitUndefined, YGUnitAuto].contains(YGNodeStyleGetWidth(y).unit) { YGNodeStyleSetWidth(y, Float(width)) }
+            if [YGUnitUndefined, YGUnitAuto].contains(YGNodeStyleGetHeight(y).unit) { YGNodeStyleSetHeight(y, Float(height)) }
+        }
         if scene.type == "rating" || scene.type == "spinner" {
             let s = scene.node.number("size", machine: machine) ?? (scene.type == "rating" ? 9 : 22)
             let g = scene.node.number("gap", machine: machine) ?? 2
-            if YGNodeStyleGetWidth(y).unit == YGUnitUndefined || YGNodeStyleGetWidth(y).unit == YGUnitAuto {
-                YGNodeStyleSetWidth(y, Float(scene.type == "rating" ? s * 5 + g * 4 : s))
-            }
-            if YGNodeStyleGetHeight(y).unit == YGUnitUndefined || YGNodeStyleGetHeight(y).unit == YGUnitAuto {
-                YGNodeStyleSetHeight(y, Float(s))
-            }
+            sizeUnlessStyled(scene.type == "rating" ? s * 5 + g * 4 : s, s)
+        } else if scene.type == "button", scene.node.children.isEmpty, ["shuffle", "repeat"].contains(scene.node.properties["action"] as? String) {
+            // The two keys Plexamp draws itself are a fingertip across, whatever their icon's `size` (measured in 5.1.0-beta.6).
+            sizeUnlessStyled(44, 44)
         }
 
         var kids: [PlexampSceneNode] = []

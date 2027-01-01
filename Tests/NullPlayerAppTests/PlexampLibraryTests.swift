@@ -45,6 +45,25 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(read(nil), ["-1", ""])
     }
 
+    func testALocalAlbumsPlaysComeFromItsTracks() {
+        let now = Date(), track = { (count: Int, last: Date?) in LibraryTrack(url: URL(fileURLWithPath: "/\(count).mp3"), title: "t", lastPlayed: last, playCount: count) }
+        XCTAssertEqual(PlexampSkinLibrary.localPlays([track(3, now - 86400), track(5, nil), track(0, now - 3600)]), PlexampPlays(count: 8, last: now - 3600))
+        XCTAssertEqual(PlexampSkinLibrary.localPlays([track(0, nil)]), PlexampPlays(count: 0, last: nil))
+        XCTAssertEqual(PlexampSkinLibrary.localPlays([]), PlexampPlays(count: 0, last: nil))
+    }
+
+    /// The probe's `player_own` cell (l39-names.json): `player.lyricsOn` is the engine's flag, whatever the skin's own `lyricsOn` is.
+    func testThePlayersLyricsFlagIsTheEnginesNotTheSkinsOwn() throws {
+        let machine = try compiled("state float lyricsOn = 7.0;\nout bool engine;\nout bool own;\nvoid main() { engine = player.lyricsOn; own = lyricsOn == 7.0 && float(player.lyricsOn) < 2.0; }")
+        machine.inputs["lyricsOn"] = .bool(false)
+        machine.runMain()
+        XCTAssertFalse(machine["engine"].truth, "down: the engine's flag, not the skin's 7.0 that a dotted lookup would give")
+        XCTAssertTrue(machine["own"].truth)
+        machine.inputs["lyricsOn"] = .bool(true)
+        machine.runMain()
+        XCTAssertTrue(machine["engine"].truth && machine["own"].truth)
+    }
+
     private func compiled(_ program: String) throws -> PlexampMachine {
         try PlexampSkinProgram.makeMachine(program: program, library: nil, settings: [], published: [])
     }

@@ -17,11 +17,12 @@ enum PlexampBaselines {
         n.text.map { n.frame.minY + $0.firstBaseline + CGFloat(max($0.lines.count - 1, 0)) * $0.lineHeight }
     }
 
-    /// Adds the margins; true when any moved, so the caller lays the tree out again.
-    static func adjust(_ root: PlexampSceneNode) -> Bool {
+    /// Adds the margins; true when any moved, so the caller lays the tree out again. `settling`: on that second layout, only the steps
+    /// that missed by a point or more, as what follows a box of a set height isn't pushed by the texts in it.
+    static func adjust(_ root: PlexampSceneNode, settling: Bool = false) -> Bool {
         var moved = false
         func shift(_ n: PlexampSceneNode, by delta: CGFloat) {
-            guard abs(delta) > 0.25, let y = n.yoga else { return }
+            guard abs(delta) > (settling ? 1 : 0.25), let y = n.yoga else { return }
             YGNodeStyleSetMargin(y, YGEdgeTop, PlexampScene.top(y, YGNodeStyleGetMargin) + Float(delta))
             moved = true
         }
@@ -35,7 +36,7 @@ enum PlexampBaselines {
                 var delta: CGFloat = 0
                 if let step = number(n.node.properties["step"]), n.textStyle.lineHeight != nil, let above {
                     delta = above + step - base
-                } else if let (g, top) = grid {
+                } else if !settling, let (g, top) = grid {
                     let b = base - top
                     delta = (b / g).rounded(.up) * g - b
                 }

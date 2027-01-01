@@ -270,7 +270,11 @@ final class PlexampSkinHost {
         // moved, rated, or shifted as the music moves on), from 1 for the first queue seen, so a program that looks the queue over on a change
         // does (Cassette's album sides: never, at 0).
         var hasher = Hasher()
-        for t in engine.playlist[loaded] { hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating) }
+        for t in engine.playlist[loaded] {
+            hasher.combine(t.id); hasher.combine(ratings[t.id]?.rating)
+            // A local file's plays arrive after its first frame (`loadPlays`); a skin that reads them must see that change too.
+            if readsPlays { hasher.combine(plays[t.id]?.count); hasher.combine(plays[t.id]?.last) }
+        }
         let signature = hasher.finalize()
         if signature != queueSignature { queueSignature = signature; queueVersion += 1 }
         machine.inputs["queueVersion"] = .int(queueVersion)

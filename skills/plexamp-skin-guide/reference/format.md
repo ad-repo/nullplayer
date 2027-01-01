@@ -126,6 +126,8 @@ demos carry none.
 - **`when: "beside"` is the listener's setting, `styleBeside` where the queue is**: Crossbar's queue stays below and it still wears its `beside` caption.
 - **The window's round close button** is for a skin with no `close` key in any tree, `below` and the other orientation too; one a `when` hides still
   counts, and one in a part never used doesn't (`PlexampSkin.hasCloseKey`; six probes in 5.1.0-beta.6).
+- **A `shuffle` or `repeat` button without children is 44 by 44 points**, whatever its `size`; a `width` or `height` in its style replaces that side.
+  Any other button without children draws nothing and takes no room (a probe in 5.1.0-beta.6).
 - **Each `step` is from the line above where it ends up** (`PlexampBaselines`), and `safe` adds the inset to the node's own padding, `paddingVertical` too.
 - **A dotted name** (`player.playing`) is the plain input's slot, resolved as the program compiles (`PlexampCompiler.isPlayer`). `player.track.title` is refused, as in Plexamp.
 - **A text that slides is laid out whole**, past its box (`PlexampSceneNode.measure`): cut to it, nothing was left to slide.
