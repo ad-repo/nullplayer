@@ -40,6 +40,8 @@
   or the egg for its own menu; the player's menu is under **NullPlayer** there (#1359).
 - **Winamp Modern skins:** the mute button in Quinto Black CT and GrayZ brings the sound back on the second click, where it stayed
   at 0 (#1412).
+- **The skin you pick last stays.** Picking one while another was still being added or removed could bring back the wrong skin at the next
+  launch, or the built-in player at once. In Audion, Sonique, AIMP, Plexamp and Windows Media Player skins (#1424).
 - **The Equalizer keeps its size under a Plexamp skin.** Docked under the player, it came back as wide as the player after a
   restart (#1429).
 - **Spectrum Analyzer:** the vis_classic mode moves with the music again. In 1.2.0 it showed its background and no bars (#1363).

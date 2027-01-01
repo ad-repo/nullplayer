@@ -63,7 +63,8 @@ struct AudionFaceImporter {
     }
 
     /// Installs a face folder, or every face in a `.zip` (Panic's distribution format), replacing a
-    /// face of the same name. Selects the first face installed and returns them all.
+    /// face of the same name. Selects the first face installed and returns them all; an import the
+    /// caller has cancelled, as a newer pick does, keeps its faces and leaves the selection alone.
     @discardableResult
     func importFaces(from source: URL) async throws -> [AudionInstalledFace] {
         let installed = try await Task.detached(priority: .userInitiated) { [self] in
@@ -83,6 +84,7 @@ struct AudionFaceImporter {
             }
             return installed
         }.value
+        try Task.checkCancellation()
         if let first = installed.first { selection.select(first.name) }
         return installed
     }
@@ -93,10 +95,12 @@ struct AudionFaceImporter {
         return AudionInstalledFace(name: name, url: destination)
     }
 
-    /// Deletes an installed face off the main thread; removing the selected one clears the selection.
-    func removeFace(named name: String) async throws {
+    /// Deletes an installed face off the main thread; removing the selected one clears the selection; returns whether it did.
+    /// On the main actor, as picks are: none can land between that check and what the caller does about it.
+    @discardableResult @MainActor
+    func removeFace(named name: String) async throws -> Bool {
         guard let face = face(named: name) else { throw AudionFaceImportError.notInstalled(name) }
         try await folder.remove(face.url)
-        selection.forget(name)
+        return selection.forget(name)
     }
 }

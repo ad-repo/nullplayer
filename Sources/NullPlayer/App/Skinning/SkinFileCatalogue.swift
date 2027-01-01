@@ -57,13 +57,14 @@ extension SkinFileCatalogue {
     }
 
     /// Deletes an installed skin, every file of its name, off the main thread, all or none (`removeAll`).
-    /// Removing the selected one clears the selection.
-    func removeSkin(named name: String) async throws {
+    /// Removing the selected one clears the selection; returns whether it did.
+    @discardableResult @MainActor
+    func removeSkin(named name: String) async throws -> Bool {
         guard let skin = skin(named: name) else { throw SkinFileCatalogueError.notInstalled(family: Self.family, name: name) }
         let files = Self.skinFiles(named: skin.name, in: folder)
         let folder = folder
         try await Task.detached(priority: .userInitiated) { try folder.removeAll(files) }.value
-        selection.forget(name)
+        return selection.forget(name)
     }
 
     /// Installs `file` under its own name, replacing the skin of that name, once `validate` passes the
