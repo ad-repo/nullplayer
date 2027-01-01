@@ -1548,11 +1548,11 @@ class AppStateManager {
     }
 
     /// Repair classic-mode docked stack geometry if corrupted by cross-mode frame restore.
-    /// Applies only to near-docked center-stack windows directly below main.
+    /// Applies only to near-docked center-stack windows directly below main, and only where
+    /// `WindowManager.repairsClassicStack`.
     private func repairClassicDockedStackWidthsIfNeeded() {
         let wm = WindowManager.shared
-        guard !wm.isRunningModernUI else { return }
-        guard let mainWindow = wm.mainWindowController?.window else { return }
+        guard wm.repairsClassicStack, let mainWindow = wm.mainWindowController?.window else { return }
 
         let windows = wm.visibleCenterStackColumn(routingFeatureWindows: true)
         let repairedFrames = Self.repairClassicCenterStackFrames(
