@@ -379,6 +379,42 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertNil(library.items["mine"], "what the other library held goes")
     }
 
+    /// A library that changed is read again once it has settled, and what a list holds stays until then.
+    func testAChangedLibraryIsReadAgainBehindWhatShows() async throws {
+        let store = MediaLibraryStore.shared, dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        store.close(); store.open(at: dir.appendingPathComponent("library.sqlite"))
+        defer { store.close(); try? FileManager.default.removeItem(at: dir) }
+        func add(_ album: String) {
+            store.upsertTracks([(track: LibraryTrack(url: URL(fileURLWithPath: "/music/\(album).mp3"), title: album, artist: "X", album: album, albumArtist: "X"), sig: nil)])
+        }
+        add("One")
+        let library = PlexampSkinLibrary()
+        library.requests = ["all": try request(["of": "albums"])]
+        library.asked = ["all"]
+        func titles() -> [String]? { library.items["all"]?.map(\.title) }
+        func follow(until done: () -> Bool) async throws {
+            for _ in 0..<200 where !done() {
+                (library.source, library.sourceReadAt) = (.local, Date())
+                library.follow(nil, onChange: nil)
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
+        try await follow { titles() == ["One"] }
+        XCTAssertEqual(titles(), ["One"])
+        add("Two")
+        NotificationCenter.default.post(name: PlexManager.libraryContentDidPreloadNotification, object: nil)
+        XCTAssertNil(library.changedAt, "another source's change")
+        NotificationCenter.default.post(name: MediaLibrary.libraryDidChangeNotification, object: nil)
+        library.follow(nil, onChange: nil)
+        XCTAssertEqual(titles(), ["One"], "not before it has settled")
+        library.changedAt = Date() - PlexampSkinLibrary.settles - 1
+        library.follow(nil, onChange: nil)
+        XCTAssertEqual(library.lists["all"]?.state, .ready, "what it held shows meanwhile")
+        try await follow { titles() == ["One", "Two"] }
+        XCTAssertEqual(titles(), ["One", "Two"])
+    }
+
     func testATrackListHoldsWhileItsSongsChangeWithinAGenre() throws {
         let library = PlexampSkinLibrary()
         library.requests = ["mine": try request(["of": "genres", "by": "track"])]

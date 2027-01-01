@@ -92,6 +92,26 @@ final class PlexampShelfTests: XCTestCase {
         XCTAssertEqual(short.listViews["all"]?.at ?? 0, 3, accuracy: 0.001)
     }
 
+    /// A list up as a shelf and as `browse: true` rows at once has one place: each scrolls it to both its ends, and it stays where it is left.
+    func testAListUpAsAShelfAndAsRowsScrollsToItsEndsByEither() throws {
+        let rows = #", { "type": "repeat", "of": "lists.all", "browse": true, "style": { "width": 300, "height": 500 }, "item": { "type": "box", "style": { "height": 50 } } }"#
+        let stage = try stage(shelf() + rows, entries: 100)
+        func at() -> CGFloat { stage.listViews["all"]?.at ?? -1 }
+        func shown() throws -> [Int] { try draw(stage).children[1].children.compactMap(index) }
+        for _ in 0..<2 { try draw(stage) }
+        stage.browseLibrary(try draw(stage).children[0], by: -1_000_000)
+        for _ in 0..<3 { try draw(stage) }
+        XCTAssertEqual(at(), 99, accuracy: 0.001, "the shelf goes to the last entry")
+        XCTAssertEqual(try shown(), Array(90..<100), "where the rows show their last ones")
+        stage.browseLibrary(try draw(stage).children[1], by: 100)
+        for _ in 0..<3 { try draw(stage) }
+        XCTAssertEqual(at(), 88, accuracy: 0.001, "the rows move at once from their end, two of them")
+        stage.browseLibrary(try draw(stage).children[1], by: 1_000_000)
+        for _ in 0..<3 { try draw(stage) }
+        XCTAssertEqual(at(), 0, accuracy: 0.001)
+        XCTAssertEqual(try shown().first, 0)
+    }
+
     func testAShelfThatStartsAtTheOnePlayingIsThereWheneverItComesUp() throws {
         let stage = try stage(#"{ "type": "box", "when": "=playing", "children": [\#(shelf(#", "start": "current""#))] }"#, entries: 15, current: 5)
         stage.machine.inputs["playing"] = .bool(true)

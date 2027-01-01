@@ -54,6 +54,8 @@ final class PlexampSkinStage {
     /// How far each library list is scrolled, and those the last frame's nodes and program read (`noteLists`).
     var listViews: [String: PlexampListView] = [:]
     var askedLists: Set<String> = []
+    /// The lists the last frame showed as a shelf.
+    var shelvedLists: Set<String> = []
     /// The shelves the last frame had entries for, and those this frame has so far (each scene of a frame places its own).
     var shelvesUp: Set<ObjectIdentifier> = [], shelvesThisFrame: Set<ObjectIdentifier> = []
     /// The entries the last frame drew of each.

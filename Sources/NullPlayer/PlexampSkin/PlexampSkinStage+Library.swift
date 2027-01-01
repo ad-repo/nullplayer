@@ -36,6 +36,7 @@ extension PlexampSkinStage {
             } else if skin.listsReadByProgram.contains(name) { asked.insert(name) }
         }
         askedLists = asked
+        shelvedLists = Set(scenes.compactMap { $0 }.flatMap(\.shelves).compactMap(\.node.shelf).filter { listViews[$0]?.shelf != nil })
         libraryRows = [:]
         for scene in scenes.compactMap({ $0 }) {
             libraryRows.merge(scene.libraryRows) { min($0.lowerBound, $1.lowerBound)..<max($0.upperBound, $1.upperBound) }
@@ -65,8 +66,13 @@ extension PlexampSkinStage {
             let pitch = list.children.count > 1 ? start(list.children[1].frame) - start(first.frame) : length(first.frame)
             guard pitch > 0 else { continue }
             var view = listViews[name] ?? PlexampListView()
-            view.measure(pitch: pitch, extent: length(list.frame), count: content.lists[name]?.entries.count ?? 0)
+            if shelvedLists.contains(name) {
+                view.measureRows(pitch: pitch, extent: length(list.frame))
+            } else {
+                view.measure(pitch: pitch, extent: length(list.frame), count: content.lists[name]?.entries.count ?? 0)
+            }
             listViews[name] = view
+            view = view.asRows
             list.scrolled = view.page < 1 ? (view.share, view.page) : nil
             let by = CGFloat(index) * pitch - view.offset
             for row in list.children { row.move(by: isAcross ? 0 : by, across: isAcross ? by : 0) }
@@ -127,6 +133,6 @@ extension PlexampSkinStage {
         if let name = list.node.shelf {
             // By the step of the one under the pointer, where a list has two.
             if measure(list, as: name) { listViews[name]?.scroll(by: delta) }
-        } else if let name = list.node.libraryList { listViews[name]?.scroll(by: delta) }
+        } else if let name = list.node.libraryList { listViews[name]?.scrollRows(by: delta) }
     }
 }

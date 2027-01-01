@@ -75,8 +75,9 @@ extension PlexampSkinLibrary {
     // MARK: - What a list holds
 
     /// The entries of a list: the first of its `by` with anything in it, each with the first of its `of`; nil for one that can't be had here.
-    /// `songs`: the most it takes of a whole library's.
-    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item], from all: [Item], songs: Int = most) async throws -> [Item]? {
+    /// `songs`: the most it takes of a whole library's; `total` is told how many that has.
+    static func make(_ request: PlexampListRequest, playing: Playing?, picks: [Item], from all: [Item], songs: Int = most,
+                     total: (Int) -> Void = { _ in }) async throws -> [Item]? {
         let current = place(of: playing, in: all).map { all[$0] }
         if request.similar != nil { return try await plexSimilar(request, to: current, from: all) }
         var made: [Item]?
@@ -84,7 +85,12 @@ extension PlexampSkinLibrary {
             for kind in request.of {
                 let found: [Item]?
                 if kind == "tracks", by.isEmpty {
-                    found = try await wholeLibrarySongs(sort: request.sort, most: songs, from: all)
+                    // In order already, and cut in it: a server's own order is the one its next songs follow on in.
+                    guard let whole = try await wholeLibrarySongs(sort: request.sort, most: songs, from: all) else { continue }
+                    if !whole.songs.isEmpty { total(whole.total); return whole.songs }
+                    found = []
+                } else if kind == "artists", by.isEmpty, let artists = try await plexArtists(from: all) {
+                    found = artists
                 } else if let tags = try await plexTags(kind, by: by, playing: playing, current: current, pick: pick(for: kind, in: picks), from: all) {
                     found = tags
                 } else {
@@ -98,9 +104,9 @@ extension PlexampSkinLibrary {
         return made
     }
 
-    /// Every song of the library, cut to `most`; nil for a source that has no list of them.
+    /// Every song of the library in order, cut to `most`, and how many there are; nil for a source that has no list of them.
     // ponytail: Subsonic, Jellyfin and Emby aren't asked for theirs (PLEXAMP_TASKS P80).
-    private static func wholeLibrarySongs(sort: String?, most: Int, from all: [Item]) async throws -> [Item]? {
+    private static func wholeLibrarySongs(sort: String?, most: Int, from all: [Item]) async throws -> (songs: [Item], total: Int)? {
         guard case .localAlbum? = all.first?.playable else { return try await plexSongs(sort: sort, most: most, from: all) }
         return await Task.detached {
             // A song's plays are what `play_events` records: playback writes no others.
@@ -109,7 +115,7 @@ extension PlexampSkinLibrary {
                 let total = plays[t.url.absoluteString]
                 return Item.song(t.toTrack(), year: t.year, rating: t.rating ?? -1, plays: .init(count: total?.count ?? 0, last: total?.last), added: t.dateAdded.timeIntervalSince1970)
             }
-            return leadingSongs(songs, sort: sort, most: most)
+            return (leadingSongs(songs, sort: sort, most: most), songs.count)
         }.value
     }
 

@@ -427,7 +427,7 @@ final class PlexampScene {
         let shelf = node.browsesLibrary ? nil : listViews[name].flatMap { $0.shelf == nil ? nil : $0 }
         let shown: [Int]
         if node.browsesLibrary {
-            shown = Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
+            shown = Array((listViews[name] ?? PlexampListView()).asRows.rows(of: all.count))
         } else if let shelf, node.properties["from"] == nil {
             // Round where the shelf has got to, `count` of them or what of those there are; a hundred without, which fills any window.
             let count = max(0, node.number("count", machine: skin.machine).map { PlexampValue.whole($0) } ?? 100)

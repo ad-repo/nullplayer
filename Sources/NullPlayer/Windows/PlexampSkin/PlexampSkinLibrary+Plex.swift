@@ -50,19 +50,28 @@ extension PlexampSkinLibrary {
         }
     }
 
-    /// The library's songs, `most` of them, in the order asked for.
-    static func plexSongs(sort: String?, most: Int, from all: [Item]) async throws -> [Item]? {
+    /// The library's artists in the server's order, each with its albums at hand: some have none, only songs on others'.
+    static func plexArtists(from all: [Item]) async throws -> [Item]? {
+        guard let (client, library) = plex(all) else { return nil }
+        let manager = PlexManager.shared, byArtist = Dictionary(grouping: all) { $0.plexArtist ?? "" }
+        let artists = manager.isContentPreloaded && !manager.cachedArtists.isEmpty ? manager.cachedArtists : try await client.fetchAllArtists(libraryID: library)
+        return artists.map { .group(.artist, $0.title, of: byArtist[$0.id] ?? [], id: "artist|\($0.id)") }
+    }
+
+    /// The library's songs, `most` of them from `offset` on, in the order asked for, and how many it has.
+    static func plexSongs(sort: String?, offset: Int = 0, most: Int, from all: [Item]) async throws -> (songs: [Item], total: Int)? {
         guard let (client, library) = plex(all) else { return nil }
         let order = ["added": "addedAt:desc", "played": "lastViewedAt:desc", "title": "titleSort", "year": "year", "rating": "userRating:desc",
                      "plays": "viewCount:desc", "random": "random"][sort ?? "title"]
-        return try await client.fetchTracks(libraryID: library, sort: order, limit: most).compactMap { song in
+        let (tracks, total) = try await client.fetchTracks(libraryID: library, sort: order, offset: offset, limit: most)
+        return (tracks.compactMap { song in
             PlexManager.shared.convertToTrack(song).map {
                 var item = Item.song($0, year: song.parentYear, rating: song.userRating.map { Int($0) } ?? -1, plays: .init(count: song.viewCount ?? 0, last: song.lastViewedAt))
                 // Sorted again by the list, so by the server's own title sort, which it put them in.
                 item.sortTitle = song.titleSort
                 return item
             }
-        }
+        }, total)
     }
 }
 
