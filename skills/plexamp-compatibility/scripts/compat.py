@@ -163,7 +163,8 @@ def engine_names(folders=ENGINE):
     """{kind: names} as the engine's source spells them out: a node or an action where it is dispatched on
     (`lyrics` is an input as well), the rest anywhere, a record's members as `head.member`."""
     names, nodes, actions = set(), set(), set()
-    records = {"PlexampSkinContent.swift": ("item", "queue"), "PlexampSkinStage.swift": ("nodes", "self")}
+    records = {"PlexampSkinContent.swift": ("item", "queue"), "PlexampSkinStage.swift": ("nodes", "self"), "PlexampLyrics.swift": ("item",),
+               "PlexampLibraryList.swift": ("item",), "PlexampPlays.swift": ("item", "queue"), "PlexampSkinInputs.swift": ("player",)}
     files = [p for folder in folders for p in sorted(folder.rglob("*.swift"))]
     if not files:
         raise Unusable(f"no engine source in {folders[0]}")
@@ -172,11 +173,11 @@ def engine_names(folders=ENGINE):
         names.update(re.findall(r'"([A-Za-z_][\w.]*)"', source))
         cases = {n for line in re.findall(r"\bcase [^:\n]*", source) for n in re.findall(r'"(\w+)"', line)}
         if path.name == "PlexampRenderer.swift": nodes |= cases
-        if path.name == "PlexampAction.swift": actions |= cases
-        nodes.update(re.findall(r'\btype == "(\w+)"', source))
+        if path.name in ("PlexampAction.swift", "PlexampSkinLibrary+Places.swift"): actions |= cases
+        nodes.update(re.findall(r'(?:\btype|"type"\] as\? String) == "(\w+)"', source))
         blocks = [((head,), body) for head, body in re.findall(r'\("(\w+)", \.record\(\[(.*?)\]\)', source, re.S)]
         if path.name in records:
-            blocks += [(records[path.name], body) for body in re.findall(r"\.record\(\[(.*?)\]\)", source, re.S)]
+            blocks += [(records[path.name], body) for body in re.findall(r"(?:\.record\(|\breturn )\[(.*?)\](?:\)|\.merging|\n)", source, re.S)]
         for heads, body in blocks:
             names.update(f"{h}.{m}" for h in heads for m in re.findall(r'"(\w+)":', body))
     return {"node": nodes, "action": actions, "": names}
@@ -385,7 +386,11 @@ def selftest():
         (pathlib.Path(folder) / "PlexampAction.swift").write_text('switch text {\ncase "toggle": x\n}\n')
         (pathlib.Path(folder) / "Inputs.swift").write_text(
             '("track", .record(["title": .string("")]))\n// "player.still"\nlet x = ["playing", "rating", "album", "lyrics", "lower", "ease", "prev"]\n')
+        (pathlib.Path(folder) / "PlexampPlays.swift").write_text('return ["plays": .int(count),\n "lastPlayed": .int(0)]\n}')
+        (pathlib.Path(folder) / "PlexampLibraryList.swift").write_text('return .record([\n"year": .int(1),\n].merging(plays ? x : [:]) { $1 })')
+        (pathlib.Path(folder) / "PlexampSkinExpansion.swift").write_text('let keys = node["type"] as? String == "poster" ? a : b')
         names = engine_names([pathlib.Path(folder)])
+        assert {"item.plays", "queue.lastPlayed", "item.year"} <= names[""] and "poster" in names["node"], names
     text = '{"type": "box", "fill": "=playing ? skin.ease(1.0, 2.0) : 0.0"}'
     status = {n: s for s, _, _, _, n in gap_rows(found, names, text, {"action open": "ours"}, {})}
     assert status == {"playing": "covered", "track.title": "unproven", "album.rating": "missing", "player.still": "missing",

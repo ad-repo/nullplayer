@@ -1,0 +1,1125 @@
+{
+ "format": 0,
+ "name": "Reference inputs",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "program": "bool near(float a, float b) { return abs(a - b) < 0.006; }\nout bool t_clock;\nout bool t_presence;\nout bool t_tilt;\nout bool t_pull;\nout bool t_screen;\nout bool t_track_place;\nout bool t_seeking;\nout bool t_rating_style;\nout bool t_modes;\nout bool t_seek_style;\nout bool t_skips;\nout bool t_volume_control;\nout bool t_transport;\nout bool t_queue_controls;\nout bool t_output;\nout bool t_quality;\nout bool t_source;\nout bool t_file;\nout bool t_bands;\nout bool t_bands_smoothed;\nout bool t_beats;\nout bool t_levels;\nout bool t_peaks;\nout bool t_waves;\nout bool t_fft;\nout bool t_chroma;\nout bool t_palette;\nout bool t_palette_artist;\nout bool t_art_shape;\nout bool t_art_id;\nout bool t_queue_place;\nout bool t_queue_loaded;\nout bool t_queue_moves;\nout bool t_queue_swipe;\nout bool t_queue_side;\nout bool t_no_room;\nout bool t_no_adder;\nout bool t_no_party;\nout bool t_plays_playing;\nout bool t_palette_first;\nout bool t_lyric_line;\nout bool t_track_numbers;\nout bool t_battery;\nout bool t_dial_still;\nout bool t_drag_none;\nout bool t_drag_places;\nout bool t_queue_words;\nout bool t_queue_ids;\nout bool t_queue_rating;\nout bool t_fn_art;\nout bool t_fn_changed;\nout bool t_fn_decay;\nout bool t_fn_fling;\nout bool t_fn_spring;\nout bool t_fn_snap;\nvoid main() {\n  t_clock = dt >= 0.0 && dt < 1.0 && realDt >= 0.0 && realDt < 1.0 && realTime > 0.0 && frame >= 0 && changed >= 0.0;\n  t_presence = idle >= 0.0 && awake >= 0.0 && awake <= 1.0 && opens >= 0;\n  t_tilt = (tiltX == 0.0 || !(tiltX == 0.0)) && (tiltY == 0.0 || !(tiltY == 0.0));\n  t_pull = pull == 0.0;\n  t_screen = !tv && (dark || !dark) && !hasGrabber;\n  t_track_place = duration >= 0.0 && progress >= 0.0 && progress <= 1.0 && (buffering || !buffering);\n  t_seeking = scrubbing == 0.0 && seekTap == 0.0 && seed >= 0.0 && seed <= 1.0;\n  t_rating_style = ratingStyle >= 0 && ratingStyle <= 2;\n  t_modes = (shuffled || !shuffled) && (eq || !eq) && (muted || !muted) && dj == 0.0;\n  t_seek_style = seekStyle >= 0 && seekStyle <= 2;\n  t_skips = skipBackSecs > 0.0 && skipForwardSecs > 0.0 && (skipShown || !skipShown);\n  t_volume_control = volumeControl >= 0 && volumeControl <= 2;\n  t_transport = playPauseControl >= 0 && playPauseControl <= 2 && previousControl >= 0 && previousControl <= 2 && nextControl >= 0 && nextControl <= 2 && seekControl >= 0 && seekControl <= 2;\n  t_queue_controls = shuffleControl >= 0 && shuffleControl <= 2 && repeatControl >= 0 && repeatControl <= 2 && playNextControl >= 0 && playNextControl <= 2 && addToQueueControl >= 0 && addToQueueControl <= 2;\n  t_output = (mesh || !mesh) && rooms >= 0 && (casting || !casting) && (remote || !remote);\n  t_quality = quality >= 0 && quality <= 4 && length(float4(qualityColor)) >= 0.0;\n  t_source = source >= 0 && source <= 3 && sourceImage >= 0 && sourceImage <= 2 && sourceImageId >= 0;\n  t_file = sampleRate >= 0.0 && bitDepth >= 0 && bitDepth <= 32 && bitrate >= 0.0 && channels >= 0 && (lossless || !lossless);\n  t_bands = bass >= 0.0 && mid >= 0.0 && treb >= 0.0 && vol >= 0.0;\n  t_bands_smoothed = bass_att >= 0.0 && mid_att >= 0.0 && treb_att >= 0.0 && vol_att >= 0.0;\n  t_beats = (beat || !beat) && (bass_beat || !bass_beat) && (mid_beat || !mid_beat) && (treb_beat || !treb_beat);\n  t_levels = levelL >= 0.0 && levelR >= 0.0 && (overload || !overload) && peakmax >= 0.0;\n  t_peaks = peaks[3] >= 0.0 && peaks[3] <= 1.0;\n  t_waves = abs(waveL[5]) <= 1.0 && abs(waveR[5]) <= 1.0;\n  t_fft = fft[4] >= 0.0 && fft[4] <= 1.0;\n  t_chroma = chroma[0] >= 0.0 && chroma[0] <= 1.0 && bassChroma[0] >= 0.0 && bassChroma[0] <= 1.0;\n  t_palette = length(float4(art3)) >= 0.0 && length(float4(artAccent)) >= 0.0;\n  t_palette_artist = length(float4(artist0)) >= 0.0 && length(float4(artist3)) >= 0.0 && length(float4(artistAccent)) >= 0.0;\n  t_art_shape = artAspect > 0.0 && artistAspect > 0.0;\n  t_art_id = artId >= 0 && artistArtId >= 0 && (artCurrent || !artCurrent) && (artistArtCurrent || !artistArtCurrent);\n  t_queue_place = queuePosition >= 0 && queueLength >= queuePosition;\n  t_queue_loaded = queueLoadedAhead >= 0 && queueLoadedBehind >= 0 && queueVersion >= 0 && queueScroll >= 0.0;\n  t_queue_moves = queueMoves >= 0.0 && abs(queueStep) <= 1.0 && (nextSameAlbum || !nextSameAlbum);\n  t_queue_swipe = queueOffset == 0.0 && queueDrag == 0.0 && queueSwiped == 0.0;\n  t_queue_side = (beside || !beside) && queueAt >= 0 && queueAt <= 2;\n  t_no_room = listenTogether == 0 && roomState == 0 && roomListeners == 0 && roomMode == 0 && !roomHostImage && roomListenerFaces == 0;\n  t_no_adder = !addedByImage && !addedByMe && track.addedBy == \"\" && track.dj == \"\" && !byDj;\n  t_no_party = partyGuests == 0 && poolSongs == 0 && poolPeople == 0 && !partyQr;\n  t_plays_playing = plays >= 0 && (playing || !playing);\n  t_palette_first = length(float4(art0)) >= 0.0;\n  t_lyric_line = line >= -1 && linep >= 0.0 && linep <= 1.0 && lineAge >= 0.0;\n  t_track_numbers = track.number >= 0.0 && track.disc >= 0.0;\n  t_battery = battery >= 0.0 && battery <= 1.0 && (charging || !charging) && (hasBattery || !hasBattery);\n  t_dial_still = dialTouch == 0.0 && dialTick == 0.0 && abs(dialTurn) >= 0.0 && dialAt >= 0.0 && abs(dialDir) <= 1.0;\n  t_drag_none = !drag.held && !drag.ended && drag.id == 0 && !(drag.node == nodes.clock);\n  t_drag_places = length(drag.pos) >= 0.0 && length(drag.start) >= 0.0 && length(drag.uv) >= 0.0 && length(drag.velocity) >= 0.0;\n  t_queue_words = queuePosition < 1 || (queue[queuePosition - 1].title == track.title && queue[queuePosition - 1].artist == track.artist && queue[queuePosition - 1].album == track.album && queue[queuePosition - 1].addedBy == \"\");\n  t_queue_ids = (queuePosition < 1 || queuePosition >= queueLength || (queue[queuePosition - 1].albumId == queue[queuePosition].albumId) == (queue[queuePosition - 1].album == queue[queuePosition].album)) && (queuePosition < 1 || queuePosition >= queueLength || (queue[queuePosition - 1].artistId == queue[queuePosition].artistId) == (queue[queuePosition - 1].artist == queue[queuePosition].artist));\n  t_queue_rating = queue[queuePosition - 1].rating >= -1.0 && queue[queuePosition - 1].rating <= 10.0;\n  t_fn_art = skin.lum(skin.art(0.5, 0.5)) >= 0.0 && skin.lum(skin.art(0.5, 0.5)) <= 1.0 && skin.lum(skin.artArea(0.0, 0.0, 1.0, 1.0)) >= 0.0 && skin.lum(skin.artArea(0.0, 0.0, 1.0, 1.0)) <= 1.0;\n  t_fn_changed = skin.changed(realTime);\n  t_fn_decay = near(skin.decay(1.0, 0.9), 1.0);\n  t_fn_fling = near(skin.fling(0.0, 2.0), 0.0);\n  t_fn_spring = abs(skin.spring(1.0, 100.0, 20.0)) <= 2.0;\n  t_fn_snap = near(skin.snap(1.0, 4), 1.0) && near(skin.snap(0.02, 4), 0.0);\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "clock",
+    "fill": "=t_clock ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "clock",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "presence",
+    "fill": "=t_presence ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "presence",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "tilt",
+    "fill": "=t_tilt ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "tilt",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "pull",
+    "fill": "=t_pull ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "pull",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "screen",
+    "fill": "=t_screen ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "screen",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "track_place",
+    "fill": "=t_track_place ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "track_place",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "seeking",
+    "fill": "=t_seeking ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "seeking",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "rating_style",
+    "fill": "=t_rating_style ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "rating_style",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "modes",
+    "fill": "=t_modes ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "modes",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "seek_style",
+    "fill": "=t_seek_style ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "seek_style",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "skips",
+    "fill": "=t_skips ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "skips",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "volume_control",
+    "fill": "=t_volume_control ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "volume_control",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "transport",
+    "fill": "=t_transport ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "transport",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_controls",
+    "fill": "=t_queue_controls ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_controls",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "output",
+    "fill": "=t_output ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "output",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "quality",
+    "fill": "=t_quality ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "quality",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "source",
+    "fill": "=t_source ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "source",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "file",
+    "fill": "=t_file ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "file",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "bands",
+    "fill": "=t_bands ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "bands",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "bands_smoothed",
+    "fill": "=t_bands_smoothed ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "bands_smoothed",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "beats",
+    "fill": "=t_beats ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "beats",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "levels",
+    "fill": "=t_levels ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "levels",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "peaks",
+    "fill": "=t_peaks ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "peaks",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "waves",
+    "fill": "=t_waves ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "waves",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fft",
+    "fill": "=t_fft ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fft",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "chroma",
+    "fill": "=t_chroma ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "chroma",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "palette",
+    "fill": "=t_palette ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "palette",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "palette_artist",
+    "fill": "=t_palette_artist ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "palette_artist",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "art_shape",
+    "fill": "=t_art_shape ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "art_shape",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "art_id",
+    "fill": "=t_art_id ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "art_id",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_place",
+    "fill": "=t_queue_place ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_place",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_loaded",
+    "fill": "=t_queue_loaded ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_loaded",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_moves",
+    "fill": "=t_queue_moves ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_moves",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_swipe",
+    "fill": "=t_queue_swipe ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_swipe",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_side",
+    "fill": "=t_queue_side ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_side",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "no_room",
+    "fill": "=t_no_room ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "no_room",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "no_adder",
+    "fill": "=t_no_adder ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "no_adder",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "no_party",
+    "fill": "=t_no_party ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "no_party",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "plays_playing",
+    "fill": "=t_plays_playing ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "plays_playing",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "palette_first",
+    "fill": "=t_palette_first ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "palette_first",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lyric_line",
+    "fill": "=t_lyric_line ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lyric_line",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "track_numbers",
+    "fill": "=t_track_numbers ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "track_numbers",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "battery",
+    "fill": "=t_battery ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "battery",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "dial_still",
+    "fill": "=t_dial_still ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "dial_still",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "drag_none",
+    "fill": "=t_drag_none ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "drag_none",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "drag_places",
+    "fill": "=t_drag_places ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "drag_places",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_words",
+    "fill": "=t_queue_words ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_words",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_ids",
+    "fill": "=t_queue_ids ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_ids",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "queue_rating",
+    "fill": "=t_queue_rating ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "queue_rating",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fn_art",
+    "fill": "=t_fn_art ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fn_art",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fn_changed",
+    "fill": "=t_fn_changed ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fn_changed",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fn_decay",
+    "fill": "=t_fn_decay ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fn_decay",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fn_fling",
+    "fill": "=t_fn_fling ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fn_fling",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fn_spring",
+    "fill": "=t_fn_spring ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fn_spring",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "fn_snap",
+    "fill": "=t_fn_snap ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "fn_snap",
+      "size": 9,
+      "color": "#000000",
+      "style": {}
+     }
+    ]
+   }
+  ]
+ }
+}

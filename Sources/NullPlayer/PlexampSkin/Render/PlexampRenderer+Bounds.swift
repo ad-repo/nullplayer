@@ -15,6 +15,21 @@ extension PlexampRenderer {
         return node.type == "box" || !sets(node, "fill")
     }
 
+    /// Whether a node's shadow takes the node along as it falls: one that paints with a single drawing, a fill or a stroke or an
+    /// icon, and blends with nothing. Art, a shader, a slider and a group cast theirs apart (measured in Plexamp 5.1.0-beta.6,
+    /// `probes/shadow.json` and `probes/knobs.json`).
+    static func fallsWithShadow(_ node: PlexampNode) -> Bool {
+        guard node.children.isEmpty, !sets(node, "blend"), !sets(node, "backdropBlur") else { return false }
+        let paints = ["fill", "stroke"].filter { sets(node, $0) }.count
+        switch node.type {
+        case "text", "icon", "spinner": return paints == 0
+        case "box": return paints == 1
+        case "path": return paints <= 1
+        case "button": return !["shuffle", "repeat"].contains(node.properties["action"] as? String) && paints + (sets(node, "icon") ? 1 : 0) == 1
+        default: return false
+        }
+    }
+
     /// Whether a `particles` node paints its particles and nothing else.
     static func onlyParticles(_ node: PlexampNode) -> Bool {
         node.children.isEmpty && !["fill", "stroke", "blur", "backdropBlur"].contains { sets(node, $0) }

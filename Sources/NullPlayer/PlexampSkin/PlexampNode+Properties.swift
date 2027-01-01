@@ -78,6 +78,8 @@ extension PlexampNode {
                 if name.hasPrefix("item.") {
                     guard case .record(let fields)? = entry else { return "" }
                     let field = String(name.dropFirst(5))
+                    // A program's number, blank as words in Plexamp.
+                    if field == "rel" { return "" }
                     // `{item.lastPlayed}` is words, where a program's is days.
                     return (fields[field + ".words"] ?? fields[field])?.text ?? ""
                 }

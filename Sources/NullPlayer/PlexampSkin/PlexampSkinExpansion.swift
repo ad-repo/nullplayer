@@ -46,6 +46,17 @@ final class PlexampNode {
     /// way): found once, when the node is built, as the properties never change after that.
     let readsItemAt: Bool
     let readsItemSwipe: Bool
+    /// Whether this node or a child reads `disabled`, and so draws that state itself.
+    let readsDisabled: Bool
+
+    private static func mentions(_ word: String, _ v: Any) -> Bool {
+        switch v {
+        case let s as String: return s.range(of: "\\b\(word)\\b", options: .regularExpression) != nil
+        case let d as [String: Any]: return d.values.contains { mentions(word, $0) }
+        case let a as [Any]: return a.contains { mentions(word, $0) }
+        default: return false
+        }
+    }
 
     init(type: String, properties: [String: Any], style: [String: Any], children: [PlexampNode],
          item: PlexampNode?, blocks: [String: [String: Any]], when: [String]) {
@@ -59,6 +70,7 @@ final class PlexampNode {
         func props(_ text: String) -> Bool { properties.values.contains { ($0 as? String)?.contains(text) == true } }
         readsItemAt = props("item.at") || children.contains { $0.readsItemAt }
         readsItemSwipe = props("item.swipe") || children.contains { $0.readsItemSwipe }
+        readsDisabled = Self.mentions("disabled", [properties, blocks, when]) || children.contains { $0.readsDisabled }
     }
 
     /// A `particles` node's or a text's `glyphs` item program, compiled the first time it draws; nil if it doesn't.

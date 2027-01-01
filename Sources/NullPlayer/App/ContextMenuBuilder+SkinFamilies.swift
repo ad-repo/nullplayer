@@ -450,6 +450,8 @@ extension ContextMenuBuilder {
                          isOn: UserDefaults.standard.bool(forKey: PlexampSkinHost.besideKey)),
             skinMenuItem("Light Theme", #selector(MenuActions.togglePlexampLightTheme),
                          isOn: UserDefaults.standard.bool(forKey: PlexampSkinHost.lightThemeKey)),
+            skinMenuItem("Skin Sounds", #selector(MenuActions.togglePlexampSkinSounds),
+                         isOn: UserDefaults.standard.bool(forKey: PlexampSkinSounds.key)),
             PlexampSkinShapeMenu.item(),
             PlexampSkinSettingsMenu.item(),
             removeSkinItem(for: .plexamp),

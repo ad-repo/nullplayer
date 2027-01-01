@@ -1,6 +1,6 @@
 import CoreGraphics
 import Foundation
-// paclick <x> <y> [scroll dy | drag x y [x y ...]]: a click (or a scroll, or a drag on through each point) at a
+// paclick <x> <y> [scroll dy [dx] | drag x y [x y ...]]: a click (or a scroll, or a drag on through each point) at a
 // screen point, posted only when that point is on
 // Plexamp's frontmost window, so nothing lands in another app.
 let x = Double(CommandLine.arguments[1])!, y = Double(CommandLine.arguments[2])!
@@ -28,7 +28,8 @@ if CommandLine.arguments.count > 3, CommandLine.arguments[3] == "drag" {
     path.forEach(refuseUnlessOnPlexamp)
 }
 if CommandLine.arguments.count > 4, CommandLine.arguments[3] == "scroll" {
-    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(CommandLine.arguments[4])!, wheel2: 0, wheel3: 0)!
+    let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(CommandLine.arguments[4])!,
+                    wheel2: CommandLine.arguments.count > 5 ? Int32(CommandLine.arguments[5])! : 0, wheel3: 0)!
     e.location = p; e.post(tap: .cghidEventTap); exit(0)
 }
 CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)

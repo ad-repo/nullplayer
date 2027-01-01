@@ -35,7 +35,11 @@ extension PlexampSkinMainView {
             drawFrame()
             return
         }
+        if !n.isDisabled, n.type == "button" { sounds.play("sound", of: n.node) }
         switch n.type {
+        // A disabled slider isn't dragged; a key is, if it sits on a dial or is a queue row's, and only its tap does nothing.
+        case "seek" where n.isDisabled, "seekprint" where n.isDisabled:
+            return
         case _ where n.node.scrollBarList != nil:
             let grip = n.thumbGrip(at: p)
             gesture = .scrollBar(h, grip: grip)
@@ -43,6 +47,8 @@ extension PlexampSkinMainView {
         case "seek", "seekprint":
             gesture = .seek(h)
             host.scrubPosition = share(p, in: n)
+        case "volume" where n.node.properties["knob"] as? Bool == true:
+            gesture = .knob(h, last: viewPoint(event), isTurning: false)
         case "volume":
             gesture = .volume(h)
             host.setVolume(share(p, in: n))
@@ -67,6 +73,10 @@ extension PlexampSkinMainView {
             host.scrubPosition = share(h.local(v), in: h.node)
         case .volume(let h):
             host.setVolume(share(h.local(v), in: h.node))
+        case .knob(let h, let last, let isTurning):
+            guard isTurning || isDrag(to: v) else { break }
+            if isTurning { host.setVolume(host.volume + Double((h.skin(last).y - h.skin(v).y) / Self.knobTravel)) }
+            gesture = .knob(h, last: v, isTurning: true)
         case .dial(let h, let last, let isTurning):
             // The way to being a drag isn't turned (measured in Plexamp 5.1.0-beta.6).
             guard isTurning || isDrag(to: v) else { break }
@@ -116,6 +126,9 @@ extension PlexampSkinMainView {
     /// Points a press must move before it is a drag rather than a tap. Not from the spec: the first move taken as one.
     private static let dragPoints: CGFloat = 3
 
+    /// The skin's points a knob is dragged up for the whole of the volume, whatever its size (measured in Plexamp 5.1.0-beta.6).
+    private static let knobTravel: CGFloat = 200
+
     /// Whether a press has moved far enough to be a drag rather than a tap.
     private func isDrag(to v: NSPoint) -> Bool { pressedAt.map { hypot(v.x - $0.x, v.y - $0.y) >= Self.dragPoints } ?? false }
 
@@ -131,8 +144,15 @@ extension PlexampSkinMainView {
             dialTurned += d
             let whole = dialTurned.rounded(.towardZero)
             dialTurned -= whole
-            if whole != 0 { host.turnDial(dial, by: whole, machine, previews: true) }
+            if whole != 0 { turn(dial, by: whole, machine, previews: true) }
         }
+    }
+
+    /// Turns a dial by whole steps and sounds them: its `soundEnd` where they come to an end, or its `sound`.
+    // ponytail: a step pressed on past the end sounds the end again, not heard in Plexamp.
+    private func turn(_ dial: PlexampDial, by steps: Double, _ machine: PlexampMachine, previews: Bool) {
+        let isAtEnd = host.turnDial(dial, by: steps, machine, previews: previews)
+        sounds.play(isAtEnd && dial.node.properties["soundEnd"] != nil ? "soundEnd" : "sound", of: dial.node)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -143,6 +163,7 @@ extension PlexampSkinMainView {
             change { [weak self] _ in self?.dialTurned = 0 }
             drawFrame()
         }
+        if case .key(let h) = gesture, !h.node.isDisabled { sounds.play("soundUp", of: h.node.node) }
         switch gesture {
         case .shape:
             releaseShape(event)
@@ -201,8 +222,9 @@ extension PlexampSkinMainView {
 
     /// A key let go over itself: its action, or its `onTap` for a node with a role.
     func activate(_ n: PlexampSceneNode, at p: CGPoint, viewPoint: NSPoint) {
+        guard !n.isDisabled else { return }
         if PlexampRatingWidget.isOne(n) {
-            if let star = PlexampRatingWidget.star(at: p, in: n.frame) { perform(.setRating(star * 2)) }
+            if let star = PlexampRatingWidget.star(at: p, in: n.frame, scale: shown?.layout.scale ?? 1) { perform(.setRating(star * 2)) }
             return
         }
         if n.node.properties["role"] as? String == "button" {
@@ -260,7 +282,10 @@ extension PlexampSkinMainView {
         case "volume":
             if step != 0 { host.setVolume(host.volume + step / 32) }
         case _ where dial != nil:
-            if step != 0, let dial { change { [host] in host.turnDial(PlexampDial(dial.node), by: step, $0.machine, previews: false) } }
+            // A sideways scroll steps as the dial's `reverse` says, an up and down one doesn't (measured in Plexamp 5.1.0-beta.6).
+            let across = event.scrollingDeltaX, isAcross = abs(across) > abs(event.scrollingDeltaY)
+            let turned = isAcross ? (across > 0 ? 1 : -1) * (dial?.node.properties["reverse"] as? Bool == true ? -1 : 1) : step
+            if turned != 0, let dial { change { [weak self] in self?.turn(PlexampDial(dial.node), by: turned, $0.machine, previews: false) } }
         case _ where list != nil:
             // One that goes across takes no up and down (measured in Plexamp 5.1.0-beta.6).
             if let list {

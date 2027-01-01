@@ -10,11 +10,13 @@ enum PlexampBaselines {
     private static func number(_ v: Any?) -> CGFloat? { (v as? NSNumber).map { CGFloat($0.doubleValue) } }
 
     private static func first(_ n: PlexampSceneNode) -> CGFloat? {
-        n.text.map { n.frame.minY + $0.firstBaseline }
+        guard n.type == "text" else { return nil }
+        let text = n.textLayout
+        return n.frame.minY + text.inset(in: n.frame.height) + text.firstBaseline
     }
 
     private static func last(_ n: PlexampSceneNode) -> CGFloat? {
-        n.text.map { n.frame.minY + $0.firstBaseline + CGFloat(max($0.lines.count - 1, 0)) * $0.lineHeight }
+        first(n).map { $0 + CGFloat(max(n.textLayout.lines.count - 1, 0)) * n.textLayout.lineHeight }
     }
 
     /// Adds the margins; true when any moved, so the caller lays the tree out again. `settling`: on that second layout, only the steps

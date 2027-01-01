@@ -1,0 +1,62 @@
+import CoreGraphics
+import Foundation
+
+/// What a `feedback` node with `settle` read for a frame: while it stays the same, nothing the node reads has changed.
+struct PlexampSettleReading: Equatable {
+    struct Part: Equatable {
+        let frame: CGRect
+        let words: String
+        let entry: PlexampValue?
+    }
+    let values: [PlexampValue]
+    let parts: [Part]
+    let cover: ObjectIdentifier?
+}
+
+/// skins.md § `feedback`: `settle: 3` holds its last frame once 3 seconds have passed since anything it reads last changed.
+extension PlexampRenderer {
+    /// Whether `n` holds its last frame now.
+    func isSettled(_ n: PlexampSceneNode, key: String) -> Bool {
+        guard let seconds = num(n, "settle"), seconds > 0 else { return false }
+        let names = effects.settleNames[ObjectIdentifier(n.node)] ?? settleNames(n.node)
+        effects.settleNames[ObjectIdentifier(n.node)] = names
+        var parts: [PlexampSettleReading.Part] = []
+        func add(_ m: PlexampSceneNode) {
+            parts.append(.init(frame: m.frame, words: m.textWords, entry: m.entry))
+            m.children.forEach(add)
+        }
+        add(n)
+        let reading = PlexampSettleReading(values: names.map { machine[$0] }, parts: parts, cover: content.cover.map(ObjectIdentifier.init))
+        let now = machine.inputs["realTime"].number
+        guard let last = effects.settling[key], last.reading == reading, last.since <= now else {
+            effects.settling[key] = (reading, now)
+            return false
+        }
+        return now - last.since >= seconds
+    }
+
+    /// The variables and inputs that `node`, what is in it, its shaders and the functions they call mention.
+    private func settleNames(_ node: PlexampNode) -> [String] {
+        var found: Set<String> = [], isSeen: Set<String> = []
+        func scan(_ text: String, _ pattern: String) {
+            for match in text.matches(of: try! Regex(pattern, as: (Substring, Substring).self)) { take(String(match.output.1)) }
+        }
+        func take(_ name: String) {
+            guard isSeen.insert(name).inserted else { return }
+            if machine.binding(for: name) != nil { found.insert(name) }
+            if let function = machine.functionSources[name] { scan("\(function.body)", #"name\("(\w+)""#) }
+        }
+        func walk(_ v: Any) {
+            switch v {
+            case let s as String:
+                scan(s, #"\b([A-Za-z_]\w*)"#)
+                if let source = skin.package.shaders[s] { scan(source, #"\b([A-Za-z_]\w*)"#) }
+            case let d as [String: Any]: d.values.forEach(walk)
+            case let a as [Any]: a.forEach(walk)
+            default: break
+            }
+        }
+        node.visit { walk([$0.properties, $0.blocks, $0.when]) }
+        return found.sorted()
+    }
+}

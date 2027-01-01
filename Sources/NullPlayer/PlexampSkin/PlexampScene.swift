@@ -29,6 +29,10 @@ final class PlexampSceneNode {
     /// Two flags, as the list's is set every frame and the screen's once: neither may overwrite the other.
     var outOfList = false, outOfScreen = false
     var isOutOfReach: Bool { outOfList || outOfScreen }
+    /// Its control isn't taken now (`PlexampNode.controlState`): a press on it does nothing, and it looks it unless it is an entry's.
+    var isDisabled = false
+    /// How far its `stroke`, centred on its edge, paints past its frame.
+    var strokeReach: CGFloat = 0
     /// Which entry it stands for, for what is kept of it from frame to frame: nil outside a repeat's item.
     var entryKey: Int? {
         switch source {
@@ -212,8 +216,7 @@ final class PlexampScene {
     /// Whether a node shows: its runtime `when`s all hold for its entry.
     func shows(_ node: PlexampNode, entry: PlexampValue?) -> Bool {
         // A key the player has nothing for leaves the layout (skins.md § *Transport controls*): its `…Control` is 2.
-        if node.type == "button", let action = node.properties["action"] as? String, node.properties["keepPlace"] as? Bool != true,
-           skin.machine.inputs[action + "Control"].number == 2 { return false }
+        if node.properties["keepPlace"] as? Bool != true, node.controlState(skin.machine, inEntry: entry != nil) == 2 { return false }
         guard !node.when.isEmpty else { return true }
         let machine = skin.machine
         if let entry { machine.externals["item"] = entry }
@@ -245,6 +248,8 @@ final class PlexampScene {
         PlexampYogaStyle.apply(scene.node.style, to: y,
                                pictureAspect: PlexampYogaStyle.pictureAspect(for: scene.node, machine: machine))
         if let entry = scene.entry { machine.externals["item"] = entry }
+        scene.isDisabled = scene.node.controlState(machine, inEntry: scene.entry != nil) > 0
+        if scene.type != "path", PlexampRenderer.sets(scene.node, "stroke") { scene.strokeReach = CGFloat(max(0, scene.node.number("strokeWidth", machine: machine) ?? 1)) / 2 }
         if scene.node.shelf != nil { shelves.append(scene) }
         if scene.node.scrollBarList != nil { scrollBars.append(scene) }
 
@@ -346,6 +351,7 @@ final class PlexampScene {
         style.textCase = node.properties["case"] as? String
         style.minSize = node.number("minSize", machine: machine)
         style.wrapsEvenly = node.properties["wrap"] as? String == "even"
+        style.fallback = node.properties["fallback"] as? String
         scene.textStyle = style
         let words = node.renderText(content: content, entry: scene.entry, machine: machine, words: skin.words)
         let color = node.color("color", machine: machine) ?? 0xFFFF_FFFF
@@ -469,9 +475,16 @@ final class PlexampScene {
 }
 
 extension PlexampSceneNode {
+    /// Its words as they were measured, or set now in a box whose size asked for no measuring.
+    var textLayout: PlexampTextLayout { text ?? set(in: frame.width) }
+
+    /// A text that slides is set whole, however narrow its box: what runs past the box is what there is to slide.
+    private func set(in width: CGFloat?) -> PlexampTextLayout {
+        PlexampText.layout(textWords, textStyle, maxWidth: node.scrolls ? nil : width)
+    }
+
     fileprivate func measure(width: CGFloat?) -> YGSize {
-        // A text that slides is set whole, however narrow its box: what runs past the box is what there is to slide.
-        let layout = PlexampText.layout(textWords, textStyle, maxWidth: node.scrolls ? nil : width)
+        let layout = set(in: width)
         text = layout
         return YGSize(width: Float(width.map { min(layout.size.width, $0) } ?? layout.size.width), height: Float(layout.size.height))
     }

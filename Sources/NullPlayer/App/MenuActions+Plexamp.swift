@@ -30,6 +30,12 @@ extension MenuActions {
         defaults.set(!defaults.bool(forKey: PlexampSkinHost.besideKey), forKey: PlexampSkinHost.besideKey)
     }
 
+    /// Whether the skin's keys and dials make the sounds it has for them.
+    @objc func togglePlexampSkinSounds() {
+        let defaults = UserDefaults.standard
+        defaults.set(!defaults.bool(forKey: PlexampSkinSounds.key), forKey: PlexampSkinSounds.key)
+    }
+
     /// A Shape row: its `representedObject` is the shape's raw value.
     @objc func setPlexampSkinShape(_ sender: NSMenuItem) {
         guard let shape = (sender.representedObject as? String).flatMap(PlexampSkinShape.init),

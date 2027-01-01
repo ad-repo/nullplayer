@@ -279,6 +279,7 @@ final class PlexampSkinStage {
     private func paint(_ window: CGSize, pixelRatio: Double, isSplit: Bool, canvas: (PlexampPlane.Kind) -> CGContext?) -> Bool {
         let layout = share(window)
         self.layout = layout
+        renderer.windowScale = layout.scale
         (shelvesUp, shelvesThisFrame) = (shelvesThisFrame, [])
         if layout.column != nil { scroll = 0 }
         let variant = setWindowInputs(layout)
@@ -366,7 +367,7 @@ final class PlexampSkinStage {
         var variant = variant(for: size)
         variant.beside = layout.column != nil
         variant.wantsBeside = machine.inputs["beside"].truth
-        machine.inputs["queueAt"] = .int(layout.queueAt.rawValue)
+        machine.inputs["queueAt"] = .int(max(0, layout.queueAt.rawValue))   // none of its own reads as below
         machine.inputs["width"] = .float(Double(size.width))
         machine.inputs["height"] = .float(Double(size.height))
         machine.inputs["landscape"] = .bool(variant.landscape)

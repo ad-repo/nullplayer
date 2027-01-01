@@ -39,10 +39,10 @@ final class PlexampNodeDrawingTests: XCTestCase {
         view.drawFrame(waiting: true)
         let hit = try XCTUnwrap(view.hit(NSPoint(x: 200, y: 10))), frame = hit.node.frame
         XCTAssertTrue(PlexampRatingWidget.isOne(hit.node))
-        let stars = (1...5).map { PlexampRatingWidget.star(at: CGPoint(x: PlexampRatingWidget.cell($0, in: frame).midX, y: frame.midY), in: frame) }
+        let stars = (1...5).map { PlexampRatingWidget.star(at: CGPoint(x: PlexampRatingWidget.cell($0, in: frame, scale: 1).midX, y: frame.midY), in: frame, scale: 1) }
         XCTAssertEqual(stars, [1, 2, 3, 4, 5])
-        XCTAssertEqual(PlexampRatingWidget.star(at: CGPoint(x: frame.midX, y: frame.midY), in: frame), 3)
-        XCTAssertNil(PlexampRatingWidget.star(at: CGPoint(x: frame.minX + 4, y: frame.midY), in: frame))
+        XCTAssertEqual(PlexampRatingWidget.star(at: CGPoint(x: frame.midX, y: frame.midY), in: frame, scale: 1), 3)
+        XCTAssertNil(PlexampRatingWidget.star(at: CGPoint(x: frame.minX + 4, y: frame.midY), in: frame, scale: 1))
         XCTAssertEqual((view.accessibilityChildren()?.first as? NSAccessibilityElement)?.accessibilityLabel(), "Rating")
     }
 

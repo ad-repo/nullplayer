@@ -8,18 +8,14 @@ import XCTest
 final class PlexampReferenceSkinTests: XCTestCase {
     /// Cells the engine is known to get wrong, each with its row in `tasks/PLEXAMP_TASKS.md`. `compat.py qualify` reads
     /// the level from each key's `l<level>-` prefix.
-    private let known = [
-        "l35-nodes path_trim": "P55", "l35-nodes text": "P56", "l35-nodes text_mono": "P56",
-        "l35-nodes text_format": "P56", "l35-nodes button": "P57", "l35-nodes spinner": "P57",
-        "l35-nodes radius_stroke": "P58",
-    ]
+    private let known: [String: String] = [:]
 
     private static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("../../skills/plexamp-skin-guide/scripts/probes").standardized
     private static let cell = [0xd8, 0xd8, 0xd8]
     /// The points the cell name takes at the top of a cell, and the colour distance and points that count as ink.
     private static let nameHeight: CGFloat = 17.5, inkDistance = 24, tolerance = 1.3
-    /// The pixels to each point of the window the cells are drawn at.
+    /// The pixels to each of the skin's points in that window.
     private static let ratio: CGFloat = 1.6
 
     private func skins() throws -> [URL] {
@@ -29,11 +25,12 @@ final class PlexampReferenceSkinTests: XCTestCase {
         return skins.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    /// The skin after three frames (the `as` nodes' geometry is read a frame late), and its cells: the root's children.
-    private func draw(_ url: URL, _ size: CGSize, pixelRatio: CGFloat = 1) throws -> (NSBitmapImageRep, [(name: String, frame: CGRect, checks: Bool)]) {
+    /// The skin after three frames (the `as` nodes' geometry is read a frame late) and a second, by when what fades in has, and its cells: the root's children.
+    private func draw(_ url: URL, _ size: CGSize, pixelRatio: CGFloat = 1, zoom: Double = 1) throws -> (NSBitmapImageRep, [(name: String, frame: CGRect, checks: Bool)]) {
         let skin = try PlexampSkin(url: url)
         let stage = PlexampSkinStage(skin: skin, shaders: PlexampShaderRuntime(live: false))
         PlexampFixture.apply(to: stage)
+        stage.zoom = zoom
         let words = try XCTUnwrap(PlexampLyrics(Lyrics.parse("[00:40.00]Lights along the shore\n[00:46.00]<00:46.00>Every <00:47.00>street <00:48.50>is silver\n[00:52.00]And the rain"), duration: 214))
         PlexampSkinLyrics.show(PlexampLyricsMoment(words, at: 48), at: 48, isShown: true, stage.machine, &stage.content)
         stage.content.hasLibrary = true
@@ -44,7 +41,7 @@ final class PlexampReferenceSkinTests: XCTestCase {
             }, current: 2)
         }
         var image: CGImage?
-        for k in 0..<3 {
+        for k in [0, 1, 2, 60] {
             PlexampFixture.advance(stage, frame: k)
             image = stage.frame(window: size, pixelRatio: pixelRatio)
         }
@@ -108,30 +105,36 @@ final class PlexampReferenceSkinTests: XCTestCase {
                             }
                         }
                     }
-                    XCTAssert(good, "\(name) at \(Int(size.width))x\(Int(size.height))")
+                    let isBlank = Self.plexampInk[skin]?[cell.name]?.isEmpty == true
+                    XCTAssert(good != isBlank, "\(name) at \(Int(size.width))x\(Int(size.height))")
                 }
             }
         }
     }
 
-    /// What is drawn in a cell lies where Plexamp draws it, to a point. `PLEXAMP_ORACLE_INK=<capture of l35-nodes at
-    /// 960x640>` prints the table below as that capture has it.
+    /// What is drawn in a cell lies where Plexamp draws it, to a point. `PLEXAMP_ORACLE_INK=<folder of captures at 960x640>`
+    /// prints the tables below as those captures have them, and `PLEXAMP_RENDER_OUT=<folder>` keeps ours.
     func testNodesAreWherePlexampDrawsThem() throws {
         try PlexampFixture.ensureIcons()
-        // Plexamp draws a 960x640 window as 1200x800 of the skin's points; its capture has two pixels to each of its own.
-        let (rep, cells) = try draw(Self.folder.appendingPathComponent("l35-nodes.json"), CGSize(width: 1200, height: 800), pixelRatio: Self.ratio)
-        if let path = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_INK"] {
-            let capture = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: URL(fileURLWithPath: path))))
-            XCTAssertEqual([capture.pixelsWide, capture.pixelsHigh], [rep.pixelsWide, rep.pixelsHigh])
-            for cell in cells { print("INK \"\(cell.name)\": \(ink(capture, cell.frame)),") }
-        }
-        XCTAssertEqual(Set(Self.plexampInk.keys).subtracting(cells.map(\.name)), [])
-        for cell in cells {
-            guard let theirs = Self.plexampInk[cell.name] else { continue }
-            let ours = ink(rep, cell.frame), name = "l35-nodes \(cell.name)"
-            let good = ours.count == 4 && zip(ours, theirs).allSatisfy { abs($0 - $1) <= Self.tolerance }
-            if let row = known[name] { XCTAssertFalse(good, "\(name) passes now: take it out of `known`, and close \(row) if it was the last") }
-            else { XCTAssert(good, "\(name): \(ours), in Plexamp \(theirs)") }
+        for (skin, table) in Self.plexampInk.sorted(by: { $0.key < $1.key }) {
+            // A 960x640 window is 1200x800 of the skin's points; a capture has two pixels to each of the window's.
+            let (rep, cells) = try draw(Self.folder.appendingPathComponent(skin + ".json"), CGSize(width: 960, height: 640), pixelRatio: 2, zoom: 0.8)
+            if let out = ProcessInfo.processInfo.environment["PLEXAMP_RENDER_OUT"] {
+                try PlexampFixture.writePNG(try XCTUnwrap(rep.cgImage), to: URL(fileURLWithPath: out).appendingPathComponent(skin + "@960x640.png"))
+            }
+            if let folder = ProcessInfo.processInfo.environment["PLEXAMP_ORACLE_INK"] {
+                let capture = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: URL(fileURLWithPath: folder).appendingPathComponent(skin + "@960x640.png"))))
+                XCTAssertEqual([capture.pixelsWide, capture.pixelsHigh], [rep.pixelsWide, rep.pixelsHigh])
+                for cell in cells { print("INK \(skin) \"\(cell.name)\": \(ink(capture, cell.frame)),") }
+            }
+            XCTAssertEqual(Set(table.keys).subtracting(cells.map(\.name)), [])
+            for cell in cells {
+                guard let theirs = table[cell.name] else { continue }
+                let ours = ink(rep, cell.frame), name = "\(skin) \(cell.name)"
+                let good = ours.count == theirs.count && zip(ours, theirs).allSatisfy { abs($0 - $1) <= Self.tolerance }
+                if let row = known[name] { XCTAssertFalse(good, "\(name) passes now: take it out of `known`, and close \(row) if it was the last") }
+                else { XCTAssert(good, "\(name): \(ours), in Plexamp \(theirs)") }
+            }
         }
     }
 
@@ -149,9 +152,8 @@ final class PlexampReferenceSkinTests: XCTestCase {
         return [x0, y0, x1 + 1, y1 + 1].map { (Double($0) / Double(k) * 10).rounded() / 10 }
     }
 
-    /// Plexamp 5.0.2 and 5.1.0-beta.6, 2026-12-31. Not the cells that show the track, its rating or the volume,
-    /// nor `shadow`: its box is off (P58), which the bounds of box and shadow together don't show.
-    private static let plexampInk: [String: [Double]] = [
+    /// Plexamp 5.0.2 and 5.1.0-beta.6, 2026-12-31 and 2027-01-01. Not the cells that show the track, its rating or the volume.
+    private static let plexampInk: [String: [String: [Double]]] = ["l35-nodes": [
         "box": [25.0, 20.0, 85.0, 80.0], "radius_stroke": [22.5, 17.5, 87.5, 82.5], "opacity": [25.0, 20.0, 85.0, 80.0],
         "rotate": [29.4, 24.4, 80.6, 75.6], "translate": [50.0, 28.8, 80.0, 59.4], "rotateY": [30.6, 17.5, 75.0, 83.8],
         "blur": [33.8, 28.8, 76.3, 71.3], "clip": [25.0, 20.0, 85.0, 80.0],
@@ -162,5 +164,34 @@ final class PlexampReferenceSkinTests: XCTestCase {
         "post": [25.0, 20.0, 85.0, 80.0], "feedback": [25.0, 20.0, 55.0, 50.0], "particles_circle": [25.6, 20.6, 84.4, 79.4],
         "particles_line": [30.0, 23.8, 80.0, 76.3], "button": [28.8, 20.0, 81.3, 80.0], "spinner": [28.1, 28.1, 81.9, 76.9],
         "dial": [25.0, 20.0, 85.0, 80.0], "repeat": [25.0, 20.0, 85.0, 73.8],
-    ]
+    ], "l35-fixes": [
+        "text_regular": [25.6, 42.5, 80.6, 61.9],
+        "text_400": [25.6, 42.5, 80.6, 61.9], "button_bare": [], "text_500": [25.6, 42.5, 80.6, 61.9],
+        "text_lineHeight": [25.6, 42.5, 80.6, 61.9],
+        "text_two_lines": [25.6, 30.0, 80.6, 73.8],
+        "text_short_box": [25.6, 18.1, 80.6, 37.5],
+        "text_own_height": [25.6, 24.4, 80.6, 43.8],
+        "text_serif": [24.4, 41.9, 62.5, 61.2],
+        "text_display": [26.2, 43.1, 71.2, 62.5],
+        "mono_12": [25.6, 45.0, 56.2, 56.2],
+        "mono_18_own": [30.6, 23.1, 76.9, 38.8],
+        "mono_bold": [25.6, 43.1, 71.9, 58.8],
+        "fallback_serif": [25.6, 41.2, 78.8, 57.5],
+        "fallback_mono": [28.1, 41.2, 61.9, 57.5],
+        "fallback_sans": [25.6, 41.2, 78.1, 57.5],
+        "stroke_square": [21.9, 17.5, 88.1, 83.1],
+        "stroke_only": [21.9, 17.5, 88.1, 83.1],
+        "stroke_clip": [21.9, 17.5, 88.1, 83.1],
+        "shadow_plain": [33.1, 31.9, 76.9, 76.2],
+        "shadow_hard": [42.5, 33.8, 83.1, 74.4],
+        "shadow_scaled": [39.4, 33.1, 81.9, 75.6],
+        "trim_fill": [40.0, 41.9, 80.0, 72.5],
+        "trim_from_start": [53.1, 23.1, 81.9, 50.6],
+        "trim_past": [28.1, 23.1, 56.9, 50.6],
+        "button_size": [29.4, 20.0, 80.6, 80.0],
+        "button_wide": [41.9, 20.0, 68.1, 50.0],
+        "spinner_size": [40.6, 23.1, 69.4, 49.4],
+        "spinner_style": [28.8, 28.1, 81.2, 76.2],
+        "spinner_wide": [41.2, 23.8, 68.8, 48.8],
+    ]]
 }

@@ -26,6 +26,7 @@ final class PlexampSkinMainView: NSView {
     /// Whether a frame is being drawn and not yet shown.
     private var inFlight = false
     let host = PlexampSkinHost()
+    let sounds = PlexampSkinSounds()
     lazy var queueMenu = PlexampQueueMenuTarget()
     private var displayLink: CADisplayLink?
     /// What the pointer is doing: a press on a control and how it is moved (`PlexampSkinMainView+Pointer`).
@@ -58,6 +59,8 @@ final class PlexampSkinMainView: NSView {
         case scrollBar(Hit, grip: CGFloat)
         case seek(Hit)
         case volume(Hit)
+        /// A volume with `knob` held: where the pointer last was, and whether it has moved far enough to be a drag.
+        case knob(Hit, last: NSPoint, isTurning: Bool)
         /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
         case dial(Hit, last: NSPoint, isTurning: Bool)
         /// A node with `drag` held (`PlexampSkinMainView+Drag`).
@@ -68,7 +71,7 @@ final class PlexampSkinMainView: NSView {
         /// The control the press is on, for the frame to draw pressed; nil while a row is swiped or held.
         var pressedNode: PlexampSceneNode? {
             switch self {
-            case .key(let h), .scrollBar(let h, _), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
+            case .key(let h), .scrollBar(let h, _), .seek(let h), .volume(let h), .knob(let h, _, _), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
             case .idle, .swipe, .hold, .browse, .shape: return nil
             }
@@ -121,6 +124,7 @@ final class PlexampSkinMainView: NSView {
             areEdgesStale = true
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             frameState.stage = stage
+            sounds.package = skin?.package
             host.lyrics.isRead = skin?.readsLyrics ?? false
             host.library.requests = skin?.lists ?? [:]
             host.library.screenRequests = skin?.screens ?? [:]
@@ -583,7 +587,7 @@ final class PlexampSkinMainView: NSView {
             let q = enter(n, outside), path = above + [n]
             if ObjectIdentifier(n.node) == boxKey, shown.scrollsBox?.frame.contains(q.tap) != true { return nil }
             if n.node.browsesLibrary, !n.frame.contains(q.tap) { return nil }
-            let isHeld = n.type != "dial" || PlexampDial(n.node).holds(q.tap, in: n.frame)
+            let isHeld = n.type != "dial" || !n.isDisabled && PlexampDial(n.node).holds(q.tap, in: n.frame)
             for child in n.children.reversed() {
                 if let found = search(child, inside(n, q), path, takes) {
                     guard found.dial == nil, n.type == "dial", isHeld else { return found }
