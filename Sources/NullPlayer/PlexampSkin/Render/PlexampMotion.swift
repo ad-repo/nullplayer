@@ -93,6 +93,9 @@ final class PlexampMotion {
 
     /// `target`, eased over `seconds` from wherever the property was drawn when its target last changed.
     func ease(_ key: Key, to target: PlexampValue, seconds: Double, curve: PlexampCurve) -> PlexampValue {
+        // A number written as words is the number here: as words it would equal the 0 it leaves, and never start.
+        var target = target
+        if case .string = target, let n = target.numeral { target = .float(n) }
         guard var t = tracks[key] else {
             tracks[key] = Track(from: target, to: target, start: now, seconds: seconds, curve: curve, seen: now)
             return target
@@ -120,11 +123,7 @@ final class PlexampMotion {
         switch (a, b) {
         case (.color(let x), .color(let y)): return .color(PlexampColor.mixOk(x, y, p))
         case (.vector(let x, let n), .vector(let y, let m)) where n == m: return .vector(x + (y - x) * p, n)
-        case (.bool, _), (_, .bool): return p < 0.5 ? a : b
-        case (.string, _), (_, .string):
-            // A number written as words eases as one.
-            guard let x = a.numeral, let y = b.numeral else { return p < 0.5 ? a : b }
-            return .float(x + (y - x) * p)
+        case (.bool, _), (_, .bool), (.string, _), (_, .string): return p < 0.5 ? a : b
         default: return .float(a.number + (b.number - a.number) * p)
         }
     }
