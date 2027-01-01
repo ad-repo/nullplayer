@@ -13,7 +13,9 @@ final class PlexampSkinMainView: NSView {
     /// Touched only here and in `change`, with no frame in flight.
     private var stage: PlexampSkinStage?
     /// The frame on screen, for the pointer, accessibility and the menus.
-    var shown: PlexampFrameSnapshot?
+    var shown: PlexampFrameSnapshot? {
+        didSet { letGoPressOfScreenGone() }
+    }
     /// What the main thread changes of the skin while a frame is being drawn, for when it is in.
     private var changes: [(PlexampSkinStage) -> Void] = []
     /// What the skin's program asked for, done by the next tick.

@@ -345,6 +345,19 @@ final class PlexampLibraryTests: XCTestCase {
         XCTAssertEqual(library.lists["mine"]?.state, .ready, "another song of the same genre makes the same list")
     }
 
+    func testGoingIntoAnEntryOfAListOfTwoKindsLeavesItAsItIs() throws {
+        let library = PlexampSkinLibrary()
+        library.requests = ["mine": try request(["of": ["artists", "tracks"], "by": "picked"])]
+        (library.source, library.sourceReadAt, library.asked) = (.local, Date(), ["mine"])
+        library.pick(.group(.tag, "Rock", of: []), in: "genres")
+        library.follow(nil, onChange: nil)
+        let artist = Item.group(.artist, "Cult", of: [])
+        library.lists["mine"] = PlexampLibraryList(state: .ready, entries: [artist.entry])
+        library.pick(artist, in: "mine")
+        library.follow(nil, onChange: nil)
+        XCTAssertEqual(library.lists["mine"]?.state, .ready, "its tracks would change, but it shows artists")
+    }
+
     func testAChangedScreenMakesItsListsAgain() throws {
         let library = PlexampSkinLibrary()
         library.requests = ["mine": try request(["of": "albums"])]

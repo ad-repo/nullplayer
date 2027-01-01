@@ -138,6 +138,25 @@ final class PlexampDragTests: XCTestCase {
         view.mouseUp(with: try mouse(.leftMouseUp, CGPoint(x: 510, y: 430)))
     }
 
+    func testAHeldControlIsLetGoWhenItsScreenLeaves() throws {
+        // Escape's step back takes the screen away under a press held on its key; the release must then do nothing.
+        let key: [String: Any] = ["type": "button", "action": "next", "screen": "page",
+                                  "style": ["position": "absolute", "left": 40, "top": 40, "width": 60, "height": 60]]
+        let skin: [String: Any] = ["format": 0, "name": "Held", "landscape": "root", "screens": ["page": ["seconds": 0.4]],
+                                   "root": ["type": "box", "style": ["width": "100%", "height": "100%"], "children": [key]]]
+        view.skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/held.json"), name: "Held", json: skin, root: nil))
+        view.host.library.showScreen("page")
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+        view.mouseDown(with: try mouse(.leftMouseDown, CGPoint(x: 70, y: 70)))
+        guard case .key = view.gesture else { return XCTFail("the press is on the key") }
+        XCTAssertTrue(view.host.library.back())
+        view.drawFrame(waiting: true)
+        view.drawFrame(waiting: true)
+        guard case .idle = view.gesture else { return XCTFail("a press whose screen has left is let go") }
+        view.mouseUp(with: try mouse(.leftMouseUp, CGPoint(x: 70, y: 70)))
+    }
+
     func testADraggableNodeIsOnAPieceWhereItIsDrawn() throws {
         // The unpainted drag box is laid out at x 20 and drawn 200 points right: its piece must cover where it is drawn.
         let shown = try XCTUnwrap(view.shown), layout = shown.layout, s = layout.scale

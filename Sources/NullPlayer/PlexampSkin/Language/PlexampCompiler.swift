@@ -229,10 +229,10 @@ struct PlexampCompiler {
             return { m, f in PlexampBuiltins.member(b(m, f), field) }
         case .index(let base, let index, _):
             let i = try compile(index)
-            if case .name("queue", _) = base, scope.lookup("queue") == nil {
+            if isEngineName(base, "queue") {
                 return { m, f in m.queueEntry(i(m, f).whole) }
             }
-            if case .member(.name("lists", _), let list, _) = base, scope.lookup("lists") == nil {
+            if case .member(let owner, let list, _) = base, isEngineName(owner, "lists") {
                 return { m, f in m.listEntry(list, i(m, f).whole) }
             }
             let b = try compile(base), type = elementType(base)
@@ -283,6 +283,13 @@ struct PlexampCompiler {
                 return prefix ? lv.get(m, f) : old
             }
         }
+    }
+
+    /// Whether `base` is the engine's own `name` rather than a local or a global the skin declared with that name.
+    private func isEngineName(_ base: PlexampExpr, _ name: String) -> Bool {
+        guard case .name(name, _) = base, scope.lookup(name) == nil else { return false }
+        if case .global(_)? = machine.binding(for: name) { return false }
+        return true
     }
 
     /// Whether `base` is the `player` of a dotted name (`player.playing`, language.md § *Inputs*), not one of the skin's own.
