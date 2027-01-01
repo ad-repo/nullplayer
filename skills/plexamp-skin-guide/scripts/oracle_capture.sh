@@ -62,8 +62,9 @@ osascript -e 'tell application "Plexamp" to activate' \
 mode Desktop; sleep 2
 # What is wrong with a capture, nothing when it is good. BLANK: one colour all over, Plexamp was covered. REFUSED:
 # Plexamp's own red words at the top, over the skin it wore before; the strip they are in goes to $2. RED: a
-# reference skin's check failed.
-judge() { python3 -I - "$1" "$2" <<'PY'
+# reference skin's check failed. AWAY: under a tenth of it is $3, the background the skin must show, so Plexamp is on another
+# page than its player (2027-01-01: 32 captures of its Settings page passed as skins).
+judge() { python3 -I - "$1" "$2" "${3:-}" <<'PY'
 import os, re, sys
 from PIL import Image
 image = Image.open(sys.argv[1]).convert("RGB")
@@ -72,9 +73,22 @@ strip = image.crop((0, 0, image.width, min(120, image.height)))
 if sum(p == (237, 116, 112) for p in strip.getdata()) > 100: strip.save(sys.argv[2]); print("REFUSED"); sys.exit()
 if re.match(r"l\d+-", os.path.basename(sys.argv[1])):
     red = sum(r > 215 and g < 90 and b < 90 for r, g, b in image.getdata())
-    if red > 500: print("RED")
+    if red > 500: print("RED"); sys.exit()
+if sys.argv[3]:
+    fill = tuple(bytes.fromhex(sys.argv[3][1:]))
+    if sum(p == fill for p in image.getdata()) * 10 < image.width * image.height: print("AWAY")
 PY
 }
+# The plain colour behind a reference skin (its root's, or its first child's); nothing for any other skin.
+background() { case "$(basename "$1")" in l[0-9]*-*.json) python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1]))["root"]; print(r.get("fill") or r["children"][0]["fill"])' "$1" ;; esac; }
+# A skin of one colour first: on another page than the player, every capture would be of that page. Without `landscape` a wide
+# window has Plexamp's own layout.
+PLAIN=$(mktemp -d); echo '{"format":0,"name":"Oracle","author":{"name":"NullPlayer"},"landscape":"root","root":{"type":"box","fill":"#c000c0","style":{"flex":1}}}' > "$PLAIN/skin.json"
+wear "$PLAIN/skin.json"; screencapture -x -o -l "$(winid)" "$PLAIN/shot.png"
+# BLANK is good here: the colour fills the window.
+python3 -I -c 'import sys; from PIL import Image; i=Image.open(sys.argv[1]).convert("RGB"); r,g,b=i.getpixel((i.width//2,i.height//2)); sys.exit(not (r>150 and g<60 and b>150))' "$PLAIN/shot.png" \
+  || { echo "ORACLE FAIL: Plexamp doesn't show the skin Oracle: open its full-screen player and wear it ($PLAIN/shot.png)"; exit 1; }
+rm -rf "$PLAIN"
 n=0; bad=0
 for name in "${SKINS[@]}"; do
   src="$CORPUS/$name.plexampskin"; [ -f "$src" ] || src="$CORPUS/$name.json"
@@ -84,7 +98,7 @@ for name in "${SKINS[@]}"; do
   for s in "${SIZES[@]}"; do
     if [ "$s" = compact ]; then mode Compact; sleep 3; else size "${s%x*}" "${s#*x}"; sleep 2; fi
     screencapture -x -o -l "$(winid)" "$OUT/$name@$s.png"
-    verdict=$(judge "$OUT/$name@$s.png" "$TOOLS/refused.png")
+    verdict=$(judge "$OUT/$name@$s.png" "$TOOLS/refused.png" "$(background "$src")")
     [ -z "$verdict" ] || { bad=$((bad + 1)); echo "ORACLE $verdict $name@$s"; }
     if [ "$verdict" = REFUSED ]; then
       [ -x "$TOOLS/ocr" ] || swiftc -O -o "$TOOLS/ocr" "$HERE/../../../scripts/capture_ocr.swift"

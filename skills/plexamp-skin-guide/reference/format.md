@@ -190,7 +190,7 @@ demos carry none.
 - **A `shuffle` or `repeat` key that is off** is at 0.4 of its colour.
 - **`tiltX` and `tiltY` on the desktop** fail even `abs(tiltX) <= 1.0` in 5.1.0-beta.6; ours are 0.
 - **`similarTracks`, `relatedTracks`, `discoverTracks`** (the Related tab's lists) are inputs a skin reads as
-  `relatedTracks.length`; NullPlayer has no recommendations, so each is empty and its repeat draws nothing.
+  `relatedTracks.length`; each is empty here and its repeat draws nothing (P86).
 
 ## What the corpus uses
 

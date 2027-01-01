@@ -328,7 +328,7 @@ def evidence_problems(capture, test, skins, tests):
     total = re.search(r"^ORACLE skins=\d+ .*\bplexamp=(\S+)", capture, re.M)
     problems = [] if total else ["capture.log has no `ORACLE skins=` line"]
     for skin in skins:
-        bad = re.search(rf"^ORACLE (BLANK|REFUSED|RED) {re.escape(skin)}@", capture, re.M)
+        bad = re.search(rf"^ORACLE (BLANK|REFUSED|RED|AWAY) {re.escape(skin)}@", capture, re.M)
         if bad: problems.append(f"{skin}: {bad[1]} in Plexamp")
         elif f"ORACLE {skin} captured" not in capture: problems.append(f"{skin}: not captured in Plexamp")
     results = {}
@@ -423,7 +423,7 @@ def selftest():
            "Test Case '-[NullPlayerAppTests.PlexampReferenceSkinTests testB]' passed (0.2 seconds).\n")
     tests = ["testA", "testB"]
     assert evidence_problems(good, ran, ["l1-a"], tests) == ("5.1.0-beta.6", [])
-    for capture, test in ((good.replace(" captured", ""), ran), ("ORACLE RED l1-a@960x640\n" + good, ran), ("", ran),
+    for capture, test in ((good.replace(" captured", ""), ran), ("ORACLE RED l1-a@960x640\n" + good, ran), ("ORACLE AWAY l1-a@960x640\n" + good, ran), ("", ran),
                           (good, ran.replace("testB]' passed", "testB]' skipped")),   # a skipped cell is unchecked
                           (good, ran.split("\n")[0]),                                  # a filtered run: testB never ran
                           (good, ran.replace("testA]' passed", "testA]' failed")), (good, "")):
