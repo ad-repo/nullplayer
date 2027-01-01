@@ -139,6 +139,30 @@ final class WinampModernCanvasTests: XCTestCase {
         }
     }
 
+    /// A soft edge that stays under its alpha converts the same beside one that does not.
+    func testAnOvershootingPixelDoesNotChangeItsNeighboursColour() throws {
+        let wide = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        func image(_ first: [UInt8]) throws -> CGImage {
+            let provider = try XCTUnwrap(CGDataProvider(data: Data(first + [0, 64, 0, 64]) as CFData))
+            return try XCTUnwrap(CGImage(width: 2, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8,
+                                         space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                         provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        }
+        func stored(_ picture: CGImage) throws -> [UInt8] {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 8,
+                                                  space: wide, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setBlendMode(.copy)
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: 2, height: 1))
+            return Array(UnsafeBufferPointer(start: try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self), count: 8))
+        }
+        let plain = try image([39, 33, 0, 64])
+        XCTAssertNil(plain.overshootMatched(into: wide))
+        let matched = try XCTUnwrap(image([98, 33, 0, 64]).overshootMatched(into: wide))
+        let bytes = try XCTUnwrap(matched.dataProvider?.data as Data?)
+        XCTAssertGreaterThan(bytes[0], 64, "the bright edge is kept")
+        XCTAssertEqual(Array(bytes[4..<8]), Array(try stored(plain)[4..<8]))
+    }
+
     /// B323, Bubble_Tea_-_Updated: a `<vis>` wider than the art under it drew its bars outside the
     /// cup, because on a region window every painted pixel is window. It keeps only the pixels that
     /// land inside the region the rest of the scene forms.

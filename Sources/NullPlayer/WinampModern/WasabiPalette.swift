@@ -296,7 +296,8 @@ struct WasabiPalette: Equatable {
     /// black on black (B443); an answer the text is under `invisibleContrast` from is replaced by
     /// white, while Moonkore's and Apill's deliberate blue plates (poor, but legible) stand.
     private static func listPlate(for listText: NSColor, answer: (Link) -> NSColor?) -> NSColor {
-        if let declared = ownListPlate.compactMap(answer).first { return declared }
+        // Lazily: the second link reads a bitmap, which a declared colour makes needless.
+        for link in ownListPlate { if let declared = answer(link) { return declared } }
         let borrowed = borrowedListPlate.compactMap(answer)
         let readable = { (plate: NSColor) in
             WinampModernSurfaceStyle.contrastRatio(plate, listText) >= WinampModernSurfaceStyle.minimumContrast

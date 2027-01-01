@@ -131,8 +131,9 @@ extension CGImage {
 
     /// The image in `space` with its brighter-than-alpha soft edges kept (`WasabiGammaTransform`), or nil
     /// when it has none and an ordinary draw converts it. That draw clips each channel to the alpha:
-    /// `(98,33,0)` at alpha 64 came out `(64,34,7)` on Display P3. So the premultiplied bytes are
-    /// converted as an opaque picture, which is exact over black, and the alpha is put back.
+    /// `(98,33,0)` at alpha 64 came out `(64,34,7)` on Display P3. So those pixels take their colour from
+    /// the premultiplied bytes converted as an opaque picture, which is exact over black. Every other
+    /// pixel keeps the ordinary draw's, so its colour does not depend on its neighbours.
     ///
     /// Reads every pixel of a premultiplied image, so call it once per image, not per draw.
     func overshootMatched(into space: CGColorSpace) -> CGImage? {
@@ -159,11 +160,21 @@ extension CGImage {
                                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                                    provider: provider, decode: nil, shouldInterpolate: false, intent: renderingIntent),
               let converter = makeContext(space, .noneSkipLast), let converted = converter.data else { return nil }
-        converter.draw(opaque, in: CGRect(x: 0, y: 0, width: width, height: height))
-        var colours = vImage_Buffer(data: converted, height: rows, width: columns, rowBytes: width * 4)
-        // Mask 0x1 is the last byte of each pixel, the alpha: taken from the source, the rest from `colours`.
-        guard vImageSelectChannels_ARGB8888(&source, &colours, &destination, 0x1,
-                                            vImage_Flags(kvImageNoFlags)) == kvImageNoError else { return nil }
+        let whole = CGRect(x: 0, y: 0, width: width, height: height)
+        converter.draw(opaque, in: whole)
+        result.setBlendMode(.copy)
+        result.draw(self, in: whole)
+        let drawn = output.assumingMemoryBound(to: UInt8.self)
+        let colours = converted.assumingMemoryBound(to: UInt8.self)
+        for row in 0..<height {
+            for column in 0..<width {
+                let read = row * bytesPerRow + column * 4, write = (row * width + column) * 4
+                let alpha = bytes[read + 3]
+                guard bytes[read] > alpha || bytes[read + 1] > alpha || bytes[read + 2] > alpha else { continue }
+                for channel in 0..<3 { drawn[write + channel] = colours[write + channel] }
+                drawn[write + 3] = alpha
+            }
+        }
         return result.makeImage()
     }
 }
