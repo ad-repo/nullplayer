@@ -235,6 +235,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// recursion is not something the interpreter's own call-depth budget can see.
     private var eventsBeingDispatched: Set<ScriptEventKey> = []
     var isDispatchingEvent: Bool { !eventsBeingDispatched.isEmpty }
+    func isDispatching(event: String) -> Bool { eventsBeingDispatched.contains { $0.event == event } }
 
     /// One setting a skin registered with `ConfigItem.newAttribute`, in registration order.
     ///
@@ -600,15 +601,23 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// rather than after each individual call. Tests only; the real path is `dispatch`.
     func withSimulatedEventForTesting(_ body: () throws -> Void) rethrows {
         let key = ScriptEventKey(target: .system, event: "__test__", scope: [])
+        let isOutermost = eventsBeingDispatched.isEmpty
         let inserted = eventsBeingDispatched.insert(key).inserted
         defer {
-            if inserted {
-                eventsBeingDispatched.remove(key)
-                settleGeometryIfNeeded()
-                announcePendingVolumeChanges()
-            }
+            if inserted { eventsBeingDispatched.remove(key) }
+            if isOutermost { outermostEventDidUnwind() }
         }
         try body()
+    }
+
+    /// Once the whole event has unwound, any runtime group still waiting for an `init` that never came
+    /// gets its scripts started anyway (see `pendingRuntimeGroups`), no window position the event read
+    /// can be borrowed by a later one, and a volume the skin set is announced to it.
+    private func outermostEventDidUnwind() {
+        borrowedOrigin.forget()
+        drainPendingScripts()
+        settleGeometryIfNeeded()
+        announcePendingVolume()
     }
 
     var recordsDispatchedEventsForTesting = false
@@ -657,50 +666,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
     /// setting that actually moved. Four entries — one per `WinampModernConfigBridge.Attribute`.
     var lastBridgedValues: [String: Int32] = [:]
 
-    /// The last volume `onVolumeChanged` reported, 0…255, or −1 before the first. One per skin, and
-    /// written by `setVolume` as well as by the window's poll: when only the poll kept it, a skin's
-    /// own `setVolume` was announced a second time on the next tick. Alpha Media Player X5's mute
-    /// takes an `onVolumeChanged` it did not expect as the user moving the volume, and un-muted.
-    private(set) var announcedVolume: Int32 = -1
-
-    static func volumeLevel(_ volume: Double) -> Int32 { Int32(max(0, min(255, volume * 255))) }
-
-    /// Levels set by a skin's own `setVolume`, waiting for the running handler to return.
-    private var pendingVolumeAnnouncements: [Int32] = []
-
-    /// Announce a skin's own `setVolume`, **after** the handler that called it. Winamp 5.9.2 does, and a
-    /// mute is written against it: Quinto Black CT calls `setVolume(0)` and only then sets the flag that
-    /// tells its `onVolumeChanged` the change was its own. Announced from inside the call, the skin took
-    /// its mute for the user moving the volume, forgot it was muted, and the next click saved 0 as the
-    /// level to return to.
-    ///
-    /// A `setVolume` inside `onVolumeChanged` is not announced, or the two would go round forever.
-    func announceOwnVolumeChange(_ level: Int32) {
-        // From `host.volume`, not `level`, so the poll's reading of the same volume compares equal after
-        // a float round trip.
-        announcedVolume = Self.volumeLevel(host.volume)
-        guard !eventsBeingDispatched.contains(where: { $0.event == Self.volumeChangedEvent }) else { return }
-        pendingVolumeAnnouncements.append(level)
-        if !isDispatchingEvent { announcePendingVolumeChanges() }
-    }
-
-    private func announcePendingVolumeChanges() {
-        while !pendingVolumeAnnouncements.isEmpty {
-            let level = pendingVolumeAnnouncements.removeFirst()
-            _ = try? dispatchSystem(event: Self.volumeChangedEvent, arguments: [.integer(level)])
-        }
-    }
-
-    private static let volumeChangedEvent = "onvolumechanged"
-
-    /// Announce a volume change made outside the skin — the menu bar, a keyboard shortcut, another
-    /// window — so a readout the skin drives from `onVolumeChanged` does not sit on a stale number.
-    func announceVolumeIfChanged() {
-        let level = Self.volumeLevel(host.volume)
-        guard level != announcedVolume else { return }
-        announcedVolume = level
-        _ = try? dispatchSystem(event: Self.volumeChangedEvent, arguments: [.integer(level)])
-    }
+    var announcedVolume = WinampModernAnnouncedVolume()
 
     var geometrySettle = WinampModernGeometrySettle()
 
@@ -784,15 +750,7 @@ final class WinampModernScriptRuntime: MakiMethodDispatching {
         guard eventsBeingDispatched.insert(key).inserted else { return 0 }
         defer {
             eventsBeingDispatched.remove(key)
-            // Once the whole event has unwound, any runtime group still waiting for an `init` that
-            // never came gets its scripts started anyway (see `pendingRuntimeGroups`), and no window
-            // position the event read can be borrowed by a later one.
-            if isOutermost {
-                borrowedOrigin.forget()
-                drainPendingScripts()
-                settleGeometryIfNeeded()
-                announcePendingVolumeChanges()
-            }
+            if isOutermost { outermostEventDidUnwind() }
         }
         var executed = 0
         for program in subset ?? programs {

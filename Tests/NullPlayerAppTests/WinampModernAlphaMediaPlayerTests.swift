@@ -37,37 +37,81 @@ final class WinampModernAlphaMediaPlayerTests: XCTestCase {
     func testSetVolumeRecordsTheLevelItAnnounced() throws {
         let (runtime, _) = try makeRuntime()
         _ = try runtime.invokeSystem(method: "setvolume", arguments: [.integer(51)], program: Self.emptyProgram())
-        XCTAssertEqual(runtime.announcedVolume, WinampModernScriptRuntime.volumeLevel(runtime.host.volume))
+        XCTAssertEqual(runtime.announcedVolume.level, WinampModernScriptRuntime.volumeLevel(runtime.host.volume))
     }
 
-    /// Winamp 5.9.2 tells a skin of its own `setVolume` once the handler that called it is done. Quinto
-    /// Black CT's mute sets the flag its `onVolumeChanged` reads on the line **after** `setVolume(0)`.
+    /// Winamp 5.9.2 tells a skin of its own `setVolume` once the handler that called it is done. This is
+    /// Quinto Black CT's mute: the flag its `onVolumeChanged` reads is set **after** `setVolume(0)`, and an
+    /// `onVolumeChanged` without it is the user moving the volume, which ends the mute.
     func testSetVolumeIsAnnouncedAfterTheHandlerThatCalledIt() throws {
-        let (runtime, _) = try makeRuntime()
+        let (runtime, button) = try makeRuntime()
+        let (muted, own, saved, zero, one) = (2, 3, 4, 5, 6)
+        let click = [push(muted), step(17, .instruction(12)),
+                     push(0), call(2), pop(into: saved)]
+            + set(muted, to: one) + setVolume(zero)
+            + [step(18, .instruction(18))]
+            + set(muted, to: zero) + setVolume(saved)
+            + set(own, to: one) + [step(33)]
+        let changed = [step(2), push(own), step(17, .instruction(click.count + 5))]
+            + set(muted, to: zero) + set(own, to: zero) + [step(33)]
+        bind(click: click, volumeChanged: changed, integers: [0, 0, 0, 0, 1], to: button, in: runtime)
+
+        runtime.host.volume = 200.0 / 255
+        try runtime.dispatch(object: button, event: "onleftclick")
+        XCTAssertEqual(runtime.host.volume, 0, "muted")
+        try runtime.dispatch(object: button, event: "onleftclick")
+        XCTAssertEqual(runtime.host.volume, 200.0 / 255, accuracy: 1.5 / 255, "and back where it was")
+    }
+
+    /// Winamp 5.9.2: `setVolume(40); setVolume(90)` in one handler is one `onVolumeChanged`, with 90. It
+    /// also announces the 120 set inside that `onVolumeChanged`, which we do not (B501).
+    func testAHandlersLastVolumeIsAnnouncedAndOneSetInsideTheAnnouncementIsNot() throws {
+        let (runtime, button) = try makeRuntime()
         runtime.recordsDispatchedEventsForTesting = true
         func announced() -> [Int32] {
             runtime.dispatchedSystemEventsForTesting.filter { $0.event == "onvolumechanged" }
                 .compactMap { $0.arguments.first?.integerValue }
         }
-        func setVolume(_ level: Int32) throws {
-            _ = try runtime.invokeSystem(method: "setvolume", arguments: [.integer(level)],
-                                         program: Self.emptyProgram())
-        }
-        try runtime.withSimulatedEventForTesting {
-            try setVolume(0)
-            XCTAssertEqual(runtime.host.volume, 0, "the volume itself moves at once")
-            XCTAssertEqual(announced(), [], "the handler is still running")
-            try setVolume(51)
-        }
-        XCTAssertEqual(announced(), [0, 51], "each change once, in order")
-        runtime.announceVolumeIfChanged()
-        XCTAssertEqual(announced(), [0, 51], "and the window's poll does not repeat it")
+        bind(click: setVolume(2) + setVolume(3) + [step(33)],
+             volumeChanged: [step(2)] + setVolume(4) + [step(33)],
+             integers: [40, 90, 120], to: button, in: runtime)
 
-        try setVolume(102)
-        XCTAssertEqual(announced(), [0, 51, 102], "outside a handler there is nothing to wait for")
+        try runtime.dispatch(object: button, event: "onleftclick")
+        XCTAssertEqual(announced(), [90])
+        XCTAssertEqual(runtime.host.volume, 120.0 / 255, accuracy: 0.001)
+        runtime.announceVolumeIfChanged()
+        XCTAssertEqual(announced(), [90], "the window's poll does not announce it either")
+
+        _ = try runtime.invokeSystem(method: "setvolume", arguments: [.integer(51)], program: Self.emptyProgram())
+        XCTAssertEqual(announced(), [90, 51], "outside a handler there is nothing to wait for")
     }
 
     // MARK: - Fixtures
+
+    private func step(_ opcode: UInt8, _ argument: MakiInstructionArgument = .none) -> MakiInstruction {
+        MakiInstruction(opcode: opcode, argument: argument, byteOffset: 0)
+    }
+    private func push(_ variable: Int) -> MakiInstruction { step(1, .variable(variable)) }
+    private func pop(into variable: Int) -> MakiInstruction { step(3, .variable(variable)) }
+    private func call(_ method: Int) -> MakiInstruction { step(24, .method(method)) }
+    private func set(_ variable: Int, to source: Int) -> [MakiInstruction] { [push(source), pop(into: variable)] }
+    private func setVolume(_ variable: Int) -> [MakiInstruction] { [push(0), push(variable), call(3), step(2)] }
+
+    /// A script with a handler for a click on `button` and one for `onVolumeChanged`. Variable 0 is
+    /// `System`, 1 the button, and `integers` follow from 2. Methods 2 and 3 are `getVolume` and `setVolume`.
+    private func bind(click: [MakiInstruction], volumeChanged: [MakiInstruction], integers: [Int32],
+                      to button: WasabiObject, in runtime: WinampModernScriptRuntime) {
+        runtime.programs.append(MakiProgram(
+            version: 0x0403, classes: [],
+            methods: ["onleftclick", "onvolumechanged", "getvolume", "setvolume"].map { MakiMethod(classIndex: 0, name: $0) },
+            variables: [MakiVariable(declaredKind: .object, value: .object(MakiObjectReference(.system))),
+                        MakiVariable(declaredKind: .object, value: runtime.objectValue(button))]
+                + integers.map { MakiVariable(declaredKind: .integer, value: .integer($0)) },
+            bindings: [MakiBinding(variableIndex: 1, methodIndex: 0, instructionIndex: 0),
+                       MakiBinding(variableIndex: 0, methodIndex: 1, instructionIndex: click.count)],
+            instructions: click + volumeChanged,
+            source: WalSourceLocation(path: "/Skins/Synthetic/mute.maki"), ownerID: nil, parameter: nil))
+    }
 
     private func move(_ lever: WasabiObject, toY y: Int32, _ runtime: WinampModernScriptRuntime,
                       _ program: MakiProgram) throws {
