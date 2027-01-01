@@ -38,8 +38,8 @@ struct PlexampSkinInputs {
         a("spectrum", 64); a("peaks", 64); a("seekprint", 64); a("waveL", 576); a("waveR", 576); a("fft", 512)
         a("chroma", 12); a("bassChroma", 12)
         // The Related tab's recommendations (`of: "similarTracks"`…; `relatedTracks.length` hides an empty list):
-        // NullPlayer has none, so each is empty and its repeat draws nothing.
-        a("similarTracks", 0); a("relatedTracks", 0); a("discoverTracks", 0)
+        // the lists' lengths, filled by `PlexampSkinStage.setListInputs`. NullPlayer finds nothing outside the library to discover.
+        for name in PlexampNode.recommendations { t.append((name, .record(["length": .int(0)]))) }
         t.append(("lists", .record(["available": .int(0)])))
         t.append(("picked", .record(["depth": .int(0), "kind": .int(0)])))
         t.append(("screens", .record([:])))

@@ -78,6 +78,8 @@ final class PlexampSkinHost {
     private var playsUnread: [UUID: Date] = [:]
     /// The lists of the library the skin asks for.
     let library = PlexampSkinLibrary()
+    /// What the Related tab finds for the song playing.
+    let related = PlexampSkinRelated()
     /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
     var loudness: [Double] { details.loudness }
     /// The volume `mute` put aside, given back by the next `mute`.
@@ -189,10 +191,13 @@ final class PlexampSkinHost {
         machine.inputs["player"] = PlexampSkinInputs.player(reducedMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         library.follow(engine.currentTrack, onChange: onContentChange)
         library.followScreen(holds: holds, place: { [lists = machine.inputs["lists"]] in PlexampBuiltins.member(PlexampBuiltins.member(lists, $0), "at").whole })
-        library.show(&content) { [weak self] in
+        let cover: (Track) -> CGImage? = { [weak self] in
             self?.loadCover($0, online: false)
             return self?.covers[Self.coverKey($0)]?.image
         }
+        library.show(&content, cover: cover)
+        related.follow(engine.currentTrack, onChange: onContentChange)
+        related.show(&content, cover: cover)
         loadPictures(m)
         let plays = readsPlays
         machine.queueEntry = { content.record($0, plays: plays) }
@@ -553,7 +558,7 @@ final class PlexampSkinHost {
                 // Past 96 pictures, those the queue no longer loads go; never the one shown.
                 if self.covers.count > 96 {
                     let loaded = Self.loadedPositions(count: self.engine.playlist.count, current: self.engine.currentIndex)
-                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 } + self.library.inView).map(Self.coverKey))
+                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 } + self.library.inView + self.related.inView).map(Self.coverKey))
                     self.covers = self.covers.filter { keep.contains($0.key) }
                 }
                 // An album's files each hold a copy of its cover: a copy is the same picture, not another (`artId`).

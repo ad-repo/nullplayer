@@ -60,6 +60,12 @@ struct PlexampLibraryList {
         var rating = -1
         var plays = PlexampPlays()
         var cover: CGImage?
+        /// A song's, in seconds; 0 when it isn't said.
+        var duration = 0.0
+        /// How alike a recommendation sounds to the song playing, 0 to 100; -1 for any other entry.
+        var similarity = -1
+        /// Whether the listener has queued this recommendation, and whether it is of the playing song's album and artist.
+        var added = false, sameAlbum = false, sameArtist = false
     }
 
     var state = State.unasked
@@ -83,6 +89,8 @@ struct PlexampLibraryList {
             "albumId": .float(id(e.album)), "artistId": .float(id(e.artist)),
             "kind": .int(e.kind), "index": .int(drawn), "rel": .int(rel), "at": .float(at ?? Double(rel)), "count": .int(count),
             "current": .bool(index == current), "ready": .bool(true), "hovered": .bool(false), "appear": .float(1),
+            "duration": .string(e.duration > 0 ? PlexampTemplate.format(.float(e.duration), "time") : ""), "similarity": .int(e.similarity),
+            "added": .bool(e.added), "sameAlbum": .bool(e.sameAlbum), "sameArtist": .bool(e.sameArtist),
         ].merging(plays ? e.plays.fields() : [:]) { $1 })
     }
 
@@ -104,13 +112,19 @@ struct PlexampLibraryList {
 }
 
 extension PlexampNode {
-    /// The name of the library list a repeat draws (`"of": "lists.shelf"`).
+    /// The name of the library list a repeat draws (`"of": "lists.shelf"`), or of the recommendations (`recommendation`).
     var libraryList: String? {
-        guard type == "repeat", let of = properties["of"] as? String, of.hasPrefix("lists.") else { return nil }
-        return String(of.dropFirst(6))
+        guard type == "repeat", let of = properties["of"] as? String else { return nil }
+        if Self.recommendations.contains(of) { return Self.recommendation(of, group: (properties["group"] as? NSNumber)?.intValue) }
+        return of.hasPrefix("lists.") ? String(of.dropFirst(6)) : nil
     }
     /// Whether the listener scrolls it.
-    var browsesLibrary: Bool { libraryList != nil && properties["browse"] as? Bool == true }
+    var browsesLibrary: Bool { properties["browse"] as? Bool == true && (properties["of"] as? String)?.hasPrefix("lists.") == true && type == "repeat" }
+
+    /// What the Related tab finds, as a repeat's `of` names it.
+    static let recommendations = ["similarTracks", "relatedTracks", "discoverTracks"]
+    /// The name one of them, or one of its rows, goes by among the lists: none a skin can give its own.
+    static func recommendation(_ of: String, group: Int? = nil) -> String { "." + of + (group.map { ".\($0)" } ?? "") }
     /// The list a node of its own scrolls (`"browse": "lists.shelf"`), whose entries the skin places by `item.at`.
     var shelf: String? { type == "repeat" ? nil : listNamed("browse") }
     /// The list a node is the scroll bar's track of.

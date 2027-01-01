@@ -8,6 +8,12 @@ extension PlexampSkinStage {
             machine.inputs["screens"] = .record(skin.screens.mapValues { _ in .record(["up": .int(0), "shown": .float(0)]) }
                 .merging(content.screens.mapValues { .record(["up": .int($0.isUp ? 1 : 0), "shown": .float($0.shown)]) }) { $1 })
         }
+        if skin.readsRecommendations {
+            let similar = content.lists[PlexampNode.recommendation("similarTracks")]?.entries.count ?? 0
+            machine.inputs["similarTracks"] = .record(["length": .int(similar)])
+            machine.inputs["relatedTracks"] = .record(Dictionary(uniqueKeysWithValues: content.relatedRows.enumerated().map { (String($0), .record(["length": .int($1)])) })
+                .merging(["length": .int(content.relatedRows.count)]) { $1 })
+        }
         guard !skin.lists.isEmpty else { return }
         var fields: [String: PlexampValue] = ["available": .int(content.hasLibrary ? 1 : 0)]
         for name in listViews.keys { listViews[name]?.advance() }
@@ -22,7 +28,7 @@ extension PlexampSkinStage {
 
     /// The lists to have loaded: those a showing node reads, and those the program does or whose own `when` says so.
     func noteLists(_ scenes: [PlexampScene?]) {
-        guard !skin.lists.isEmpty else { return }
+        guard !skin.lists.isEmpty || skin.readsRecommendations else { return }
         var asked = scenes.reduce(into: Set<String>()) { $0.formUnion($1?.listsRead ?? []) }
         for (name, request) in skin.lists {
             if let when = request.when {

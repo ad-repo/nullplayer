@@ -922,6 +922,7 @@ public struct PlexMetadataDTO: Decodable {
     public let userRating: Double?     // User's star rating (0-10 scale, 10 = 5 stars)
     public let viewCount: Int?         // Times played
     public let lastViewedAt: Int?
+    public let distance: Double?       // From the item `/nearest` was asked about: 0 sounds the same
     // Extra/bonus content identification
     public let extraType: Int?         // Non-nil means this is an extra (trailer, deleted scene, etc.)
     public let subtype: String?        // Additional type info (e.g., "trailer", "clip")
@@ -957,7 +958,7 @@ public struct PlexMetadataDTO: Decodable {
         case genre = "Genre", style = "Style", mood = "Mood"
         case titleSort, studio, contentRating
         case playlistType, smart, composite, content
-        case parentYear, ratingCount, userRating, viewCount, lastViewedAt
+        case parentYear, ratingCount, userRating, viewCount, lastViewedAt, distance
         case extraType, subtype
         case guids = "Guid"
     }

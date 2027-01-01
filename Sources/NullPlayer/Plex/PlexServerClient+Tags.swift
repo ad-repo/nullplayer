@@ -62,6 +62,26 @@ extension PlexServerClient {
         return response.mediaContainer.metadata?.map { $0.toArtist() } ?? []
     }
 
+    /// The songs that sound like one, the nearest first, each with how far it is; none when the server has no sonic analysis.
+    func fetchTracks(similarTo trackID: String, limit: Int) async throws -> [(track: PlexTrack, distance: Double?)] {
+        guard let request = buildRequest(path: "/library/metadata/\(trackID)/nearest", queryItems: [URLQueryItem(name: "limit", value: String(limit))]) else {
+            throw PlexServerError.invalidURL
+        }
+        let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+        return response.mediaContainer.metadata?.map { ($0.toTrack(), $0.distance) } ?? []
+    }
+
+    /// An artist's songs most listened to on Last.fm, the most first, one of each title.
+    func fetchPopularTracks(artistID: String, libraryID: String, limit: Int) async throws -> [PlexTrack] {
+        guard let request = buildRequest(path: "/library/sections/\(libraryID)/all", queryItems: [
+            URLQueryItem(name: "type", value: "10"), URLQueryItem(name: "artist.id", value: artistID), URLQueryItem(name: "group", value: "title"),
+            URLQueryItem(name: "sort", value: "ratingCount:desc"),
+            URLQueryItem(name: "X-Plex-Container-Start", value: "0"), URLQueryItem(name: "X-Plex-Container-Size", value: String(limit)),
+        ]) else { throw PlexServerError.invalidURL }
+        let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+        return response.mediaContainer.metadata?.filter { ($0.ratingCount ?? 0) > 0 }.map { $0.toTrack() } ?? []
+    }
+
     /// The first `limit` songs of a library in the order of `sort`, as the server names it (`addedAt:desc`).
     func fetchTracks(libraryID: String, sort: String?, limit: Int) async throws -> [PlexTrack] {
         var items = [URLQueryItem(name: "type", value: "10"), URLQueryItem(name: "X-Plex-Container-Start", value: "0"),

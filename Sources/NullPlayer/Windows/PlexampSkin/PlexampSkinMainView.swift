@@ -134,6 +134,7 @@ final class PlexampSkinMainView: NSView {
             host.lyrics.isRead = skin?.readsLyrics ?? false
             host.library.requests = skin?.lists ?? [:]
             host.library.screenRequests = skin?.screens ?? [:]
+            host.related.isRead = skin?.readsRecommendations ?? false
             host.readsPlays = skin?.readsPlays ?? false
             host.owners.isRead = skin?.readsOwners ?? false
             turns.changed()
@@ -437,6 +438,7 @@ final class PlexampSkinMainView: NSView {
         host.library.asked = stage.askedLists
         host.library.browsed = Set(stage.listViews.keys)
         host.library.drawn = stage.libraryRows
+        host.related.drawn = stage.libraryRows
         host.library.startsAtCurrent = Set(stage.listViews.filter(\.value.startsAtCurrent).keys)
         for (name, view) in stage.listViews {
             if let rested = view.rested {

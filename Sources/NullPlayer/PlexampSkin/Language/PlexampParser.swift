@@ -297,6 +297,11 @@ struct PlexampParser {
             if accept(".") {
                 try grow(over: height)
                 e = .member(e, try identifier(), start)
+            } else if case .number(_, _, let text) = current, text.hasPrefix("."), text.dropFirst().allSatisfy(\.isNumber) {
+                // A row by its number (`relatedTracks.1.length`), which reads as a fraction: nothing else can follow a value so.
+                at += 1
+                try grow(over: height)
+                e = .member(e, String(text.dropFirst()), start)
             } else if accept("[") {
                 let left = height, i = try expression()
                 try expect("]")

@@ -244,7 +244,7 @@ extension PlexampSkinMainView {
             change { $0.browsing = nil }
             return
         }
-        if case .album(let list, let index, let id)? = n.source, host.library.perform(written, on: list, index, id: id) { return }
+        if case .album(let list, let index, let id)? = n.source, host.related.perform(written, on: list, index, id: id) || host.library.perform(written, on: list, index, id: id) { return }
         guard let action = PlexampAction(key: written, queueIndex: n.queueIndex) else { return }
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }
