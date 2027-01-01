@@ -22,16 +22,16 @@ enum PlexampBaselines {
         var moved = false
         func shift(_ n: PlexampSceneNode, by delta: CGFloat) {
             guard abs(delta) > 0.25, let y = n.yoga else { return }
-            let old = YGNodeStyleGetMargin(y, YGEdgeTop)
-            YGNodeStyleSetMargin(y, YGEdgeTop, (old.unit == YGUnitPoint ? old.value : 0) + Float(delta))
+            YGNodeStyleSetMargin(y, YGEdgeTop, PlexampScene.top(y, YGNodeStyleGetMargin) + Float(delta))
             moved = true
         }
-        /// Walks a subtree in reading order, given the last baseline above it; returns its own last.
-        func walk(_ n: PlexampSceneNode, above: CGFloat?, grid: (CGFloat, CGFloat)?) -> CGFloat? {
+        /// Walks a subtree in reading order, given the last baseline above it and how far what is above has pushed it down since
+        /// it was laid out; returns its own last, and how far what comes after it is pushed.
+        func walk(_ n: PlexampSceneNode, above: CGFloat?, grid: (CGFloat, CGFloat)?, pushed: CGFloat) -> (last: CGFloat?, pushed: CGFloat) {
             var grid = grid
-            if let g = number(n.node.properties["baselineGrid"]), g > 0 { grid = (g, n.frame.minY) }
+            if let g = number(n.node.properties["baselineGrid"]), g > 0 { grid = (g, n.frame.minY + pushed) }
             if n.type == "text" {
-                guard let base = first(n) else { return above }
+                guard let base = first(n).map({ $0 + pushed }) else { return (above, pushed) }
                 var delta: CGFloat = 0
                 if let step = number(n.node.properties["step"]), n.textStyle.lineHeight != nil, let above {
                     delta = above + step - base
@@ -40,18 +40,20 @@ enum PlexampBaselines {
                     delta = (b / g).rounded(.up) * g - b
                 }
                 shift(n, by: delta)
-                return last(n).map { $0 + delta }
+                return (last(n).map { $0 + pushed + delta }, pushed + delta)
             }
             let row = (n.node.style["flexDirection"] as? String)?.hasPrefix("row") == true
-            var running = above
+            var running = above, after = pushed
             var rowLast: CGFloat?
             for child in n.children {
-                let end = walk(child, above: row ? above : running, grid: grid)
+                let (end, push) = walk(child, above: row ? above : running, grid: grid, pushed: row ? pushed : after)
                 if row { rowLast = rowLast == nil ? end : max(rowLast!, end ?? rowLast!) } else { running = end ?? running }
+                // One out of the flow pushes nothing.
+                if child.node.style["position"] as? String != "absolute" { after = row ? max(after, push) : push }
             }
-            return row ? (rowLast ?? above) : running
+            return (row ? (rowLast ?? above) : running, after)
         }
-        _ = walk(root, above: nil, grid: nil)
+        _ = walk(root, above: nil, grid: nil, pushed: 0)
         return moved
     }
 }

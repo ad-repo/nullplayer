@@ -57,6 +57,13 @@ final class PlexampSkin {
         listConditions[when] = .some(made)
         return made?.value(machine).truth ?? false
     }
+    /// Whether any of its trees has a key that closes the player, showing or not.
+    lazy var hasCloseKey: Bool = [(false, true), (true, true), (false, false), (true, false)].contains { landscape, regular in
+        guard let tree = try? tree(PlexampTreeVariant(landscape: landscape, regular: regular)) else { return false }
+        var found = false
+        for root in [tree.root, tree.below].compactMap({ $0 }) { root.visit { if $0.properties["action"] as? String == "close" { found = true } } }
+        return found
+    }
     /// Whether any expression reads `self` (no corpus skin does), so a frame builds the record only then.
     lazy var readsSelf = mentions(#"\bself\b"#)
     /// Whether it shows the lyrics or asks about them: for no other are they looked up. Its name and notes don't count, nor does

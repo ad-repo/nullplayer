@@ -48,6 +48,24 @@ final class PlexampQueueTests: XCTestCase {
         try check(["published": ["requires": 18]], [0, 0, 320, 0, 365, 486.5])
     }
 
+    /// As Plexamp 5.1.0-beta.6 answers five probe skins.
+    func testTheWindowsCloseButtonIsForASkinWithNoCloseKeyAnywhere() throws {
+        func has(_ more: [String: Any]) throws -> Bool {
+            let json: [String: Any] = ["format": 0, "name": "c", "landscape": "root", "root": ["type": "box"]].merging(more) { $1 }
+            let stage = PlexampSkinStage(skin: try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/c.json"), name: "c", json: json, root: nil)), shaders: nil)
+            stage.topInset = PlexampSkinStage.desktopTopInset
+            _ = stage.frame(window: CGSize(width: 960, height: 640), pixelRatio: 1)
+            return stage.hostCloseRect != nil
+        }
+        func box(_ child: [String: Any]) -> [String: Any] { ["type": "box", "children": [child]] }
+        let key: [String: Any] = ["type": "button", "action": "close"]
+        XCTAssertTrue(try has([:]))
+        XCTAssertTrue(try has(["parts": ["unused": key]]))
+        XCTAssertFalse(try has(["root": box(key.merging(["when": "=width < 10.0"]) { $1 })]))
+        XCTAssertFalse(try has(["root": box(key.merging(["when": "compact"]) { $1 })]))
+        XCTAssertFalse(try has(["below": box(key), "queueAt": "below"]))
+    }
+
     /// The nano beside its queue in Plexamp's 960x640 desktop window (the oracle): the column 460 points,
     /// the player drawn at 0.97 (its rows 53.4 points apart), `belowLong` capping its growth.
     func testTheNanoBesideItsQueueAsPlexampDrawsIt() throws {

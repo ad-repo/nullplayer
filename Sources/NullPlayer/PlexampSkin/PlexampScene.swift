@@ -141,8 +141,16 @@ final class PlexampScene {
     }
 
     private static func addPadding(_ y: YGNodeRef, _ amount: CGFloat) {
-        let p = YGNodeStyleGetPadding(y, YGEdgeTop)
-        YGNodeStyleSetPadding(y, YGEdgeTop, (p.unit == YGUnitPoint ? p.value : 0) + Float(amount))
+        YGNodeStyleSetPadding(y, YGEdgeTop, top(y, YGNodeStyleGetPadding) + Float(amount))
+    }
+
+    /// A node's own points at its top, said of that edge, of both (`paddingVertical`) or of all.
+    static func top(_ y: YGNodeRef, _ edge: (YGNodeRef, YGEdge) -> YGValue) -> Float {
+        for e in [YGEdgeTop, YGEdgeVertical, YGEdgeAll] {
+            let value = edge(y, e)
+            if value.unit != YGUnitUndefined { return value.unit == YGUnitPoint ? value.value : 0 }
+        }
+        return 0
     }
 
     /// `safe` (skins.md § *Every node*) pads the outermost safe node clear of the top band as far as it reaches
@@ -156,8 +164,7 @@ final class PlexampScene {
                 let overlap = max(0, inset - n.frame.minY)
                 if overlap > 0 { addPadding(y, overlap); padded = overlap; changed = true }
             } else if padded > 0, n.node.properties["spill"] as? String == "top", let y = n.yoga {
-                let m = YGNodeStyleGetMargin(y, YGEdgeTop)
-                YGNodeStyleSetMargin(y, YGEdgeTop, (m.unit == YGUnitPoint ? m.value : 0) - Float(padded))
+                YGNodeStyleSetMargin(y, YGEdgeTop, top(y, YGNodeStyleGetMargin) - Float(padded))
                 changed = true
                 padded = -1   // what is inside it spills with it
             }

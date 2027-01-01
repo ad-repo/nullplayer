@@ -122,6 +122,40 @@ final class PlexampMotionTests: XCTestCase {
         XCTAssertEqual(artistBase - titleBase, 28, accuracy: 0.51, "the next one step below it")
     }
 
+    private func scene(_ root: [String: Any], topInset: CGFloat = 0) throws -> PlexampSceneNode {
+        let skin = try PlexampSkin(package: PlexampSkinPackage(url: URL(fileURLWithPath: "/l.json"), name: "l", json: ["format": 0, "name": "l", "root": root], root: nil))
+        return PlexampScene(skin: skin, tree: try skin.tree(PlexampTreeVariant()).root, size: CGSize(width: 400, height: 300), content: PlexampSkinContent(),
+                            pixelRatio: 2, topInset: topInset).root
+    }
+
+    /// TT Yellow's caption in Plexamp: each step is from the line above as it ends up, not pushed down by that one's own step again.
+    func testStepsDownAColumnDontAddUp() throws {
+        func text(_ words: String, _ step: Int) -> [String: Any] { ["type": "text", "text": words, "size": 15, "lineHeight": 20, "step": step] }
+        let caption: [String: Any] = ["type": "box", "children": [["type": "text", "text": "Title", "size": 22, "lineHeight": 28], text("Artist", 40), text("Album", 30)]]
+        let root = try scene(["type": "box", "children": [caption, text("After", 50)]])
+        let lines = root.children[0].children + [root.children[1]]
+        let bases = lines.map { $0.frame.minY + $0.text!.firstBaseline }
+        XCTAssertEqual(bases[1] - bases[0], 40, accuracy: 0.51)
+        XCTAssertEqual(bases[2] - bases[1], 30, accuracy: 0.51)
+        XCTAssertEqual(bases[3] - bases[2], 50, accuracy: 0.51)
+    }
+
+    func testASafeNodeKeepsItsOwnVerticalPadding() throws {
+        let root = try scene(["type": "box", "safe": "both", "style": ["flex": 1, "paddingVertical": 40], "children": [["type": "box", "style": ["height": 10]]]], topInset: 28)
+        XCTAssertEqual(root.children[0].frame.minY, 68, accuracy: 0.5)
+    }
+
+    func testAnAbsoluteChildTakesNoGap() throws {
+        let behind: [String: Any] = ["type": "box", "style": ["position": "absolute", "left": 0, "top": 0, "width": 5, "height": 5]]
+        let grows: [String: Any] = ["type": "box", "style": ["flex": 1]], fixed: [String: Any] = ["type": "box", "style": ["width": 100]]
+        let root = try scene(["type": "box", "style": ["width": 400, "height": 50, "flexDirection": "row", "gap": 40], "children": [behind, grows, fixed, behind]])
+        XCTAssertEqual(root.children[1].frame.width, root.frame.width - 140, accuracy: 0.5)
+        XCTAssertEqual(root.children[2].frame.maxX, root.frame.width, accuracy: 0.5)
+        let shrunk = try scene(["type": "box", "style": ["alignItems": "flex-start"], "children": [
+            ["type": "box", "style": ["flexDirection": "row", "gap": 40], "children": [fixed, fixed, behind]]]])
+        XCTAssertEqual(shrunk.children[0].frame.width, 240, accuracy: 0.5)
+    }
+
     /// `"aspectRatio": "art"` (skins.md § Inputs) sizes a box by the cover's shape without `contain` too: Lucid's
     /// cover box, `height: 100%` and nothing else across, laid out with no width before.
     func testArtAspectSizesABox() throws {
