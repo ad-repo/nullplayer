@@ -18,6 +18,9 @@ extension PlexampRenderer {
         var drawn = -Double.infinity
     }
 
+    /// Past `maxRetained` states, those not drawn for `forgetAfter` seconds are forgotten when a new node first draws.
+    static let maxRetained = 512, forgetAfter = 5.0
+
     /// How far a node that waits for its pictures has appeared, 0 to 1: nothing until they come or `wait` seconds pass, then a
     /// `fade` along its `ease`; `"appear": false` shows it at once. A repeat's entries placed together wait for each other's
     /// for `together` seconds at most, and then start `stagger` seconds apart, in turn across all the skin's repeats; those
@@ -36,9 +39,10 @@ extension PlexampRenderer {
         let d = spec as? [String: Any] ?? [:]
         func seconds(_ key: String, _ plain: Double) -> Double { (d[key] as? NSNumber)?.doubleValue ?? plain }
         let now = machine.inputs["realTime"].number, key = Self.key(n)
+        // Every call refreshes `drawn` for its node, which holds for all of `appearing`: only nodes with `waitFor` call this (`PlexampRenderer`).
         appearing[key]?.drawn = now
         // Only what is no longer drawn is forgotten: what shows would fade in again.
-        if appearing.count > 512, appearing[key] == nil { appearing = appearing.filter { abs(now - $0.value.drawn) < 5 } }
+        if appearing.count > Self.maxRetained, appearing[key] == nil { appearing = appearing.filter { abs(now - $0.value.drawn) < Self.forgetAfter } }
         func begun() -> Appearing {
             // A queue's or library list's entry ranks by its `rel`, its distance from the playing one; any other by its key.
             let rel: Int
