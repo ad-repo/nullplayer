@@ -277,7 +277,7 @@ skin for one mistake. `PlexampReferenceSkinTests` draws them with no corpus; Ple
 ```bash
 swift test --filter PlexampReferenceSkinTests
 P="$PWD/skills/plexamp-skin-guide/scripts/probes"; O=/tmp/plexamp-ref; mkdir -p "$O"
-PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-language l35-layout l35-nodes l36-lyrics l37-lyrics-key
+PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 skills/plexamp-skin-guide/scripts/oracle_capture.sh "$O/plexamp" l35-language l35-layout l35-nodes l36-lyrics l37-lyrics-key l38-lists
 PLEXAMP_ORACLE_CORPUS="$P" PLEXAMP_ORACLE_SIZES=960x640 PLEXAMP_ORACLE_RENDER_OUT="$O/ours" swift test --skip-build --filter PlexampOracleRenderTests
 python3 -I skills/plexamp-skin-guide/scripts/oracle_compare.py "$O/plexamp" "$O/ours" "$O/cmp"
 ```

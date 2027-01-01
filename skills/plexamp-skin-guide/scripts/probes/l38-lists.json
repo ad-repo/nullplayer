@@ -1,0 +1,462 @@
+{
+ "format": 0,
+ "name": "Reference 38 Lists",
+ "author": {
+  "name": "NullPlayer reference"
+ },
+ "scale": false,
+ "landscape": "root",
+ "lists": {
+  "recent": {
+   "of": "albums",
+   "sort": "added"
+  },
+  "mine": {
+   "of": "albums",
+   "by": "artist",
+   "sort": "year"
+  },
+  "alike": {
+   "of": "albums",
+   "similar": "album"
+  },
+  "never": {
+   "of": "albums",
+   "sort": "title",
+   "when": "=false"
+  }
+ },
+ "program": "out bool t_lists_available;\nout bool t_lists_state;\nout bool t_lists_progress;\nout bool t_lists_loaded;\nout bool t_lists_current;\nout bool t_lists_scroll;\nout bool t_lists_unasked;\nvoid main() {\n  t_lists_available = lists.available == 0 || lists.available == 1;\n  t_lists_state = lists.recent.state >= -1 && lists.recent.state <= 3;\n  t_lists_progress = lists.recent.progress >= 0.0 && lists.recent.progress <= 1.0;\n  t_lists_loaded = lists.recent.loaded <= lists.recent.length;\n  t_lists_current = lists.mine.current >= -1 && lists.mine.current < max(1, lists.mine.length);\n  t_lists_scroll = lists.recent.scroll >= 0.0 && lists.recent.scroll <= 1.0 && lists.recent.page > 0.0;\n  t_lists_unasked = lists.never.state == -1;\n}\n",
+ "root": {
+  "type": "box",
+  "fill": "#808080",
+  "style": {
+   "flex": 1,
+   "flexDirection": "row",
+   "flexWrap": "wrap",
+   "alignContent": "flex-start",
+   "paddingTop": 40,
+   "paddingLeft": 8,
+   "gap": 4
+  },
+  "children": [
+   {
+    "type": "box",
+    "as": "lists_available",
+    "fill": "=t_lists_available ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lists_available",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lists_state",
+    "fill": "=t_lists_state ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lists_state",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lists_progress",
+    "fill": "=t_lists_progress ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lists_progress",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lists_loaded",
+    "fill": "=t_lists_loaded ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lists_loaded",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lists_current",
+    "fill": "=t_lists_current ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lists_current",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lists_scroll",
+    "fill": "=t_lists_scroll ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lists_scroll",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "lists_unasked",
+    "fill": "=t_lists_unasked ? #00ff00 : #ff0000",
+    "style": {
+     "width": 112,
+     "height": 26,
+     "paddingTop": 8,
+     "paddingLeft": 4
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "lists_unasked",
+      "size": 9,
+      "color": "#000000"
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "browse",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 230,
+     "height": 172,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "browse",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 220,
+       "height": 140
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lists.recent",
+        "browse": true,
+        "style": {
+         "flex": 1
+        },
+        "item": {
+         "type": "button",
+         "action": "open",
+         "style": {
+          "height": 34,
+          "flexDirection": "row",
+          "alignItems": "center",
+          "gap": 6
+         },
+         "children": [
+          {
+           "type": "art",
+           "image": "item",
+           "fill": "#a0a0a0",
+           "style": {
+            "width": 28,
+            "height": 28
+           }
+          },
+          {
+           "type": "text",
+           "text": "{item.title}",
+           "size": 11,
+           "lines": 1,
+           "color": "#202020",
+           "style": {
+            "flex": 1
+           }
+          },
+          {
+           "type": "text",
+           "text": "{item.year}",
+           "size": 9,
+           "color": "#505050"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "by_artist",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 230,
+     "height": 172,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "by_artist",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 220,
+       "height": 140
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lists.mine",
+        "count": 4,
+        "item": {
+         "type": "button",
+         "action": "open",
+         "style": {
+          "height": 34,
+          "flexDirection": "row",
+          "alignItems": "center",
+          "gap": 6
+         },
+         "children": [
+          {
+           "type": "art",
+           "image": "item",
+           "fill": "#a0a0a0",
+           "style": {
+            "width": 28,
+            "height": 28
+           }
+          },
+          {
+           "type": "text",
+           "text": "{item.title}",
+           "size": 11,
+           "lines": 1,
+           "color": "#202020",
+           "style": {
+            "flex": 1
+           }
+          },
+          {
+           "type": "text",
+           "text": "{item.year}",
+           "size": 9,
+           "color": "#505050"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "by_artist_from_current",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 230,
+     "height": 172,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "by_artist_from_current",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 220,
+       "height": 140
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lists.mine",
+        "from": "current",
+        "count": 3,
+        "item": {
+         "type": "text",
+         "text": "{item.title}",
+         "size": 11,
+         "lines": 1,
+         "color": "=item.current ? #c02020 : #202020"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "similar",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 230,
+     "height": 172,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "similar",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 220,
+       "height": 140
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "of": "lists.alike",
+        "count": 4,
+        "item": {
+         "type": "text",
+         "text": "{item.title} - {item.artist}",
+         "size": 11,
+         "lines": 1,
+         "color": "#202020"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "box",
+    "as": "when_ready",
+    "fill": "#d8d8d8",
+    "style": {
+     "width": 230,
+     "height": 172,
+     "alignItems": "center"
+    },
+    "children": [
+     {
+      "type": "text",
+      "text": "when_ready",
+      "size": 9,
+      "color": "#000000",
+      "style": {
+       "height": 16,
+       "marginTop": 4
+      }
+     },
+     {
+      "type": "box",
+      "clip": true,
+      "style": {
+       "width": 220,
+       "height": 140
+      },
+      "children": [
+       {
+        "type": "box",
+        "when": "=lists.mine.length > 0",
+        "children": [
+         {
+          "type": "text",
+          "text": "{=lists.mine.length} of {artist}",
+          "size": 12,
+          "color": "#202020"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

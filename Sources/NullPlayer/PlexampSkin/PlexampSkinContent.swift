@@ -26,8 +26,21 @@ struct PlexampSkinContent {
     var current: Int?
     /// The track's timed lyrics at this moment; nil with none.
     var lyrics: PlexampLyricsMoment?
+    /// The lists of the library the skin asks for, and whether there is a library to fill them from.
+    var lists: [String: PlexampLibraryList] = [:]
+    var hasLibrary = false
     /// The positions loaded.
     var positions: Range<Int> { queueStart..<queueStart + queue.count }
+
+    /// The picture of the entry a row stands for.
+    func cover(of row: PlexampRowSource?) -> CGImage? {
+        guard case .album(let list, let index)? = row else {
+            if case .queue(let position)? = row { return entry(at: position)?.cover }
+            return entry(at: 0)?.cover
+        }
+        guard let entries = lists[list]?.entries, entries.indices.contains(index) else { return nil }
+        return entries[index].cover
+    }
 
     /// The entry at a position in the whole queue; nil outside the loaded ones.
     func entry(at position: Int) -> Entry? { positions.contains(position) ? queue[position - queueStart] : nil }

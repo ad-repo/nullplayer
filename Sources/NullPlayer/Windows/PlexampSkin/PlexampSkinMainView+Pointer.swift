@@ -78,6 +78,10 @@ extension PlexampSkinMainView {
                 if isDrag(to: v), let list = lyricList(at: pressedAt ?? v) { gesture = .lyrics(list, last: v) }
                 break
             }
+            if isDrag(to: v), let list = libraryList(at: pressedAt ?? v) {
+                gesture = .library(list, last: v)
+                break
+            }
             guard let shown, let index = h.node.queueIndex, let start = pressedAt else { break }
             let s = shown.layout.scale
             let dx = (v.x - start.x) / s, dy = (v.y - start.y) / s
@@ -94,6 +98,10 @@ extension PlexampSkinMainView {
         case .lyrics(let list, let last):
             browse(list, by: (v.y - last.y) / (shown?.layout.scale ?? 1))
             gesture = .lyrics(list, last: v)
+        case .library(let list, let last):
+            let delta = (v.y - last.y) / (shown?.layout.scale ?? 1)
+            change { $0.browseLibrary(list, by: delta) }
+            gesture = .library(list, last: v)
         case .drag(let d):
             moveNode(d, to: v)
         case .hold(let index, _):
@@ -186,6 +194,7 @@ extension PlexampSkinMainView {
             change { $0.browsing = nil }
             return
         }
+        if case .album(let list, let index)? = n.source, host.library.perform(written, on: list, index) { return }
         guard let action = PlexampAction(key: written, queueIndex: n.queueIndex) else { return }
         switch action {
         case .flip, .set, .cycle: change { _ = $0.machine.change(action) }
@@ -219,7 +228,8 @@ extension PlexampSkinMainView {
         // Over a key on a dial too.
         let under = hit(v), dial = under?.node.type == "dial" ? under?.node : under?.dial?.node
         // A list of lyrics takes the wheel unless a volume key or a dial is under the pointer; looked up only then.
-        let lyrics = under?.node.type == "volume" || dial != nil ? nil : lyricList(at: v)
+        let isLevel = under?.node.type == "volume" || dial != nil
+        let lyrics = isLevel ? nil : lyricList(at: v), library = isLevel || lyrics != nil ? nil : libraryList(at: v)
         switch under?.node.type {
         case "volume":
             if step != 0 { host.setVolume(host.volume + step / 32) }
@@ -227,6 +237,9 @@ extension PlexampSkinMainView {
             if step != 0, let dial { change { [host] in host.turnDial(PlexampDial(dial.node), by: step, $0.machine, previews: false) } }
         case _ where lyrics != nil:
             if let lyrics { browse(lyrics, by: (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale) }
+        case _ where library != nil:
+            let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
+            if let library { change { $0.browseLibrary(library, by: delta) } }
         default:
             let delta = (event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12) / shown.layout.scale
             scroll(by: delta, at: v, pulls: event.hasPreciseScrollingDeltas,

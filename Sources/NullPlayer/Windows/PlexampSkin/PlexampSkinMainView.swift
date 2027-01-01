@@ -52,6 +52,8 @@ final class PlexampSkinMainView: NSView {
         case hold(index: Int, y: Double)
         /// A list of lyrics dragged up or down: where the pointer last was.
         case lyrics(PlexampSceneNode, last: NSPoint)
+        /// One of the library's.
+        case library(PlexampSceneNode, last: NSPoint)
         case seek(Hit)
         case volume(Hit)
         /// A dial held: where the pointer last was on it, and whether it has moved far enough to be a drag.
@@ -66,7 +68,7 @@ final class PlexampSkinMainView: NSView {
             switch self {
             case .key(let h), .seek(let h), .volume(let h), .dial(let h, _, _): return h.node
             case .drag(let d): return d.hit.node
-            case .idle, .swipe, .hold, .lyrics, .shape: return nil
+            case .idle, .swipe, .hold, .lyrics, .library, .shape: return nil
             }
         }
     }
@@ -118,6 +120,7 @@ final class PlexampSkinMainView: NSView {
             stage = skin.map { PlexampSkinStage(skin: $0, shaders: PlexampShaderRuntime(live: true)) }
             frameState.stage = stage
             host.lyrics.isRead = skin?.readsLyrics ?? false
+            host.library.requests = skin?.lists ?? [:]
             turns.changed()
             lastKept = stage?.machine.kept ?? [:]
             shown = nil
@@ -379,6 +382,8 @@ final class PlexampSkinMainView: NSView {
         showDragSeek(stage)
         refreshHeldVelocity(stage)
         let player = playerSize, flat = flatSize
+        host.library.asked = stage.askedLists
+        host.library.views = stage.listViews
         var content = host.update(stage.machine, window: flat)
         let meshes = motion?.meshes(player: player, moment(stage.machine)) ?? shape.meshes(player: player)
         if let fittedMeshes, fittedMeshes != meshes { unfitWindow() }
@@ -537,6 +542,9 @@ final class PlexampSkinMainView: NSView {
     /// The list of lyrics under a view point that the listener can scroll.
     func lyricList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLyrics })?.node }
 
+    /// The library's list under a view point that the listener can scroll.
+    func libraryList(at v: NSPoint) -> PlexampSceneNode? { hit(v, on: { $0.node.browsesLibrary })?.node }
+
     /// The topmost control, or node a drag takes hold of, under a view point: the last drawn wins, a child over its parent; in
     /// the queue's column, or under the player once the page is scrolled into it, the queue's.
     /// `isTarget`: what to look for in place of a control.
@@ -560,6 +568,7 @@ final class PlexampSkinMainView: NSView {
         func search(_ n: PlexampSceneNode, _ outside: Place, _ above: [PlexampSceneNode], _ takes: (PlexampSceneNode, Place) -> Bool) -> Found? {
             let q = enter(n, outside), path = above + [n]
             if ObjectIdentifier(n.node) == boxKey, shown.scrollsBox?.frame.contains(q.tap) != true { return nil }
+            if n.node.browsesLibrary, !n.frame.contains(q.tap) { return nil }
             let isHeld = n.type != "dial" || PlexampDial(n.node).holds(q.tap, in: n.frame)
             for child in n.children.reversed() {
                 if let found = search(child, inside(n, q), path, takes) {

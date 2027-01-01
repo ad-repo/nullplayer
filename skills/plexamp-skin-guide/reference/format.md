@@ -116,6 +116,11 @@ demos carry none.
   - Scrolling one list scrolls every list of lyrics, and with the music paused it stays where it was left.
   - A line timed whole is one word to `eachWord` (`n` is 1), turned and sized as one block; a partly `lit` one is swept along each of its rows at once.
   - Not seen in Plexamp: a song timed by the word, for which the spec alone was followed.
+- **The library's lists** (`PlexampLibraryList`, `PlexampSkinLibrary`), compared with 5.1.0-beta.6 wearing Wii Music Channel (`l38-lists.json`):
+  - They hold what the library browser's source has (the user's choice), where Plexamp has the playing track's. Internet Radio and YouTube have none.
+  - The playing album is found by its name and artist, so a local file finds its album on a server. `by` the artist means the album's, not a song's guest.
+  - `similar` is the server's `/library/metadata/<album>/nearest`, in its order: the same artist's albums are in it. Only Plex has it; elsewhere `state` is 3.
+  - The whole library is fetched once per source. A browsed list lays out the rows in view alone, all as tall as the first; its covers go as they leave it.
 - **A field a `glyphs` or `eachWord` program sets for some letters or words only is 0 in the others**, a colour clear (`PlexampItemProgram.unset`).
   A letter's `scale` scales its share of the line too, from the baseline, and `rotate` turns it about where it stands there.
 - **`minSize` takes the largest whole size that fits**, and a text of one line keeps the baseline and height of its full size.

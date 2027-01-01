@@ -70,6 +70,8 @@ final class PlexampSkinHost {
     private var peakFalls = [Double](repeating: 0, count: 64)
     private let details = PlexampSkinTrackDetails()
     let lyrics = PlexampSkinLyrics()
+    /// The lists of the library the skin asks for.
+    let library = PlexampSkinLibrary()
     /// The playing track's loudness along its length, for a shape made of it (`PlexampShapeMoment`).
     var loudness: [Double] { details.loudness }
     /// The volume `mute` put aside, given back by the next `mute`.
@@ -181,6 +183,12 @@ final class PlexampSkinHost {
         updateBands(machine, realDt: realDt)
         var content = content(m)
         lyrics.show(at: m.position, machine, &content)
+        machine.inputs["player"] = .record(["reducedMotion": .bool(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)])
+        library.follow(engine.currentTrack, onChange: onContentChange)
+        library.show(&content) { [weak self] in
+            self?.loadCover($0, online: false)
+            return self?.covers[Self.coverKey($0)]?.image
+        }
         loadPictures(m)
         machine.queueEntry = { content.record($0) }
         return content
@@ -481,7 +489,7 @@ final class PlexampSkinHost {
                 // Past 96 pictures, those the queue no longer loads go; never the one shown.
                 if self.covers.count > 96 {
                     let loaded = Self.loadedPositions(count: self.engine.playlist.count, current: self.engine.currentIndex)
-                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 }).map(Self.coverKey))
+                    let keep = Set((self.engine.playlist[loaded] + [self.engine.currentTrack].compactMap { $0 } + self.library.inView).map(Self.coverKey))
                     self.covers = self.covers.filter { keep.contains($0.key) }
                 }
                 // An album's files each hold a copy of its cover: a copy is the same picture, not another (`artId`).

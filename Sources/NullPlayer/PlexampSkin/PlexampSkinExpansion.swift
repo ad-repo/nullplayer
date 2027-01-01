@@ -29,6 +29,16 @@ final class PlexampNode {
     var compiled: [String: PlexampProperty?] = [:]
     /// The outer nil is not compiled yet, the inner one that it doesn't compile.
     private var compiledItemProgram: PlexampItemProgram??
+    /// What of its own, not its children's, mentions a library list (`lists.shelf`), and that of its `when`s alone.
+    lazy var listText = Self.listText([properties, blocks]) + when.joined(separator: " ")
+    private static func listText(_ v: Any) -> String {
+        switch v {
+        case let s as String: return s.contains("lists.") ? s + " " : ""
+        case let d as [String: Any]: return d.values.map(listText).joined()
+        case let a as [Any]: return a.map(listText).joined()
+        default: return ""
+        }
+    }
     /// Whether this node or a child reads `item.at` (a repeat's eased place) or `item.swipe` (a swipe under
     /// way): found once, when the node is built, as the properties never change after that.
     let readsItemAt: Bool

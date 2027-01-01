@@ -75,6 +75,7 @@ Plexamp desktop is the fixed reference: a diff against its captures is a defect,
 | `close`, and the round arrow drawn on a skin without one | opens or closes the library; the red traffic light minimizes |
 | `menu` | the player's menu |
 | `lyrics` | puts the lyrics up or away in every skin (`plexampLyricsOn`); hidden for a track with no timed ones. The words are the app's own (`skills/lyrics`), looked up only for a skin that reads them (`PlexampSkin.readsLyrics`) |
+| `open`, `play`, `playNext`, `addToQueue`, `menu` on a library list's entry | show the album in the library browser, or do that with its tracks; `play` replaces the queue (`PlexampSkinLibrary.perform`) |
 | `cast`, `speakers` | the output and cast menu; `speakers` shows only while there are Sonos rooms |
 | `signalPath`, `eq` | Audio Analysis; the Equalizer |
 | `endFormat` | the time's end as time left or whole length |

@@ -375,7 +375,7 @@ final class PlexampRenderer {
         let ready: Bool
         switch waitFor {
         case "item":
-            ready = content.entry(at: n.queueIndex ?? 0)?.cover != nil
+            ready = content.cover(of: n.source) != nil
         case "cover": ready = content.cover != nil
         case "artist": ready = false // NullPlayer has no artist pictures
         default: ready = true
@@ -792,7 +792,7 @@ final class PlexampRenderer {
         switch key {
         case "cover", "", "artist": return content.cover
         case "item", "itemArtist":
-            return content.entry(at: n.queueIndex ?? 0)?.cover
+            return content.cover(of: n.source)
         case "source", "addedBy", "roomHost", "partyQr": return nil
         default:
             if key.hasPrefix("roomListener") { return nil }

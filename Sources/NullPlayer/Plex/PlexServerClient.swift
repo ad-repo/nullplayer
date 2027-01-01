@@ -317,6 +317,15 @@ class PlexServerClient {
         return albums
     }
     
+    /// The albums that sound like one, the nearest first; none when the server has no sonic analysis.
+    func fetchAlbums(similarTo albumID: String, limit: Int) async throws -> [PlexAlbum] {
+        guard let request = buildRequest(path: "/library/metadata/\(albumID)/nearest", queryItems: [URLQueryItem(name: "limit", value: String(limit))]) else {
+            throw PlexServerError.invalidURL
+        }
+        let response: PlexResponse<PlexMetadataResponse> = try await performRequest(request)
+        return response.mediaContainer.metadata?.map { $0.toAlbum() } ?? []
+    }
+
     /// Fetch albums for an artist by querying the library section with artist.id filter
     /// This is a fallback when /library/metadata/{id}/children returns empty
     func fetchAlbumsByArtistFilter(artistID: String, libraryID: String) async throws -> [PlexAlbum] {

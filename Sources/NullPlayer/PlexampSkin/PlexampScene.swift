@@ -2,10 +2,12 @@ import CoreGraphics
 import CYoga
 import Foundation
 
-/// The row a repeat's item stands for: a queue's entry by its place in the queue, or a line or word of lyrics.
+/// The row a repeat's item stands for: a queue's entry by its place in the queue, a line or word of lyrics, or an entry of one
+/// of the library's lists.
 enum PlexampRowSource {
     case queue(Int)
     case lyric(PlexampLyricEntry)
+    case album(list: String, index: Int)
 }
 
 /// One node as laid out for a frame: a tree node, the queue entry it stands for inside a repeat,
@@ -27,6 +29,8 @@ final class PlexampSceneNode {
         switch source {
         case .queue(let index): return index
         case .lyric(let entry): return entry.key
+        // Past any queue's.
+        case .album(_, let index): return 1 << 40 + index
         case nil: return nil
         }
     }
@@ -46,10 +50,11 @@ final class PlexampSceneNode {
     /// How the node was moved as it was drawn (`PlexampRenderer.applyTransform`), or would have been (`placeUndrawn`).
     var drawnMove: PlexampDrawnMove?
 
-    init(node: PlexampNode, entry: PlexampValue?, lyric: PlexampLyricEntry? = nil) {
+    /// `source`: the row it is of; a queue's, read from `entry`, unless given.
+    init(node: PlexampNode, entry: PlexampValue?, source: PlexampRowSource? = nil) {
         self.node = node
         self.entry = entry
-        source = lyric.map { .lyric($0) } ?? entry.map { .queue(PlexampBuiltins.member($0, "queueIndex").whole) }
+        self.source = source ?? entry.map { .queue(PlexampBuiltins.member($0, "queueIndex").whole) }
     }
 
     var type: String { node.type }
@@ -85,6 +90,10 @@ final class PlexampScene {
     var footPadding: CGFloat { root.yoga.map { CGFloat(YGNodeLayoutGetPadding($0, YGEdgeBottom)) } ?? 0 }
     /// The lists of lyrics that hold the line being sung in its place (`PlexampSkinStage.holdLyrics`).
     private(set) var lyricLists: [PlexampSceneNode] = []
+    /// The library's lists the listener scrolls (`PlexampSkinStage.placeLibraryRows`), and every one something showing reads.
+    private(set) var libraryLists: [PlexampSceneNode] = []
+    private(set) var listsRead: Set<String> = []
+    private let listViews: [String: PlexampListView]
     private var yogaNodes: [YGNodeRef] = []
     private let config: YGConfigRef
 
@@ -98,11 +107,13 @@ final class PlexampScene {
     /// desktop the traffic lights'); `padsTop` pads the whole tree clear of it (the queue's column).
     /// `isOnOwnFace`: the column is a shape's face, so its side margins are alike: beside the player most skins leave out the left one.
     init(skin: PlexampSkin, tree: PlexampNode, size: CGSize, content: PlexampSkinContent, pixelRatio: Double,
-         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false, isOnOwnFace: Bool = false, backdropOnly: Bool = false) {
+         hoveredEntry: Int? = nil, topInset: CGFloat = 0, padsTop: Bool = false, isOnOwnFace: Bool = false, backdropOnly: Bool = false,
+         listViews: [String: PlexampListView] = [:]) {
         self.skin = skin
         self.size = size
         self.hoveredEntry = hoveredEntry
         self.backdropOnly = backdropOnly
+        self.listViews = listViews
         config = YGConfigNew()
         YGConfigSetPointScaleFactor(config, Float(pixelRatio))
         root = PlexampSceneNode(node: tree, entry: nil)
@@ -219,22 +230,28 @@ final class PlexampScene {
         if scene.type == "repeat", let item = scene.node.item {
             if scene.node.listsLyrics {
                 for (entry, lyric) in lyricEntries(scene.node, content: content) where shows(item, entry: entry) {
-                    kids.append(PlexampSceneNode(node: item, entry: entry, lyric: lyric))
+                    kids.append(PlexampSceneNode(node: item, entry: entry, source: .lyric(lyric)))
                 }
                 if scene.node.holdsLyrics { lyricLists.append(scene) }
+            } else if let name = scene.node.libraryList {
+                for (entry, index) in libraryEntries(scene.node, name, content: content) where shows(item, entry: entry) {
+                    kids.append(PlexampSceneNode(node: item, entry: entry, source: .album(list: name, index: index)))
+                }
+                if scene.node.browsesLibrary { libraryLists.append(scene) }
             } else {
                 for entry in entries(scene.node, content: content) where shows(item, entry: entry) {
                     kids.append(PlexampSceneNode(node: item, entry: entry))
                 }
             }
         } else {
+            for child in scene.node.children { noteLists(child, entry: scene.entry) }
             for child in scene.node.children where (!backdropOnly || scene !== root || PlexampRenderer.coversParent(child)) && shows(child, entry: scene.entry) {
-                kids.append(PlexampSceneNode(node: child, entry: scene.entry, lyric: scene.lyric))
+                kids.append(PlexampSceneNode(node: child, entry: scene.entry, source: scene.source))
             }
         }
         scene.children = kids
         let parent: YGNodeRef
-        if scene.node.properties["contain"] as? Bool == true || scene.node.holdsLyrics {
+        if scene.node.properties["contain"] as? Bool == true || scene.node.holdsRows {
             let inner = newYoga(scene)
             PlexampYogaStyle.apply(scene.node.style, to: inner, inner: true)
             scene.innerRoot = inner
@@ -305,8 +322,9 @@ final class PlexampScene {
     }
 
     /// The places of a list `node` draws, in order, as its `from`, `count` and `order` have it round the `current` one.
-    static func places(_ node: PlexampNode, current: Int, within all: Range<Int>, machine: PlexampMachine) -> [Int] {
-        var start = current + 1, end = all.upperBound
+    /// `from`: where it begins when it doesn't say; by default with the one after the current.
+    static func places(_ node: PlexampNode, current: Int, from: Int? = nil, within all: Range<Int>, machine: PlexampMachine) -> [Int] {
+        var start = from ?? current + 1, end = all.upperBound
         switch node.properties["from"] {
         case "current" as String: start = current
         case "start" as String: start = 0
@@ -324,6 +342,25 @@ final class PlexampScene {
         return indices
     }
 
+    /// The entries of a library's list a repeat draws: those in view of one that is scrolled, else as a queue's, from its first
+    /// unless it says.
+    private func libraryEntries(_ node: PlexampNode, _ name: String, content: PlexampSkinContent) -> [(PlexampValue, Int)] {
+        guard let list = content.lists[name] else { return [] }
+        let all = list.entries.indices
+        let shown = node.browsesLibrary ? Array((listViews[name] ?? PlexampListView()).rows(of: all.count))
+            : Self.places(node, current: max(0, list.current), from: 0, within: all, machine: skin.machine)
+        return shown.enumerated().map { drawn, i in (list.record(i, drawnAt: drawn, count: shown.count), i) }
+    }
+
+    /// Notes the lists a node reads: one that shows, or that waits for its own list alone (language.md § *When it loads*).
+    private func noteLists(_ node: PlexampNode, entry: PlexampValue?) {
+        let names = skin.listsRead(in: node.listText)
+        guard !names.isSubset(of: listsRead) else { return }
+        let machine = skin.machine
+        if let entry { machine.externals["item"] = entry }
+        if node.when.allSatisfy({ !skin.listsRead(in: $0).isEmpty || node.condition($0, machine: machine) }) { listsRead.formUnion(names) }
+    }
+
     // MARK: - Layout
 
     private func layout(_ y: YGNodeRef, origin: CGPoint, scene: PlexampSceneNode) {
@@ -336,7 +373,7 @@ final class PlexampScene {
         let frame = CGRect(x: origin.x + CGFloat(YGNodeLayoutGetLeft(y)), y: origin.y + CGFloat(YGNodeLayoutGetTop(y)),
                            width: CGFloat(YGNodeLayoutGetWidth(y)), height: CGFloat(YGNodeLayoutGetHeight(y)))
         scene.frame = frame
-        if let inner = scene.innerRoot, scene.node.holdsLyrics {
+        if let inner = scene.innerRoot, scene.node.holdsRows {
             YGNodeStyleSetWidth(inner, Float(frame.width))
             YGNodeCalculateLayout(inner, Float(frame.width), .nan, YGDirectionLTR)
             for kid in scene.children { place(kid, origin: frame.origin) }
