@@ -139,19 +139,6 @@ final class PlexampSkinRatingTests: XCTestCase {
         XCTAssertEqual(owners.found.rated[.album]?.rating, 8, "and once saved, the server's rating is 8")
     }
 
-    /// A rating key goes only to the server its item came from: one queued before a server switch is refused, not sent on.
-    @MainActor
-    func testAWriteForAnotherServersItemIsRefused() async throws {
-        typealias O = PlexampSkinOwners
-        for item in [O.stand(plex: "42", server: "another"), O.stand(subsonic: "42", server: "another"), O.stand(jellyfin: "42", server: "another"), O.stand(emby: "42", server: "another")] {
-            XCTAssertFalse(O.isReachable(item))
-            do {
-                try await O.write(item)(8)
-                XCTFail("sent to a server the item didn't come from")
-            } catch {}
-        }
-    }
-
     /// The next song's lookup read the rating before the save, and lands after it.
     @MainActor
     func testALookupThatLandsAfterASaveKeepsTheRatingSaved() async throws {

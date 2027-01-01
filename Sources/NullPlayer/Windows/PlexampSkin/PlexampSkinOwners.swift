@@ -124,6 +124,8 @@ final class PlexampSkinOwners {
         return t.embyId == nil || isSame(t.embyServerId, EmbyManager.shared.currentServer?.id)
     }
 
+    /// A server's ratings go through the client that read them: an id means nothing on another server, and a write may wait past
+    /// a switch to one. The servers rate any item by its id, in their own units (`TrackRatingService` has them for songs).
     private static func find(_ track: Track) async throws -> Found {
         guard isReachable(track) else { return Found() }
         if let key = track.plexRatingKey { return try await plex(key) }
@@ -152,7 +154,6 @@ final class PlexampSkinOwners {
     }
 
     private static func plex(_ key: String) async throws -> Found {
-        let server = PlexManager.shared.currentServer?.id
         guard let client = PlexManager.shared.serverClient, let song = try await client.fetchTrackDetails(trackID: key) else { return Found() }
         let album = song.parentKey?.plexItemID, artist = song.grandparentKey?.plexItemID
         async let songs = { () async throws -> [PlexTrack] in
@@ -167,84 +168,57 @@ final class PlexampSkinOwners {
         var made = try await Found(facts: Facts(discs: songs.map(\.parentIndex), year: song.parentYear, duration: songs.reduce(0) { $0 + $1.durationInSeconds },
                                                 albums: albums.count))
         for item in try await items {
-            made.rated[item.id == album ? .album : .artist] = (write(stand(plex: item.id, server: server)), item.userRating.map { Int($0) })
+            made.rated[item.id == album ? .album : .artist] = ({ try await client.rateItem(ratingKey: item.id, rating: ($0 ?? 0) > 0 ? $0 : nil) }, item.userRating.map { Int($0) })
         }
         return made
     }
 
     private static func subsonic(_ id: String) async throws -> Found {
-        let server = SubsonicManager.shared.currentServer?.id
         guard let client = SubsonicManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
         var made = Found(), artistID = song.artistId
         if let id = song.albumId {
             let (album, songs) = try await client.fetchAlbum(id: id)
             made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: Double(album.duration))
-            made.rated[.album] = (write(stand(subsonic: id, server: server)), album.userRating.map { $0 * 2 })
+            made.rated[.album] = ({ try await client.setRating(id: id, rating: ($0 ?? 0) / 2) }, album.userRating.map { $0 * 2 })
             artistID = album.artistId ?? artistID
         }
         if let id = artistID {
             let (artist, albums) = try await client.fetchArtist(id: id)
             made.facts.albums = albums.count
-            made.rated[.artist] = (write(stand(subsonic: id, server: server)), artist.userRating.map { $0 * 2 })
+            made.rated[.artist] = ({ try await client.setRating(id: id, rating: ($0 ?? 0) / 2) }, artist.userRating.map { $0 * 2 })
         }
         return made
     }
 
     private static func jellyfin(_ id: String) async throws -> Found {
-        let server = JellyfinManager.shared.currentServer?.id
         guard let client = JellyfinManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
         var made = Found(), artistID = song.artistId
         if let id = song.albumId {
             let (album, songs) = try await client.fetchAlbum(id: id)
             made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: songs.reduce(0) { $0 + Double($1.duration) })
             artistID = album.artistId ?? artistID
-            try await made.read(.album, of: stand(jellyfin: id, server: server))
+            if let item = try await client.fetchSong(id: id) { made.rated[.album] = ({ try await client.setRating(itemId: id, rating: ($0 ?? 0) * 10) }, item.userRating.map { $0 / 10 }) }
         }
         if let id = artistID {
             made.facts.albums = try await client.fetchAlbums(forArtistID: id).count
-            try await made.read(.artist, of: stand(jellyfin: id, server: server))
+            if let item = try await client.fetchSong(id: id) { made.rated[.artist] = ({ try await client.setRating(itemId: id, rating: ($0 ?? 0) * 10) }, item.userRating.map { $0 / 10 }) }
         }
         return made
     }
 
     private static func emby(_ id: String) async throws -> Found {
-        let server = EmbyManager.shared.currentServer?.id
         guard let client = EmbyManager.shared.serverClient, let song = try await client.fetchSong(id: id) else { return Found() }
         var made = Found(), artistID = song.artistId
         if let id = song.albumId {
             let (album, songs) = try await client.fetchAlbum(id: id)
             made.facts = Facts(discs: songs.map(\.discNumber), year: album.year, duration: songs.reduce(0) { $0 + Double($1.duration) })
             artistID = album.artistId ?? artistID
-            try await made.read(.album, of: stand(emby: id, server: server))
+            if let item = try await client.fetchSong(id: id) { made.rated[.album] = ({ try await client.setRating(itemId: id, rating: ($0 ?? 0) * 10) }, item.userRating.map { $0 / 10 }) }
         }
         if let id = artistID {
             made.facts.albums = try await client.fetchAlbums(forArtistID: id).count
-            try await made.read(.artist, of: stand(emby: id, server: server))
+            if let item = try await client.fetchSong(id: id) { made.rated[.artist] = ({ try await client.setRating(itemId: id, rating: ($0 ?? 0) * 10) }, item.userRating.map { $0 / 10 }) }
         }
         return made
-    }
-
-    /// The servers rate any item by its id, so an album or an artist goes as a track of it. Sent only while the server it came from
-    /// is the connected one: a rating key means nothing on another, and a write queued before a switch would reach it.
-    nonisolated static func write(_ item: Track) -> (Int?) async throws -> Void {
-        { rating in
-            // The check and the client `setRating` picks are read in one main-actor turn, with no suspension between them.
-            try await Task { @MainActor in
-                guard isReachable(item) else { throw URLError(.notConnectedToInternet) }
-                try await TrackRatingService.shared.setRating(rating, for: item)
-            }.value
-        }
-    }
-
-    /// An item of `server`, which every kind carries: `isReachable` asks only about the kind whose id is given.
-    nonisolated static func stand(plex: String? = nil, subsonic: String? = nil, jellyfin: String? = nil, emby: String? = nil, server: String?) -> Track {
-        Track(url: URL(string: "nullplayer-owner:")!, title: "", plexRatingKey: plex, plexServerId: server, subsonicId: subsonic, subsonicServerId: server,
-              jellyfinId: jellyfin, jellyfinServerId: server, embyId: emby, embyServerId: server)
-    }
-}
-
-private extension PlexampSkinOwners.Found {
-    mutating func read(_ owner: PlexampRated, of item: Track) async throws {
-        rated[owner] = (PlexampSkinOwners.write(item), try await TrackRatingService.shared.readRating(for: item))
     }
 }
