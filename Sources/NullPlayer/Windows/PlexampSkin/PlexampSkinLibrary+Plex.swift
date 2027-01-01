@@ -45,7 +45,7 @@ extension PlexampSkinLibrary {
         case "artist" where request.of.contains("artists"):
             guard let id = current.plexArtist else { return nil }
             let byArtist = Dictionary(grouping: all) { $0.artist.lowercased() }
-            return try await client.fetchArtists(similarTo: id, limit: most).compactMap { a in byArtist[a.title.lowercased()].map { .group(.artist, a.title, of: $0) } }
+            return try await client.fetchArtists(similarTo: id, limit: most).compactMap { a in byArtist[a.title.lowercased()].map { artist(a, of: $0) } }
         default: return nil
         }
     }
@@ -57,7 +57,13 @@ extension PlexampSkinLibrary {
         let artists = manager.isContentPreloaded && !manager.cachedArtists.isEmpty ? manager.cachedArtists : try await client.fetchAllArtists(libraryID: library)
         // Over the whole library, so off the main actor, as `wholeLibrarySongs` does.
         let byArtist = await Task.detached { Dictionary(grouping: all) { $0.plexArtist ?? "" } }.value
-        return artists.map { .group(.artist, $0.title, of: byArtist[$0.id] ?? [], id: "artist|\($0.id)") }
+        return artists.map { artist($0, of: byArtist[$0.id] ?? [], id: "artist|\($0.id)") }
+    }
+
+    private static func artist(_ artist: PlexArtist, of albums: [Item], id: String? = nil) -> Item {
+        var item = Item.group(.artist, artist.title, of: albums, id: id)
+        item.artistTrack = Item.artist(artist.title, thumb: artist.thumb, server: PlexManager.shared.currentServer?.id)
+        return item
     }
 
     /// The library's songs, `most` of them from `offset` on, in the order asked for, and how many it has.

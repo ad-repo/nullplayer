@@ -27,6 +27,8 @@ extension PlexampSkinLibrary {
         let track: Track?
         /// And one that has its artist's picture (`artist(_:thumb:server:)`), where that is known.
         var artistTrack: Track?
+        /// The track whose cover is its picture: an artist's is their own, or else one of their albums'.
+        var picture: Track? { kind == .artist ? artistTrack ?? track : track }
 
         /// A track that stands for an artist, so their picture loads and is kept as covers are.
         static func artist(_ name: String?, thumb: String?, server: String?) -> Track? {
