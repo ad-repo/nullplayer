@@ -23,11 +23,11 @@ struct PlexampTextLink: Equatable {
 
     var action: PlexampAction {
         switch field {
-        case .artist: return .showArtist
+        // `split` makes no link of a join.
+        case .artist, .join: return .showArtist
         case .credit: return .showCredit(words)
         case .playingFrom: return .showPlayingFrom
         case .title, .album, .albumYear: return .showAlbum
-        case .join: preconditionFailure("the words between credited artists are no link; split never makes one")
         }
     }
 
